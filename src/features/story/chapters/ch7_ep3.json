@@ -33,14 +33,23 @@
       "mood": "urgent",
       "text": "[CÔNG ĐIỆN TỐI MẬT — TRUNG TÂM CẢNH GIỚI QUỐC GIA — 04H15]\n\n\"Xác nhận Bộ Tư lệnh Khối Thiết Phong đã chuyển trạng thái từ tập kích thăm dò sang chiến dịch Giáng Đông tổng lực trên ba mũi tiến công. Cụm thiết giáp cơ động và lữ đoàn pháo tự hành do Tư lệnh Hắc Ưng trực tiếp chỉ huy đang dồn về Thung Lũng Bến Đá — cửa ngõ nối sườn nam Bắc Vực với hành lang tiếp vận Long Vũ.\"\n\n\"Các đài trinh sát vệ tinh ghi nhận hơn một trăm bốn mươi xe tăng chủ lực và hàng loạt xe tiếp dầu đang áp sát vùng đệm thung lũng trước bình minh. Mục tiêu rõ ràng của đối phương là cắt đôi hai đại chiến khu, cô lập Bộ Tổng Tham Mưu khỏi nguồn dự trữ duyên hải.\"\n\n\"Cảnh báo cấp cao: Thiết Phong đã kích hoạt các tổ hợp gây nhiễu điện từ công suất lớn dọc dãy núi biên giới. Nếu trục tiếp tế liên khu không giữ được nhịp thông suốt trong bốn mươi tám giờ tới, nguy cơ vỡ vành đai phòng thủ và đứt liên lạc toàn tuyến sẽ vượt ngưỡng kiểm soát.\"",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": 2 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "flag": "giu_vung_lien_chien_khu" },
-              { "notFlag": "mat_kiem_soat_tuyen_tiep_te" }
+              {
+                "flag": "giu_vung_lien_chien_khu"
+              },
+              {
+                "notFlag": "mat_kiem_soat_tuyen_tiep_te"
+              }
             ]
           },
           "next": "ch7_ep3_03a_lien_chien_khu_vung_chac"
@@ -55,23 +64,49 @@
       "mood": "calm",
       "text": "Tôi xoay nút chỉnh tần số trên bảng hiển thị trung tâm, nhìn những đường chỉ xanh lục chạy liền mạch từ cụm cảng Long Vũ ngược lên các đèo đá Bắc Vực. Nhờ tuyến liên chiến khu được giữ vững suốt những ngày vừa qua, từng đoàn xe dầu, pin vô tuyến dự phòng và thuốc men vẫn bám đường núi đúng lịch hẹn.\n\nSĩ quan trực ban báo cáo tỷ lệ tiêu hao nhiên liệu đang nằm trong ngưỡng an toàn, đủ sức nuôi hai sư đoàn cơ động giữ sườn Thung Lũng Bến Đá suốt năm ngày liên tục mà không phải rút bớt nguồn điện của các trạm xá hậu phương. Các kho dã chiến dọc tuyến đều đã được ngụy trang phân tán dưới tán rừng.\n\nNhịp thở trong phòng sa bàn chùng xuống đôi chút nhưng không ai lơ là cảnh giác. Một mạch máu thông suốt chỉ là điều kiện cần để đứng vững trước cú đấm nặng nhất mà Hắc Ưng sắp giáng xuống trước khi mặt trời ló dạng.",
       "effects": [
-        { "addStat": { "stat": "TiepTe", "delta": 4 } },
-        { "addStat": { "stat": "SiKhi", "delta": 3 } }
+        {
+          "addStat": {
+            "stat": "TiepTe",
+            "delta": 4
+          }
+        },
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 3
+          }
+        }
       ],
       "branches": [
         {
-          "condition": { "flag": "phanh_phui_hung_truoc_hoi_dong" },
+          "condition": {
+            "flag": "phanh_phui_hung_truoc_hoi_dong"
+          },
           "next": "ch7_ep3_04a_hoi_dong_sach_bong_hung"
         },
         {
           "condition": {
             "all": [
-              { "charAlive": "hung" },
-              { "flag": "bat_tay_hung_giu_ghe" },
+              {
+                "charAlive": "hung"
+              },
+              {
+                "flag": "bat_tay_hung_giu_ghe"
+              },
               {
                 "any": [
-                  { "charState": { "char": "hung", "state": "alive" } },
-                  { "charState": { "char": "hung", "state": "rival" } }
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "alive"
+                    }
+                  },
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "rival"
+                    }
+                  }
                 ]
               }
             ]
@@ -81,12 +116,26 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "hung" },
-              { "notFlag": "phanh_phui_hung_truoc_hoi_dong" },
+              {
+                "charAlive": "hung"
+              },
+              {
+                "notFlag": "phanh_phui_hung_truoc_hoi_dong"
+              },
               {
                 "any": [
-                  { "charState": { "char": "hung", "state": "alive" } },
-                  { "charState": { "char": "hung", "state": "rival" } }
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "alive"
+                    }
+                  },
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "rival"
+                    }
+                  }
                 ]
               }
             ]
@@ -103,23 +152,49 @@
       "mood": "tense",
       "text": "Trên màn hình sa bàn lớn, những dải sáng biểu thị hành lang vận tải nối Long Vũ với Bắc Vực nhấp nháy sắc đỏ cảnh báo từng chặp. Sự cố đứt gãy trên trục tiếp tế từ những ngày trước khiến ba kho trung chuyển ven đèo đang cạn dần nhiên liệu chạy máy phát và đạn pháo chống tăng.\n\nNhững báo cáo khẩn liên tiếp dội về từ các trạm trung gian cho thấy nhiều đoàn xe tải phải nằm chờ trong khe núi vì cầu tạm bị phá hoặc thiếu dầu dự phòng. Không khí trong phòng họp đặc quánh mùi cà phê nguội, mùi giấy in nhiệt và áp lực nặng nề đè lên vai từng tham mưu trưởng.\n\nÁnh mắt các tư lệnh quân đoàn nhìn sang phía tôi đều chứa chung một câu hỏi không thốt thành lời: với mạch tiếp vận đang rỉ máu như vậy, liệu vòng cung phòng thủ có chịu nổi thêm một trận pháo kích tổng lực hay không. Nếu không kịp vá lại lỗ hổng hậu cần trước khi bão nhiễu sóng tràn tới, toàn bộ vành đai có thể bị bẻ gãy từ bên trong.",
       "effects": [
-        { "addStat": { "stat": "TiepTe", "delta": -12 } },
-        { "addStat": { "stat": "SiKhi", "delta": -8 } }
+        {
+          "addStat": {
+            "stat": "TiepTe",
+            "delta": -12
+          }
+        },
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": -8
+          }
+        }
       ],
       "branches": [
         {
-          "condition": { "flag": "phanh_phui_hung_truoc_hoi_dong" },
+          "condition": {
+            "flag": "phanh_phui_hung_truoc_hoi_dong"
+          },
           "next": "ch7_ep3_04a_hoi_dong_sach_bong_hung"
         },
         {
           "condition": {
             "all": [
-              { "charAlive": "hung" },
-              { "flag": "bat_tay_hung_giu_ghe" },
+              {
+                "charAlive": "hung"
+              },
+              {
+                "flag": "bat_tay_hung_giu_ghe"
+              },
               {
                 "any": [
-                  { "charState": { "char": "hung", "state": "alive" } },
-                  { "charState": { "char": "hung", "state": "rival" } }
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "alive"
+                    }
+                  },
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "rival"
+                    }
+                  }
                 ]
               }
             ]
@@ -129,12 +204,26 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "hung" },
-              { "notFlag": "phanh_phui_hung_truoc_hoi_dong" },
+              {
+                "charAlive": "hung"
+              },
+              {
+                "notFlag": "phanh_phui_hung_truoc_hoi_dong"
+              },
               {
                 "any": [
-                  { "charState": { "char": "hung", "state": "alive" } },
-                  { "charState": { "char": "hung", "state": "rival" } }
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "alive"
+                    }
+                  },
+                  {
+                    "charState": {
+                      "char": "hung",
+                      "state": "rival"
+                    }
+                  }
                 ]
               }
             ]
@@ -151,15 +240,32 @@
       "mood": "calm",
       "text": "Chiếc ghế bọc da thứ ba bên cánh phải bàn Hội Đồng sáng nay trống trơn sau khi tập công điện gốc từ Thiên Lang và chứng từ cảng Long Vũ được đặt thẳng lên mặt kính trong phiên chất vấn trước đó. Phạm Quang Hùng đã bị đình chỉ mọi quyền điều phối hậu cần để phục vụ cuộc điều tra toàn diện.\n\nVắng đi những bản báo cáo bóng bẩy với con số thương vong được gọt giũa tròn trịa, các tập hồ sơ đặt trước mặt tôi hôm nay xù xì và thẳng thắn đến trần trụi. Chỗ nào thiếu pin, thiếu băng gạc hay thiếu quân số bổ sung đều được tô đỏ rõ ràng không một nét tẩy xóa.\n\nDù vài nhóm nhà thầu thân tín cũ của Hùng còn lùng bùng ngầm gây khó dễ ở khâu bốc xếp, toàn bộ hàng ngũ sĩ quan tác chiến cuối cùng đã có thể nhìn thẳng vào sự thật để đánh trận quyết định. Không còn chiếc mặt nạ thành tích nào che khuất tầm nhìn của người cầm quân nữa.",
       "effects": [
-        { "addStat": { "stat": "KyLuat", "delta": 3 } },
-        { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+        {
+          "addStat": {
+            "stat": "KyLuat",
+            "delta": 3
+          }
+        },
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "charState": { "char": "vinh", "state": "alive" } }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "charState": {
+                  "char": "vinh",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_05a_vinh_ben_so_bia_xanh"
@@ -176,21 +282,42 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "hung" },
-          { "notFlag": "phanh_phui_hung_truoc_hoi_dong" }
+          {
+            "charAlive": "hung"
+          },
+          {
+            "notFlag": "phanh_phui_hung_truoc_hoi_dong"
+          }
         ]
       },
       "text": "Chúc mừng Đại Nguyên Soái vừa chính thức nhận ấn Hộ Tinh Trấn Tâm. Trên bàn hội đồng người ta chỉ nhìn kết quả cuối, không ai đếm từng vỏ đạn đâu, nên tôi đã cho cân chỉnh lại bảng tổng hợp dự phòng để giữ vững tâm lý hậu phương trước giờ nổ súng.\n\nCác nhóm cung ứng phía Nam đều đã cam kết giữ đủ sản lượng dầu cho chiến dịch nếu Bộ Chỉ Huy bảo đảm sự ổn định bộ máy hiện nay. Giữa lúc Hắc Ưng đang đẩy quân vào Bến Đá, chúng ta càng không nên tự làm rối nội bộ bằng những cuộc thanh tra vụn vặt chỉ làm chậm guồng máy chiến tranh.\n\nĐôi khi phải biết cắt bỏ một ngón tay để giữ cả bàn tay, anh hiểu nguyên tắc đó mà. Anh đã chọn bắt tay giữ vững cục diện Hội Đồng thì cứ yên tâm cầm bút ký lệnh tiến công, mọi thủ tục giải trình hậu phương cứ để bộ phận tham mưu của tôi thu xếp cho gọn ghẽ.",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": 2 } },
-        { "addStat": { "stat": "NhanTamDan", "delta": -2 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 2
+          }
+        },
+        {
+          "addStat": {
+            "stat": "NhanTamDan",
+            "delta": -2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "charState": { "char": "vinh", "state": "alive" } }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "charState": {
+                  "char": "vinh",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_05a_vinh_ben_so_bia_xanh"
@@ -208,8 +335,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "charState": { "char": "vinh", "state": "alive" } }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "charState": {
+                  "char": "vinh",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_05a_vinh_ben_so_bia_xanh"
@@ -226,22 +360,48 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "vinh" },
-          { "charState": { "char": "vinh", "state": "alive" } }
+          {
+            "charAlive": "vinh"
+          },
+          {
+            "charState": {
+              "char": "vinh",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Bốn ngôi sao vàng trên vai áo nặng hơn nhiều so với hồi cậu mới bước chân qua cổng đá Quang Trung, phải không? Ngồi xuống uống ngụm trà nóng đã, ngoài kia sương muối xuống dày lắm rồi, đến cửa kính hai lớp cũng đọng hơi lạnh.\n\nThầy nhìn thấy cuốn sổ bìa xanh trên bàn cậu vẫn còn mấy trang trắng cuối cùng, và khe bút thầy vừa gõ nhẹ lên mặt bàn vẫn nhắc một câu cũ. Cậu có nhớ hồi mới học sa bàn thầy từng hỏi cậu điều gì quan trọng nhất khi đối diện một trận đánh lớn không?\n\nChậm ba nhịp là mất nửa đội hình rồi đấy, nhưng vội một nhịp sai lương tâm thì mất cả một thế hệ lính sau này. Đừng viết điều mình chưa làm được, và cũng đừng ký điều mình không dám đọc to trước mặt những người đang cầm súng dưới Thung Lũng Bến Đá.",
+      "text": "Bốn ngôi sao vàng trên vai áo nặng hơn nhiều so với hồi cậu mới bước chân qua cổng đá Quang Trung, phải không? Ngồi xuống uống ngụm trà nóng đã, ngoài kia sương muối xuống dày lắm rồi, đến cửa kính hai lớp cũng đọng hơi lạnh.\n\nThầy nhìn thấy cuốn sổ bìa xanh trên bàn cậu vẫn còn mấy trang trắng cuối cùng. Cậu có nhớ hồi mới học sa bàn thầy từng hỏi cậu điều gì quan trọng nhất khi đối diện một trận đánh lớn không?\n\nChậm ba nhịp là mất nửa đội hình rồi đấy, nhưng vội một nhịp sai lương tâm thì mất cả một thế hệ lính sau này. Đừng viết điều mình chưa làm được, và cũng đừng ký điều mình không dám đọc to trước mặt những người đang cầm súng dưới Thung Lũng Bến Đá.",
       "effects": [
-        { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
-        { "addRel": { "char": "vinh", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "vinh",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "alive" } },
-              { "flag": "quang_dong_minh_xich_phong" }
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "alive"
+                }
+              },
+              {
+                "flag": "quang_dong_minh_xich_phong"
+              }
             ]
           },
           "next": "ch7_ep3_06a_quang_so_lieu_xac_suat"
@@ -249,8 +409,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "rival" } }
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "rival"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_06b_quang_luan_dieu_thanh_tich"
@@ -265,15 +432,29 @@
       "mood": "somber",
       "text": "Chiếc ghế gỗ đối diện bàn làm việc hôm nay không có bóng dáng thầy Trần Quốc Vinh. Bàn tay tôi vô thức lướt qua gáy cuốn sổ bìa xanh mà người thầy cũ từng trao lại bên sân gạch đỏ Quang Trung nhiều năm trước, cảm nhận từng nếp gấp giấy đã ngả vàng theo năm tháng.\n\nTrong đầu tôi tự nhiên vang lên tiếng gõ nhẹ của đuôi bút máy lên mặt bàn gỗ cùng câu hỏi ngược quen thuộc của thầy mỗi khi học viên vội vàng kết luận trên sa bàn. Chậm ba nhịp là mất nửa đội hình, nhưng bỏ quên con người để chạy theo kết quả trên giấy thì không còn gì để viết vào trang cuối cùng.\n\nTôi hít sâu một hơi lạnh qua khe cửa sổ, tự nhắc mình giữ đầu óc tỉnh táo như những đêm gác đầu tiên ngoài Thiên Minh trước khi bước sang bàn phân tích tác chiến.",
       "effects": [
-        { "addStat": { "stat": "KyLuat", "delta": 2 } }
+        {
+          "addStat": {
+            "stat": "KyLuat",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "alive" } },
-              { "flag": "quang_dong_minh_xich_phong" }
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "alive"
+                }
+              },
+              {
+                "flag": "quang_dong_minh_xich_phong"
+              }
             ]
           },
           "next": "ch7_ep3_06a_quang_so_lieu_xac_suat"
@@ -281,8 +462,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "rival" } }
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "rival"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_06b_quang_luan_dieu_thanh_tich"
@@ -299,13 +487,25 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "quang" },
-          { "charState": { "char": "quang", "state": "alive" } }
+          {
+            "charAlive": "quang"
+          },
+          {
+            "charState": {
+              "char": "quang",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Tôi vừa xoay nắp bút máy kiểm lại ba mô hình mô phỏng mới nhất dựa trên mật độ nhiễu sóng Thiết Phong gửi về từ trạm biên giới. Cảm tính không giữ nổi chốt đâu, nên tôi đã loại bỏ toàn bộ giả định lạc quan để tính xác suất xấu nhất cho mười hai giờ đầu tiên.\n\nNếu Hắc Ưng dồn toàn bộ pháo phản lực tầm xa qua đèo Bến Đá đúng lúc sương mù hạ thấp vào nửa đêm, xác suất sụp một mắt xích liên lạc vô tuyến là bốn mươi hai phần trăm. Nhưng bù lại, tốc độ tiếp cận quá nhanh khiến đội hình thiết giáp địch bị kéo giãn hai bên sườn núi hẹp.\n\nĐại Nguyên Soái quyết định giữ lực lượng dự bị chiến lược đặt ở đâu ngay bây giờ sẽ định đoạt hoàn toàn thế trận trước bình minh, cũng như quyết định lượng dầu dự trữ còn lại cho cả hai chiến khu.",
+      "text": "Tôi vừa chạy lại ba mô hình mô phỏng mới nhất dựa trên mật độ nhiễu sóng Thiết Phong gửi về từ trạm biên giới. Cảm tính không giữ nổi chốt đâu, nên tôi đã loại bỏ toàn bộ giả định lạc quan để tính xác suất xấu nhất cho mười hai giờ đầu tiên.\n\nNếu Hắc Ưng dồn toàn bộ pháo phản lực tầm xa qua đèo Bến Đá đúng lúc sương mù hạ thấp vào nửa đêm, xác suất sụp một mắt xích liên lạc vô tuyến là bốn mươi hai phần trăm. Nhưng bù lại, tốc độ tiếp cận quá nhanh khiến đội hình thiết giáp địch bị kéo giãn hai bên sườn núi hẹp.\n\nĐại Nguyên Soái quyết định giữ lực lượng dự bị chiến lược đặt ở đâu ngay bây giờ sẽ định đoạt hoàn toàn thế trận trước bình minh, cũng như quyết định lượng dầu dự trữ còn lại cho cả hai chiến khu.",
       "effects": [
-        { "addRel": { "char": "quang", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "quang",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_07_choice_bo_tri_luc_luong_chu_luc"
     },
@@ -318,8 +518,15 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "quang" },
-          { "charState": { "char": "quang", "state": "rival" } }
+          {
+            "charAlive": "quang"
+          },
+          {
+            "charState": {
+              "char": "quang",
+              "state": "rival"
+            }
+          }
         ]
       },
       "text": "Số liệu thực địa cho thấy tuyến Bến Đá đang căng như dây đàn, nhưng tính bằng xác suất đi thì đây lại là cơ hội hiếm hoi để bứt hẳn tỷ số chiến dịch trong một đêm. Chỉ cần ta dồn toàn bộ hỏa lực nặng đè bẹp mũi tiên phong Thiết Phong, mọi tiếng ồn ào ở hậu phương sẽ tự động im bặt.\n\nTôi hiểu Thủ trưởng vẫn bận tâm đến các cụm trạm xá hay hành lang dân sự nằm ven thung lũng. Song lịch sử quân sự không chấm điểm cho sự do dự, và Hội Đồng sáng mai chỉ muốn nhìn thấy đường ranh đỏ trên sa bàn bị đẩy lùi qua bên kia sông biên giới.\n\nXin Đại Nguyên Soái sớm chốt phương án điều động lực lượng dự bị chiến lược để phòng tác chiến phát lệnh xuống các quân đoàn trước khi cửa sổ thời cơ khép lại.",
@@ -343,8 +550,18 @@
           "id": "c21_neo_la_chan_radar_va_song",
           "label": "Dồn công binh viễn thông và kíp phòng không cơ động bảo vệ chuỗi trạm radar dẫn đường từ Bắc Vực xuống Long Vũ",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep3_07a_tang_cuong_la_chan_radar"
         },
@@ -352,8 +569,18 @@
           "id": "c21_giu_hanh_lang_dan_ben_da",
           "label": "Đưa lữ đoàn cơ giới nhẹ và đội công binh cầu đường án ngữ cửa ngõ Thung Lũng Bến Đá để che chắn khu dân sơ tán",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep3_07b_day_quan_co_dong_ben_da"
         },
@@ -361,8 +588,18 @@
           "id": "c21_tap_trung_phao_danh_duong_sat",
           "label": "Tập trung toàn bộ pháo phản lực và không quân chiến thuật sẵn sàng tập kích phủ đầu tuyến tiếp vận đường sắt của Hắc Ưng",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -5 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -5
+              }
+            }
           ],
           "next": "ch7_ep3_07c_tap_trung_phao_kich_duong_sat"
         },
@@ -370,8 +607,18 @@
           "id": "c21_phan_tan_dai_chi_huy_song_song",
           "label": "Chia khối dự bị thành hai cụm chỉ huy song song giữa Bắc Vực và Long Vũ kèm đường dây hữu tuyến dự phòng",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep3_07d_phan_tan_dai_chi_huy_lien_khu"
         }
@@ -385,7 +632,9 @@
       "text": "Các khẩu đội tên lửa tầm thấp và xe tiếp sóng cơ động lập tức được lệnh rời hầm trú ẩn, bám theo sườn núi phủ tuyết để gia cố vành đai cảnh giới điện tử. Tôi hiểu rõ Hắc Ưng luôn đánh mù mắt chỉ huy trước khi tung thiết giáp.\n\nNhờ những mảnh dữ liệu giải mã thu thập được từ tuyến Bắc Vực hồi cuối mùa thu, kíp kỹ thuật nhanh chóng dựng xong các trạm lặp tín hiệu giả để đánh lạc hướng tên lửa dò sóng đối phương. Nhiều tốp máy bay không người lái gây nhiễu vừa bay qua đèo đã lập tức bị bắn hạ.\n\nSức ép trên bản đồ chưa giảm nhưng đôi mắt của toàn bộ mặt trận vẫn sáng rõ dưới tầng mây xám đặc, giúp các sư đoàn dưới thung lũng không bị rơi vào cảnh mù thông tin.",
       "branches": [
         {
-          "condition": { "flag": "giai_ma_bay_hac_ung" },
+          "condition": {
+            "flag": "giai_ma_bay_hac_ung"
+          },
           "next": "ch7_ep3_08_ham_truyen_tin_ban_do"
         }
       ],
@@ -420,14 +669,23 @@
       "type": "narration",
       "location": "Hầm Chỉ Huy Tiền Phương Tầng Ngầm — Bộ Tổng Tham Mưu",
       "mood": "calm",
-      "text": "Sau phiên họp Hội Đồng, tôi rời tầng kính sáng choang xuống thẳng hầm truyền tin dã chiến nằm sâu ba tầng bê tông cốt thép bên dưới tòa nhà Bộ Tổng Tham Mưu. Ở đây không có bảng trình chiếu hào nhoáng, chỉ có tiếng máy điện báo gõ lạch cạch và hơi ấm phả ra từ những bình trà đặc.\n\nBản đồ giấy khổ lớn trải dài trên mặt bàn gỗ thông còn vương đầy vết ghim đồng và nét bút chì xanh đỏ nối từ đèo Bến Đá xuống các cụm trường học, trạm xá vùng cao. Ngoài hành lang, bước chân giày bốt của người lính quen thuộc vang lên đều đặn.\n\nGiữa hàng trăm bức điện mật dày đặc con số thống kê, tôi vẫn cần nghe tiếng nói thật của những người đang đứng sát ranh giới sống chết ngoài kia trước khi bước vào đêm dài nhất của chiến dịch.",
+      "text": "Rời tầng kính sáng choang, tôi xuống thẳng hầm truyền tin dã chiến nằm sâu ba tầng bê tông bên dưới Bộ Tổng Tham Mưu. Dưới này không có màn chiếu hào nhoáng, chỉ có tiếng máy điện báo gõ lạch cạch, mùi trà đặc quyện mùi lạc rang và mấy củ khoai luộc đặt ké trên nóc máy biến thế cho khỏi nguội.\n\nTrong góc phòng, hai chiến sĩ thông tin quê Quảng Nam và Hải Phòng đang cười rinh rích trêu nhau xem giọng vùng nào nghe rõ hơn qua đường dây hữu tuyến rè tiếng gió núi. Bầu không khí ấm áp, mộc mạc ấy làm vai áo cứng nhắc của bộ đại lễ bốn sao bỗng nhẹ đi đôi chút.\n\nTrên mặt bàn gỗ thông trải rộng tấm bản đồ giấy chi chít ghim đồng nối từ đèo Bến Đá xuống các cụm trường học, trạm xá vùng cao. Ngoài hành lang, tiếng bước chân giày bốt quen thuộc vang lên đều đặn.",
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
-              { "charState": { "char": "khang", "state": "alive" } },
-              { "notFlag": "khang_bat_dong_thien_lang" }
+              {
+                "charAlive": "khang"
+              },
+              {
+                "charState": {
+                  "char": "khang",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "khang_bat_dong_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep3_08a_khang_go_hai_nhip"
@@ -444,23 +702,51 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "khang" },
-          { "charState": { "char": "khang", "state": "alive" } },
-          { "notFlag": "khang_bat_dong_thien_lang" }
+          {
+            "charAlive": "khang"
+          },
+          {
+            "charState": {
+              "char": "khang",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "khang_bat_dong_thien_lang"
+          }
         ]
       },
-      "text": "Hồi nãy đứng trên sảnh kính thấy bốn ngôi sao vàng của ông sáng trưng dưới đèn, tui tưởng ông quên luôn đường xuống hầm đất này rồi chớ! Ngồi đây hai thằng mình thôi, bỏ hết chữ Thủ trưởng qua một bên đi ông bạn giường tầng.\n\n*Tách*. Cái bật lửa cũ hồi ở Xích Phong tui vẫn giữ bên túi áo ngực nè. Cho tui gõ hai cái lên vai ông cái coi: còn nghe nhau là còn đội hình, dù mai mốt ông có thành Tổng Tư Lệnh đi nữa thì dưới Bến Đá kia tụi tui vẫn giữ lưng cho ông.\n\nNhớ kỹ lời tui dặn nha: coi chừng cái bản đồ nó lừa mắt mình đó nha. Mấy ông tham mưu cứ chấm tròn mấy cái kho đạn trên giấy, chứ tui vừa bay thị sát về thấy dân bản kéo nhau chui đầy vô mấy hốc đá trong thung lũng tránh rét rồi.",
+      "text": "Hồi nãy đứng trên sảnh kính thấy bốn ngôi sao vàng của ông sáng trưng dưới đèn, tui tưởng ông quên luôn đường xuống hầm đất này rồi chớ! Ngồi đây hai thằng mình thôi, bỏ hết chữ Thủ trưởng qua một bên đi — nhìn bốn ngôi sao ngồi cạnh ấm nhôm móp với đĩa khoai luộc trông vừa buồn cười vừa thân thiệt ông bạn giường tầng ạ.\n\nBật lửa cũ hồi ở Xích Phong tui vẫn giữ bên túi áo ngực nè. Đưa vai đây tui vỗ hai cái lấy hên coi: còn nghe nhau là còn đội hình, dù mai mốt ông có thành Tổng Tư Lệnh đi nữa thì dưới Bến Đá kia tụi tui vẫn giữ lưng cho ông.\n\nMà nhớ kỹ lời tui dặn nha: coi chừng cái bản đồ nó lừa mắt mình đó nha. Mấy ông tham mưu cứ chấm tròn mấy cái kho đạn trên giấy, chứ tui vừa bay thị sát về thấy dân bản kéo nhau chui đầy vô mấy hốc đá trong thung lũng tránh rét rồi.",
       "effects": [
-        { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-        { "addRel": { "char": "khang", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 3
+          }
+        },
+        {
+          "addRel": {
+            "char": "khang",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } },
-              { "notFlag": "ha_bat_dong_bac_vuc" }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "ha_bat_dong_bac_vuc"
+              }
             ]
           },
           "next": "ch7_ep3_09a_ha_tam_ban_do_cham_chi"
@@ -478,9 +764,18 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } },
-              { "notFlag": "ha_bat_dong_bac_vuc" }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "ha_bat_dong_bac_vuc"
+              }
             ]
           },
           "next": "ch7_ep3_09a_ha_tam_ban_do_cham_chi"
@@ -497,23 +792,51 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "ha" },
-          { "charState": { "char": "ha", "state": "alive" } },
-          { "notFlag": "ha_bat_dong_bac_vuc" }
+          {
+            "charAlive": "ha"
+          },
+          {
+            "charState": {
+              "char": "ha",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "ha_bat_dong_bac_vuc"
+          }
         ]
       },
       "text": "Đại Nguyên Soái nhìn thẳng vào ba vòng tròn tôi vừa khoanh bằng cây bút chì 2B này đi. Đây không phải kho đạn hay trạm chỉ huy gì của Thiết Phong cả, mà là hai bệnh xá dã chiến và ba hang đá chứa hơn hai nghìn tám trăm người già, phụ nữ với trẻ nhỏ từ vùng đệm dồn về.\n\nTừ tối qua tới giờ, điện máy phát ở bệnh xá số 2 cứ chập chờn từng hồi vì ưu tiên cho các đài pháo, nhưng chúng tôi vẫn giữ ấm được buồng mổ nhờ bếp than củi. Điều tôi lo nhất lúc này không phải thiếu thuốc tê, mà là bên bàn tác chiến trên kia có kẻ đang coi cả Thung Lũng Bến Đá là vùng trắng sạch bóng dân.\n\nTôi nói thẳng trước mặt Thủ trưởng: nếu bất kỳ quả bom nào rơi xuống ba tọa độ chì này, cái danh hiệu Hộ Tinh Trấn Tâm trên vai áo anh sẽ không bao giờ rửa sạch nổi đâu.",
       "effects": [
-        { "addStat": { "stat": "NhanTamDan", "delta": 2 } },
-        { "addRel": { "char": "ha", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "NhanTamDan",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "ha",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "linh" },
-              { "charState": { "char": "linh", "state": "alive" } },
-              { "notFlag": "linh_hi_sinh_tram_radar" }
+              {
+                "charAlive": "linh"
+              },
+              {
+                "charState": {
+                  "char": "linh",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "linh_hi_sinh_tram_radar"
+              }
             ]
           },
           "next": "ch7_ep3_10a_linh_canh_bao_song_sach"
@@ -521,8 +844,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
-              { "charState": { "char": "thao", "state": "alive" } }
+              {
+                "charAlive": "thao"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_10b_thao_ho_so_doi_chieu"
@@ -540,9 +870,18 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "linh" },
-              { "charState": { "char": "linh", "state": "alive" } },
-              { "notFlag": "linh_hi_sinh_tram_radar" }
+              {
+                "charAlive": "linh"
+              },
+              {
+                "charState": {
+                  "char": "linh",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "linh_hi_sinh_tram_radar"
+              }
             ]
           },
           "next": "ch7_ep3_10a_linh_canh_bao_song_sach"
@@ -550,8 +889,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
-              { "charState": { "char": "thao", "state": "alive" } }
+              {
+                "charAlive": "thao"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_10b_thao_ho_so_doi_chieu"
@@ -568,21 +914,42 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "linh" },
-          { "charState": { "char": "linh", "state": "alive" } },
-          { "notFlag": "linh_hi_sinh_tram_radar" }
+          {
+            "charAlive": "linh"
+          },
+          {
+            "charState": {
+              "char": "linh",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "linh_hi_sinh_tram_radar"
+          }
         ]
       },
-      "text": "Báo cáo Đại Nguyên Soái, toàn bộ băng tần từ 03 giờ 40 đến giờ đang xuất hiện hai luồng tín hiệu rất lạ. Một mặt Thiết Phong tung màn nhiễu trắng phủ kín các trạm biên giới, mặt khác lại để hở một kênh đơn băng tần 148.725 MHz trong suốt kỳ lạ.\n\nSóng sạch quá mới là sóng có bẫy — câu này em giữ từ hồi Thiên Minh tới tận trạm radar Bắc Vực chưa bao giờ sai. Tuy nhiên lần này nhịp gõ định danh đầu kênh lại trùng khớp hoàn toàn với mã khóa riêng của đoàn tàu chỉ huy cơ động mang mật danh Hắc Ưng.\n\nĐầu ngón tay em gõ kiểm tra lại từng nhịp Morse trên bảng đồng khắc cũ: đối phương đang dựng sẵn kênh đàm phán trực tiếp, và em đã khóa máy ghi âm liên tục phòng trường hợp họ chủ động gọi sang đây.",
+      "text": "Báo cáo Đại Nguyên Soái, toàn bộ băng tần từ 03 giờ 40 đến giờ đang xuất hiện hai luồng tín hiệu rất lạ. Một mặt Thiết Phong tung màn nhiễu trắng phủ kín các trạm biên giới, mặt khác lại để hở một kênh đơn băng tần 148.725 MHz trong suốt kỳ lạ.\n\nSóng sạch quá mới là sóng có bẫy — câu này em giữ từ hồi Thiên Minh tới tận trạm radar Bắc Vực chưa bao giờ sai. Tuy nhiên lần này nhịp gõ định danh đầu kênh lại trùng khớp hoàn toàn với mã khóa riêng của đoàn tàu chỉ huy cơ động mang mật danh Hắc Ưng.\n\nEm đã đối chiếu kỹ từng nhịp Morse trên bảng đồng khắc cũ: đối phương đang dựng sẵn kênh đàm phán trực tiếp, và em đã khóa máy ghi âm liên tục phòng trường hợp họ chủ động gọi sang đây.",
       "effects": [
-        { "addRel": { "char": "linh", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "linh",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
-              { "charState": { "char": "thao", "state": "alive" } }
+              {
+                "charAlive": "thao"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_10b_thao_ho_so_doi_chieu"
@@ -599,14 +966,31 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "thao" },
-          { "charState": { "char": "thao", "state": "alive" } }
+          {
+            "charAlive": "thao"
+          },
+          {
+            "charState": {
+              "char": "thao",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được — và sóng mã hóa chỉ huy của Hắc Ưng cũng vậy. Tôi vừa gấp góc kiểm lại hồ sơ kỹ thuật do bộ phận phản gián chiến trường gửi về cách đây mười phút.\n\nThiết Phong cố ý đẩy cụm xe tiếp dầu và pháo tự hành vào trú ẩn ngay sát các hốc đá dân cư ở Thung Lũng Bến Đá. Hắc Ưng đang đánh cược vào tâm lý của Đại Nguyên Soái: hoặc ông chần chừ đánh mất thời cơ tiêu diệt chủ lực địch, hoặc ông nổ súng trùm lên cả dân thường để tự phá hủy uy tín hậu phương của chính mình.\n\nĐừng để đối phương ép chúng ta bước vào chiếc bẫy hai đầu ấy mà không chuẩn bị đường lui cho người dân lẫn đường khóa chặt vòng vây của chính họ.",
+      "text": "Giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được — và sóng mã hóa chỉ huy của Hắc Ưng cũng vậy. Đây là bản hồ sơ kỹ thuật do bộ phận phản gián chiến trường gửi về cách đây mười phút.\n\nThiết Phong cố ý đẩy cụm xe tiếp dầu và pháo tự hành vào trú ẩn ngay sát các hốc đá dân cư ở Thung Lũng Bến Đá. Hắc Ưng đang đánh cược vào tâm lý của Đại Nguyên Soái: hoặc ông chần chừ đánh mất thời cơ tiêu diệt chủ lực địch, hoặc ông nổ súng trùm lên cả dân thường để tự phá hủy uy tín hậu phương của chính mình.\n\nĐừng để đối phương ép chúng ta bước vào chiếc bẫy hai đầu ấy mà không chuẩn bị đường lui cho người dân lẫn đường khóa chặt vòng vây của chính họ.",
       "effects": [
-        { "addStat": { "stat": "KyLuat", "delta": 2 } },
-        { "addRel": { "char": "thao", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "KyLuat",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "thao",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_11_kenh_tien_tuyen_ben_da"
     },
@@ -628,8 +1012,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "son" },
-              { "charState": { "char": "son", "state": "alive" } }
+              {
+                "charAlive": "son"
+              },
+              {
+                "charState": {
+                  "char": "son",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_11a_son_giu_suon_doi"
@@ -637,8 +1028,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "nam" },
-              { "charState": { "char": "nam", "state": "alive" } }
+              {
+                "charAlive": "nam"
+              },
+              {
+                "charState": {
+                  "char": "nam",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_11b_nam_kiem_tra_day_trang_bi"
@@ -646,8 +1044,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "loc" },
-              { "charState": { "char": "loc", "state": "alive" } }
+              {
+                "charAlive": "loc"
+              },
+              {
+                "charState": {
+                  "char": "loc",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_11c_loc_bao_cao_tuyen_day"
@@ -664,21 +1069,45 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "son" },
-          { "charState": { "char": "son", "state": "alive" } }
+          {
+            "charAlive": "son"
+          },
+          {
+            "charState": {
+              "char": "son",
+              "state": "alive"
+            }
+          }
         ]
       },
       "text": "Báo cáo Đại Nguyên Soái. Sư đoàn khóa chặt hai mỏm Bến Đá. Pháo Thiết Phong dội ba đợt rồi. Chưa lính nào rời vị trí.\n\nThuộc tên từng người rồi. Lính của tôi, tôi chịu. Đạn còn đủ giữ tới sáng. Nhưng dưới chân đồi còn dân.\n\nĐường mòn đá hẹp lắm. Ngắn thôi. Xin lệnh mở hành lang rút. Tôi giữ lưng cho họ qua.\n\nSương tan là địch xung phong. Tôi giữ chốt tới cùng.",
       "effects": [
-        { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
-        { "addRel": { "char": "son", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "son",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "loc" },
-              { "charState": { "char": "loc", "state": "alive" } }
+              {
+                "charAlive": "loc"
+              },
+              {
+                "charState": {
+                  "char": "loc",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_11c_loc_bao_cao_tuyen_day"
@@ -695,14 +1124,31 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "nam" },
-          { "charState": { "char": "nam", "state": "alive" } }
+          {
+            "charAlive": "nam"
+          },
+          {
+            "charState": {
+              "char": "nam",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Chào Đại Nguyên Soái, ngoài ni gió bắc thổi rát mặt nhưng anh em vẫn chắc tay súng lắm. Tôi vừa đi kiểm lại từng quai ba lô, dây đeo súng với túi đạn dự phòng cho mấy đứa tân binh mới lên chốt hồi chiều.\n\nChú giữ vững trên Bộ Chỉ Huy nghe, cái nghề ni sai một li là mất một nhà. Ở dưới ni tụi anh chia nhau từng bi-đông trà gừng nóng giữ ấm rồi, lính tráng mệt được, chứ không được để lưng đồng đội lạnh giữa mùa đông.\n\nChỉ mong trên nớ quyết cho khéo cái chỗ khu hầm dân trú rét dưới khe suối. Còn sườn đồi này anh em tui quyết không nhường Thiết Phong lấy nửa bước chân.",
+      "text": "Chào Đại Nguyên Soái, ngoài ni gió bắc thổi rát mặt nhưng anh em vẫn chắc tay súng lắm. Tôi vừa đi kiểm lại từng quai ba lô, dây đeo súng cho mấy đứa tân binh — tụi nhỏ luống cuống buộc quai súng xoắn tít lại, nhìn y chang chú hồi đêm đầu tiên gác vọng Thiên Minh!\n\nMấy anh em chuyền tay nhau đúng một bình tông nước chè gừng nóng cho đỡ run cầm cập, nói đùa lên tới bốn sao trên Thủ đô chắc không phải uống nước chè đặc pha trong bình tông móp mô chú hè. Lính tráng mệt được, chứ không được để lưng đồng đội lạnh giữa mùa đông.\n\nChú giữ vững trên Bộ Chỉ Huy nghe, cái nghề ni sai một li là mất một nhà. Chỉ mong trên nớ quyết cho khéo chỗ khu hầm dân trú rét dưới khe suối. Còn sườn đồi này anh em tui quyết không nhường Thiết Phong nửa bước chân.",
       "effects": [
-        { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
-        { "addRel": { "char": "nam", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "nam",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_12_hau_can_va_ban_lang"
     },
@@ -715,14 +1161,31 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "loc" },
-          { "charState": { "char": "loc", "state": "alive" } }
+          {
+            "charAlive": "loc"
+          },
+          {
+            "charState": {
+              "char": "loc",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Dạ báo cáo Đại Nguyên Soái, tôi là Bùi Văn Lộc đang trực giữ đầu mối dây trần số 2 tại mỏm đá Yên Ngựa đây ạ! Hai tổ nối cáp dự phòng vừa kéo xong tuyến dây bọc thép luồn qua khe suối cạn trước khi pháo địch cày nát mặt đường nhựa.\n\nHồi mới ở Thiên Minh, em còn run tay buộc sai cả nút dây ba lô để anh phải ở lại chỉ từng chút một. Tới hôm nay đứng giữa gió rét Bến Đá này, tôi dám thưa chắc với Thủ trưởng một câu: anh cứ yên tâm chỉ huy ở trên đó, chỗ dây liên lạc này em cột chặt rồi.\n\nDù lát nữa Thiết Phong có bật máy phá sóng mạnh tới đâu, đường dây đồng dưới chân núi này vẫn không đứt đâu Thủ trưởng!",
+      "text": "Dạ báo cáo Đại Nguyên Soái, tôi là Bùi Văn Lộc đang trực giữ đầu mối dây trần số 2 tại mỏm đá Yên Ngựa đây ạ! Hai tổ nối cáp dự phòng vừa kéo xong tuyến dây bọc thép luồn qua khe suối cạn trước khi pháo địch cày nát mặt đường nhựa.\n\nHồi mới ở Thiên Minh, em còn run tay buộc sai cả nút dây ba lô để anh Nam với anh la quá trời. Tới hôm nay đứng giữa gió rét Bến Đá này, tôi dám thưa chắc với Thủ trưởng một câu: anh cứ yên tâm chỉ huy ở trên đó, chỗ dây liên lạc này em cột chặt rồi.\n\nDù lát nữa Thiết Phong có bật máy phá sóng mạnh tới đâu, đường dây đồng dưới chân núi này vẫn không đứt đâu Thủ trưởng!",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": 2 } },
-        { "addRel": { "char": "loc", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "loc",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_12_hau_can_va_ban_lang"
     },
@@ -744,8 +1207,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "bay" },
-              { "charState": { "char": "bay", "state": "alive" } }
+              {
+                "charAlive": "bay"
+              },
+              {
+                "charState": {
+                  "char": "bay",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_12a_bay_chuyen_xe_cuoi"
@@ -753,8 +1223,12 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "tam" },
-              { "notFlag": "tam_hi_sinh_thien_lang" }
+              {
+                "charAlive": "tam"
+              },
+              {
+                "notFlag": "tam_hi_sinh_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep3_12b_tam_giu_bep_am_ben_da"
@@ -762,8 +1236,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "dung" },
-              { "charState": { "char": "dung", "state": "alive" } }
+              {
+                "charAlive": "dung"
+              },
+              {
+                "charState": {
+                  "char": "dung",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_12c_dung_trinh_sat_mo_duong"
@@ -771,8 +1252,12 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "gia_lang" },
-              { "notFlag": "gia_lang_hi_sinh" }
+              {
+                "charAlive": "gia_lang"
+              },
+              {
+                "notFlag": "gia_lang_hi_sinh"
+              }
             ]
           },
           "next": "ch7_ep3_12d_gia_lang_bao_con_nuoc_nui"
@@ -789,13 +1274,25 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "bay" },
-          { "charState": { "char": "bay", "state": "alive" } }
+          {
+            "charAlive": "bay"
+          },
+          {
+            "charState": {
+              "char": "bay",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Alo Thủ trưởng trên nớ nghe tui nói rõ không? Tui là Bảy lái xe đây! Mấy thùng thuốc bổ sung từ Long Vũ tui chuyển giao hết cho trạm xá dã chiến rồi, còn dư mấy phong kẹo gừng trong hộc táp-lô cũng chia cho tụi nhỏ sơ tán ngậm cho ấm bụng.\n\nĐường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người. Bây giờ dàn xe tải mười hai chiếc của tụi tui đang nổ máy sẵn ở ngã ba suối cạn, chỉ chờ lệnh của Đại Nguyên Soái là quay đầu vô thung lũng chở bà con hoặc kéo pháo ra liền.\n\nCó điều dốc đá trơn lắm, xe chạy có đèn gầm mà phải chia làm hai tốp mới không kẹt lối hẹp được nghe Thủ trưởng!",
+      "text": "Alô Thủ trưởng trên nớ nghe tui nói rõ không? Tui là Bảy lái xe đây! Mấy thùng thuốc bổ sung từ Long Vũ tui chuyển giao hết cho trạm xá dã chiến rồi, còn dư mấy phong kẹo gừng trong hộc táp-lô cũng chia cho tụi nhỏ sơ tán hết trơn — mấy đứa nhỏ ngậm kẹo cay xè mà cười híp mắt quên luôn tiếng đạn pháo ngoài đầu đèo!\n\nĐường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người. Bây giờ dàn xe tải mười hai chiếc của tụi tui đang nổ máy sẵn ở ngã ba suối cạn, chỉ chờ lệnh Đại Nguyên Soái là quay đầu vô thung lũng chở bà con hoặc kéo pháo ra liền.\n\nTrận này xong xuôi tui xin gửi một thùng kẹo gừng thẳng lên Bộ Tổng Tham Mưu khao các Thủ trưởng nghen, có điều dốc đá trơn lắm, xe phải chia làm hai tốp mới không kẹt lối hẹp được!",
       "effects": [
-        { "addRel": { "char": "bay", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "bay",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_13_choice_cuu_ho_hau_can_ben_da"
     },
@@ -808,13 +1305,22 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "tam" },
-          { "notFlag": "tam_hi_sinh_thien_lang" }
+          {
+            "charAlive": "tam"
+          },
+          {
+            "notFlag": "tam_hi_sinh_thien_lang"
+          }
         ]
       },
-      "text": "Báo cáo Đại Nguyên Soái, tui Tám anh nuôi đây! Tụi tui vừa nhóm xong ba cái bếp Hoàng Cầm giấu khói dưới khe đá, kịp nấu hơn sáu trăm suất cháo thịt băm nóng hổi cho cả lính giữ chốt lẫn bà con mới chạy pháo vô hang.\n\nHộp kim chỉ tui vẫn cất chặt trong túi áo ngực đây, hồi chiều vừa khâu lại tay áo bông rách cho hai đứa nhỏ lạc mẹ ngoài ngã ba. Mùi khói bếp quyện vô sương lạnh nghe ấm ruột gan lắm chú em ơi.\n\nTrên nớ Đại Nguyên Soái cứ chỉ đạo đội hình cho vững, dưới ni nồi cơm quân đội với nồi cháo dân bản tui ráng giữ đỏ lửa tới phút chót!",
+      "text": "Báo cáo Đại Nguyên Soái, tui Tám anh nuôi đây! Tụi tui vừa nhóm xong ba cái bếp Hoàng Cầm giấu khói dưới khe đá, kịp nấu hơn sáu trăm suất cháo thịt băm nóng hổi cho cả lính giữ chốt lẫn bà con mới chạy pháo vô hang.\n\nHộp kim chỉ trong túi ngực tui mới vừa phát huy tác dụng hồi chiều, ngồi vá lại hai cái tay áo bông rách toạc cho tụi nhỏ lạc mẹ ngoài ngã ba. Cơm khô vá được bằng muối, áo rách vá được bằng kim chỉ — mùi khói bếp quyện vô sương lạnh nghe ấm ruột gan lắm chú em ơi.\n\nTrên nớ Đại Nguyên Soái cứ chỉ đạo đội hình cho vững, dưới ni nồi cơm quân đội với nồi cháo dân bản tui ráng giữ đỏ lửa tới giọt cuối cùng!",
       "effects": [
-        { "addRel": { "char": "tam", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "tam",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_13_choice_cuu_ho_hau_can_ben_da"
     },
@@ -827,13 +1333,25 @@
       "mood": "urgent",
       "condition": {
         "all": [
-          { "charAlive": "dung" },
-          { "charState": { "char": "dung", "state": "alive" } }
+          {
+            "charAlive": "dung"
+          },
+          {
+            "charState": {
+              "char": "dung",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Báo cáo Đại Nguyên Soái! Tôi Dũng trinh sát đây, cả tổ vừa áp sát cách đoàn xe tiếp dầu của Thiết Phong chưa đầy sáu trăm mét. Bọn chúng đang lùa xe vào ẩn nấp sát vách đá phía dưới hai trạm xá dân sự!\n\nTôi vuốt lại quai mũ sắt rồi, anh em trinh sát đã đánh dấu xong bốn điểm nút cầu ngầm. Chờ tới sáng là tụi nó rút sạch hoặc dàn xong pháo nã thẳng lên đầu anh Sơn mất thôi!\n\nXin Thủ trưởng cho lệnh dứt khoát ngay bây giờ: hoặc tung quân mở đường cứu dân ra trước, hoặc đánh thẳng vô đội hình xe tải của tụi nó khi chúng còn đang kẹt trục!",
+      "text": "Báo cáo Đại Nguyên Soái! Tôi Dũng trinh sát đây, cả tổ vừa áp sát cách đoàn xe tiếp dầu của Thiết Phong chưa đầy sáu trăm mét. Bọn chúng đang lùa xe vào ẩn nấp sát vách đá phía dưới hai trạm xá dân sự!\n\nAnh em trinh sát đã đánh dấu xong bốn điểm nút cầu ngầm rồi. Chờ tới sáng là tụi nó rút sạch hoặc dàn xong pháo nã thẳng lên đầu anh Sơn mất thôi!\n\nXin Thủ trưởng cho lệnh dứt khoát ngay bây giờ: hoặc tung quân mở đường cứu dân ra trước, hoặc đánh thẳng vô đội hình xe tải của tụi nó khi chúng còn đang kẹt trục!",
       "effects": [
-        { "addRel": { "char": "dung", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "dung",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_13_choice_cuu_ho_hau_can_ben_da"
     },
@@ -846,13 +1364,22 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "gia_lang" },
-          { "notFlag": "gia_lang_hi_sinh" }
+          {
+            "charAlive": "gia_lang"
+          },
+          {
+            "notFlag": "gia_lang_hi_sinh"
+          }
         ]
       },
-      "text": "Già chào chú chỉ huy lớn trên Bộ Tổng Tham Mưu nhé. Già vừa chống cây gậy trúc gõ ba tiếng xuống bậc đá cho lũ trẻ trong hang im tiếng khóc để nghe giọng bộ đội từ dưới xuôi vọng lên.\n\nĐêm nay tiếng chim rừng không hót, gió thổi ngược từ khe núi lên mang theo mùi dầu xe nặng lắm. Rừng không giấu dấu chân người vội đâu chú à, giặc bên kia đang đưa xe sắt luồn qua lối mòn suối cạn mà ngày trước già từng vẽ gửi chú đó.\n\nDân bản vẫn giữ bếp than âm ỉ chờ trời sáng. Già chỉ xin các chú bộ đội đừng quên lối mòn người già trẻ nhỏ đang nằm tránh đạn dưới chân núi.",
+      "text": "Già chào chú chỉ huy lớn trên Bộ Tổng Tham Mưu nhé. Lũ trẻ trong hang cũng vừa nín khóc hết rồi, cả bản đang im lặng chờ nghe giọng bộ đội từ dưới xuôi vọng lên qua máy bộ đàm đây.\n\nĐêm nay tiếng chim rừng không hót, gió thổi ngược từ khe núi lên mang theo mùi dầu xe nặng lắm. Rừng không giấu dấu chân người vội đâu chú à, giặc bên kia đang đưa xe sắt luồn qua lối mòn suối cạn mà ngày trước già từng vẽ gửi chú đó.\n\nDân bản vẫn giữ bếp than âm ỉ chờ trời sáng. Già chỉ xin các chú bộ đội đừng quên lối mòn người già trẻ nhỏ đang nằm tránh đạn dưới chân núi.",
       "effects": [
-        { "addRel": { "char": "gia_lang", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "gia_lang",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_13_choice_cuu_ho_hau_can_ben_da"
     },
@@ -866,9 +1393,24 @@
           "id": "c21_uu_tien_so_tan_benh_xa_dan",
           "label": "Lệnh cho toàn bộ đoàn xe hai cầu lùi vào khe đá đón thương binh và người dân từ các bệnh xá sơ tán ra khỏi vùng nguy hiểm trước",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
-            { "addStat": { "stat": "TiepTe", "delta": -4 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -4
+              }
+            }
           ],
           "next": "ch7_ep3_14_dispatch_co_hoi_tiet_diet"
         },
@@ -876,9 +1418,24 @@
           "id": "c21_giu_hanh_lang_cam_cu_ban_dem",
           "label": "Giữ kíp trinh sát và bộ binh chốt chặt hai sườn đèo làm lá chắn sống để đoàn xe vừa chở dân vừa chuyển ngược đạn dược ra tiền tiêu",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch7_ep3_14_dispatch_co_hoi_tiet_diet"
         },
@@ -886,9 +1443,24 @@
           "id": "c21_khoa_xe_chi_cho_dan_va_pin",
           "label": "Ưu tiên tuyệt đối toàn bộ xe tải chở đạn chống tăng và pin máy phát ra trận địa pháo, yêu cầu dân bản tiếp tục bám hầm đá tại chỗ",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 5 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": -5 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": -5
+              }
+            }
           ],
           "next": "ch7_ep3_14_dispatch_co_hoi_tiet_diet"
         }
@@ -899,7 +1471,7 @@
       "type": "dispatch",
       "location": "Phòng Tác Chiến Liên Hợp — Hội Đồng Thống Soái Tối Cao",
       "mood": "urgent",
-      "text": "[BÁO CÁO TRINH SÁT HÀNG KHÔNG & TỌA ĐỘ HỎA LỰC KHẨN — 05H12]\n\n\"Ảnh nhiệt từ UAV tầm cao vừa bắt dính toàn bộ cụm xe tiếp dầu, bốn mươi xe tăng chủ lực và đoàn pháo tự hành dự bị của Khối Thiết Phong đang ùn ứ tại khu mỏ đá Thung Lũng Bến Đá để nạp nhiên liệu trước bình minh.\"\n\n\"Đánh giá thời cơ: Đây là cửa sổ tập kích hiếm có trong vòng mười lăm phút để xóa sổ nòng cốt chiến dịch Giáng Đông bằng hỏa lực áp chế diện rộng. Nếu loạt tên lửa hành trình và không quân chiến thuật đồng loạt khai hỏa ngay lúc này, toàn bộ mũi tiến công của Hắc Ưng sẽ tan rã tại chỗ.\"\n\n\"Cảnh báo giới hạn: Bán kính sát thương của loạt đạn nhiệt áp trùm thẳng lên khu bệnh xá dã chiến và ba hang đá có khoảng 2.800 dân thường đang trú ẩn. Đề nghị Đại Nguyên Soái quyết định ký hoặc hủy Lệnh Tổng Công Kích Tiệt Diệt ngay lập tức!\"",
+      "text": "[BÁO CÁO TRINH SÁT HÀNG KHÔNG & TỌA ĐỘ HỎA LỰC KHẨN — 05H12]\n\n\"Ảnh nhiệt UAV tầm cao vừa bắt dính toàn bộ cụm xe tiếp dầu, 40 xe tăng chủ lực và pháo tự hành dự bị Thiết Phong đang ùn ứ tại khu mỏ đá Bến Đá để nạp nhiên liệu trước bình minh!\"\n\n\"Thời cơ vàng trong 15 phút: Nếu loạt tên lửa hành trình và không quân chiến thuật đồng loạt khai hỏa ngay lúc này, xương sống chiến dịch Giáng Đông của Hắc Ưng sẽ tan rã tại chỗ!\"\n\n\"Cảnh báo giới hạn: Bán kính sát thương nhiệt áp trùm thẳng lên khu bệnh xá dã chiến và ba hang đá có 2.800 dân thường đang trú ẩn. Đề nghị Đại Nguyên Soái quyết định ký hoặc hủy Lệnh Tổng Công Kích Tiệt Diệt NGAY LẬP TỨC!\"",
       "next": "ch7_ep3_15_choice_lenh_oanh_tac_dan_cu"
     },
     {
@@ -908,17 +1480,39 @@
       "location": "Sảnh Kính Chiến Lược — Trước Bảng Khóa Hỏa Lực",
       "timedSeconds": 20,
       "timeoutChoiceId": "c21_cam_oanh_tac_mo_hanh_lang",
-      "text": "Bảng khóa hỏa lực không quân và pháo chiến lược đã chuyển sang đèn đỏ chờ mã xác thực của Đại Nguyên Soái. Ngoài hành lang, một số sĩ quan thuộc phái thành tích thúc giục bạn ký lệnh tổng công kích để kết thúc chiến tranh ngay trong buổi sáng.\n\nChỉ còn hai mươi giây trước khi đội hình thiết giáp Thiết Phong nạp xong nhiên liệu và tản ra khỏi mỏ đá.",
+      "text": "Nắp kính bảo vệ nút khóa hỏa lực vừa bật mở, ánh đèn đỏ quét lạnh lên mặt bàn thép. Sau tấm kính, vài sĩ quan phái thành tích gằn giọng thúc giục ký ngay để dứt điểm cuộc chiến trong buổi sáng.\n\n40 xe tăng địch đang nạp dầu. 2.800 dân thường nằm ngay bên dưới. Đồng hồ đếm ngược 20 giây đã bắt đầu nhảy số!",
       "choices": [
         {
           "id": "c21_cam_oanh_tac_mo_hanh_lang",
           "label": "Từ chối ký lệnh oanh tạc khu đệm dân cư; chỉ cho phép pháo chính xác khóa hai đầu đèo cô lập địch và bảo vệ khu hầm đá",
           "effects": [
-            { "setFlag": "tu_choi_lenh_oanh_tac_dan_cu" },
-            { "addStat": { "stat": "NhanTamDan", "delta": 8 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 5 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } },
-            { "addStat": { "stat": "TiepTe", "delta": -5 } },
+            {
+              "setFlag": "tu_choi_lenh_oanh_tac_dan_cu"
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 8
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -5
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep3_giu_nhan_tam",
@@ -933,11 +1527,33 @@
           "id": "c21_tung_dac_nhiem_tach_dich_khoi_dan",
           "label": "Hủy lệnh oanh tạc, tung lực lượng đặc nhiệm đánh thọc sườn buộc thiết giáp Thiết Phong phải cơ động rời khỏi khu trú ẩn dân sự",
           "effects": [
-            { "setFlag": "tu_choi_lenh_oanh_tac_dan_cu" },
-            { "addStat": { "stat": "NhanTamDan", "delta": 6 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": -7 } },
+            {
+              "setFlag": "tu_choi_lenh_oanh_tac_dan_cu"
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -7
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep3_giu_nhan_tam",
@@ -952,11 +1568,33 @@
           "id": "c21_duyet_oanh_tac_canh_bao_5_phut",
           "label": "Ký lệnh tổng công kích tiệt diệt sau khi thả truyền đơn và phát loa cảnh báo năm phút xuống thung lũng",
           "effects": [
-            { "setFlag": "duyet_lenh_tong_cong_tiet_diet" },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": -4 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": -10 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -5 } },
+            {
+              "setFlag": "duyet_lenh_tong_cong_tiet_diet"
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": -10
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -5
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep3_tong_cong_tiet_diet",
@@ -971,12 +1609,39 @@
           "id": "c21_duyet_lenh_tong_cong_tiet_diet",
           "label": "Ký duyệt ngay Lệnh Tổng Công Kích Tiệt Diệt toàn diện vào tọa độ mỏ đá nhằm bẻ gãy hoàn toàn xương sống Thiết Phong",
           "effects": [
-            { "setFlag": "duyet_lenh_tong_cong_tiet_diet" },
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "SiKhi", "delta": -6 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": -14 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -8 } },
-            { "addStat": { "stat": "TiepTe", "delta": -4 } },
+            {
+              "setFlag": "duyet_lenh_tong_cong_tiet_diet"
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": -14
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -8
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -4
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep3_tong_cong_tiet_diet",
@@ -999,9 +1664,18 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } },
-              { "notFlag": "ha_bat_dong_bac_vuc" }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "ha_bat_dong_bac_vuc"
+              }
             ]
           },
           "next": "ch7_ep3_17a_ha_cam_but_chi_cam_on"
@@ -1014,13 +1688,20 @@
       "type": "narration",
       "location": "Sảnh Kính Chiến Lược — Bộ Tổng Tham Mưu Tối Cao",
       "mood": "somber",
-      "text": "Tiếng bút ký rít trên mặt giấy khô khốc như tiếng xé toạc bầu không khí căng thẳng. Chỉ năm phút sau, màn hình vệ tinh phủ đầy những quầng sáng trắng lóa liên tiếp dội xuống lòng Thung Lũng Bến Đá kèm theo sóng chấn động làm rung cả mặt kính sa bàn qua đường truyền.\n\nHơn nửa số xe tiếp dầu và một phần đội hình thiết giáp Thiết Phong bốc cháy ngùn ngụt, nhưng những cột khói đen khổng lồ cũng đồng thời nuốt trọn lấy sườn mỏ đá nơi ba hàng chữ chì cũ từng đánh dấu. Một số sĩ quan nhìn xuống bảng điện báo mà không ai cất nổi lời chúc mừng.\n\nNgoài cửa phòng họp, tiếng bước chân gấp gáp nện thẳng lên sàn đá hoa cương như báo hiệu một rạn nứt không gì hàn gắn nổi.",
+      "text": "Ngòi bút rít khô khốc trên tờ lệnh ký như tiếng xé vải. Năm phút sau, màn hình vệ tinh lóa trắng liên tiếp những quầng sáng nhiệt áp dội xuống lòng Thung Lũng Bến Đá, sóng chấn động truyền qua micro làm mặt kính sa bàn rung bần bật.\n\nHơn nửa đội hình xe tăng và xe tiếp dầu Thiết Phong bốc cháy ngùn ngụt, nhưng những cột khói đen đặc cũng đồng thời nuốt trọn sườn mỏ đá nơi ba vòng tròn bút chì 2B từng đánh dấu. Không một tiếng chúc mừng nào bật lên trong căn phòng kính.\n\nNgoài hành lang, tiếng bước chân dồn dập nện thẳng lên sàn đá hoa cương như tiếng gõ cửa của một bản án không thể gỡ bỏ.",
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_17b_ha_phan_doi_va_cat_dut"
@@ -1037,14 +1718,28 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "ha" },
-          { "charState": { "char": "ha", "state": "alive" } },
-          { "notFlag": "ha_bat_dong_bac_vuc" }
+          {
+            "charAlive": "ha"
+          },
+          {
+            "charState": {
+              "char": "ha",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "ha_bat_dong_bac_vuc"
+          }
         ]
       },
-      "text": "Tôi vừa nhận được điện từ bác sĩ trực ở bệnh xá số 2 Bến Đá: đạn pháo của mình chỉ khóa chặt hai đầu đèo, khu hầm đá hoàn toàn bình yên và đoàn xe tải đã bắt đầu lách khe suối đưa thương binh ra ngoài.\n\nThật lòng, lúc nghe trên tầng kính nói chuyện ký lệnh tiệt diệt, tôi đã sợ bốn ngôi sao trên vai áo anh làm anh quên mất tiếng người dân dưới thung lũng rồi chứ. Cảm ơn Thủ trưởng đã giữ lại cho quân đội mình một lương tâm sạch trước bình minh.\n\nTôi cài lại cây bút chì 2B lên vành mũ và xuống lại phòng tiếp nhận thương binh đây, cậu ráng giữ vững mặt trận phía trên nghe — đừng để Thiết Phong tràn qua đèo!",
+      "text": "Tôi vừa nhận được điện từ bác sĩ trực ở bệnh xá số 2 Bến Đá: đạn pháo của mình chỉ khóa chặt hai đầu đèo, khu hầm đá hoàn toàn bình yên và đoàn xe tải đã bắt đầu lách khe suối đưa thương binh ra ngoài.\n\nThật lòng, lúc nghe trên tầng kính nói chuyện ký lệnh tiệt diệt, tôi đã sợ bốn ngôi sao trên vai áo anh làm anh quên mất tiếng người dân dưới thung lũng rồi chứ. Cảm ơn Thủ trưởng đã giữ lại cho quân đội mình một lương tâm sạch trước bình minh.\n\nTôi xuống lại phòng tiếp nhận thương binh đây, cậu ráng giữ vững mặt trận phía trên nghe — đừng để Thiết Phong tràn qua đèo!",
       "effects": [
-        { "addRel": { "char": "ha", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "ha",
+            "delta": 2
+          }
+        }
       ],
       "next": "ch7_ep3_18_bao_dong_vong_vay_vo_tuyen"
     },
@@ -1057,15 +1752,34 @@
       "mood": "somber",
       "condition": {
         "all": [
-          { "charAlive": "ha" },
-          { "charState": { "char": "ha", "state": "alive" } }
+          {
+            "charAlive": "ha"
+          },
+          {
+            "charState": {
+              "char": "ha",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Đường dây nối với bệnh xá số 2 ở Bến Đá vừa đứt hoàn toàn ngay sau loạt bom thứ ba, Đại Nguyên Soái hài lòng với bản báo cáo hiệu suất vừa rồi chưa? Hai nghìn tám trăm con người không có lấy một khẩu súng trên tay, vậy mà họ lại bị tính chung vào tọa độ tiêu hủy!\n\nTôi rút cây bút chì 2B này ra khỏi vành mũ để trả lại cho bản đồ tác chiến của Thủ trưởng. Tôi không thể tiếp tục đứng cùng một phòng chỉ huy với người sẵn sàng đốt cháy cả bệnh xá của chính quân mình để mua lấy một trận thắng sớm.\n\nTừ giờ trở đi, tôi tự xin điều chuyển hẳn xuống đội phẫu thuật lưu động tuyến cuối — đừng gọi tên tôi lên bất kỳ bàn hội đồng nào nữa.",
+      "text": "Đường dây nối với bệnh xá số 2 ở Bến Đá đứt lìa ngay sau loạt bom thứ ba rồi — Đại Nguyên Soái đã hài lòng với bản báo cáo hiệu suất vừa rồi chưa? Hai nghìn tám trăm con người tay không tấc sắt, vậy mà họ bị tính gộp vào tọa độ tiêu hủy!\n\nCây bút chì 2B từng khoanh ba khu bệnh xá cho Thủ trưởng đây, anh cầm lấy mà tô đỏ bảng chiến công đi! Tôi không thể đứng chung một phòng chỉ huy với người sẵn sàng đốt cháy cả bệnh xá của chính quân mình để mua một trận thắng sớm.\n\nTừ giờ trở đi, tôi tự xin điều chuyển hẳn xuống đội phẫu thuật lưu động tuyến cuối — đừng gọi tên tôi lên bất kỳ bàn hội đồng nào nữa.",
       "effects": [
-        { "setFlag": "ha_bat_dong_bac_vuc" },
-        { "setCharState": { "char": "ha", "state": "estranged" } },
-        { "addRel": { "char": "ha", "delta": -4 } }
+        {
+          "setFlag": "ha_bat_dong_bac_vuc"
+        },
+        {
+          "setCharState": {
+            "char": "ha",
+            "state": "estranged"
+          }
+        },
+        {
+          "addRel": {
+            "char": "ha",
+            "delta": -4
+          }
+        }
       ],
       "next": "ch7_ep3_18_bao_dong_vong_vay_vo_tuyen"
     },
@@ -1074,7 +1788,7 @@
       "type": "narration",
       "location": "Sảnh Kính Chiến Lược — Bộ Tổng Tham Mưu Tối Cao",
       "mood": "urgent",
-      "text": "Chưa kịp định thần sau quyết định ở Thung Lũng Bến Đá, toàn bộ dãy màn hình radar và bảng tần số trong Sảnh Kính đột ngột rít lên một tràng âm thanh chói tai rồi chuyển sang màn nhiễu trắng xóa. Khối Thiết Phong vừa kích hoạt đợt bão điện từ giai đoạn hai ở cường độ cao nhất nhằm đáp trả.\n\nChỉ trong chưa đầy ba phút, gần bảy mươi phần trăm kênh vô tuyến giữa Bộ Tổng Tham Mưu với các sư đoàn Bắc Vực và cụm cảng Long Vũ bị ngắt kết nối. Hai mũi xe tăng dự bị của đối phương lợi dụng màn nhiễu lập tức tràn qua khe núi phía Tây nhằm khép chặt gọng kìm bao vây sườn chỉ huy tiền phương.\n\nÁp lực hậu cần, sức bền đường truyền và ý chí toàn mặt trận giờ đây cùng lúc bị thử thách đến giới hạn cuối cùng trong cơn bão sắt thép.",
+      "text": "Tiếng bước chân ngoài hành lang chưa kịp lắng, cả dãy màn hình radar trong Sảnh Kính đột ngột rít lên một hồi chói tai rồi trắng xóa hoàn toàn. Thiết Phong vừa bật công suất cực đại cho đợt bão nhiễu điện từ giai đoạn hai!\n\nChưa đầy ba phút, bảy mươi phần trăm kênh vô tuyến nối Thủ đô với Bắc Vực và Long Vũ tắt ngấm. Lợi dụng màn trắng điện tử, hai mũi xe tăng dự bị của đối phương lập tức tràn qua khe núi phía Tây để khép chặt gọng kìm quanh sở chỉ huy tiền phương.\n\nĐường tiếp tế, sợi dây đồng dưới đất và nhịp tim của cả mặt trận cùng lúc bị kéo căng đến giới hạn cuối cùng.",
       "next": "ch7_ep3_19_choice_vuot_bao_nhieu_song"
     },
     {
@@ -1087,9 +1801,24 @@
           "id": "c21_chuyen_huu_tuyen_co_lai_doi_hinh",
           "label": "Ngắt toàn bộ sóng vô tuyến bị lộ, chuyển sang hệ thống hữu tuyến dây trần, pháo hiệu và kéo gọn hai cánh sườn về giữ chặt trục tiếp tế",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": 4 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            }
           ],
           "next": "ch7_ep3_20_kiem_tra_vo_tran"
         },
@@ -1097,8 +1826,18 @@
           "id": "c21_lieu_linh_tong_phan_cong_xuyen_dem",
           "label": "Bất chấp mất liên lạc vô tuyến và thiếu hậu cần, lệnh cho toàn tuyến dốc sạch dầu đạn đánh thọc sâu xuyên thẳng qua đội hình địch",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": -10 } },
-            { "addStat": { "stat": "TiepTe", "delta": -12 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -10
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -12
+              }
+            }
           ],
           "next": "ch7_ep3_20_kiem_tra_vo_tran"
         },
@@ -1106,9 +1845,24 @@
           "id": "c21_xa_kho_du_tru_cuu_tram_song",
           "label": "Mở kho dự trữ chiến lược cấp tối cao phát bù nhiên liệu và pin sạch cho các trạm chuyển tiếp giữ sống mạch máu Bắc Vực – Long Vũ",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch7_ep3_20_kiem_tra_vo_tran"
         }
@@ -1124,8 +1878,15 @@
         {
           "condition": {
             "all": [
-              { "flag": "mat_kiem_soat_tuyen_tiep_te" },
-              { "statMax": { "stat": "TiepTe", "value": 39 } }
+              {
+                "flag": "mat_kiem_soat_tuyen_tiep_te"
+              },
+              {
+                "statMax": {
+                  "stat": "TiepTe",
+                  "value": 39
+                }
+              }
             ]
           },
           "next": "ch7_ep3_21a_mat_lien_lac_toan_mat_tran"
@@ -1133,8 +1894,15 @@
         {
           "condition": {
             "all": [
-              { "flag": "mat_kiem_soat_tuyen_tiep_te" },
-              { "statMax": { "stat": "SiKhi", "value": 39 } }
+              {
+                "flag": "mat_kiem_soat_tuyen_tiep_te"
+              },
+              {
+                "statMax": {
+                  "stat": "SiKhi",
+                  "value": 39
+                }
+              }
             ]
           },
           "next": "ch7_ep3_21a_mat_lien_lac_toan_mat_tran"
@@ -1142,8 +1910,15 @@
         {
           "condition": {
             "all": [
-              { "flag": "duyet_lenh_tong_cong_tiet_diet" },
-              { "statMax": { "stat": "TiepTe", "value": 39 } }
+              {
+                "flag": "duyet_lenh_tong_cong_tiet_diet"
+              },
+              {
+                "statMax": {
+                  "stat": "TiepTe",
+                  "value": 39
+                }
+              }
             ]
           },
           "next": "ch7_ep3_21a_mat_lien_lac_toan_mat_tran"
@@ -1151,8 +1926,15 @@
         {
           "condition": {
             "all": [
-              { "flag": "vo_tran_tuyen_bac_vuc" },
-              { "statMax": { "stat": "SiKhi", "value": 39 } }
+              {
+                "flag": "vo_tran_tuyen_bac_vuc"
+              },
+              {
+                "statMax": {
+                  "stat": "SiKhi",
+                  "value": 39
+                }
+              }
             ]
           },
           "next": "ch7_ep3_21a_mat_lien_lac_toan_mat_tran"
@@ -1165,7 +1947,7 @@
       "type": "narration",
       "location": "Hầm Chỉ Huy Tiền Phương — Trạng Thái Mất Sóng Toàn Tuyến",
       "mood": "somber",
-      "text": "Đèn xanh trên bảng tổng đài hữu tuyến lần lượt tắt ngấm từng bóng một, để lại tiếng ù đều đều lạnh lẽo của máy biến thế sắp cạn ắc-quy. Các đoàn xe tiếp liệu bị cắt đứt giữa đèo sương không còn đủ nhiên liệu để nổ máy quay đầu hoặc yểm trợ cho các chốt cô lập.\n\nTừ hai cánh Bắc Vực và Long Vũ không còn bất kỳ tín hiệu hồi đáp nào truyền về Sảnh Kính. Chỉ có màn hình vệ tinh cuối cùng còn hoạt động ghi nhận những mũi tên đỏ của Khối Thiết Phong đang khép vòng tròn thép kín mít quanh sở chỉ huy tiền phương và Thung Lũng Bến Đá.\n\nTrục phòng ngự liên chiến khu đã bị kéo căng quá mức, đứt gãy đúng vào thời điểm tăm tối nhất của chiến dịch Giáng Đông khi các đơn vị không còn nghe thấy tiếng nhau.",
+      "text": "Từng bóng đèn xanh trên bảng tổng đài hữu tuyến phụt tắt, chỉ còn lại tiếng ù đều đều lạnh lẽo của máy biến thế sắp cạn ắc-quy. Các đoàn xe tiếp liệu kẹt giữa đèo sương không còn giọt dầu nào để quay đầu, còn những chiếc bao cát ướt xếp vội ngoài cửa hầm bắt đầu đóng băng cứng ngắc.\n\nTừ hai cánh Bắc Vực và Long Vũ không còn bất kỳ tiếng gọi nào vọng về. Trên màn hình vệ tinh hấp hối cuối cùng, những mũi tên đỏ của Thiết Phong đã khép tròn như một vòng dây thép siết quanh sở chỉ huy tiền phương và Thung Lũng Bến Đá.\n\nTrục phòng ngự liên chiến khu đứt gãy ngay trong giờ lạnh nhất của chiến dịch Giáng Đông, bỏ lại các đơn vị rải rác chìm dần vào bóng tối.",
       "next": "ch7_ep3_21b_vong_vay_siet_chat"
     },
     {
@@ -1173,7 +1955,7 @@
       "type": "narration",
       "location": "Sảnh Kính Chiến Lược — Trước Giờ Vòng Vây Khép Kín",
       "mood": "somber",
-      "text": "Ánh đèn trắng trên trần tắt phụt, nhường chỗ cho dãy bóng dự phòng màu đỏ sẫm hắt bóng dài lên những bức tường bê tông lạnh ngắt. Ngoài hành lang, tiếng đóng cửa sắt chống nổ vang lên nặng nề khi các tổ cảnh vệ cuối cùng rút vào giữ khu vực cầu thang hầm.\n\nTôi ngồi một mình bên mặt bàn kính vỡ nét mực sa bàn, lật mở cuốn sổ bìa xanh ra dưới ánh đèn pin yếu ớt. Tên những người đồng đội từ Quang Trung, Thiên Minh, Vân Long tới Bắc Vực hiện lên mờ nhòe giữa mùi khét của tụ điện cháy.\n\nKhông còn lực lượng ứng cứu nào đủ xăng và liên lạc để chọc thủng vòng vây vô tuyến đang siết chặt ngoài kia nữa, chỉ còn tiếng gió tuyết rít qua ống thông hơi hầm.",
+      "text": "Ánh đèn trắng trên trần tắt phụt, nhường chỗ cho dãy bóng dự phòng đỏ sẫm hắt bóng dài xuống nền bê tông ẩm ướt. Ngoài cửa cầu thang hầm, tiếng then sắt chống nổ đóng sập lại nặng nề khi tốp cảnh vệ cuối cùng lùi vào giữ chốt hành lang.\n\nTôi ngồi bên mặt kính sa bàn đã nứt góc, bật chiếc đèn pin sắp cạn pin soi lên cuốn sổ bìa xanh. Cạnh gáy sổ là xâu thẻ bài kim loại lạnh buốt của những người không kịp trở về, chiếc đồng hồ vỡ mặt kính và chiếc bật lửa khô cạn đá quyện trong mùi khét của tụ điện cháy.\n\nKhông còn đoàn xe nào đủ dầu hay sóng điện đài nào xuyên qua nổi vòng vây ngoài kia, chỉ còn tiếng gió tuyết rít buốt qua ống thông hơi hầm.",
       "next": "ch7_ep3_ending_vong_vay_vo_tuyen"
     },
     {
@@ -1183,7 +1965,7 @@
       "mood": "somber",
       "endingId": "ending_vong_vay_vo_tuyen",
       "endingTitle": "Tuyến Phòng Thủ Vỡ Vụn",
-      "text": "Khi ngọn đèn đỏ cuối cùng trên bảng chỉ huy chuyển sang nhấp nháy yếu ớt, toàn bộ mạng lưới liên lạc giữa Thủ đô, Bắc Vực và Long Vũ chính thức rơi vào câm lặng tuyệt đối. Những đoàn quân thiện chiến nhất bị chia cắt thành từng ốc đảo cô lập giữa giá rét vì thiếu đạn, cạn dầu và mất hẳn tiếng gọi của nhau.\n\nTrên mặt kính sa bàn phủ bụi, bốn ngôi sao vàng Đại Nguyên Soái không còn sức mạnh kết nối cả đất nước khi mạch máu hậu cần và niềm tin phòng tuyến đã đứt gãy từ trước đó. Khối Thiết Phong khép trọn vòng vây chiến lược quanh khu trung tâm, buộc mặt trận phải bước vào cuộc rút lui hỗn loạn và đàm phán trong thế yếu nghiệt ngã.\n\nCuốn sổ bìa xanh khép lại trên mặt bàn lạnh cùng trang giấy trắng còn dang dở — lời nhắc nhở khắc nghiệt rằng một đội quân không bao giờ sụp đổ chỉ vì hỏa lực đối phương mạnh hơn, mà vì để rạn nứt từ chính đường tiếp vận và nhịp lòng bên trong.",
+      "text": "Khi bóng đèn đỏ cuối cùng trên bảng chỉ huy lịm hẳn, toàn bộ mạng lưới liên lạc giữa Thủ đô, Bắc Vực và Long Vũ rơi vào câm lặng tuyệt đối. Những sư đoàn thiện chiến nhất bị cắt rời thành từng ốc đảo giữa giá rét vì cạn đạn, hết dầu và không còn nghe nổi tiếng gọi của nhau.\n\nTrên mặt bàn nguội lạnh, bốn ngôi sao vàng Đại Nguyên Soái nằm im lìm bên cạnh tấm bản đồ trường học rách góc và xâu thẻ bài bằng đồng lạnh ngắt. Khối Thiết Phong khép chặt vòng vây chiến lược quanh khu trung tâm, đẩy cả mặt trận vào cuộc rút lui hỗn loạn và bàn đàm phán trong thế yếu nghiệt ngã.\n\nCuốn sổ bìa xanh khép lại cùng trang giấy trắng còn bỏ dở — để lại vết hằn không thể xóa rằng một đội quân không gục ngã chỉ vì hỏa lực đối phương mạnh hơn, mà vì để đứt mạch tiếp vận và rạn nứt từ chính bên trong.",
       "effects": [
         {
           "addJournal": {
@@ -1199,10 +1981,12 @@
       "type": "dispatch",
       "location": "Phòng Tín Hiệu Trung Tâm — Kênh Riêng 148.725 MHz",
       "mood": "tense",
-      "text": "[TÍN HIỆU MÃ HÓA TRỰC TIẾP — TẦN SỐ 148.725 MHz — 06H05]\n\n\"Đường dây hữu tuyến và các trạm lặp dự phòng đã khôi phục kết nối giữa Bắc Vực và Long Vũ, chặn đứng mũi thọc sườn phía Tây của Thiết Phong tại ngã ba suối cạn. Trong lúc hai cánh quân đang giằng co từng mét đất giữ vững vành đai, kênh vô tuyến sạch duy nhất bất ngờ phát tín hiệu nhận diện cấp cao nhất từ bên kia chiến tuyến.\"\n\n\"Hệ thống định vị tần số cho thấy sóng phát đi từ đoàn tàu chỉ huy cơ động sâu sau đèo phía Bắc. Bộ phận giải mã xác nhận đây không phải kênh nghi binh đại trà mà là đường truyền trực tiếp do bộ chỉ huy đối phương chủ động mở khóa.\"\n\n\"Thông điệp giải mã: Tư lệnh Khối Thiết Phong — mật danh Hắc Ưng — yêu cầu đối thoại âm thanh trực tiếp với Đại Nguyên Soái Hộ Tinh Trấn Tâm trên kênh riêng không qua trung gian. Thời gian chờ phản hồi: ba phút.\"",
+      "text": "[TÍN HIỆU MÃ HÓA TRỰC TIẾP — TẦN SỐ 148.725 MHz — 06H05]\n\n\"Đường dây hữu tuyến và các trạm lặp dự phòng đã nối lại mạch sống Bắc Vực — Long Vũ, chặn đứng mũi thọc sườn phía Tây tại ngã ba suối cạn. Giữa màn nhiễu đặc quánh, một kênh đơn sạch đến rợn người tại tần số 148.725 MHz bất ngờ bật sáng!\"\n\n\"Định vị ban đầu cho thấy sóng phát đi từ đoàn tàu chỉ huy cơ động sâu sau đèo phía Bắc — không phải kênh nghi binh đại trà mà là đường truyền trực tiếp mở khóa từ sở chỉ huy địch.\"\n\n\"Thông điệp giải mã: Tư lệnh Hắc Ưng yêu cầu đối thoại trực tiếp với Đại Nguyên Soái trên kênh riêng không qua trung gian. Thời gian chờ phản hồi: 03 phút.\"",
       "branches": [
         {
-          "condition": { "charAlive": "hac_ung" },
+          "condition": {
+            "charAlive": "hac_ung"
+          },
           "next": "ch7_ep3_23_hac_ung_mo_loi_kenh_rieng"
         }
       ],
@@ -1215,14 +1999,20 @@
       "speaker": "hac_ung",
       "speakerTitle": "Tư lệnh Khối Thiết Phong — Hắc Ưng",
       "mood": "tense",
-      "condition": { "charAlive": "hac_ung" },
+      "condition": {
+        "charAlive": "hac_ung"
+      },
       "text": "Chào Đại Nguyên Soái. Tôi đánh giá cao việc hệ thống thông tin của ngài vẫn giữ được mạch máu sống qua đợt bão nhiễu sóng giai đoạn hai — xác suất vượt qua ngưỡng đó theo tính toán của ban tham mưu tôi chỉ là hai mươi bảy phần trăm.\n\nTôi gọi sang không phải để nói chuyện thiện ác hay lý tưởng, vì những thứ đó không thay đổi được phương trình tiêu hao đạn dược giữa mùa đông này. Nếu chúng ta tiếp tục đẩy thêm ba sư đoàn nữa vào Thung Lũng Bến Đá trong bốn mươi tám giờ tới, cả Thiết Phong lẫn liên chiến khu của ngài đều sẽ mất bốn mươi phần trăm sinh lực cơ động.\n\nTrước khi ngài chọn tiếp tục đốt cháy phần tuổi trẻ còn lại của đất nước mình, tôi muốn đối chiếu thẳng hai dữ kiện thực tế vừa diễn ra giữa chúng ta trên bàn tính chiến lược.",
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "hac_ung" },
-              { "flag": "dam_phan_ngung_ban_hac_ung" }
+              {
+                "charAlive": "hac_ung"
+              },
+              {
+                "flag": "dam_phan_ngung_ban_hac_ung"
+              }
             ]
           },
           "next": "ch7_ep3_24a_hac_ung_nhac_dam_phan_cu"
@@ -1230,8 +2020,12 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "hac_ung" },
-              { "flag": "pha_huy_kho_tiep_van_hac_ung" }
+              {
+                "charAlive": "hac_ung"
+              },
+              {
+                "flag": "pha_huy_kho_tiep_van_hac_ung"
+              }
             ]
           },
           "next": "ch7_ep3_24b_hac_ung_kho_tuyen_bi_pha"
@@ -1246,7 +2040,9 @@
       "speaker": "hac_ung",
       "speakerTitle": "Tư lệnh Khối Thiết Phong — Hắc Ưng",
       "mood": "calm",
-      "condition": { "charAlive": "hac_ung" },
+      "condition": {
+        "charAlive": "hac_ung"
+      },
       "text": "Từ cuộc ngừng bắn ngắn hạn hồi mùa đông ở Bắc Vực để sơ tán dân vùng cao, tôi đã ghi nhận rằng ngài là người biết giữ chữ tín trên bàn tính kỹ thuật dù thuộc hai chiến tuyến khác nhau.\n\nHôm nay, cụm thiết giáp của tôi vẫn còn đủ đạn để biến dải phòng tuyến phía Đông thành đống tro tàn nếu bị dồn vào chân tường, nhưng tôi không muốn nhận một chiến thắng vô nghĩa trên những ngôi làng không còn điện lẫn muối.\n\nNếu Đại Nguyên Soái sẵn sàng thảo luận một khung hiệp định đình chiến có kiểm chứng quốc tế và trao trả tù binh toàn diện trước nửa đêm nay, kênh riêng này đang mở sẵn cho ngài. Hoặc nếu ngài muốn kết thúc bằng đạn pháo, tôi cũng đã nhập sẵn mật mã khai hỏa.",
       "next": "ch7_ep3_25_choice_phan_hoi_kenh_rieng_hac_ung"
     },
@@ -1257,8 +2053,10 @@
       "speaker": "hac_ung",
       "speakerTitle": "Tư lệnh Khối Thiết Phong — Hắc Ưng",
       "mood": "tense",
-      "condition": { "charAlive": "hac_ung" },
-      "text": "Đòn đánh sập kho tiếp vận tiền phương của ngài ở cuối chiến dịch Bắc Vực quả thực đã cắt mất hai tuần dự trữ của tôi — một nước cờ lạnh lùng và hiệu quả đúng kiểu quân sự thuần túy mà tôi từng tính tới.\n\nNhưng đừng vội kết luận rằng tôi đã cạn bài. Đoàn tàu chỉ huy cơ động của tôi vẫn nắm quyền kích hoạt ba lữ đoàn pháo tầm xa đang chĩa thẳng vào cụm cảng cửa sông Long Vũ và các nhà máy điện dân dụng nếu cuộc chiến bị đẩy đến đường cùng.\n\nTôi mở kênh này để đặt lên bàn một phương án dừng tay trước khi cả hai bên cùng mất khả năng kiểm soát hậu quả. Ngài muốn nói chuyện bằng văn bản ngừng bắn hay bằng nòng pháo?",
+      "condition": {
+        "charAlive": "hac_ung"
+      },
+      "text": "Đòn đánh sập kho tiếp vận tiền phương của ngài ở cuối chiến dịch Bắc Vực quả thực đã cắt mất hai tuần dự trữ của tôi — một nước cờ lạnh lùng và hiệu quả đúng kiểu quân sự thuần túy mà tôi từng tính tới.\n\nNhưng đừng vội kết luận rằng tôi đã cạn bài. Đoàn tàu chỉ huy cơ động của tôi vẫn nắm quyền kích hoạt ba lữ đoàn pháo tầm xa đang chĩa thẳng vào cụm cảng cửa sông Long Vũ và các nhà máy điện dân dụng nếu cuộc chiến bị đẩy đến đường cùng.\n\nTôi mở kênh này để đưa ra một phương án dừng tay trước khi cả hai bên cùng mất khả năng kiểm soát hậu quả. Ngài muốn nói chuyện bằng văn bản ngừng bắn hay bằng nòng pháo?",
       "next": "ch7_ep3_25_choice_phan_hoi_kenh_rieng_hac_ung"
     },
     {
@@ -1271,10 +2069,27 @@
           "id": "c21_dam_phan_ep_rut_quan_ky_hiep_dinh",
           "label": "Giữ đường truyền đàm phán trực diện — đưa ra bản tối hậu thư buộc Hắc Ưng rút toàn bộ quân Thiết Phong khỏi biên giới và ký khung hiệp định ngừng bắn",
           "effects": [
-            { "setFlag": "hac_ung_ky_hiep_dinh" },
-            { "addStat": { "stat": "NhanTamDan", "delta": 6 } },
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } }
+            {
+              "setFlag": "hac_ung_ky_hiep_dinh"
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch7_ep3_26b_dam_phan_dem_khong_tieng_sung"
         },
@@ -1282,10 +2097,27 @@
           "id": "c21_dam_phan_kem_ap_luc_bao_vay",
           "label": "Mở đàm phán song song với siết chặt gọng kìm vây lỏng — đổi hành lang rút quân an toàn lấy việc Thiết Phong bàn giao toàn bộ vũ khí nặng",
           "effects": [
-            { "setFlag": "hac_ung_ky_hiep_dinh" },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 5 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": 3 } }
+            {
+              "setFlag": "hac_ung_ky_hiep_dinh"
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch7_ep3_26b_dam_phan_dem_khong_tieng_sung"
         },
@@ -1293,11 +2125,33 @@
           "id": "c21_dinh_vi_kenh_rieng_tap_kich_tieu_diet",
           "label": "Kéo dài câu chuyện thêm chín mươi giây để trạm radar chốt tọa độ kênh riêng rồi tung đòn tên lửa chiến thuật đánh sập sở chỉ huy cơ động của Hắc Ưng",
           "effects": [
-            { "setFlag": "hac_ung_bi_danh_bai" },
-            { "setCharState": { "char": "hac_ung", "state": "dead" } },
-            { "addStat": { "stat": "SiKhi", "delta": 6 } },
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -4 } }
+            {
+              "setFlag": "hac_ung_bi_danh_bai"
+            },
+            {
+              "setCharState": {
+                "char": "hac_ung",
+                "state": "dead"
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -4
+              }
+            }
           ],
           "next": "ch7_ep3_26a_don_tap_kich_so_chi_huy"
         },
@@ -1305,11 +2159,33 @@
           "id": "c21_ngat_kenh_tong_tan_cong_hiep_dong",
           "label": "Cúp thẳng kênh riêng, phát lệnh tổng tiến công hiệp đồng Bắc Vực – Long Vũ quét sạch bộ máy chỉ huy Thiết Phong trên chiến trường",
           "effects": [
-            { "setFlag": "hac_ung_bi_danh_bai" },
-            { "setCharState": { "char": "hac_ung", "state": "dead" } },
-            { "addStat": { "stat": "SiKhi", "delta": 7 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -2 } },
-            { "addStat": { "stat": "TiepTe", "delta": -6 } }
+            {
+              "setFlag": "hac_ung_bi_danh_bai"
+            },
+            {
+              "setCharState": {
+                "char": "hac_ung",
+                "state": "dead"
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 7
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -6
+              }
+            }
           ],
           "next": "ch7_ep3_26a_don_tap_kich_so_chi_huy"
         }
@@ -1320,7 +2196,7 @@
       "type": "narration",
       "location": "Sảnh Kính Chiến Lược — Đợt Phản Công Quyết Định",
       "mood": "urgent",
-      "text": "Ngay khoảnh khắc kim đồng hồ định vị giao nhau tại thung lũng hẻm núi phía Bắc tuyến đường sắt cũ, mật lệnh khai hỏa được truyền thẳng tới các khẩu đội tên lửa tầm xa và phi đội trực chiến. Tiếng micro kênh riêng trong phòng đột ngột đứt đoạn giữa một câu phân tích xác suất còn bỏ lửng.\n\nCả hai mặt trận Bắc Vực và Long Vũ đồng loạt chuyển sang thế tổng phản công. Pháo binh khóa chặt đường rút qua sông biên giới trong khi các lữ đoàn cơ giới đẩy lùi từng cụm thiết giáp đối phương mất đầu não chỉ huy giữa làn tuyết mù trắng xóa.\n\nQua màn hình nhiệt trực tiếp từ máy bay trinh sát tầm cao, đoàn tàu chỉ huy bọc thép của Thiết Phong rực sáng như một bó đuốc khổng lồ giữa khe núi đá vôi. Những toa xe thông tin và trạm phát sóng gây nhiễu liên tiếp phát nổ, giải phóng hoàn toàn bầu trời vô tuyến cho toàn bộ liên chiến khu.\n\nĐến rạng sáng, vầng sáng đỏ rực phía bên kia hẻm núi tắt dần sau cột khói đen bốc cao ngang tầng mây thấp, khép lại nhiều năm đối đầu bằng sức nặng tuyệt đối của hỏa lực.",
+      "text": "Vòng định vị vô tuyến thu hẹp từ mười hai ki-lô-mét xuống ba trăm mét ngay tại hẻm núi đường sắt cũ! Mật lệnh khai hỏa lập tức phóng thẳng xuống các khẩu đội tên lửa tầm xa và phi đội trực chiến. Giọng nói đều đều của Hắc Ưng trên loa kênh riêng đứt phựt giữa một con số xác suất còn bỏ dở.\n\nCùng lúc, cả Bắc Vực và Long Vũ bật dậy tổng phản công. Pháo binh khóa chặt cầu rút qua sông biên giới, còn các lữ đoàn cơ giới tràn lên nghiền nát từng cụm thiết giáp Thiết Phong mất đầu não giữa màn tuyết mù trắng xóa.\n\nTrên màn hình ảnh nhiệt, đoàn tàu chỉ huy bọc thép của Thiết Phong bùng lên thành một cột lửa trắng lóa giữa vách đá vôi. Từng toa xe thông tin và đài gây nhiễu liên tiếp phát nổ, trả lại bầu trời vô tuyến trong vắt cho toàn liên chiến khu.\n\nĐến rạng sáng, quầng lửa bên kia hẻm núi lịm dần dưới cột khói đen khổng lồ, khép lại cuộc đối đầu nhiều năm bằng sức nặng tuyệt đối của sắt thép.",
       "next": "ch7_ep3_27a_hac_ung_guc_ngay_sa_ban"
     },
     {
@@ -1328,7 +2204,7 @@
       "type": "narration",
       "location": "Sảnh Kính Chiến Lược — Xác Nhận Chiến Trường",
       "mood": "somber",
-      "text": "Tổ trinh sát đặc nhiệm tiếp cận đoàn tàu chỉ huy bốc cháy của Khối Thiết Phong báo cáo xác nhận Tư lệnh Hắc Ưng đã tử trận ngay cạnh bàn sa bàn thép bị sức ép tên lửa xé toạc. Toàn bộ hệ thống mật mã cấp chiến dịch thu giữ được lập tức phát tín hiệu giải giáp xuống các đơn vị đối phương còn sót lại.\n\nKhông còn bộ não trung tâm điều phối, ba sư đoàn Thiết Phong dọc tuyến Bến Đá và cửa biển lần lượt hạ vũ khí đầu hàng hoặc rút chạy tán loạn qua biên giới trước khi mặt trời lên cao. Chiến dịch Giáng Đông đã kết thúc bằng một thắng lợi quân sự triệt để.\n\nTrong khoang tàu chỉ huy còn âm ỉ khói, người ta chỉ tìm thấy những tấm bảng tính xác suất bằng nhôm cháy xém chứ không có bất kỳ bức thư gia đình nào bên mình viên tư lệnh đối phương. Cái chết của kẻ theo đuổi hiệu suất tuyệt đối giống như một dấu chấm lạnh lẽo cho chủ nghĩa chiến tranh không gương mặt.\n\nNhìn vào con số thương vong của cả hai phía trong những giờ cuối cùng ấy, tôi lặng lẽ ghi lại kết cục chiến dịch vào trang giấy kế cuối của cuốn sổ bìa xanh rồi gấp nắp bút lại.",
+      "text": "Tổ trinh sát đặc nhiệm tiếp cận xác đoàn tàu chỉ huy bốc cháy báo cáo xác nhận Tư lệnh Hắc Ưng đã tử trận ngay cạnh bàn sa bàn thép bị sức ép tên lửa xé toạc. Toàn bộ bộ mã chiến dịch thu được lập tức phát lệnh giải giáp xuống các đơn vị đối phương còn sót lại.\n\nMất bộ não trung tâm, ba sư đoàn Thiết Phong dọc tuyến Bến Đá và cửa biển lần lượt hạ vũ khí hoặc tháo chạy qua biên giới trước khi mặt trời lên. Chiến dịch Giáng Đông kết thúc bằng một thắng lợi quân sự triệt để.\n\nTrong khoang tàu chỉ huy còn âm ỉ tàn than, người ta chỉ nhặt được vài tấm thước tính xác suất bằng nhôm cháy sém bên cạnh thi thể viên tư lệnh đối phương — không có lấy một bức thư nhà hay tấm ảnh gia đình nào. Cái chết của kẻ tôn thờ hiệu suất tuyệt đối giống như một dấu chấm lạnh buốt cho thứ chiến tranh không gương mặt.\n\nNhìn vào bảng thương vong của cả hai phía trong những giờ cuối, tôi lặng lẽ chép kết cục chiến dịch vào trang giấy áp chót của cuốn sổ bìa xanh.",
       "effects": [
         {
           "addJournal": {
@@ -1349,8 +2225,12 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "hac_ung" },
-          { "flag": "hac_ung_ky_hiep_dinh" }
+          {
+            "charAlive": "hac_ung"
+          },
+          {
+            "flag": "hac_ung_ky_hiep_dinh"
+          }
         ]
       },
       "text": "Bốn giờ đối chiếu từng điều khoản rút quân qua sóng ngắn kết thúc rồi, Đại Nguyên Soái. Ngài đã chứng minh được điều mà các mô hình xác suất của tôi từng bỏ sót: kỷ luật thép kết hợp với việc giữ lại giới hạn nhân tính có thể tạo ra sức ép nặng hơn cả hỏa lực hủy diệt.\n\nTôi vừa ký điện mã hóa gửi xuống toàn bộ các đơn vị Thiết Phong xác nhận chấp thuận khung hiệp định ngừng bắn vô điều kiện rút khỏi khu đệm Bến Đá, Bắc Vực và hải phận Long Vũ trong vòng hai mươi bốn giờ. Danh sách tù binh và tọa độ bãi mìn dọc biên giới sẽ được bàn giao đầy đủ cho sĩ quan phản gián của ngài lúc bình minh.\n\nTôi sẽ giữ nguyên đội hình bọc hậu tự hủy mọi khẩu pháo vượt quá giới tuyến nếu có kẻ nào dưới quyền dám phá lệnh. Trên bản đồ lịch sử, cuộc đối đầu giữa hai hệ thống của chúng ta dừng lại tại đúng vạch sông đóng băng ngoài kia.\n\nTôi thua ván cờ này. Mong rằng lịch sử bên phía ngài sẽ sử dụng quãng hòa bình sắp tới tốt hơn cách tôi từng tin vào những con số lạnh.",
@@ -1361,7 +2241,7 @@
       "type": "narration",
       "location": "Thung Lũng Bến Đá & Liên Chiến Khu — 04H30 Sáng",
       "mood": "warm",
-      "text": "Đúng bốn giờ ba mươi phút sáng, những hồi còi hiệu kéo dài đồng loạt vang lên từ dãy núi đá Bắc Vực xuôi xuống các bến cảng sương mù Long Vũ. Những nòng pháo đang chĩa thẳng qua thung lũng Bến Đá từ từ hạ góc tà trong sự im lặng ngỡ ngàng của hàng vạn chiến sĩ.\n\nDưới khe đá, những người lính trẻ lấm lem bùn đất bước dần ra khỏi công sự, nhìn những đoàn xe thiết giáp Thiết Phong bật đèn vàng rút chậm rãi qua cầu biên giới dưới sự giám sát chặt chẽ của các tổ trinh sát và xe tăng giữ trận địa. Khói bếp dã chiến từ các hốc đá lại bốc lên mỏng nhẹ trong làn sương sớm.\n\nỞ những ngã ba đường núi, các đội quân y bắt đầu tháo bạt dã chiến để chuyển thương binh nặng lên đoàn xe tải hai cầu quay về hậu phương điều trị. Nhiều người lính không kìm được nước mắt khi nhận ra bầu trời mùa đông sáng nay không còn tiếng rít của đạn pháo.\n\nChiến thắng không chỉ đo bằng diện tích đất giành lại mà còn bằng hàng nghìn sinh mạng hai bên bờ sông kịp sống sót để nhìn thấy buổi sáng hôm nay.",
+      "text": "Đúng bốn giờ ba mươi phút sáng, những hồi còi hiệu kéo dài đồng loạt ngân vang từ dãy núi đá Bắc Vực xuôi tận các bến cảng sương mù Long Vũ. Những nòng pháo đang chĩa thẳng qua thung lũng Bến Đá từ từ hạ góc tà trong sự im lặng ngỡ ngàng của hàng vạn người lính.\n\nDưới khe đá, từng tốp chiến sĩ lấm lem bùn đất bước ra khỏi công sự, dõi theo những đoàn xe Thiết Phong bật đèn vàng rút chậm rãi qua cầu biên giới dưới sự giám sát chặt chẽ của xe tăng và trinh sát ta. Từ các hốc đá ven suối, làn khói bếp Hoàng Cầm lại uốn lượn bay lên trong sương sớm.\n\nỞ các ngã ba đường núi, đội quân y tháo bạt dã chiến chuyển thương binh lên xe tải quay về hậu phương. Nhiều người lính trẻ đứng lặng bên thành công sự, ứa nước mắt khi nhận ra bầu trời mùa đông sáng nay không còn tiếng rít của đạn pháo.\n\nChiến thắng hôm nay không chỉ đo bằng từng mét đất giữ lại, mà bằng hàng nghìn sinh mạng hai bên bờ sông kịp sống sót để nhìn thấy mặt trời mọc.",
       "effects": [
         {
           "addJournal": {
@@ -1383,9 +2263,18 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
-              { "charState": { "char": "khang", "state": "alive" } },
-              { "notFlag": "khang_bat_dong_thien_lang" }
+              {
+                "charAlive": "khang"
+              },
+              {
+                "charState": {
+                  "char": "khang",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "khang_bat_dong_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep3_29a_khang_va_tam_ban_do_cu"
@@ -1393,8 +2282,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "charState": { "char": "vinh", "state": "alive" } }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "charState": {
+                  "char": "vinh",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_30a_vinh_nhin_trang_cuoi_so"
@@ -1411,21 +2307,42 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "khang" },
-          { "charState": { "char": "khang", "state": "alive" } },
-          { "notFlag": "khang_bat_dong_thien_lang" }
+          {
+            "charAlive": "khang"
+          },
+          {
+            "charState": {
+              "char": "khang",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "khang_bat_dong_thien_lang"
+          }
         ]
       },
-      "text": "Chà, mặt trời lên thiệt rồi ông bạn giường tầng ơi! Tui mới chạy thẳng từ sân bay dã chiến Bến Đá về đây còn chưa kịp phủi bụi tuyết trên ống quần là ghé qua kiếm ông liền.\n\n*Tách*. Cái bật lửa cũ hồi ở Xích Phong tui cho ông mượn để dằn giấy trên sa bàn, giờ mặt trận yên rồi cho tui xin lại làm kỷ niệm nghe — đổi lại tui giữ cho ông hai cái gõ vai năm xưa ở Thiên Minh. Còn nghe nhau là còn đội hình, mai mốt ông có lên tới chức Tổng Tư Lệnh ngồi giữa Quốc hội đi nữa thì cũng nhớ ghé mấy quán trà đá vỉa hè với tụi tui đó nha.\n\nÀ mà đừng có nói chuyện kiểu trên giấy với tui lúc đi họp lễ phong quân hàm nghe chưa, xuống dưới kia thầy Vinh với anh em đang đợi ngoài sảnh đó!",
+      "text": "Chà, mặt trời lên thiệt rồi ông bạn giường tầng ơi! Tui mới chạy thẳng từ sân bay dã chiến Bến Đá về đây còn chưa kịp phủi bụi tuyết trên ống quần là ghé qua kiếm ông liền.\n\nCái bật lửa cũ hồi ở Xích Phong bữa trước tui cho ông mượn dằn giấy trên sa bàn đâu rồi, giờ yên ả rồi trả lại cho tui làm kỷ niệm coi — đổi lại tui giữ cho ông hai cái gõ vai năm xưa ở Thiên Minh. Còn nghe nhau là còn đội hình, mai mốt ông có lên tới chức Tổng Tư Lệnh ngồi giữa Quốc hội đi nữa thì cũng nhớ trốn lễ tân ghé quán trà đá vỉa hè với tụi tui nghe chưa!\n\nÀ mà đừng có nói chuyện kiểu trên giấy với tui lúc đi họp lễ phong quân hàm đó nha, xuống dưới kia thầy Vinh với anh em đang đợi ngoài sảnh rồi!",
       "effects": [
-        { "addRel": { "char": "khang", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "khang",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "charState": { "char": "vinh", "state": "alive" } }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "charState": {
+                  "char": "vinh",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep3_30a_vinh_nhin_trang_cuoi_so"
@@ -1450,13 +2367,25 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "vinh" },
-          { "charState": { "char": "vinh", "state": "alive" } }
+          {
+            "charAlive": "vinh"
+          },
+          {
+            "charState": {
+              "char": "vinh",
+              "state": "alive"
+            }
+          }
         ]
       },
       "text": "Thầy nhìn cuốn sổ bìa xanh trên tay cậu sáng nay mà thấy lòng nhẹ hẳn đi. Hồi đầu khóa ở Quang Trung, thầy trao cuốn sổ này chỉ mong cậu nhớ được tên những người gác chung ca đêm với mình.\n\nBây giờ đứng trước ngưỡng cửa đỉnh cao của quân ngũ, cậu đã trả lời được câu hỏi khó nhất mà người chỉ huy nào cũng phải tự giải: thắng trận bằng cách nào để ngày hòa bình về còn dám nhìn thẳng vào mắt nhân dân? Hãy giữ lấy một trang giấy trắng cuối cùng trong cuốn sổ ấy cho thế hệ học viên ngày mai.\n\nĐừng để những bài học viết bằng mồ hôi và nước mắt của chiến dịch này biến thành những dòng chữ khô cứng trong tủ kính lưu trữ. Người kế nhiệm cậu ở Quang Trung sau này sẽ mở đúng trang cuối ấy ra để soi lại xem thế hệ chúng ta đã giữ lời hứa với đất nước ra sao.\n\nTrước khi Hội Đồng Quốc Phòng công bố sắc lệnh bổ nhiệm Tổng Tư Lệnh, cậu muốn đặt chữ ký đầu tiên của thời bình vào việc gì trước nhất?",
       "effects": [
-        { "addRel": { "char": "vinh", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "vinh",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep3_31_choice_thong_diep_truoc_ngay_tong_tu_lenh"
     },
@@ -1470,8 +2399,18 @@
           "id": "c21_uu_tien_tai_thiet_truong_hoc_tram_xa",
           "label": "Ưu tiên mở lại lưới điện cho các trạm xá vùng cao, sửa cầu dân sinh và nối lại tuyến xe chở sách vở cho Thiên Lang, Long Vũ, Bến Đá",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 5 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep3_32_dispatch_trieu_tap_tong_tu_lenh"
         },
@@ -1479,8 +2418,18 @@
           "id": "c21_kiem_toan_minh_bach_ho_so_liet_si",
           "label": "Thành lập ban rà soát minh bạch toàn bộ hồ sơ thương vong, công trạng và các sai phạm hậu cần — không để bất kỳ tên người lính nào bị bỏ quên",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep3_32_dispatch_trieu_tap_tong_tu_lenh"
         },
@@ -1488,8 +2437,18 @@
           "id": "c21_don_thuong_binh_ve_que_giu_co",
           "label": "Cắt kíp trực hậu cần ưu tiên đón thương binh, đưa hài cốt đồng đội về quê hương và cho các đơn vị tuyến đầu luân phiên nghỉ phép",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 5 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch7_ep3_32_dispatch_trieu_tap_tong_tu_lenh"
         },
@@ -1497,9 +2456,24 @@
           "id": "c21_cung_co_la_chan_bien_gioi_ra_pha_min",
           "label": "Triển khai công binh rà phá bom mìn toàn tuyến, củng cố lưới radar biên ải và giữ trạng thái sẵn sàng chiến đấu lâu dài",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep3_32_dispatch_trieu_tap_tong_tu_lenh"
         }

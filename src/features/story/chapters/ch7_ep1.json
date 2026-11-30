@@ -14,7 +14,7 @@
       "type": "narration",
       "location": "Sở Chỉ Huy Liên Đại Chiến Khu Bắc Vực & Long Vũ — Rạng sáng",
       "mood": "calm",
-      "text": "Ánh đèn trắng lạnh của phòng bản đồ trung tâm hắt lên dải phù hiệu mới trên cầu vai áo: bốn ngôi sao bạc lồng trong vòng nguyệt quế thép của quân hàm Thống Soái Hộ Tinh Chiến Tuyến. Ngoài khung kính hai lớp, sương sớm từ dãy Bắc Vực tràn xuống hòa lẫn hơi ẩm sông nước từ hạ lưu Long Vũ gửi về qua trục đường sắt quân sự.\n\nTrên mặt bàn sa bàn rộng sáu mét, tôi đặt cuốn sổ bìa xanh sờn gáy cạnh tấm bản đồ nhỏ Thiên Lang gấp tư và những mảnh ghi chú mang theo từ thuở còn gác vọng Thiên Minh. Mùi mực in mới của bộ hồ sơ Liên Chiến Khu quyện cùng mùi giấy cũ nhắc tôi rằng mọi nét vẽ trên kính đều đang đè lên nhịp thở thật dưới hai đầu đất nước.\n\nTừ hôm nay, tôi không còn đứng riêng ở một dải đèo tuyết hay một cụm cảng phù sa nữa. Trọng trách Tứ Tinh buộc tôi phải giữ cho hai chiến khu khổng lồ vừa đi qua mùa đông đẫm máu không đứt lìa khỏi nhau trước đợt vây ép mới của Khối Thiết Phong.",
+      "text": "Ánh đèn trắng lạnh của phòng bản đồ trung tâm hắt lên dải phù hiệu mới trên cầu vai áo: bốn ngôi sao bạc lồng trong vòng nguyệt quế thép của quân hàm Thống Soái Hộ Tinh Chiến Tuyến. Ngoài khung kính hai lớp, sương sớm từ dãy Bắc Vực tràn xuống hòa lẫn hơi ẩm sông nước từ hạ lưu Long Vũ gửi về qua trục đường sắt quân sự.\n\nTrên mặt sa bàn rộng sáu mét, tôi đặt cuốn sổ bìa xanh sờn gáy cạnh tấm bản đồ nhỏ Thiên Lang gấp tư và những mảnh ghi chú mang theo từ thuở còn gác vọng Thiên Minh. Mùi mực in mới của tập hồ sơ Liên Chiến Khu quyện cùng mùi giấy cũ nhắc tôi rằng mọi nét vẽ trên kính đều đè lên nhịp thở thật ở hai đầu đất nước.\n\nTừ hôm nay, tôi không còn đứng riêng ở một dải đèo tuyết hay một cụm cảng phù sa. Trọng trách Tứ Tinh buộc tôi phải giữ cho hai chiến khu khổng lồ vừa đi qua mùa đông đẫm máu không đứt lìa khỏi nhau trước đợt vây ép mới của Khối Thiết Phong.",
       "effects": [
         {
           "addJournal": {
@@ -33,19 +33,30 @@
       "mood": "tense",
       "text": "[CHỈ THỊ CHIẾN LƯỢC TỐI CAO — PHÂN KỲ TỨ TINH THỦ HỘ]\n\n\"Thành lập Bộ Tư Lệnh Liên Đại Chiến Khu Bắc Vực & Long Vũ, giao Thống Soái Hộ Tinh Chiến Tuyến trực tiếp thống nhất đường tiếp vận, phòng không tầm trung và tác chiến điện tử liên vùng trước kỳ họp Hội Đồng Thống Soái Tối Cao.\"\n\n\"Cảnh báo tình báo: Cụm Thiết Phong của Hắc Ưng đang chuyển sang chiến thuật tiêu hao đa tầng — phóng UAV phá hoại nút giao vận tải Khe Mây, gây nhiễu giả đội hình trên bờ biển và khoét sâu điểm nghẽn hành chính giữa hai chiến khu.\"",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": 3 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 3
+          }
+        }
       ],
       "branches": [
         {
-          "condition": { "flag": "vo_tran_tuyen_bac_vuc" },
+          "condition": {
+            "flag": "vo_tran_tuyen_bac_vuc"
+          },
           "next": "ch7_ep1_03a_hau_qua_bac_vuc"
         },
         {
-          "condition": { "flag": "pha_huy_kho_tiep_van_hac_ung" },
+          "condition": {
+            "flag": "pha_huy_kho_tiep_van_hac_ung"
+          },
           "next": "ch7_ep1_03b_du_am_kho_hac_ung"
         },
         {
-          "condition": { "flag": "dam_phan_ngung_ban_hac_ung" },
+          "condition": {
+            "flag": "dam_phan_ngung_ban_hac_ung"
+          },
           "next": "ch7_ep1_03c_du_am_ngung_ban"
         }
       ],
@@ -58,20 +69,31 @@
       "mood": "somber",
       "text": "Trên nửa phía Bắc của sa bàn, ba dải đường đỏ sẫm vẫn cắt chéo qua các mỏm đá vôi sau trận vỡ tuyến mùa đông vừa qua. Các trung đoàn công binh đang phải dựng công sự dã chiến giữa bùn tuyết tan, trong khi dự trữ đạn pháo và dầu sưởi tại các hầm tiền phương tụt xuống dưới mức báo động.\n\nMỗi ngày chậm trễ một đoàn xe từ cảng Long Vũ ngược đèo là thêm hàng chục khẩu đội ở Bắc Vực phải bắn cầm chừng bằng cơ số dự phòng cuối cùng. Sự đứt gãy ở tuyến trên đang hút cạn sức bền của cả hậu phương phía dưới.\n\nNhiều đại đội giữ mỏm đá phải cắt bớt ca máy phát điện ban đêm để dành dầu cho xe kéo pháo. Ánh đèn trên bản đồ điện tử nhấp nháy yếu ớt từng nhịp như mạch đập của một người bệnh nặng.\n\nTôi dùng bút chì đỏ khoanh tròn nút giao Khe Mây — cổ chai duy nhất nối xà lan sông với đường sắt leo núi — nơi mọi sai lầm điều hành hôm nay sẽ trả giá bằng cả mặt trận.",
       "effects": [
-        { "addStat": { "stat": "TiepTe", "delta": -2 } }
+        {
+          "addStat": {
+            "stat": "TiepTe",
+            "delta": -2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "flag": "vinh_canh_bao_noi_bo" }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "flag": "vinh_canh_bao_noi_bo"
+              }
             ]
           },
           "next": "ch7_ep1_04a_vinh_canh_bao"
         },
         {
-          "condition": { "charAlive": "vinh" },
+          "condition": {
+            "charAlive": "vinh"
+          },
           "next": "ch7_ep1_04b_vinh_hoi_tu_tinh"
         }
       ],
@@ -84,20 +106,31 @@
       "mood": "tense",
       "text": "Đòn đánh sập kho tiếp vận tiền phương của Hắc Ưng ở cuối Chương VI đã buộc lực lượng cơ giới Thiết Phong phải lùi lại gần bốn mươi ki-lô-mét để tái lập nguồn đạn. Nhờ khoảng lặng quý giá ấy, tuyến phòng thủ Bắc Vực giữ được nguyên vẹn các điểm cao chiến lược.\n\nTuy vậy, Hắc Ưng không chịu ngồi yên để hai chiến khu của ta hoàn tất ghép nối hậu cần. Các tổ trinh sát vô tuyến ghi nhận hàng loạt tốp UAV tự sát tầm xa bắt đầu đổi hướng, rời bỏ trận địa pháo để săn lùng những đoàn tàu và xà lan chạy qua hành lang Khe Mây.\n\nMỗi chuyến hàng vượt qua đoạn hẻm núi lúc này đều phải chạy đua cùng vòng quay của các cụm radar cảnh giới tầm thấp. Chỉ cần một đầu bến chậm bốc dỡ nửa giờ là cả đội hình trở thành bia tập bắn.\n\nThế chủ động hiện có giống như ngọn gió thuận ngắn ngủi trước cơn giông lớn: nếu ta tự trói tay bằng thủ tục bàn giấy, ưu thế giành được bằng xương máu sẽ tan biến trong một đêm.",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": 2 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "flag": "vinh_canh_bao_noi_bo" }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "flag": "vinh_canh_bao_noi_bo"
+              }
             ]
           },
           "next": "ch7_ep1_04a_vinh_canh_bao"
         },
         {
-          "condition": { "charAlive": "vinh" },
+          "condition": {
+            "charAlive": "vinh"
+          },
           "next": "ch7_ep1_04b_vinh_hoi_tu_tinh"
         }
       ],
@@ -110,20 +143,31 @@
       "mood": "tense",
       "text": "Kênh ngừng bắn chiến thuật ngắn hạn ký cùng Hắc Ưng trong mùa đông đã cứu được hàng nghìn hộ dân vùng đệm khỏi cảnh kẹt giữa hai làn đạn pháo. Nhưng ngay khi dân thường rút hết về phía sau, mặt trận lập tức lạnh buốt trở lại bởi những lời xì xào từ hành lang Bộ Tham Mưu.\n\nMột nhóm sĩ quan hậu cần theo đường lối cứng rắn rỉ tai nhau rằng chiếc ghế Thống Soái mới dựng lên quá mềm mỏng với đối phương, trong khi phía Thiết Phong lại tận dụng đúng bốn mươi tám giờ tạm lắng để tái bố trí các trận địa tên lửa bờ và trạm gây nhiễu.\n\nTrong ngăn kéo bàn làm việc, tập biên bản sơ tán dân vẫn còn kẹp lá thư cảm ơn viết vội bằng bút chì của giáo viên vùng ven. Cứu được người dân không phải là yếu mềm, nhưng giữ được mặt trận sau đó mới là phép thử thật sự.\n\nTôi khép tập điện văn đàm phán cũ vào ngăn kéo thép. Đã qua lúc giải thích thiện chí bằng lời; hôm nay hai chiến khu phải đứng vững bằng năng lực phối hợp thực chất trước mặt cả kẻ địch lẫn người nhà.",
       "effects": [
-        { "addStat": { "stat": "NhanTamDan", "delta": 2 } }
+        {
+          "addStat": {
+            "stat": "NhanTamDan",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "flag": "vinh_canh_bao_noi_bo" }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "flag": "vinh_canh_bao_noi_bo"
+              }
             ]
           },
           "next": "ch7_ep1_04a_vinh_canh_bao"
         },
         {
-          "condition": { "charAlive": "vinh" },
+          "condition": {
+            "charAlive": "vinh"
+          },
           "next": "ch7_ep1_04b_vinh_hoi_tu_tinh"
         }
       ],
@@ -139,14 +183,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "vinh" },
-              { "flag": "vinh_canh_bao_noi_bo" }
+              {
+                "charAlive": "vinh"
+              },
+              {
+                "flag": "vinh_canh_bao_noi_bo"
+              }
             ]
           },
           "next": "ch7_ep1_04a_vinh_canh_bao"
         },
         {
-          "condition": { "charAlive": "vinh" },
+          "condition": {
+            "charAlive": "vinh"
+          },
           "next": "ch7_ep1_04b_vinh_hoi_tu_tinh"
         }
       ],
@@ -161,21 +211,39 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "vinh" },
-          { "flag": "vinh_canh_bao_noi_bo" }
+          {
+            "charAlive": "vinh"
+          },
+          {
+            "flag": "vinh_canh_bao_noi_bo"
+          }
         ]
       },
-      "text": "Cửa phòng trà vừa khép, tôi không nói chuyện quân hàm Tứ Tinh vội đâu. Tôi chỉ nhắc lại điều từng cảnh báo cậu hồi cuối mùa đông: nhóm lợi ích xoay quanh Phạm Quang Hùng không dừng ở vài phiếu giao dầu đâu.\n\nHọ đang dùng chính sự phân tách giữa Bắc Vực và Long Vũ để cài người giữ khóa kho trung chuyển, ép cậu phải ký thông qua các gói thầu khẩn cấp trước phiên họp Hội Đồng. Chậm ba nhịp là mất nửa đội hình rồi đấy, nhưng ký bừa một tờ giấy trắng là mất cả lòng tin của hàng vạn người lính.\n\nCậu cứ nhìn lại mép những tập hồ sơ đặt trên bàn giao ban sáng nay mà xem. Từng trang được đóng gáy rất đẹp, nhưng phần phụ lục đối chiếu thực nhận ở ga tiền phương luôn bị kẹp xuống cuối cùng.\n\nLên tới ghế Thống Soái rồi, cậu thử tự hỏi xem: bốn ngôi sao trên vai là để cậu đứng cao hơn anh em, hay để cậu đủ sức che chắn cho người làm thật đứng vững trước đám hồ sơ giả?",
+      "text": "Cửa phòng trà vừa khép, tôi không nói chuyện quân hàm Tứ Tinh vội. Tôi chỉ nhắc lại điều từng cảnh báo cậu hồi cuối mùa đông: nhóm lợi ích xoay quanh Phạm Quang Hùng không dừng ở vài phiếu giao dầu đâu.\n\nHọ đang dùng chính sự chia cắt giữa Bắc Vực và Long Vũ để cài người giữ khóa kho trung chuyển, ép cậu ký thông qua các gói thầu khẩn cấp trước phiên họp Hội Đồng. Chậm ba nhịp là mất nửa đội hình rồi đấy, nhưng ký bừa một tờ giấy trắng là mất sạch lòng tin của hàng vạn người lính.\n\nCậu cứ nhìn lại mép những tập hồ sơ trên bàn giao ban sáng nay mà xem. Gáy đóng rất đẹp, nhưng phần phụ lục đối chiếu thực nhận ở ga tiền phương luôn bị nhét xuống cuối cùng.\n\nLên tới ghế Thống Soái rồi, cậu thử tự hỏi xem: bốn ngôi sao trên vai là để đứng cao hơn anh em, hay để đủ sức che chắn cho người làm thật đứng vững trước đám hồ sơ giả?",
       "effects": [
-        { "addRel": { "char": "vinh", "delta": 1 } },
-        { "addStat": { "stat": "KyLuat", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "vinh",
+            "delta": 1
+          }
+        },
+        {
+          "addStat": {
+            "stat": "KyLuat",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "flag": "ha_bat_dong_bac_vuc" }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "flag": "ha_bat_dong_bac_vuc"
+              }
             ]
           },
           "next": "ch7_ep1_05a_ha_bat_dong"
@@ -183,8 +251,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_05b_ha_ban_do_lien_vung"
@@ -199,18 +274,34 @@
       "speaker": "vinh",
       "speakerTitle": "Thượng tá Trần Quốc Vinh — Viện Học thuyết",
       "mood": "calm",
-      "condition": { "charAlive": "vinh" },
-      "text": "Chúc mừng cậu bước vào hàng ngũ Tứ Tinh Thủ Hộ, dù nhìn quầng mắt của cậu thì đêm qua chắc lại thức trắng đối chiếu sổ trực tiếp vận rồi. Tôi gõ nhẹ đuôi bút lên mép bàn gỗ hỏi cậu một câu cũ thôi.\n\nHồi ở Quang Trung, tôi trao cuốn sổ bìa xanh cho một học viên chỉ cần nhớ tên mười hai người trong tiểu đội. Nay cậu cầm trong tay hai chiến khu với hàng chục vạn quân, cậu định giữ nguyên thói quen tự kiểm tra từng con số đến bao giờ?\n\nChậm ba nhịp là mất nửa đội hình rồi đấy, nhưng người đứng đầu một Liên Chiến Khu không thể tự mình chạy đi đóng từng con dấu nhỏ dưới bến phà. Việc của cậu là chọn đúng người để tin và gạt phăng những bức tường giấy đang chắn ngang đường họ.\n\nĐừng viết điều mình chưa làm được, nhưng cũng đừng ôm hết việc của lớp sĩ quan trẻ về bàn mình. Người thầy chỉ mong trò mình biết dựng được một đội ngũ kế nhiệm biết nói thật khi mình không có mặt ở đó.",
+      "condition": {
+        "charAlive": "vinh"
+      },
+      "text": "Chúc mừng cậu bước vào hàng ngũ Tứ Tinh Thủ Hộ, dù nhìn hai quầng mắt thâm kia thì đêm qua chắc lại thức trắng soi sổ tiếp vận rồi. Vào tới Sở Chỉ Huy sang trọng này mà vẫn lén pha trà đặc bằng cái ca sắt tráng men sứt vành, cậu không sợ mấy ông tham mưu cười cho à?\n\nHồi ở Quang Trung, thầy trao cuốn sổ bìa xanh cho một học viên chỉ cần nhớ tên mười hai người trong tiểu đội và gấp chăn vuông bốn góc. Nay cậu cầm trong tay hai chiến khu với hàng chục vạn quân, định giữ thói quen tự kiểm từng con số đến bao giờ?\n\nChậm ba nhịp là mất nửa đội hình rồi đấy, nhưng người đứng đầu Liên Chiến Khu không thể tự chạy đi đóng từng con dấu nhỏ dưới bến phà. Việc của cậu là chọn đúng người để tin và gạt phăng những bức tường giấy đang chắn ngang đường họ.\n\nĐừng viết điều mình chưa làm được, nhưng cũng đừng ôm hết việc của lớp sĩ quan trẻ về bàn mình. Người thầy chỉ mong trò mình dựng được một đội ngũ kế nhiệm dám nói thật khi mình vắng mặt.",
       "effects": [
-        { "addRel": { "char": "vinh", "delta": 1 } },
-        { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "vinh",
+            "delta": 1
+          }
+        },
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "flag": "ha_bat_dong_bac_vuc" }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "flag": "ha_bat_dong_bac_vuc"
+              }
             ]
           },
           "next": "ch7_ep1_05a_ha_bat_dong"
@@ -218,8 +309,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_05b_ha_ban_do_lien_vung"
@@ -237,8 +335,12 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "flag": "ha_bat_dong_bac_vuc" }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "flag": "ha_bat_dong_bac_vuc"
+              }
             ]
           },
           "next": "ch7_ep1_05a_ha_bat_dong"
@@ -246,8 +348,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "ha" },
-              { "charState": { "char": "ha", "state": "alive" } }
+              {
+                "charAlive": "ha"
+              },
+              {
+                "charState": {
+                  "char": "ha",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_05b_ha_ban_do_lien_vung"
@@ -264,13 +373,22 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "ha" },
-          { "flag": "ha_bat_dong_bac_vuc" }
+          {
+            "charAlive": "ha"
+          },
+          {
+            "flag": "ha_bat_dong_bac_vuc"
+          }
         ]
       },
-      "text": "Tôi không tới đây để chúc mừng chức Thống Soái của Thủ trưởng. Tôi đặt thẳng bảng kiểm kê trạm xá tuyến Bắc Vực xuống bàn để ông nhìn cho rõ hậu quả từ quyết định cắt điện mùa đông vừa rồi.\n\nHai trạm phẫu thuật dã chiến vẫn đang chạy bằng máy phát chắp vá, dây sưởi phòng hồi sức đứt ba đoạn phải nối tạm bằng dây đồng trần. Cây bút chì 2B kẹp trên vành mũ tôi hôm nay không dùng để tô bản đồ đẹp nữa đâu, mà để gạch tên những hạng mục thuốc men bị giữ lại ở kho trung chuyển Khe Mây.\n\nNếu Liên Chiến Khu của ông tiếp tục coi trạm xá dân quân là phần thừa có thể hy sinh cho pháo binh, tôi xin phép chỉ giữ liên lạc công vụ thuần túy và gửi thẳng báo cáo độc lập lên ban thanh tra y tế.",
+      "text": "Tôi không tới đây để chúc mừng chức Thống Soái của Thủ trưởng. Bảng kiểm kê trạm xá tuyến Bắc Vực đây, ông nhìn cho rõ hậu quả từ quyết định cắt điện mùa đông vừa rồi đi.\n\nHai trạm phẫu thuật dã chiến vẫn đang chạy bằng máy phát chắp vá, dây sưởi phòng hồi sức đứt ba đoạn phải nối tạm bằng dây đồng trần. Cây bút chì 2B trên vành mũ tôi hôm nay không dùng để tô bản đồ đẹp nữa đâu, mà để gạch tên những hạng mục thuốc men bị giữ lại ở kho trung chuyển Khe Mây.\n\nNếu Liên Chiến Khu của ông tiếp tục coi trạm xá dân quân là phần thừa có thể hy sinh cho pháo binh, tôi xin phép chỉ giữ liên lạc công vụ thuần túy và gửi thẳng báo cáo độc lập lên ban thanh tra y tế.",
       "effects": [
-        { "addStat": { "stat": "NhanTamDan", "delta": -2 } }
+        {
+          "addStat": {
+            "stat": "NhanTamDan",
+            "delta": -2
+          }
+        }
       ],
       "next": "ch7_ep1_06_choice_dinh_huong_ngay_dau"
     },
@@ -283,15 +401,34 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "ha" },
-          { "charState": { "char": "ha", "state": "alive" } },
-          { "notFlag": "ha_bat_dong_bac_vuc" }
+          {
+            "charAlive": "ha"
+          },
+          {
+            "charState": {
+              "char": "ha",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "ha_bat_dong_bac_vuc"
+          }
         ]
       },
-      "text": "Thống Soái xem nè, tôi rút cây bút chì 2B trên túi áo blouse ra nối luôn hai nét chì từ vùng cao Bắc Vực xuống tận các bến xuồng Long Vũ. Nhờ Thủ trưởng giữ nguồn điện trạm xá suốt mùa rét mà cả tuyến quân y giữ được tỷ lệ sống vượt dự kiến.\n\nĐặc biệt ở phía hạ lưu, những chuyến xe chở sách vở cho lớp học vùng xa mà Thủ trưởng cho phép ghép chuyến hồi tháng trước giờ kiêm luôn việc chở tủ thuốc sơ cấp cứu về tận xóm rìa đê. Dân họ nhớ mặt từng cậu lái xe một.\n\nNhưng từ đêm qua, toàn bộ tàu thuốc lên miền Bắc bị kẹt ở Khe Mây vì ban điều phối đòi đủ bốn con dấu mới cho bốc dỡ. Thống Soái mà không gỡ nút thắt hành chính này ngay sáng nay thì tuần tới các trạm xá đèo cao sẽ cạn kháng sinh đấy.",
+      "text": "Thống Soái nhìn hai nét chì mới trên bản đồ đi, từ vùng cao Bắc Vực xuống tận các bến xuồng Long Vũ nối thông hết rồi nhé. Nhờ Thủ trưởng giữ nguồn điện trạm xá suốt mùa rét mà cả tuyến quân y giữ được tỷ lệ sống vượt dự kiến — bốn ngôi sao trên vai anh lớn thật đấy, nhưng chị em dưới trạm vẫn quen miệng gọi cậu như hồi còn chạy đèo.\n\nỞ phía hạ lưu, mấy chuyến xe chở sách vở cho lớp học vùng xa giờ kiêm luôn việc chở tủ thuốc sơ cấp cứu về tận xóm rìa đê. Sáng nay khui thùng kháng sinh từ Long Vũ gửi lên, tụi tôi còn lôi ra nguyên hộp kẹo gừng của bác tài Bảy nhét kèm tờ giấy nhắn: gửi mấy ông sao vàng ngậm cho đỡ rát họng lúc cãi nhau với tham mưu!\n\nCó điều vui chưa kịp tày gang thì từ đêm qua, toàn bộ tàu thuốc lên miền Bắc bị kẹt cứng ở Khe Mây vì ban điều phối đòi đủ bốn con dấu mới cho bốc dỡ. Thủ trưởng không gỡ nút giấy đó ngay sáng nay thì tuần tới trạm xá đèo cao cạn kháng sinh đấy.",
       "effects": [
-        { "addRel": { "char": "ha", "delta": 1 } },
-        { "addStat": { "stat": "NhanTamDan", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "ha",
+            "delta": 1
+          }
+        },
+        {
+          "addStat": {
+            "stat": "NhanTamDan",
+            "delta": 2
+          }
+        }
       ],
       "next": "ch7_ep1_06_choice_dinh_huong_ngay_dau"
     },
@@ -313,10 +450,30 @@
           "id": "c19_uu_tien_cap_thuoc_va_dien_tram_xa",
           "label": "Ký lệnh khẩn mở kho dự trữ chiến lược, ưu tiên đưa máy phát và thuốc men qua nút Khe Mây lên các trạm xá tuyến đầu",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": -2 } },
-            { "addRel": { "char": "ha", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -2
+              }
+            },
+            {
+              "addRel": {
+                "char": "ha",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep1_07_hung_muon_khep_ho_so"
         },
@@ -324,9 +481,24 @@
           "id": "c19_phong_toa_so_lieu_chenh_lech",
           "label": "Ban hành lệnh phong tỏa tạm thời toàn bộ sổ nhập xuất kho giữa Bắc Vực và Long Vũ để kiểm đếm lại từng tấn dầu",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "TiepTe", "delta": -2 } },
-            { "addRel": { "char": "hung", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -2
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch7_ep1_07_hung_muon_khep_ho_so"
         },
@@ -334,9 +506,24 @@
           "id": "c19_truc_tiep_thi_sat_bai_trung_chuyen",
           "label": "Bỏ qua nghi thức đón tiếp, đi xe thiết giáp thẳng xuống trạm chuyển tải nghe sĩ quan thực địa báo cáo tại chỗ",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 5 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch7_ep1_07_hung_muon_khep_ho_so"
         },
@@ -344,9 +531,24 @@
           "id": "c19_tung_bien_doi_san_uav_bien_gioi",
           "label": "Điều động lực lượng phòng không tầm thấp lập hành lang quét sạch UAV trinh sát Thiết Phong quanh trục Khe Mây",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 5 } },
-            { "addStat": { "stat": "TiepTe", "delta": -3 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch7_ep1_07_hung_muon_khep_ho_so"
         }
@@ -364,8 +566,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "rival" } }
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "rival"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_08a_quang_phe_hung"
@@ -373,8 +582,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "alive" } }
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_08b_quang_chi_lo_hong_dau"
@@ -391,23 +607,44 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "quang" },
-          { "charState": { "char": "quang", "state": "rival" } }
+          {
+            "charAlive": "quang"
+          },
+          {
+            "charState": {
+              "char": "quang",
+              "state": "rival"
+            }
+          }
         ]
       },
-      "text": "Tôi xoay nắp bút máy ba vòng rồi xin phép trình bày thẳng theo số liệu mô phỏng của Ban Tổng hợp, thưa Thống Soái. Cảm tính không giữ nổi chốt đâu, đặc biệt khi toàn bộ Liên Chiến Khu đang vận hành sát ngưỡng công suất.\n\nNếu ta tiếp tục đình trệ dòng cung ứng để rà soát ngược lại các phiếu xuất kho cũ từ Long Vũ, xác suất thiếu hụt nhiên liệu ở Bắc Vực trong bốn mươi tám giờ tới sẽ vọt lên mức bốn mươi hai phần trăm. Tính bằng xác suất đi, cái giá của sự chậm trễ lớn hơn nhiều so với vài phần trăm sai số hành chính.\n\nTôi đề nghị Thống Soái chấp thuận phương án tạm gác mọi hồ sơ thanh tra nội bộ cho tới khi qua khỏi đợt phản công mùa xuân.",
+      "text": "Thưa Thống Soái, tôi xin phép trình bày thẳng theo số liệu mô phỏng của Ban Tổng hợp. Cảm tính không giữ nổi chốt đâu, đặc biệt khi toàn bộ Liên Chiến Khu đang vận hành sát ngưỡng công suất.\n\nNếu ta tiếp tục đình trệ dòng cung ứng để rà soát ngược lại các phiếu xuất kho cũ từ Long Vũ, xác suất thiếu hụt nhiên liệu ở Bắc Vực trong bốn mươi tám giờ tới sẽ vọt lên mức bốn mươi hai phần trăm. Tính bằng xác suất đi, cái giá của sự chậm trễ lớn hơn nhiều so với vài phần trăm sai số hành chính.\n\nTôi đề nghị Thống Soái chấp thuận phương án tạm gác mọi hồ sơ thanh tra nội bộ cho tới khi qua khỏi đợt phản công mùa xuân.",
       "effects": [
-        { "addRel": { "char": "quang", "delta": -1 } }
+        {
+          "addRel": {
+            "char": "quang",
+            "delta": -1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
+              {
+                "charAlive": "thao"
+              },
               {
                 "any": [
-                  { "flag": "thao_bi_dinh_chi" },
-                  { "charState": { "char": "thao", "state": "discharged" } }
+                  {
+                    "flag": "thao_bi_dinh_chi"
+                  },
+                  {
+                    "charState": {
+                      "char": "thao",
+                      "state": "discharged"
+                    }
+                  }
                 ]
               }
             ]
@@ -417,8 +654,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
-              { "charState": { "char": "thao", "state": "alive" } }
+              {
+                "charAlive": "thao"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_09b_thao_xin_quyen_hoi_dong"
@@ -435,24 +679,50 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "quang" },
-          { "charState": { "char": "quang", "state": "alive" } }
+          {
+            "charAlive": "quang"
+          },
+          {
+            "charState": {
+              "char": "quang",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Khoan đã, trước khi bàn chuyện gác hồ sơ, tôi xoay nắp bút máy ba vòng rồi đặt bảng đối chiếu này lên bàn để cậu tự xem. Tôi làm việc theo số liệu, mà số liệu lần này không chịu nói dối thay cho ai hết.\n\nTính bằng xác suất đi: hao hụt vận chuyển đường thủy và đường sắt bình quân chỉ tối đa ba phần trăm. Vậy nhưng suốt hai tuần nay, lượng dầu diesel báo xuất từ cảng Long Vũ so với lượng thực nhận tại ga Bắc Vực chênh nhau tới mười bốn phần trăm — tương đương ba đoàn tàu chở nhiên liệu bốc hơi giữa đường.\n\nCảm tính không giữ nổi chốt đâu, nhưng một hệ thống bị rút ruột mười bốn phần trăm ngay trong mạch tiếp vận thì sớm muộn cũng tự sập trước khi Thiết Phong kịp bắn tới.",
+      "text": "Khoan đã, trước khi bàn chuyện gác hồ sơ, cậu nhìn kỹ bảng đối chiếu này giúp tôi. Tôi làm việc theo số liệu, mà số liệu lần này không chịu nói dối thay cho ai hết.\n\nTính bằng xác suất đi: hao hụt vận chuyển đường thủy và đường sắt bình quân chỉ tối đa ba phần trăm. Vậy nhưng suốt hai tuần nay, lượng dầu diesel báo xuất từ cảng Long Vũ so với lượng thực nhận tại ga Bắc Vực chênh nhau tới mười bốn phần trăm — tương đương ba đoàn tàu chở nhiên liệu bốc hơi giữa đường.\n\nCảm tính không giữ nổi chốt đâu, nhưng một hệ thống bị rút ruột mười bốn phần trăm ngay trong mạch tiếp vận thì sớm muộn cũng tự sập trước khi Thiết Phong kịp bắn tới.",
       "effects": [
-        { "addRel": { "char": "quang", "delta": 1 } },
-        { "addStat": { "stat": "KyLuat", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "quang",
+            "delta": 1
+          }
+        },
+        {
+          "addStat": {
+            "stat": "KyLuat",
+            "delta": 2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
+              {
+                "charAlive": "thao"
+              },
               {
                 "any": [
-                  { "flag": "thao_bi_dinh_chi" },
-                  { "charState": { "char": "thao", "state": "discharged" } }
+                  {
+                    "flag": "thao_bi_dinh_chi"
+                  },
+                  {
+                    "charState": {
+                      "char": "thao",
+                      "state": "discharged"
+                    }
+                  }
                 ]
               }
             ]
@@ -462,8 +732,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
-              { "charState": { "char": "thao", "state": "alive" } }
+              {
+                "charAlive": "thao"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_09b_thao_xin_quyen_hoi_dong"
@@ -481,11 +758,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
+              {
+                "charAlive": "thao"
+              },
               {
                 "any": [
-                  { "flag": "thao_bi_dinh_chi" },
-                  { "charState": { "char": "thao", "state": "discharged" } }
+                  {
+                    "flag": "thao_bi_dinh_chi"
+                  },
+                  {
+                    "charState": {
+                      "char": "thao",
+                      "state": "discharged"
+                    }
+                  }
                 ]
               }
             ]
@@ -495,8 +781,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "thao" },
-              { "charState": { "char": "thao", "state": "alive" } }
+              {
+                "charAlive": "thao"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_09b_thao_xin_quyen_hoi_dong"
@@ -513,16 +806,25 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "thao" },
+          {
+            "charAlive": "thao"
+          },
           {
             "any": [
-              { "flag": "thao_bi_dinh_chi" },
-              { "charState": { "char": "thao", "state": "discharged" } }
+              {
+                "flag": "thao_bi_dinh_chi"
+              },
+              {
+                "charState": {
+                  "char": "thao",
+                  "state": "discharged"
+                }
+              }
             ]
           }
         ]
       },
-      "text": "Thống Soái không cần nhìn cầu vai trống của tôi đâu. Từ hôm ông ký giấy tạm đình chỉ ở cảng Long Vũ, tôi giao lại thẻ ra vào phòng mật rồi, chỉ giữ đúng một thứ không ai thu hồi được: bản sao các cuống phiếu có dấu mực ướt.\n\nTôi gấp đôi góc tờ hồ sơ mật đặt lên bệ cửa sổ trước mặt đồng chí. Giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được — trong số ba đoàn tàu dầu mất tích tuần qua, có hai lệnh điều chuyển mang cùng một nét ký tắt từ văn phòng Phó Tham mưu trưởng.\n\nNếu đồng chí còn giữ được quyền Tứ Tinh cho sự thật, hãy phục chức cho tôi ngay hôm nay để tôi mang xấp chứng từ này đứng thẳng trước Hội Đồng Thống Soái Tối Cao.",
+      "text": "Thống Soái không cần nhìn cầu vai trống của tôi đâu. Từ hôm ông Hùng ký giấy tạm đình chỉ ở cảng Long Vũ, tôi giao lại thẻ ra vào phòng mật rồi, chỉ giữ đúng một thứ không ai thu hồi được: bản sao các cuống phiếu có dấu mực ướt.\n\nĐồng chí xem thẳng vào xấp hồ sơ gấp góc trên bệ cửa sổ này đi. Giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được — trong ba đoàn tàu dầu mất tích tuần qua, có hai lệnh điều chuyển mang cùng một nét ký tắt từ văn phòng Phó Tham mưu trưởng.\n\nNếu đồng chí còn giữ được quyền Tứ Tinh cho sự thật, hãy phục chức cho tôi ngay hôm nay để tôi mang xấp chứng từ này đứng thẳng trước Hội Đồng Thống Soái Tối Cao.",
       "next": "ch7_ep1_10_choice_xu_ly_thao"
     },
     {
@@ -534,11 +836,18 @@
       "mood": "tense",
       "condition": {
         "all": [
-          { "charAlive": "thao" },
-          { "charState": { "char": "thao", "state": "alive" } }
+          {
+            "charAlive": "thao"
+          },
+          {
+            "charState": {
+              "char": "thao",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Nhờ Thống Soái giữ lưng cho hồi ở Long Vũ mà mạng lưới phản gián của tôi mới kịp khóa được mắt xích cuối cùng tại ga trung chuyển Khe Mây đêm qua. Nhưng sáng nay, thư ký của ông Phạm Quang Hùng đã gửi văn bản chặn tên tôi khỏi danh sách báo cáo trước Hội Đồng Tối Cao.\n\nTôi gấp đôi góc tờ hồ sơ mật đặt xuống mặt bàn thép. Giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được — mọi cuống phiếu xuất khống ba đoàn tàu dầu vừa qua đều dẫn thẳng về nhóm cố vấn hậu cần thân cận nhất của ông Hùng.\n\nTôi cần một lệnh ủy quyền trực tiếp mang dấu Thống Soái để bước vào phòng họp Hội Đồng sắp tới, bất chấp việc nhóm lợi ích sẽ phản đòn ngay tại mặt trận tiếp vận.",
+      "text": "Nhờ Thống Soái giữ lưng cho hồi ở Long Vũ mà mạng lưới phản gián của tôi mới kịp khóa được mắt xích cuối cùng tại ga trung chuyển Khe Mây đêm qua. Nhưng sáng nay, thư ký của ông Phạm Quang Hùng đã gửi văn bản chặn tên tôi khỏi danh sách báo cáo trước Hội Đồng Tối Cao.\n\nĐồng chí nhìn kỹ phần phụ lục tôi vừa gấp góc sẵn trên bàn đi. Giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được — mọi cuống phiếu xuất khống ba đoàn tàu dầu vừa qua đều dẫn thẳng về nhóm cố vấn hậu cần thân cận nhất của ông Hùng.\n\nTôi cần một lệnh ủy quyền trực tiếp mang dấu Thống Soái để bước vào phòng họp Hội Đồng sắp tới, bất chấp việc nhóm lợi ích sẽ phản đòn ngay tại mặt trận tiếp vận.",
       "next": "ch7_ep1_10_choice_xu_ly_thao"
     },
     {
@@ -558,15 +867,49 @@
         {
           "id": "c19_phuc_chuc_thao_trinh_hoi_dong",
           "label": "Ký lệnh phục chức và bảo vệ toàn quyền cho Lê Phương Thảo, đưa thẳng hồ sơ chứng từ vào chương trình nghị sự Hội Đồng Tối Cao",
-          "condition": { "charAlive": "thao" },
+          "condition": {
+            "charAlive": "thao"
+          },
           "effects": [
-            { "setCharState": { "char": "thao", "state": "alive" } },
-            { "setFlag": "phuc_chuc_thao_hoi_dong" },
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -2 } },
-            { "addRel": { "char": "thao", "delta": 5 } },
-            { "addRel": { "char": "hung", "delta": -5 } },
+            {
+              "setCharState": {
+                "char": "thao",
+                "state": "alive"
+              }
+            },
+            {
+              "setFlag": "phuc_chuc_thao_hoi_dong"
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -2
+              }
+            },
+            {
+              "addRel": {
+                "char": "thao",
+                "delta": 5
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -5
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep1_phuc_chuc_thao",
@@ -580,13 +923,40 @@
         {
           "id": "c19_giao_thao_kiem_toan_ngam_khe_may",
           "label": "Khôi phục công tác âm thầm cho Thảo xuống thẳng ga Khe Mây thu thập thêm tang vật, chưa vội đối đầu công khai với phe Hùng tại Hội Đồng",
-          "condition": { "charAlive": "thao" },
+          "condition": {
+            "charAlive": "thao"
+          },
           "effects": [
-            { "setCharState": { "char": "thao", "state": "alive" } },
-            { "addStat": { "stat": "TiepTe", "delta": 2 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } },
-            { "addRel": { "char": "thao", "delta": 1 } },
-            { "addRel": { "char": "hung", "delta": -1 } }
+            {
+              "setCharState": {
+                "char": "thao",
+                "state": "alive"
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "thao",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch7_ep1_11b_thao_kiem_toan_ngam"
         },
@@ -594,11 +964,36 @@
           "id": "c19_gac_ho_so_giu_on_dinh_nha_thau",
           "label": "Chấp thuận đề nghị của Phạm Quang Hùng: đóng băng hồ sơ phản gián qua mùa chiến dịch để bảo đảm các nhà thầu tiếp vận không đình trệ nguồn dầu",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 5 } },
-            { "addStat": { "stat": "KyLuat", "delta": -3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -5 } },
-            { "addRel": { "char": "hung", "delta": 4 } },
-            { "addRel": { "char": "thao", "delta": -4 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -5
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": 4
+              }
+            },
+            {
+              "addRel": {
+                "char": "thao",
+                "delta": -4
+              }
+            }
           ],
           "next": "ch7_ep1_11c_uu_tien_dong_dau_hung"
         },
@@ -606,10 +1001,30 @@
           "id": "c19_lap_to_thanh_tra_si_quan_thuc_dia",
           "label": "Tự lập tổ thanh tra liên khu gồm các sĩ quan chiến trường kiểm tra chéo thẳng sổ kho cảng và ga tàu, không phụ thuộc phe phái tham mưu",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addRel": { "char": "hung", "delta": -3 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -3
+              }
+            }
           ],
           "next": "ch7_ep1_11d_to_thanh_tra_thuc_dia"
         }
@@ -622,8 +1037,10 @@
       "speaker": "thao",
       "speakerTitle": "Trung tá phản gián Lê Phương Thảo",
       "mood": "calm",
-      "condition": { "charAlive": "thao" },
-      "text": "Rõ, thưa Thống Soái. Tôi nhận lại thẻ công vụ và lệnh triệu tập chính thức lên Hội Đồng Tối Cao trước mặt toàn bộ ban tham mưu. Tôi vừa gấp đôi góc tờ quyết định phục chức kẹp ngay trang đầu tập hồ sơ mật rồi.\n\nNhìn nét mặt tái đi nửa nhịp của các đầu mối nhà thầu khi nghe thông báo phục chức là tôi biết mình đã chạm đúng huyệt. Chiều nay có thể một vài chuyến xe dân sự sẽ viện cớ trục trặc kỹ thuật để gây sức ép ngược lại lên nguồn tiếp tế.\n\nTôi đã cho kích hoạt đội kiểm toán độc lập bám sát các kho cảng Long Vũ lẫn ga đầu mối Bắc Vực để khóa mọi đường tẩu tán sổ sách trước giờ khai mạc Hội Đồng.\n\nTừ giờ phút này, không còn chữ ký giả nào lọt qua được cửa Khe Mây nữa. Hẹn gặp Thống Soái tại phiên đối chất Hội Đồng sắp tới.",
+      "condition": {
+        "charAlive": "thao"
+      },
+      "text": "Rõ, thưa Thống Soái. Tôi nhận lại thẻ công vụ và lệnh triệu tập chính thức lên Hội Đồng Tối Cao trước mặt toàn bộ ban tham mưu. Quyết định phục chức tôi đã kẹp ngay trang đầu tập hồ sơ mật rồi.\n\nNhìn nét mặt tái đi nửa nhịp của các đầu mối nhà thầu khi nghe thông báo phục chức là tôi biết mình đã chạm đúng huyệt. Chiều nay có thể một vài chuyến xe dân sự sẽ viện cớ trục trặc kỹ thuật để gây sức ép ngược lại lên nguồn tiếp tế.\n\nTôi đã cho kích hoạt đội kiểm toán độc lập bám sát các kho cảng Long Vũ lẫn ga đầu mối Bắc Vực để khóa mọi đường tẩu tán sổ sách trước giờ khai mạc Hội Đồng.\n\nTừ giờ phút này, không còn chữ ký giả nào lọt qua được cửa Khe Mây nữa. Hẹn gặp Thống Soái tại phiên đối chất Hội Đồng sắp tới.",
       "next": "ch7_ep1_12_dispatch_khe_may"
     },
     {
@@ -633,8 +1050,10 @@
       "speaker": "thao",
       "speakerTitle": "Trung tá phản gián Lê Phương Thảo",
       "mood": "tense",
-      "condition": { "charAlive": "thao" },
-      "text": "Tôi hiểu toan tính giữ ổn định đường tiếp vận trước giờ giao tranh của Thống Soái, dù cách đi đường vòng này đồng nghĩa tôi chưa thể đặt chứng từ lên bàn Hội Đồng ngay.\n\nTôi sẽ nhận quyết định khôi phục vị trí để xuống thẳng bãi trung chuyển Khe Mây ngay chiều nay, đối chiếu trực tiếp từng toa dầu ngoài thực địa thay vì ngồi đợi ở thủ đô. Tôi gấp đôi góc tờ hồ sơ mật cất lại vào túi áo trong rồi.\n\nNhưng xin Thủ trưởng nhớ giúp một điều: kẻ đục khoét ở hậu phương không chịu đứng yên chờ ta dọn xong mặt trận mới lộ mặt đâu. Nếu không đưa vụ việc ra ánh sáng sớm, chính chúng ta sẽ phải trả giá bằng một cuộc phản kích từ sau lưng.",
+      "condition": {
+        "charAlive": "thao"
+      },
+      "text": "Tôi hiểu toan tính giữ ổn định đường tiếp vận trước giờ giao tranh của Thống Soái, dù cách đi đường vòng này đồng nghĩa tôi chưa thể đưa chứng từ ra trước Hội Đồng ngay.\n\nTôi sẽ nhận quyết định khôi phục vị trí để xuống thẳng bãi trung chuyển Khe Mây ngay chiều nay, đối chiếu trực tiếp từng toa dầu ngoài thực địa thay vì ngồi đợi ở Thủ đô.\n\nNhưng xin Thủ trưởng nhớ giúp một điều: kẻ đục khoét ở hậu phương không chịu đứng yên chờ ta dọn xong mặt trận mới lộ mặt đâu. Nếu không đưa vụ việc ra ánh sáng sớm, chính chúng ta sẽ phải trả giá bằng một cuộc phản kích từ sau lưng.",
       "next": "ch7_ep1_12_dispatch_khe_may"
     },
     {
@@ -658,16 +1077,25 @@
       "type": "dispatch",
       "location": "Trung Tâm Tác Chiến Điện Tử — 13 giờ 15 phút",
       "mood": "urgent",
-      "text": "[BÁO ĐỘNG ĐỎ TÁC CHIẾN LIÊN KHU — ĐỘ KHẨN: TỐI ĐA]\n\n\"Nút giao đường sắt và bến phà Khe Mây — điểm nối huyết mạch giữa Long Vũ và Bắc Vực — vừa bị các phân đội biệt kích kết hợp UAV cảm tử Thiết Phong tập kích đồng loạt. Hai sà lan chở nhiên liệu đang bốc cháy sát cầu phao.\"\n\n\"Cùng lúc, trạm radar duyên hải báo cáo phát hiện tín hiệu một lữ đoàn thiết giáp địch đang áp sát cửa sông Long Vũ. Hai chiến khu đồng thời xin chỉ thị phân bổ lực lượng phòng không và xe vận tải.\"",
+      "text": "[BÁO ĐỘNG ĐỎ TÁC CHIẾN LIÊN KHU — ĐỘ KHẨN: TỐI ĐA]\n\n\"13 giờ 15! Nút giao đường sắt và bến phà Khe Mây — khớp nối huyết mạch giữa Long Vũ và Bắc Vực — vừa trúng đòn tập kích đồng loạt của biệt kích và UAV cảm tử Thiết Phong. Hai sà lan nhiên liệu đang bốc cháy dữ dội sát cầu phao số 2!\"\n\n\"Cùng lúc, trạm radar duyên hải báo động phát hiện tín hiệu một lữ đoàn thiết giáp địch áp sát cửa sông Long Vũ. Hai chiến khu đồng thời xin chỉ thị phân bổ hỏa lực phòng không và xe vận tải.\"",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": -2 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": -2
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "linh" },
-              { "notFlag": "linh_hi_sinh_tram_radar" }
+              {
+                "charAlive": "linh"
+              },
+              {
+                "notFlag": "linh_hi_sinh_tram_radar"
+              }
             ]
           },
           "next": "ch7_ep1_13a_linh_bat_nhip_nhieu_song"
@@ -684,21 +1112,39 @@
       "mood": "urgent",
       "condition": {
         "all": [
-          { "charAlive": "linh" },
-          { "notFlag": "linh_hi_sinh_tram_radar" }
+          {
+            "charAlive": "linh"
+          },
+          {
+            "notFlag": "linh_hi_sinh_tram_radar"
+          }
         ]
       },
-      "text": "Thống Soái nhìn kỹ phổ sóng ở màn hình bên trái nè! Ngón tay em vừa gõ lại nhịp Morse thử trễ ba mili-giây theo đúng bảng mã cũ thì phát hiện toàn bộ vệt tín hiệu thiết giáp ở cửa biển Long Vũ đều lặp chu kỳ hoàn hảo không một tạp âm gió biển.\n\nSóng sạch quá mới là sóng có bẫy đó anh! Hắc Ưng đang phóng xung giả lập để dụ pháo binh và không quân của mình dồn hết về bờ biển, bỏ trống bầu trời trên đầu nút giao Khe Mây.\n\nMục tiêu thật duy nhất trong sáu giờ tới chính là bẻ gãy cổ chai Khe Mây để cô lập Bắc Vực khỏi Long Vũ. Anh đừng tin đám dấu đỏ ngoài vịnh kia mà chia mỏng lực lượng nhé!",
+      "text": "Thống Soái nhìn kỹ phổ sóng ở màn hình bên trái đi! Em vừa thử dò độ trễ ba mili-giây theo đúng bảng mã đồng cũ thì phát hiện toàn bộ vệt tín hiệu thiết giáp ở cửa biển Long Vũ lặp chu kỳ đều tăm tắp, không một gợn tạp âm gió biển nào hết!\n\nSóng sạch quá mới là sóng có bẫy đó anh! Hắc Ưng đang phóng xung giả lập để dụ pháo binh và không quân của mình dồn hết ra bờ biển, bỏ trống bầu trời trên đầu nút giao Khe Mây.\n\nMục tiêu thật duy nhất trong sáu giờ tới là bẻ gãy cổ chai Khe Mây để cắt rời Bắc Vực khỏi Long Vũ. Anh đừng tin đám dấu đỏ ngoài vịnh kia mà chia mỏng lực lượng nhé!",
       "effects": [
-        { "addRel": { "char": "linh", "delta": 2 } },
-        { "addStat": { "stat": "SiKhi", "delta": 3 } }
+        {
+          "addRel": {
+            "char": "linh",
+            "delta": 2
+          }
+        },
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 3
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "bay" },
-              { "notFlag": "bay_hi_sinh_thien_lang" }
+              {
+                "charAlive": "bay"
+              },
+              {
+                "notFlag": "bay_hi_sinh_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_14a_bay_goi_tu_ben_pha"
@@ -706,14 +1152,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "tam" },
-              { "notFlag": "tam_hi_sinh_thien_lang" }
+              {
+                "charAlive": "tam"
+              },
+              {
+                "notFlag": "tam_hi_sinh_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_14b_tam_goi_tu_xa_lan"
         },
         {
-          "condition": { "charAlive": "loc" },
+          "condition": {
+            "charAlive": "loc"
+          },
           "next": "ch7_ep1_14c_loc_giu_cau_phao"
         }
       ],
@@ -729,8 +1181,12 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "bay" },
-              { "notFlag": "bay_hi_sinh_thien_lang" }
+              {
+                "charAlive": "bay"
+              },
+              {
+                "notFlag": "bay_hi_sinh_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_14a_bay_goi_tu_ben_pha"
@@ -738,14 +1194,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "tam" },
-              { "notFlag": "tam_hi_sinh_thien_lang" }
+              {
+                "charAlive": "tam"
+              },
+              {
+                "notFlag": "tam_hi_sinh_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_14b_tam_goi_tu_xa_lan"
         },
         {
-          "condition": { "charAlive": "loc" },
+          "condition": {
+            "charAlive": "loc"
+          },
           "next": "ch7_ep1_14c_loc_giu_cau_phao"
         }
       ],
@@ -760,13 +1222,22 @@
       "mood": "urgent",
       "condition": {
         "all": [
-          { "charAlive": "bay" },
-          { "notFlag": "bay_hi_sinh_thien_lang" }
+          {
+            "charAlive": "bay"
+          },
+          {
+            "notFlag": "bay_hi_sinh_thien_lang"
+          }
         ]
       },
-      "text": "Alô! Thống Soái nghe rõ bên bến phà Khe Mây không chú em?! Cối địch nó rải sát mép sông làm cháy hai sà lan dầu ở đầu bến rồi, khói đen bít hết đường nhìn!\n\nMà tức muốn nổ phổi là hai mươi chiếc xe tải chở đạn với thuốc men của tui nổ máy sẵn sàng chạy đường vòng hết trơn, vậy mà trạm gác giao liên cứ giữ lại không cho qua phà vì chưa thấy biên bản hiệp đồng hai chiến khu đóng dấu đỏ!\n\nMấy cậu tài xế trẻ dưới này đứng ngồi không yên dưới làn đạn pháo, có cậu mới hai mươi tuổi đã phải tự tay lấy bạt ướt dập lửa trên thùng xe kế bên.\n\nTui nhai đại viên kẹo gừng trong hộp táp-lô cho đỡ khát cổ rồi nè. Đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người — chứ cứ đứng chôn chân chờ giấy họp trên đó là tụi nó bằm nát cả đoàn xe dưới bến này mất!",
+      "text": "Alô! Thống Soái nghe rõ bên bến phà Khe Mây không chú em?! Cối địch nó rải sát mép sông làm cháy hai sà lan dầu ở đầu bến rồi, khói đen bít họng luôn!\n\nMà tức muốn nổ phổi là hai mươi chiếc xe tải chở đạn với thuốc men của tui nổ máy sẵn sàng chạy đường vòng hết trơn, vậy mà trạm gác giao liên cứ chặn lại đòi biên bản hiệp đồng hai chiến khu đóng dấu đỏ!\n\nMấy cậu tài xế trẻ dưới này đứng ngồi không yên dưới làn đạn, có cậu mới hai mươi tuổi đã phải ôm bạt ướt lao vô dập lửa trên thùng xe kế bên. Hộp kẹo gừng trên táp-lô cũng chẳng nuốt trôi nổi nữa rồi.\n\nĐường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người — chứ cứ đứng chôn chân chờ giấy họp trên đó là tụi nó bằm nát cả đoàn xe dưới bến này mất!",
       "effects": [
-        { "addRel": { "char": "bay", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "bay",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep1_15_hung_doi_hop_bon_ben"
     },
@@ -779,13 +1250,22 @@
       "mood": "urgent",
       "condition": {
         "all": [
-          { "charAlive": "tam" },
-          { "notFlag": "tam_hi_sinh_thien_lang" }
+          {
+            "charAlive": "tam"
+          },
+          {
+            "notFlag": "tam_hi_sinh_thien_lang"
+          }
         ]
       },
-      "text": "Thống Soái ơi, tui là Tám anh nuôi dưới bến Khe Mây đây! Đạn pháo nó đánh trúng bến dầu phía Đông rồi, anh em phải lấy bạt ướt trùm kín mấy kiện lương khô với bông băng mới nhập từ Long Vũ lên!\n\nDân chài quanh bến kéo cả xuồng máy ra phụ tụi tui tản hàng vô rạch nhỏ, vậy mà mấy ông trực ban hậu cần cứ gào qua loa bắt đứng nguyên vị trí chờ điện xác nhận đổi tuyến từ phòng họp 14 giờ chiều nay!\n\nMấy thùng thuốc cho trạm xá trên đèo cao mà ẩm ướt hay cháy rụi dưới bến này thì tội anh em thương binh trên đó lắm chú em ơi. Cơm nguội ngoài chiến hào tụi tui vá được, chứ máu lính chảy rồi không vá bằng kim chỉ nổi đâu.\n\nTui giữ hộp kim chỉ trong túi ngực mà tay run không phải vì sợ đạn, mà tức vì hàng nằm phơi mưa lửa giữa đồng không mông quạnh chỉ để đợi một tờ giấy hẹn họp!",
+      "text": "Thống Soái ơi, tui là Tám anh nuôi dưới bến Khe Mây đây! Pháo địch đánh trúng bến dầu phía Đông rồi, anh em phải kéo bạt ướt trùm kín mấy kiện lương khô với bông băng mới nhập từ Long Vũ lên!\n\nDân chài quanh bến chèo cả xuồng máy ra phụ tụi tui tản hàng vô rạch nhỏ, vậy mà mấy ông trực ban hậu cần cứ gào qua loa bắt đứng im chờ điện xác nhận đổi tuyến từ phòng họp 14 giờ chiều nay!\n\nMấy thùng thuốc cho trạm xá trên đèo cao mà cháy rụi dưới bến này thì tội thương binh lắm chú em ơi. Áo rách hay cơm nguội tụi tui còn lấy kim chỉ vá được, chứ máu lính đổ rồi vá bằng gì nổi.\n\nHàng nằm phơi mưa lửa giữa bãi trống chỉ để đợi một tờ giấy hẹn họp, anh em dưới này tức muốn nghẹn cổ rồi!",
       "effects": [
-        { "addRel": { "char": "tam", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "tam",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep1_15_hung_doi_hop_bon_ben"
     },
@@ -796,10 +1276,17 @@
       "speaker": "loc",
       "speakerTitle": "Đại úy Công binh Bùi Văn Lộc",
       "mood": "urgent",
-      "condition": { "charAlive": "loc" },
+      "condition": {
+        "charAlive": "loc"
+      },
       "text": "Báo cáo Thống Soái, tôi là Bùi Văn Lộc đang giữ cầu phao số 2 tại Khe Mây! Một nhịp phao phía Bắc vừa dính mảnh UAV nhưng tổ công binh đã neo giữ xong, xe nặng vẫn qua được từng chiếc một.\n\nVấn đề không nằm ở dây neo cầu đâu anh — chỗ dây này em cột chặt rồi! Khó nhất là đoàn xe từ Long Vũ lên và đoàn xe từ Bắc Vực xuống đang kẹt cứng hai đầu bờ vì lệnh vận chuyển của hai chiến khu chưa khớp giờ nhường đường.\n\nTrên đầu cầu bây giờ khói dầu mù mịt, các khẩu đội phòng không tầm thấp đang phải bắn chặn liên tục để che cho bến phà. Chỉ cần giữ nguyên thế ùn ứ thêm ba mươi phút nữa là cả dải bờ sông sẽ thành mồi ngon cho pháo tầm xa.\n\nNếu anh cho phép chỉ huy tại bến tự bắt tay điều phối thẳng với đội trưởng xe Bắc Vực mà khỏi chờ cuộc họp giấy ở Sở Chỉ Huy, tụi em giải tỏa hết nút nghẽn này trong vòng hai mươi phút!",
       "effects": [
-        { "addRel": { "char": "loc", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "loc",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep1_15_hung_doi_hop_bon_ben"
     },
@@ -831,12 +1318,39 @@
           "id": "c19_gach_bo_hop_tu_phoi_hop",
           "label": "Cầm bút chì đỏ gạch phăng lịch họp 14 giờ, ra lệnh cho Bắc Vực và Long Vũ tự phối hợp trực tiếp qua sóng chỉ huy dã chiến ngay lập tức",
           "effects": [
-            { "setFlag": "gach_bo_cuoc_hop_tu_phoi_hop" },
-            { "addStat": { "stat": "TiepTe", "delta": 5 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 5 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": -2 } },
-            { "addRel": { "char": "hung", "delta": -3 } },
+            {
+              "setFlag": "gach_bo_cuoc_hop_tu_phoi_hop"
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -2
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -3
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep1_gach_bo_cuoc_hop",
@@ -851,10 +1365,27 @@
           "id": "c19_lenh_khan_muoi_phut",
           "label": "Biến cuộc họp thành lệnh đứng mười phút: ép các cục trưởng ký giấy trắng ủy quyền ngay tại chỗ để hai chiến khu lập tức điều xe",
           "effects": [
-            { "setFlag": "gach_bo_cuoc_hop_tu_phoi_hop" },
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } }
+            {
+              "setFlag": "gach_bo_cuoc_hop_tu_phoi_hop"
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep1_17b_lenh_khan_muoi_phut"
         },
@@ -862,11 +1393,36 @@
           "id": "c19_giu_cuoc_hop_14_gio",
           "label": "Tuân thủ điều lệnh chính quy: giữ đoàn xe tản vào lùm cây chờ đúng cuộc họp 14 giờ thông qua biên bản phân bổ trách nhiệm",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -5 } },
-            { "addStat": { "stat": "SiKhi", "delta": -3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -3 } },
-            { "addRel": { "char": "hung", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -3
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep1_17c_sa_lay_cuoc_hop_ba_gio"
         },
@@ -874,9 +1430,24 @@
           "id": "c19_giao_hai_tu_lenh_vung_tu_xu_ly",
           "label": "Không hủy cũng không dự họp, chuyển thẳng quyền quyết định cho hai Tư lệnh vùng tự thu xếp mà không phát lệnh thống nhất từ Trung tâm",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": -1 } },
-            { "addStat": { "stat": "KyLuat", "delta": -3 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -3
+              }
+            }
           ],
           "next": "ch7_ep1_17d_giao_tu_chu_hai_dau"
         }
@@ -887,7 +1458,7 @@
       "type": "narration",
       "location": "Phòng Tác Chiến Trung Tâm — 13 giờ 38 phút",
       "mood": "warm",
-      "text": "Mũi bút chì đỏ vạch một đường dứt khoát xuyên ngang dòng chữ họp giao ban trên bảng kính. Tôi mở thẳng kênh vô tuyến chung giữa sở chỉ huy tiền phương Bắc Vực và quân cảng Long Vũ, tuyên bố hủy toàn bộ thủ tục xác nhận giấy trong vòng bảy mươi hai giờ.\n\nChỉ cần hai đầu thực địa khớp tần số và báo cáo trực tiếp từng đoàn xe lăn bánh, mọi chữ ký hợp thức hóa sẽ do chính Thống Soái chịu trách nhiệm sau chiến dịch. Tiếng thở phào vang lên ngay từ bến phà Khe Mây qua sóng radio dã chiến.\n\nNgay lập tức, đội trưởng xe vận tải từ Long Vũ và sĩ quan điều phối tuyến sắt Bắc Vực bắt đầu gọi tên nhau trực tiếp trên sóng mở, tự phân chia xe chở thuốc đi trước, xe chở đạn bám sau theo đúng nhịp pháo kích giãn cách.\n\nChưa đầy mười phút sau, các tổ công binh đã hạ chắn barie, cho từng xe tải nối đuôi nhau vượt cầu phao giữa lúc sương chiều vừa sà xuống mặt sông.",
+      "text": "Mũi bút chì đỏ vạch phăng một đường xuyên ngang dòng chữ họp giao ban trên bảng kính. Tôi mở thẳng kênh vô tuyến chung giữa Bắc Vực và Long Vũ, tuyên bố hủy sạch thủ tục xác nhận giấy trong bảy mươi hai giờ: mọi chữ ký hợp thức hóa sẽ do chính Thống Soái gánh sau chiến dịch.\n\nĐầu dây bến phà Khe Mây im bặt nửa giây rồi vỡ òa tiếng reo khàn đặc của cánh lái xe: \"Rõ luôn Thủ trưởng! Khỏi họp giấy thì tụi em kéo ga qua phà liền đây!\". Ngay lập tức, đội xe Long Vũ và tổ điều độ tuyến sắt Bắc Vực gọi tên nhau í ới trên sóng mở, tự chia xe thuốc đi trước, xe đạn bám sau.\n\nTrong phòng tác chiến, cậu cần vụ lén rút phích cắm máy chiếu đang nóng ran, còn bác trợ lý già cười khà rút từ cặp ra mấy củ khoai lang luộc còn âm ấm chia quanh bàn. Hai chữ \"hội nghị bốn bên\" tan biến nhường chỗ cho nhịp guồng sống động của hai đầu mặt trận.\n\nChưa đầy mười phút sau, barie hạ xuống, từng đoàn xe phủ bạt nối đuôi nhau lao qua cầu phao giữa màn sương chiều.",
       "next": "ch7_ep1_18_hac_ung_don_kep"
     },
     {
@@ -919,7 +1490,7 @@
       "type": "dispatch",
       "location": "Phòng Tác Chiến Trung Tâm — 16 giờ 05 phút",
       "mood": "urgent",
-      "text": "[BỨC ĐIỆN MÃ HÓA CHẶN ĐƯỢC TỪ ĐÀI CHỈ HUY THIẾT PHONG — TÍN HIỆU: HẮC ƯNG]\n\n\"Xác suất đứt gãy trục vận tải Khe Mây đạt mức 68% trong khung giờ hoàng hôn. Các tổ UAV cảm tử đánh thẳng vào cầu phao số 2; đồng thời pháo tầm xa khóa chặt dốc đường sắt dẫn lên Bắc Vực.\"\n\n\"Gửi Bộ Tư Lệnh Liên Chiến Khu đối phương: Mọi hệ thống lớn đều gãy tại khớp nối hẹp nhất. Hãy xem trong 18 giờ tới, các ông giữ được núi hay giữ được sông.\"",
+      "text": "[BỨC ĐIỆN MÃ HÓA CHẶN ĐƯỢC TỪ ĐÀI CHỈ HUY THIẾT PHONG — TÍN HIỆU: HẮC ƯNG]\n\n\"Xác suất đứt gãy trục vận tải Khe Mây đạt 68% trong khung giờ hoàng hôn. Các tổ UAV cảm tử đánh thẳng cầu phao số 2; pháo tầm xa khóa chặt dốc đường sắt lên Bắc Vực.\"\n\n\"Gửi Bộ Tư Lệnh đối phương: Mọi hệ thống lớn đều gãy tại khớp nối hẹp nhất. Hãy xem trong 18 giờ tới, các ông giữ được núi hay giữ được sông.\"",
       "next": "ch7_ep1_19_choice_khan_cap_khe_may"
     },
     {
@@ -928,15 +1499,30 @@
       "location": "Sở Chỉ Huy Liên Chiến Khu — 16 giờ 06 phút (KHẨN CẤP)",
       "timedSeconds": 15,
       "timeoutChoiceId": "c19_giu_nguyen_phuong_an_cu",
-      "text": "Bốn mươi xe tải, ba đoàn tàu dầu và sà lan quân y đang nằm trong tầm ngắm của bầy UAV cảm tử Thiết Phong lao xuống Khe Mây! Chỉ còn 15 giây để phát lệnh phản ứng!",
+      "text": "Bốn mươi xe tải, ba đoàn tàu dầu và sà lan quân y đang phơi mình dưới bầy UAV cảm tử lao xuống Khe Mây! Còi báo động rít chói tai — bạn chỉ còn 15 giây để phát lệnh phản ứng!",
       "choices": [
         {
           "id": "c19_mo_tuyen_duong_vong_ket_hop",
           "label": "Ra lệnh tản sà lan vào các rạch phụ Long Vũ nối tuyến dân sinh, cho xe tải chuyển hướng vượt đèo đá vôi cũ và kéo lưới phòng không bọc đầu cầu",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch7_ep1_20_kiem_dinh_lien_tuyen"
         },
@@ -944,10 +1530,30 @@
           "id": "c19_don_hoa_luc_cuu_dau_bac_vuc",
           "label": "Dồn toàn bộ pháo phòng không và ca nô hộ tống bảo vệ đoàn tàu dầu lên Bắc Vực, bỏ mặc các sà lan hàng phụ ven bến tự xoay xở",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 2 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": -5 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": -5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch7_ep1_20_kiem_dinh_lien_tuyen"
         },
@@ -955,10 +1561,30 @@
           "id": "c19_phan_tan_xe_tai_nho_le",
           "label": "Xé lẻ toàn bộ đoàn xe thành từng tốp ba chiếc tắt đèn chạy xuyên đêm qua đường mòn bản dân, chấp nhận chậm tiến độ để bảo toàn người và hàng",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": 1 } },
-            { "addStat": { "stat": "KyLuat", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch7_ep1_20_kiem_dinh_lien_tuyen"
         },
@@ -966,9 +1592,24 @@
           "id": "c19_giu_nguyen_phuong_an_cu",
           "label": "Giữ nguyên đội hình trên trục lộ chính Khe Mây chờ trạm radar xác minh xong hướng bay của bầy UAV rồi mới nổ súng đánh chặn",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": -4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -6 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -3 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -3
+              }
+            }
           ],
           "next": "ch7_ep1_21b_mat_kiem_soat_tuyen_tiep_te"
         }
@@ -979,14 +1620,23 @@
       "type": "narration",
       "location": "Khe Mây & Hành lang Đèo Đá Vôi — Chập tối",
       "mood": "urgent",
-      "text": "Mười tám tiếng đồng hồ căng như dây đàn trôi qua giữa tiếng động cơ gầm rú dưới màn mưa phùn lạnh buốt và những chùm đạn pháo cao xạ vạch sáng rực bầu trời Khe Mây. Từng toa tàu dầu, từng sà lan thuốc men và từng chiếc xe tải phủ bạt đều phải chạy đua với ánh chớp của bầy UAV cảm tử.\n\nKhả năng sống sót của huyết mạch Liên Chiến Khu giờ đây không còn nằm ở một chữ ký cuối ngày mà được quyết định bởi toàn bộ những gì ta đã chuẩn bị từ sáng tới giờ: tốc độ cởi trói thủ tục hành chính, sức bền hậu cần và mức độ sẵn sàng của hai đầu chiến khu.\n\nRạng sáng hôm sau, bảng tổng hợp tổn thất và thông số lưu thông từ bến Khe Mây bắt đầu hiện lên trên màn hình phòng tác chiến.",
+      "text": "Mười tám tiếng đồng hồ căng như dây đàn trôi qua giữa tiếng động cơ gầm rú dưới mưa phùn buốt giá và những chùm đạn cao xạ vạch rách bầu trời Khe Mây. Từng toa tàu dầu, từng sà lan thuốc men và từng chiếc xe phủ bạt phải chạy đua từng giây với ánh chớp của UAV cảm tử.\n\nSức sống của huyết mạch Liên Chiến Khu giờ không nằm ở một chữ ký cuối ngày mà phụ thuộc vào tất cả những gì ta chọn từ sáng tới giờ: tốc độ cởi trói giấy tờ, độ dày kho dự trữ và nhịp ăn ý của hai đầu chiến khu.\n\nRạng sáng hôm sau, bảng tổng hợp tổn thất từ bến Khe Mây bắt đầu chạy dòng chữ đầu tiên lên màn hình phòng tác chiến.",
       "branches": [
         {
           "condition": {
             "any": [
-              { "flag": "gach_bo_cuoc_hop_tu_phoi_hop" },
-              { "flag": "pha_huy_kho_tiep_van_hac_ung" },
-              { "statMin": { "stat": "TiepTe", "value": 54 } }
+              {
+                "flag": "gach_bo_cuoc_hop_tu_phoi_hop"
+              },
+              {
+                "flag": "pha_huy_kho_tiep_van_hac_ung"
+              },
+              {
+                "statMin": {
+                  "stat": "TiepTe",
+                  "value": 54
+                }
+              }
             ]
           },
           "next": "ch7_ep1_21a_giu_vung_lien_chien_khu"
@@ -1001,10 +1651,27 @@
       "mood": "warm",
       "text": "Đường truyền từ bến Khe Mây sáng đèn xanh đều đặn sau một đêm dài nghẹt thở. Nhờ quyết định tháo gỡ thủ tục kịp lúc và sự phối hợp nhịp nhàng giữa bộ phận phòng không với các tổ lái xe, gần chín mươi phần trăm đoàn tiếp vận đã vượt qua vùng hỏa lực an toàn.\n\nBa chiếc UAV cảm tử cuối cùng lao xuống cầu phao số 2 đều bị lưới pháo tầm thấp bắn rụng trước khi kịp chạm mặt nước, trong khi các nhánh rạch phụ phía Long Vũ vẫn âm thầm đưa trọn số máy phát điện và thuốc cấp cứu ngược lên ga đèo Bắc Vực.\n\nBài toán xác suất của Hắc Ưng lần đầu tiên vấp phải một biến số mà máy tính không đo đếm nổi: sự chủ động của những người lính khi không còn bị trói chân bởi giấy tờ.",
       "effects": [
-        { "setFlag": "giu_vung_lien_chien_khu" },
-        { "addStat": { "stat": "TiepTe", "delta": 5 } },
-        { "addStat": { "stat": "SiKhi", "delta": 4 } },
-        { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
+        {
+          "setFlag": "giu_vung_lien_chien_khu"
+        },
+        {
+          "addStat": {
+            "stat": "TiepTe",
+            "delta": 5
+          }
+        },
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 4
+          }
+        },
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 3
+          }
+        },
         {
           "addJournal": {
             "id": "jrn_ch7_ep1_giu_vung_lien_khu",
@@ -1017,11 +1684,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "son" },
+              {
+                "charAlive": "son"
+              },
               {
                 "any": [
-                  { "flag": "son_bi_thuong_bach_vu" },
-                  { "charState": { "char": "son", "state": "injured" } }
+                  {
+                    "flag": "son_bi_thuong_bach_vu"
+                  },
+                  {
+                    "charState": {
+                      "char": "son",
+                      "state": "injured"
+                    }
+                  }
                 ]
               }
             ]
@@ -1031,8 +1707,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "son" },
-              { "charState": { "char": "son", "state": "alive" } }
+              {
+                "charAlive": "son"
+              },
+              {
+                "charState": {
+                  "char": "son",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_22b_son_diem_quan_so"
@@ -1045,12 +1728,29 @@
       "type": "narration",
       "location": "Phòng Tác Chiến Trung Tâm — Rạng sáng hôm sau",
       "mood": "somber",
-      "text": "Trên màn hình bản đồ trung tâm, đoạn nối màu xanh lục ở Khe Mây chuyển sang màu đỏ báo động kéo dài. Một đợt tập kích chớp nhoáng của bầy UAV cảm tử đã đánh chìm hai sà lan dầu ngay sát mố cầu phao số 2 và làm trật bánh bốn toa tàu tiếp tế dưới chân dốc.\n\nSự chậm trễ trong khâu chuyển hướng và những lỗ hổng tiếp vận tích tụ từ trước khiến hai chiến khu rơi vào tình trạng đứt gãy cục bộ đúng lúc rét đậm quay trở lại. Các khẩu đội ở Bắc Vực lập tức nhận lệnh siết chặt cơ số đạn, còn những bến xuồng Long Vũ phải tạm đình chỉ vận tải ban ngày.\n\nNgồi lặng trước mặt kính sa bàn ám khói trong tâm trí, tôi ghi thẳng hai chữ 'Khe Mây' vào trang sổ bìa xanh như một vết sẹo không thể xóa nhòa.",
+      "text": "Trên màn hình bản đồ trung tâm, vệt nối màu xanh lục ở Khe Mây sẫm lại thành đường đỏ báo động kéo dài. Một đợt lao xuống liên hoàn của bầy UAV cảm tử đã đánh chìm hai sà lan dầu ngay sát mố cầu phao số 2 và làm trật bánh bốn toa tàu tiếp tế dưới chân dốc.\n\nDưới mặt sông đục ngầu, váng dầu cháy loang thành từng mảng khói đen quyện mùi cao su khét lẹt. Những lỗ hổng tiếp vận tích tụ từ trước cộng với độ trễ chuyển hướng khiến hai chiến khu đứt lìa cục bộ đúng lúc gió bấc tràn về: pháo Bắc Vực phải bắn dè từng viên, còn bến xuồng Long Vũ buộc phải đình chỉ chạy ban ngày.\n\nNgồi lặng trước mặt kính sa bàn lạnh ngắt, tôi chấm ngòi bút cứng xuống trang sổ bìa xanh, gạch dưới hai chữ \"Khe Mây\" hằn sâu qua hai lớp giấy.",
       "effects": [
-        { "setFlag": "mat_kiem_soat_tuyen_tiep_te" },
-        { "addStat": { "stat": "TiepTe", "delta": -6 } },
-        { "addStat": { "stat": "SiKhi", "delta": -4 } },
-        { "addStat": { "stat": "NhanTamDan", "delta": -3 } },
+        {
+          "setFlag": "mat_kiem_soat_tuyen_tiep_te"
+        },
+        {
+          "addStat": {
+            "stat": "TiepTe",
+            "delta": -6
+          }
+        },
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": -4
+          }
+        },
+        {
+          "addStat": {
+            "stat": "NhanTamDan",
+            "delta": -3
+          }
+        },
         {
           "addJournal": {
             "id": "jrn_ch7_ep1_mat_tuyen_tiep_te",
@@ -1063,11 +1763,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "son" },
+              {
+                "charAlive": "son"
+              },
               {
                 "any": [
-                  { "flag": "son_bi_thuong_bach_vu" },
-                  { "charState": { "char": "son", "state": "injured" } }
+                  {
+                    "flag": "son_bi_thuong_bach_vu"
+                  },
+                  {
+                    "charState": {
+                      "char": "son",
+                      "state": "injured"
+                    }
+                  }
                 ]
               }
             ]
@@ -1077,8 +1786,15 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "son" },
-              { "charState": { "char": "son", "state": "alive" } }
+              {
+                "charAlive": "son"
+              },
+              {
+                "charState": {
+                  "char": "son",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_22b_son_diem_quan_so"
@@ -1095,26 +1811,49 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "son" },
+          {
+            "charAlive": "son"
+          },
           {
             "any": [
-              { "flag": "son_bi_thuong_bach_vu" },
-              { "charState": { "char": "son", "state": "injured" } }
+              {
+                "flag": "son_bi_thuong_bach_vu"
+              },
+              {
+                "charState": {
+                  "char": "son",
+                  "state": "injured"
+                }
+              }
             ]
           }
         ]
       },
-      "text": "Báo cáo Thống Soái. Tôi vừa từ viện quân y ra. Chân còn đau. Nhưng đầu vẫn tỉnh. Tôi lật sổ quân số đây.\n\nNgắn thôi. Đêm qua lính giữ chốt không lùi. Mười hai tổ chốt đủ mặt. Có ba đồng chí bị thương nhẹ. Tôi đã cho chuyển về trạm xá.\n\nĐêm rét cắt da. Địch bắn cầm canh tới sáng. Khói pháo mù khe đá. Không ai rời hố chiến đấu. Tôi tự kiểm tra từng băng đạn.\n\nChân tôi đi chậm rồi. Nhưng mắt vẫn trông được lính. Lính của tôi, tôi chịu. Thuộc tên chưa, Thống Soái? Đừng quên một người nào dưới chân dốc.",
+      "text": "Báo cáo Thống Soái. Tôi vừa từ viện quân y ra. Chân còn đau. Nhưng đầu vẫn tỉnh. Sổ quân số vẫn đủ trang.\n\nNgắn thôi. Đêm qua lính giữ chốt không lùi. Mười hai tổ chốt đủ mặt. Có ba đồng chí bị thương nhẹ. Tôi đã cho chuyển về trạm xá.\n\nĐêm rét cắt da. Địch bắn cầm canh tới sáng. Khói pháo mù khe đá. Không ai rời hố chiến đấu. Tôi tự kiểm tra từng băng đạn.\n\nChân tôi đi chậm rồi. Nhưng mắt vẫn trông được lính. Lính của tôi, tôi chịu. Thuộc tên chưa, Thống Soái? Đừng quên một người nào dưới chân dốc.",
       "effects": [
-        { "addRel": { "char": "son", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "son",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
-              { "charState": { "char": "khang", "state": "alive" } },
-              { "notFlag": "khang_bat_dong_thien_lang" }
+              {
+                "charAlive": "khang"
+              },
+              {
+                "charState": {
+                  "char": "khang",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "khang_bat_dong_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_23a_khang_hai_nhip_vai"
@@ -1122,11 +1861,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
+              {
+                "charAlive": "khang"
+              },
               {
                 "any": [
-                  { "flag": "khang_bat_dong_thien_lang" },
-                  { "charState": { "char": "khang", "state": "estranged" } }
+                  {
+                    "flag": "khang_bat_dong_thien_lang"
+                  },
+                  {
+                    "charState": {
+                      "char": "khang",
+                      "state": "estranged"
+                    }
+                  }
                 ]
               }
             ]
@@ -1134,11 +1882,15 @@
           "next": "ch7_ep1_23b_khang_lanh_nhat"
         },
         {
-          "condition": { "charAlive": "dung" },
+          "condition": {
+            "charAlive": "dung"
+          },
           "next": "ch7_ep1_23c_dung_nong_ruot_xung_phong"
         },
         {
-          "condition": { "charAlive": "nam" },
+          "condition": {
+            "charAlive": "nam"
+          },
           "next": "ch7_ep1_23d_nam_chinh_ve_ao"
         }
       ],
@@ -1153,22 +1905,45 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "son" },
-          { "charState": { "char": "son", "state": "alive" } },
-          { "notFlag": "son_bi_thuong_bach_vu" }
+          {
+            "charAlive": "son"
+          },
+          {
+            "charState": {
+              "char": "son",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "son_bi_thuong_bach_vu"
+          }
         ]
       },
       "text": "Báo cáo Thống Soái. Tuyến đèo Nam giữ nguyên. Không một chốt nào bỏ vị trí. Ngắn thôi. Tôi đã điểm danh hết từng tiểu đội.\n\nHỏa lực địch đêm qua rất gắt. Pháo rải dọc suối ba tiếng. Đạn cối hết nửa cơ số. Nhưng lính không nao núng. Thuộc tên chưa?\n\nGió bấc thổi rát mặt. Đêm qua sương muối đóng dày. Cả đại đội chia nhau từng bình nước ấm. Không ai kêu ca nửa lời. Tôi đã ký xong sổ trực.\n\nTôi giữ nguyên danh sách cũ. Lính của tôi, tôi chịu. Hội Đồng sắp họp ở Thủ đô. Cậu đi cho vững. Tuyến này để tôi lo.",
       "effects": [
-        { "addRel": { "char": "son", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "son",
+            "delta": 1
+          }
+        }
       ],
       "branches": [
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
-              { "charState": { "char": "khang", "state": "alive" } },
-              { "notFlag": "khang_bat_dong_thien_lang" }
+              {
+                "charAlive": "khang"
+              },
+              {
+                "charState": {
+                  "char": "khang",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "khang_bat_dong_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_23a_khang_hai_nhip_vai"
@@ -1176,11 +1951,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
+              {
+                "charAlive": "khang"
+              },
               {
                 "any": [
-                  { "flag": "khang_bat_dong_thien_lang" },
-                  { "charState": { "char": "khang", "state": "estranged" } }
+                  {
+                    "flag": "khang_bat_dong_thien_lang"
+                  },
+                  {
+                    "charState": {
+                      "char": "khang",
+                      "state": "estranged"
+                    }
+                  }
                 ]
               }
             ]
@@ -1188,11 +1972,15 @@
           "next": "ch7_ep1_23b_khang_lanh_nhat"
         },
         {
-          "condition": { "charAlive": "dung" },
+          "condition": {
+            "charAlive": "dung"
+          },
           "next": "ch7_ep1_23c_dung_nong_ruot_xung_phong"
         },
         {
-          "condition": { "charAlive": "nam" },
+          "condition": {
+            "charAlive": "nam"
+          },
           "next": "ch7_ep1_23d_nam_chinh_ve_ao"
         }
       ],
@@ -1208,9 +1996,18 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
-              { "charState": { "char": "khang", "state": "alive" } },
-              { "notFlag": "khang_bat_dong_thien_lang" }
+              {
+                "charAlive": "khang"
+              },
+              {
+                "charState": {
+                  "char": "khang",
+                  "state": "alive"
+                }
+              },
+              {
+                "notFlag": "khang_bat_dong_thien_lang"
+              }
             ]
           },
           "next": "ch7_ep1_23a_khang_hai_nhip_vai"
@@ -1218,11 +2015,20 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "khang" },
+              {
+                "charAlive": "khang"
+              },
               {
                 "any": [
-                  { "flag": "khang_bat_dong_thien_lang" },
-                  { "charState": { "char": "khang", "state": "estranged" } }
+                  {
+                    "flag": "khang_bat_dong_thien_lang"
+                  },
+                  {
+                    "charState": {
+                      "char": "khang",
+                      "state": "estranged"
+                    }
+                  }
                 ]
               }
             ]
@@ -1230,11 +2036,15 @@
           "next": "ch7_ep1_23b_khang_lanh_nhat"
         },
         {
-          "condition": { "charAlive": "dung" },
+          "condition": {
+            "charAlive": "dung"
+          },
           "next": "ch7_ep1_23c_dung_nong_ruot_xung_phong"
         },
         {
-          "condition": { "charAlive": "nam" },
+          "condition": {
+            "charAlive": "nam"
+          },
           "next": "ch7_ep1_23d_nam_chinh_ve_ao"
         }
       ],
@@ -1249,15 +2059,34 @@
       "mood": "warm",
       "condition": {
         "all": [
-          { "charAlive": "khang" },
-          { "charState": { "char": "khang", "state": "alive" } },
-          { "notFlag": "khang_bat_dong_thien_lang" }
+          {
+            "charAlive": "khang"
+          },
+          {
+            "charState": {
+              "char": "khang",
+              "state": "alive"
+            }
+          },
+          {
+            "notFlag": "khang_bat_dong_thien_lang"
+          }
         ]
       },
-      "text": "Ê Thống Soái, đứng đây hóng gió một chút đi ông. Đêm qua dưới Khe Mây khói lửa mù trời, nhìn cái bật lửa trong túi tui kêu tách một tiếng rồi đóng lại mà nhớ hồi hai thằng mình chia nhau nửa điếu thuốc ở vọng gác Thiên Minh ghê.\n\nTui nói thiệt nha: đừng có nói chuyện kiểu trên giấy với tui khi bước vô phòng Hội Đồng tuần tới. Coi chừng cái bản đồ nó lừa mắt mình đó nha — lên tới cấp bốn sao rồi mà còn dám gạch bỏ cuộc họp giấy để lính dưới bến chạy được việc, vậy là ông vẫn còn là thằng bạn cùng giường tầng ngày xưa.\n\nMấy anh em cũ từ Xích Phong với Thiên Lang lên tới đây nhắc tên ông hoài, chỉ sợ ông ngồi phòng máy lạnh lâu quá rồi quên mất cái mùi bùn ướt dưới chốt. Thấy ông tự mình chạy thẳng xuống đèo kiểm từng danh sách là tui nhẹ cả bụng.\n\nNè, tui gõ hai cái lên vai áo Thống Soái đây: còn nghe nhau là còn đội hình. Lên bàn Hội Đồng sắp tới, có chuyện gì khó nuốt cứ nhớ phía dưới tụi tui còn giữ chắc tay súng.",
+      "text": "Ê Thống Soái, đứng đây hóng gió một chút đi ông. Đeo bốn ngôi sao rồi mà bước vô cửa hầm dã chiến vẫn phải khom lưng tránh đụng xà gỗ y như hồi ở Thiên Minh ha? Mấy thằng lính trẻ nhìn thấy tụi mình chui cửa hầm chắc cười thầm trong bụng.\n\nTui nói thiệt nha: đừng có nói chuyện kiểu trên giấy với tui khi bước vô phòng Hội Đồng tuần tới. Coi chừng cái bản đồ nó lừa mắt mình đó nha — dám gạch phăng cuộc họp bốn bên để lính dưới bến chạy được việc, vậy là ông vẫn còn là thằng bạn cùng giường tầng ngày xưa.\n\nMấy anh em cũ từ Xích Phong với Thiên Lang lên đây cứ trêu nhau, sợ ông ngồi ghế da uống cà phê Thủ đô riết rồi chê mùi bùn ướt với cà phê cặn dưới chốt. Thấy ông chạy thẳng xuống đèo kiểm từng danh sách là tui nhẹ cả bụng.\n\nĐứng yên tui vỗ hai cái lên cái vai bốn sao này lấy hên coi: còn nghe nhau là còn đội hình. Lên Thủ đô có gì khó nuốt cứ nhớ phía dưới tụi tui còn giữ chắc tay súng.",
       "effects": [
-        { "addRel": { "char": "khang", "delta": 2 } },
-        { "addStat": { "stat": "TinhDongDoi", "delta": 3 } }
+        {
+          "addRel": {
+            "char": "khang",
+            "delta": 2
+          }
+        },
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 3
+          }
+        }
       ],
       "next": "ch7_ep1_24_dispatch_dai_thong_soai"
     },
@@ -1270,18 +2099,32 @@
       "mood": "somber",
       "condition": {
         "all": [
-          { "charAlive": "khang" },
+          {
+            "charAlive": "khang"
+          },
           {
             "any": [
-              { "flag": "khang_bat_dong_thien_lang" },
-              { "charState": { "char": "khang", "state": "estranged" } }
+              {
+                "flag": "khang_bat_dong_thien_lang"
+              },
+              {
+                "charState": {
+                  "char": "khang",
+                  "state": "estranged"
+                }
+              }
             ]
           }
         ]
       },
-      "text": "Báo cáo Thống Soái, toàn bộ số liệu bàn giao chốt trực của cụm cơ động phía Đông đã ký xác nhận đầy đủ trong tập hồ sơ trên bàn. Tôi xin phép đứng ngoài hiên trao tận tay rồi quay về đơn vị ngay.\n\nTôi không có thói quen nói chuyện kiểu trên giấy với Thủ trưởng nữa, nên có sao nói vậy một câu cuối thôi: coi chừng cái bản đồ nó lừa mắt mình đó. Bốn ngôi sao trên vai áo sáng thiệt đó, nhưng khoảng cách từ phòng sa bàn xuống tới người lính dưới hào không đo bằng mấy cái gạch chì đâu.\n\nTừ sau chuyện ở Thiên Lang tới giờ, tui giữ đúng hai chữ kỷ luật để làm việc chung với ông, không dám phiền tới tình bạn cũ nữa. Miễn sao đạn và thuốc dưới này đừng bị cắt ngang lưng chừng vì những cuộc mặc cả ở hậu phương là lính tụi tui biết ơn rồi.\n\nNắp chiếc bật lửa kim loại trong tay anh khẽ bật lên một tiếng tách khô khốc giữa màn sương rồi khép lại. Chúc Thống Soái giữ vững vị trí trong kỳ họp Hội Đồng sắp tới.",
+      "text": "Báo cáo Thống Soái, toàn bộ số liệu bàn giao chốt trực của cụm cơ động phía Đông đã ký xác nhận đầy đủ trong tập hồ sơ trên bàn. Tôi xin phép đứng ngoài hiên trao tận tay rồi quay về đơn vị ngay.\n\nTôi không có thói quen nói chuyện kiểu trên giấy với Thủ trưởng nữa, nên có sao nói vậy một câu cuối thôi: coi chừng cái bản đồ nó lừa mắt mình đó. Bốn ngôi sao trên vai áo sáng thiệt đó, nhưng khoảng cách từ phòng sa bàn xuống tới người lính dưới hào không đo bằng mấy cái gạch chì đâu.\n\nTừ sau chuyện ở Thiên Lang tới giờ, tui giữ đúng hai chữ kỷ luật để làm việc chung với ông, không dám phiền tới tình bạn cũ nữa. Miễn sao đạn và thuốc dưới này đừng bị cắt ngang lưng chừng vì những cuộc mặc cả ở hậu phương là lính tụi tui biết ơn rồi.\n\nChiếc bật lửa cũ của tui giờ cũng hết đá rồi, không châm nổi nữa đâu. Chúc Thống Soái giữ vững vị trí trong kỳ họp Hội Đồng sắp tới.",
       "effects": [
-        { "addStat": { "stat": "SiKhi", "delta": -1 } }
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": -1
+          }
+        }
       ],
       "next": "ch7_ep1_24_dispatch_dai_thong_soai"
     },
@@ -1292,11 +2135,23 @@
       "speaker": "dung",
       "speakerTitle": "Thiếu tá Trinh sát Hoàng Tiến Dũng",
       "mood": "tense",
-      "condition": { "charAlive": "dung" },
-      "text": "Báo cáo Thống Soái! Anh em tổ trinh sát tụi tôi vừa bám theo dấu tụi biệt kích Thiết Phong rút chạy khỏi rìa sông Khe Mây. Tụi nó bỏ lại cả hai bệ phóng UAV bị pháo mình quất nát ở bãi lau!\n\nTôi vuốt chặt quai mũ sắt nói thẳng với ông một câu: chờ tới sáng là tụi nó rút sạch qua bên kia suối đá mất rồi! Cho tôi dẫn một mũi luồn sâu vượt đèo đêm nay đánh thẳng vào ổ chỉ huy tiền tiêu của tụi nó đi.\n\nMấy thằng lính trẻ trong phân đội tôi lau súng từ chiều tới giờ nóng hết cả tay rồi, không thể để tụi nó rình rập bắn lén vào đoàn xe tiếp tế thêm một đêm nào nữa đâu.\n\nÔng sắp lên ghế cao hơn họp với Hội Đồng Tối Cao rồi thì cứ yên tâm, tuyến trinh sát ngoài bìa rừng này vẫn còn tôi gác cửa không để thằng nào lọt vào đâu!",
+      "condition": {
+        "charAlive": "dung"
+      },
+      "text": "Báo cáo Thống Soái! Anh em tổ trinh sát tụi tôi vừa bám theo dấu tụi biệt kích Thiết Phong rút chạy khỏi rìa sông Khe Mây. Tụi nó bỏ lại cả hai bệ phóng UAV bị pháo mình quất nát ở bãi lau!\n\nNói thẳng với ông một câu: chờ tới sáng là tụi nó rút sạch qua bên kia suối đá mất rồi! Cho tôi dẫn một mũi luồn sâu vượt đèo đêm nay đánh thẳng vào ổ chỉ huy tiền tiêu của tụi nó đi.\n\nMấy thằng lính trẻ trong phân đội tôi lau súng từ chiều tới giờ nóng hết cả tay rồi, không thể để tụi nó rình rập bắn lén vào đoàn xe tiếp tế thêm một đêm nào nữa đâu.\n\nÔng sắp lên ghế cao hơn họp với Hội Đồng Tối Cao rồi thì cứ yên tâm, tuyến trinh sát ngoài bìa rừng này vẫn còn tôi gác cửa không để thằng nào lọt vào đâu!",
       "effects": [
-        { "addRel": { "char": "dung", "delta": 2 } },
-        { "addStat": { "stat": "SiKhi", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "dung",
+            "delta": 2
+          }
+        },
+        {
+          "addStat": {
+            "stat": "SiKhi",
+            "delta": 2
+          }
+        }
       ],
       "next": "ch7_ep1_24_dispatch_dai_thong_soai"
     },
@@ -1307,11 +2162,23 @@
       "speaker": "nam",
       "speakerTitle": "Đại úy Nguyễn Hoàng Nam",
       "mood": "warm",
-      "condition": { "charAlive": "nam" },
-      "text": "Chú đứng yên một chút để anh soi lại cái ve áo với dây đeo cặp cho ngay ngắn coi nào. Hồi xưa đeo lon Thiếu úy mà lệch cái khuy áo là anh chỉnh giùm, nay lên tới bốn sao Thống Soái rồi vẫn cứ hay mải nhìn bản đồ mà quên cài cổ áo gió.\n\nLính tráng mệt được, chứ không được để lưng đồng đội lạnh. Nhìn chú vẫn chịu xuống tận bến phà hỏi han từng thằng lái xe, thằng công binh như hồi ở Thiên Minh, anh thấy yên lòng hẳn.\n\nỞ tuyến sau huấn luyện tân binh hay lên tới trạm trung chuyển này, anh vẫn kể cho tụi nhỏ nghe chuyện cái đêm gió sét đầu tiên trên vọng gác cũ để tụi nó hiểu vì răng phải cột dây cho chắc.\n\nCái nghề ni sai một li là mất một nhà, lên ngồi bàn Hội Đồng lớn cỡ mô cũng đừng để đám giấy tờ trên đó làm chú quên mùi khói bếp với tiếng chén trà đặc của anh em dưới ni nghe chưa.",
+      "condition": {
+        "charAlive": "nam"
+      },
+      "text": "Chú đứng yên một chút để anh chỉnh lại cái ve áo gió cho ngay ngắn coi nào. Hồi xưa đeo lon Thiếu úy mà lệch khuy áo là anh sửa giùm, nay lên tới bốn sao Thống Soái rồi vẫn cứ mải cúi xuống bản đồ mà cài cúc xô lệch y hệt.\n\nCười chi mà cười — ngoài Bắc Vực gió rét cắt thịt, bữa ni tụi anh trong bếp còn vùi được mẻ khoai lang mật với hãm ấm nước chè đặc cắm tăm không đổ để dành đón chú xuống chốt đó. Lính tráng mệt được, chứ không được để lưng đồng đội lạnh.\n\nỞ tuyến sau huấn luyện tân binh hay lên tới trạm trung chuyển này, anh vẫn kể cho tụi nhỏ nghe chuyện cái đêm gió sét đầu tiên trên vọng gác cũ để tụi nó hiểu vì răng phải cột dây cho chắc.\n\nCái nghề ni sai một li là mất một nhà. Lên ngồi bàn Hội Đồng lớn cỡ mô cũng đừng để đám giấy tờ trên đó làm chú quên mùi khói bếp với chén trà đặc của anh em dưới ni nghe chưa.",
       "effects": [
-        { "addRel": { "char": "nam", "delta": 2 } },
-        { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+        {
+          "addRel": {
+            "char": "nam",
+            "delta": 2
+          }
+        },
+        {
+          "addStat": {
+            "stat": "TinhDongDoi",
+            "delta": 2
+          }
+        }
       ],
       "next": "ch7_ep1_24_dispatch_dai_thong_soai"
     },
@@ -1330,7 +2197,12 @@
       "mood": "calm",
       "text": "[SẮC LỆNH HỘI ĐỒNG THỐNG SOÁI TỐI CAO — PHÂN KỲ II: HỘ TINH LIÊN KẾT]\n\n\"Chuẩn y kết quả điều hành Liên Đại Chiến Khu Bắc Vực & Long Vũ trong giai đoạn chuyển tiếp khẩn cấp. Phong quân hàm ĐẠI THỐNG SOÁI (Hộ Tinh Liên Kết), triệu tập tham dự Phiên Họp Học Thuyết & Thanh Tra Tối Cao vào ngày mai tại Thủ đô.\"\n\n\"Yêu cầu trước khi rời Sở Chỉ Huy Liên Chiến Khu: Hoàn tất việc phân định cơ chế ký duyệt và nhân sự kế nhiệm điều hành thường trực cho Liên Chiến Khu Bắc Vực & Long Vũ.\"",
       "effects": [
-        { "addStat": { "stat": "KyLuat", "delta": 3 } },
+        {
+          "addStat": {
+            "stat": "KyLuat",
+            "delta": 3
+          }
+        },
         {
           "addJournal": {
             "id": "jrn_ch7_ep1_dai_thong_soai",
@@ -1353,15 +2225,26 @@
         {
           "condition": {
             "all": [
-              { "charAlive": "loc" },
-              { "charAlive": "quang" },
-              { "charState": { "char": "quang", "state": "alive" } }
+              {
+                "charAlive": "loc"
+              },
+              {
+                "charAlive": "quang"
+              },
+              {
+                "charState": {
+                  "char": "quang",
+                  "state": "alive"
+                }
+              }
             ]
           },
           "next": "ch7_ep1_26a_loc_va_quang_ban_ke_nhiem"
         },
         {
-          "condition": { "charAlive": "vinh" },
+          "condition": {
+            "charAlive": "vinh"
+          },
           "next": "ch7_ep1_26b_vinh_hoi_chuyen_giao_ca"
         }
       ],
@@ -1376,15 +2259,34 @@
       "mood": "calm",
       "condition": {
         "all": [
-          { "charAlive": "loc" },
-          { "charAlive": "quang" },
-          { "charState": { "char": "quang", "state": "alive" } }
+          {
+            "charAlive": "loc"
+          },
+          {
+            "charAlive": "quang"
+          },
+          {
+            "charState": {
+              "char": "quang",
+              "state": "alive"
+            }
+          }
         ]
       },
-      "text": "Thưa Đại Thống Soái, tôi đứng cạnh anh Vũ Minh Quang ở đây không phải để xin ghế hay xin hàm đâu anh. Hồi ở Thiên Minh em còn run tay buộc không chặt nổi quai ba lô, giờ ngồi trước bản đồ Liên Chiến Khu vẫn còn thói quen nắm chặt tay vào mép bàn cho vững.\n\nAnh Quang vừa xoay nắp bút tính xong toàn bộ phương án chuyển giao rồi: nếu mỗi quyết định đổi tuyến phà hay cấp máy phát dưới đèo đều phải chờ điện từ Thủ đô ký ngược về thì tụi em ngoài mặt trận lại tắc nghẽn như hôm qua thôi.\n\nChỗ dây này tụi em cột chặt được rồi anh ơi. Chỉ cần Đại Thống Soái tin tưởng giao quyền điều phối thực địa cho thế hệ kế nhiệm, tụi em dám ký tên chịu trách nhiệm trước mọi sai sót của mình.",
+      "text": "Thưa Đại Thống Soái, tôi đứng cạnh anh Vũ Minh Quang ở đây không phải để xin ghế hay xin hàm đâu anh. Hồi ở Thiên Minh em còn run tay buộc không chặt nổi quai ba lô; nãy bước vô phòng có bốn ngôi sao của anh mà tim vẫn đập thình thịch sợ nói vấp đó!\n\nMay mà có anh Quang đứng kế bên tính toán ráo hết đường đi nước bước rồi — ảnh còn bảo nếu mỗi lần đổi tuyến phà mà phải gửi giấy đi trực thăng về Thủ đô xin dấu thì tới Tết công-gô xe mới qua nổi sông.\n\nChỗ dây này tụi em cột chặt được rồi anh ơi. Chỉ cần Đại Thống Soái tin tưởng giao quyền điều phối thực địa cho thế hệ kế nhiệm, tụi em dám ký tên chịu trách nhiệm trước mọi sai sót của mình.",
       "effects": [
-        { "addRel": { "char": "loc", "delta": 2 } },
-        { "addRel": { "char": "quang", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "loc",
+            "delta": 2
+          }
+        },
+        {
+          "addRel": {
+            "char": "quang",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep1_27_choice_ghe_ke_nhiem"
     },
@@ -1395,10 +2297,17 @@
       "speaker": "vinh",
       "speakerTitle": "Thượng tá Trần Quốc Vinh — Viện Học thuyết",
       "mood": "calm",
-      "condition": { "charAlive": "vinh" },
-      "text": "Cậu nhìn ba chiếc ghế trống đặt đối diện mình bên bàn tròn kìa. Phía sau những cái ghế ấy là cả một lớp sĩ quan đi lên từ bùn đất Thiên Minh, Xích Thủy, Bạch Vũ — họ đủ tuổi nghề để nhận ca trực mới rồi.\n\nTôi gõ đuôi bút lên mép bàn hỏi cậu một câu cuối ở Sở Chỉ Huy này: cậu định ôm hết con dấu Liên Chiến Khu lên tận Hội Đồng Tối Cao để chứng tỏ mình không thể thay thế, hay dám lùi ghế một bước để người kế nhiệm tự tập quyết định?\n\nMột đội quân mạnh không phải đội quân có một vị Đại Thống Soái làm việc hai mươi tiếng mỗi ngày. Nó là đội quân mà dù cậu rời khỏi căn phòng này, guồng máy sạch sẽ vẫn chạy tiếp không sai một nhịp.",
+      "condition": {
+        "charAlive": "vinh"
+      },
+      "text": "Cậu nhìn ba chiếc ghế trống đặt đối diện mình bên bàn tròn kìa. Phía sau những cái ghế ấy là cả một lớp sĩ quan đi lên từ bùn đất Thiên Minh, Xích Thủy, Bạch Vũ — họ đủ tuổi nghề để nhận ca trực mới rồi.\n\nHỏi cậu một câu cuối ở Sở Chỉ Huy này thôi: cậu định ôm hết con dấu Liên Chiến Khu lên tận Hội Đồng Tối Cao để chứng tỏ mình không thể thay thế, hay dám lùi ghế một bước để người kế nhiệm tự tập quyết định?\n\nMột đội quân mạnh không phải đội quân có một vị Đại Thống Soái làm việc hai mươi tiếng mỗi ngày. Nó là đội quân mà dù cậu rời khỏi căn phòng này, guồng máy sạch sẽ vẫn chạy tiếp không sai một nhịp.",
       "effects": [
-        { "addRel": { "char": "vinh", "delta": 1 } }
+        {
+          "addRel": {
+            "char": "vinh",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch7_ep1_27_choice_ghe_ke_nhiem"
     },
@@ -1420,12 +2329,39 @@
           "id": "c19_lui_ghe_trao_quyen_ke_nhiem",
           "label": "Đẩy ghế lùi lại một bước khỏi bàn tròn, ký giao toàn bộ quyền điều hành tác chiến và tiếp vận thường trực Liên Chiến Khu cho lớp sĩ quan kế nhiệm",
           "effects": [
-            { "setFlag": "lui_ghe_trao_quyen_ke_nhiem" },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 6 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": -2 } },
-            { "addRel": { "char": "hung", "delta": -4 } },
+            {
+              "setFlag": "lui_ghe_trao_quyen_ke_nhiem"
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -2
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -4
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch7_ep1_lui_ghe_ke_nhiem",
@@ -1440,11 +2376,33 @@
           "id": "c19_dong_chu_tri_luan_phien",
           "label": "Thiết lập cơ chế đồng chủ trì luân phiên: để sĩ quan thực địa ký lệnh tiếp vận và tác chiến trực tiếp, bạn chỉ giữ vai trò bảo trợ trước Hội Đồng",
           "effects": [
-            { "setFlag": "lui_ghe_trao_quyen_ke_nhiem" },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addRel": { "char": "hung", "delta": -2 } }
+            {
+              "setFlag": "lui_ghe_trao_quyen_ke_nhiem"
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch7_ep1_28b_dong_chu_tri_ke_nhiem"
         },
@@ -1452,10 +2410,30 @@
           "id": "c19_giu_quyen_phu_quyet_tuyet_doi",
           "label": "Giữ chặt quyền phủ quyết tối hậu của Đại Thống Soái đối với mọi điều động liên vùng để tránh sai lệch trong thời điểm nhạy cảm",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "TiepTe", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -4 } },
-            { "addRel": { "char": "hung", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -4
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep1_28c_om_tron_quyen_bon_sao"
         },
@@ -1463,11 +2441,36 @@
           "id": "c19_chia_quyen_voi_van_phong_hung",
           "label": "Chia đôi quyền phê duyệt tiếp vận với ban tham mưu của Phạm Quang Hùng để đổi lấy sự đồng thuận nhanh chóng tại Hội Đồng Tối Cao",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -5 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": -3 } },
-            { "addRel": { "char": "hung", "delta": 4 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": -3
+              }
+            },
+            {
+              "addRel": {
+                "char": "hung",
+                "delta": 4
+              }
+            }
           ],
           "next": "ch7_ep1_28d_chia_quyen_voi_hung"
         }
@@ -1514,11 +2517,28 @@
         {
           "id": "c19_khoi_dong_cau_hang_khong_khan_cap",
           "label": "Khẩn cấp điều phi đội vận tải lập cầu hàng không tạm thời bù đắp lỗ hổng Khe Mây vừa bị đứt gãy trước khi bước vào phòng Hội Đồng",
-          "condition": { "flag": "mat_kiem_soat_tuyen_tiep_te" },
+          "condition": {
+            "flag": "mat_kiem_soat_tuyen_tiep_te"
+          },
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep1_bottleneck"
         },
@@ -1526,9 +2546,24 @@
           "id": "c19_ghi_ten_ke_nhiem_mang_chung_tu",
           "label": "Ghi tên những sĩ quan nhận ca kế nhiệm vào cuốn sổ bìa xanh, đồng thời khóa chặt toàn bộ cuống phiếu chênh lệch dầu mang thẳng ra Hội Đồng",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addRel": { "char": "thao", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "thao",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch7_ep1_bottleneck"
         },
@@ -1536,8 +2571,18 @@
           "id": "c19_tang_du_tru_mua_dong_ben_khe_may",
           "label": "Ban hành mật lệnh tăng thêm hai mươi phần trăm cơ số dự trữ thuốc và nhiên liệu tại các kho phụ quanh Khe Mây cho cả dân lẫn quân",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch7_ep1_bottleneck"
         },
@@ -1545,8 +2590,18 @@
           "id": "c19_doc_menh_lenh_doan_ket_hai_chien_khu",
           "label": "Phát sóng ngắn một mệnh lệnh ngắn gọn chào hai chiến khu: giữ vững lưng cho nhau giữa mùa gió bấc cho tới ngày toàn thắng",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch7_ep1_bottleneck"
         }

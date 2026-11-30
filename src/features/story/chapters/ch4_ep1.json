@@ -26,14 +26,26 @@
       ],
       "branches": [
         {
-          "condition": { "charState": { "char": "nam", "state": "alive" } },
+          "condition": {
+            "charState": {
+              "char": "nam",
+              "state": "alive"
+            }
+          },
           "next": "ch4_ep1_02a_nam_chinh_co_ao"
         },
         {
           "condition": {
             "all": [
-              { "charAlive": "nam" },
-              { "charState": { "char": "nam", "state": "injured" } }
+              {
+                "charAlive": "nam"
+              },
+              {
+                "charState": {
+                  "char": "nam",
+                  "state": "injured"
+                }
+              }
             ]
           },
           "next": "ch4_ep1_02b_nam_benh_xa"
@@ -45,14 +57,18 @@
       "id": "ch4_ep1_02a_nam_chinh_co_ao",
       "type": "dialogue",
       "location": "Hiên nhà trực ban — Trung Đội 1 Vân Long",
-      "condition": { "charAlive": "nam" },
+      "condition": {
+        "charAlive": "nam"
+      },
       "speaker": "nam",
       "speakerTitle": "Thượng sĩ Nguyễn Hoàng Nam",
       "mood": "warm",
-      "text": "Đứng yên coi nào, cái dây súng đeo chéo lại xoắn một vòng ngay nách rồi kìa. Cứ đi đứng lơ đãng kiểu ni ra trước hàng quân tụi nhỏ nó cười cho thối mũi, lên Thiếu úy mà cái ve áo bên trái vẫn gập mép thế này thì ra đứng trước trung đội sao đặng.\n\nĐể anh vuốt thẳng lại cầu vai cho cân hai bên đã rồi hãy bước ra nắng. Hồi mới gặp mi ở Thiên Minh, cái quai ba lô cũng lỏng lẻo y hệt rứa, nói mãi mới chịu sửa gọn gàng trước giờ đổi gác.\n\nNghe anh dặn thiệt bụng nè chú em: ngôi sao vàng trên vai làm cổ áo mình nặng thêm một lạng đồng, chứ không phải để mình ngước cằm cao hơn anh em dưới chiến hào đâu nghe chưa. Về đại đội mới cũng phải chịu khó cúi xuống mà nghe tiếng thở của thằng lính tân binh như hồi ở chốt cũ.\n\nQuai ba lô ai xoắn thì nhắc nó sửa, chân ai phồng rộp thì chia cho miếng cao dán. Lính tráng mệt được, chứ không được để lưng đồng đội lạnh. Chừ bước ra sân tập đi, anh em đang đứng đợi kiểm tra đội hình ngoài nắng cả rồi đó.",
+      "text": "Đứng yên coi nào, cái dây súng đeo chéo lại xoắn một vòng ngay nách rồi kìa. Cứ đi đứng lơ đãng kiểu ni ra trước hàng quân tụi nhỏ nó cười cho thối mũi, lên Thiếu úy mà ve áo bên trái vẫn gập mép thế này thì đứng trước trung đội sao đặng.\n\nHồi mới gặp mi ở Thiên Minh, cái quai ba lô cũng lỏng lẻo y hệt rứa, nói mãi mới chịu siết gọn trước giờ đổi gác. Chừ anh vuốt thẳng cầu vai cho cân hai bên rồi hãy bước ra nắng.\n\nNghe anh dặn thiệt bụng nè chú em: ngôi sao vàng trên vai làm cổ áo mình nặng thêm một lạng đồng, chứ không phải để mình ngước cằm cao hơn anh em dưới chiến hào đâu nghe chưa. Về đại đội mới phải chịu khó cúi xuống mà nghe tiếng thở của thằng lính tân binh như hồi ở chốt cũ.\n\nQuai ba lô ai xoắn thì nhắc nó sửa, chân ai phồng rộp thì chia cho miếng cao dán. Lính tráng mệt được, chứ không được để lưng đồng đội lạnh. Bước ra sân tập đi, anh em đứng đợi ngoài nắng cả rồi đó.",
       "branches": [
         {
-          "condition": { "charAlive": "loc" },
+          "condition": {
+            "charAlive": "loc"
+          },
           "next": "ch4_ep1_03a_loc_gap_thieu_uy"
         }
       ],
@@ -62,14 +78,18 @@
       "id": "ch4_ep1_02b_nam_benh_xa",
       "type": "dialogue",
       "location": "Bệnh xá dã chiến Vân Long — Lán bạt cạnh suối",
-      "condition": { "charAlive": "nam" },
+      "condition": {
+        "charAlive": "nam"
+      },
       "speaker": "nam",
       "speakerTitle": "Thượng sĩ Nguyễn Hoàng Nam",
       "mood": "somber",
       "text": "Vào đây ngồi xích lại gần mép giường cho anh coi cái cầu vai mới nào, đừng có đứng khựng ngoài cửa bạt mùi thuốc đỏ thế kia. Cái vai trái anh còn bó nẹp cứng ngắc chứ bàn tay phải vẫn đủ sức kéo thẳng cái ve áo xộc xệch cho chú em đấy.\n\nCầm lấy ca nước nóng trên bàn sắt uống một hớp cho ấm giọng đi rồi ngồi nghe anh nói chuyện. Ngoài lán y tá lúc nào cũng nồng mùi cồn với bông băng ẩm nước mưa, anh nằm hai hôm mà nhớ tiếng kẻng tập hợp buổi sáng ngoài sân sỏi muốn chết.\n\nĐừng có nhìn băng gạc của anh mà chùng tay hay áy náy gì hết trơn. Chiến trường ni nó sòng phẳng lắm, mình giữ được mạng cho mấy đứa nhỏ sau lưng qua cơn lũ pháo bữa rồi là anh mãn nguyện lắm rồi.\n\nÍt bữa nữa anh rút về tuyến sau huấn luyện tân binh, dạy tụi nhỏ cách buộc dây súng với đào công sự trước khi ra mặt trận. Nhớ lấy lời anh dặn bữa ni: lên cấp úy rồi càng phải giữ cái tai cho gần mặt đất, đừng bao giờ điếc trước tiếng lính kêu mệt ngoài chốt nghe chú.",
       "branches": [
         {
-          "condition": { "charAlive": "loc" },
+          "condition": {
+            "charAlive": "loc"
+          },
           "next": "ch4_ep1_03a_loc_gap_thieu_uy"
         }
       ],
@@ -80,10 +100,12 @@
       "type": "narration",
       "location": "Gian ngủ sĩ quan — Trung Đội 1 Vân Long",
       "mood": "somber",
-      "text": "Không còn bóng dáng anh Nam đứng chờ sẵn ngoài bậc thềm để soi lại dây súng, chỉnh lại quai ba lô hay kéo giúp mép cổ áo như hồi tôi mới chân ướt chân ráo đặt chân tới Thiên Minh. Trong gian phòng hẹp dựng bằng cột gỗ tạp còn ám mùi vôi ẩm, tôi đứng lặng trước tấm gương nhỏ nứt chéo một góc treo bên vách nứa.\n\nTôi tự đưa tay vuốt phẳng hai bên ve áo kaki còn thơm mùi vải mới, cài lại nút cúc cổ cho ngay ngắn. Chiếc giường xếp kế bên góc phòng đã cuộn gọn chăn màn sạch sẽ, chỉ còn lại mùi trà đặc đắng ngắt thoang thoảng đâu đây như một thói quen chưa kịp phai theo gió núi.\n\nTôi cúi xuống siết lại hai vòng dây bao xe quanh thắt lưng, kiểm tra chốt khóa súng ngắn giống hệt cách anh vẫn làm cho từng người lính mới trước giờ xuất kích. Mỗi động tác nhỏ đều nhắc về đôi bàn tay chai sạn của người tiểu đội trưởng miền Trung từng che chắn cho cả tổ tam tam qua những đêm sương buốt.\n\nCái nghề này sai một li là mất một nhà — câu nói cũ của anh Nam bất chợt dội lại trong đầu giữa khoảng lặng ban mai. Tôi hít sâu một hơi gió lạnh rồi bước ra bãi tập Vân Long.",
+      "text": "Không còn bóng dáng anh Nam đứng chờ sẵn ngoài bậc thềm để soi lại dây súng, chỉnh lại quai ba lô hay kéo giúp mép cổ áo như hồi tôi mới chân ướt chân ráo đặt chân tới Thiên Minh. Trong gian phòng hẹp dựng bằng cột gỗ tạp còn ám mùi vôi ẩm, tôi đứng lặng trước mảnh gương vỡ nứt chéo góc treo trên vách nứa.\n\nTôi tự vuốt phẳng hai bên ve áo kaki còn cứng hồ vải mới, cài lại chiếc cúc cổ cho ngay ngắn. Chiếc giường xếp kế bên đã cuộn gọn chăn màn, chỉ còn chiếc ca sắt tráng men sứt vành đặt trên hòm đạn, đáy ca vẫn đọng một vòng trà đặc khô quánh.\n\nTôi cúi xuống siết hai vòng dây bao xe quanh thắt lưng, kiểm tra chốt khóa súng ngắn y hệt cách anh từng làm cho từng người lính mới trước giờ xuất kích. Mỗi động tác nhỏ đều nhắc về đôi bàn tay chai sạn của người tiểu đội trưởng miền Trung từng che chắn cho cả tổ tam tam qua những đêm sương buốt.\n\nCái nghề ni sai một li là mất một nhà — giọng anh Nam như còn vương đâu đây trong hơi sương ban mai. Tôi hít sâu một hơi gió lạnh rồi bước ra bãi tập Vân Long.",
       "branches": [
         {
-          "condition": { "charAlive": "loc" },
+          "condition": {
+            "charAlive": "loc"
+          },
           "next": "ch4_ep1_03a_loc_gap_thieu_uy"
         }
       ],
@@ -93,14 +115,18 @@
       "id": "ch4_ep1_03a_loc_gap_thieu_uy",
       "type": "dialogue",
       "location": "Bãi tập trung đội Vân Long — Cổng doanh trại",
-      "condition": { "charAlive": "loc" },
+      "condition": {
+        "charAlive": "loc"
+      },
       "speaker": "loc",
       "speakerTitle": "Hạ sĩ Bùi Văn Lộc",
       "mood": "warm",
       "text": "Báo cáo Thiếu úy... à dạ, ở riêng góc cổng này cho em gọi anh một tiếng nữa nghe anh. Em mới kiểm tra lại hết dây bao xe với chốt hộp tiếp đạn cho mấy tân binh mới bổ sung sáng nay rồi.\n\nSáng nay có hai thằng nhỏ quê miệt Cà Mau mới nhập ngũ còn lúng túng y hệt em hồi mới đặt chân lên đất Quang Trung. Em ngồi bệt xuống bãi đất đỏ chỉ tụi nó cách gấp mép dây vải cho đỡ cộm vai khi hành quân đường dài.\n\nĐứa nào cột sai là em bắt làm lại ngay tại chỗ, không đứa nào để móc sắt cấn vào xương sườn đâu anh yên tâm. Hồi mới về Thiên Minh tay em run bần bật tới nỗi rớt cả hộp đạn giữa đêm mưa, giờ nghe tiếng còi chuyển trạng thái em vẫn hồi hộp chứ không còn cuống chân nữa rồi.\n\nNghe tin anh điều động qua Đại Đội 3 Huyền Ưng, chắc tụi mình lại có dịp gặp nhau ở tuyến trước ngoài Xích Thủy thôi. Anh đi trước giữ gìn sức khỏe, chỗ dây này em cột chặt rồi, không làm anh mất mặt trước đơn vị mới đâu.",
       "branches": [
         {
-          "condition": { "charAlive": "dung" },
+          "condition": {
+            "charAlive": "dung"
+          },
           "next": "ch4_ep1_04a_dung_trinh_sat"
         }
       ],
@@ -111,10 +137,12 @@
       "type": "narration",
       "location": "Bờ suối Vân Long — Trước giờ bàn giao",
       "mood": "somber",
-      "text": "Hàng quân bàn giao ngoài bãi tập đã đứng đủ người theo danh sách mới, nhưng khoảng trống ở vị trí số bốn thuộc tổ giữ dây kích nổ vẫn lặng lẽ nhắc về Bùi Văn Lộc — cậu tân binh miền Tây hiền lành từng nắm chặt quai ba lô mỗi khi nghe gọi tên giữa bãi tập Thiên Minh.\n\nTôi bước ra sát mép suối, nơi dòng nước đục vẫn chảy xiết qua chân trụ cầu gãy còn lởm chởm thép xoắn. Tôi đặt xuống tảng đá phẳng một mẩu lương khô và điếu thuốc vấn giấy báo còn thơm mùi lá khô, như cách anh em hay làm cho người chưa kịp qua bờ.\n\nBỗng nhớ buổi chiều nào Lộc còn ngồi thu lu bên rãnh nước tập thắt lại dây bao đạn, hai tai đỏ bừng vì sợ làm chậm giờ điểm danh của cả tiểu đội. Cậu lính hay ngập ngừng ấy cuối cùng đã giữ trọn lời hứa không buông tay khỏi dây kíp cho tới giây cuối cùng.\n\nGió thung lũng thổi qua những bụi cỏ may xào xạc, cuốn theo vài cánh hoa dại trắng muốt rơi xuống mặt nước lạnh rồi trôi xuôi về hạ lưu. Tôi mở cuốn sổ bìa xanh ra, ghi thêm một gạch đầu dòng gọn gàng dưới tên Lộc trước khi quay bước về phía lán trinh sát.",
+      "text": "Hàng quân bàn giao ngoài bãi tập đã đứng đủ người theo danh sách mới, nhưng khoảng trống ở vị trí số bốn thuộc tổ giữ dây kích nổ vẫn lặng lẽ nhắc về Bùi Văn Lộc — cậu tân binh miền Tây hiền lành từng nắm chặt quai ba lô đến trắng các đốt tay mỗi lần nghe gọi tên giữa bãi tập Thiên Minh.\n\nTôi bước ra sát mép suối, nơi dòng nước đục vẫn chảy xiết qua chân trụ cầu gãy còn lởm chởm thép xoắn. Trên tảng đá phẳng rêu xanh, tôi đặt một mẩu lương khô và điếu thuốc vấn giấy báo còn thơm mùi lá khô, như cách anh em vẫn chừa phần cho người chưa kịp qua bờ.\n\nNhớ buổi chiều nào Lộc còn ngồi thu lu bên rãnh nước tập thắt lại dây bao đạn, hai vành tai đỏ bừng vì sợ làm chậm giờ điểm danh của cả tiểu đội. Cậu lính hay ngập ngừng ấy cuối cùng đã giữ trọn lời hứa không buông tay khỏi dây kíp cho tới giây cuối cùng.\n\nGió thung lũng thổi qua những bụi cỏ may xào xạc, cuốn vài cánh hoa dại trắng muốt rơi xuống mặt nước lạnh rồi trôi xuôi về hạ lưu. Tôi mở cuốn sổ bìa xanh ra, gạch thêm một nét mực ngay ngắn dưới tên Lộc trước khi quay về phía lán trinh sát.",
       "branches": [
         {
-          "condition": { "charAlive": "dung" },
+          "condition": {
+            "charAlive": "dung"
+          },
           "next": "ch4_ep1_04a_dung_trinh_sat"
         }
       ],
@@ -124,11 +152,13 @@
       "id": "ch4_ep1_04a_dung_trinh_sat",
       "type": "dialogue",
       "location": "Rìa bãi tập Vân Long — Lán tổ trinh sát",
-      "condition": { "charAlive": "dung" },
+      "condition": {
+        "charAlive": "dung"
+      },
       "speaker": "dung",
       "speakerTitle": "Trung sĩ Hoàng Tiến Dũng",
       "mood": "warm",
-      "text": "Ái chà, ngôi sao vàng sáng choang trên vai rồi kìa, đứng nghiêm cho thằng trinh sát Hải Phòng này chào ông Thiếu úy một cái coi nào! Nói đùa thế thôi chứ nhìn ông đứng trước trung đội sáng nay, anh em mũi nhọn tụi tôi cũng thấy mát ruột lắm.\n\nNãy giờ tôi vừa vuốt lại quai mũ sắt, vừa kiểm hết mấy cái địa bàn vỏ đồng với cuộn dây dù cho tổ chuẩn bị hành quân sang cánh sườn Xích Thủy tuần sau. Lần này đi địa hình rừng rậm ven sông, không còn vách đá tai mèo như Vân Long nữa đâu.\n\nTôi dặn sẵn mấy thằng lính trẻ rồi: chờ tới sáng là tụi nó rút sạch rồi, lúc nào cũng phải đi trước nửa bước chứ không ngồi bó gối đợi công văn đâu. Có điều lần trước mém kẹt lũ, tôi cũng biết tém bớt cái tính nóng đầu lại để nghe nhịp còi của người chỉ huy rồi.\n\nÔng qua bên Đại Đội 3 Huyền Ưng nghe đồn kỷ luật sắt lắm, đừng có biến thành ông quan giấy chỉ biết kẻ bút đỏ trên bản đồ đấy nhé. Hẹn gặp lại ngoài bờ sông, lúc đó nhớ chừa cho tổ tôi điếu thuốc lào!",
+      "text": "Ái chà, ngôi sao vàng sáng choang trên vai rồi kìa, đứng nghiêm cho thằng trinh sát Hải Phòng này chào ông Thiếu úy một cái coi nào! Nói thật nhé, nhìn ông đứng trước trung đội sáng nay, mấy thằng mũi nhọn tụi tôi cũng thấy mát ruột lắm.\n\nTuần sau tổ tôi hành quân sang cánh sườn Xích Thủy rồi. Địa hình dưới đó toàn rừng rậm ven sông, không còn vách đá tai mèo như Vân Long nữa đâu, sểnh chân một phát là lội sình ngập bắp vế ngay.\n\nÔng qua bên Đại Đội 3 Huyền Ưng nghe đồn kỷ luật sắt lắm, đừng có hóa thành mấy ông quan giấy chỉ biết gấp chăn vuông như miếng đậu phụ với kẻ bút đỏ trên bản đồ đấy nhé. Chờ tới sáng là tụi nó rút sạch rồi — câu đó tôi vẫn nhắc mấy thằng lính trẻ suốt, lúc nào cũng phải đi trước nửa bước chứ không bó gối đợi công văn.\n\nCó điều lần trước mém kẹt lũ, tôi cũng biết tém bớt cái tính nóng đầu lại để nghe nhịp còi của ông rồi. Hẹn gặp lại ngoài bờ sông, lúc đó nhớ thủ sẵn cho tôi điếu thuốc lào!",
       "next": "ch4_ep1_05_choice_chia_tay_van_long"
     },
     {
@@ -136,7 +166,7 @@
       "type": "narration",
       "location": "Giá súng tổ trinh sát — Trung Đội 1 Vân Long",
       "mood": "somber",
-      "text": "Đi ngang qua dãy giá súng của tổ trinh sát mũi nhọn, ánh mắt tôi dừng lại ở chiếc mũ sắt sờn quai treo gọn bên góc cột tre và chiếc địa bàn vỏ đồng trầy xước đặt trên thùng đạn cũ. Đó là kỷ vật của Hoàng Tiến Dũng — chàng lính Hải Phòng thẳng ruột ngựa lúc nào cũng giục anh em tiến lên trước bình minh.\n\nCả tổ trinh sát mới vừa bổ sung người đang lặng lẽ buộc lại dây giày, không ai nói lớn tiếng như hồi Dũng còn đứng cười ha hả bên bếp lửa. Cậu tổ trưởng mới thay vị trí Dũng khẽ tháo chiếc khăn dù buộc cổ trao lại cho văn thư để gửi về gia đình ngoài phố Cảng.\n\nTôi chạm nhẹ vào vành mũ sắt lạnh ngắt, nghe văng vẳng đâu đây câu nói gấp gáp của cậu giữa đêm sương. Dù nóng nảy hay va chạm với Khang, Dũng chưa bao giờ đứng nấp sau lưng đồng đội trong bất kỳ mũi đột kích nào.\n\nTôi rút cuốn sổ bìa xanh từ túi áo ngực, khẽ khép lại hai trang viết đầy tên đồng đội ở Vân Long rồi bước ra sân nơi chiếc xe vận tải đang chuẩn bị nổ máy.",
+      "text": "Đi ngang qua dãy giá súng của tổ trinh sát mũi nhọn, ánh mắt tôi khựng lại ở chiếc mũ sắt sờn quai treo bên góc cột tre và chiếc địa bàn vỏ đồng mặt kính trầy xước đặt trên thùng đạn cũ. Đó là kỷ vật của Hoàng Tiến Dũng — chàng lính Hải Phòng thẳng ruột ngựa lúc nào cũng giục anh em tiến lên trước bình minh.\n\nCả tổ trinh sát mới vừa bổ sung người đang lặng lẽ buộc lại dây giày, không ai cười nói ồn ào như hồi Dũng còn ngồi quạt bếp lửa pha trà. Cậu tổ trưởng mới thay vị trí Dũng khẽ tháo chiếc khăn dù buộc cổ trao lại cho văn thư để gói gửi về gia đình ngoài phố Cảng.\n\nTôi chạm nhẹ vào vành mũ sắt lạnh ngắt, chỗ quai vải còn hằn vệt mồ hôi sẫm màu của thói quen vuốt quai mũ trước giờ xung phong. Dù nóng nảy hay va chạm với Khang, Dũng chưa bao giờ đứng nấp sau lưng đồng đội trong bất kỳ mũi đột kích nào.\n\nTôi rút cuốn sổ bìa xanh từ túi áo ngực, khẽ khép lại hai trang viết đầy tên người ở Vân Long rồi bước ra sân nơi chiếc xe vận tải đang nổ máy chờ.",
       "next": "ch4_ep1_05_choice_chia_tay_van_long"
     },
     {
@@ -150,8 +180,18 @@
           "id": "c_soat_so_ban_giao",
           "label": "Ngồi cùng các tiểu đội trưởng đối chiếu lại từng dòng sổ vũ khí và cơ số đạn bàn giao cho trung đội kế nhiệm",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_06a_ban_giao_sach"
         },
@@ -159,8 +199,18 @@
           "id": "c_di_vong_chien_hao",
           "label": "Đi dọc tuyến hào cũ kiểm tra lần cuối vết phồng rộp bàn chân, tất khô và băng cá nhân của từng chiến sĩ",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch4_ep1_06b_tham_chien_hao"
         },
@@ -168,19 +218,46 @@
           "id": "c_viet_thu_hau_phuong",
           "label": "Giúp tổ văn thư chép nốt phong bì thư tay gửi về gia đình các đồng đội vừa xuất quân và bị thương sau trận lũ",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch4_ep1_06c_viet_thu_ve_nha"
         },
         {
           "id": "c_gap_gia_lang_duong_nui",
           "label": "Cắt thêm bao muối và pin đèn khô ra bìa rừng trao tận tay Già Kiên trước khi rời thung lũng",
-          "condition": { "charAlive": "gia_lang" },
+          "condition": {
+            "charAlive": "gia_lang"
+          },
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 5 } },
-            { "addRel": { "char": "gia_lang", "delta": 2 } },
-            { "addStat": { "stat": "TiepTe", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 5
+              }
+            },
+            {
+              "addRel": {
+                "char": "gia_lang",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch4_ep1_06d_gia_lang_suong_mu"
         }
@@ -214,7 +291,9 @@
       "id": "ch4_ep1_06d_gia_lang_suong_mu",
       "type": "dialogue",
       "location": "Lối mòn bìa rừng đá vôi — Gần Bản Sương Mù",
-      "condition": { "charAlive": "gia_lang" },
+      "condition": {
+        "charAlive": "gia_lang"
+      },
       "speaker": "gia_lang",
       "speakerTitle": "Già Kiên (Bản Sương Mù)",
       "mood": "warm",
@@ -228,7 +307,7 @@
       "speaker": "vinh",
       "speakerTitle": "Thiếu tá Trần Quốc Vinh",
       "mood": "calm",
-      "text": "Cậu ngồi xuống ghế một lát trước khi xe vận tải nổ máy ngoài cổng trạm. Tôi vừa rà xong chồng hồ sơ bàn giao từ Vân Long gửi lên — mép giấy thẳng hay còn vết gạch xóa, người ngoài nhìn tưởng chuyện hành chính lặt vặt, chứ người trong nghề chỉ cần liếc qua là biết thái độ của chỉ huy lúc thiếu ngủ và thiếu đạn.\n\nTôi gõ nhẹ đuôi bút lên mặt bàn gỗ thế này để cậu nhớ lại một câu cũ ở Quang Trung: đừng viết điều mình chưa làm được. Chức vụ càng cao thì chữ ký của cậu càng nhẹ trên mặt giấy mà lại càng nặng trên vai người lính nhận lệnh ngoài thực địa.\n\nChúc mừng cậu nhận ngôi sao vàng đầu tiên trên cầu vai. Ngày xưa ở Quang Trung cậu từng chậm ba nhịp giữa sân sỏi đỏ, giờ đã đi qua hai mùa mưa giữ chốt rồi.\n\nNhưng tôi hỏi thật cậu một câu thôi: lên cấp úy rồi, khi trong tay có cả trăm con người thay vì một tổ tam tam gác đêm, cậu còn chịu mở cuốn sổ bìa xanh ra nghe tiếng bước chân người đi sau lưng mình, hay bắt đầu thấy mấy nét bút chì trên bản đồ dễ nhìn hơn khuôn mặt lấm bùn của lính?",
+      "text": "Cậu ngồi xuống ghế một lát trước khi xe vận tải nổ máy ngoài cổng trạm. Tôi vừa rà xong chồng hồ sơ bàn giao từ Vân Long gửi lên — mép giấy thẳng hay còn vết gạch xóa, người ngoài nhìn tưởng chuyện hành chính lặt vặt, chứ người trong nghề chỉ cần liếc qua là biết thái độ của chỉ huy lúc thiếu ngủ và thiếu đạn.\n\nChúc mừng cậu nhận ngôi sao vàng đầu tiên trên cầu vai. Ngày xưa ở Quang Trung cậu từng chậm ba nhịp giữa sân sỏi đỏ, giờ đã đi qua hai mùa mưa giữ chốt rồi. Nhưng nhớ kỹ câu cũ này nhé: đừng viết điều mình chưa làm được.\n\nChức vụ càng cao thì chữ ký của cậu càng nhẹ trên mặt giấy mà lại càng nặng trên vai người lính nhận lệnh ngoài thực địa. Chỉ cần một nét bút cẩu thả trong phòng ấm là dưới chiến hào có người phải trả bằng máu.\n\nTôi hỏi thật cậu một câu thôi: lên cấp úy rồi, khi trong tay có cả trăm con người thay vì một tổ tam tam gác đêm, cậu còn chịu mở cuốn sổ bìa xanh ra nghe tiếng bước chân người đi sau lưng mình, hay bắt đầu thấy mấy nét bút chì trên bản đồ dễ nhìn hơn khuôn mặt lấm bùn của lính?",
       "next": "ch4_ep1_08_quang_ban_do_xac_suat"
     },
     {
@@ -238,7 +317,7 @@
       "speaker": "quang",
       "speakerTitle": "Thiếu úy Vũ Minh Quang",
       "mood": "tense",
-      "text": "Chào cậu, nhìn bộ quân phục mới thẳng nếp thế kia chắc vừa xong cuộc nói chuyện với thầy Vinh trong phòng tham mưu hả? Tôi vừa nhận quyết định điều động về ban tác chiến cụm tiền phương, tiện đường quá cảnh qua đây giao số liệu trinh sát không ảnh mới cho đoàn xe.\n\nTôi vừa xoay nắp bút máy ba vòng nhẩm lại biểu đồ tổn thất của mặt trận sông Xích Thủy suốt hai tháng gần đây. Trên bản đồ tác chiến mới, tuyến cơ động của Đại Đội 3 Huyền Ưng nằm đúng vào nút thắt tiếp vận hay bị pháo tầm xa của Khối Thiết Phong bắn tỉa nhất.\n\nNói thật nhé, Đại Đội 3 Huyền Ưng mà cậu sắp về không dễ thở như Vân Long đâu. Tỷ lệ thay quân bổ sung ở mặt trận sông Xích Thủy quý trước cao hơn mức trung bình mười bốn phần trăm, tính bằng xác suất đi thì chỉ cần một tổ chốt lơi tay năm phút là cả sườn đại đội bị khóa họng ngay.\n\nCảm tính không giữ nổi chốt đâu. Lên sĩ quan rồi thì giữ cái đầu lạnh mà tính phương án tối ưu đi, đừng để mấy chuyện tình cảm vặt vãnh làm nặng bước hành quân.",
+      "text": "Chào cậu, nhìn bộ quân phục mới thẳng nếp thế kia chắc vừa xong cuộc nói chuyện với thầy Vinh trong phòng tham mưu hả? Tôi vừa nhận quyết định điều động về ban tác chiến cụm tiền phương, tiện đường quá cảnh qua đây giao số liệu trinh sát không ảnh mới cho đoàn xe.\n\nTôi đã nhẩm kỹ biểu đồ tổn thất của mặt trận sông Xích Thủy suốt hai tháng gần đây rồi. Trên bản đồ tác chiến mới, tuyến cơ động của Đại Đội 3 Huyền Ưng nằm đúng vào nút thắt tiếp vận hay bị pháo tầm xa của Khối Thiết Phong bắn tỉa nhất.\n\nNói thật nhé, Đại Đội 3 Huyền Ưng mà cậu sắp về không dễ thở như Vân Long đâu. Tỷ lệ thay quân bổ sung ở mặt trận sông Xích Thủy quý trước cao hơn mức trung bình mười bốn phần trăm. Tính bằng xác suất đi — chỉ cần một tổ chốt lơi tay năm phút là cả sườn đại đội bị khóa họng ngay.\n\nCảm tính không giữ nổi chốt đâu. Lên sĩ quan rồi thì giữ cái đầu lạnh mà tính phương án tối ưu đi, đừng để mấy chuyện tình cảm vặt vãnh làm nặng bước hành quân.",
       "next": "ch4_ep1_09_khang_bat_lua_tach"
     },
     {
@@ -248,7 +327,7 @@
       "speaker": "khang",
       "speakerTitle": "Thiếu úy Lê Minh Khang",
       "mood": "warm",
-      "text": "Nghe ông Quang mới nói chuyện xác suất với ông ngoài hiên hả? Kệ ổng đi, lúc nào cũng ôm khư khư bảng số liệu như sợ rớt mất con số nào vậy đó. Tui vừa mới ở đơn vị bạn chạy tạt qua đây kịp lúc thấy ông chuẩn bị leo thùng xe đây nè.\n\nThấy cái bật lửa kim loại cũ của tui kêu tách một tiếng chưa — thói quen khó bỏ đó mà, bấm nghe cho đỡ buồn tay chứ có châm thuốc gì đâu. Đưa vai đây tui vỗ hai cái lấy hên coi, còn nghe nhau là còn đội hình, mai mốt ra Xích Thủy tụi mình còn chạm mặt dài dài.\n\nTui nghe đồn ông sắp về dưới trướng ông Sơn ở Huyền Ưng hả? Nghe nói ông đó mặt lạnh như tiền mà thương lính dữ lắm, ông ráng giữ cái nết chịu khó lắng nghe như hồi tụi mình chia gói mì tôm dưới mưa nghe.\n\nÀ nhớ kỹ lời tui dặn đó nha: coi chừng cái bản đồ nó lừa mắt mình đó nha, đừng có nói chuyện kiểu trên giấy với tui khi gặp lại ngoài Xích Thủy đó!",
+      "text": "Nghe ông Quang mới giảng bài xác suất ngoài hiên hả? Kệ ổng đi, từ hồi ở Quang Trung ổng đã ôm khư khư cái bảng tính như thầy bói giữ quẻ, chắc hạt mưa rơi xuống nóc lán ổng cũng bắt xếp hàng theo tỷ lệ phần trăm mới chịu ngủ!\n\nNghe tiếng tách chưa? Bật lửa cũ của tui đó mà, bấm cho đỡ buồn tay chứ không dám châm thuốc đâu. Đưa vai đây tui vỗ hai cái lấy hên coi — còn nghe nhau là còn đội hình, mai mốt ra Xích Thủy tụi mình còn chạm mặt dài dài.\n\nMới bữa nào còn tranh nhau cái ca nước sôi lúc kẻng báo thức mà giờ ông đã mang sao vàng leo thùng xe trước rồi. Nghe nói Đại đội trưởng Sơn bên Huyền Ưng mặt lạnh như tiền mà thương lính dữ lắm, ông ráng giữ cái nết chịu khó lắng nghe như hồi tụi mình chia gói mì tôm dưới mưa nghe.\n\nÀ nhớ kỹ lời tui dặn đó nha: coi chừng cái bản đồ nó lừa mắt mình đó nha, đừng có nói chuyện kiểu trên giấy với tui khi gặp lại ngoài Xích Thủy đó!",
       "next": "ch4_ep1_10_chuyen_xe_bay"
     },
     {
@@ -258,7 +337,7 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
-      "text": "Leo lên cabin ngồi chung với tui cho đỡ xóc bụi chú em Thiếu úy ơi, thùng sau tui chất toàn hòm đạn với bao gạo ẩm, ngồi đó tới trưa là thành tượng đất sét liền đó! Trong hộc táp-lô tui còn giấu mấy viên kẹo gừng cay xé lưỡi nè, ngậm một viên cho tỉnh ngủ qua mấy khúc cua tay áo.\n\nCon đường đất đỏ dẫn xuống vùng sông Xích Thủy mùa này trơn như đổ mỡ, bánh xe bò qua mấy đoạn cầu gỗ tạm cứ kêu cót két nghe ghê cả răng. Tui chạy tuyến này suốt từ hồi đầu chiến dịch, ổ gà ổ voi nào cũng thuộc mặt như thuộc lòng bàn tay.\n\nChớp mắt cái mà chú em đã mang sao vàng ngồi ngang ghế phụ với tui rồi, nhớ hồi ở Quang Trung còn lụi cụi phụ tui khiêng thùng thuốc vượt dốc mưa muốn sụm lưng. Đời lính nó vậy đó, đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người.\n\nTuyến vào sông Xích Thủy dạo này địch hay thả trinh sát không người lái rình dọc suối cạn lắm. Tới ngã ba rừng dầu tui tắt đèn pha bò số một vô bãi, chú em ngồi chắc tay vịn nghe.",
+      "text": "Leo lên cabin ngồi chung với tui cho đỡ xóc bụi chú em Thiếu úy ơi! Thùng sau tui chất toàn hòm đạn với bao gạo ẩm, ngồi đó tới trưa là dập như giã cốm thành tượng đất sét liền đó!\n\nNè, thò tay vô hộc táp-lô đi, tui giấu hộp kẹo gừng cay xé lưỡi dưới lớp giẻ lau bugi đó. Phải giấu kỹ dữ lắm mới thoát được đám lính trẻ chuyên xin ăn vặt ngoài trạm trung chuyển, ngậm một viên cho tỉnh ngủ qua mấy khúc cua tay áo.\n\nCon đường đất đỏ dẫn xuống vùng sông Xích Thủy mùa này trơn như đổ mỡ, bánh xe bò qua mấy đoạn cầu gỗ tạm cứ kêu cót két nghe ghê cả răng. Mà đời lính nó vậy đó, đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người.\n\nChớp mắt cái chú em đã mang sao vàng ngồi ngang ghế phụ với tui rồi, nhớ hồi ở Quang Trung còn lụi cụi phụ tui khiêng thùng thuốc vượt dốc mưa muốn sụm lưng. Tuyến vào sông Xích Thủy dạo này địch hay thả trinh sát bay rình dọc suối cạn lắm, tới ngã ba rừng dầu tui tắt đèn pha bò số một vô bãi, chú em ngồi chắc tay vịn nghe.",
       "next": "ch4_ep1_11_trung_uy_huyen_ung"
     },
     {
@@ -299,8 +378,18 @@
           "id": "c_nhan_so_khong_ly_do",
           "label": "Báo cáo ngắn gọn nhận đủ sổ quân số và chỉ xin xác nhận giờ báo động đêm nay của đại đội",
           "effects": [
-            { "addRel": { "char": "son", "delta": 1 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } }
+            {
+              "addRel": {
+                "char": "son",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_14a_son_gat_dau"
         },
@@ -308,8 +397,18 @@
           "id": "c_hoi_uu_tien_so_do",
           "label": "Hỏi thẳng Đại đội trưởng xem sáng mai ưu tiên kiểm tra sơ đồ tác chiến hay danh sách nhân sự trước",
           "effects": [
-            { "addRel": { "char": "son", "delta": -1 } },
-            { "addStat": { "stat": "TiepTe", "delta": 2 } }
+            {
+              "addRel": {
+                "char": "son",
+                "delta": -1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch4_ep1_14b_son_nhac_ky_luat"
         },
@@ -317,8 +416,18 @@
           "id": "c_hoi_linh_vang_mat",
           "label": "Xin phép hỏi xem trong 128 người có ai đang nằm trạm xá hay đi tiền trạm ngoài bờ sông chưa về",
           "effects": [
-            { "addRel": { "char": "son", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } }
+            {
+              "addRel": {
+                "char": "son",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_14a_son_gat_dau"
         }
@@ -351,7 +460,7 @@
       "speaker": "linh",
       "speakerTitle": "Trung sĩ Trần Mỹ Linh",
       "mood": "tense",
-      "text": "Ủa, anh mới nhận lệnh về Huyền Ưng luôn hả? Nghe tiếng bước chân quen quá mà em nhìn ra cửa hầm mới chắc đúng anh. Em được điều tăng cường từ trạm thông tin trung đoàn xuống trực ca tiếp sức vô tuyến cho đại đội tuần này.\n\nChỗ này sát khúc quanh sông Xích Thủy nên ban đêm hay bị dội sóng lạ lắm anh à. Từ chiều tới giờ đài canh không thấy nhiễu trắng mạnh như bên Vân Long, nhưng nền âm lại phẳng lì một cách kỳ cục.\n\nAnh nhìn mấy đầu ngón tay em gõ trên bàn gỗ đây nè — em đang thử dò lại nhịp đồng hồ phát sóng xem có độ trễ giả nào xen vào tần số dự phòng không. Chỉ cần lệch nửa nhịp thôi là tụi em nghe ra ngay mùi đài gài của đối phương.\n\nAnh coi chừng nhé, sóng sạch quá mới là sóng có bẫy. Tối nay em cài sẵn bảng mã khắc đồng dự phòng trên bàn, có động tĩnh gì ngoài bờ lau là em báo lên trực ban ngay.",
+      "text": "Ủa, anh mới nhận lệnh về Huyền Ưng luôn hả? Nghe tiếng bước chân quen quá mà em nhìn ra cửa hầm mới chắc đúng anh. Em được điều tăng cường từ trạm thông tin trung đoàn xuống trực ca tiếp sức vô tuyến cho đại đội tuần này.\n\nChỗ này sát khúc quanh sông Xích Thủy nên ban đêm hay bị dội sóng lạ lắm anh à. Từ chiều tới giờ đài canh không thấy nhiễu trắng mạnh như bên Vân Long, nhưng nền âm lại phẳng lì một cách kỳ cục.\n\nNghe tiếng ngón tay em gõ nhịp trên bàn gỗ nãy giờ chưa anh? Em đang thử dò lại nhịp đồng hồ phát sóng xem có độ trễ giả nào xen vào tần số dự phòng không. Chỉ cần lệch nửa nhịp thôi là tụi em nghe ra ngay mùi đài gài của đối phương.\n\nAnh coi chừng nhé, sóng sạch quá mới là sóng có bẫy. Tối nay em cài sẵn bảng mã khắc đồng dự phòng trên bàn, có động tĩnh gì ngoài bờ lau là em báo lên trực ban ngay.",
       "next": "ch4_ep1_16_dem_so_quan_so"
     },
     {
@@ -359,7 +468,7 @@
       "type": "narration",
       "location": "Bàn trực ban Đại Đội 3 Huyền Ưng — 23 giờ 15 phút",
       "mood": "calm",
-      "text": "Mười một giờ khuya, tiếng côn trùng rả rích quanh những vách liếp nứa lạnh hơi sương rừng, thỉnh thoảng lại có tiếng bước chân người đổi gác đi ngang hiên khe khẽ. Trên chiếc bàn gỗ đóng bằng ván hòm đạn cũ, ngọn đèn bão che chụp sắt chỉ hắt xuống một vòng sáng vàng vọt vừa đủ soi rõ trang giấy kẻ ô của cuốn sổ quân số.\n\nMột trăm hai mươi tám cái tên, kèm quê quán, nhóm máu, số hiệu súng bộ binh và những ghi chú mảnh mai bằng bút chì ở lề trang: ai bị thấp khớp mỗi đợt gió mùa, ai có con nhỏ mới sinh ở quê nhà, ai hay quên khóa chốt hộp tiếp đạn khi lội suối ban đêm. Bên cạnh đó là xấp sơ đồ diễn tập đòi hoàn thiện trước sáu giờ sáng.\n\nCậu chiến sĩ thủ kho ngồi kiểm lại phiếu gạo ở góc bàn thấy tôi nhăn trán bèn ghé qua chỉ nhỏ mẹo nhớ của dân giữ kho. Cậu bảo đừng bao giờ học vẹt theo bảng chữ cái khô khốc, vì ngoài trận địa không ai đứng xếp hàng theo vần A, B, C cho mình gọi.\n\nThay vào đó, cứ gom tên theo từng khẩu đội súng máy, cặp nằm võng chung lán, cỡ giày vải hay thói quen đeo băng đạn để mắt tự dựng lên khuôn mặt từng người trên tuyến bắn.",
+      "text": "Mười một giờ khuya, tiếng côn trùng rả rích quanh những vách liếp nứa lạnh hơi sương rừng, thỉnh thoảng lại có tiếng bước chân người đổi gác đi ngang hiên khe khẽ. Trên chiếc bàn gỗ đóng bằng ván hòm đạn cũ, ngọn đèn bão che chụp sắt chỉ hắt xuống một vòng sáng vàng vọt vừa đủ soi rõ từng dòng mực của cuốn sổ quân số.\n\nMột trăm hai mươi tám cái tên, kèm quê quán, nhóm máu, số hiệu súng và những ghi chú mảnh mai bằng bút chì ở lề trang: ai bị thấp khớp mỗi đợt gió mùa, ai có con nhỏ mới sinh, ai hay quên khóa chốt hộp tiếp đạn khi lội suối ban đêm. Bên cạnh đó là xấp sơ đồ diễn tập đòi hoàn thiện trước sáu giờ sáng.\n\nCậu chiến sĩ thủ kho ngồi kiểm lại phiếu gạo ở góc bàn thấy tôi nhăn trán bèn ghé qua cười tủm tỉm chỉ nhỏ mẹo nhớ của dân giữ kho. Cậu bảo đừng dại học vẹt theo vần A, B, C, vì ngoài trận địa không ai xếp hàng theo bảng chữ cái cho mình gọi.\n\nCứ gom tên theo khẩu đội và thói quen buồn cười của tụi nó ấy: thằng nào ngáy như kéo cưa, thằng nào hay giấu hũ dưa muối dưới gầm sạp, hay khẩu đội cối 60 có tới hai thằng tên Hùng — đêm hôm gọi trống không 'Hùng ơi!' là cả hai cùng cúi đầu né đạn, chẳng biết đứa nào nạp cối!",
       "next": "ch4_ep1_17_choice_128_ten"
     },
     {
@@ -373,11 +482,33 @@
           "id": "c_hoc_meo_thu_kho",
           "label": "Áp dụng mẹo của cậu thủ kho, thức trắng đêm gom đủ 128 cái tên theo khẩu đội, giọng quê và ghi chú vào sổ bìa xanh",
           "effects": [
-            { "setFlag": "thuoc_ten_dai_doi_huyen_ung" },
-            { "addRel": { "char": "son", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 6 } },
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
+            {
+              "setFlag": "thuoc_ten_dai_doi_huyen_ung"
+            },
+            {
+              "addRel": {
+                "char": "son",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch4_ep1_thuoc_ten",
@@ -392,11 +523,33 @@
           "id": "c_di_vong_ham_ngu",
           "label": "Cầm đèn pin bọc giấy đỏ và bản ghi của thủ kho đi kiểm tra từng lán ngủ, đối chiếu tận mặt từng chiến sĩ đang trực và nghỉ",
           "effects": [
-            { "setFlag": "thuoc_ten_dai_doi_huyen_ung" },
-            { "addRel": { "char": "son", "delta": 1 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 7 } },
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -2 } },
+            {
+              "setFlag": "thuoc_ten_dai_doi_huyen_ung"
+            },
+            {
+              "addRel": {
+                "char": "son",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 7
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -2
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch4_ep1_thuoc_ten",
@@ -411,10 +564,30 @@
           "id": "c_nho_nhom_truong",
           "label": "Hoàn thành sơ đồ tác chiến trước, rồi chỉ học thuộc tên 30 cán bộ tiểu đội và tổ trưởng hỏa lực, phần còn lại ghi bảng tra bỏ túi",
           "effects": [
-            { "addRel": { "char": "son", "delta": -1 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } },
-            { "addStat": { "stat": "TiepTe", "delta": 3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -3 } }
+            {
+              "addRel": {
+                "char": "son",
+                "delta": -1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -3
+              }
+            }
           ],
           "next": "ch4_ep1_18c_chi_nho_nhom_truong"
         },
@@ -422,10 +595,30 @@
           "id": "c_giao_van_thu_ngu_du",
           "label": "Nhờ văn thư chép bảng tra nhanh theo vần chữ cái, tranh thủ chợp mắt năm tiếng giữ sức cho buổi diễn tập sáng mai",
           "effects": [
-            { "addRel": { "char": "son", "delta": -2 } },
-            { "addStat": { "stat": "TiepTe", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": -5 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -5 } }
+            {
+              "addRel": {
+                "char": "son",
+                "delta": -2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -5
+              }
+            }
           ],
           "next": "ch4_ep1_18d_ngu_giu_suc"
         }
@@ -436,7 +629,7 @@
       "type": "narration",
       "location": "Bàn trực ban Đại Đội 3 Huyền Ưng — 03 giờ 40 phút",
       "mood": "calm",
-      "text": "Hai giờ sáng, cậu thủ kho pha thêm ấm trà đặc đặt cạnh đĩa lạc rang nguội ngắt rồi về ngủ trước, để lại mình tôi với bốn trang giấy chi chít sơ đồ nhân sự tự vẽ lại vào cuốn sổ bìa xanh. Tôi gạch đầu dòng từng khẩu đội cối 60, tổ đại liên, rồi nối liền tên những cặp lính đồng hương hay đi gác chung.\n\nCậu Tý quê Thanh Hóa hay bị cảm khi lội suối sớm, anh Hòa người Thái Bình mới có con trai đầu lòng tháng trước, cậu Phước miền Tây chuyên giữ kìm cắt dây thép gai. Dần dần, những dòng mực khô khan trên sổ không còn là dãy số quân nhân vô hồn nữa.\n\nMắt cay xè vì khói đèn dầu, tôi đứng dậy vươn vai hít một hơi sương lạnh ngoài hiên rồi quay lại lật úp trang sổ, tự kiểm tra ngược từ tiểu đội cuối lên đầu. Chỗ nào vấp, tôi lại đánh dấu bút chì ngay cạnh số hiệu súng.\n\nĐến gần bốn giờ rưỡi sáng, khi tiếng gà rừng gáy ran từ triền đồi sau bếp, tôi gấp cuốn sổ quân số lại và đọc nhẩm trọn một lượt không vấp một cái tên nào, trước khi vội vã phác nốt phương án hỏa lực lên sơ đồ.",
+      "text": "Hai giờ sáng, cậu thủ kho pha thêm ấm trà đặc đặt cạnh đĩa lạc rang nguội ngắt rồi về ngủ trước, để lại mình tôi với bốn trang giấy chi chít sơ đồ nhân sự tự vẽ lại vào cuốn sổ bìa xanh. Tôi gạch đầu dòng từng khẩu đội cối 60, tổ đại liên, rồi nối liền tên những cặp lính đồng hương hay đi gác chung.\n\nCậu Tý quê Thanh Hóa hay sụt sịt mỗi khi lội suối sớm, anh Hòa Thái Bình cứ tối đến lại lôi ảnh thằng cu đầu lòng ra khoe đôi tai giống bố như đúc, còn cậu Phước miền Tây chuyên giữ kìm cắt dây thép gai và hay càm ràm hai anh em tên Hùng cùng tổ hay xỏ nhầm dép của nhau trong bóng tối. Dần dần, những dòng mực khô khan trên sổ biến thành gương mặt sống động.\n\nMắt cay xè vì khói đèn dầu, tôi đứng dậy vươn vai hít một hơi sương lạnh ngoài hiên rồi quay lại lật úp trang sổ, tự kiểm tra ngược từ tiểu đội cuối lên đầu. Chỗ nào vấp, tôi lại đánh dấu bút chì ngay cạnh số hiệu súng.\n\nĐến gần bốn giờ rưỡi sáng, khi tiếng gà rừng gáy ran từ triền đồi sau bếp, tôi gấp cuốn sổ quân số lại và đọc nhẩm trọn một lượt không vấp một cái tên nào, trước khi vội vã phác nốt phương án hỏa lực lên sơ đồ.",
       "next": "ch4_ep1_19_san_tap_0530"
     },
     {
@@ -444,7 +637,7 @@
       "type": "narration",
       "location": "Dãy lán ngủ Đại đội — 02 giờ 15 phút",
       "mood": "warm",
-      "text": "Tôi trùm mảnh giấy kính đỏ lên mặt đèn pin cho ánh sáng dịu xuống, đi từng bước nhẹ dọc bốn lán ngủ lợp lá cọ và hai vọng gác ven suối. Ở mỗi võng bạt, tôi đối chiếu bảng tên ghi trên ba lô với danh sách gom theo tổ của cậu thủ kho.\n\nCó những cậu chiến sĩ trẻ ngủ say tới mức vẫn ôm chặt chiếc bi-đông bọc vải dù bên sườn, mặt còn lấm vết bùn khô chưa kịp rửa sạch từ buổi đào công sự chiều. Tôi kéo lại mép màn cho hai cậu nằm sát vách gió lùa.\n\nGặp hai chiến sĩ đang đứng gác ca khuya run cầm cập dưới sương núi, tôi dừng lại hỏi nhỏ tên tuổi, quê quán rồi chia cho mỗi đứa một ngụm trà nóng mang theo trong bi-đông. Cả hai thoáng ngạc nhiên khi thấy viên Trung úy mới về chưa đầy một buổi đã nhớ đúng tên anh trai mình đang đóng ở trung đội khác.\n\nVề tới bàn trực ban lúc gần bốn giờ, hai mí mắt tôi nặng trĩu và bảng phân công hậu cần làm hơi vội, nhưng trong đầu đã hiện rõ mồn một từng dáng đứng, từng giọng nói của cả đại đội.",
+      "text": "Tôi trùm mảnh giấy kính đỏ lên mặt đèn pin cho ánh sáng dịu xuống, đi từng bước nhẹ dọc bốn lán ngủ lợp lá cọ và hai vọng gác ven suối. Ở mỗi võng bạt, tôi đối chiếu bảng tên ghi trên ba lô với danh sách gom theo tổ của cậu thủ kho.\n\nCó những cậu chiến sĩ trẻ ngủ say tới mức vẫn ôm chặt chiếc bi-đông bọc vải dù như ôm gối ôm ở nhà, mặt còn lấm vết bùn khô chưa kịp rửa từ buổi đào công sự chiều. Tôi kéo lại mép màn cho hai cậu nằm sát vách gió lùa, khẽ phì cười khi thấy một cậu lính trẻ đang nói mớ đòi chia thêm nửa khúc sắn luộc.\n\nGặp hai chiến sĩ đang đứng gác ca khuya run cầm cập dưới sương núi, tôi dừng lại hỏi nhỏ tên tuổi, quê quán rồi chia cho mỗi đứa một ngụm trà nóng từ bi-đông. Cả hai tròn mắt ngạc nhiên khi thấy viên Trung úy mới về chưa đầy một buổi đã nhớ đúng tên anh trai mình đang đóng ở trung đội khác.\n\nVề tới bàn trực ban lúc gần bốn giờ, hai mí mắt tôi nặng trĩu và bảng phân công hậu cần làm hơi vội, nhưng trong đầu đã hiện rõ mồn một từng dáng đứng, từng giọng nói của cả đại đội.",
       "next": "ch4_ep1_19_san_tap_0530"
     },
     {
@@ -471,7 +664,9 @@
       "text": "Đúng năm giờ ba mươi phút sáng, sương muối còn đọng trắng trên tán lá cọ, cả một trăm hai mươi tám con người của Đại Đội 3 Huyền Ưng đã đứng thành ba hàng ngang thẳng tắp dưới lưới ngụy trang. Không một tiếng ho khẽ, không một dây súng nào đeo lệch vai.\n\nĐại đội trưởng Đỗ Thành Sơn bước dọc hàng quân với cuốn sổ quân số mở sẵn trên tay trái. Ông không hề nhìn vào bản sơ đồ chiến thuật tôi mang theo, mà bất ngờ dừng lại trước tiểu đội hỏa lực ở cuối hàng, hất cằm ra hiệu cho tôi bước lên gọi tên điểm danh ba chiến sĩ bất kỳ.",
       "branches": [
         {
-          "condition": { "flag": "thuoc_ten_dai_doi_huyen_ung" },
+          "condition": {
+            "flag": "thuoc_ten_dai_doi_huyen_ung"
+          },
           "next": "ch4_ep1_20a_son_kiem_tra_thuoc"
         }
       ],
@@ -484,7 +679,7 @@
       "speaker": "son",
       "speakerTitle": "Đại đội trưởng Đỗ Thành Sơn",
       "mood": "warm",
-      "text": "Đọc đúng cả tiểu đội hỏa lực. Nhớ cả quê thằng Tý súng cối à? Cả tên con trai thằng Hòa luôn?\n\nĐược đấy. Lính biết mặt người gọi tên mình. Giờ ra bãi tập. Ngắn thôi.",
+      "text": "Đọc đúng cả tiểu đội hỏa lực. Nhớ cả quê thằng Tý súng cối à? Cả tên con thằng Hòa luôn?\n\nĐược đấy. Lính biết mặt người gọi tên mình. Giờ ra bãi tập. Ngắn thôi.",
       "next": "ch4_ep1_21_mua_kho_va_bep_lua"
     },
     {
@@ -494,7 +689,7 @@
       "speaker": "son",
       "speakerTitle": "Đại đội trưởng Đỗ Thành Sơn",
       "mood": "tense",
-      "text": "Chưa thuộc. Tôi hỏi một người, cậu liếc sổ. Ngoài trận tối om, cậu lấy đâu đèn?\n\nGọi nhầm tên, lính không theo đâu. Tối nay tự học lại. Thuộc hết mới nhận kíp trực chính. Giải tán.",
+      "text": "Chưa thuộc. Tôi hỏi một người, cậu liếc sổ. Ngoài trận tối om, cậu lấy đâu đèn?\n\nGọi nhầm tên, lính không theo đâu. Tối nay học lại. Giải tán.",
       "next": "ch4_ep1_21_mua_kho_va_bep_lua"
     },
     {
@@ -512,7 +707,7 @@
       "speaker": "tam",
       "speakerTitle": "Binh nhất Trần Văn Tám",
       "mood": "warm",
-      "text": "Ơ chú em Trung úy mới đi chốt về đó hả, ngồi xuống cái hòm ni làm miếng nước gừng cho ấm bụng cái đã rồi đi đâu thì đi. Tui thấy góc cờ đơn vị rách te tua hồi vượt sông tháng trước mà mấy thằng văn thư cứ lo chép báo cáo quên phứt đi, nên tranh thủ lúc nồi canh chưa sôi tui lôi hộp kim chỉ trong túi áo ngực ra vá tạm lại chút đỉnh.\n\nCái hộp thiếc nhỏ xíu ni theo tui từ hồi mới nhập ngũ tới chừ đó chú, trong đó lúc nào cũng đủ ba cuộn chỉ dù, mấy cây kim khâu bao bố với vài cái khuy áo dự phòng. Mấy bữa lội sình xong áo quần đứa mô toạc vai là cứ chạy xuống bếp nhờ tui vá giùm.\n\nChú đừng cười đường mũi chỉ thô kệch của anh nuôi nghe, tay tui quen cầm cái vá múc canh với chẻ củi ướt chứ đâu khéo như mấy cô thợ may ngoài phố đâu chớ. Cứ mỗi lần mấy đứa nhỏ đi tuần đêm về có chén canh nóng húp sùm sụp, sáng mai thấy lá cờ bay phẳng phiu trên cột là tui vui bụng rồi.\n\nChú coi nè, tui khâu nút khóa đôi ở mép vải ni chắc lắm, mai mốt gió sông thổi mạnh cỡ nào cũng không rách thêm được nữa đâu. Uống đi chú, nguội mất ngon.",
+      "text": "Ơ chú em Trung úy mới đi chốt về đó hả, ngồi xuống cái hòm ni làm miếng nước gừng cho ấm bụng cái đã! Góc cờ đơn vị rách te tua hồi vượt sông tháng trước mà mấy thằng văn thư cứ lo chép báo cáo quên phứt đi, nên tranh thủ lúc nồi canh chưa sôi tui lôi hộp kim chỉ trong túi áo ngực ra vá tạm lại chút đỉnh.\n\nCái hộp thiếc nhỏ xíu ni theo tui từ hồi mới nhập ngũ tới chừ đó chú, đủ ba cuộn chỉ dù, mấy cây kim khâu bao bố với vài cái khuy áo dự phòng. Mấy bữa lội sình xong áo quần đứa mô toạc đũng hay rách vai là cứ chạy xuống bếp nhờ tui cứu giá, chứ để tụi nó tự khâu thì đường chỉ ngoằn ngoèo như con rết bò qua nương.\n\nChú đừng cười mũi chỉ thô kệch của anh nuôi nghe, tay tui quen cầm cái vá múc canh với chẻ củi ướt chứ đâu khéo như mấy cô thợ may ngoài phố. Cứ mỗi lần tụi nhỏ đi tuần đêm về có chén canh nóng húp sùm sụp, sáng mai thấy lá cờ bay phẳng phiu trên cột là tui vui bụng rồi.\n\nTui khâu nút khóa đôi ở mép vải ni chắc lắm, mai mốt gió sông thổi mạnh cỡ nào cũng không rách thêm được nữa đâu — địch có soi ống nhòm lên tưởng lưới ngụy trang mới cũng nên! Uống đi chú, nguội mất ngon.",
       "next": "ch4_ep1_23_bay_ghe_bep"
     },
     {
@@ -522,7 +717,7 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
-      "text": "Nước gừng còn phần cho tài xế không ông anh nuôi Quảng Nam ơi! Tui mới chạy xe bò qua hai cái hố bom ngập bùn ngoài dốc tràm, giao đủ mười bao gạo với bốn thùng pin đèn khô cho kho đại đội rồi đây nè.\n\nMưa rừng gì mà trút xuống một cơn là mặt đường nhão nhoẹt như cháo, vô số cài cầu chậm mà hai bánh sau vẫn quay tít thò lò làm tui phải quấn xích sắt vô lốp mới lết tới đây được đó. Ông Tám bữa nay nhớ cho tui xin gáo nước rửa bớt bùn bám kính lái nghen.\n\nChú em Trung úy dạo này trông rắn rỏi lên nhiều rồi nghen, gặp lại ở cái bếp thơm mùi cơm cháy này còn vui hơn gặp ngoài trạm trung chuyển nữa. Ông Tám ổng khéo tay lắm chú em à, tháng trước mui bạt xe tui rách một đường dài muốn tạt mưa ướt hết thùng thuốc, cũng nhờ hộp kim chỉ trong túi áo ổng khâu giùm mà hàng về tới bến khô rang.\n\nMấy bữa nữa tuyến sông Xích Thủy có động tĩnh lớn chắc tụi tui còn chạy xe thâu đêm nhiều nữa. Ông Tám nhớ để dành cho tui nắm cơm cháy gắt giòn để nhai dọc đường đỡ buồn ngủ nghe!",
+      "text": "Nước gừng còn phần cho tài xế không ông anh nuôi Quảng Nam ơi! Tui mới đánh xe bò qua hai cái hố bom ngập bùn ngoài dốc tràm, giao đủ mười bao gạo với bốn thùng pin đèn khô cho kho đại đội rồi đây nè.\n\nMưa rừng trút xuống một cơn là mặt đường nhão nhoẹt như cháo, vô số cài cầu chậm mà hai bánh sau quay tít thò lò làm tui phải quấn xích sắt vô lốp mới lết tới đây được. Ông Tám bữa nay cho tui xin gáo nước rửa bớt bùn bám kính lái nghen, chớ nãy giờ tui chạy xe mà cứ tưởng đang lặn dưới ao!\n\nChú em Trung úy dạo này rắn rỏi lên nhiều rồi ha, gặp lại ở cái bếp thơm mùi cơm cháy này còn vui hơn gặp ngoài trạm trung chuyển. Ông Tám ổng khéo tay dữ lắm chú em à, tháng trước mui bạt xe tui rách một đường dài muốn tạt mưa ướt hết thùng thuốc, nhờ hộp kim chỉ của ổng mà hàng về tới bến khô rang — đổi lại tui lén biếu ổng hai viên kẹo gừng giấu trong hộc táp-lô mà ổng nhai khen nức nở.\n\nMấy bữa nữa tuyến sông Xích Thủy có động tĩnh lớn chắc tụi tui còn chạy xe thâu đêm nhiều nữa. Ông Tám nhớ để dành cho tui nắm cơm cháy gắt giòn để nhai dọc đường đỡ buồn ngủ nghe!",
       "next": "ch4_ep1_24_choice_hau_can_va_co"
     },
     {
@@ -536,9 +731,24 @@
           "id": "c_phu_tam_giu_co",
           "label": "Ngồi xuống hòm gỗ giữ căng mép vải cờ để Tám khâu nốt góc rách, rồi kiểm tra lại đống củi khô dự trữ cho bếp mùa mưa",
           "effects": [
-            { "addRel": { "char": "tam", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } }
+            {
+              "addRel": {
+                "char": "tam",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_25a_phu_tam_giu_co"
         },
@@ -546,9 +756,24 @@
           "id": "c_kiem_ke_xe_bay",
           "label": "Cùng bác tài Bảy kiểm lại biên bản giao nhận pin đèn khô và cắt cử hai chiến sĩ trực ban ra bốc dỡ gọn trước khi trời tối",
           "effects": [
-            { "addRel": { "char": "bay", "delta": 2 } },
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } }
+            {
+              "addRel": {
+                "char": "bay",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch4_ep1_25b_kiem_ke_xe_bay"
         },
@@ -556,10 +781,30 @@
           "id": "c_hoi_tham_bua_com",
           "label": "Hỏi nhỏ Tám và Bảy xem mấy tuần nay có chiến sĩ nào hay bỏ bữa cơm chiều, đau bụng hoặc giấu bệnh vì ngại báo quân y không",
           "effects": [
-            { "addRel": { "char": "tam", "delta": 1 } },
-            { "addRel": { "char": "bay", "delta": 1 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } }
+            {
+              "addRel": {
+                "char": "tam",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "bay",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_25c_hoi_tham_bua_com"
         }
@@ -600,11 +845,33 @@
           "id": "c_moi_tam_ky_so",
           "label": "Gọi Binh nhất Trần Văn Tám quay lại, mời anh cầm bút ký tên vào Sổ Truyền Thống ngay dưới mục giữ gìn cờ đại đội",
           "effects": [
-            { "setFlag": "ghi_ten_anh_nuoi_tam_vao_so" },
-            { "addRel": { "char": "tam", "delta": 3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 6 } },
-            { "addStat": { "stat": "SiKhi", "delta": 5 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
+            {
+              "setFlag": "ghi_ten_anh_nuoi_tam_vao_so"
+            },
+            {
+              "addRel": {
+                "char": "tam",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 3
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_ch4_ep1_so_truyen_thong",
@@ -619,9 +886,24 @@
           "id": "c_ghi_ten_tam_so_xanh",
           "label": "Giữ nguyên quy định ký Sổ Truyền Thống, nhưng chép tên Tám vào cuốn sổ bìa xanh riêng và cắt người lợp lại mái bếp đang dột",
           "effects": [
-            { "addRel": { "char": "tam", "delta": 1 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": 3 } }
+            {
+              "addRel": {
+                "char": "tam",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_27b_ghi_so_xanh"
         },
@@ -629,9 +911,24 @@
           "id": "c_giu_nguyen_le_cu",
           "label": "Cảm ơn bình trà của Tám và giữ chặt lệ cũ của sổ danh dự, hứa sẽ đề xuất tăng khẩu phần thịt cho tổ bếp đợt tới",
           "effects": [
-            { "addRel": { "char": "tam", "delta": -1 } },
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -3 } }
+            {
+              "addRel": {
+                "char": "tam",
+                "delta": -1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -3
+              }
+            }
           ],
           "next": "ch4_ep1_27c_giu_le_cu"
         }
@@ -644,7 +941,7 @@
       "speaker": "tam",
       "speakerTitle": "Binh nhất Trần Văn Tám",
       "mood": "warm",
-      "text": "Ấy chết, sao chú em lại kêu tui ký vào cuốn sổ bìa nhung trang trọng rứa... Tay tui đen nhẻm nhọ nồi lại chai sần cầm bút nó run lắm, trước giờ chỉ quen ký nhận bao gạo với thùng muối dưới kho thôi à!\n\nThôi được rồi, chú đã nói giữ góc cờ cũng là giữ hồn đơn vị thì tui lấy cái giẻ sạch lau kỹ đầu ngón tay đã kẻo lem mực ra trang giấy đẹp của đại đội. Chữ tui học tới lớp ba trường làng nên viết hơi to ngang một chút chú đừng cười nghe.\n\nLúc hạ ngòi bút xuống dòng giấy trắng, tự nhiên sống mũi tui cũng cay cay sao đó chú à. Bao nhiêu năm theo bộ đội nấu cơm rừng, đây là lần đầu tiên tên thằng anh nuôi được đứng chung trang giấy với mấy anh em cầm súng ngoài mũi nhọn.\n\nXong rồi đó: 'Trần Văn Tám — Bếp Huyền Ưng'. Tui đi ngủ đây, mai nấu nồi cháo thịt bằm thật ngon cho anh em ra sân tập!",
+      "text": "Ấy chết, sao chú em lại kêu tui ký vào cuốn sổ bìa nhung trang trọng rứa... Tay tui đen nhẻm nhọ nồi lại chai sần cầm bút nó run lắm, trước giờ chỉ quen ký nhận bao gạo với thùng muối dưới kho thôi à!\n\nThôi được rồi, chú đã nói giữ góc cờ cũng là giữ hồn đơn vị thì chờ tui lấy giẻ sạch lau kỹ đầu ngón tay đã kẻo lem mực đen ra trang giấy đẹp của đại đội, nhìn vô lại tưởng biên bản lăn tay thì khổ! Chữ tui học tới lớp ba trường làng nên viết hơi to ngang một chút chú đừng cười nghe.\n\nHạ ngòi bút xuống dòng giấy trắng mà tự nhiên sống mũi tui cũng cay cay sao đó chú à. Bao nhiêu năm theo bộ đội nấu cơm rừng, đây là lần đầu tiên tên thằng anh nuôi được đứng chung trang giấy với mấy anh em cầm súng ngoài mũi nhọn.\n\nXong rồi đó: 'Trần Văn Tám — Bếp Huyền Ưng'. Tui đi ngủ đây, mai nấu nồi cháo thịt bằm thật ngon cho anh em ra sân tập!",
       "next": "ch4_ep1_28a_son_khen_chu_ky"
     },
     {
@@ -662,7 +959,7 @@
       "type": "narration",
       "location": "Cửa lán trực ban Đại Đội 3 Huyền Ưng",
       "mood": "calm",
-      "text": "Nghe lời cảm ơn chuẩn mực của tôi, Tám khựng lại nửa giây ở ngưỡng cửa, thoáng nhìn trang giấy nhung đang mở rộng dưới ánh đèn rồi khẽ gật đầu cười hiền hậu. Anh nói một câu ngắn gọn rằng phép tắc đơn vị vốn phải rõ ràng như vậy, rồi xoa hai bàn tay vào vạt áo.\n\nTrên tay Tám lúc đó vẫn còn quấn dở sợi chỉ đỏ thừa giắt bên túi áo ngực, vết kim chích nhỏ xíu nơi đầu ngón cái chưa kịp khô máu. Nhưng anh lặng lẽ nhét bàn tay ấy vào túi quần vải thô như chẳng có chuyện gì.\n\nBóng lưng gầy ám mùi khói bếp lặng lẽ khuất dần sau hàng cây si, hòa vào tiếng ếch nhái râm ran bên rãnh thoát nước. Trên bàn trực ban, dòng chữ viết tay của tôi về thành tích huấn luyện tháng vẫn ngay ngắn và sạch sẽ không một vết mực thừa.\n\nTôi đóng nắp bút máy lại, bỗng thấy căn lán chỉ huy đêm nay có phần lạnh lẽo và tĩnh mịch hơn hẳn lúc ban chiều.",
+      "text": "Nghe lời cảm ơn chuẩn mực của tôi, Tám khựng lại nửa giây ở ngưỡng cửa, thoáng nhìn trang giấy nhung đang mở rộng dưới ánh đèn dầu rồi khẽ gật đầu cười hiền hậu. Anh nói một câu ngắn gọn rằng phép tắc đơn vị vốn phải rõ ràng như vậy, rồi xoa hai bàn tay vào vạt áo.\n\nTrên tay Tám lúc đó vẫn còn quấn dở sợi chỉ đỏ thừa giắt bên túi áo ngực, vết kim chích nhỏ xíu nơi đầu ngón cái chưa kịp khô máu. Anh lặng lẽ nhét bàn tay ấy vào túi quần vải thô như chẳng có chuyện gì, không để vết xước chạm vào mép bàn sạch sẽ.\n\nBóng lưng gầy ám mùi khói bếp lặng lẽ khuất dần sau hàng cây si, hòa vào tiếng ếch nhái râm ran bên rãnh thoát nước. Trên bàn trực ban, dòng chữ viết tay của tôi về thành tích huấn luyện tháng vẫn ngay ngắn không một vết mực thừa.\n\nTôi đóng nắp bút máy lại, bỗng thấy gian lán chỉ huy đêm nay rộng và lạnh lẽo hơn hẳn lúc ban chiều.",
       "next": "ch4_ep1_28b_son_nhac_kim_chi"
     },
     {
@@ -682,7 +979,7 @@
       "speaker": "son",
       "speakerTitle": "Đại đội trưởng Đỗ Thành Sơn",
       "mood": "tense",
-      "text": "Sổ viết đúng lệ lắm. Chữ sạch. Mực đều. Nhưng cờ lành nhờ kim chỉ ai?\n\nĐừng quên người đứng sau bếp. Ra kiểm tra gác đêm đi.",
+      "text": "Sổ viết đúng lệ lắm. Chữ sạch. Mực đều. Nhưng cờ lành nhờ kim chỉ ai?\n\nĐừng quên người đứng sau bếp. Đi kiểm tra gác đêm đi.",
       "next": "ch4_ep1_29_dispatch_vanh_dai"
     },
     {
@@ -690,7 +987,7 @@
       "type": "dispatch",
       "location": "Chốt tiền tiêu vành đai sông Xích Thủy — 02 giờ 40 phút",
       "mood": "urgent",
-      "text": "Sương dày đặc trùm kín bãi lau ven sông Xích Thủy, tầm nhìn rút xuống chưa đầy mười bước chân thì máy điện báo dã chiến trong hầm trực bỗng ré lên dồn dập.\n\n[CÔNG ĐIỆN KHẨN — ĐÀI CẢNH GIỚI BỜ BẮC XÍCH THỦY]\n\"Phát hiện hai xuồng cao su tắt máy trôi theo dòng nước đục áp sát khúc quanh ki-lô-mét số 4, hướng thẳng vào hành lang tiếp giáp cầu phao dự bị của Đại Đội 3 Huyền Ưng. Đồng thời xuất hiện tín hiệu giả mạo mật khẩu cấp tiểu đoàn yêu cầu rút tổ cảnh giới bãi lau về tuyến sau!\"\n\nNgoài rìa công sự đất, tiếng nước khua nhẹ lẫn trong gió lạnh. Khoảng cách giữa mép xuồng địch và hàng rào bẫy vướng chỉ còn tính bằng chục giây.",
+      "text": "Sương dày đặc trùm kín bãi lau ven sông Xích Thủy. Tầm nhìn rút xuống chưa đầy mười bước chân thì máy điện báo dã chiến trong hầm trực bỗng ré lên dồn dập.\n\n[CÔNG ĐIỆN KHẨN — ĐÀI CẢNH GIỚI BỜ BẮC XÍCH THỦY]\n\"Phát hiện hai xuồng cao su tắt máy trôi theo dòng nước đục áp sát khúc quanh ki-lô-mét số 4, hướng thẳng vào hành lang tiếp giáp cầu phao dự bị của Đại Đội 3 Huyền Ưng. Đồng thời xuất hiện tín hiệu giả mạo mật khẩu cấp tiểu đoàn yêu cầu rút tổ cảnh giới bãi lau về tuyến sau!\"\n\nNgoài rìa công sự đất, tiếng mái chèo khua nước khẽ lẫn trong gió lạnh. Khoảng cách giữa mũi xuồng địch và hàng rào bẫy vướng chỉ còn tính bằng chục giây.",
       "next": "ch4_ep1_30_linh_bao_nhieu"
     },
     {
@@ -700,7 +997,7 @@
       "speaker": "linh",
       "speakerTitle": "Trung sĩ Trần Mỹ Linh",
       "mood": "urgent",
-      "text": "Anh ơi đừng tin bức điện hủy lệnh vừa nhảy trên kênh chính! Em vừa kiểm tra nhịp phát sóng — sai lệch thời gian chuẩn hai phần trăm giây, đúng kiểu gài bẫy giả tần số của bọn Khối Thiết Phong!\n\nTay em giữ chặt công tắc chuyển tần trên bảng mã khắc đồng đây rồi, chỉ chờ anh gật đầu là em cắt ngay kênh cũ để khóa đường nghe trộm của đài địch. Ngoài kia tiếng nước vỗ mạn xuồng đã dội ngược vào micro gài cọc bãi lau rồi đó anh.\n\nSóng sạch quá mới là sóng có bẫy. Tụi nó cố tình làm mình tưởng lệnh trên cho rút chốt để hai chiếc xuồng trinh sát lọt thẳng vào chân đường tiếp vận bên dưới cầu phao!\n\nMười giây nữa là tụi nó vòng qua mỏm đá khuất tầm nhìn rồi anh quyết nhanh lên!",
+      "text": "Anh ơi đừng tin bức điện hủy lệnh vừa nhảy trên kênh chính! Em vừa đo nhịp phát sóng — sai lệch thời gian chuẩn hai phần trăm giây, đúng kiểu gài bẫy giả tần số của bọn Khối Thiết Phong!\n\nTay em giữ chặt công tắc chuyển tần trên bảng mã khắc đồng đây rồi, chỉ chờ anh gật đầu là em cắt ngay kênh cũ khóa đường nghe trộm của đài địch. Ngoài kia tiếng nước vỗ mạn xuồng đã dội thẳng vào micro gài cọc bãi lau rồi đó anh.\n\nSóng sạch quá mới là sóng có bẫy! Tụi nó cố tình giả lệnh rút chốt để hai chiếc xuồng trinh sát lọt thẳng vào chân đường tiếp vận bên dưới cầu phao.\n\nMười giây nữa tụi nó vòng qua mỏm đá khuất tầm nhìn rồi, anh quyết nhanh lên!",
       "next": "ch4_ep1_31_son_giao_quyen_chot"
     },
     {
@@ -720,15 +1017,30 @@
       "mood": "urgent",
       "timedSeconds": 10,
       "timeoutChoiceId": "c_giu_im_lang_chan_ben",
-      "text": "Đồng hồ đếm ngược trên bảng trực chiến nhảy từng giây đỏ rực. Bên ngoài lớp sương mù, hai chiếc xuồng cao su của thám báo Thiết Phong đang lướt sát bãi lau về phía mỏm đá khuất.\n\nBạn chỉ có 10 giây để phát lệnh xử lý cho cả tuyến phòng thủ vành đai Xích Thủy!",
+      "text": "Đồng hồ đếm ngược trên bảng trực chiến nhảy từng giây đỏ rực. Bên ngoài lớp sương mù trắng đục, hai chiếc xuồng cao su thám báo Thiết Phong đang lướt sát bãi lau về phía mỏm đá khuất.\n\nBạn chỉ có 10 giây để phát lệnh cho toàn tuyến vành đai Xích Thủy!",
       "choices": [
         {
           "id": "c_phuc_kich_im_lang",
           "label": "Quay tay quay điện thoại dây dã chiến, lệnh các chốt giữ im tiếng súng chờ xuồng vào đúng tầm lưới đánh úp tại bãi lau",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch4_ep1_33a_phuc_kich_im_lang"
         },
@@ -736,9 +1048,24 @@
           "id": "c_ban_phao_sang_ap_dao",
           "label": "Bắn ngay hai phát pháo sáng và lệnh đại liên quét mặt sông phủ đầu, ép hai chiếc xuồng phải quay đầu bỏ chạy",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "TiepTe", "delta": -4 } },
-            { "addStat": { "stat": "KyLuat", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": -4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch4_ep1_33b_phao_sang_xich_thuy"
         },
@@ -746,9 +1073,24 @@
           "id": "c_giu_im_lang_chan_ben",
           "label": "Giữ nguyên vị trí phòng thủ chặt quanh khu vực cầu phao và kho đạn, không phân tán quân xuống bãi lau trong sương mù",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": 2 } },
-            { "addStat": { "stat": "SiKhi", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch4_ep1_33c_giu_tuyen_cau"
         },
@@ -756,9 +1098,24 @@
           "id": "c_doi_tan_so_du_phong_linh",
           "label": "Tin tuyệt đối vào Linh, lập tức chuyển toàn bộ mạng liên lạc sang bảng mã khắc đồng dự phòng và tung pháo hiệu giả đánh lạc hướng địch",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addRel": { "char": "linh", "delta": 2 } },
-            { "addStat": { "stat": "TiepTe", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addRel": {
+                "char": "linh",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch4_ep1_33d_be_gay_nhieu_song"
         }
@@ -769,10 +1126,12 @@
       "type": "narration",
       "location": "Bãi lau khúc quanh Xích Thủy",
       "mood": "tense",
-      "text": "Không một ánh đèn pin nào bật lên. Qua đường dây hữu tuyến kéo ngầm dưới bùn, mệnh lệnh của tôi truyền thẳng xuống hai tổ chốt sát mép nước để giữ tuyệt đối tĩnh lặng cho tới khi mũi xuồng chạm cọc tre ngầm.\n\nTrong màn sương dày như bông, anh em dưới hố cá nhân nín thở đến nỗi nghe rõ cả tiếng nước chảy róc rách qua từng thân lau già. Một chiếc dây vướng căng ngang mép bùn khẽ rung lên bần bật.\n\nChỉ hai phút sau, tiếng gỗ va lạch cạch dưới đáy sông vang lên đúng chỗ dự tính. Hai tổ chốt đồng loạt bật chốt lựu đạn choáng và nổ súng chặn khóa đường rút ngang mỏm đá.\n\nNhóm thám báo Thiết Phong hoảng loạn quăng bỏ lại một túi đựng bản đồ chống nước cùng cuộn dây đo độ sâu lòng sông rồi liều mạng bơi ngược vào màn sương.",
+      "text": "Không một ánh đèn pin nào bật lên. Qua đường dây hữu tuyến kéo ngầm dưới bùn, mệnh lệnh truyền thẳng xuống hai tổ chốt sát mép nước: giữ tuyệt đối im lặng chờ mũi xuồng chạm cọc tre ngầm.\n\nTrong màn sương đặc quánh, anh em dưới hố cá nhân nín thở đến nỗi nghe rõ từng giọt nước nhỏ xuống mũ sắt. Bỗng sợi dây vướng căng ngang mép bùn giật nảy lên bần bật.\n\nHai phút sau, tiếng gỗ va lạch cạch dưới đáy sông vang lên đúng chỗ hẹn. Hai tổ chốt đồng loạt bật chốt lựu đạn choáng, nổ súng khóa chặt đường rút ngang mỏm đá.\n\nNhóm thám báo Thiết Phong hoảng loạn quăng lại một túi bản đồ chống nước cùng cuộn dây đo độ sâu lòng sông rồi liều mạng bơi ngược vào màn sương.",
       "branches": [
         {
-          "condition": { "flag": "thuoc_ten_dai_doi_huyen_ung" },
+          "condition": {
+            "flag": "thuoc_ten_dai_doi_huyen_ung"
+          },
           "next": "ch4_ep1_34a_goi_dung_ten_trong_dem"
         }
       ],
@@ -783,10 +1142,12 @@
       "type": "narration",
       "location": "Bờ nam sông Xích Thủy",
       "mood": "urgent",
-      "text": "Tiếng súng bắn pháo sáng xé toạc bầu trời đêm, treo lơ lửng hai quả cầu lửa trắng gắt chiếu rọi sáng rực cả mặt sông cuồn cuộn sương mù. Ngay lập tức, hai khẩu đại liên trên ụ đất gầm lên rền rĩ, vạch những đường đạn lửa cắt ngang mặt nước trước mũi hai chiếc xuồng cao su.\n\nBóng những tên thám báo mặc áo lặn đen thui hiện rõ mồn một trên nền nước bạc được nửa giây rồi vội vã chúi đầu xuống mạn xuồng né đạn. Cả mặt sông rung lên dưới từng loạt bắn quét chéo.\n\nBị lộ sáng bất ngờ, tốp thám báo Thiết Phong không dám liều lĩnh áp bờ mà vội vã nổ máy đuôi tôm rú ga chạy bạt về bờ bắc, bỏ lại một chiếc xuồng xì hơi trôi dạt vào bãi đá.\n\nTuy đẩy lui địch gọn lẹ, nhưng tiếng súng nổ sớm đã phơi bày vị trí hỏa lực của ụ đại liên và tiêu tốn gần hai thùng đạn dự phòng trong chớp mắt.",
+      "text": "Hai phát pháo sáng xé toạc bầu trời đêm, treo lơ lửng hai quả cầu lửa trắng gắt chiếu rọi mặt sông cuồn cuộn sương mù. Ngay lập tức, hai khẩu đại liên trên ụ đất gầm lên, vạch những đường đạn lửa cắt ngang mặt nước trước mũi xuồng cao su.\n\nBóng những tên thám báo mặc áo lặn đen thui hiện rõ mồn một trên nền nước bạc được nửa giây rồi vội vã chúi đầu xuống mạn xuồng né đạn. Cả mặt sông rung lên dưới từng loạt bắn quét chéo.\n\nBị lộ sáng bất ngờ, tốp thám báo Thiết Phong không dám áp bờ mà vội nổ máy đuôi tôm rú ga chạy bạt về bờ bắc, bỏ lại một chiếc xuồng xì hơi trôi dạt vào bãi đá.\n\nĐịch rút gọn, nhưng tiếng súng nổ sớm đã phơi bày vị trí hỏa lực của ụ đại liên và ngốn gần hai thùng đạn dự phòng trong chớp mắt.",
       "branches": [
         {
-          "condition": { "flag": "thuoc_ten_dai_doi_huyen_ung" },
+          "condition": {
+            "flag": "thuoc_ten_dai_doi_huyen_ung"
+          },
           "next": "ch4_ep1_34a_goi_dung_ten_trong_dem"
         }
       ],
@@ -800,7 +1161,9 @@
       "text": "Tôi chọn phương án thu quân chắc chắn quanh các trụ neo cầu phao và hầm đạn trung tâm, không mạo hiểm xua quân xuống bãi lau mù sương dễ rơi vào bẫy phục kích nghi binh từ bờ bên kia.\n\nCác tổ công binh lập tức gài chốt khóa phụ cho dầm cầu phao và kéo dây bẫy tăng cường dọc con dốc đất dẫn từ bến nước lên kho hậu cần. Ai nấy đều ngồi thấp dưới thành công sự, giữ súng sẵn sàng ở tư thế bắn gần.\n\nMười phút trôi qua căng như dây đàn. Khi không thấy chốt cảnh giới mắc lừa điện giả rút quân, hai chiếc xuồng địch rà sát mép lau hồi lâu rồi buộc phải lẳng lặng quay mũi ngược dòng vì mất yếu tố bất ngờ.\n\nCầu phao và kho đạn giữ nguyên vẹn tuyệt đối, dù vài chiến sĩ trẻ dưới công sự vẫn tiếc hùi hụi vì chưa tóm được tên thám báo nào làm tù binh.",
       "branches": [
         {
-          "condition": { "flag": "thuoc_ten_dai_doi_huyen_ung" },
+          "condition": {
+            "flag": "thuoc_ten_dai_doi_huyen_ung"
+          },
           "next": "ch4_ep1_34a_goi_dung_ten_trong_dem"
         }
       ],
@@ -814,7 +1177,9 @@
       "text": "Linh gõ nhanh tổ hợp chuyển tần lên bảng mã khắc đồng, cắt đứt hoàn toàn kênh liên lạc bị gài nhiễu trong chưa đầy ba giây. Cùng lúc đó, tôi ra lệnh tung một quả pháo hiệu màu xanh giả lệnh tập kích về phía khúc quanh hạ lưu cách cầu phao hơn một cây số.\n\nTrên màn hình tần số mới, tiếng rè đục biến mất hẳn, nhường chỗ cho tín hiệu báo vị trí rõ mồn một từ ba trạm canh ven sông xác nhận toàn tuyến không hề rút quân như bức điện giả.\n\nTưởng lưới chỉ huy đã sập bẫy và bến chính đang sơ hở, hai chiếc xuồng Thiết Phong tăng tốc lao thẳng vào bãi đá cạn phía dưới trước khi va trúng hàng cọc ngầm dựng sẵn từ chiều.\n\nCả toán thám báo hoảng hồn quăng đồ đạc rút chạy trong tiếng cười khẽ đầy tự hào của cô lính thông tin trẻ tuổi.",
       "branches": [
         {
-          "condition": { "flag": "thuoc_ten_dai_doi_huyen_ung" },
+          "condition": {
+            "flag": "thuoc_ten_dai_doi_huyen_ung"
+          },
           "next": "ch4_ep1_34a_goi_dung_ten_trong_dem"
         }
       ],
@@ -828,7 +1193,9 @@
       "text": "Trong màn sương đặc quánh không nhìn rõ mặt người cách hai sải tay, điều giữ cho cả đội hình Huyền Ưng không bắn nhầm nhau lại chính là đêm thức trắng lật từng trang sổ quân số hôm nào. Tôi áp miệng sát ống nói dây dã chiến, gọi rành rọt từng tên: cậu Tý cối 60 khóa góc sườn phải, anh Hòa tiểu đội hai giữ chốt cầu phao, cậu Phước kiểm tra lại dây vướng.\n\nNghe vị Trung úy mới về gọi trúng phóc tên từng người giữa đêm đen như thể đã ăn chung một mâm nhiều năm, nỗi chộn rộn ban đầu của anh em dưới hào biến mất tức thì. Mệnh lệnh chạy xuống đâu, chốt giữ siết chặt ngay tới đó không một giây chần chừ.\n\nĐại đội trưởng Đỗ Thành Sơn đứng lặng sau lưng tôi suốt buổi, chỉ khẽ gõ ngón tay cái lên bìa cuốn sổ kẹp nách khi thấy tuyến phòng thủ khép kín không một khe hở.",
       "branches": [
         {
-          "condition": { "flag": "ghi_ten_anh_nuoi_tam_vao_so" },
+          "condition": {
+            "flag": "ghi_ten_anh_nuoi_tam_vao_so"
+          },
           "next": "ch4_ep1_35a_tam_duoi_cot_co"
         }
       ],
@@ -842,7 +1209,9 @@
       "text": "Trong màn sương dày đặc không thấy rõ mặt người, việc tôi chỉ nhớ số hiệu tiểu đội thay vì tên từng chiến sĩ bắt đầu bộc lộ cái giá của nó. Khi gọi đổi góc bắn khẩn cấp cho tổ súng máy sườn phải, hai khẩu đội hiểu nhầm lệnh nhau mất gần nửa phút lúng túng giữa màn đêm.\n\nPhải nhờ Đại đội trưởng Đỗ Thành Sơn trực tiếp giật lấy ống nói, quát ngắn đúng hai cái tên riêng của xạ thủ thì đường dây hỏa lực mới kịp ổn định trở lại trước khi địch rút qua bên kia sông.\n\nSương tan dần để lại vị đắng ngắt trong cổ họng tôi. Ngoài trận địa không có ánh đèn dầu nào cho phép người chỉ huy giở bảng tra cứu chữ nhỏ bỏ túi.",
       "branches": [
         {
-          "condition": { "flag": "ghi_ten_anh_nuoi_tam_vao_so" },
+          "condition": {
+            "flag": "ghi_ten_anh_nuoi_tam_vao_so"
+          },
           "next": "ch4_ep1_35a_tam_duoi_cot_co"
         }
       ],
@@ -855,7 +1224,7 @@
       "speaker": "tam",
       "speakerTitle": "Binh nhất Trần Văn Tám",
       "mood": "warm",
-      "text": "Chào buổi sáng chú em Trung úy! Hồi khuya nghe tiếng nổ rền ngoài bãi lau làm tui cứ thấp thỏm không yên, bèn dậy sớm nhóm luôn hai nồi cháo thịt bằm nóng hổi đợi anh em đổi gác về húp cho lại sức.\n\nChú ngước lên cột cờ trước hiên mà coi kìa: gió sáng sông Xích Thủy thổi phần phật mạnh rứa mà cái góc cờ tui khâu khóa đôi hôm bữa vẫn phẳng phiu cứng cáp lắm nghen! Tối qua anh em trong bếp truyền tai nhau chuyện chú mời tui ký tên vô Sổ Truyền Thống làm cả tổ hậu cần sướng rơn không ngủ nổi luôn đó.\n\nĂn lẹ chén cháo nóng đi chú, lát nữa Đại đội trưởng họp giao ban sáng ngoài kia rồi!",
+      "text": "Chào buổi sáng chú em Trung úy! Hồi khuya nghe tiếng nổ rền ngoài bãi lau làm tui cứ thấp thỏm không yên, bèn dậy sớm nhóm luôn hai nồi cháo thịt bằm nóng hổi đợi anh em đổi gác về húp cho lại sức.\n\nChú ngước lên cột cờ trước hiên mà coi kìa: gió sáng sông Xích Thủy thổi phần phật mạnh rứa mà góc cờ tui khâu khóa đôi hôm bữa vẫn phẳng phiu cứng cáp lắm nghen! Tối qua anh em bếp truyền tai nhau chuyện chú mời tui ký vô Sổ Truyền Thống làm cả tổ hậu cần sướng rơn không ngủ nổi, thằng phụ bếp còn đòi sáng nay tui khâu cho nó một mũi khóa đôi lên cổ áo cho oai nữa chớ!\n\nĂn lẹ chén cháo nóng đi chú, lát nữa Đại đội trưởng họp giao ban sáng ngoài kia rồi!",
       "next": "ch4_ep1_36_son_danh_gia_chot"
     },
     {
@@ -875,7 +1244,7 @@
       "speaker": "son",
       "speakerTitle": "Đại đội trưởng Đỗ Thành Sơn",
       "mood": "calm",
-      "text": "Địch rút rồi. Cầu phao còn nguyên. Đạn tiêu hao ghi rõ vào sổ.\n\nĐêm qua cậu xử lý gọn. Trung đội giữ được nhịp tốt. Nhưng đừng chủ quan.\n\nTrên tiểu đoàn vừa điện xuống. Sắp có lệnh điều sang Xích Phong. Chuẩn bị đi. Ngắn thôi.",
+      "text": "Địch rút rồi. Cầu phao còn nguyên. Đạn tiêu hao ghi rõ vào sổ.\n\nĐêm qua cậu xử lý gọn. Trung đội giữ nhịp tốt. Nhưng đừng chủ quan.\n\nTrên tiểu đoàn vừa điện xuống. Sắp có lệnh sang Xích Phong. Chuẩn bị đi. Ngắn thôi.",
       "next": "ch4_ep1_37_khang_hen_xich_thuy"
     },
     {
@@ -899,8 +1268,18 @@
           "id": "c_ghi_ten_huyen_ung_va_tam",
           "label": "Chép lại những bài học xương máu về 128 cái tên và góc cờ vá của Tám vào sổ bìa xanh, cho anh em trực đêm nghỉ bù đủ giấc",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch4_ep1_bottleneck"
         },
@@ -908,9 +1287,24 @@
           "id": "c_siet_ky_luat_tan_so",
           "label": "Ghi chép chính xác khung giờ nhiễu sóng của Thiết Phong cùng Linh, siết chặt quy tắc đổi mật khẩu vô tuyến toàn đại đội",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } },
-            { "addRel": { "char": "linh", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "linh",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch4_ep1_bottleneck"
         },
@@ -918,9 +1312,24 @@
           "id": "c_kiem_kho_cung_bay_tam",
           "label": "Cùng bác tài Bảy và Tám rà soát lại cơ số lương khô, thuốc men và pin dự phòng sẵn sàng cho lệnh cơ động sang Xích Phong",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addRel": { "char": "tam", "delta": 1 } },
-            { "addRel": { "char": "bay", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addRel": {
+                "char": "tam",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "bay",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch4_ep1_bottleneck"
         }

@@ -95,6 +95,7 @@ export interface StoryNode {
   location?: string;
   speaker?: CharacterId;
   speakerTitle?: string;
+  sceneArt?: string;
   mood?: "calm" | "tense" | "urgent" | "somber" | "warm";
   text: string;
   condition?: ConditionExpr;

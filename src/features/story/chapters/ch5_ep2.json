@@ -85,7 +85,7 @@
       "speaker": "khang",
       "speakerTitle": "Trung tá Lê Minh Khang",
       "mood": "warm",
-      "text": "Trời đất ơi, mới chớp mắt mà ông bạn giường tầng của tui đã đeo tới ngôi sao Thượng tá sáng rực cầu vai rồi nghen! Tui tranh thủ tạt ngang trước giờ phân đội tui kéo quân xuống án ngữ vùng ngập Thiên Lang, không ghé gõ vai ông hai cái chắc tối nay ngủ không yên đâu.\n\nNói giỡn vậy thôi chớ nhìn xuống cái dải đường đèo dưới kia tui cũng ớn lạnh sống lưng giùm ông đó. Coi chừng cái bản đồ nó lừa mắt mình đó nha: trên giấy vẽ con lộ 7B rộng thênh thang mà ra ngoài thực địa, một bên là vách đá dựng đứng, một bên là vực sâu hút mắt.\n\nĐừng có nói chuyện kiểu trên giấy với tui hay với đám tân binh mới lên hôm qua. Còn nghe nhau là còn đội hình — giữ cho chắc cái lưng đồi này, vài hôm nữa dưới Thiên Lang nước ngập tới cổ tụi tui còn trông cậy vô từng chuyến xe đạn từ trên này thả xuống đó!",
+      "text": "Trời đất ơi, mới chớp mắt mà ông bạn giường tầng của tui đã đeo tới ngôi sao Thượng tá sáng rực cầu vai rồi nghen! Đứng gió trên đỉnh 412 có làm cổ áo cứng đờ ra không? Tui tranh thủ tạt ngang trước giờ phân đội tui kéo quân xuống vùng ngập Thiên Lang, không ghé gõ vai ông hai cái chắc tối nay ngủ không yên.\n\nNói giỡn vậy chớ nhìn xuống dải đường đèo dưới kia tui cũng ớn lạnh sống lưng giùm ông đó. Coi chừng cái bản đồ nó lừa mắt mình đó nha: trên giấy vẽ con lộ 7B thẳng tắp như đại lộ mà ra ngoài thực địa, một bên vách đá dựng đứng, một bên vực sâu hút mắt chỉ đủ một xe lách qua.\n\nĐừng có nói chuyện kiểu trên giấy với tui hay đám tân binh mới lên hôm qua. Còn nghe nhau là còn đội hình — giữ cho chắc cái lưng đồi này, vài hôm nữa dưới Thiên Lang nước ngập tới cổ tụi tui còn trông cậy vô từng chuyến xe đạn từ trên này thả xuống đó!",
       "effects": [
         { "addRel": { "char": "khang", "delta": 1 } }
       ],
@@ -96,7 +96,7 @@
       "type": "narration",
       "location": "Đài quan sát phía Nam — Bạch Vũ",
       "mood": "somber",
-      "text": "Trước khi bước ra sa bàn giao nhiệm vụ cho các tiểu đoàn trưởng, tôi đứng nép một góc dưới tán thông ẩm sương, đưa tay chạm vào túi áo ngực nơi chiếc đồng hồ mặt kính nứt của Lê Minh Khang nằm yên lặng cạnh cuốn sổ bìa xanh. Lớp kính vỡ bảy đường cấn nhẹ vào đầu ngón tay lạnh buốt.\n\nTôi tự vỗ khẽ hai nhịp lên vai áo trái của mình như cái cách hai thằng từng làm mỗi đêm đổi gác trên vọng gác Thiên Minh thuở còn đeo quân hàm binh nhì. Dưới chân dãy núi đá này, khoảng trống bên sườn đội hình luôn nhắc tôi rằng những cái tên ghi trên sổ trực không bao giờ được phép thu gọn thành vài con số vô hồn.\n\nGió thốc từ khe vực hất tung mép bản đồ trên tay tôi. Đã đến lúc phải quyết định cách bố phòng toàn bộ Trung Đoàn Bạch Vũ trước khi ánh nắng đầu ngày xua tan màn sương che chở.",
+      "text": "Trước khi bước ra sa bàn giao nhiệm vụ cho các tiểu đoàn trưởng, tôi đứng nép dưới tán thông ướt sương, đưa tay chạm vào túi áo ngực nơi chiếc đồng hồ mặt kính nứt của Lê Minh Khang nằm yên cạnh cuốn sổ bìa xanh. Bảy vết nứt hình chân chim cấn nhẹ qua lớp vải thô vào lồng ngực lạnh buốt.\n\nTôi tự vỗ khẽ hai nhịp lên vai áo trái của mình như cái cách hai thằng từng làm mỗi đêm đổi gác trên vọng gác Thiên Minh thuở còn đeo quân hàm binh nhì. Dưới chân dãy núi đá này, khoảng trống bên sườn đội hình luôn nhắc tôi rằng những cái tên trên sổ trực không bao giờ được phép thu gọn thành mấy con số vô hồn.\n\nGió thốc từ khe vực hất tung mép bản đồ trên tay tôi. Đã đến lúc phải chốt thế phòng ngự cho Trung Đoàn Bạch Vũ trước khi nắng sớm xua tan lớp sương mù che chắn.",
       "next": "ch5_ep2_05_choice_bo_tri_cao_diem"
     },
     {
@@ -184,7 +184,7 @@
       "type": "narration",
       "location": "Cao điểm 412 & Hõm đá Trạm Xá — Bạch Vũ",
       "mood": "urgent",
-      "text": "Chưa đầy chín giờ sáng, bầu trời trên đỉnh Bạch Vũ bỗng xé toạc bởi tiếng rít dài đặc trưng của đạn pháo 155 ly bay vượt tầng mây. Không phải một đợt bắn cấp tập mà là những loạt thăm dò lạnh lùng, cách nhau đúng ba phút, nhích dần từ chân cua số 4 trục lộ 7B lên sát mép rừng thông.\n\nMột quả đạn rơi trúng vách đá phía dưới làm cả mảng đất trượt ầm ầm xuống lòng đường, hất văng cột truyền tải điện dã chiến nối từ tổ máy nổ chính xuống hõm đá nơi đặt trạm xá tiền phương. Ngọn lửa xanh lè lóe lên giữa tán lá rồi tắt ngấm, để lại mùi dây đồng cháy khét lẹt.\n\nGiữa tiếng đất đá còn lăn rào rào bên sườn dốc, hai chiếc xe tải chở thương binh từ tuyến tuần tra vòng ngoài vừa lách qua khói bụi trườn vào bãi cấp cứu, nâng tổng số người nằm chờ phẫu thuật dưới mái bạt lên gần hai mươi lăm người cả lính lẫn dân phu mở đường.",
+      "text": "Chưa đầy chín giờ sáng, bầu trời trên đỉnh Bạch Vũ bỗng xé toạc bởi tiếng rít chói tai của đạn pháo 155 ly xé mây lao xuống. Không bắn cấp tập mà từng loạt thăm dò lạnh lùng, cách nhau đúng ba phút, nhích dần từ chân cua số 4 trục lộ 7B lên sát mép rừng thông.\n\nMột quả đạn giáng thẳng vào vách đá phía dưới. Đất đỏ sạt ầm ầm xuống lòng đường, hất tung cột truyền tải điện nối từ máy nổ chính xuống hõm đá trạm xá. Tia lửa xanh lè lóe lên giữa tán thông rồi tắt ngấm, để lại mùi vỏ dây đồng cháy khét lẹt.\n\nGiữa tiếng đá lăn rào rào bên sườn dốc, hai chiếc xe tải chở thương binh từ tuyến tuần tra vừa lách qua khói bụi trườn vào bãi cấp cứu, nâng tổng số người chờ mổ dưới mái bạt lên gần hai mươi lăm người cả lính lẫn dân phu mở đường.",
       "effects": [
         { "addStat": { "stat": "TiepTe", "delta": -2 } }
       ],
@@ -216,7 +216,7 @@
       "speaker": "ha",
       "speakerTitle": "Thiếu úy Y sĩ Nguyễn Thu Hà",
       "mood": "urgent",
-      "text": "Tôi xin lỗi vì xông thẳng vào khi chưa qua trực ban, nhưng dưới hõm đá kia máu đang thấm ướt hai lớp chiếu rồi, không kịp gõ cửa báo cáo tuần tự đâu Thủ trưởng!\n\nTôi kẹp cây bút chì 2B lên vành mũ đây để đánh dấu nốt danh sách ca mổ mà tay giờ không viết nổi vì cả trạm xá tối đen như mực. Địch cố tình đánh sập cột điện số 2, máy nổ dự phòng của y tế bị mảnh pháo xé thủng bình dầu, còn hộp morphine cuối cùng vừa bóc nốt hai ống cuối.\n\nTrong kho hậu cần trên đỉnh vẫn còn hai thùng thuốc giảm đau khóa niêm phong cùng tổ máy phát công suất lớn chạy ầm ầm cho dàn radar và máy mã hóa. Tôi cần cắt ngay đường điện chính kéo xuống bàn mổ và mở khóa hộp morphine cho mười chín chiến sĩ với sáu người dân tải đạn dưới kia!",
+      "text": "Xin lỗi vì tôi xông thẳng vào khi chưa qua trực ban, nhưng dưới hõm đá kia máu đang thấm ướt hai lớp chiếu rồi, không kịp gõ cửa báo cáo tuần tự đâu Thủ trưởng!\n\nCả trạm xá tối đen như mực, danh sách ca mổ cầm trên tay còn không nhìn rõ dòng. Địch cố tình bắn sập cột điện số 2, máy nổ dự phòng của y tế bị mảnh pháo xé thủng bình dầu, còn hộp morphine cuối cùng vừa bóc nốt hai ống cuối cách đây mười phút.\n\nTrong kho hậu cần trên đỉnh vẫn còn hai thùng thuốc giảm đau khóa niêm phong cùng tổ máy phát công suất lớn chạy ầm ầm cho dàn radar và máy mã hóa. Tôi cần cắt ngay đường điện chính kéo xuống bàn mổ và mở khóa hộp morphine cho mười chín chiến sĩ với sáu người dân tải đạn dưới kia!",
       "branches": [
         {
           "condition": { "charAlive": "quang" },
@@ -233,7 +233,7 @@
       "speaker": "quang",
       "speakerTitle": "Trung tá Vũ Minh Quang (Tham mưu phó)",
       "mood": "tense",
-      "text": "Khoan đã cô y sĩ, hạ giọng xuống một chút và nhìn vào bảng tải điện trên vách hầm này đi. Tôi xoay nắp bút máy ba vòng cũng chỉ ra một bài toán lạnh lùng duy nhất: tổng công suất máy phát trung tâm hiện chỉ đủ nuôi đài radar cảnh giới tầm thấp và bộ chuyển mã pháo binh.\n\nCảm tính không giữ nổi chốt đâu, tính bằng xác suất đi. Nếu bây giờ ta cắt sáu mươi phần trăm dòng điện sang máy hút dịch và đèn mổ của trạm xá, radar mất quét trong hai tiếng tới thì cả một đợt thám báo hoặc loạt pháo phản kích của Thiết Phong sẽ trùm lên đầu cả Sở Chỉ Huy lẫn cái hõm đá của cô.\n\nCòn cơ số morphine niêm phong trong hòm sắt là dự trữ chiến đấu cho đợt tổng công kích dự kiến đêm nay. Mở khóa phát hết ngay lúc này, lát nữa khi bộ binh đánh bật sườn đồi thì lấy gì cầm máu giảm sốc cho thương binh mới?",
+      "text": "Khoan đã cô y sĩ, hạ giọng xuống một chút và nhìn lên bảng phụ tải điện trên vách hầm này đi. Bài toán công suất ở đây lạnh lùng và rõ ràng lắm: máy phát trung tâm hiện chỉ vừa đủ nuôi đài radar cảnh giới tầm thấp và bộ chuyển mã pháo binh.\n\nCảm tính không giữ nổi chốt đâu, tính bằng xác suất đi. Nếu bây giờ ta cắt sáu mươi phần trăm dòng điện sang máy hút dịch và đèn mổ trạm xá, radar mất quét trong hai tiếng tới thì cả đợt thám báo hay loạt pháo phản kích của Thiết Phong sẽ giã thẳng lên đầu cả Sở Chỉ Huy lẫn cái hõm đá của cô.\n\nCòn cơ số morphine niêm phong trong hòm sắt là dự trữ chiến đấu cho đợt tổng công kích đêm nay. Mở khóa phát hết ngay bây giờ, lát nữa khi bộ binh đánh bật sườn đồi thì lấy gì cầm máu giảm sốc cho thương binh mới?",
       "branches": [
         {
           "condition": { "charAlive": "ha" },
@@ -250,7 +250,7 @@
       "speaker": "ha",
       "speakerTitle": "Thiếu úy Y sĩ Nguyễn Thu Hà",
       "mood": "tense",
-      "text": "Anh nói chuyện xác suất nghe gọn gàng quá nhỉ, anh tham mưu? Tôi không học trường tham mưu như các anh, tôi chỉ biết nhìn đồng tử của thằng bé liên lạc mới mười chín tuổi đang giãn dần dưới ánh đèn pin sắp cạn pin ngoài kia!\n\nTôi gõ thẳng cây bút chì 2B lên cái dấu tròn trạm xá này để Thủ trưởng nghe cho rõ: thương binh đang gãy hở xương đùi, mảnh gang găm sát động mạch mà bảo người ta cắn khăn đợi qua đêm tổng công kích thì chẳng khác nào ký giấy tử trước giờ nổ súng! Dân công xóm dưới vác từng hòm đạn leo dốc cho trung đoàn, giờ bị sập ta-luy gãy tay chẳng lẽ bị gạt ra ngoài hàng ưu tiên?\n\nNếu trên bản đồ của Sở Chỉ Huy có chỗ cho mấy cái máy phát sáng trưng mà không có chỗ cho đèn bàn mổ dưới hõm đá, thì tôi hỏi thật: đêm nay các anh lấy ai mà giữ cái chốt này khi người lính nhìn thấy đồng đội mình chết ngay sau lưng mình vì thiếu ống thuốc giảm đau?",
+      "text": "Anh nói chuyện xác suất nghe mượt mà như đọc sổ kế toán quá nhỉ, anh tham mưu? Tôi không học trường tham mưu như các anh, tôi chỉ biết nhìn đồng tử của thằng bé liên lạc mới mười chín tuổi đang giãn dần dưới ánh đèn pin sắp cạn pin ngoài kia!\n\nNhìn cái dấu tròn trạm xá trên bản đồ này mà nghe cho rõ: thương binh đang gãy hở xương đùi, mảnh gang găm sát động mạch mà bảo người ta cắn khăn đợi qua đêm tổng công kích thì chẳng khác nào mấy ông văn phòng ký giấy tử trước giờ nổ súng! Dân công xóm dưới vác từng hòm đạn leo dốc cho trung đoàn, giờ sập ta-luy gãy tay chẳng lẽ bị gạch khỏi hàng ưu tiên?\n\nNếu trên sa bàn của Sở Chỉ Huy có chỗ cho dàn máy phát sáng trưng mà không có chỗ cho một bóng đèn bàn mổ dưới hõm đá, thì đêm nay các anh lấy ai mà giữ chốt khi lính tráng nhìn thấy đồng đội mình chết ngay sau lưng vì thiếu ống thuốc giảm đau?",
       "next": "ch5_ep2_12_choice_dien_va_morphine"
     },
     {
@@ -350,7 +350,7 @@
       "type": "narration",
       "location": "Sở Chỉ Huy Trung Đoàn Bạch Vũ",
       "mood": "somber",
-      "text": "Khi nghe lệnh giữ nguyên cầu dao điện cho dàn radar và khóa chặt hòm morphine dự phòng, Thiếu úy Nguyễn Thu Hà đứng lặng mất ba giây như không tin vào tai mình. Cô rút cây bút chì 2B trên vành mũ xuống, gạch mạnh một đường xéo lên sổ tiếp nhận rồi quay lưng bước thẳng ra cửa hầm chẳng buồn chào lại.\n\nTrên màn hình radar sáng xanh, mọi tín hiệu bay thấp của máy bay trinh sát địch đều hiện rõ mồn một, giúp các khẩu đội pháo phòng không giữ thế chủ động hoàn toàn. Thế nhưng suốt buổi chiều hôm ấy, từ dưới hõm đá vọng lên từng tiếng hét kìm nén khi các ca phẫu thuật sống phải thực hiện dưới ánh đèn pin lờ mờ.\n\nHai dân công nặng nhất không qua khỏi cơn sốc mất máu trước hoàng hôn. Không khí trong các hầm trực ban trên đỉnh đồi nặng trĩu hẳn đi khi tin tức truyền ngược lên từ đội cáng thương.",
+      "text": "Nghe lệnh giữ nguyên cầu dao điện cho dàn radar và khóa chặt hòm morphine dự phòng, Thiếu úy Nguyễn Thu Hà đứng lặng mất ba giây như không tin vào tai mình. Cô rút cây bút chì 2B trên vành mũ xuống, gạch mạnh một đường xéo lên sổ tiếp nhận rồi quay lưng bước thẳng ra cửa hầm chẳng buồn chào lại.\n\nTrên màn hình radar sáng xanh, mọi vệt bay thấp của máy bay trinh sát địch hiện rõ mồn một giúp các khẩu đội phòng không giữ thế chủ động. Thế nhưng suốt buổi chiều hôm ấy, từ dưới hõm đá vọng lên từng tiếng hét kìm nén khi các ca gắp mảnh đạn sống phải làm dưới hai quầng đèn pin vàng vọt.\n\nHai dân công nặng nhất không qua khỏi cơn sốc mất máu trước hoàng hôn. Khi tổ cáng thương lặng lẽ khiêng bọc võng đi ngang sườn đồi, không khí trong các hầm trực ban bỗng nặng trĩu và lạnh ngắt.",
       "effects": [
         {
           "addJournal": {
@@ -384,7 +384,7 @@
       "type": "narration",
       "location": "Góc bếp dã chiến sau trạm xá — Bạch Vũ, 21 giờ 00",
       "mood": "warm",
-      "text": "Đêm xuống, cơn mưa rừng rả rích kéo dài làm nhiệt độ trên cao điểm 412 tụt nhanh, nhưng đồng thời cũng buộc pháo binh Khối Thiết Phong tạm ngưng các loạt bắn hiệu chỉnh vì mây thấp phủ kín tầm ngắm. Lần đầu tiên sau gần hai mươi tiếng căng như dây đàn, toàn tuyến rơi vào khoảng tĩnh lặng hiếm hoi chỉ còn tiếng nước nhỏ giọt từ mép bạt.\n\nBên góc bếp Hoàng Cầm đào âm sâu vào vách đất để giấu khói, một nồi nước gừng nóng bốc hơi nghi ngút quyện cùng mùi củi ướt cháy xèo xèo. Vài người lính vừa đổi gác ngồi co ro trên mấy hòm đạn rỗng, chuyền tay nhau chiếc ca sắt mẻ miệng uống từng ngụm cho ấm bụng.\n\nTôi ghé xuống kiểm tra chốt gác vòng trong trước khi quay về hầm trực ban, bắt gặp một dáng người quen thuộc đang cặm cụi dưới ánh lửa than hồng le lói.",
+      "text": "Đêm xuống, cơn mưa rừng rả rích kéo nhiệt độ trên cao điểm 412 tụt nhanh, nhưng cũng buộc pháo binh Khối Thiết Phong ngưng các loạt hiệu chỉnh vì mây thấp phủ kín tầm ngắm. Lần đầu tiên sau gần hai mươi tiếng căng như dây đàn, toàn tuyến rơi vào khoảng lặng hiếm hoi chỉ còn tiếng nước nhỏ giọt từ mép bạt.\n\nBên góc bếp Hoàng Cầm đào âm vào vách đất để giấu khói, nồi cháo đậu xanh gừng nóng bốc hơi nghi ngút quyện mùi củi ướt cháy xèo xèo. Vài người lính vừa đổi gác ngồi co ro trên mấy hòm đạn rỗng, chuyền tay nhau chiếc ca sắt mẻ miệng, cười rúc rích cá cược xem nắm lạc rang muối của bếp trưởng có đủ cứng để mẻ răng hay chặn được mảnh đạn cối.\n\nTôi ghé xuống kiểm tra chốt vòng trong trước khi về hầm trực ban, bắt gặp một dáng người quen thuộc đang cặm cụi bên ánh lửa than le lói.",
       "branches": [
         {
           "condition": {
@@ -410,7 +410,7 @@
       "speaker": "tam",
       "speakerTitle": "Binh nhất Trần Văn Tám (Anh nuôi)",
       "mood": "warm",
-      "text": "Ối chà, Thượng tá xuống bếp mà đi nhẹ quá làm tui giật mình suýt đánh rơi cây kim khâu! Ngồi xuống đây hơ tay chút đi anh hai, nồi cháo đậu xanh có lát gừng tui mới bắc xuống còn nóng hổi đó, ăn một chén cho lại sức chớ thấy mặt anh từ sáng tới giờ hốc hác dữ lắm rồi.\n\nMấy bữa trước hồi còn ở Huyền Ưng, anh cho tui ký tên vô cuốn sổ bìa xanh, nói thiệt với anh chứ tới giờ tui vẫn kể hoài cho mấy đứa nhỏ tân binh nghe. Thằng anh nuôi tay dính lọ nồi, áo ám mùi khói bếp mà được đứng chung trang giấy với mấy anh đánh trận thì coi như đời lính tui hãnh diện hết phần rồi.\n\nHộp kim chỉ trong túi áo ngực tui vẫn còn đầy chỉ xanh đây. Áo của mấy thằng nhỏ rách vai vì trườn đá ban chiều tui gom lại vá xong hết trơn rồi, mai tụi nó ra chốt có cái lành lặn mà mặc cho đỡ lạnh xương sườn.",
+      "text": "Ối chà, Thượng tá xuống bếp mà bước nhẹ quá làm tui giật mình suýt đánh rơi cái muôi múc cháo! Mới hồi nãy tui phải khua muôi đuổi mấy thằng trinh sát lén mò vô xin ăn dặm ca ba, giờ thấy anh hai xuống tưởng lại có người tới kiểm kê nồi cơm cháy chứ! Ngồi xuống đây hơ tay chút đi, chén cháo đậu xanh lát gừng nóng hổi đây, ăn cho ấm bụng chớ mặt anh từ sáng tới giờ hốc hác dữ lắm rồi.\n\nHồi còn ở Huyền Ưng, anh cho tui ký tên vô cuốn sổ bìa xanh, tới giờ tui vẫn kể hoài cho mấy đứa nhỏ tân binh nghe. Thằng anh nuôi tay dính lọ nồi mà được đứng chung trang giấy với mấy anh đánh trận thì đời lính tui hãnh diện hết phần rồi.\n\nÀ mà tụi nhỏ mới lên núi ngố lắm anh hai ơi: có thằng lính miền Tây lạnh quá đòi gấp chăn vuông nội vụ trong hầm bùn, kết quả cái chăn nhìn y như cục bánh chưng méo, áo thì toạc vai chẳng biết vá, hồi chiều tui phải gom hết lại khâu giùm cho tụi nó có cái mặc đỡ lạnh xương sườn đó.",
       "effects": [
         { "addRel": { "char": "tam", "delta": 1 } },
         { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
@@ -425,7 +425,7 @@
       "speaker": "loc",
       "speakerTitle": "Trung sĩ Bùi Văn Lộc",
       "mood": "warm",
-      "text": "Dạ anh mới xuống kiểm tra ca gác ạ? Em vừa luộc xong một ấm trà gừng cho tổ cối xong rồi quay ra kiểm tra lại hết dây buộc đạn dự phòng của mấy đứa tân binh mới lên hôm qua. Tụi nó lần đầu lên núi rét run tay, cột nút toàn bị tuột ngược không hà.\n\nHồi xưa ở Quang Trung rồi Thiên Minh anh chỉ em từng nút gập dây ba lô sao cho lội sình không bung, giờ tới lượt em chỉ lại y chang vậy cho mấy em khóa sau đó anh. Mỗi lần nghe tiếng pháo rít qua đầu, em cứ nắm chặt quai dây là thấy tay mình vững lại liền.\n\nAnh uống ngụm nước nóng rồi về hầm nghỉ sớm một chút đi, ngoài này có tụi em gác rồi. Anh đi trước chỉ huy tụi em đi, chỗ dây này em cột chặt rồi!",
+      "text": "Dạ anh mới xuống kiểm tra ca gác ạ? Em vừa luộc xong ấm trà gừng cho tổ cối rồi quay ra rà lại hết dây buộc đạn dự phòng của mấy cậu tân binh mới lên hôm qua. Tụi nó lần đầu lên núi rét run cầm cập, có cậu răng đánh bò cạp mà cột dây bao đạn toàn thắt nút ngược — chạy ba bước là rớt sạch băng đạn vô bụi gai chứ chẳng chơi!\n\nHồi xưa ở Quang Trung rồi Thiên Minh anh chỉ em từng nút gập dây ba lô sao cho lội sình không bung, giờ tới lượt em bắt tụi nhỏ tháo ra cột lại y chang vậy đó anh. Mỗi lần nghe tiếng pháo rít qua đầu, nắm chặt quai dây là thấy tay mình vững lại liền.\n\nAnh uống ngụm nước nóng rồi về hầm chợp mắt chút đi, ngoài này có tụi em canh rồi. Anh đi trước chỉ huy tụi em đi, chỗ dây này em cột chặt rồi!",
       "effects": [
         { "addRel": { "char": "loc", "delta": 1 } },
         { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
@@ -454,7 +454,7 @@
       "speaker": "hung",
       "speakerTitle": "Thượng tá Phạm Quang Hùng (Cục Tác chiến Cụm)",
       "mood": "tense",
-      "text": "Đóng kín tấm bạt cửa lại đi đồng chí Trung Đoàn Trưởng, đêm trên núi sương lùa lạnh lắm. Trước hết tôi chúc mừng cậu vừa nhận sao Thượng tá — bước lên hàng chỉ huy chủ chốt ở Bạch Vũ là ngưỡng cửa rất đẹp để chuẩn bị nhận nhiệm vụ lớn hơn ở Thiên Lang và Bộ Tư Lệnh sau này.\n\nTôi lên đây giờ này là để giúp cậu giải quyết gấp bản báo cáo tác chiến 24 giờ đầu tiên gửi về Bộ Tổng Tham Mưu sáng mai. Tôi đã xem qua số liệu thô: mười một chiến sĩ thương vong vì pháo thăm dò, hai dân công tử nạn dưới trạm xá, một xe tải hỏng và tỷ lệ tiêu hao đạn dược vượt trần hai mươi phần trăm.\n\nCậu nghe anh nói thật một câu nhé: trên bàn hội đồng người ta chỉ nhìn kết quả cuối, không ai đếm từng vỏ đạn đâu. Nếu cứ để nguyên đống số liệu nham nhở này bay về hậu phương đúng lúc cấp trên đang duyệt đề bạt và bổ sung quân khí, cậu tự đẩy trung đoàn mình xuống cuối hàng ưu tiên đấy. Tôi đã cho thư ký đánh sẵn một bản báo cáo sạch sẽ rồi.",
+      "text": "Đóng kín tấm bạt cửa lại đi đồng chí Trung Đoàn Trưởng, đêm trên núi sương lùa lạnh lắm. Trước hết tôi chúc mừng cậu vừa nhận sao Thượng tá — bước lên hàng chỉ huy chủ chốt ở Bạch Vũ là ngưỡng cửa rất đẹp để chuẩn bị nhận trọng trách lớn hơn ở Thiên Lang và Bộ Tư Lệnh sau này.\n\nTôi lên giờ này là để giúp cậu xử lý gấp bản báo cáo tác chiến 24 giờ đầu tiên gửi về Bộ Tổng Tham Mưu sáng mai. Tôi đã xem qua số liệu thô: mười một chiến sĩ thương vong vì pháo thăm dò, hai dân công tử nạn dưới trạm xá, một xe tải hỏng và đạn dược tiêu hao vượt trần hai mươi phần trăm.\n\nCậu nghe anh nói thật nhé: trên bàn hội đồng người ta chỉ nhìn kết quả cuối, không ai đếm từng vỏ đạn đâu. Để nguyên đống số liệu nham nhở bùn đất này bay về hậu phương đúng lúc cấp trên đang duyệt đề bạt và bổ sung quân khí, cậu tự đẩy trung đoàn mình xuống cuối hàng ưu tiên đấy. Tôi đã cho thư ký đánh sẵn một bản báo cáo sạch sẽ rồi.",
       "branches": [
         {
           "condition": {
@@ -485,7 +485,7 @@
       "speaker": "thao",
       "speakerTitle": "Đại úy Lê Phương Thảo (Phản Gián)",
       "mood": "tense",
-      "text": "Xin lỗi cắt ngang một phút ngoài hành lang lúc Thủ trưởng ra lấy thêm phích nước nóng. Tôi vừa theo kíp kiểm tra niêm phong cơ yếu đi cùng đoàn xe xuống tuyến này hồi chín giờ tối, tình cờ bắt gặp thư ký của Phạm Quang Hùng gõ lại toàn bộ bảng tổng hợp thương vong.\n\nTôi gấp đôi góc tờ hồ sơ mật đặt vào lòng bàn tay anh đây để nhắc lại chuyện cũ ở Cầu Xích Thủy: giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được. Ba tuần qua ở hai trung đoàn bạn, cứ mỗi lần hồ sơ được 'làm sạch' để lấy thành tích đẹp, số gạo và cơ số thuốc bổ sung thực tế cho thương binh lại bị cắt bớt đúng bằng phần chênh lệch bị xóa đi.\n\nTôi không có quyền can thiệp vào chữ ký chỉ huy của Trung Đoàn Trưởng, nhưng nếu đồng chí giữ nguyên bản công điện gốc có dấu đỏ trực ban, bộ phận phản gián sẽ có chứng cứ khóa mạch rút ruột số liệu từ tuyến tham mưu.",
+      "text": "Xin lỗi cắt ngang một phút ngoài hành lang lúc Thủ trưởng ra lấy phích nước nóng. Tôi vừa theo kíp kiểm tra niêm phong cơ yếu đi cùng đoàn xe xuống tuyến này hồi chín giờ tối, tình cờ thấy thư ký của Phạm Quang Hùng đang gõ lại toàn bộ bảng tổng hợp thương vong.\n\nNhìn tập giấy gấp đôi góc tôi vừa đưa anh đi: giấy tờ biết nói dối, nhưng chữ ký thì không tự đổi nét được. Ba tuần qua ở hai trung đoàn bạn, cứ mỗi lần hồ sơ được 'làm sạch' để lấy báo cáo đẹp, số gạo và cơ số thuốc bổ sung thực tế cho thương binh lại bị cắt bớt đúng bằng phần chênh lệch bị xóa đi.\n\nTôi không có quyền can thiệp vào chữ ký chỉ huy của Trung Đoàn Trưởng, nhưng nếu đồng chí giữ nguyên bản công điện gốc có dấu đỏ trực ban, bộ phận phản gián sẽ có chứng cứ khóa mạch rút ruột số liệu từ tuyến tham mưu.",
       "branches": [
         {
           "condition": { "charAlive": "hung" },
@@ -502,7 +502,7 @@
       "speaker": "quang",
       "speakerTitle": "Trung tá Vũ Minh Quang",
       "mood": "tense",
-      "text": "Ra ngoài cửa hầm hút điếu thuốc đi cậu, tôi nói nhanh ba câu trước khi cậu quay vào đối diện với Thượng tá Hùng. Tôi xoay nắp bút máy ba vòng và đã rà hết bảng phân bổ đạn pháo của Cụm tuần này rồi.\n\nNhóm tham mưu quanh anh Hùng hiện nắm quyền phê duyệt trực tiếp toàn bộ lượng đạn 120 ly và xe cầu phao chi viện cho chiến dịch Thiên Lang sắp tới. Nếu cậu gân cổ giữ nguyên bảng số liệu lộn xộn hôm nay, hồ sơ trung đoàn mình sẽ bị xếp loại 'bất ổn nội bộ', đồng nghĩa với việc bị cắt giảm hai phần ba cơ số hỏa lực dự bị.\n\nTính bằng xác suất đi: ký hợp thức hóa một tờ giấy để đổi lấy ba trăm quả đạn giữ mạng cho mấy trăm quân ở trận ngày mai, cái nào lời hơn cái nào? Cậu suy nghĩ cho kỹ rồi hãy cầm bút.",
+      "text": "Ra ngoài cửa hầm hút điếu thuốc đi cậu, tôi nói nhanh ba câu trước khi cậu quay vào đối diện với Thượng tá Hùng. Bảng phân bổ đạn pháo của Cụm tuần này tôi đã rà qua hết từng cột rồi.\n\nNhóm tham mưu quanh anh Hùng hiện nắm quyền phê duyệt trực tiếp toàn bộ lượng đạn 120 ly và xe cầu phao chi viện cho chiến dịch Thiên Lang sắp tới. Nếu cậu gân cổ giữ nguyên bảng số liệu lộn xộn hôm nay, hồ sơ trung đoàn mình sẽ bị xếp loại 'bất ổn nội bộ', đồng nghĩa với việc bị cắt giảm hai phần ba cơ số hỏa lực dự bị.\n\nTính bằng xác suất đi: ký hợp thức hóa một tờ giấy để đổi lấy ba trăm quả đạn giữ mạng cho mấy trăm quân ở trận ngày mai, cái nào lời hơn cái nào? Cậu suy nghĩ cho kỹ rồi hãy cầm bút.",
       "branches": [
         {
           "condition": { "charAlive": "hung" },
@@ -693,7 +693,7 @@
       "speaker": "linh",
       "speakerTitle": "Trung sĩ Trần Mỹ Linh",
       "mood": "urgent",
-      "text": "Báo cáo Thượng tá, sóng ngắn trên kênh dự phòng vừa rít lên dữ dội rồi im bặt một phần tư giây — đúng kiểu máy phá sóng di động của Hắc Ưng đang áp sát chân đồi phía tây!\n\nNgón tay em gõ kiểm tra tín hiệu hồi đáp mà chỉ nhận được nhịp Morse ngắt quãng từ tổ trinh sát số 2 ngoài mỏm đá T4. Họ báo hết đạn B41 rồi, xung quanh toàn lính xung kích Thiết Phong mặc áo ngụy trang sương đang trườn lên đánh bọc hông trận địa cối của mình.\n\nTiểu đội trưởng trinh sát nhắn câu cuối trước khi tắt máy giữ pin: hoặc là đại bác trên đỉnh bắn trùm tọa độ của chính họ để bẻ gãy mũi xung phong địch, hoặc phải có mũi đánh chặn mở hành lang trong vòng hai mươi phút tới!",
+      "text": "Báo cáo Thượng tá, sóng ngắn trên kênh dự phòng vừa rít lên dữ dội rồi câm bặt một phần tư giây — đúng kiểu máy phá sóng di động của Hắc Ưng đang áp sát chân đồi phía tây!\n\nEm gõ gọi ba nhịp liên tiếp mà chỉ nhận được chuỗi Morse đứt quãng từ tổ trinh sát số 2 ngoài mỏm đá T4. Họ báo hết sạch đạn B41 rồi, xung quanh toàn lính xung kích Thiết Phong mặc áo ngụy trang sương đang trườn lên bọc hông trận địa cối của mình.\n\nTiểu đội trưởng trinh sát nhắn câu cuối trước khi tắt máy giữ pin: hoặc pháo trên đỉnh bắn trùm tọa độ của chính họ để bẻ gãy mũi xung phong địch, hoặc phải có mũi đánh chặn mở đường máu trong vòng hai mươi phút tới!",
       "branches": [
         {
           "condition": { "charAlive": "son" },
@@ -720,7 +720,7 @@
       "mood": "urgent",
       "timedSeconds": 20,
       "timeoutChoiceId": "c_son_danh_chan_cuu_to",
-      "text": "Tiếng súng AK nổ ran hòa cùng tiếng đạn cối 82 ly giã liên hồi vào vách đá phía tây, làm từng tảng đất đỏ trút rào rào xuống nóc hầm chỉ huy.\n\nTrong làn khói mờ đặc quánh mùi thuốc súng, toàn bộ trung đoàn và mười hai chiến sĩ tổ trinh sát số 2 ngoài mỏm đá T4 đang nín thở chờ mệnh lệnh tối hậu của bạn trong tích tắc.",
+      "text": "Đạn AK nổ rát tai, cối 82 ly giã rầm rập vào vách đá sườn tây khiến đất đỏ trút xuống nóc hầm. Trong khói súng đặc quánh, mười hai chiến sĩ tổ trinh sát ngoài mỏm đá T4 chỉ còn tính từng giây chờ lệnh tối hậu của bạn!",
       "choices": [
         {
           "id": "c_dung_to_trinh_sat_lam_moi_nhu",
@@ -782,7 +782,7 @@
       "type": "narration",
       "location": "Đài Quan Sát Sườn Tây — Cao điểm 412 Bạch Vũ",
       "mood": "somber",
-      "text": "Trên máy bộ đàm, giọng cậu tiểu đội trưởng trinh sát T4 khàn đặc nhưng không hề run rẩy khi nhận lệnh đánh lừa đội hình địch: 'Rõ, T4 đã bật máy phát sóng giả Sở Chỉ Huy. Chúc anh em giữ đồi bình an.' Ba phút sau, hơn một đại đội xung kích Thiết Phong hò hét tràn kín mỏm đá T4 vì tưởng đã tóm gọn được đầu não trung đoàn.\n\nNgay khi tín hiệu chấm đỏ bủa vây kín lòng chảo đá vôi, lệnh khai hỏa dồn toàn bộ hỏa lực cối 120 ly và pháo yểm trợ được truyền xuống. Mặt đất dưới chân cao điểm rung chuyển dữ dội như động đất khi hàng chục cột lửa đỏ rực đồng loạt bùng lên nuốt trọn mỏm đá T4.\n\nMũi tấn công sườn tây của Hắc Ưng tan rã hoàn toàn chỉ trong mười phút, cứu nguyên vẹn trận địa pháo và trục lộ 7B mà tiêu hao cực ít đạn bộ binh. Thế nhưng trên đài quan sát, không một ai cất nổi tiếng reo mừng khi tiếng gọi tên mười hai người lính trinh sát chỉ còn đáp lại bằng những tiếng rè vô tuyến trống rỗng.",
+      "text": "Trên sóng bộ đàm, giọng cậu tiểu đội trưởng trinh sát T4 khàn đặc nhưng không hề run: 'Rõ, T4 đã bật máy phát giả Sở Chỉ Huy. Chúc anh em giữ đồi bình an.' Ba phút sau, hơn một đại đội xung kích Thiết Phong hò hét tràn kín mỏm đá T4, tưởng đã tóm gọn đầu não trung đoàn.\n\nLệnh khai hỏa trút xuống. Cối 120 ly và pháo yểm trợ đồng loạt dội lửa xuống lòng chảo đá vôi. Mặt đất dưới chân cao điểm rung bần bật khi hàng chục cột lửa đỏ rực bùng lên nuốt trọn mỏm đá T4.\n\nMũi tấn công sườn tây của Hắc Ưng tan xác chỉ trong mười phút, cứu nguyên trận địa pháo và trục lộ 7B. Nhưng trên đài quan sát, không một ai cất nổi tiếng reo mừng khi tiếng gọi tên mười hai người lính trinh sát chỉ còn đáp lại bằng tiếng rè vô tuyến trống rỗng.",
       "next": "ch5_ep2_27_sau_tran_danh_tram_xa"
     },
     {
@@ -790,7 +790,7 @@
       "type": "narration",
       "location": "Khe đá sườn Tây — Cao điểm 412 Bạch Vũ",
       "mood": "urgent",
-      "text": "Đỗ Thành Sơn không nói thêm lời nào, giật mạnh khóa nòng khẩu tiểu liên rồi dẫn bốn mươi chiến sĩ cơ động trườn dọc mép giao thông hào vỡ ra bịt chặt họng khe đá sườn tây. Đạn đại liên địch cày tung từng mảng rễ thông rào rào trên đầu họ, nhưng mũi đánh tạt sườn bất ngờ đã kịp bẻ gãy thế gọng kìm.\n\nTừng người trong tổ trinh sát số 2 lết được qua vũng bùn máu, dìu nhau rút ngược vào tuyến hào chính dưới màn đạn bắn ghìm yểm trợ. Đúng lúc cậu lính cuối cùng vừa lăn qua bao cát an toàn, một quả cối 82 ly của Thiết Phong rơi trúng gờ đá sau lưng Sơn.\n\nSức ép hất văng người Trung đoàn phó đập mạnh vào thân cây thông gãy, mảnh gang xé rách bả vai trái và găm sâu vào bắp đùi anh. Hai chiến sĩ gần nhất lập tức lao ra kéo Sơn vào hố pháo, vừa giữ băng ép vừa gào gọi tổ cáng thương.",
+      "text": "Đỗ Thành Sơn không nói thêm một lời, giật mạnh khóa nòng tiểu liên rồi dẫn bốn mươi chiến sĩ cơ động trườn dọc mép giao thông hào vỡ, lao ra bịt họng khe đá sườn tây. Đạn đại liên địch cày tung rễ thông rào rào trên đầu, nhưng cú đánh tạt sườn bất ngờ đã bẻ gãy thế gọng kìm.\n\nTừng người trong tổ trinh sát số 2 lết qua vũng bùn máu, dìu nhau rút ngược vào tuyến hào chính dưới làn đạn bắn ghìm yểm trợ. Đúng lúc cậu lính cuối vừa lăn qua bao cát, một quả cối 82 ly giáng trúng gờ đá sau lưng Sơn.\n\nSức ép hất văng người Trung đoàn phó đập sầm vào thân thông gãy, mảnh gang xé toạc bả vai trái và găm sâu vào bắp đùi. Hai chiến sĩ gần nhất lao tới kéo Sơn vào hố pháo, ghì chặt cuộn băng thấm máu mà gào gọi tổ cáng thương.",
       "next": "ch5_ep2_27_sau_tran_danh_tram_xa"
     },
     {
@@ -798,7 +798,7 @@
       "type": "narration",
       "location": "Khe sườn Tây — Cao điểm 412 Bạch Vũ",
       "mood": "urgent",
-      "text": "Bỏ lại phía sau tiếng can ngăn vội vã của ban tham mưu, tôi giật khẩu tiểu liên dự phòng từ giá súng rồi dẫn trung đội vệ binh lao thẳng xuống khe sườn tây trong làn sương mù đặc quánh. Thấy ngôi sao Thượng tá xuất hiện ngay giữa chiến hào tuyến đầu, tinh thần anh em bùng lên dữ dội, hò nhau phản xung phong đẩy bật toán xung kích Thiết Phong lùi qua hai mỏm đá.\n\nGiữa làn đạn chéo cánh sẻ, tôi cùng Sơn bắt tay kéo từng chiến sĩ trinh sát kẹt đạn lùi khỏi vòng vây. Bất ngờ một quả lựu đạn mỏ vịt từ hốc đá phía trên lăn sượt xuống đúng khoảng trống giữa hai chúng tôi.\n\nKhông kịp nghĩ, Đỗ Thành Sơn đạp mạnh vào hông tôi đẩy ngã sấp xuống rãnh bùn rồi tự mình lăn nghiêng che lấy luồng mảnh văng. Tiếng nổ chát chúa vang lên ngay bên tai, kéo theo mùi máu tươi tanh nồng thấm ướt cánh tay áo dã chiến của người chỉ huy phó.",
+      "text": "Gạt phăng tiếng can ngăn của ban tham mưu, tôi giật khẩu tiểu liên từ giá súng rồi dẫn trung đội vệ binh lao xuống khe sườn tây giữa màn sương đặc. Thấy quân hàm Thượng tá ngay giữa chiến hào tuyến đầu, anh em hò nhau phản xung phong đẩy bật toán Thiết Phong lùi qua hai mỏm đá.\n\nGiữa làn đạn chéo cánh sẻ, tôi cùng Sơn nắm tay kéo từng chiến sĩ trinh sát kẹt đạn lùi khỏi vòng vây. Bất ngờ một quả lựu đạn mỏ vịt từ hốc đá phía trên lăn sượt xuống đúng khoảng trống giữa hai chúng tôi.\n\nKhông kịp chớp mắt, Đỗ Thành Sơn đạp mạnh vào hông tôi đẩy ngã sấp xuống rãnh bùn rồi tự mình lăn nghiêng che lấy luồng mảnh văng. Tiếng nổ chát chúa dội ngay bên tai, kéo theo mùi máu tươi tanh nồng thấm ướt cánh tay áo dã chiến của người chỉ huy phó.",
       "next": "ch5_ep2_27_sau_tran_danh_tram_xa"
     },
     {
@@ -858,7 +858,7 @@
       "speaker": "ha",
       "speakerTitle": "Thiếu úy Y sĩ Nguyễn Thu Hà",
       "mood": "tense",
-      "text": "Đứng gọn sang bên trái cho tôi giữ ánh sáng đã Thủ trưởng! May mà Trung tá Sơn cứng cựa lắm, mảnh gang găm bả vai trái lệch đúng nửa phân so với động mạch dưới đòn nên tôi gắp ra và ép cầm máu kịp rồi.\n\nTôi kẹp cây bút chì 2B trên vành mũ đây để ghi phiếu chuyển viện: khớp vai và cơ đùi của anh ấy bị rách khá sâu, chắc chắn phải nằm tuyến sau điều trị ít nhất hai ba tháng mới hồi phục cầm súng lại được. Nói cho anh yên tâm là không nguy hiểm tới tính mạng, nhưng hết trận này anh ấy không leo nổi dốc nữa đâu.\n\nHôm qua may mà trên Sở Chỉ Huy xử lý nguồn điện và thuốc kịp thời nên sáng nay trạm xá mới đủ sức giữ lại mạng sống cho hơn chục ca nặng như thế này. Cứ vào hỏi thăm anh ấy hai câu đi, rồi ra ngoài lo điều xe chuyển thương xuống dưới.",
+      "text": "Đứng gọn sang bên trái cho tôi giữ ánh sáng đã Thủ trưởng! May mà Trung tá Sơn cứng cựa thật — mảnh gang găm bả vai trái lệch đúng nửa phân so với động mạch dưới đòn, chắc miếng thép cũng ngại cái tính lì của ông Trung đoàn phó này nên chịu tránh ra!\n\nTôi vừa ghi xong phiếu chuyển viện rồi đây: khớp vai và cơ đùi anh ấy rách sâu lắm, phải nằm tuyến sau điều trị ít nhất hai ba tháng mới cầm súng lại được. Nói cho anh yên tâm là không nguy hiểm tính mạng, nhưng hết trận này anh ấy không leo nổi dốc nữa đâu.\n\nHôm qua may mà Sở Chỉ Huy xử lý điện và thuốc kịp thời nên sáng nay trạm xá mới cứu nổi hơn chục ca nặng thế này. Anh vào hỏi thăm anh ấy hai câu đi, rồi ra ngoài điều xe chuyển thương xuống dưới.",
       "branches": [
         {
           "condition": { "charAlive": "son" },
@@ -886,7 +886,7 @@
       "speaker": "son",
       "speakerTitle": "Trung tá Đỗ Thành Sơn",
       "mood": "somber",
-      "text": "Đồi còn nguyên. Lộ 7B thông suốt. Địch rút qua suối rồi. Đạn pháo còn nhiều.\n\nMười hai đứa không về. Có thằng mới mười chín. Tôi thuộc hết tên chúng nó. Anh có thuộc không?\n\nTôi lật sổ đây. Đánh dấu gạch chéo đỏ. Anh thắng trận này rồi. Tôi đi kiểm tra chốt.",
+      "text": "Đồi còn nguyên. Lộ 7B thông suốt. Địch rút qua suối rồi. Đạn pháo còn nhiều.\n\nMười hai đứa không về. Có thằng mới mười chín. Tôi thuộc hết tên chúng nó. Anh có thuộc không?\n\nSổ trực mở sẵn rồi. Mười hai dấu gạch đỏ. Anh thắng trận này rồi. Tôi đi kiểm tra chốt.",
       "next": "ch5_ep2_30_choice_xu_ly_hau_tran"
     },
     {
@@ -897,7 +897,7 @@
       "speaker": "dung",
       "speakerTitle": "Trung úy Hoàng Tiến Dũng",
       "mood": "tense",
-      "text": "Báo cáo Thượng tá, tôi vừa đi dọn lại toàn bộ tuyến hào sườn tây xong rồi! Hồi rạng sáng tụi Thiết Phong trườn lên sát hàng rào kẽm gai chỉ còn cách chưa tới ba chục mét, may mà anh em mình giữ nhịp hỏa lực kịp không để chúng nó chọc thủng vô trận địa cối.\n\nTôi vuốt lại quai mũ sắt một cái cho tỉnh táo: nói thiệt với ông chứ hồi nãy nhìn thấy đạn khói trắng xóa cả sườn đồi mà trong bụng cứ sốt ruột muốn nhảy đại ra khỏi hào đập nhau tay đôi luôn cho xong! Chờ tới sáng là tụi nó rút sạch qua suối rồi còn đâu.\n\nTổ trinh sát vừa về tới trạm là tụi tui chia hết lương khô với nước ấm cho anh em rồi. Còn cái vách dây điện ngầm dưới chân cua số 2 bị tụi đặc công Thiết Phong cắt đứt hồi đêm, ông coi xử lý tiếp thế nào để còn rút kinh nghiệm cho chặng sau.",
+      "text": "Báo cáo Thượng tá, tôi vừa dọn lại toàn bộ tuyến hào sườn tây xong rồi! Rạng sáng tụi Thiết Phong trườn lên sát hàng rào kẽm gai chưa tới ba chục mét, may anh em mình giữ nhịp hỏa lực kịp không để chúng nó chọc thủng vô trận địa cối.\n\nNói thiệt với ông chứ hồi nãy nhìn màn đạn khói trắng xóa sườn đồi mà trong bụng sốt ruột chỉ muốn nhảy phắt ra khỏi hào đập nhau tay đôi cho xong! Chờ tới sáng là tụi nó rút sạch qua suối rồi còn đâu.\n\nTổ trinh sát vừa về tới trạm là tụi tui chia hết lương khô với nước ấm cho anh em rồi. Còn cái vách dây điện ngầm dưới chân cua số 2 bị tụi đặc công cắt đứt hồi đêm, ông coi xử lý tiếp thế nào để còn rút kinh nghiệm chặng sau.",
       "next": "ch5_ep2_30_choice_xu_ly_hau_tran"
     },
     {
@@ -997,7 +997,7 @@
       "speaker": "khang",
       "speakerTitle": "Trung tá Lê Minh Khang",
       "mood": "somber",
-      "text": "Tui đánh xe từ trạm trung chuyển Thiên Lang ngược lên đây mất hai tiếng lội sình chỉ để đứng chung hàng với ông bữa nay đó bạn hiền ơi. Nghe tin trên Bạch Vũ mình giữ nổi con lộ 7B mà lòng tui mừng rơn, tới chừng nhìn hàng mũ sắt đặt dưới gốc thông kia tự nhiên nghẹn ngang cổ họng.\n\nKhang bật nắp chiếc bật lửa kim loại kêu một tiếng tách khô khốc rồi đóng sập lại không châm, mắt hướng thẳng về phía chiếc đồng hồ đếm giờ đặt ngay ngắn trên bục gỗ. Nghe mấy tay thư ký bên đoàn xuống nói lát nữa ông chỉ có năm phút đọc diễn văn bàn giao thôi hả?\n\nChẳng lẽ mấy đứa nằm lại dưới hố pháo trên đồi này chỉ đáng giá một câu 'hoàn thành xuất sắc nhiệm vụ' cho vừa kịp cái kim giây của tụi nó sao ông? Tui biết thân mình đi sau nói vậy hơi kỳ, nhưng dưới kia tụi tui còn nhìn lên cách ông đối xử với người đã khuất trên Bạch Vũ này đó nha.",
+      "text": "Tui đánh xe từ trạm trung chuyển Thiên Lang ngược lên đây mất hai tiếng lội sình chỉ để đứng chung hàng với ông bữa nay đó bạn hiền ơi. Nghe tin trên Bạch Vũ mình giữ nổi con lộ 7B mà lòng tui mừng rơn, tới chừng nhìn hàng mũ sắt đặt trống không dưới gốc thông kia tự nhiên nghẹn ngang cổ họng.\n\nHỏi thiệt ông nha, mấy tay thư ký bên đoàn xuống nói lát nữa ông chỉ có năm phút đọc diễn văn bàn giao thôi hả? Chẳng lẽ mấy đứa nằm lại dưới hố pháo trên đồi này chỉ đáng giá một câu 'hoàn thành xuất sắc nhiệm vụ' cho vừa khớp cái kim giây trên bục gỗ của tụi nó sao ông?\n\nTui biết thân mình đi sau nói vậy hơi kỳ, nhưng dưới kia tụi tui còn nhìn lên cách ông đối xử với người đã khuất trên Bạch Vũ này đó nha.",
       "branches": [
         {
           "condition": { "charAlive": "vinh" },
@@ -1011,7 +1011,7 @@
       "type": "narration",
       "location": "Mép hàng quân — Bãi đất bằng Bạch Vũ",
       "mood": "somber",
-      "text": "Không có người bạn giường tầng đứng cạnh như thuở ở Quang Trung hay Xích Thủy, tôi lặng lẽ tháo chiếc đồng hồ mặt kính nứt của Lê Minh Khang ra khỏi túi áo ngực, đặt nằm gọn trong lòng bàn tay trái. Bảy vết nứt hình chân chim chạy ngang mặt số như chia cắt thời gian thành những mảnh vỡ chưa từng lành.\n\nKim giây của nó đã đứng yên vĩnh viễn từ rạng sáng cắt cầu năm nào, nhưng lúc này đây, trước dãy mũ sắt đặt dọc hàng thông dưới chân đồi Bạch Vũ, chiếc đồng hồ chết ấy lại sống động hơn bất cứ cỗ máy đếm giờ nào trên bục phát biểu kia.\n\nPhía đầu hàng quân, ánh mắt những người lính còn sống sót từ sườn tây đang hướng thẳng lên chờ đợi xem vị Thượng tá mới của họ sẽ bước lên bục gỗ với bản diễn văn viết sẵn hay với cuốn sổ bìa xanh trên tay.",
+      "text": "Không có người bạn giường tầng đứng cạnh như thuở ở Quang Trung hay Xích Thủy, tôi lặng lẽ tháo chiếc đồng hồ mặt kính nứt của Lê Minh Khang khỏi túi áo ngực, đặt nằm gọn trong lòng bàn tay trái. Bảy vết nứt hình chân chim chạy ngang mặt số lạnh ngắt, chia cắt thời gian thành những mảnh chưa từng lành.\n\nKim giây của nó đã đứng yên từ rạng sáng cắt cầu năm nào, nhưng trước hàng mũ sắt đặt ngay ngắn dưới gốc thông đẫm mưa—nước nhỏ giọt đọng đầy trong từng lòng quai nón—chiếc đồng hồ chết ấy lại nặng hơn bất kỳ cỗ máy đếm giờ nào trên bục phát biểu kia.\n\nĐầu hàng quân, những người lính vừa bước ra từ sườn tây đang ngước nhìn lên, chờ xem vị Thượng tá của họ sẽ cầm bản diễn văn đánh máy sẵn hay cầm cuốn sổ bìa xanh lên bục gỗ.",
       "branches": [
         {
           "condition": { "charAlive": "vinh" },
@@ -1028,7 +1028,7 @@
       "speaker": "vinh",
       "speakerTitle": "Thượng tá Trần Quốc Vinh (Đoàn Thanh tra Học thuyết)",
       "mood": "calm",
-      "text": "Tôi theo đoàn công tác lên kiểm tra hậu chiến tuyến Bạch Vũ từ tối qua, sáng nay đứng nép dưới tán thông nhìn hàng quân của cậu nghiêm chỉnh lắm. Chỉnh lại mép tờ giấy hành quân cho ngay ngắn rồi tôi hỏi cậu một câu nhỏ trước khi cậu bước lên kia.\n\nTôi gõ nhẹ đuôi bút lên góc bục gỗ: ngày trước ở giảng đường Quang Trung, tôi từng dặn đừng bao giờ viết vào cuốn sổ bìa xanh điều mình chưa làm được. Hôm nay khi cấp trên đưa sẵn cho cậu cái đồng hồ bấm giờ mười lăm phút và muốn gộp mọi hy sinh thành một chữ 'chiến thắng', cậu định để cái kim giây ấy chạy hộ lương tâm mình hay tự mình cầm lấy nhịp thở của trung đoàn?\n\nChậm ba nhịp là mất nửa đội hình khi đánh trận, nhưng đọc chậm lại ba phút để nhớ hết tên người nằm xuống trên đất này thì chẳng có đội hình nào tan rã cả đâu cậu ạ.",
+      "text": "Tôi theo đoàn công tác lên kiểm tra hậu chiến tuyến Bạch Vũ từ tối qua, sáng nay đứng dưới tán thông nhìn hàng quân của cậu nghiêm chỉnh lắm. Trước khi cậu bước lên bục gỗ kia, tôi hỏi cậu một câu nhỏ thôi.\n\nNgày trước ở giảng đường Quang Trung, tôi từng dặn đừng bao giờ viết vào cuốn sổ bìa xanh điều mình chưa làm được. Hôm nay cấp trên đưa sẵn cho cậu chiếc đồng hồ bấm giờ mười lăm phút và muốn gộp mọi hy sinh thành một chữ 'chiến thắng', cậu định để cái kim giây ấy chạy hộ lương tâm mình hay tự mình giữ lấy nhịp thở của trung đoàn?\n\nChậm ba nhịp là mất nửa đội hình khi đánh trận, nhưng đọc chậm lại ba phút để nhớ hết tên người nằm xuống trên đất này thì chẳng có đội hình nào tan rã cả đâu cậu ạ.",
       "next": "ch5_ep2_35_choice_nghi_thuc_ban_giao"
     },
     {
@@ -1091,7 +1091,7 @@
       "type": "narration",
       "location": "Bục gỗ lễ bàn giao — Bạch Vũ",
       "mood": "somber",
-      "text": "Không nhìn sang phía sĩ quan trực ban đang giơ tay ra hiệu, tôi nhấn nút tắt phăng chiếc đồng hồ đếm giờ bằng thép đặt trên mặt bục rồi úp mặt kính đồng hồ nứt xuống bên cạnh micro. Cả bãi đất rộng lặng ngắt đến mức nghe rõ tiếng hạt mưa gõ lộp bộp lên vành mũ sắt của từng người lính.\n\nTôi mở cuốn sổ bìa xanh, cất giọng trầm đều đọc từng cái tên, từng quê quán và từng đơn vị của tất cả những người đã nằm lại trên đỉnh 412, trên khe đá sườn tây và dưới khúc cua trục lộ 7B. Mỗi cái tên vang lên, một người lính trong hàng lại khẽ ngẩng đầu, sống lưng thẳng tắp như muốn giữ lấy bóng dáng đồng đội mình ở lại thêm một giây nữa.\n\nBuổi lễ kéo dài hơn dự kiến đúng chín phút. Khi tôi khép cuốn sổ lại và giơ tay chào nghiêm, không có tiếng vỗ tay rào rào kiểu hội nghị, chỉ có một nhịp thở đồng loạt dội lên từ hàng trăm lồng ngực vừa được trả lại sự công bằng trọn vẹn.",
+      "text": "Không nhìn sang phía sĩ quan trực ban đang giơ tay ra hiệu, tôi nhấn nút tắt phăng chiếc đồng hồ bấm giờ bằng thép trên mặt bục phủ bao cát ướt, rồi đặt úp chiếc đồng hồ mặt kính nứt xuống ngay cạnh micro. Cả bãi đất đỏ lặng ngắt đến mức nghe rõ tiếng hạt mưa gõ lộp bộp lên vành mũ sắt từng người lính.\n\nTôi mở cuốn sổ bìa xanh, cất giọng trầm đều đọc từng cái tên, từng tên xã, tên huyện của tất cả những người đã nằm lại trên đỉnh 412, ngoài khe đá sườn tây và dưới khúc cua trục lộ 7B. Mỗi cái tên vang lên, một người lính trong hàng lại khẽ ngẩng đầu, sống lưng thẳng tắp như giữ bóng đồng đội ở lại thêm một giây.\n\nBuổi lễ kéo dài hơn lịch trình đúng chín phút. Khi tôi khép cuốn sổ lại và giơ tay chào nghiêm, không có tiếng vỗ tay kiểu hội nghị, chỉ có một nhịp thở đồng loạt dội lên từ hàng trăm lồng ngực.",
       "effects": [
         {
           "addJournal": {
@@ -1158,7 +1158,7 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
-      "text": "Thượng tá lên cabin ngồi cho đỡ tạt mưa đi anh hai! Tui mới gài xong mấy thanh gỗ chêm cầu sau với bọc ống pô lên cao rồi, xuống vùng trũng Thiên Lang mùa này nước ngập tới ngang đèn pha chứ chẳng chơi đâu.\n\nTrong hộc táp-lô tui còn nửa hộp kẹo gừng cay nữa nè, anh cầm lấy vài viên ngậm cho ấm cổ họng, lát nữa xuống dưới đó gió đồng thổi lạnh buốt hơn trên núi nhiều lắm. Hồi sáng tui nghe anh nuôi Tám nói dưới Thiên Lang mấy xóm ven đập tràn đang thiếu cả gạo nấu cơm lẫn xuồng máy đi lại.\n\nCứ yên tâm giao tay lái cho tui lo: đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người! Anh em mình xuống giữ mặt nước dưới đó rồi tính tiếp từng bước một.",
+      "text": "Thượng tá lên cabin ngồi cho đỡ tạt mưa đi anh hai! Tui mới gài xong mấy thanh gỗ chêm cầu sau với độ lại cái ống pô vểnh cao ngang nóc ca-bin y như ống khói tàu thủy rồi — xuống vùng trũng Thiên Lang mùa này nước ngập tới ngang đèn pha chứ chẳng chơi đâu!\n\nTrong hộc táp-lô tui còn giấu được nửa hộp kẹo gừng cay, anh cầm lấy vài viên ngậm làm 'lương khô tàu ngầm' cho ấm cổ họng, lát xuống dưới đó gió đồng thổi buốt hơn trên núi nhiều. Hồi sáng nghe anh nuôi Tám nói dưới Thiên Lang mấy xóm ven đập tràn đang thiếu cả gạo nấu cơm lẫn xuồng máy đi lại.\n\nCứ giao tay lái cho tui lo: đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người! Anh em mình xuống giữ mặt nước dưới đó rồi tính tiếp từng bước một.",
       "next": "ch5_ep2_39_bottleneck"
     },
     {

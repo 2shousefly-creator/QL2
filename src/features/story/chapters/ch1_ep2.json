@@ -27,11 +27,15 @@
       "text": "Các đồng chí nhìn thẳng vào đoạn thắt cổ chai giữa dốc Đá Bạc và cầu gỗ số 2 trên sa bàn. Bài tập sáng nay không có đáp án đẹp trên giấy, chỉ có một tình huống thực tế: đoàn xe bốn chiếc chở đạn và quân y phải vượt qua cửa đèo trước hai giờ sáng, đúng lúc mưa lớn làm nước khe dâng nhanh và trạm liên lạc chính bị nhiễu sóng từng đợt.\n\nNếu các đồng chí giữ nguyên đội hình hành quân nối đuôi như sách giáo khoa, hai xe sau sẽ bị kẹt cứng ngay khi xe đầu trượt bánh ở khúc cua chữ Z. Còn nếu tách đôi đội hình từ chân dốc, kíp chỉ huy phải tự chịu trách nhiệm khi một nửa đoàn xe mất liên lạc vô tuyến trong hai mươi phút vượt sườn khuất.\n\nTôi chia các đồng chí thành các tổ ba người tính phương án trong bảy phút. Nhớ kỹ điều này: trên bàn cát khô ráo, mười phân đất sét trông rất bằng phẳng; nhưng chậm ba nhịp là mất nửa đội hình rồi đấy.",
       "branches": [
         {
-          "condition": { "flag": "hop_tac_voi_quang_quang_trung" },
+          "condition": {
+            "flag": "hop_tac_voi_quang_quang_trung"
+          },
           "next": "ch1_ep2_03a_quang_hop_tac"
         },
         {
-          "condition": { "flag": "canh_tranh_thang_quang" },
+          "condition": {
+            "flag": "canh_tranh_thang_quang"
+          },
           "next": "ch1_ep2_03b_quang_canh_tranh"
         }
       ],
@@ -44,7 +48,7 @@
       "speaker": "quang",
       "speakerTitle": "Vũ Minh Quang",
       "mood": "warm",
-      "text": "Hôm trước gộp bảng ghi chú ở giảng đường, sai số ước lượng thời gian hành quân của tổ mình giảm gần bốn phút so với các nhóm khác. Lần này thầy Vinh đặt thêm biến số nước lũ với nhiễu sóng, một mình tôi tính độ dốc trên giấy không đủ kiểm chứng đâu.\n\nTôi vừa xoay nắp bút đo lại tỷ lệ thước xích trên sa bàn: từ chân dốc tới cầu gỗ số 2 dài đúng bốn cây số rưỡi đường đất đỏ. Nếu xe tải chạy tốc độ mười lăm cây số một giờ trong mưa, thời gian vượt đoạn xung yếu là mười tám phút, chưa tính phần dừng tránh sạt lở.\n\nCậu đọc giùm tôi điểm tụ nước ở hai khe nhánh bên sườn tây, tôi ghép vào bảng xác suất nghẽn đường. Hai đứa mình chốt khung thời gian trước, rồi để Khang kiểm tra xem chỗ nào xe tải hay sa lầy thực tế.",
+      "text": "Hôm trước gộp bảng ghi chú ở giảng đường, sai số ước lượng thời gian hành quân của tổ mình giảm gần bốn phút so với các nhóm khác. Lần này thầy Vinh đặt thêm biến số nước lũ với nhiễu sóng, một mình tôi tính độ dốc trên giấy không đủ kiểm chứng đâu.\n\nTôi vừa đo lại tỷ lệ thước xích trên sa bàn: từ chân dốc tới cầu gỗ số 2 dài đúng bốn cây số rưỡi đường đất đỏ. Nếu xe tải chạy tốc độ mười lăm cây số một giờ trong mưa, thời gian vượt đoạn xung yếu là mười tám phút, chưa tính phần dừng tránh sạt lở.\n\nCậu đọc giùm tôi điểm tụ nước ở hai khe nhánh bên sườn tây, tôi ghép vào bảng xác suất nghẽn đường. Hai đứa mình chốt khung thời gian trước, rồi để Khang kiểm tra xem chỗ nào xe tải hay sa lầy thực tế.",
       "next": "ch1_ep2_04_khang_ben_sa_ban"
     },
     {
@@ -74,7 +78,7 @@
       "speaker": "khang",
       "speakerTitle": "Lê Minh Khang",
       "mood": "tense",
-      "text": "Ê, hai ông coi giùm tui chỗ mô hình cái ngầm đá sát chân cầu gỗ kìa. Trên bàn này thầy đắp đất sét bằng phẳng ngon ơ, sơn xanh đỏ sạch bong, nhưng coi chừng cái bản đồ nó lừa mắt mình đó nha.\n\nHôm kia tui phụ bác tài Bảy xuống kho dầu, nghe ổng kể đường đất đỏ gặp mưa dầm hai tiếng là mặt trên trơn như mỡ bò, còn bên dưới bùn nhão lún nửa bánh xe. Xe chở đạn nặng trịch mà bò chậm mười lăm cây số một giờ như tính toán trên giấy là quay bánh tại chỗ liền.\n\nĐừng có nói chuyện kiểu trên giấy với tui, ông tính đường nào thì tính, miễn sao xe quân y không bị kẹt chết giữa hai vách đá khi nước từ thượng nguồn đổ về. Lính dưới thùng xe không có thời gian chờ mấy ông sửa bài trên bảng đâu.",
+      "text": "Ê, hai ông coi giùm tui chỗ mô hình cái ngầm đá sát chân cầu gỗ kìa. Trên bàn này thầy đắp đất sét bằng phẳng ngon ơ, sơn xanh đỏ sạch bong, nhưng coi chừng cái bản đồ nó lừa mắt mình đó nha.\n\nHôm kia tui phụ bác tài Bảy xuống kho dầu, nghe ổng kể đường đất đỏ gặp mưa dầm hai tiếng là mặt trên trơn như mỡ bò, còn bên dưới bùn nhão lún nửa bánh xe. Xe chở đạn nặng trịch mà bò chậm mười lăm cây số một giờ như tính toán trên giấy chắc đứng tại chỗ quay bánh múa ba-lê luôn quá!\n\nĐừng có nói chuyện kiểu trên giấy với tui, ông tính đường nào thì tính, miễn sao xe quân y không bị kẹt chết giữa hai vách đá khi nước từ thượng nguồn đổ về. Lính dưới thùng xe không có thời gian chờ mấy ông sửa bài trên bảng đâu.",
       "next": "ch1_ep2_05_choice_sa_ban"
     },
     {
@@ -88,10 +92,30 @@
           "id": "c_sa_ban_phoi_hop",
           "label": "Kết hợp bảng tính thời gian của Quang với điểm đặt gỗ lót bánh xe mà Khang chỉ ra ở mép bùn",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } },
-            { "addRel": { "char": "quang", "delta": 1 } },
-            { "addRel": { "char": "khang", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_06a_sa_ban_phoi_hop"
         },
@@ -99,9 +123,24 @@
           "id": "c_sa_ban_thuc_dia",
           "label": "Bác bỏ giả định chạy đều của Quang, yêu cầu cho tổ trinh sát đi bộ dò độ lún trước mỗi khúc cua",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addRel": { "char": "khang", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_06b_sa_ban_thuc_dia"
         },
@@ -109,8 +148,18 @@
           "id": "c_sa_ban_hau_can",
           "label": "Đưa xe quân y và thùng thuốc vượt đèo theo nhịp đầu trước khi nước dâng, dồn xe đạn nặng đi sau khi đã gia cố cầu",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 3 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 3
+              }
+            }
           ],
           "next": "ch1_ep2_06c_sa_ban_hau_can"
         },
@@ -118,9 +167,24 @@
           "id": "c_sa_ban_tham_muu",
           "label": "Chọn phương án chia đôi đội hình theo xác suất của Quang và khóa chặt các mốc giờ báo cáo vô tuyến",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addRel": { "char": "quang", "delta": 2 } },
-            { "addRel": { "char": "khang", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch1_ep2_06d_sa_ban_tham_muu"
         }
@@ -133,7 +197,7 @@
       "speaker": "quang",
       "speakerTitle": "Vũ Minh Quang",
       "mood": "warm",
-      "text": "Hợp lý đấy. Nếu bớt một phần tải đạn ở xe đầu để chở theo vỉ sắt và gỗ lót bùn theo đúng vị trí Khang đánh dấu, hệ số trượt bánh tại cua chữ Z giảm được gần một nửa.\n\nTôi vừa xoay nắp bút sửa lại bảng thời gian: tốc độ giảm xuống mười hai cây số một giờ ở đoạn ngập, cộng thêm sáu phút rải vỉ gỗ, tổng hành trình vẫn kịp vượt cầu số 2 trước hai giờ kém mười lăm. Như thế cả xe đầu lẫn xe sau đều giữ được nhịp nối đuôi có kiểm soát.\n\nCậu trình bày phần ghép giữa số liệu và thực địa như vậy trước lớp đi, còn phần tọa độ điểm dừng dự phòng tôi đứng cạnh đọc bổ sung nếu thầy Vinh hỏi vặn.",
+      "text": "Hợp lý đấy. Nếu bớt một phần tải đạn ở xe đầu để chở theo vỉ sắt và gỗ lót bùn theo đúng vị trí Khang đánh dấu, hệ số trượt bánh tại cua chữ Z giảm được gần một nửa.\n\nTôi vừa sửa lại bảng thời gian: tốc độ giảm xuống mười hai cây số một giờ ở đoạn ngập, cộng thêm sáu phút rải vỉ gỗ, tổng hành trình vẫn kịp vượt cầu số 2 trước hai giờ kém mười lăm. Như thế cả xe đầu lẫn xe sau đều giữ được nhịp nối đuôi có kiểm soát.\n\nCậu trình bày phần ghép giữa số liệu và thực địa như vậy trước lớp đi, còn phần tọa độ điểm dừng dự phòng tôi đứng cạnh đọc bổ sung nếu thầy Vinh hỏi vặn.",
       "next": "ch1_ep2_07_vinh_ket_sa_ban"
     },
     {
@@ -184,7 +248,9 @@
       "text": "Năm giờ rưỡi chiều, trời tối sầm xuống như úp chiếc chậu sắt lên dãy đồi thông. Chưa kịp nuốt trôi bát cơm chiều, ba hồi còi báo động khẩn đã réo lên dồn dập khắp sân sỏi đỏ: lệnh hành quân dã ngoại mười tám cây số qua tuyến đường đất đỏ vòng sau học viện, mang đầy đủ ba lô mười bốn ký và súng tập.\n\nMưa rừng đổ xuống từng cơn xối xả, quất rát mặt và thấm qua cổ áo mưa dã chiến chỉ sau nửa giờ đầu tiên. Mỗi bước chân nhấc lên khỏi lớp bùn sét nặng như đeo chì, tiếng thở dốc phả ra khói trắng lẫn vào tiếng nước chảy róc rách hai bên rãnh đường.\n\nTới cây số thứ bảy, gần cây cầu gỗ bắc qua khe cạn, ánh đèn pha xanh mờ bị che bạt của một chiếc xe tải quân sự đang nổ máy chờ bên vệ đường bỗng lóe lên yếu ớt giữa màn nước. Đứng cạnh bánh trước lấm đầy bùn đỏ là bác tài Phan Văn Bảy đang gõ kiểm tra lại bộ xích chống trơn quấn quanh lốp xe.",
       "branches": [
         {
-          "condition": { "flag": "giup_bay_tram_y_te" },
+          "condition": {
+            "flag": "giup_bay_tram_y_te"
+          },
           "next": "ch1_ep2_09a_bay_nho_on"
         }
       ],
@@ -197,10 +263,20 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
-      "text": "Ủa, chú em đội mưa đẩy thùng thuốc bữa trước giúp tui ở dốc trạm y tế nè! Trời đất ơi, tối thui vầy mà nhìn cái dáng xốc ba lô là tui nhận ra liền luôn đó, gặp lại mừng hết lớn!\n\nThấy mấy chú đi bộ đêm mưa tội nghiệp quá, tui mới giấu sẵn trong túi áo mưa mấy phong kẹo gừng nóng nè. Chú em cầm chia cho thằng Khang với tổ mình ngậm cho ấm cổ họng, đi đêm sương lạnh dễ khản tiếng lắm, hồi sau còn hét lệnh nữa chứ.\n\nÀ, nghe tui dặn nhỏ khúc này: cách đây bốn cây có cái ngầm Đá Bạc nước đang chảy xiết ngang đầu gối, bên bờ trái có cây si đổ ngã chắn xoáy, bám men theo rễ cây phía trên thì đỡ trượt chân hơn đi thẳng giữa dòng nha chú em!",
+      "text": "Ủa, chú em đội mưa đẩy thùng thuốc bữa trước giúp tui ở dốc trạm y tế nè! Trời đất ơi, tối thui vầy mà nhìn cái dáng cõng ba lô bự hơn người là tui nhận ra liền luôn đó, gặp lại mừng hết lớn!\n\nThấy mấy chú đi bộ đêm mưa tội nghiệp quá, tui mới giấu kỹ trong túi áo mưa mấy phong kẹo gừng nóng khỏi bị ông quản lý bếp soi nè. Chú em cầm chia cho thằng Khang với tổ mình ngậm cho ấm cổ họng, đi đêm sương lạnh dễ khản tiếng lắm, hồi sau còn hét lệnh nữa chứ.\n\nÀ, nghe tui dặn nhỏ khúc này: cách đây bốn cây có cái ngầm Đá Bạc nước đang chảy xiết ngang đầu gối, bên bờ trái có cây si đổ ngã chắn xoáy, bám men theo rễ cây phía trên thì đỡ trượt chân hơn đi thẳng giữa dòng nha chú em!",
       "effects": [
-        { "addStat": { "stat": "TiepTe", "delta": 3 } },
-        { "addRel": { "char": "bay", "delta": 1 } }
+        {
+          "addStat": {
+            "stat": "TiepTe",
+            "delta": 3
+          }
+        },
+        {
+          "addRel": {
+            "char": "bay",
+            "delta": 1
+          }
+        }
       ],
       "next": "ch1_ep2_10_ngam_nuoc_mua"
     },
@@ -211,7 +287,7 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
-      "text": "Chào mấy chú em học viên, đêm mưa mà cõng ba lô nặng đi khí thế dữ ha! Tui chạy xe tiếp tế ngang đây thấy cầu gỗ ướt nhẹp nên dừng lại bọc xích bánh xe cho chắc ăn trước khi leo qua con dốc bên kia.\n\nCầm lấy mấy viên kẹo gừng trong hộp táp-lô tui mới lấy ra nè, ngậm vô cho ấm ngực mà bước tiếp. Nghề lính hay nghề tài xế cũng vậy thôi, đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người.\n\nKhúc phía trước đất nhão dữ lắm đó nghe, mấy chú bước nối gót nhau cho khít, đừng để hụt chân xuống rãnh thoát nước bên taluy âm kẻo bong gân giữa rừng.",
+      "text": "Chào mấy chú em học viên, đêm mưa mà cõng ba lô bự hơn cái thân người đi khí thế dữ ha! Tui chạy xe tiếp tế ngang đây thấy cầu gỗ ướt nhẹp nên dừng lại bọc xích bánh xe cho chắc ăn trước khi leo qua con dốc bên kia.\n\nCầm lấy mấy viên kẹo gừng tui giấu sẵn trong hộp táp-lô mới lấy ra nè, ngậm vô cho ấm ngực mà bước tiếp. Nghề lính hay nghề tài xế cũng vậy thôi, đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người.\n\nKhúc phía trước đất nhão dữ lắm đó nghe, mấy chú bước nối gót nhau cho khít, đừng để hụt chân xuống rãnh thoát nước bên taluy âm kẻo bong gân giữa rừng.",
       "next": "ch1_ep2_10_ngam_nuoc_mua"
     },
     {
@@ -219,7 +295,7 @@
       "type": "narration",
       "location": "Ngầm Đá Bạc — Cây số 11, Đêm hành quân Quang Trung",
       "mood": "urgent",
-      "text": "Vị cay nồng của viên kẹo gừng chưa kịp tan hết nơi đầu lưỡi thì cả trung đội đã nghe tiếng nước gầm réo từ hẻm núi phía trước. Tới cây số mười một, con suối cạn mang tên ngầm Đá Bạc trong tập bản đồ chiều nay giờ đã biến thành dòng nước đỏ ngầu cuộn sóng ngang bắp chân, xô từng mảnh củi mục va lạch cạch vào vách đá.\n\nVừa lội xuống mép nước lạnh buốt, gót giày vải của Vũ Minh Quang bất ngờ đạp trúng một rễ cây trơn trượt dưới đáy bùn, khiến cậu khuỵu mạnh xuống, cổ chân phải trẹo đi đau điếng. Cùng lúc đó, chiếc quai phụ bên hông ba lô của Khang bục mất một mắt khâu khiến hộp đạn tập nặng trĩu cứ chực văng ra khỏi vai.\n\nPhía sau lưng, tiếng nước từ khe núi đổ xuống mỗi lúc một dày, đèn pin bọc vải đỏ của cán bộ đi sau nhấp nháy giục cả hàng không được dồn cục giữa lòng ngầm. Bầu không khí chùng xuống rồi căng thẳng tức thì khi dòng nước bắt đầu xoáy mạnh quanh đầu gối.",
+      "text": "Vị cay nồng của viên kẹo gừng chưa kịp tan hết nơi đầu lưỡi thì tiếng nước gầm réo đã dội thẳng từ hẻm núi phía trước. Tới cây số mười một, con suối cạn mang tên ngầm Đá Bạc trên bản đồ chiều nay giờ biến thành dòng nước đỏ ngầu cuộn sóng ngang bắp chân, xô từng khúc củi mục va lạch cạch vào vách đá.\n\nVừa lội xuống mép nước lạnh buốt, gót giày của Vũ Minh Quang bất ngờ đạp trúng rễ cây trơn trượt dưới đáy bùn, khiến cậu khuỵu mạnh xuống, cổ chân phải trẹo đi đau điếng. Ngay khoảnh khắc ấy, quai phụ bên hông ba lô của Khang bục phắt một mắt khâu khiến hộp đạn tập nặng trĩu cứ chực văng khỏi vai.\n\nNước từ khe núi đổ xuống mỗi lúc một xiết. Phía sau, đèn pin bọc vải đỏ của cán bộ đi kèm nhấp nháy giục cả hàng không được dồn cục giữa lòng ngầm đang dâng tới đầu gối.",
       "next": "ch1_ep2_11_choice_vuot_ngam"
     },
     {
@@ -233,9 +309,24 @@
           "id": "c_vuot_ngam_diu_quang",
           "label": "Tháo bớt hộp đạn của Quang sang vai mình, dùng khăn tam giác băng chặt cổ chân cho cậu rồi dìu qua ngầm",
           "effects": [
-            { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } },
-            { "addRel": { "char": "quang", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch1_ep2_12a_diu_quang"
         },
@@ -243,9 +334,24 @@
           "id": "c_vuot_ngam_cang_day",
           "label": "Bám theo mép rễ cây phía thượng lưu căng dây dù nối ba người thành một trục ngang để vượt dòng xiết",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addStat": { "stat": "TiepTe", "delta": 3 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch1_ep2_12b_cang_day_ngam"
         },
@@ -253,9 +359,24 @@
           "id": "c_vuot_ngam_xung_phong",
           "label": "Giữ nhịp đi gắt, giật lấy bao đạn bục quai của Khang kẹp vào nách rồi kéo cả tổ băng thẳng sang bờ bên kia",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addStat": { "stat": "KyLuat", "delta": 3 } },
-            { "addRel": { "char": "khang", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_12c_vuot_nhanh"
         },
@@ -263,9 +384,24 @@
           "id": "c_vuot_ngam_tui_tin",
           "label": "Tạm dừng hai phút dưới hốc đá ven bờ để buộc lại toàn bộ túi đựng tài liệu và dây trang bị trước khi lội nước",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": -2 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch1_ep2_12d_kiem_tra_tui_tin"
         }
@@ -318,7 +454,7 @@
       "speaker": "khang",
       "speakerTitle": "Lê Minh Khang",
       "mood": "warm",
-      "text": "Ngồi sát vô đống than củi đây ông, cởi đôi tất ướt nhẹp ra hơ lên thanh tre cho nó bớt mùi bùn đất. Hồi nãy dưới ngầm nước xiết tối thui như hũ nút, nhiều lúc quay lại không thấy mặt mũi đâu chỉ nghe tiếng thở phì phò sát sau lưng.\n\nThiệt tình là tui vẫn thấy cái quy ước hôm bữa mình đặt ra nó linh nghiệm ghê luôn. Lúc bàn tay ông chạm nhẹ hai cái lên vai tui ở bên kia bờ ngầm Đá Bạc, tự dưng cái bụng tui nhẹ hẫng liền, biết chắc sau lưng mình còn nguyên đồng đội.\n\nCòn nghe nhau là còn đội hình, mệt rã giò tới mấy cũng ráng lết về tới bếp củi này cho đủ mặt. Uống nốt ca nước nóng đi rồi chợp mắt một tiếng, bảy giờ sáng thầy Vinh lại lôi ra hầm vô tuyến kiểm tra nữa đó.",
+      "text": "Ngồi sát vô đống than củi đây ông, cởi đôi tất ướt nhẹp ra hơ lên thanh tre cho nó bớt mùi bùn đất — mà canh chừng nghen, hồi nãy có thằng mải ngủ gục hơ cháy sém đôi tất nghe khét lẹt như nướng khô mực luôn rồi kìa!\n\nHồi nãy dưới ngầm nước xiết tối thui như hũ nút, nhiều lúc quay lại không thấy mặt mũi đâu chỉ nghe tiếng thở phì phò sát sau lưng. Thiệt tình là tui vẫn thấy cái quy ước hôm bữa mình đặt ra nó linh nghiệm ghê luôn. Lúc bàn tay ông chạm nhẹ hai cái lên vai tui ở bên kia bờ ngầm Đá Bạc, tự dưng cái bụng tui nhẹ hẫng liền, biết chắc sau lưng mình còn nguyên đồng đội.\n\nCòn nghe nhau là còn đội hình, mệt rã giò tới mấy cũng ráng lết về tới bếp củi này cho đủ mặt. Uống nốt ca nước nóng đi rồi chợp mắt một tiếng, bảy giờ sáng thầy Vinh lại lôi ra hầm vô tuyến kiểm tra nữa đó.",
       "next": "ch1_ep2_14_tram_vo_tuyen_da_chien"
     },
     {
@@ -336,7 +472,7 @@
       "speaker": "vinh",
       "speakerTitle": "Đại úy Trần Quốc Vinh",
       "mood": "urgent",
-      "text": "Nghe rõ đề bài của phiên trực giả định này: một đoàn xe vận tải tiếp tế đang đi vào đoạn đường độc đạo hướng Cầu 2 đúng lúc địch mở màn gây nhiễu toàn dải tần số chính.\n\nTrên thực địa thật, không ai cho cậu thời gian ngồi nắn nót đọc lại từng con số trong sổ mã đâu. Khi tiếng nhiễu đè lên sóng chỉ huy, đoàn xe phía dưới chỉ cách điểm pháo kích giả định đúng một khúc cua và có hai luồng tin xung đột nhau đang chen vào máy.\n\nTừ giây phút bức công điện nhấp nháy hiện lên, cậu có đúng mười giây để khóa lệnh cho xe dẫn đầu. Hoặc cứu được đội hình bằng câu lệnh dứt khoát, hoặc do dự để cả đoàn xe đi thẳng vào tọa độ chết.",
+      "text": "Nghe rõ đề bài phiên trực giả định này: một đoàn xe vận tải tiếp tế đang vào đoạn đường độc đạo hướng Cầu 2 đúng lúc địch gây nhiễu toàn dải tần số chính.\n\nTrên thực địa thật, không ai cho cậu thời gian ngồi nắn nót lật từng trang sổ mã đâu. Khi tiếng nhiễu đè kín sóng chỉ huy, đoàn xe phía dưới chỉ cách tọa độ pháo kích đúng một khúc cua, và hai luồng tin xung đột đang chen thẳng vào tai nghe của cậu.\n\nTừ giây phút bức công điện nhấp nháy hiện lên, cậu có đúng mười giây để khóa lệnh cho xe dẫn đầu. Hoặc cứu được đội hình bằng câu lệnh dứt khoát, hoặc do dự để cả đoàn xe lăn bánh thẳng vào vùng chết.",
       "next": "ch1_ep2_16_dispatch_nhieu_song"
     },
     {
@@ -360,10 +496,30 @@
           "id": "c_chuyen_kenh_du_phong",
           "label": "Bỏ qua kênh Beta, phát mật lệnh chuẩn chuyển toàn bộ đoàn xe sang lộ phụ B và khóa im lặng vô tuyến 3 phút",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 5 } },
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addRel": { "char": "vinh", "delta": 1 } },
-            { "addRel": { "char": "quang", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_18a_xu_ly_chuan"
         },
@@ -371,10 +527,30 @@
           "id": "c_xac_minh_truc_tiep_bay",
           "label": "Cắt ngang nhiễu bằng mật danh riêng của xe dẫn đầu bác tài Bảy, ép xác nhận mốc địa hình thực tế trước khi bẻ lái",
           "effects": [
-            { "addStat": { "stat": "TiepTe", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addRel": { "char": "bay", "delta": 1 } },
-            { "addStat": { "stat": "KyLuat", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "bay",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch1_ep2_18b_goi_xe_dan"
         },
@@ -382,9 +558,24 @@
           "id": "c_tao_tin_gia_nghi_binh",
           "label": "Phát lặp tọa độ cũ ở kênh chính để hút máy gây nhiễu, đồng thời đánh tín hiệu đèn hiệu bên sườn cho đội hình rẽ nhánh",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 4 } },
-            { "addRel": { "char": "khang", "delta": 2 } },
-            { "addRel": { "char": "quang", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 4
+              }
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch1_ep2_18c_nghi_binh_song"
         },
@@ -392,9 +583,24 @@
           "id": "c_do_du_mat_nhip",
           "label": "Lật lại bảng mã giấy để đối chiếu kỹ thêm một nhịp trước khi bấm tổ hợp phát lệnh",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": -4 } },
-            { "addStat": { "stat": "SiKhi", "delta": -3 } },
-            { "addRel": { "char": "vinh", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": -3
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch1_ep2_18d_cham_ba_nhip"
         }
@@ -437,7 +643,7 @@
       "speaker": "vinh",
       "speakerTitle": "Đại úy Trần Quốc Vinh",
       "mood": "somber",
-      "text": "Hết mười hai giây. Chiếc kim đồng hồ bấm giờ vừa đi qua vạch đỏ thì mô hình đoàn xe giả định cũng lăn bánh qua mép Cầu 2 và nhận cờ báo hỏng toàn bộ trên sa bàn điều khiển.\n\nCậu nhìn kỹ xuống trang bảng mã giấy trên đầu gối mình đi. Không sai một ký tự nào cả, nét chữ đối chiếu rất cẩn thận, rất chỉn chu. Chỉ tiếc rằng khi cậu còn đang so hai cột số thì đoàn xe bên dưới đã ăn trọn loạt đạn pháo giả định rồi.\n\nTôi từng nhắc cậu ngay ngày đầu trên sân sỏi đỏ: chậm ba nhịp là mất nửa đội hình. Thà phát một lệnh khẩn gọn ghẽ để xe dừng lại kiểm tra, còn hơn đứng yên tìm phương án hoàn hảo.",
+      "text": "Hết mười hai giây. Chiếc kim đồng hồ bấm giờ vừa đi qua vạch đỏ thì mô hình đoàn xe giả định cũng lăn bánh qua mép Cầu 2 và nhận cờ báo hỏng toàn bộ trên sa bàn điều khiển.\n\nCậu nhìn kỹ xuống trang bảng mã giấy còn phẳng phiu trên đầu gối mình đi. Không sai một ký tự nào cả, nét chữ đối chiếu rất cẩn thận, rất chỉn chu. Chỉ tiếc rằng khi cậu còn đang so hai cột số dưới ánh đèn hầm thì đoàn xe bên dưới đã ăn trọn loạt đạn pháo giả định rồi.\n\nTôi từng nhắc cậu ngay ngày đầu trên sân sỏi đỏ: chậm ba nhịp là mất nửa đội hình. Thà phát một lệnh khẩn gọn ghẽ để xe dừng lại kiểm tra, còn hơn đứng yên tìm phương án hoàn hảo.",
       "next": "ch1_ep2_19_choice_phan_hoi_quang"
     },
     {
@@ -451,9 +657,24 @@
           "id": "c_phan_hoi_bat_tay",
           "label": "Thừa nhận độ chính xác của Quang và rủ cậu tối nay tập thêm bài đọc mã mù không cần soi đèn",
           "effects": [
-            { "addRel": { "char": "quang", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } }
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch1_ep2_20a_bat_tay_quang"
         },
@@ -461,9 +682,24 @@
           "id": "c_phan_hoi_thuc_te",
           "label": "Phản biện thẳng: bảng mã chỉ là cái khung, còn giọng nói và phán đoán người cầm máy mới quyết định sống còn",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addRel": { "char": "khang", "delta": 1 } },
-            { "addRel": { "char": "quang", "delta": -1 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": -1
+              }
+            }
           ],
           "next": "ch1_ep2_20b_tranh_luan_quang"
         },
@@ -471,8 +707,18 @@
           "id": "c_phan_hoi_can_bang",
           "label": "Nhắc Quang rằng mọi con số lẫn tiếng còi chỉ huy đều đang đặt lên mạng sống người lính chạy xe dưới đèo",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch1_ep2_20c_giu_can_bang"
         }
@@ -527,8 +773,18 @@
           "id": "c_hoi_ban_do_giay",
           "label": "Hỏi thầy vì sao phải giữ thói quen ghi tay trong khi bản đồ số và công điện mã hóa đã nhanh hơn rất nhiều",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 2 } },
-            { "addRel": { "char": "vinh", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_23a_vinh_noi_ve_ban_do"
         },
@@ -536,8 +792,18 @@
           "id": "c_hoi_ten_gach_chan",
           "label": "Hỏi về những cái tên được gạch hai nét bút chì đỏ dưới chân trang trong cuốn sổ cũ thầy đang mở",
           "effects": [
-            { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
-            { "addRel": { "char": "vinh", "delta": 2 } }
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch1_ep2_23b_vinh_noi_ve_ten_nguoi"
         },
@@ -545,8 +811,18 @@
           "id": "c_hoi_sai_lam",
           "label": "Hỏi thầy làm sao một người chỉ huy trẻ không trở nên liều mạng quá đà mà cũng không tê liệt vì sợ mắc lỗi",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addRel": { "char": "vinh", "delta": 1 } }
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_23c_vinh_noi_ve_sai_lam"
         }
@@ -569,7 +845,7 @@
       "speaker": "vinh",
       "speakerTitle": "Đại úy Trần Quốc Vinh",
       "mood": "somber",
-      "text": "Mắt cậu tinh đấy. Những dòng gạch hai nét chì đỏ này là danh sách các học viên khóa trước của tôi không trở về từ tuyến Bắc Vực trong mùa đông năm ấy.\n\nTrên bia đá hay báo cáo tổng kết quân khu, người ta chỉ xếp họ gọn trong một dòng số lượng hy sinh theo phiên hiệu tiểu đoàn. Nhưng chủ nhân cuốn sổ này đã chép lại từng cái tên kèm một dòng ghi chú rất nhỏ: người thích uống trà gừng, người hay buộc nhầm dây giày, người nhận ca gác thay bạn lúc sốt.\n\nChính những dòng ghi chú nhỏ ấy mới giữ cho người sống không quên mình đang bảo vệ điều gì, và không bao giờ coi nhẹ một mệnh lệnh xuất quân.",
+      "text": "Mắt cậu tinh đấy. Những dòng gạch hai nét chì đỏ đã sờn mép này là danh sách các học viên khóa trước của tôi không trở về từ tuyến Bắc Vực trong mùa đông năm ấy.\n\nTrên bia đá hay báo cáo tổng kết quân khu, người ta chỉ xếp họ gọn trong một dòng số lượng hy sinh theo phiên hiệu tiểu đoàn. Nhưng chủ nhân cuốn sổ bọc bìa xám này đã chép lại từng cái tên kèm một dòng ghi chú rất nhỏ bên lề: người thích uống trà gừng nóng, người hay buộc nhầm dây giày mỗi sáng tập hợp, người nhận ca gác thay bạn lúc sốt rét.\n\nChính những dòng ghi chú nhỏ ấy mới giữ cho người sống không quên mình đang bảo vệ điều gì, và không bao giờ coi nhẹ một mệnh lệnh xuất quân.",
       "next": "ch1_ep2_24_vinh_trao_so_bia_xanh"
     },
     {
@@ -591,7 +867,9 @@
       "mood": "warm",
       "text": "Sáng mai làm lễ tốt nghiệp đợt đầu xong là có quyết định điều động các cậu rời khỏi cổng Quang Trung, ra thẳng tuyến tiểu đội thực địa chứ không còn ai đứng sau đếm nhịp cho nữa.\n\nCầm lấy cuốn sổ bìa xanh này cất vào túi áo ngực bên trái đi. Đây không phải sổ công tác chấm thi đua, càng không phải nơi chép thành tích — thành tích đã có phòng văn thư lưu hộ cậu rồi.\n\nQuy ước của cuốn sổ này rất đơn giản: ghi tên những người mình không muốn quên, ghi tên người nhận ca kế tiếp sau lưng mình, và ghi lại những lỗi sai tự nhủ không bao giờ được phép lặp lại. Đừng viết điều mình chưa làm được, nhé.",
       "effects": [
-        { "unlockRelic": "so_bia_xanh" },
+        {
+          "unlockRelic": "so_bia_xanh"
+        },
         {
           "addJournal": {
             "id": "jrn_so_bia_xanh",
@@ -609,7 +887,7 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
-      "text": "Ơ, chú em mới từ thư viện gạch cũ đi ra hả? Coi cái mép bìa vải xanh lấp ló ngay túi áo ngực trái kia kìa, thầy Vinh mới trao sổ truyền thống cho chú phải không? Tui chạy xe ở trường này sáu năm trời, chỉ thấy những đứa biết giữ nhịp với biết ngó trước ngó sau mới được thầy gọi vô phòng đó tặng sổ riêng thôi à.\n\nSáng mai chính xe tui chở tốp của chú với thằng Khang lên tuyến tiền tiêu đó nha! Chiều nay tui đang chất sẵn thùng lương khô với thuốc men lên sàn xe cho kịp giờ xuất phát sớm.\n\nCầm thêm bịch kẹo gừng này bỏ túi đi chú em. Mai mốt có leo cao tới chức gì đi nữa cũng nhớ đừng quên mấy thằng lái xe với mấy ông anh nuôi bếp củi tụi tui nghen.",
+      "text": "Ơ, chú em mới từ thư viện gạch cũ đi ra hả? Coi cái mép bìa vải xanh lấp ló ngay túi áo ngực trái kia kìa, thầy Vinh mới trao sổ truyền thống cho chú phải không? Tui chạy xe ở trường này sáu năm trời, chỉ thấy những đứa biết giữ nhịp với biết ngó trước ngó sau mới được thầy gọi vô phòng đó tặng sổ riêng thôi à.\n\nSáng mai chính xe tui chở tốp của chú với thằng Khang lên tuyến tiền tiêu đó nha! Chiều nay tui đang chất sẵn thùng lương khô với thuốc men lên sàn xe cho kịp giờ xuất phát sớm, bảo đảm bánh xe tui lăn tới đâu là kẹo gừng theo tới đó.\n\nCầm thêm bịch kẹo này bỏ túi đi chú em. Mai mốt có leo cao tới chức gì đi nữa cũng nhớ đừng quên mấy thằng lái xe với mấy ông anh nuôi bếp củi tụi tui nghen.",
       "next": "ch1_ep2_26_dem_mi_tom_duoi_gam_giuong"
     },
     {
@@ -617,7 +895,7 @@
       "type": "narration",
       "location": "Khu nhà ở giường tầng Phòng B2 — Đêm cuối ở Quang Trung",
       "mood": "tense",
-      "text": "Mười giờ rưỡi tối, tiếng kẻng tắt đèn vang lên ngân dài qua các dãy nhà gạch. Cả phòng tập thể chìm vào bóng tối lạnh lẽo, chỉ còn một vệt sáng vàng vọt từ ngọn đèn hành lang hắt chéo qua khung cửa vào nền xi măng ẩm hơi sương.\n\nDưới gầm giường tầng của hai đứa, Lê Minh Khang lúi húi bẻ đôi gói mì tôm sống giấu kỹ từ căn-tin, dúi vào tay tôi một nửa cùng gói muối ớt nhàu nhĩ. Hai đứa ngồi bó gối dựa lưng vào vách sắt lạnh, nhai mì rồm rộp thật khẽ cho đỡ căng thẳng trước buổi kiểm tra thu sổ lúc sáu giờ sáng mai.\n\nVừa nhai vừa rà lại cuốn sổ trực hành lang và bàn giao khóa tủ súng để sáng nộp thầy Vinh chốt lệnh điều động, ngón tay tôi bỗng khựng phắt lại trên trang cuối cùng. Ở phần ca trực từ hai giờ đến bốn giờ sáng đêm qua của Khang, đúng hai dòng kiểm tra niêm phong tủ súng và chữ ký xác nhận bàn giao bị bỏ trống trơn, trắng hớ dưới ánh đèn hành lang.",
+      "text": "Mười giờ rưỡi tối, tiếng kẻng tắt đèn vang lên ngân dài qua các dãy nhà gạch. Cả phòng tập thể chìm vào bóng tối lạnh lẽo, chỉ còn vệt sáng vàng vọt từ ngọn đèn hành lang hắt chéo qua khung cửa vào nền xi măng ẩm hơi sương.\n\nDưới gầm giường tầng của hai đứa, Lê Minh Khang lúi húi bẻ đôi gói mì tôm sống giấu kỹ từ căn-tin, nín thở xé chậm từng ly mép nilon để khỏi vang tiếng sột soạt đánh thức cả phòng. Cậu dúi vào tay tôi một nửa vắt mì cùng gói muối ớt nhàu nhĩ; hai đứa ngồi bó gối dựa lưng vào vách sắt lạnh, nhai rồm rộp thật khẽ mỗi khi không có tiếng giày trực ban đi ngang ngoài cửa.\n\nVừa nhai vừa rà lại cuốn sổ trực hành lang và bàn giao khóa tủ súng để sáng nộp thầy Vinh chốt lệnh điều động, ngón tay tôi bỗng khựng phắt lại trên trang cuối cùng. Ở phần ca trực từ hai giờ đến bốn giờ sáng đêm qua của Khang, đúng hai dòng kiểm tra niêm phong tủ súng và chữ ký xác nhận bàn giao bị bỏ trống trơn, trắng hớ dưới ánh đèn hành lang.",
       "next": "ch1_ep2_27_khang_lo_so_truc"
     },
     {
@@ -641,11 +919,33 @@
           "id": "c_che_giau_ganh_thay",
           "label": "Tự viết tên mình nhận kiểm tra muộn ở dòng kế tiếp để gánh thay phần thiếu sót cho Khang",
           "effects": [
-            { "setFlag": "che_giau_loi_khang" },
-            { "addRel": { "char": "khang", "delta": 2 } },
-            { "addRel": { "char": "vinh", "delta": -2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 5 } },
-            { "addStat": { "stat": "KyLuat", "delta": -6 } }
+            {
+              "setFlag": "che_giau_loi_khang"
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": -2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 5
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -6
+              }
+            }
           ],
           "next": "ch1_ep2_29a_ganh_thay_khang"
         },
@@ -653,11 +953,33 @@
           "id": "c_bao_cao_trung_thuc",
           "label": "Gạch chéo hai dòng trống đúng điều lệnh và cùng Khang lên báo thẳng thầy Vinh lúc sáu giờ kém",
           "effects": [
-            { "setFlag": "bao_cao_trung_thuc_quang_trung" },
-            { "addRel": { "char": "khang", "delta": -1 } },
-            { "addRel": { "char": "vinh", "delta": 2 } },
-            { "addStat": { "stat": "KyLuat", "delta": 6 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": -2 } }
+            {
+              "setFlag": "bao_cao_trung_thuc_quang_trung"
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": -1
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 6
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": -2
+              }
+            }
           ],
           "next": "ch1_ep2_29b_bao_cao_thang"
         },
@@ -665,12 +987,39 @@
           "id": "c_kiem_tra_bo_sung",
           "label": "Rủ Khang xuống kiểm tra lại khóa niêm phong tủ súng ngay trong đêm, lập biên bản bổ sung trung thực và cùng chịu phạt tập thể",
           "effects": [
-            { "setFlag": "bao_cao_trung_thuc_quang_trung" },
-            { "addRel": { "char": "khang", "delta": 1 } },
-            { "addRel": { "char": "vinh", "delta": 1 } },
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } }
+            {
+              "setFlag": "bao_cao_trung_thuc_quang_trung"
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 1
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            }
           ],
           "next": "ch1_ep2_29c_kiem_tra_bo_sung"
         },
@@ -678,11 +1027,33 @@
           "id": "c_ky_lui_gio",
           "label": "Che đèn pin dưới chăn để Khang ký lùi giờ cho khớp dòng trống trước khi nộp sổ sáng mai",
           "effects": [
-            { "setFlag": "che_giau_loi_khang" },
-            { "addRel": { "char": "khang", "delta": -1 } },
-            { "addRel": { "char": "vinh", "delta": -3 } },
-            { "addStat": { "stat": "KyLuat", "delta": -8 } },
-            { "addStat": { "stat": "TiepTe", "delta": 1 } }
+            {
+              "setFlag": "che_giau_loi_khang"
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": -1
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": -3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": -8
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TiepTe",
+                "delta": 1
+              }
+            }
           ],
           "next": "ch1_ep2_29d_ky_lui_gio"
         }
@@ -755,7 +1126,7 @@
       "speaker": "vinh",
       "speakerTitle": "Đại úy Trần Quốc Vinh",
       "mood": "somber",
-      "text": "Các cậu nhìn kỹ vết mực còn hơi bóng trên hai dòng khóa tủ súng này đi. Đêm qua trời nồm ẩm, mực viết từ bốn giờ sáng hôm trước phải thấm khô lì vào thớ giấy, không thể còn ánh xanh mới toanh như dòng vừa viết dưới ánh đèn yếu lúc nửa đêm thế này.\n\nTôi không giữ Khang lại học viện vì cậu ta đưa người bệnh đi cấp cứu và tủ súng vẫn còn nguyên niêm phong. Nhưng hai cậu vừa tự làm hỏng điều quan trọng nhất trước ngày rời trường: thói quen sửa sổ cho đẹp mắt cấp trên.\n\nChữ ký giả có thể qua được một buổi sáng bận rộn, nhưng không qua được một đêm gác ngoài tiền tiêu đâu. Tôi ghi cảnh cáo vào hồ sơ hai cậu; xuống sân tập hợp ngay đi.",
+      "text": "Các cậu nhìn kỹ vết mực còn hơi bóng trên hai dòng khóa tủ súng này đi. Đêm qua trời nồm ẩm, mực viết từ bốn giờ sáng hôm trước phải thấm khô lì vào thớ giấy, không thể còn ánh xanh mới toanh như dòng vừa viết vội dưới ánh đèn pin yếu lúc nửa đêm thế này.\n\nTôi không giữ Khang lại học viện vì cậu ta đưa người bệnh đi cấp cứu và tủ súng vẫn còn nguyên niêm phong. Nhưng hai cậu vừa tự làm hỏng điều quan trọng nhất trước ngày rời trường: thói quen sửa sổ cho đẹp mắt cấp trên.\n\nChữ ký giả có thể qua được một buổi sáng bận rộn, nhưng không qua được một đêm gác ngoài tiền tiêu đâu. Tôi ghi cảnh cáo vào hồ sơ hai cậu; xuống sân tập hợp ngay đi.",
       "next": "ch1_ep2_31_hanh_lang_truoc_le"
     },
     {
@@ -766,11 +1137,15 @@
       "text": "Sáu giờ mười lăm sáng, tiếng kẻng tập hợp chuẩn bị lễ bế giảng vang lên lảnh lót khắp khu nội trú. Học viên các phòng ùa ra hành lang trong bộ quân phục mới thẳng nếp, mùi vải hồ cứng còn thoang thoảng quanh cổ áo, ba lô xếp thành hàng ngay ngắn dọc mép hiên gạch.\n\nTừ dãy nhà văn thư đi sang, Vũ Minh Quang đã cài kín cúc áo, tay ôm tập hồ sơ cá nhân vừa ký xác nhận xong. Thấy tôi và Khang bước xuống bậc tam cấp với quân trang gọn gàng, Quang khẽ dừng bước bên cột hiên, xoay nắp chiếc bút máy ba vòng như thói quen cũ.",
       "branches": [
         {
-          "condition": { "flag": "che_giau_loi_khang" },
+          "condition": {
+            "flag": "che_giau_loi_khang"
+          },
           "next": "ch1_ep2_32a_quang_nghi_ho_so"
         },
         {
-          "condition": { "flag": "bao_cao_trung_thuc_quang_trung" },
+          "condition": {
+            "flag": "bao_cao_trung_thuc_quang_trung"
+          },
           "next": "ch1_ep2_32b_quang_ton_trong"
         }
       ],
@@ -817,9 +1192,21 @@
           "id": "c_ghi_ten_khang",
           "label": "Viết ngay tên Lê Minh Khang vào dòng đầu tiên — người bạn giường tầng cùng bước ra từ cổng Quang Trung",
           "effects": [
-            { "setFlag": "ghi_ten_khang_trang_dau" },
-            { "addRel": { "char": "khang", "delta": 2 } },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
+            {
+              "setFlag": "ghi_ten_khang_trang_dau"
+            },
+            {
+              "addRel": {
+                "char": "khang",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 3
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_trang_dau_khang",
@@ -834,11 +1221,33 @@
           "id": "c_ghi_ten_bon_nguoi",
           "label": "Ghi tên cả bốn người đã giữ nhịp chặng đầu — thầy Vinh, Khang, Quang và bác tài Bảy — kèm ngày rời trường",
           "effects": [
-            { "setFlag": "ghi_ten_khang_trang_dau" },
-            { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
-            { "addStat": { "stat": "NhanTamDan", "delta": 2 } },
-            { "addRel": { "char": "quang", "delta": 1 } },
-            { "addRel": { "char": "bay", "delta": 1 } },
+            {
+              "setFlag": "ghi_ten_khang_trang_dau"
+            },
+            {
+              "addStat": {
+                "stat": "TinhDongDoi",
+                "delta": 2
+              }
+            },
+            {
+              "addStat": {
+                "stat": "NhanTamDan",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "quang",
+                "delta": 1
+              }
+            },
+            {
+              "addRel": {
+                "char": "bay",
+                "delta": 1
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_trang_dau_bon_ten",
@@ -853,9 +1262,24 @@
           "id": "c_ghi_loi_sai_dem_qua",
           "label": "Viết câu nhắc nhở của thầy Vinh về ba nhịp chậm và bài học sổ trực đêm qua lên đầu trang để tự răn mình",
           "effects": [
-            { "addStat": { "stat": "KyLuat", "delta": 4 } },
-            { "addStat": { "stat": "SiKhi", "delta": 2 } },
-            { "addRel": { "char": "vinh", "delta": 1 } },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 4
+              }
+            },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 2
+              }
+            },
+            {
+              "addRel": {
+                "char": "vinh",
+                "delta": 1
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_trang_dau_bai_hoc",
@@ -870,8 +1294,18 @@
           "id": "c_de_trang_cho_thien_minh",
           "label": "Gấp sổ bỏ lại vào túi áo ngực trái, dành trang đầu tiên cho đêm gác thực chiến đầu tiên tại Thiên Minh",
           "effects": [
-            { "addStat": { "stat": "SiKhi", "delta": 3 } },
-            { "addStat": { "stat": "KyLuat", "delta": 2 } },
+            {
+              "addStat": {
+                "stat": "SiKhi",
+                "delta": 3
+              }
+            },
+            {
+              "addStat": {
+                "stat": "KyLuat",
+                "delta": 2
+              }
+            },
             {
               "addJournal": {
                 "id": "jrn_trang_dau_de_trong",
@@ -901,7 +1335,7 @@
       "speaker": "khang",
       "speakerTitle": "Lê Minh Khang",
       "mood": "warm",
-      "text": "Trời đất, ông ghi luôn cả tên thầy Vinh, thằng Quang với bác tài Bảy chung một hàng đầu tiên với tui luôn hả? Coi bộ trang giấy của ông chật chội ngay từ bữa xuất quân rồi đó nha!\n\nNhưng mà nhìn bốn cái tên nằm chung một trang lại thấy ấm bụng thiệt. Thằng Quang tuy càu nhàu khó tính mà nó gánh được phần giấy tờ, bác Bảy thì lo phần dầu xe bánh xích, thầy Vinh giữ nhịp đằng sau.\n\nLeo lên xe đi ông, chắc tới khúc cua kia là bác Bảy hú còi chuyển số rồi đó!",
+      "text": "Trời đất, ông ghi luôn cả tên thầy Vinh, thằng Quang với bác tài Bảy chung một hàng đầu tiên với tui luôn hả? Coi bộ trang giấy của ông chật chội ngay từ bữa xuất quân rồi đó nha!\n\nNhưng mà nhìn bốn cái tên nằm chung một trang lại thấy ấm bụng thiệt. Thằng Quang tuy càu nhàu khó tính mà nó gánh được phần giấy tờ, bác Bảy thì lo phần dầu xe bánh xích với hộp kẹo gừng, thầy Vinh giữ nhịp đằng sau.\n\nLeo lên xe đi ông, chắc tới khúc cua kia là bác Bảy hú còi chuyển số rồi đó!",
       "next": "ch1_ep2_36_bay_len_xe_chuyen_tuyen"
     },
     {

@@ -27,6 +27,7 @@ import { CommandHeader } from "../../components/military/MilitaryUI";
 import { soundManager } from "../../game/audio";
 import type { GameState } from "../../game/types";
 import { loadStoryChapter, STORY_CHAPTER_GROUPS, STORY_EPISODES_META } from "./storyCatalog";
+import { getCharacterPortraitSrc, resolveStoryNodeArt } from "./storyArt";
 import {
   advanceLinearNode,
   applyChoiceToSave,
@@ -89,7 +90,8 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [timerProgressPct, setTimerProgressPct] = useState(100);
 
-  const feedEndRef = useRef<HTMLDivElement>(null);
+  const feedScrollRef = useRef<HTMLDivElement>(null);
+  const latestItemRef = useRef<HTMLDivElement>(null);
   const toastCounter = useRef(0);
   const saveRef = useRef<StoryCampaignSave | null>(save);
   saveRef.current = save;
@@ -130,12 +132,42 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
 
   const currentNode = save ? nodeMap.get(save.currentNodeId) ?? null : null;
 
-  // Scroll to newest node in reader
+  // Scroll to newest node in reader without letting sticky header clip comic panel or speaker title
   useEffect(() => {
-    if (viewMode === "reader") {
-      feedEndRef.current?.scrollIntoView({ behavior: state.settings.reducedMotion ? "auto" : "smooth" });
-    }
-  }, [viewMode, save?.history.length, state.settings.reducedMotion]);
+    if (viewMode !== "reader") return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const container = feedScrollRef.current;
+        const el = latestItemRef.current;
+        if (!container || !el) return;
+        const containerRect = container.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const TOP_PAD = 12;
+        const BOTTOM_PAD = 12;
+        const overflowBottom = elRect.bottom - (containerRect.bottom - BOTTOM_PAD);
+        const topAfterBottomAlign = elRect.top - Math.max(0, overflowBottom);
+
+        if (elRect.top < containerRect.top + TOP_PAD || topAfterBottomAlign < containerRect.top + TOP_PAD) {
+          const targetTop = Math.max(0, container.scrollTop + (elRect.top - containerRect.top) - TOP_PAD);
+          container.scrollTo({
+            top: targetTop,
+            behavior: state.settings.reducedMotion ? "auto" : "smooth",
+          });
+        } else if (overflowBottom > 0) {
+          container.scrollTo({
+            top: container.scrollTop + overflowBottom,
+            behavior: state.settings.reducedMotion ? "auto" : "smooth",
+          });
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [viewMode, save?.history.length, activeChapter?.id, state.settings.reducedMotion]);
 
   const openChapterInReader = useCallback(
     async (chapterId: string, mode: "resume" | "snapshot" | "fresh") => {
@@ -722,14 +754,19 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px]">
         {/* Story Column */}
         <div className="min-h-0 flex flex-col">
-          <div className="flex-1 overflow-y-auto px-4 py-5 space-y-3.5">
-            <div className="max-w-2xl mx-auto space-y-3.5">
+          <div ref={feedScrollRef} className="flex-1 overflow-y-auto px-3 sm:px-4 pt-3 pb-24">
+            <div className="max-w-2xl mx-auto space-y-3">
               {save.history.map((item, idx) => {
+                const isLatest = idx === save.history.length - 1;
                 if (item.kind === "picked") {
                   return (
-                    <div key={`picked-${idx}`} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-xl bg-emerald-950/50 border border-emerald-600/40 px-3.5 py-2 text-xs text-emerald-100">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-0.5">
+                    <div
+                      key={`picked-${idx}`}
+                      ref={isLatest ? latestItemRef : undefined}
+                      className="flex justify-end"
+                    >
+                      <div className="max-w-[85%] rounded-xl bg-emerald-950/50 border border-emerald-600/40 px-3 py-1.5 text-[9.5px] leading-snug text-emerald-100">
+                        <span className="block text-[8.5px] font-bold uppercase tracking-wider text-emerald-400 mb-0.5">
                           Lựa chọn của bạn
                         </span>
                         {item.label}
@@ -740,6 +777,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
 
                 const node = item.nodeId ? nodeMap.get(item.nodeId) : undefined;
                 if (!node) return null;
+                const art = resolveStoryNodeArt(node, activeChapter.chapterNumber);
 
                 if (node.type === "dialogue") {
                   const charMeta = node.speaker ? STORY_CHARACTERS_META[node.speaker] : undefined;
@@ -748,134 +786,198 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                   const paragraphs = splitParagraphs(node.text);
 
                   return (
-                    <article
-                      key={node.id}
-                      className="rounded-2xl bg-slate-900/95 border border-slate-700/80 border-l-4 p-4 flex gap-3.5 items-start shadow-lg"
-                      style={{ borderLeftColor: avatarColor }}
-                    >
-                      <div
-                        className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center font-black text-xs text-slate-950 shadow-sm mt-0.5"
-                        style={{ backgroundColor: avatarColor }}
+                    <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                      <article
+                        className="rounded-2xl overflow-hidden bg-slate-900/95 border border-slate-700/80 border-l-4 shadow-lg"
+                        style={{ borderLeftColor: avatarColor }}
                       >
-                        {getInitials(charMeta?.displayName || speakerLabel)}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-800/80 pb-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-extrabold tracking-tight" style={{ color: avatarColor }}>
-                              {speakerLabel}
-                            </span>
-                            {charMeta?.region && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-slate-400 font-semibold">
-                                {charMeta.region}
-                              </span>
+                        <div className="relative h-[136px] sm:h-[168px] w-full overflow-hidden bg-slate-950 border-b border-slate-800/80">
+                          <img
+                            src={art.sceneSrc}
+                            alt=""
+                            loading="eager"
+                            decoding="async"
+                            className={`w-full h-full object-cover ${art.framingClass} opacity-80`}
+                          />
+                          <div className={`absolute inset-0 bg-gradient-to-t ${art.moodOverlayClass}`} />
+                          <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3 flex items-end gap-2.5">
+                            {art.charSrc ? (
+                              <img
+                                src={art.charSrc}
+                                alt={speakerLabel}
+                                loading="eager"
+                                decoding="async"
+                                className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover object-top border-2 shadow-xl shrink-0 bg-slate-900"
+                                style={{ borderColor: avatarColor }}
+                              />
+                            ) : (
+                              <div
+                                className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl shrink-0 flex items-center justify-center font-black text-xs text-slate-950 shadow-xl border-2 border-slate-900"
+                                style={{ backgroundColor: avatarColor }}
+                              >
+                                {getInitials(charMeta?.displayName || speakerLabel)}
+                              </div>
                             )}
+                            <div className="min-w-0 flex-1 drop-shadow">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className="text-[11px] font-extrabold tracking-tight bg-slate-950/75 px-2 py-0.5 rounded-md border border-slate-700/70"
+                                  style={{ color: avatarColor }}
+                                >
+                                  {speakerLabel}
+                                </span>
+                                {charMeta?.region && (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-slate-950/80 border border-slate-700/80 text-slate-300 font-semibold">
+                                    {charMeta.region}
+                                  </span>
+                                )}
+                              </div>
+                              {node.location && (
+                                <div className="text-[9px] uppercase tracking-wider text-slate-200/90 font-semibold mt-1 truncate">
+                                  {node.location}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          {node.location && (
-                            <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                              {node.location}
-                            </span>
-                          )}
                         </div>
-                        <div className="space-y-3 text-[15px] leading-7 text-slate-50 font-medium">
+
+                        <div className="p-3 space-y-2 text-[9px] leading-[1.68] text-slate-50 font-medium">
                           {paragraphs.map((para, pIdx) => (
                             <p key={pIdx} className="whitespace-pre-line">
                               {para}
                             </p>
                           ))}
                         </div>
-                      </div>
-                    </article>
+                      </article>
+                    </div>
                   );
                 }
 
                 if (node.type === "dispatch") {
                   const paragraphs = splitParagraphs(node.text);
                   return (
-                    <article
-                      key={node.id}
-                      className="rounded-xl bg-slate-950 border border-dashed border-amber-500/70 p-4 font-mono text-xs text-amber-200 shadow-inner space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold tracking-wider">
-                          <Radio className="w-3 h-3" />
-                          <span>CÔNG ĐIỆN / VÔ TUYẾN</span>
-                        </div>
-                        {node.location && (
-                          <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                            {node.location}
+                    <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                      <article className="rounded-xl overflow-hidden bg-slate-950 border border-dashed border-amber-500/70 shadow-inner">
+                        <div className="relative h-[104px] sm:h-[124px] w-full overflow-hidden border-b border-amber-500/35 bg-slate-950">
+                          <img
+                            src={art.sceneSrc}
+                            alt=""
+                            loading="eager"
+                            decoding="async"
+                            className={`w-full h-full object-cover ${art.framingClass} opacity-65`}
+                          />
+                          <div className={`absolute inset-0 bg-gradient-to-t ${art.moodOverlayClass}`} />
+                          <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between gap-2 flex-wrap">
+                            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-950/85 border border-amber-500/40 text-amber-300 text-[9px] font-bold tracking-wider font-mono">
+                              <Radio className="w-3 h-3" />
+                              <span>CÔNG ĐIỆN / VÔ TUYẾN</span>
+                            </div>
+                            {node.location && (
+                              <span className="text-[9px] uppercase tracking-wider text-slate-200/90 font-mono bg-slate-950/75 px-2 py-0.5 rounded">
+                                {node.location}
+                              </span>
+                            )}
                           </div>
-                        )}
-                      </div>
-                      <div className="space-y-2.5 leading-relaxed">
-                        {paragraphs.map((para, pIdx) => (
-                          <p key={pIdx} className="whitespace-pre-line">
-                            {para}
-                          </p>
-                        ))}
-                      </div>
-                    </article>
+                        </div>
+                        <div className="p-3 font-mono text-[8.5px] leading-relaxed text-amber-200 space-y-2">
+                          {paragraphs.map((para, pIdx) => (
+                            <p key={pIdx} className="whitespace-pre-line">
+                              {para}
+                            </p>
+                          ))}
+                        </div>
+                      </article>
+                    </div>
                   );
                 }
 
                 if (node.type === "choice") {
                   const paragraphs = splitParagraphs(node.text);
                   return (
+                    <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                      <article className="rounded-2xl overflow-hidden bg-amber-950/25 border border-amber-500/45 shadow-md">
+                        <div className="relative h-[156px] sm:h-[196px] w-full overflow-hidden bg-slate-950 border-b border-amber-500/30">
+                          <img
+                            src={art.sceneSrc}
+                            alt=""
+                            loading="eager"
+                            decoding="async"
+                            className={`w-full h-full object-cover ${art.framingClass}`}
+                          />
+                          <div className={`absolute inset-0 bg-gradient-to-t ${art.moodOverlayClass}`} />
+                          <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3 flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[9px] font-bold uppercase tracking-widest text-amber-300 bg-slate-950/80 border border-amber-500/40 px-2 py-0.5 rounded">
+                              TÌNH HUỐNG QUYẾT ĐỊNH
+                            </span>
+                            {node.location && (
+                              <span className="text-[9px] uppercase tracking-wider text-amber-100/90 font-bold bg-slate-950/75 px-2 py-0.5 rounded">
+                                {node.location}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="p-3 text-[9px] text-amber-100 leading-[1.68] space-y-2">
+                          {paragraphs.map((para, pIdx) => (
+                            <p key={pIdx} className="whitespace-pre-line">
+                              {para}
+                            </p>
+                          ))}
+                        </div>
+                      </article>
+                    </div>
+                  );
+                }
+
+                const narrationParagraphs = splitParagraphs(node.text);
+                const isEndingNode = node.type === "ending";
+                return (
+                  <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
                     <article
-                      key={node.id}
-                      className="rounded-2xl bg-amber-950/25 border border-amber-500/45 p-4 text-[14.5px] text-amber-100 leading-7 space-y-2"
+                      className={`rounded-2xl overflow-hidden border shadow-sm ${
+                        isEndingNode
+                          ? "bg-amber-950/20 border-amber-500/50 text-slate-100"
+                          : node.mood === "urgent"
+                            ? "bg-rose-950/20 border-rose-500/40 text-slate-200"
+                            : node.mood === "warm"
+                              ? "bg-slate-900/55 border-amber-500/30 text-slate-200"
+                              : "bg-slate-900/50 border-slate-800/90 text-slate-300"
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                          TÌNH HUỐNG QUYẾT ĐỊNH
-                        </span>
-                        {node.location && (
-                          <span className="text-[10px] uppercase tracking-wider text-amber-400/80 font-bold">
-                            {node.location}
+                      <div className="relative h-[156px] sm:h-[196px] w-full overflow-hidden bg-slate-950 border-b border-slate-800/70">
+                        <img
+                          src={art.sceneSrc}
+                          alt=""
+                          loading="eager"
+                          decoding="async"
+                          className={`w-full h-full object-cover ${art.framingClass}`}
+                        />
+                        <div className={`absolute inset-0 bg-gradient-to-t ${art.moodOverlayClass}`} />
+                        <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3 flex items-center justify-between gap-2 flex-wrap">
+                          <span
+                            className={`text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded border ${
+                              isEndingNode
+                                ? "text-amber-300 bg-slate-950/85 border-amber-500/50"
+                                : "text-slate-200 bg-slate-950/80 border-slate-700/80"
+                            }`}
+                          >
+                            {isEndingNode ? "KẾT CỤC CHIẾN DỊCH" : "DẪN CHUYỆN"}
                           </span>
-                        )}
+                          {node.location && (
+                            <span className="text-[9px] uppercase tracking-wider text-slate-200/90 font-semibold bg-slate-950/75 px-2 py-0.5 rounded">
+                              {node.location}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="space-y-3">
-                        {paragraphs.map((para, pIdx) => (
+                      <div className="p-3 space-y-2 text-[9px] leading-[1.68]">
+                        {narrationParagraphs.map((para, pIdx) => (
                           <p key={pIdx} className="whitespace-pre-line">
                             {para}
                           </p>
                         ))}
                       </div>
                     </article>
-                  );
-                }
-
-                const narrationParagraphs = splitParagraphs(node.text);
-                return (
-                  <article
-                    key={node.id}
-                    className={`rounded-2xl border p-4 sm:p-5 space-y-2.5 shadow-sm ${
-                      node.mood === "urgent"
-                        ? "bg-rose-950/20 border-rose-500/40 text-slate-200"
-                        : node.mood === "warm"
-                          ? "bg-slate-900/55 border-amber-500/30 text-slate-200"
-                          : "bg-slate-900/50 border-slate-800/90 text-slate-300"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-800/60 pb-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                        DẪN CHUYỆN
-                      </span>
-                      {node.location && (
-                        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                          {node.location}
-                        </span>
-                      )}
-                    </div>
-                    <div className="space-y-3 text-[14.5px] leading-7">
-                      {narrationParagraphs.map((para, pIdx) => (
-                        <p key={pIdx} className="whitespace-pre-line">
-                          {para}
-                        </p>
-                      ))}
-                    </div>
-                  </article>
+                  </div>
                 );
               })}
 
@@ -936,8 +1038,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                 </section>
               )}
 
-              <div ref={feedEndRef} />
-            </div>
+              </div>
           </div>
 
           {/* Urgent Countdown Bar */}
@@ -973,7 +1074,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                       {idx + 1}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs sm:text-sm font-bold text-slate-100 leading-snug">
+                      <span className="block text-[10px] sm:text-[10.5px] font-bold text-slate-100 leading-snug">
                         {choice.label}
                       </span>
                     </span>
@@ -1120,12 +1221,21 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                       const st = save.characterStates[charId] ?? "alive";
                       const stUi = CHARACTER_STATUS_LABELS[st];
                       const relVal = save.relationships[charId];
+                      const charPortrait = getCharacterPortraitSrc(charId);
                       return (
                         <div
                           key={charId}
-                          className="rounded-lg bg-slate-950/70 border border-slate-800 p-2.5 flex items-center justify-between gap-2"
+                          className="rounded-lg bg-slate-950/70 border border-slate-800 p-2.5 flex items-center justify-between gap-2.5"
                         >
-                          <div className="min-w-0">
+                          {charPortrait && (
+                            <img
+                              src={charPortrait}
+                              alt={def.displayName}
+                              loading="lazy"
+                              className="w-9 h-9 rounded-lg object-cover object-top border border-slate-700 shrink-0 bg-slate-900"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
                             <div className="text-xs font-bold text-slate-100 truncate">{def.displayName}</div>
                             <div className="text-[11px] text-slate-400">
                               {def.region}

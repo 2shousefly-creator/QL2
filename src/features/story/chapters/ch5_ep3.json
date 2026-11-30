@@ -67,7 +67,7 @@
           { "charState": { "char": "khang", "state": "alive" } }
         ]
       },
-      "text": "Trời ơi, Đại Tá Lữ đoàn trưởng tới rồi hả! Tui đứng dầm mưa ngoài cọc neo từ hồi nghe tiếng máy xuồng đầu vàm tới giờ, nước ngập ngang ống đồng mà thấy ba ngôi sao mới tinh trên vai ông tự nhiên hết lạnh luôn.\n\nVô mái tôn tránh nước cái đã ông bạn giường tầng. Cho tui gõ hai cái lên vai coi cái lưng gánh cả lữ đoàn có bị sụm xuống không nào — còn nghe nhau là còn đội hình! Tiểu đoàn cơ động của tui mới rút từ cụm chốt ven đê về đây hồi khuya, lính tráng đứa nào chân cũng trắng bệch như ngâm nước mắm hết trơn.\n\nTui bật nắp bật lửa kêu tách một cái lấy hên thôi chứ không dám hút đâu, mùi dầu xuồng nồng lắm. Mà nhận cái bàn đồ Thiên Lang này ông nhớ lời tui dặn hoài nha: coi chừng cái bản đồ nó lừa mắt mình đó nha, trên giấy vẽ nguyên mảng xanh lơ phẳng lì chứ lội xuống là hố bom cũ với bờ đê vỡ ngập tới cổ đó.",
+      "text": "Trời ơi, Đại Tá Lữ đoàn trưởng tới rồi hả! Tui đứng dầm mưa ngoài cọc neo từ hồi nghe tiếng máy xuồng đầu vàm tới giờ, nước ngập ngang ống đồng mà thấy ba ngôi sao mới tinh trên vai ông tự nhiên hết lạnh luôn.\n\nVô mái tôn tránh nước cái đã ông bạn giường tầng. Đưa vai đây tui gõ hai cái coi cái lưng gánh cả lữ đoàn có bị sụm xuống không nào — còn nghe nhau là còn đội hình! Tiểu đoàn cơ động của tui mới rút từ cụm chốt ven đê về hồi khuya, lính tráng đứa nào bàn chân cũng trắng bệch nhăn nheo như ngâm nước mắm hết trơn.\n\nThèm châm điếu thuốc lắm mà mùi dầu xuồng nồng quá, bật cái bật lửa nghe tiếng tách lấy hên thôi. Mà nhận bản đồ Thiên Lang này ông nhớ lời tui dặn nha: coi chừng cái bản đồ nó lừa mắt mình đó nha, trên giấy vẽ nguyên mảng xanh lơ phẳng lì như hồ bơi chứ lội xuống là hố bom cũ với bờ đê vỡ ngập tới cổ đó.",
       "effects": [
         { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
         { "addRel": { "char": "khang", "delta": 1 } }
@@ -93,7 +93,7 @@
       "type": "narration",
       "location": "Cầu gỗ kho gạo nổi — Căn cứ Thiên Lang",
       "mood": "somber",
-      "text": "Mưa rào quất rát mặt khi chiếc xuồng máy ghé sát cầu gỗ tạm bắc vào kho gạo nổi Thiên Lang. Đứng đón tôi chỉ có mấy chiến sĩ cảnh vệ ướt sũng áo mưa cánh dơi và tiếng nước lũ cuồn cuộn vỗ vào hàng cọc tre.\n\nTrong túi áo ngực trái, mặt kim loại lạnh của chiếc bật lửa cũ cấn nhẹ bên cạnh chiếc đồng hồ mặt kính nứt từ trận Cầu Xích Thủy. Tôi đưa tay phải tự gõ khẽ hai nhịp lên vai trái mình, nghe tiếng vải ướt sột soạt như cố gọi lại chút hơi ấm của người bạn đồng khóa đã nằm lại ven sông.\n\nNếu Lê Minh Khang còn đứng ở bến xuồng này, hẳn nó đã cười khà bảo đừng bao giờ tin vào những mảng màu xanh phẳng lì trên bản đồ tham mưu. Tôi bước lên cầu gỗ, giữ chặt xắc cốt bước vào phòng tác chiến.",
+      "text": "Mưa rào quất rát mặt khi chiếc xuồng máy ghé sát cầu gỗ tạm bắc vào kho gạo nổi Thiên Lang. Đứng đón tôi chỉ có mấy chiến sĩ cảnh vệ ướt sũng áo mưa cánh dơi và tiếng nước lũ cuồn cuộn vỗ vào hàng cọc tre.\n\nTrong túi áo ngực trái, vỏ đồng lạnh của chiếc bật lửa cũ cấn nhẹ bên cạnh thẻ bài kim loại và chiếc đồng hồ mặt kính nứt từ trận Cầu Xích Thủy. Tôi đưa tay phải tự gõ khẽ hai nhịp lên vai trái mình, nghe tiếng vải ướt sột soạt giữa màn mưa trắng.\n\nNếu Lê Minh Khang còn đứng ở bến xuồng này, hẳn nó đã cười khà bảo đừng bao giờ tin những mảng màu xanh phẳng lì trên bản đồ tham mưu. Tôi bước lên cầu gỗ, siết chặt quai xắc cốt bước vào phòng tác chiến.",
       "effects": [
         { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }
       ],
@@ -106,7 +106,7 @@
       "speaker": "ha",
       "speakerTitle": "Thiếu tá Y sĩ Nguyễn Thu Hà",
       "mood": "tense",
-      "text": "Chào Thủ trưởng mới về nhận Lữ đoàn Thiên Lang. Xin lỗi vì tôi không trải kịp sơ đồ tác chiến sạch sẽ, cả bàn chỉ huy chỉ còn đủ chỗ cho tấm bản đồ gấp tay cỡ nhỏ này thôi — phần rìa dưới đã ngấm nước mưa từ đêm qua.\n\nTôi vừa rút chiếc bút chì 2B trên vành mũ xuống chấm lại bảy điểm đen đây: ba trạm xá xã đã tắt máy phát điện từ bốn giờ sáng vì hết dầu chạy máy, còn bốn điểm trường học trên gò cao đang kẹt hơn ba trăm cụ già với trẻ nhỏ chưa có xuồng tiếp cận. Thủ trưởng nhìn kỹ mấy nét chì đậm này đi, mực nước chỉ cần dâng thêm bốn tấc nữa là ngập tới bệ cửa sổ lớp học.\n\nNgười ta cứ quen nhìn những đường đỏ mũi tên tiến công mà quên mất những chấm tròn nhỏ xíu đánh dấu đường đi học của tụi nhỏ và buồng sinh của các sản phụ vùng trũng. Nếu không giữ nổi mấy mái nhà ấy qua mùa lũ này, mai kia có thắng lớn trên bản đồ thì hậu phương cũng trống hoác mất thôi.\n\nTôi mang theo bản đồ này sang đây không phải để xin thêm lời hứa chung chung đâu Thủ trưởng. Quân y chúng tôi cần tuyến xuồng và thuốc kháng sinh ngay trong chiều nay, chứ không thể chờ bộ máy giấy tờ duyệt xong báo cáo thiệt hại.",
+      "text": "Chào Thủ trưởng mới về nhận Lữ đoàn Thiên Lang. Xin lỗi vì tôi không trải kịp sơ đồ tác chiến sạch sẽ, cả bàn chỉ huy chỉ còn đủ chỗ cho tấm bản đồ gấp tay cỡ nhỏ này thôi — phần rìa dưới đã ngấm nước mưa từ đêm qua.\n\nBảy điểm đen tôi vừa khoanh chì 2B trên góc bản đồ đây: ba trạm xá xã đã tắt máy phát điện từ bốn giờ sáng vì cạn dầu, còn bốn điểm trường học trên gò cao đang kẹt hơn ba trăm cụ già với trẻ nhỏ chưa có xuồng tiếp cận. Thủ trưởng nhìn kỹ mấy nét chì đậm này đi, mực nước chỉ cần dâng thêm bốn tấc nữa là ngập tới bệ cửa sổ lớp học.\n\nNgười ta cứ quen nhìn những đường đỏ mũi tên tiến công mà quên mất những chấm tròn nhỏ xíu đánh dấu đường đi học của tụi nhỏ và buồng sinh của các sản phụ vùng trũng. Nếu không giữ nổi mấy mái nhà ấy qua mùa lũ này, mai kia có thắng lớn trên sa bàn thì hậu phương cũng trống hoác mất thôi.\n\nTôi mang bản đồ này sang đây không phải để xin thêm lời hứa suông đâu Thủ trưởng. Quân y chúng tôi cần tuyến xuồng và thuốc kháng sinh ngay chiều nay, chứ không chờ nổi bộ máy giấy tờ duyệt xong báo cáo thiệt hại.",
       "effects": [
         { "unlockRelic": "ban_do_thien_lang" },
         { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
@@ -177,7 +177,7 @@
       "speakerTitle": "Đại úy Trần Mỹ Linh",
       "mood": "tense",
       "condition": { "charAlive": "linh" },
-      "text": "Báo cáo Thủ trưởng, em vừa đối chiếu xong băng ghi tần số 42.6 MHz với tập hồ sơ của chị Thảo. Giữa lúc giông sét đánh rát ngoài đồng ngập, toàn bộ các kênh khác đều rè đặc nhiễu khí quyển, chỉ riêng hai quãng phát lúc 01 giờ 15 và 03 giờ 40 lại trong vắt lạ thường.\n\nSóng sạch quá mới là sóng có bẫy. Ngón tay em đo được độ trễ phản hồi chỉ khoảng ba trăm mili-giây — chứng tỏ đài thu phát của đối phương đặt ngay trong vòng bán kính mười cây số quanh cụm kho Cửa Đông chứ không phải từ bên kia sông.\n\nChỉ cần Thủ trưởng gật đầu cho phép đóng tạm hai luồng sà lan giả để thử phản ứng, em và tổ giải mã có thể khóa tọa độ máy phát lén đó trong vòng bốn mươi phút.",
+      "text": "Báo cáo Thủ trưởng, em vừa đối chiếu xong băng ghi tần số 42.6 MHz với tập hồ sơ của chị Thảo. Giữa lúc giông sét đánh rát ngoài đồng ngập, toàn bộ các kênh khác đều rè đặc nhiễu khí quyển, chỉ riêng hai quãng phát lúc 01 giờ 15 và 03 giờ 40 lại trong vắt lạ thường.\n\nSóng sạch quá mới là sóng có bẫy. Máy đo độ trễ phản hồi chỉ khoảng ba trăm mili-giây — chứng tỏ đài thu phát của đối phương đặt ngay trong vòng bán kính mười cây số quanh cụm kho Cửa Đông chứ không phải từ bên kia sông.\n\nChỉ cần Thủ trưởng gật đầu cho đóng tạm hai luồng sà lan giả để thử phản ứng, em và tổ giải mã có thể khóa tọa độ máy phát lén đó trong vòng bốn mươi phút.",
       "effects": [
         { "addRel": { "char": "linh", "delta": 1 } }
       ],
@@ -441,7 +441,7 @@
       "type": "narration",
       "location": "Đài Quan Sát Mái Tôn — Lữ Đoàn Thiên Lang",
       "mood": "urgent",
-      "text": "Bảy giờ sáng, cơn mưa nguồn dồn xuống khiến mực nước sông Đáy Lang vượt mức lịch sử, tràn qua mặt bê tông của Đập Tràn Thiên Lang gần nửa mét. Nước đục ngầu cuồn cuộn gầm réo như muốn bứng cả những hàng cọc tiêu bằng sắt ra khỏi chân đập.\n\nTừng đám lục bình, cành tre gãy và váng dầu đục ngầu xoáy tít qua các trụ cầu tràn, kéo theo tiếng rền ầm ầm từ sâu dưới lòng sông. Trên mái tôn đài quan sát, mỗi hạt mưa quất xuống nghe nặng như sỏi ném khiến những người lính trực ban phải hét thật to mới nghe rõ khẩu lệnh của nhau.\n\nCùng một lúc, hai tín hiệu cấp cứu đỏ rực bật sáng trên bảng điều phối chiến trường. Tại đầu đập tràn ngập nước, đoàn xe tải hai cầu chở huyết thanh, kháng sinh và ngòi nổ cối của bác tài Phan Văn Bảy đang bị kẹt cứng giữa dòng chảy xiết dưới làn pháo cầm canh của địch.\n\nCách đó ba cây số về phía hạ lưu, trên biển nước trắng xóa mênh mông, đội xuồng tôn của anh nuôi Trần Văn Tám đang chật vật chở cơm nóng và bốc dỡ các cụ già, em nhỏ khỏi mái trường cấp một sắp sập bờ kè.",
+      "text": "Bảy giờ sáng, lũ nguồn đổ dồn đẩy mực nước sông Đáy Lang vượt mức lịch sử, tràn qua mặt bê tông Đập Tràn Thiên Lang gần nửa mét. Dòng nước đục ngầu gầm réo, quật từng mảng lục bình và gốc tre gãy ầm ầm vào hàng cọc tiêu sắt như muốn bứng cả chân đập.\n\nMưa quất xuống mái tôn đài quan sát nặng như sỏi ném, tiếng bộ đàm rè rít át cả tiếng quát khẩu lệnh. Cùng một tích tắc, hai tín hiệu cấp cứu đỏ rực bật sáng trên bảng điều phối.\n\nNgay đầu đập tràn ngập nước, đoàn xe hai cầu chở huyết thanh, kháng sinh và ngòi nổ cối của bác tài Phan Văn Bảy đang kẹt cứng giữa dòng chảy xiết dưới làn cối cầm canh của địch.\n\nCách đó ba cây số về phía hạ lưu, giữa biển nước trắng xóa, đội xuồng tôn của anh nuôi Trần Văn Tám đang chật vật bốc dỡ các cụ già và em nhỏ khỏi mái trường cấp một Gò Tràm có vách tường sắp sập.",
       "next": "ch5_ep3_17_bay_o_dap_tran"
     },
     {
@@ -451,7 +451,7 @@
       "speaker": "bay",
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "urgent",
-      "text": "Alô Thủ trưởng nghe rõ tui không? Xe đi đầu của tui tới đúng giữa mặt đập tràn rồi thì nước lũ đổ ào qua gầm cầu số một, bùn sạt trôi mất nửa mép đường bên phải rồi chú em ơi!\n\nSau lưng tui là nguyên thùng thuốc cấp cứu của cô Hà với ba tấn ngòi đạn cho tụi thằng Khang bên cánh tây. Tui ngậm viên kẹo gừng trong hộc táp-lô nãy giờ cho đỡ lạnh rồi — đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người, nhưng giờ cối địch bắt đầu rớt sát bờ đập quá, không có xe kéo với công binh dắt dây thì đầu xe trôi tuột xuống vực nước liền!\n\nChú em điều gấp một tổ xe kéo ra móc cáp đi, chứ để tụi tui đứng chôn chân giữa mặt đập thêm mười phút nữa là nước cuốn sạch cả xe lẫn thuốc à!",
+      "text": "Alô Thủ trưởng nghe rõ tui không? Xe đầu kẹt ngay giữa mặt đập tràn rồi! Nước đổ ào qua gầm cầu số một, bùn sạt cuốn phăng nửa mép đường bên phải rồi chú em ơi!\n\nSau lưng tui là nguyên thùng thuốc cấp cứu của cô Hà với ba tấn ngòi đạn cho tụi thằng Khang bên cánh tây. Bánh sau bắt đầu trượt khỏi gờ bê tông, đạn cối địch rớt sát bờ đập quá — không có xe kéo với công binh dắt cáp là xe trôi tuột xuống vực nước liền!\n\nĐiều gấp tổ xe kéo ra móc xích đi chú em ơi, đứng chôn chân giữa mặt đập thêm mười phút nữa là nước nuốt sạch cả xe lẫn thuốc!",
       "next": "ch5_ep3_18_tam_ben_bep_xuong"
     },
     {
@@ -461,7 +461,7 @@
       "speaker": "tam",
       "speakerTitle": "Anh nuôi Trần Văn Tám",
       "mood": "urgent",
-      "text": "Thủ trưởng ơi! Tui là Tám bếp đây, máy bộ đàm ướt nước nghe hơi rè chút mà chú em ráng nghe kỹ giùm tui nha! Hai chiếc xuồng chèo tay của tụi tui vừa cập được vách tường trường học xóm Gò Tràm rồi, nhưng nước xoáy mạnh quá xá mạnh!\n\nTrong lớp còn tới bốn mươi lăm đứa nhỏ với mấy bà cụ run cầm cập từ hôm qua tới giờ, nồi cơm tui ủ bao bố giữ nhiệt còn nóng hổi mà xuồng nhỏ quá chở không hết một lượt được. Tường gạch phía sau trường mới nứt toác một đường bằng bắp tay, sập xuống lúc nào không hay đâu chú em ơi!\n\nMùi khói bếp dính áo tui ướt nhẹp hết rồi, hộp kim chỉ trong túi ngực cũng ngập nước luôn, nhưng dân mình đang bám mép cửa sổ ngóng từng chiếc xuồng máy tới đón. Chú em coi còn xuồng bọc thép nào đẩy xuống Gò Tràm phụ tui bốc hết tụi nhỏ ra bờ cao với!",
+      "text": "Thủ trưởng ơi! Tui là Tám bếp đây, máy ướt nghe hơi rè mà chú em ráng nghe kỹ giùm tui! Hai xuồng chèo tay của tụi tui vừa cặp sát tường trường học xóm Gò Tràm rồi, nhưng nước xoáy mạnh quá xá mạnh!\n\nTrong lớp còn tới bốn mươi lăm đứa nhỏ với mấy bà cụ run cầm cập từ hôm qua tới giờ, nồi cơm tui ủ bao bố giữ nhiệt còn nóng hổi mà xuồng nhỏ quá chở một lượt không xuể. Tường gạch phía sau mới nứt toác một đường bằng bắp tay, rung bần bật từng cơn, sập lúc nào không hay đâu chú em ơi!\n\nDân mình đang bám song cửa sổ ngóng từng chiếc xuồng máy tới đón. Chú em coi còn xuồng bọc thép nào đẩy thẳng xuống Gò Tràm phụ tui bốc hết tụi nhỏ ra bờ cao với!",
       "next": "ch5_ep3_19_ha_giuc_cuu_dan"
     },
     {
@@ -488,7 +488,7 @@
       "speakerTitle": "Già Kiên (Đoàn dân công dẫn đường)",
       "mood": "tense",
       "condition": { "charAlive": "gia_lang" },
-      "text": "Anh chỉ huy ơi, già theo đoàn thuyền dân công từ thượng nguồn xuống tiếp tế cho bộ đội mà gặp đúng cơn nước dữ này. Già chống cây gậy trúc gõ xuống ván gỗ cho anh nghe rõ: rừng không giấu dấu chân người vội, mà dòng lũ trắng cũng chẳng nương tay kẻ chần chừ.\n\nCon nước đang đổ xiết xuống Gò Tràm theo đường khe trũng cũ rồi đấy. Nếu cắt quân đi cứu cả hai ngả mà kho không đủ dây cáp với người gác bến, nước xoáy nó nuốt luôn cả xuồng lẫn xe đó mấy chú bộ đội ơi!",
+      "text": "Anh chỉ huy ơi, già theo đoàn thuyền dân công từ thượng nguồn xuống tiếp tế cho bộ đội mà gặp đúng cơn nước dữ này. Nghe già nói một lời cho rõ: rừng không giấu dấu chân người vội, mà dòng lũ trắng cũng chẳng nương tay kẻ chần chừ.\n\nCon nước đang đổ xiết xuống Gò Tràm theo đường khe trũng cũ rồi đấy. Nếu cắt quân đi cứu cả hai ngả mà kho không đủ dây cáp với người giữ bến, nước xoáy nó nuốt luôn cả xuồng lẫn xe đó mấy chú bộ đội ơi!",
       "next": "ch5_ep3_20_choice_khung_hoang_tiep_te_timed"
     },
     {
@@ -497,7 +497,7 @@
       "location": "Sở Chỉ Huy Lữ Đoàn Thiên Lang — Phút Sinh Tử",
       "timedSeconds": 12,
       "timeoutChoiceId": "c15_uu_tien_xe_dan_bay",
-      "text": "Tiếng pháo cối địch dội sát mặt đập tràn cùng lúc tiếng mái tôn trường Gò Tràm rạn nứt vang qua bộ đàm. Đồng hồ đếm ngược 12 giây chớp đỏ — bạn điều động lực lượng cứu hộ duy nhất hiện có theo hướng nào?",
+      "text": "Đạn cối nổ sát mặt đập tràn. Tiếng tường gạch trường Gò Tràm nứt gãy dội qua bộ đàm. Đồng hồ đếm ngược 12 giây chớp đỏ — đẩy đội cứu hộ duy nhất về hướng nào?",
       "choices": [
         {
           "id": "c15_cuu_dan_va_ca_hai_tuyen",
@@ -577,7 +577,7 @@
       "type": "narration",
       "location": "Điểm Trường Gò Tràm & Đập Tràn Thiên Lang",
       "mood": "warm",
-      "text": "Nhờ bắt gọn đầu mối nội gián đêm qua, pháo binh Thiết Phong hoàn toàn mất dấu tọa độ di chuyển của hai đội cứu hộ giữa màn mưa mù đặc. Sáu mươi phút nghẹt thở trôi qua khi nước lũ liếm sát mái tôn trường tiểu học, ba chiếc xuồng máy bọc thép đã kịp cập vách tường nứt, đón đủ bốn mươi lăm em nhỏ và các cụ già sang gò đất cao.\n\nTrên khoang xuồng cuối cùng, anh nuôi Trần Văn Tám người ướt như chuột lột vẫn ôm chặt nồi cơm giữ nhiệt còn bốc khói nghi ngút chia từng nắm cơm nóng cho lũ trẻ run lập cập. Cùng lúc đó trên mặt Đập Tràn, xe kéo công binh móc cáp thành công, lôi chiếc xe tải hai cầu của bác tài Phan Văn Bảy thoát khỏi mép nước xoáy cùng nguyên vẹn thùng thuốc và đạn pháo.\n\nDù kho dự bị cạn sạch dây cáp và nhiên liệu dự trữ, cả Lữ đoàn thở phào nhẹ nhõm khi không một chiếc xuồng dân sự hay người lính vận tải nào bị dòng lũ trắng nuốt chửng.",
+      "text": "Nhờ khóa gọn đầu mối nội gián đêm qua, pháo Thiết Phong mất hẳn dấu tọa độ giữa màn mưa mù. Sáu mươi phút nghẹt thở trôi qua khi nước liếm sát mái tôn trường tiểu học, ba chiếc xuồng máy bọc thép kịp cập vách tường nứt, đón đủ bốn mươi lăm em nhỏ và các cụ già sang gò đất cao.\n\nTrên khoang xuồng cuối, anh nuôi Trần Văn Tám ướt như chuột lột vẫn kẹp chặt nồi cơm bọc bao bố giữ nhiệt giữa hai đầu gối, một tay vung cái muôi nhôm cản mấy cậu công binh thèm ăn vụng để vắt từng nắm cơm nóng cho lũ trẻ run lập cập. Cùng lúc ấy trên mặt Đập Tràn, xe kéo móc cáp thành công, lôi chiếc xe hai cầu của bác tài Bảy thoát khỏi mép xoáy cùng nguyên vẹn thùng thuốc và ngòi đạn.\n\nDù kho dự bị cạn sạch dây cáp, cả Lữ đoàn thở phào nhẹ nhõm khi không một mái đầu nhỏ hay người lính vận tải nào bị dòng lũ trắng nuốt chửng.",
       "effects": [
         { "addStat": { "stat": "SiKhi", "delta": 5 } },
         {
@@ -595,7 +595,7 @@
       "type": "narration",
       "location": "Đập Tràn Thiên Lang",
       "mood": "somber",
-      "text": "Tại Gò Tràm, đội xuồng máy vẫn kịp chen vào trước khi bức tường lớp học đổ ụp xuống dòng nước xoáy, cứu sống toàn bộ bốn mươi lăm em nhỏ, các cụ già và anh nuôi Trần Văn Tám. Nhưng ở phía Đập Tràn, thiếu phương tiện dự phòng hoặc bị pháo địch chỉ điểm chính xác, hai dây cáp kéo đầu tiên đứt phăng ngay giữa dòng chảy xiết.\n\nThấy nửa sau thùng xe chở đạn cối sắp trượt ngang đẩy cả tổ công binh xuống vực nước, bác tài Phan Văn Bảy hét vang qua cửa kính vỡ bảo anh em cắt ngay móc xích an toàn. Ông ghìm chặt vô lăng, nhấn ga hết cỡ cho chiếc xe đầu kéo bốc cháy lao ghì sang rìa bờ kè đá để làm điểm tựa giữ lại chiếc xe chở thuốc phía sau.\n\nMột tiếng nổ chát chúa trộn lẫn ánh lửa cam lóe lên giữa màn mưa xối xả. Khẩu đội cối và tổ quân y cứu được thùng huyết thanh cùng xe thuốc nguyên vẹn sang bờ nam, nhưng trong cabin méo mó ngập nửa nước chỉ còn lại hộp thiếc đựng kẹo gừng nổi bồng bềnh bên mặt vô lăng.",
+      "text": "Tại Gò Tràm, đội xuồng máy kịp chen vào trước khi bức tường lớp học đổ sập xuống dòng nước xoáy, cứu sống toàn bộ bốn mươi lăm em nhỏ, các cụ già và anh nuôi Tám. Nhưng phía Đập Tràn, thiếu cáp dự phòng lại dính đạn cối rải thảm, hai sợi tời đầu tiên đứt phăng như roi quất giữa dòng chảy xiết.\n\nThấy nửa sau thùng xe đạn sắp trượt ngang kéo cả tổ công binh xuống vực nước, bác tài Phan Văn Bảy hét qua khung kính vỡ giục anh em cắt ngay móc xích. Ông ghìm chặt vô lăng, nhấn ga hết cỡ cho chiếc đầu kéo bốc cháy lao ghì sang rìa bờ kè đá làm điểm chặn giữ chiếc xe thuốc phía sau.\n\nTiếng nổ chát chúa trộn lẫn quầng lửa cam lóe lên giữa mưa xối xả. Tổ quân y kéo được thùng huyết thanh sang bờ nam, nhưng trong cabin méo mó ngập nửa nước chỉ còn lại hộp thiếc kẹo gừng móp méo nổi bồng bềnh bên mặt vô lăng.",
       "effects": [
         { "setFlag": "bay_hi_sinh_thien_lang" },
         { "setCharState": { "char": "bay", "state": "dead" } },
@@ -635,7 +635,7 @@
       "type": "narration",
       "location": "Bờ Nam Đập Tràn Thiên Lang",
       "mood": "warm",
-      "text": "Nhờ bến kho Cửa Đông còn đủ dây tời và tuyến đường không bị pháo chỉ điểm chính xác, hai chiến sĩ áp tải đi cùng bác tài Bảy đã kịp nhảy xuống dòng nước ngang ngực neo xích vào trụ bê tông đầu cầu. Bác Bảy cài số phụ, rồ máy gầm vang lôi phăng cả chiếc xe chở thuốc lẫn xe ngòi đạn bò qua đoạn sạt lở đúng ba mươi giây trước khi mép đường sụp xuống lòng sông.\n\nVề tới bãi tập kết bờ nam với bùn đất bê bết từ đầu tới chân, bác Bảy run tay mở hộp kẹo gừng trong táp-lô cười khà với đám lính trẻ: 'Còn dầu với còn người là xe nó còn bò về được tới nhà mấy chú ơi!'\n\nCùng lúc đó, đội xuồng từ Gò Tràm cũng cập bến an toàn với anh nuôi Tám và toàn bộ dân làng, không thiếu một mái đầu nhỏ nào.",
+      "text": "Nhờ bến kho Cửa Đông còn đủ dây tời và đường đập không bị pháo chỉ điểm, hai chiến sĩ áp tải đi cùng bác tài Bảy kịp nhảy xuống dòng nước ngang ngực neo xích vào trụ bê tông đầu cầu. Bác Bảy cài số phụ, rồ máy gầm vang lôi phăng cả xe thuốc lẫn xe ngòi đạn bò qua đoạn sạt lở đúng ba mươi giây trước khi mép đường đổ ụp xuống sông.\n\nVề tới bãi tập kết bờ nam với bùn đất bê bết từ đầu tới gót, bác Bảy run tay lôi hộp kẹo gừng từ hộc táp-lô lắc lắc nghe rổn rảng như chiến lợi phẩm, cười khà với đám lính trẻ: 'Còn dầu với còn người là xe nó còn bò về tới nhà mấy chú ơi!'\n\nCùng lúc đó, đội xuồng từ Gò Tràm cũng cập bến an toàn với anh nuôi Tám và toàn bộ bà con, không thiếu một ai.",
       "effects": [
         { "addStat": { "stat": "SiKhi", "delta": 4 } },
         {
@@ -653,7 +653,7 @@
       "type": "narration",
       "location": "Điểm Trường Gò Tràm — Vùng Lũ Trắng",
       "mood": "somber",
-      "text": "Nhận được sức kéo của đội công binh, đoàn xe thuốc và đạn pháo của bác tài Phan Văn Bảy nhanh chóng thoát khỏi mặt Đập Tràn an toàn trước khi mưa pháo địch cày nát bờ kè. Hậu cần mặt trận được giữ vững, nhưng cái giá phải trả lại trút thẳng xuống biển nước trắng xóa ở Gò Tràm.\n\nKhi bức tường gạch phía sau điểm trường đổ sập, chiếc xuồng tôn chòng chành chở quá tải của anh nuôi Trần Văn Tám bị một mảng mái tôn văng trúng mạn, lật nghiêng giữa dòng xoáy. Mấy ngư dân chèo thuyền thúng kịp tới chỉ vớt được những đứa nhỏ bám trên chiếc phao cứu sinh duy nhất mà anh Tám đã buộc sẵn bằng dây dù.\n\nKhi nước rút bớt nửa ngày sau, anh em tìm thấy chiếc áo lính bạc màu mắc lại bên rặng tre ngập đầu — trong túi áo ngực vẫn còn nguyên hộp kim chỉ nhỏ anh từng dùng vá cờ đại đội ở Huyền Ưng năm nào.",
+      "text": "Có sức kéo của đội công binh, đoàn xe thuốc và đạn pháo của bác tài Phan Văn Bảy thoát khỏi mặt Đập Tràn an toàn trước khi pháo địch cày nát bờ kè. Hậu cần mặt trận đứng vững, nhưng cái giá phải trả lại trút thẳng xuống biển nước trắng xóa ở Gò Tràm.\n\nKhi bức tường gạch phía sau điểm trường đổ sập, một mảng mái tôn văng trúng mạn làm chiếc xuồng tôn chòng chành của anh nuôi Tám lật úp giữa dòng xoáy. Mấy ngư dân chèo thuyền thúng kịp tới chỉ vớt được những đứa nhỏ bám quanh chiếc phao cứu sinh duy nhất mà anh Tám đã cột chặt bằng dây dù.\n\nNửa ngày sau nước rút bớt, anh em tìm thấy chiếc áo lính bạc màu mắc lại bên ngọn tre ngập lũ — trong túi áo ngực vẫn còn cài chặt chiếc hộp thiếc kim chỉ anh từng dùng vá cờ đại đội ở Huyền Ưng.",
       "effects": [
         { "setFlag": "tam_hi_sinh_thien_lang" },
         { "setCharState": { "char": "tam", "state": "dead" } },
@@ -698,7 +698,7 @@
       "speaker": "ha",
       "speakerTitle": "Thiếu tá Y sĩ Nguyễn Thu Hà",
       "mood": "warm",
-      "text": "Thủ trưởng tới đúng lúc lắm. Dưới mái bạt quân y nồng mùi thuốc sát trùng và bùn non này, hơn bốn mươi đứa nhỏ xóm Gò Tràm đang nằm ngủ dưới dãy sạp tre bên kia rồi — tuy mấy đứa còn ho vì lạnh nước lũ nhưng không đứa nào bị kẹt lại dưới mái trường sập cả.\n\nTôi vừa rút chiếc bút chì 2B trên vành mũ xuống khoanh tròn chữ 'đã an toàn' quanh điểm Gò Tràm trên tấm bản đồ nhỏ Thiên Lang. Cảm ơn Thủ trưởng đã không coi những nét chì mảnh mai này là chuyện ngoài lề của bàn tác chiến.\n\nNhưng cái giá phải trả ngoài đập tràn và phía cửa xả chính vẫn còn nặng lắm, bầu trời chiều nay đã chuyển màu chì xám xịt báo hiệu đợt lũ thứ hai sắp đổ về. Chúng tôi sẽ giữ vững trạm xá này để Thủ trưởng rảnh tay giữ lấy bờ đập đêm nay.",
+      "text": "Thủ trưởng tới đúng lúc lắm. Dưới mái bạt quân y nồng mùi thuốc sát trùng và bùn non này, hơn bốn mươi đứa nhỏ xóm Gò Tràm ngủ say dưới dãy sạp tre bên kia rồi — mấy đứa còn ho khù khụ vì lạnh nước lũ nhưng không đứa nào bị kẹt lại dưới mái trường sập cả.\n\nTôi mới khoanh hai vòng bút chì 2B quanh cái tên Gò Tràm trên tấm bản đồ nhỏ Thiên Lang với chữ 'đã an toàn'. Cảm ơn Thủ trưởng đã không coi những nét chì mảnh mai này là chuyện ngoài lề của bàn tác chiến.\n\nNhưng cái giá ngoài đập tràn và phía cửa xả chính vẫn còn nặng lắm, chân trời chiều nay đã đặc quánh màu chì báo hiệu đợt lũ thứ hai sắp đổ về. Chúng tôi giữ vững trạm xá này để Thủ trưởng rảnh tay giữ bờ đập đêm nay.",
       "effects": [
         { "addRel": { "char": "ha", "delta": 2 } }
       ],
@@ -786,7 +786,7 @@
           { "charState": { "char": "khang", "state": "alive" } }
         ]
       },
-      "text": "Tui đóng cửa lại rồi, ở đây chỉ còn hai thằng mình thôi nên bỏ hết quân hàm sang một bên đi ông. Nhìn tay tui nè — bật nắp bật lửa kêu tách một cái rồi đóng lại mà thấy lạnh buốt hết cả ngón tay.\n\nĐừng có nói chuyện kiểu trên giấy với tui! Tui vừa đi dọc bờ kè phía Nam về, thấy người dân xúm quanh mấy bộ quần áo ướt vớt được từ vùng ngập, thấy vết lốp xe cháy đen ngoài đập tràn, còn trên bàn chỉ huy lại có công điện khen ngợi 'tỷ lệ bảo toàn pháo binh đạt chuẩn' từ tay ông Phạm Quang Hùng gửi xuống!\n\nHồi ở Quang Trung hai thằng mình thề sống chết giữ lưng cho nhau, rồi ra tới Thiên Minh còn chia từng miếng lương khô. Bây giờ lên tới Đại Tá rồi, ông định cắt bớt máu lính với mái nhà dân để bước lên ghế Tướng cho êm chân thật hả?",
+      "text": "Tui đóng cửa lại rồi, ở đây chỉ còn hai thằng mình nên bỏ hết quân hàm sang một bên đi ông. Nhìn tay tui nè — vừa vớt mấy bọc quần áo trẻ con ngoài bờ kè về mà ngón tay tê cóng không ấm nổi!\n\nĐừng có nói chuyện kiểu trên giấy với tui! Tui mới đi dọc bờ kè phía Nam về, thấy bà con đứng lặng quanh mấy manh áo ướt vớt từ vùng ngập, thấy vết lốp xe cháy đen ngoài đập tràn, còn ngay trên bàn chỉ huy lại nằm chễm chệ tờ công điện khen ngợi 'tỷ lệ bảo toàn pháo binh đạt chuẩn' từ tay ông Phạm Quang Hùng gửi xuống!\n\nHồi ở Quang Trung hai thằng mình thề sống chết giữ lưng cho nhau, ra tới Thiên Minh còn bẻ đôi miếng lương khô. Giờ lên tới Đại Tá rồi, ông định cắt bớt máu lính với mái nhà dân để bước lên ghế Tướng cho êm chân thật hả?",
       "next": "ch5_ep3_27_choice_phan_hoi_khang"
     },
     {
@@ -802,7 +802,7 @@
           { "charState": { "char": "khang", "state": "alive" } }
         ]
       },
-      "text": "Uống ngụm trà gừng nóng đi ông bạn giường tầng, tui mới xin bên bếp dã chiến được bình giữ nhiệt còn bốc khói đây. Hồi trưa thấy tụi nhỏ xóm Gò Tràm được kéo lên bờ cao mà cả tiểu đoàn tui ai cũng mừng muốn rớt nước mắt.\n\nTui biết ông từ chối ký phụ lục làm tròn số liệu cho ông Hùng là tự chuốc rắc rối lớn vô thân mình rồi. Nhưng tui gõ hai cái lên vai ông nè — còn nghe nhau là còn đội hình! Dù trên Cục Tác Chiến có cắt mất một nửa dầu dự trữ, anh em dưới tiểu đoàn cũng sẵn sàng lội bùn đẩy pháo phụ ông tới cùng.\n\nNgồi nghỉ năm phút rồi chuẩn bị ra cửa xả chính đi ông. Đêm nay tụi Thiết Phong kiểu gì cũng đánh đòn cuối vào chân đập đó.",
+      "text": "Uống ngụm trà gừng nóng đi ông bạn giường tầng, tui mới xin bên bếp dã chiến được bình giữ nhiệt còn bốc khói đây. Hồi trưa thấy tụi nhỏ xóm Gò Tràm được kéo lên bờ cao mà cả tiểu đoàn tui ai cũng mừng muốn rớt nước mắt.\n\nTui biết ông từ chối ký phụ lục làm tròn số liệu cho ông Hùng là tự chuốc rắc rối vô thân mình rồi — nghe đâu mấy ông tham mưu trên Cục đang nhăn mặt vì báo cáo của ông 'lắm bùn đất quá, không đóng khung treo tường được'. Đưa cái vai ướt nhẹp đây tui gõ hai cái coi — còn nghe nhau là còn đội hình! Dù bị cắt nửa dầu dự trữ, anh em tiểu đoàn tui vẫn sẵn sàng lội bùn đẩy pháo phụ ông tới cùng.\n\nNgồi thở năm phút rồi ra cửa xả chính đi ông. Đêm nay tụi Thiết Phong kiểu gì cũng đánh đòn cuối vào chân đập đó.",
       "effects": [
         { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
         { "addRel": { "char": "khang", "delta": 2 } }
@@ -933,7 +933,7 @@
       "speakerTitle": "Trung tá Vũ Minh Quang (Ban Tác Chiến Sư Đoàn)",
       "mood": "tense",
       "condition": { "charState": { "char": "quang", "state": "alive" } },
-      "text": "Tôi vừa đáp xuồng trinh sát xuống tăng cường cho ban tham mưu Lữ đoàn đây. Nghe tôi nói nhanh phần số liệu trước khi pháo dội tiếp — tôi xoay nắp bút máy ba vòng chốt lại phép đo rồi.\n\nCảm tính không giữ nổi chốt đâu, tính bằng xác suất đi: lưu tốc dòng nước qua cửa xả đang đạt bốn mét hai một giây, nếu mìn địch phá sập trụ đỡ giữa thì bờ đê đất phía đông sẽ vỡ dây chuyền sau chín phút. Toàn bộ cối 82 của chúng ta chỉ còn đủ cơ số cho ba đợt bắn chùm.\n\nTôi đã chia sẵn ba góc phương vị cản phá ở bãi bồi thượng lưu. Thủ trưởng ra quyết định triển khai lực lượng ngay đi để tôi đẩy phần tử bắn xuống cho các khẩu đội.",
+      "text": "Tôi vừa đáp xuồng trinh sát xuống tăng cường cho ban tham mưu Lữ đoàn đây. Nghe tôi đọc nhanh phần số liệu trước khi loạt pháo tiếp theo dội xuống — toàn bộ phép đo tôi đã chốt lại hết rồi.\n\nCảm tính không giữ nổi chốt đâu, tính bằng xác suất đi: lưu tốc dòng nước qua cửa xả đang đạt bốn mét hai một giây, nếu mìn địch phá sập trụ đỡ giữa thì bờ đê đất phía đông sẽ vỡ dây chuyền sau đúng chín phút. Toàn bộ cối 82 của chúng ta chỉ còn đủ cơ số cho ba đợt bắn chùm.\n\nTôi đã chia sẵn ba góc phương vị cản phá ở bãi bồi thượng lưu. Thủ trưởng hạ lệnh triển khai ngay đi để tôi đẩy phần tử bắn xuống cho các khẩu đội.",
       "effects": [
         { "addRel": { "char": "quang", "delta": 1 } }
       ],
@@ -990,7 +990,7 @@
       "speakerTitle": "Đại úy Hoàng Tiến Dũng",
       "mood": "urgent",
       "condition": { "charAlive": "dung" },
-      "text": "Báo cáo Thủ trưởng! Hai xuồng trinh sát của tao mới áp sát bãi lau bờ tây phát hiện tụi đặc công Thiết Phong đang buộc phao đen bơi theo luồng nước xoáy vào chân cửa xả!\n\nTao vuốt chặt quai mũ sắt sẵn sàng hết rồi, anh em tiểu liên cũng đã lên đạn đầy băng! Chờ tới sáng là tụi nó rút sạch rồi — à không, chờ thêm năm phút nữa là tụi nó ấn nút kích nổ tung cả cái cửa xả này mất!\n\nThủ trưởng cho lệnh nổ súng thả pháo sáng mặt nước đi, để tụi tao quét sạch tụi thợ lặn dưới chân trụ bê tông!",
+      "text": "Báo cáo Thủ trưởng! Hai xuồng trinh sát của tao mới áp sát bãi lau bờ tây, phát hiện tụi đặc công Thiết Phong đang buộc phao đen bơi theo luồng xoáy vào chân cửa xả!\n\nAnh em tiểu liên lên đạn đầy băng hết rồi! Chậm thêm năm phút nữa là tụi nó ấn nút kích nổ tung cả cái cửa xả này chứ chẳng chờ tới sáng đâu!\n\nThủ trưởng cho lệnh thả pháo sáng mặt nước và nổ súng ngay đi, để tụi tao quét sạch đám thợ lặn dưới chân trụ bê tông!",
       "effects": [
         { "addStat": { "stat": "SiKhi", "delta": 2 } },
         { "addRel": { "char": "dung", "delta": 1 } }
@@ -1052,14 +1052,14 @@
       "type": "narration",
       "location": "Cửa Xả Số 2 — Đập Tràn Thiên Lang",
       "mood": "urgent",
-      "text": "Hỏa lực súng máy từ trên mặt đập quét xuống mặt sông làm hai chiếc xuồng cao tốc của Thiết Phong bốc cháy, xoay tròn trôi dạt vào rặng tre. Những tưởng mũi đột kích đã bị bẻ gãy hoàn toàn, bất ngờ một tiếng nổ trầm đục rung chuyển tận móng đá dưới chân chúng tôi — một tên cảm tử mang khối thuốc nổ áp sát đã kích hoạt ngòi ngay dưới họng Cửa Xả Số 2.\n\nTrục tời thủy lực gãy gập đôi, cánh cửa thép nặng hàng tấn bắt đầu trượt xuống lệch khớp để hở một khe nước rộng hơn hai mét gầm rú dữ dội. Dòng nước trắng xóa phun thẳng qua khe vỡ như vòi rồng, xói lở ầm ầm vào mép đường dẫn nơi phân đội khóa đuôi và đoàn người dân cuối cùng đang hối hả chạy qua cầu phao.\n\nÁnh đèn pha từ bờ nam quét qua mặt cầu phao rung lắc dữ dội, chiếu rõ những bàn chân trần lấm bùn của người già và em nhỏ đang bám chặt sợi dây thừng dẫn đường. Chỉ chậm lại thêm hai phút thôi, dòng lũ sẽ bứng phăng cả nhịp cầu lẫn tuyến rút lui của nửa Lữ đoàn.\n\nDưới hố van ngập ngang ngực, chốt thép cơ học dự phòng vẫn còn nguyên nhưng bánh răng truyền động đã kẹt cứng vì mảnh gang vỡ. Cần có người nhảy xuống hố van, dùng xà beng ghì chặt chốt thép bằng tay trong vài phút vàng ngọc cho tới khi đội công binh chèn xong dầm khóa — đúng lúc đạn cối của địch đang dồn dập rơi xuống mặt cầu.",
+      "text": "Hỏa lực súng máy từ mặt đập quét xuống mặt sông làm hai xuồng cao tốc của Thiết Phong bốc cháy, xoay tròn trôi dạt vào rặng tre. Tưởng mũi đột kích đã bị bẻ gãy, bất ngờ một tiếng nổ trầm đục rung chuyển tận móng đá dưới chân — một tên cảm tử mang khối thuốc nổ áp sát đã kích ngòi ngay dưới họng Cửa Xả Số 2.\n\nTrục tời thủy lực gãy gập đôi. Cánh cửa thép nặng hàng tấn trượt lệch khớp, để hở một khe nước rộng hơn hai mét gầm rú như vòi rồng, xói ầm ầm vào mép đường dẫn nơi phân đội khóa đuôi và đoàn dân cuối cùng đang hối hả qua cầu phao.\n\nĐèn pha từ bờ nam quét qua mặt cầu rung lắc, soi rõ những bàn chân trần lấm bùn của người già và em nhỏ bám chặt sợi dây thừng dẫn đường. Chỉ chậm hai phút thôi, dòng lũ sẽ bứng phăng cả nhịp cầu.\n\nDưới hố van ngập ngang ngực, chốt thép dự phòng vẫn còn nhưng bánh răng đã kẹt cứng vì mảnh gang vỡ. Cần có người nhảy xuống hố van, dùng xà beng ghì chặt chốt thép bằng tay trong vài phút sinh tử để công binh kịp chèn dầm khóa — đúng lúc đạn cối địch bắt đầu giã xuống mặt cầu.",
       "next": "ch5_ep3_34_choice_dinh_menh_cua_xa"
     },
     {
       "id": "ch5_ep3_34_choice_dinh_menh_cua_xa",
       "type": "choice",
       "location": "Miệng Hố Van Cửa Xả Số 2 — Đập Tràn Thiên Lang",
-      "text": "Tiếng thép rít chói tai hòa cùng tiếng gào của dòng nước lũ xé ngang mặt đập. Kho hậu cần đã cạn sạch dự bị, còn phân đội công binh dưới hố van đang bị thương gần hết. Trước ngưỡng cửa vỡ đập, bạn hành động thế nào?",
+      "text": "Tiếng thép rít chói tai hòa cùng tiếng lũ gào xé ngang mặt đập. Kho hậu cần đã cạn sạch dự bị, tổ công binh dưới hố van bị thương gần hết. Trước ngưỡng vỡ đập, bạn quyết định ngay!",
       "choices": [
         {
           "id": "c15_o_lai_giu_cua_xa_hi_sinh",
@@ -1113,7 +1113,7 @@
       "type": "narration",
       "location": "Hố Van Ngập Nước — Cửa Xả Số 2",
       "mood": "somber",
-      "text": "Không ai kịp cản khi tôi tháo chiếc xắc cốt chứa cuốn sổ bìa xanh và tấm bản đồ nhỏ Thiên Lang nhét vào tay cậu chiến sĩ liên lạc đứng gần nhất, dặn khẽ một câu: 'Đưa hết anh em và bà con qua bờ bên kia đi.' Rồi tôi nhảy thẳng xuống hố van đang sục sôi bọt trắng.\n\nDòng nước lạnh buốt quất vào lồng ngực đến nghẹt thở, nhưng hai bàn tay tôi đã bám chặt vào thanh xà beng chèn ngang bánh răng truyền động. Áp lực hàng vạn tấn nước ép qua cánh thép dồn nặng lên đôi vai khiến xương cốt như muốn rời ra, trong khi phía trên cầu phao tiếng hô gọi nhau rút quân đã bắt đầu xa dần về phía gò cao an toàn.\n\nKhi loạt đạn cối cuối cùng của Thiết Phong giã trúng trụ bê tông phía trên làm mảnh thép trút xuống như mưa, cánh cửa xả cuối cùng cũng sập khít vào ngàm khóa. Trong khoảnh khắc bức tường nước đổ ập xuống hố van, tôi kịp nghe tiếng bước chân người dân và những người lính Thiên Lang đã đặt chân an toàn lên bờ đất vững.",
+      "text": "Không ai kịp cản khi tôi tháo chiếc xắc cốt chứa cuốn sổ bìa xanh và tấm bản đồ nhỏ Thiên Lang nhét vào tay cậu chiến sĩ liên lạc đứng gần nhất: 'Đưa hết anh em và bà con qua bờ bên kia đi.' Rồi tôi nhảy thẳng xuống hố van đang sục sôi bọt trắng.\n\nNước lũ lạnh buốt quất vào lồng ngực đến nghẹt thở, nhưng hai bàn tay tôi đã siết chặt thanh xà beng chèn ngang bánh răng truyền động. Sức ép hàng vạn tấn nước dội qua cánh thép ghì xuống đôi vai như muốn bẻ gãy xương đòn, trong khi phía trên cầu phao tiếng hô gọi nhau rút quân đã xa dần về phía gò cao.\n\nMột loạt cối của Thiết Phong giã trúng trụ bê tông làm mảnh thép rào rào trút xuống. Cánh cửa xả sập khít vào ngàm khóa. Ngay khoảnh khắc bức tường nước đổ ập xuống hố van, tôi kịp nghe tiếng bước chân người dân và những người lính Thiên Lang đặt chân an toàn lên bờ đất vững.",
       "next": "ending_nga_xuong"
     },
     {
@@ -1123,7 +1123,7 @@
       "mood": "somber",
       "endingId": "ending_nga_xuong",
       "endingTitle": "Ngã Xuống Giữa Dòng Lũ",
-      "text": "Khi mặt trời nhợt nhạt ló rạng sau màn mây xám vùng đồng bằng Thiên Lang, dòng nước lũ bắt đầu rút chậm qua hành lang đê bao còn đứng vững nguyên vẹn. Ba xã hạ lưu và toàn bộ đội hình Lữ Đoàn Thiên Lang đã bình an vượt qua đêm tối khốc liệt nhất của chiến dịch nhờ cánh cửa xả thép được ghì chặt đúng vào giây phút quyết định.\n\nTrên mặt bờ kè bê tông còn loang lổ vết đạn cối, Y sĩ Nguyễn Thu Hà và những người lính sống sót đứng lặng trong gió sớm khi đội công binh kéo lên từ hố van ngập bùn chiếc áo quân phục Đại Tá đã sờn rách. Cuốn sổ bìa xanh thấm nước được cậu liên lạc trao trả lại cho Thượng tá Trần Quốc Vinh mang theo trọn vẹn tên tuổi của từng chiến sĩ, không một dòng dối trá hay gạch xóa.\n\nỞ góc dưới trang cuối tấm bản đồ nhỏ Thiên Lang, nét bút chì 2B đánh dấu những điểm trường học và trạm xá vùng ngập vẫn còn rõ mồn một như lời chứng cuối cùng. Những người dân sống sót từ Gò Tràm lặng lẽ đặt lên mép bê tông Cửa Xả Số 2 một nắm hương còn thơm mùi rơm mới giữa buổi sớm tạnh mưa.\n\nCon đường Quân Lộ của bạn khép lại ở tuổi quân hàm Đại Tá ngay giữa Vùng Lũ Trắng Thiên Lang. Bạn không kịp bước lên ngôi vị cấp Tướng trên những tấm bản đồ chiến lược phương Bắc, nhưng hàng trăm mái nhà yên ấm dưới chân đê và lòng kính trọng lặng thầm của cả một thế hệ lính trẻ đã trở thành tấm bia tưởng niệm bền vững nhất không một bảng thành tích nào thay thế nổi.",
+      "text": "Khi mặt trời nhợt nhạt ló rạng sau màn mây xám vùng đồng bằng Thiên Lang, dòng nước lũ bắt đầu rút chậm qua hành lang đê bao còn đứng vững nguyên vẹn. Ba xã hạ lưu và toàn bộ đội hình Lữ Đoàn Thiên Lang đã đi qua đêm tối khốc liệt nhất nhờ cánh cửa xả thép được ghì chặt đúng khoảnh khắc quyết định.\n\nTrên mặt bờ kè bê tông loang lổ vết đạn cối, Y sĩ Nguyễn Thu Hà và những người lính sống sót đứng lặng trong gió sớm khi đội công binh kéo lên từ hố van ngập bùn chiếc áo quân phục Đại Tá sờn rách, mặt thẻ bài kim loại lạnh ngắt vướng bùn khô. Cuốn sổ bìa xanh thấm nước được cậu liên lạc trao trả lại cho Thượng tá Trần Quốc Vinh vẫn nguyên vẹn từng dòng tên chiến sĩ, không một nét gạch xóa.\n\nỞ góc dưới tấm bản đồ nhỏ Thiên Lang rách mép, những vòng bút chì 2B khoanh tên từng điểm trường học và trạm xá vẫn còn rõ dấu tay kẻ vội. Những người dân sống sót từ Gò Tràm lặng lẽ đặt lên mép bê tông Cửa Xả Số 2 một nắm hương còn thơm mùi rơm mới giữa buổi sớm tạnh mưa.\n\nCon đường Quân Lộ của bạn khép lại ở tuổi quân hàm Đại Tá ngay giữa Vùng Lũ Trắng Thiên Lang. Không kịp bước lên ngôi vị cấp Tướng trên những tấm bản đồ phương Bắc, nhưng hàng trăm mái nhà yên ấm dưới chân đê và ánh mắt lặng thầm của cả một thế hệ lính trẻ đã giữ lại tên bạn nguyên vẹn hơn bất kỳ tấm bia nào.",
       "effects": [
         {
           "addJournal": {
@@ -1196,7 +1196,7 @@
       "speakerTitle": "Bác tài Phan Văn Bảy",
       "mood": "warm",
       "condition": { "charAlive": "bay" },
-      "text": "Trời ơi, nắng lên rồi kìa Thủ trưởng ơi! Sáng giờ tui lau sạch hết bùn trên kính chắn gió với thay cặp đèn pha mới cho con xe tải này rồi nè, chuẩn bị chạy chuyến hàng thuốc men đầu tiên vô mấy trạm xá ngoài kia cho cô Hà đây.\n\nHộp kẹo gừng trong táp-lô vẫn còn hơn nửa hộp, chú em cầm một viên ngậm cho ấm giọng rồi còn nhận điện khen thưởng trên Bộ nữa chứ! Qua trận lũ trắng này rồi, tui càng tin cái câu của cánh tài xế tụi tui: đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người!\n\nHồi nãy nghe mấy chú công binh kể chuyện giữ cái cửa xả số hai lúc nửa đêm mà tui rởn hết da gà. Mai mốt chú em có lên tới chức lớn ngoài chiến khu nào xa xôi hơn nữa, cần người ôm vô lăng chạy đèo vượt núi thì cứ gọi một tiếng là bác tài Bảy có mặt liền à nghen!",
+      "text": "Trời ơi, nắng lên rồi kìa Thủ trưởng ơi! Sáng giờ tui lấy giẻ lau sạch hết bùn trên kính chắn gió, gắn cặp đèn pha mới cho con xe 'tàu ngầm lội lũ' này rồi nè, chuẩn bị chạy chuyến thuốc đầu tiên vô mấy trạm xá ngoài kia cho cô Hà đây.\n\nHộp kẹo gừng trong táp-lô vẫn còn hơn nửa hộp, chú em cầm một viên ngậm cho ấm giọng rồi vô nhận điện khen thưởng trên Bộ đi chứ! Qua trận lũ trắng này rồi tui càng thấy rõ: đường dốc tới đâu xe cũng bò qua, miễn còn dầu với còn người!\n\nHồi nãy nghe mấy chú công binh kể chuyện giữ cửa xả số hai lúc nửa đêm mà tui rởn hết da gà. Mai mốt chú em có lên tới chức lớn ngoài chiến khu nào xa xôi hơn nữa, cần người ôm vô lăng chạy đèo vượt núi thì cứ hú một tiếng là bác tài Bảy có mặt liền à nghen!",
       "next": "ch5_ep3_38_dispatch_thieu_tuong"
     },
     {
@@ -1207,7 +1207,7 @@
       "speakerTitle": "Anh nuôi Trần Văn Tám",
       "mood": "warm",
       "condition": { "charAlive": "tam" },
-      "text": "Chào buổi sáng Thủ trưởng! Mùi khói bếp củi khô sáng nay thơm nức mũi luôn ha chú em, mới hừng đông mà tụi tui đã thổi xong ba nồi cơm nóng với canh rau tập tàng cho cả đám lính giữ đập lẫn bà con Gò Tràm ăn ấm bụng hết trơn rồi.\n\nHộp kim chỉ trong túi áo ngực tui hên sao còn khô ráo mấy cuộn chỉ xanh, hồi nãy tui mới ngồi vá giùm mấy cháu nhỏ được hai cái cặp sách vải rách toác khi chạy lũ nữa đó! Cơm no bụng rồi là có sức giữ nước giữ làng tiếp thôi chú em.\n\nBà con dưới xóm Gò Tràm sáng nay cứ hỏi thăm chú em hoài, gửi biếu lữ đoàn mấy buồng chuối chín cây để anh em tráng miệng sau đêm thức trắng. Thủ trưởng ăn vội chén cháo nóng rồi vô nhận công điện mới trên Bộ đi, nghe anh em thông tin kháo nhau sáng nay có tin lớn bay từ Thủ đô xuống lắm đó!",
+      "text": "Chào buổi sáng Thủ trưởng! Mùi khói bếp củi khô sáng nay thơm nức mũi luôn ha chú em, mới hừng đông mà tụi tui đã thổi xong ba nồi cơm nóng với canh rau tập tàng cho cả đám lính giữ đập lẫn bà con Gò Tràm ăn ấm bụng hết trơn rồi. Hồi nãy phải gõ cái muôi canh cái cốp lên miệng nồi mới cản nổi mấy ông công binh định bứt trộm buồng chuối chín của bà con biếu trước giờ điểm danh đó!\n\nHộp kim chỉ tui hên sao còn khô ráo mấy cuộn chỉ xanh quân phục, sáng giờ tui ngồi vá giùm mấy cháu nhỏ hai cái cặp sách vải rách toác khi chạy lũ — vá xong nhìn hai đứa nhỏ đeo cặp mà y như bộ đội nhí đeo ba lô vậy đó! Cơm no bụng rồi là có sức giữ nước giữ làng tiếp thôi chú em.\n\nThủ trưởng ăn vội chén cháo nóng rồi vô nhận công điện mới trên Bộ đi, nghe anh em thông tin kháo nhau sáng nay có tin lớn bay từ Thủ đô xuống lắm đó!",
       "next": "ch5_ep3_38_dispatch_thieu_tuong"
     },
     {
@@ -1215,7 +1215,7 @@
       "type": "narration",
       "location": "Bến Xuồng Bờ Nam — Lữ Đoàn Thiên Lang",
       "mood": "somber",
-      "text": "Bên góc bếp dã chiến mới nhóm lại bằng củi khô và góc bãi đậu xe tải lầy bùn, những người lính trẻ lặng lẽ đặt hai phần cơm nóng và một hộp thiếc kẹo gừng sạch bóng lên chiếc thùng gỗ lót vải bạt xanh. Khói bếp bay là là trên mặt nước lũ đang rút dần, hòa vào mùi bùn phù sa nồng ấm buổi hừng đông.\n\nKhông có tiếng cười xởi lởi quen thuộc của bác tài Bảy hay giọng Quảng hóm hỉnh của anh nuôi Tám vang lên giữa sân như những ngày còn ở Xích Phong, Huyền Ưng. Nhưng những chuyến xe tải mới vẫn nổ máy đều đều hướng vào các trạm xá vùng xa, và bếp lửa đơn vị vẫn đỏ rực nuôi sống hàng trăm con người vừa bước ra từ đêm bão.\n\nTôi đứng nghiêm chào trước hai phần cơm ấy thật lâu, lòng tự nhủ sẽ mang theo cả nỗi mất mát lẫn lòng kiên cường của vùng lũ Thiên Lang vào chặng đường phía trước, rồi quay trở lại phòng cơ yếu nhận bức điện hỏa tốc từ Bộ Tổng Tham Mưu.",
+      "text": "Bên góc bếp dã chiến mới nhóm lại bằng củi khô và rìa bãi đậu xe tải lầy bùn, những người lính trẻ lặng lẽ đặt hai bát cơm nóng cùng một hộp thiếc kẹo gừng trống rỗng lên chiếc thùng đạn phủ vải bạt xanh. Làn khói bếp bay là là trên mặt nước lũ đang rút, hòa vào mùi phù sa nồng ấm buổi hừng đông.\n\nKhông còn tiếng cười xởi lởi của bác tài Bảy hay giọng Quảng hóm hỉnh của anh nuôi Tám vang lên giữa sân như những ngày ở Xích Phong, Huyền Ưng. Nhưng những chuyến xe tải mới vẫn nổ máy đều đều hướng vào các trạm xá vùng xa, và bếp lửa đơn vị vẫn đỏ rực giữ hơi ấm cho hàng trăm con người vừa bước ra từ đêm bão.\n\nTôi đứng nghiêm chào trước hai bát cơm ấy thật lâu rồi quay vào phòng cơ yếu, lòng mang theo cả vết sẹo của vùng lũ Thiên Lang trước bức điện hỏa tốc từ Bộ Tổng Tham Mưu.",
       "next": "ch5_ep3_38_dispatch_thieu_tuong"
     },
     {
