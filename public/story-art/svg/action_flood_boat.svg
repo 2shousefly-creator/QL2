@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-label="action_flood_boat">
+  <defs>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="comicDots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.9" fill="#ffffff" fill-opacity="0.045"/>
+    </pattern>
+    
+      <linearGradient id="floodWater" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1e293b"/>
+        <stop offset="100%" stop-color="#0f172a"/>
+      </linearGradient>
+      <linearGradient id="searchBeam" x1="0" y1="0.5" x2="1" y2="0.4">
+        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+      </linearGradient>
+    
+  </defs>
+  
+      <rect width="960" height="420" fill="#090d16"/>
+      <!-- Distant broken bridge piers -->
+      <rect x="680" y="135" width="34" height="130" fill="#1e293b"/>
+      <polygon points="620,145 810,130 785,165 620,165" fill="#334155"/>
+      <!-- Swollen surging floodwater -->
+      <rect y="220" width="960" height="200" fill="url(#floodWater)"/>
+      <path d="M0,255 Q120,235 240,255 T480,255 T720,255 T960,255" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+      <path d="M0,310 Q140,288 280,310 T560,310 T840,310 T960,310" fill="none" stroke="#7dd3fc" stroke-opacity="0.25" stroke-width="3"/>
+      <!-- Searchlight sweeping floodwaters -->
+      <polygon points="395,212 920,150 920,295" fill="url(#searchBeam)"/>
+      <!-- Rescue boat bow & lifeline rope -->
+      <path d="M135,285 L430,222 L405,318 L155,326 Z" fill="#475569" stroke="#cbd5e1" stroke-width="3"/>
+      <circle cx="408" cy="214" r="10" fill="#fef08a" filter="url(#softGlow)"/>
+      <path d="M400,245 Q600,295 830,210" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="10 4"/>
+    
+  <rect width="960" height="420" fill="url(#comicDots)" pointer-events="none"/>
+</svg>

@@ -120,7 +120,7 @@
       "choices": [
         {
           "id": "c_ra_soat_tuyen_hao_huyen_ung",
-          "label": "Quay lại kiểm tra nốt tuyến hào dự bị cùng đại đội phó Huyền Ưng, ghi rõ từng điểm sạt lở vào sổ bìa xanh",
+          "label": "Cùng đại đội phó kiểm tra nốt tuyến hào dự bị Huyền Ưng",
           "effects": [
             {
               "addStat": {
@@ -145,7 +145,7 @@
         },
         {
           "id": "c_kiem_ke_kho_cung_bay",
-          "label": "Ngồi luôn trong cabin cùng bác tài Bảy đối chiếu hết phiếu đạn, nhiên liệu và lịch xe chạy đêm qua Xích Phong",
+          "label": "Ngồi cabin cùng bác tài Bảy kiểm kê phiếu đạn và nhiên liệu",
           "effects": [
             {
               "addStat": {
@@ -170,7 +170,7 @@
         },
         {
           "id": "c_dong_bo_tan_so_cung_linh",
-          "label": "Ghé trạm vô tuyến tiền phương đồng bộ bảng mật danh liên lạc dự phòng giữa Huyền Ưng, Khang và Xích Phong",
+          "label": "Ghé trạm vô tuyến đồng bộ mật danh dự phòng cùng Linh",
           "effects": [
             {
               "addStat": {
@@ -195,7 +195,7 @@
         },
         {
           "id": "c_o_lai_cung_khang_phan_tich_bo_bac",
-          "label": "Trải bản đồ lên nắp thùng đạn cùng Khang, đánh dấu trước ba điểm tập kết ẩn tránh pháo bên bờ bắc",
+          "label": "Trải bản đồ cùng Khang đánh dấu điểm tập kết bên bờ bắc",
           "effects": [
             {
               "addStat": {
@@ -280,7 +280,7 @@
       "choices": [
         {
           "id": "c_ke_ghe_chuyen_tin",
-          "label": "Đứng dậy kéo một chiếc ghế gỗ từ góc kho kê ngay cạnh cửa cho người chuyển tin ngồi nghỉ, rót thêm ca nước chè ấm",
+          "label": "Kéo ghế gỗ cho người chuyển tin ngồi nghỉ và rót nước ấm",
           "effects": [
             {
               "setFlag": "dat_ghe_cho_nguoi_chuyen_tin"
@@ -315,7 +315,7 @@
         },
         {
           "id": "c_dan_ra_hien_ngoi_hom",
-          "label": "Bước ra ngoài hiên chỉ cho cậu lính ngồi tạm lên thùng đạn rỗng tránh gió rồi hối văn thư đóng dấu nhanh",
+          "label": "Dẫn người chuyển tin ra hiên ngồi tạm rồi hối đóng dấu nhanh",
           "effects": [
             {
               "addStat": {
@@ -334,7 +334,7 @@
         },
         {
           "id": "c_giu_nghi_thuc_phong_tham_muu",
-          "label": "Giữ nguyên bố cục bốn ghế phòng tham mưu theo điều lệnh, yêu cầu người chuyển tin nhận túi lệnh xong là rút ngay",
+          "label": "Giữ nguyên điều lệnh phòng tham mưu, yêu cầu giao liên rút ngay",
           "effects": [
             {
               "addStat": {
@@ -353,7 +353,7 @@
         },
         {
           "id": "c_lap_hop_giao_nhan_ngoai_cong",
-          "label": "Quy định từ nay mọi giao liên chỉ nộp túi lệnh tại trạm gác cổng, cấm lính dính bùn bước vào phòng tác chiến",
+          "label": "Quy định mọi giao liên từ nay chỉ giao nhận lệnh ngoài cổng",
           "effects": [
             {
               "addStat": {
@@ -534,7 +534,7 @@
       "choices": [
         {
           "id": "c_giu_nguyen_loi_di_hoc",
-          "label": "Khoanh tròn bảo toàn nguyên vẹn lối đi học cho trẻ em trên bản vẽ tác chiến, nắn toàn bộ xe đạn vòng ra đường đá dăm phía tây",
+          "label": "Bảo toàn lối đi học cho trẻ, nắn xe đạn vòng đường tây",
           "effects": [
             {
               "setFlag": "giu_loi_di_truong_hoc_xich_phong"
@@ -575,7 +575,7 @@
         },
         {
           "id": "c_giu_loi_di_chia_khung_gio",
-          "label": "Giữ nguyên mặt đê đất cho dân, lập trạm gác phân khung giờ cấm xe quân sự tuyệt đối vào hai buổi trẻ đi học và tan trường",
+          "label": "Giữ mặt đê cho dân, cấm xe quân sự vào giờ tan trường",
           "effects": [
             {
               "setFlag": "giu_loi_di_truong_hoc_xich_phong"
@@ -610,7 +610,7 @@
         },
         {
           "id": "c_ui_bo_de_trai_vi_thep",
-          "label": "Phê duyệt san ủi bờ đê, trải vỉ thép và giăng kẽm gai để ưu tiên tối đa tốc độ tiếp đạn pháo binh ra mặt trận",
+          "label": "Ủi bờ đê trải vỉ thép, ưu tiên tốc độ tiếp đạn pháo",
           "effects": [
             {
               "addStat": {
@@ -635,7 +635,7 @@
         },
         {
           "id": "c_ui_de_nhung_bac_cau_tam",
-          "label": "Cho xe ủi san bờ đê làm đường pháo, đồng thời cắt nửa tiểu đội công binh bắc cầu ván tạm qua ruộng sâu cho học sinh",
+          "label": "Ủi bờ đê làm đường pháo, bắc cầu ván tạm cho học sinh",
           "effects": [
             {
               "addStat": {
@@ -768,7 +768,7 @@
       "choices": [
         {
           "id": "c_giao_toan_bo_ho_so_goc",
-          "label": "Mở khóa tủ sắt, giao toàn bộ bản gốc công điện, nhật ký trực và cả phần ghi chép sai sót từ các chiến dịch trước cho Thảo đối chiếu",
+          "label": "Mở tủ sắt giao toàn bộ hồ sơ gốc cho Thảo đối chiếu",
           "effects": [
             {
               "setFlag": "hop_tac_dieu_tra_thao"
@@ -809,7 +809,7 @@
         },
         {
           "id": "c_giao_ho_so_xich_phong_giu_chuyen_cu",
-          "label": "Cung cấp đầy đủ hồ sơ lệch số liệu gần đây ở Xích Phong cho Thảo điều tra, nhưng giữ lại phần lỗi cũ của đồng đội hồi Ch 1–3",
+          "label": "Giao đủ hồ sơ Xích Phong nhưng giữ lại phần lỗi cũ đồng đội",
           "effects": [
             {
               "setFlag": "hop_tac_dieu_tra_thao"
@@ -844,7 +844,7 @@
         },
         {
           "id": "c_chi_nop_ban_tom_tat_sach",
-          "label": "Giấu bớt những công điện bất lợi và sự cố trễ vận tải, chỉ nộp tập báo cáo tổng hợp đã được biên tập gọn gàng",
+          "label": "Giấu bớt công điện bất lợi, chỉ nộp bản tóm tắt gọn gàng",
           "effects": [
             {
               "setFlag": "giau_ho_so_truoc_thao"
@@ -879,7 +879,7 @@
         },
         {
           "id": "c_tu_choi_khong_co_lenh_su_doan",
-          "label": "Từ chối giao bản gốc vì lý do bảo mật tác chiến cấp tiểu đoàn, yêu cầu Thảo xuất trình giấy ủy quyền đóng dấu trực tiếp từ Tham mưu trưởng",
+          "label": "Từ chối giao bản gốc vì bảo mật, đòi lệnh từ Tham mưu trưởng",
           "effects": [
             {
               "setFlag": "giau_ho_so_truoc_thao"
@@ -1008,7 +1008,7 @@
       "choices": [
         {
           "id": "c_thuyet_phuc_quang_bang_so_lieu_that",
-          "label": "Từ chối liên minh số liệu giả, trải thẳng sổ thực địa và tính cho Quang thấy nếu pháo tăng cường đặt sai chỗ thì bộ binh Khang bên bờ bắc sẽ chết trắng",
+          "label": "Từ chối ghép số liệu, chứng minh nguy cơ cho Quang bằng sổ thực địa",
           "effects": [
             {
               "setFlag": "quang_dong_minh_xich_phong"
@@ -1043,7 +1043,7 @@
         },
         {
           "id": "c_giu_vung_nguyen_tac_goi_quang_o_lai",
-          "label": "Khẳng định dứt khoát mình giữ nguyên báo cáo thật dù mất suất thăng cấp, mời Quang ở lại Xích Phong trực tiếp kiểm chứng tuyến cầu trước khi ký bất cứ giấy tờ nào",
+          "label": "Giữ nguyên báo cáo thật, mời Quang ở lại kiểm chứng tuyến cầu",
           "effects": [
             {
               "setFlag": "quang_dong_minh_xich_phong"
@@ -1078,7 +1078,7 @@
         },
         {
           "id": "c_gat_phang_quang_doa_bao_thao",
-          "label": "Gạt phăng đề nghị của Quang ngay lập tức và cảnh cáo sẽ nộp thẳng lời gạ gẫm của anh ta lên bàn thanh tra Lê Phương Thảo",
+          "label": "Gạt phăng lời gạ gẫm của Quang, dọa báo lên thanh tra Thảo",
           "effects": [
             {
               "setFlag": "quang_theo_phe_hung"
@@ -1119,7 +1119,7 @@
         },
         {
           "id": "c_dong_y_ky_ghep_cho_dep_so_lieu",
-          "label": "Chấp nhận ký nháy ghép phần phụ lục số liệu đẹp để đổi lấy pháo tăng cường và đường tiến thân, mặc cho Quang tự xoay xở phần còn lại với phe Hùng",
+          "label": "Chấp nhận ký nháy phụ lục số liệu đẹp để đổi pháo tăng cường",
           "effects": [
             {
               "setFlag": "quang_theo_phe_hung"
@@ -1222,7 +1222,7 @@
       "choices": [
         {
           "id": "c_nhay_tan_so_du_phong_ngay",
-          "label": "Ra lệnh cho Linh chuyển toàn bộ mạng liên lạc tiểu đoàn sang bảng tần số nhảy cóc dự phòng ngay lập tức, chấp nhận mất năm phút gián đoạn giao ban",
+          "label": "Lệnh cho Linh nhảy sang bảng tần số dự phòng ngay lập tức",
           "effects": [
             {
               "addRel": {
@@ -1247,7 +1247,7 @@
         },
         {
           "id": "c_giu_kenh_cu_mo_them_duong_day_huu_tuyen",
-          "label": "Giữ nguyên kênh vô tuyến hiện tại làm nghi binh để địch tưởng ta chủ quan, đồng thời cử hai lính thông tin rải gấp thêm đường dây hữu tuyến dự phòng xuống đầu cầu",
+          "label": "Giữ kênh cũ nghi binh, rải gấp đường dây hữu tuyến xuống cầu",
           "effects": [
             {
               "addRel": {
@@ -1272,7 +1272,7 @@
         },
         {
           "id": "c_cho_radar_quet_them_khong_doi_ma",
-          "label": "Chưa đổi mã khóa vội để tránh làm rối các đại đội đang hành quân đêm, yêu cầu đài radar quay dải tần thấp quét sát mặt đất bờ bắc",
+          "label": "Chưa đổi mã khóa vội, yêu cầu đài radar quét sát bờ bắc",
           "effects": [
             {
               "addRel": {
@@ -1326,7 +1326,7 @@
       "choices": [
         {
           "id": "c_day_huyen_ung_ra_cau_som",
-          "label": "Điều ngay lực lượng dự bị Đại Đội 3 Huyền Ưng cơ động gấp xuống giữ đầu cầu phía nam, mở sẵn kho đạn pháo sáng yểm trợ bờ bắc",
+          "label": "Điều Đại Đội 3 Huyền Ưng cơ động gấp giữ đầu cầu nam",
           "effects": [
             {
               "addStat": {
@@ -1351,7 +1351,7 @@
         },
         {
           "id": "c_chuyen_doan_xe_dan_len_tuyen_cao",
-          "label": "Ưu tiên toàn lực đẩy đoàn xe chở đạn 152 ly và xăng dầu theo trục đường đá dăm cao lên trận địa pháo trước khi đường bị pháo kích khóa chết",
+          "label": "Đẩy đoàn xe đạn pháo và xăng dầu theo trục đường cao",
           "effects": [
             {
               "addStat": {
@@ -1376,7 +1376,7 @@
         },
         {
           "id": "c_cat_to_cong_binh_cai_min_tru_cau",
-          "label": "Cắt ngay tổ công binh xuống đặt dây kích nổ dự phòng vào trụ chính Cầu Xích Thủy, chuẩn bị phương án phong tỏa tuyệt đối bờ nam",
+          "label": "Cắt tổ công binh xuống đặt dây kích nổ vào trụ Cầu Xích Thủy",
           "effects": [
             {
               "addStat": {
@@ -1395,7 +1395,7 @@
         },
         {
           "id": "c_cho_xac_nhan_lenh_tieu_doan",
-          "label": "Giữ nguyên vị trí chờ trạm radar đối chiếu lại tín hiệu thật giả và chờ Tiểu đoàn trưởng ký lệnh xuất quân chính thức đúng điều lệnh",
+          "label": "Giữ vị trí chờ radar đối chiếu và lệnh xuất quân chính thức",
           "effects": [
             {
               "addStat": {

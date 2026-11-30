@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-label="action_med_triage">
+  <defs>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="comicDots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.9" fill="#ffffff" fill-opacity="0.045"/>
+    </pattern>
+    
+      <radialGradient id="medLantern" cx="0.5" cy="0.35" r="0.65">
+        <stop offset="0%" stop-color="#f87171" stop-opacity="0.25"/>
+        <stop offset="50%" stop-color="#991b1b" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#090d16" stop-opacity="0.96"/>
+      </radialGradient>
+    
+  </defs>
+  
+      <rect width="960" height="420" fill="#0b1120"/>
+      <rect width="960" height="420" fill="url(#medLantern)"/>
+      <!-- Field infirmary canvas tent roof & poles -->
+      <polygon points="0,0 960,0 870,165 90,165" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+      <!-- Glowing medical Red Cross badge -->
+      <rect x="438" y="65" width="84" height="84" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="3"/>
+      <rect x="470" y="80" width="20" height="54" rx="3" fill="#dc2626"/>
+      <rect x="453" y="97" width="54" height="20" rx="3" fill="#dc2626"/>
+      <!-- Triage cot & clipboard table -->
+      <rect x="170" y="275" width="380" height="32" rx="6" fill="#475569"/>
+      <rect x="188" y="252" width="344" height="26" rx="4" fill="#e2e8f0"/>
+      <!-- Medical kit & clipboard -->
+      <rect x="615" y="232" width="145" height="98" rx="8" fill="#334155" stroke="#94a3b8" stroke-width="2.5"/>
+      <rect x="678" y="256" width="18" height="46" fill="#ef4444"/>
+      <rect x="664" y="270" width="46" height="18" fill="#ef4444"/>
+      <!-- Rain lines outside open tent flap -->
+      <g stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.5">
+        <line x1="45" y1="180" x2="25" y2="265"/><line x1="895" y1="190" x2="875" y2="275"/>
+      </g>
+    
+  <rect width="960" height="420" fill="url(#comicDots)" pointer-events="none"/>
+</svg>

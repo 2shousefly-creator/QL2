@@ -165,7 +165,7 @@
       "choices": [
         {
           "id": "c24_ton_vinh_su_that_va_liet_si",
-          "label": "Đọc trọn vẹn danh sách các đơn vị và từng chiến sĩ đã ngã xuống, khẳng định sự thật lịch sử không được phép làm đẹp trên giấy",
+          "label": "Đọc danh sách chiến sĩ ngã xuống và khẳng định không làm đẹp lịch sử",
           "effects": [
             {
               "addStat": {
@@ -190,7 +190,7 @@
         },
         {
           "id": "c24_uu_tien_tai_thiet_dan_sinh",
-          "label": "Chuyển trọng tâm toàn bộ lực lượng hậu cần sang khôi phục trường học, bệnh xá vùng xa và hoàn trả đất sản xuất cho dân",
+          "label": "Chuyển lực lượng hậu cần sang khôi phục trường trạm vùng xa cho dân",
           "effects": [
             {
               "addStat": {
@@ -209,7 +209,7 @@
         },
         {
           "id": "c24_siet_chat_ky_luat_va_trach_nhiem",
-          "label": "Yêu cầu kiểm toán toàn bộ sổ sách tác chiến và chuỗi cung ứng suốt tám chiến dịch, xử lý nghiêm mọi sai phạm dù chiến tranh đã kết thúc",
+          "label": "Yêu cầu kiểm toán sổ sách hậu cần và xử lý nghiêm mọi sai phạm",
           "effects": [
             {
               "addStat": {
@@ -228,7 +228,7 @@
         },
         {
           "id": "c24_cung_co_uy_quyen_va_ran_de",
-          "label": "Nhấn mạnh sức mạnh răn đe chiến lược và tính thống nhất mệnh lệnh tuyệt đối từ Bộ Chỉ Huy Tối Cao để giữ ổn định sau chiến thắng",
+          "label": "Nhấn mạnh sức mạnh răn đe và mệnh lệnh thống nhất từ Bộ Chỉ Huy",
           "effects": [
             {
               "addStat": {
@@ -436,7 +436,7 @@
       "choices": [
         {
           "id": "c24_cong_khai_minh_bach_lich_su",
-          "label": "Giải mật toàn bộ hồ sơ thương vong và chiến dịch, lập hội đồng độc lập công bố đầy đủ sự thật trước nhân dân và quân đội",
+          "label": "Giải mật hồ sơ chiến dịch và lập hội đồng công bố sự thật",
           "effects": [
             {
               "addStat": {
@@ -461,7 +461,7 @@
         },
         {
           "id": "c24_chuyen_thanh_tra_chuyen_trach",
-          "label": "Chuyển toàn bộ chứng từ nội bộ và dấu vết rò rỉ hậu cần sang ban thanh tra phản gián tiếp tục truy xét đến cùng theo điều lệnh",
+          "label": "Chuyển chứng từ rò rỉ hậu cần sang ban thanh tra phản gián truy xét",
           "effects": [
             {
               "addStat": {
@@ -480,7 +480,7 @@
         },
         {
           "id": "c24_niem_phong_bao_toan_on_dinh",
-          "label": "Niêm phong các hồ sơ nhạy cảm trong ba mươi năm để tránh xáo trộn tâm lý hậu chiến, chỉ giữ lại bản tổng kết kỷ luật nội bộ",
+          "label": "Niêm phong hồ sơ nhạy cảm ba mươi năm giữ ổn định hậu chiến",
           "effects": [
             {
               "addStat": {
@@ -505,7 +505,7 @@
         },
         {
           "id": "c24_giu_ho_so_lam_the_mac_ca",
-          "label": "Giữ quyền kiểm soát độc quyền két hồ sơ mật tại văn phòng Tổng Tư Lệnh như công cụ răn đe ngầm đối với các phe phái trong hội đồng",
+          "label": "Giữ độc quyền két hồ sơ mật làm thế răn đe các phe phái",
           "effects": [
             {
               "addStat": {
@@ -926,7 +926,7 @@
       "choices": [
         {
           "id": "c24_lap_quy_hoc_bong_con_em_liet_si",
-          "label": "Trích toàn bộ phụ cấp Tổng Tư Lệnh lập quỹ học bổng và bảo trợ cho gia đình các chiến sĩ đã ngã xuống dọc Quân Lộ",
+          "label": "Trích toàn bộ phụ cấp lập quỹ học bổng bảo trợ gia đình liệt sĩ",
           "effects": [
             {
               "addStat": {
@@ -945,7 +945,7 @@
         },
         {
           "id": "c24_dua_bai_hoc_thuc_dia_vao_giao_trinh",
-          "label": "Đề nghị Học viện Quang Trung đưa nguyên văn các bài học thực chiến — kể cả những sai lầm đắt giá — vào giáo trình bắt buộc cho khóa mới",
+          "label": "Đưa nguyên văn bài học thực chiến kể cả sai lầm vào giáo trình",
           "effects": [
             {
               "addStat": {
@@ -970,7 +970,7 @@
         },
         {
           "id": "c24_xay_dai_tuong_niem_khong_ten_chuc",
-          "label": "Chỉ đạo dựng bia đá tưởng niệm khắc đầy đủ tên thật và quê quán mọi chiến sĩ, tuyệt đối không ghi quân hàm hay chức vụ tách biệt",
+          "label": "Dựng bia tưởng niệm khắc tên thật mọi chiến sĩ, bỏ ghi chức vụ",
           "effects": [
             {
               "addStat": {
@@ -1703,7 +1703,7 @@
       "choices": [
         {
           "id": "c24_dieu_doi_cong_binh_va_truc_thang",
-          "label": "Hoãn ngay nghi thức chiều, điều trực thăng cứu hộ gần nhất tiếp cận bốc trẻ em ra trước và trực tiếp mở kênh điều phối đội công binh gỡ mìn",
+          "label": "Hoãn nghi thức chiều, điều trực thăng cứu trẻ em và điều phối gỡ mìn",
           "effects": [
             {
               "addStat": {
@@ -1728,7 +1728,7 @@
         },
         {
           "id": "c24_giao_quyen_chi_huy_tai_cho_va_tiep_ung",
-          "label": "Tin tưởng giao quyền chỉ huy hiện trường cho đội trưởng công binh sở tại, đồng thời cắt xe phá sóng và quân y cơ động bọc lót hai đầu đèo",
+          "label": "Giao quyền chỉ huy cho công binh sở tại và điều quân y tiếp ứng",
           "effects": [
             {
               "addStat": {
@@ -1753,7 +1753,7 @@
         },
         {
           "id": "c24_lenh_phong_toa_cung_bo_hang",
-          "label": "Lệnh phong tỏa cứng hai đầu đèo, buộc mọi người rời bỏ xe đi bộ ngược lối mòn cũ và cho kích nổ hủy từ xa toàn bộ đoạn đường sạt lở",
+          "label": "Phong tỏa hai đầu đèo, sơ tán người đi bộ rồi kích nổ đoạn sạt",
           "effects": [
             {
               "addStat": {
@@ -2590,7 +2590,7 @@
       "choices": [
         {
           "id": "c24_lap_co_che_phan_bien_doc_lap",
-          "label": "Thành lập cơ chế kiểm toán và phản biện độc lập trực thuộc Quốc hội, bảo vệ quyền báo cáo trung thực của mọi sĩ quan cấp dưới",
+          "label": "Lập cơ chế kiểm toán, phản biện độc lập bảo vệ báo cáo trung thực",
           "effects": [
             {
               "addStat": {
@@ -2615,7 +2615,7 @@
         },
         {
           "id": "c24_dau_tu_hoc_vien_va_dan_quan",
-          "label": "Chuyển một phần lớn ngân sách quốc phòng sang hiện đại hóa Học viện Quang Trung, lưới y tế vùng cao và lực lượng cứu hộ thiên tai",
+          "label": "Chuyển ngân sách hiện đại hóa Học viện Quang Trung, y tế và cứu hộ",
           "effects": [
             {
               "addStat": {
@@ -2640,7 +2640,7 @@
         },
         {
           "id": "c24_tap_trung_quyen_luc_tong_tu_lenh",
-          "label": "Thắt chặt kỷ luật thép toàn quân, tập trung quyền điều động khí tài chiến lược và biên phòng vào tay Bộ Chỉ Huy Tối Cao",
+          "label": "Thắt chặt kỷ luật và tập trung quyền điều động về Bộ Chỉ Huy",
           "effects": [
             {
               "addStat": {
@@ -2665,7 +2665,7 @@
         },
         {
           "id": "c24_giu_nguyen_cau_truc_can_bang_hoi_dong",
-          "label": "Giữ nguyên cơ cấu điều hành hiện tại của Hội Đồng Quốc Phòng, ưu tiên ổn định bộ máy và tránh mọi xáo trộn nhân sự hậu chiến",
+          "label": "Giữ nguyên cơ cấu Hội Đồng Quốc Phòng để tránh xáo trộn nhân sự",
           "effects": [
             {
               "addStat": {
@@ -2706,7 +2706,7 @@
       "choices": [
         {
           "id": "c24_de_trong_trang_cuoi_gui_quang_trung",
-          "label": "Đóng nắp bút và giữ nguyên trang giấy cuối trắng tinh để gửi về thư viện Quang Trung cho thế hệ học viên ngày mai tự viết tiếp",
+          "label": "Giữ nguyên trang giấy cuối trắng tinh gửi về cho thế hệ học viên mới",
           "effects": [
             {
               "setFlag": "gui_so_bia_xanh_ve_thu_vien"
@@ -2728,7 +2728,7 @@
         },
         {
           "id": "c24_chep_ten_dong_doi_da_nga_xuong",
-          "label": "Nắn nót chép lại tên những người đồng đội từ Thiên Minh, Vân Long, Xích Thủy tới Bắc Vực đã không kịp về đến buổi sáng hòa bình",
+          "label": "Nắn nót chép lại tên những đồng đội khắp chiến trường không thể trở về",
           "effects": [
             {
               "addStat": {
@@ -2747,7 +2747,7 @@
         },
         {
           "id": "c24_ghi_ba_nguyen_tac_ky_luat",
-          "label": "Viết xuống ba nguyên tắc sắt về kỷ luật chỉ huy, bảo toàn hậu cần và uy quyền răn đe để làm kim chỉ nam cho Bộ Tổng Tham Mưu",
+          "label": "Viết ba nguyên tắc sắt về kỷ luật và răn đe làm kim chỉ nam",
           "effects": [
             {
               "addStat": {
@@ -2766,7 +2766,7 @@
         },
         {
           "id": "c24_khoa_so_vao_ket_tong_tu_lenh",
-          "label": "Không viết thêm chữ nào, đặt cuốn sổ xuống đáy két sắt cá nhân để khép lại mọi ký ức lính trơn và bước hẳn vào quyền lực tối cao",
+          "label": "Khép sổ không viết thêm chữ nào, cất xuống đáy két sắt cá nhân",
           "effects": [
             {
               "addStat": {
@@ -2799,17 +2799,17 @@
       "choices": [
         {
           "id": "c24_giu_cuong_vi_tong_tu_lenh",
-          "label": "Bước lên lễ đài Hội Đồng Quốc Phòng, giữ trọn cương vị Tổng Tư Lệnh để trực tiếp gánh vác vận mệnh đất nước trong giai đoạn hậu chiến",
+          "label": "Bước lên lễ đài giữ trọn cương vị Tổng Tư Lệnh gánh vác hậu chiến",
           "next": "ch8_ep3_37_dinh_doat_di_san"
         },
         {
           "id": "c24_xin_tra_an_ve_giang_duong",
-          "label": "Đặt lại ấn Tổng Tư Lệnh lên bàn đá, xin rời đỉnh cao quyền lực để trở về Học viện Quân sự Quang Trung làm người giảng viên giữ lửa",
+          "label": "Trả ấn Tổng Tư Lệnh, rời đỉnh cao quyền lực về giảng dạy Quang Trung",
           "next": "ch8_ep3_37b_xin_tra_an_ve_giang_duong"
         },
         {
           "id": "c24_trao_quyen_ke_nhiem_lui_ve",
-          "label": "Đề cử lớp sĩ quan kế nhiệm đủ bản lĩnh tiếp quản Bộ Chỉ Huy, còn mình lui về làm cố vấn học thuyết trước khi quay lại giảng đường",
+          "label": "Đề cử sĩ quan kế nhiệm tiếp quản Bộ Chỉ Huy, lui làm cố vấn",
           "next": "ch8_ep3_37b_xin_tra_an_ve_giang_duong"
         }
       ]

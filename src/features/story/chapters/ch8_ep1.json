@@ -191,7 +191,7 @@
       "choices": [
         {
           "id": "c22_dien_van_minh_bach_mat_mat",
-          "label": "Công bố trung thực cái giá của chiến tranh, cam kết công khai toàn bộ danh sách liệt sĩ, thương binh và không giấu bất kỳ sai sót hậu cần nào",
+          "label": "Công bố trung thực tổn thất chiến tranh và minh bạch danh sách liệt sĩ",
           "effects": [
             {
               "addStat": {
@@ -216,7 +216,7 @@
         },
         {
           "id": "c22_dien_van_tri_an_tuyen_dau",
-          "label": "Gửi lời tri ân thẳng tới người lính gác đêm, anh nuôi, lái xe và quân y — hứa sẽ tự tay đón từng đơn vị về đoàn tụ với gia đình",
+          "label": "Tri ân người lính thầm lặng và hứa đón từng đơn vị về nhà",
           "effects": [
             {
               "addStat": {
@@ -247,7 +247,7 @@
         },
         {
           "id": "c22_dien_van_tai_thiet_dan_sinh",
-          "label": "Đặt trọng tâm vào mệnh lệnh tái thiết: chuyển nguồn lực quân sự sang kéo điện, dựng lại trường học, trạm xá và thông cầu đường cho dân vùng chiến sự",
+          "label": "Chuyển nguồn lực quân sự sang tái thiết hạ tầng vùng chiến sự",
           "effects": [
             {
               "addStat": {
@@ -278,7 +278,7 @@
         },
         {
           "id": "c22_dien_van_giu_the_phong_thu",
-          "label": "Khẳng định hòa bình phải đứng trên nền kỷ luật thép và sức răn đe biên ải — không cho phép bất kỳ đơn vị nào lơi lỏng cảnh giác",
+          "label": "Khẳng định hòa bình dựa trên kỷ luật thép và sức răn đe",
           "effects": [
             {
               "addStat": {
@@ -743,7 +743,7 @@
       "choices": [
         {
           "id": "c22_phuc_tra_cong_khai_toan_bo_so_sach",
-          "label": "Bật còi phong tỏa toàn khu lưu trữ, bắt giữ tại trận đầu mối Thiên Lang và công bố luôn lệnh phúc tra công khai mọi hồ sơ hậu cần thời chiến",
+          "label": "Phong tỏa khu lưu trữ, bắt đầu mối và phúc tra công khai hồ sơ",
           "effects": [
             {
               "addStat": {
@@ -774,7 +774,7 @@
         },
         {
           "id": "c22_niem_phong_luu_tru_truy_bat_kin",
-          "label": "Cắt điện cầu thang phụ và điều tổ vệ binh chốt kín cổng sau để bắt gọn đối tượng trong im lặng, bảo toàn nguyên vẹn hồ sơ kiểm toán không gây xáo trộn sảnh lễ",
+          "label": "Chốt kín lối thoát, bắt gọn đối tượng trong im lặng giữ hồ sơ",
           "effects": [
             {
               "addStat": {
@@ -799,7 +799,7 @@
         },
         {
           "id": "c22_uu_tien_bao_ve_nhan_chung_va_thuong_binh",
-          "label": "Ưu tiên đổi toàn bộ mã khóa tọa độ mìn và rút hồ sơ thương binh ra kho an toàn trước, chấp nhận khoanh vùng truy vết kẻ bỏ trốn sau",
+          "label": "Ưu tiên đổi mã khóa, di dời hồ sơ thương binh rồi truy vết sau",
           "effects": [
             {
               "addStat": {
@@ -824,7 +824,7 @@
         },
         {
           "id": "c22_khep_ho_so_noi_bo_giu_the_dien",
-          "label": "Chỉ thu hồi cặp tài liệu rồi cho xử lý kỷ luật nội bộ thật kín, không mở rộng truy xét dây chuyền văn phòng để giữ trọn thể diện Bộ Chỉ Huy ngày đầu hòa bình",
+          "label": "Thu hồi tài liệu và xử lý kỷ luật kín, không mở rộng truy xét",
           "effects": [
             {
               "addStat": {
@@ -1048,7 +1048,7 @@
       "choices": [
         {
           "id": "c22_phat_loa_goi_hang_mo_hanh_lang",
-          "label": "Cho tạm dừng xe bọc thép ngoài tầm bắn, phát loa bằng tiếng bản địa đối phương cam kết đối xử nhân đạo với tù binh và mở hành lang đi bộ ra khỏi khe đèo",
+          "label": "Dừng xe ngoài tầm bắn, phát loa gọi hàng và mở hành lang rút",
           "effects": [
             {
               "addStat": {
@@ -1067,7 +1067,7 @@
         },
         {
           "id": "c22_ap_sat_vay_chat_ep_ban_giao",
-          "label": "Điều hai đại đội thiết giáp khóa chặt hai đầu khe núi ở cự ly gần, ra tối hậu thư buộc bàn giao kíp nổ trong ba mươi phút mà tuyệt đối không nổ phát súng đầu",
+          "label": "Khóa chặt hai đầu khe núi, ra tối hậu thư buộc nộp kíp nổ",
           "effects": [
             {
               "addStat": {
@@ -1086,7 +1086,7 @@
         },
         {
           "id": "c22_trinh_sat_dac_nhiem_vo_hieu_hoa",
-          "label": "Cử tổ trinh sát đặc nhiệm leo sườn đá sau lưng khe đèo vô hiệu hóa khóa nòng bốn khẩu pháo chủ lực trước khi đối phương kịp kích hoạt",
+          "label": "Cử đặc nhiệm luồn sườn đá sau lưng khe đèo vô hiệu hóa pháo",
           "effects": [
             {
               "addStat": {
@@ -1111,7 +1111,7 @@
         },
         {
           "id": "c22_phao_canh_cao_cat_dut_ngay",
-          "label": "Bắn một loạt pháo áp chế chính xác vào vách đá phía trên khe núi để dập tắt ý đồ chống cự ngay tức khắc, không để kéo dài qua đêm",
+          "label": "Bắn loạt pháo cảnh cáo lên vách đá để dập ý đồ chống cự",
           "effects": [
             {
               "addStat": {
@@ -1432,7 +1432,7 @@
       "choices": [
         {
           "id": "c22_uu_tien_truong_hoc_va_tram_xa_di_dong",
-          "label": "Ưu tiên đưa máy phát điện, đội quân y và vật liệu dựng lại trường học – trạm xá dã chiến tại mọi điểm chấm bút chì trên bản đồ Thiên Lang",
+          "label": "Đưa quân y và vật liệu dựng lại trường học, trạm xá Thiên Lang",
           "effects": [
             {
               "addStat": {
@@ -1463,7 +1463,7 @@
         },
         {
           "id": "c22_tiep_te_luong_thuc_va_nuoc_sach_truoc",
-          "label": "Chở bếp dã chiến, gạo trắng, thiết bị lọc nước ngọt và màn chống muỗi xuống thẳng từng xóm ngập để dân qua cơn đói rét trước mắt",
+          "label": "Chở gạo, nước sạch và bếp dã chiến xuống từng xóm ngập cứu đói",
           "effects": [
             {
               "addStat": {
@@ -1488,7 +1488,7 @@
         },
         {
           "id": "c22_sua_de_dieu_va_cau_dan_sinh_truoc",
-          "label": "Huy động công binh cùng máy xúc gia cố ngay đê bao vỡ và thông cầu dân sinh liên xã để mạch giao thương địa phương tự hồi phục",
+          "label": "Điều công binh gia cố đê vỡ và thông cầu dân sinh liên xã",
           "effects": [
             {
               "addStat": {
@@ -1507,7 +1507,7 @@
         },
         {
           "id": "c22_ket_hop_dan_quan_dia_phuong_tu_tai_thiet",
-          "label": "Giao vật tư chuẩn kèm kinh phí khẩn cấp cho dân quân cơ sở và chính quyền địa phương tự tổ chức tái thiết theo nhu cầu từng thôn xóm",
+          "label": "Giao vật tư và kinh phí để dân quân cùng địa phương tự tái thiết",
           "effects": [
             {
               "addStat": {
@@ -1693,7 +1693,7 @@
       "choices": [
         {
           "id": "c22_cong_binh_ket_hop_duong_mon_ban_dia",
-          "label": "Kết hợp đội rà phá mìn chuyên nghiệp với người dẫn đường bản địa theo bản đồ suối đá, ưu tiên thông đường đi học và lấy nước sạch trước",
+          "label": "Phối hợp công binh với người dẫn đường bản địa mở thông lối thiết yếu",
           "effects": [
             {
               "addStat": {
@@ -1718,7 +1718,7 @@
         },
         {
           "id": "c22_lap_luoi_dien_mat_troi_va_tram_canh_bao",
-          "label": "Ưu tiên đưa trực thăng chở pin mặt trời và trạm phát sóng dự báo thời tiết lắp đặt thẳng lên các bản bị cô lập trước khi thông đường bộ",
+          "label": "Dùng trực thăng lắp điện mặt trời và trạm cảnh báo cho bản cô lập",
           "effects": [
             {
               "addStat": {
@@ -1743,7 +1743,7 @@
         },
         {
           "id": "c22_khoa_vung_cam_ra_sach_toan_bo_deo",
-          "label": "Đóng tạm toàn bộ lối mòn phụ trong hai tuần để công binh rà sạch tuyệt đối theo ô bàn cờ quân sự rồi mới cho dân qua lại",
+          "label": "Đóng tạm lối mòn để công binh rà sạch mìn rồi mới mở đèo",
           "effects": [
             {
               "addStat": {
@@ -1978,7 +1978,7 @@
       "choices": [
         {
           "id": "c22_giai_ngu_theo_dot_uu_tien_thuong_binh",
-          "label": "Ưu tiên giải ngũ đợt một cho thương binh, con gia đình vùng ngập và lính nghĩa vụ lâu năm, kèm gói học nghề miễn phí và bảo hiểm y tế trọn đời",
+          "label": "Ưu tiên giải ngũ đợt một cho thương binh, lính lâu năm kèm bảo trợ",
           "effects": [
             {
               "addStat": {
@@ -2003,7 +2003,7 @@
         },
         {
           "id": "c22_chuyen_cong_binh_giu_tuyen_ra_pha_min",
-          "label": "Khuyến khích một phần lính cơ động tình nguyện ở lại thêm sáu tháng chuyển sang lực lượng công binh rà phá mìn – dựng cầu với phụ cấp cao rồi mới giải ngũ",
+          "label": "Vận động lính cơ động tình nguyện ở lại chuyển sang công binh rà mìn",
           "effects": [
             {
               "addStat": {
@@ -2028,7 +2028,7 @@
         },
         {
           "id": "c22_giai_ngu_nhanh_tra_lao_dong_ve_que",
-          "label": "Cho giải ngũ nhanh đại đa số lực lượng dự bị về quê kịp vụ sản xuất mới, chỉ giữ bộ khung chính quy tinh gọn trên các đồn biên phòng trọng yếu",
+          "label": "Giải ngũ nhanh quân dự bị, chỉ giữ bộ khung chính quy giữ biên ải",
           "effects": [
             {
               "addStat": {
@@ -2053,7 +2053,7 @@
         },
         {
           "id": "c22_duy_tri_truc_chien_luan_phien_dai_han",
-          "label": "Duy trì chế độ trực chiến luân phiên dài hạn trong sáu tháng đầu sau hiệp định để phòng ngừa mọi bất trắc từ bên kia biên giới",
+          "label": "Duy trì trực chiến luân phiên dài hạn để phòng bất trắc biên giới",
           "effects": [
             {
               "addStat": {
@@ -2260,7 +2260,7 @@
       "choices": [
         {
           "id": "c22_mang_theo_so_bia_xanh_va_ban_do_thien_lang",
-          "label": "Mang theo cuốn sổ bìa xanh chỉ còn một trang trắng và tấm bản đồ Thiên Lang để tự tay đối chiếu từng điểm trường học, trạm xá dân sinh dọc đường",
+          "label": "Mang cuốn sổ bìa xanh và bản đồ Thiên Lang kiểm tra điểm dân sinh",
           "effects": [
             {
               "addStat": {
@@ -2279,7 +2279,7 @@
         },
         {
           "id": "c22_mang_ho_so_liet_si_di_tung_nghia_trang",
-          "label": "Mang theo tập hồ sơ đối chiếu phần mộ và danh sách thương binh nặng để ghé từng nghĩa trang dã chiến Xích Thủy, Vân Long, Thiên Minh thắp hương đồng đội",
+          "label": "Mang hồ sơ liệt sĩ, thương binh đi thăm các nghĩa trang dã chiến",
           "effects": [
             {
               "addStat": {
@@ -2298,7 +2298,7 @@
         },
         {
           "id": "c22_mang_trung_tam_tham_muu_di_dong_thuc_dia",
-          "label": "Mang theo bộ hồ sơ kiểm định kỹ thuật cầu đường, kho dự trữ và trạm radar để nghiệm thu chặt chẽ từng hạng mục hạ tầng quốc phòng dọc tuyến",
+          "label": "Mang hồ sơ kỹ thuật để nghiệm thu chặt chẽ hạ tầng quốc phòng",
           "effects": [
             {
               "addStat": {
@@ -2317,7 +2317,7 @@
         },
         {
           "id": "c22_di_gon_nhe_khong_nghi_le_tien_tram",
-          "label": "Đi gọn nhẹ không báo trước cho các đơn vị địa phương nhằm nghe thẳng tâm tư thật của người lính và dân lành bên đường",
+          "label": "Đi gọn nhẹ không báo trước để nghe thẳng tâm tư lính và dân",
           "effects": [
             {
               "addStat": {

@@ -108,7 +108,7 @@
       "choices": [
         {
           "id": "c_chot_cung_suon_doc",
-          "label": "Dồn công binh và bộ binh đào sâu hệ thống hầm kèo gỗ chốt cứng đỉnh sống lưng đồi, khóa chặt tầm nhìn xuống ba khúc cua trục lộ 7B",
+          "label": "Đào sâu hầm hào chốt cứng đỉnh đồi, khóa chặt tầm nhìn trục lộ 7B",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addStat": { "stat": "SiKhi", "delta": 3 } },
@@ -118,7 +118,7 @@
         },
         {
           "id": "c_chia_mui_co_dong",
-          "label": "Chia các phân đội nhỏ luồn xuống các khe suối rậm phía dưới sườn tây để phục kích sớm toán thám báo dẫn đường của Thiết Phong",
+          "label": "Chia phân đội nhỏ luồn khe suối sườn tây phục kích thám báo địch",
           "effects": [
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
             { "addStat": { "stat": "SiKhi", "delta": 2 } },
@@ -128,7 +128,7 @@
         },
         {
           "id": "c_ngu_trang_kho_dan",
-          "label": "Phân tán kho đạn và máy phát dự phòng dọc theo hốc đá gần lối mòn thung lũng để nối liền vùng che chắn cho trạm xá tiền phương",
+          "label": "Phân tán kho đạn và máy phát theo hốc đá che chắn trạm xá",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": 4 } },
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } }
@@ -137,7 +137,7 @@
         },
         {
           "id": "c_dai_quan_sat_gia",
-          "label": "Dựng đài quan sát giả bằng cọc tre và thả băng phát tín hiệu mồi trên mỏm đồi trọc phía đông để hút loạt pháo thăm dò đầu tiên của địch",
+          "label": "Dựng đài quan sát giả và phát tín hiệu mồi trên đồi phía đông",
           "effects": [
             { "addStat": { "stat": "SiKhi", "delta": 4 } },
             { "addStat": { "stat": "KyLuat", "delta": 2 } },
@@ -262,7 +262,7 @@
       "choices": [
         {
           "id": "c_cat_dien_chi_huy_cho_tram_xa",
-          "label": "Chuyển đường dây máy phát chính và 70% cơ số morphine xuống trạm xá của Hà; Sở Chỉ Huy chuyển sang dùng ắc-quy dự phòng và đèn dầu",
+          "label": "Chuyển máy phát chính và phần lớn morphine xuống trạm xá cho Hà",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 6 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
@@ -274,7 +274,7 @@
         },
         {
           "id": "c_chia_tai_luan_phien_hai_ca",
-          "label": "Chia tải điện luân phiên 45 phút một ca giữa radar và bàn mổ, xuất một nửa morphine và điều thợ điện đấu nối thêm bình ắc-quy xe tải",
+          "label": "Chia điện luân phiên cho radar và bàn mổ, cấp một nửa số morphine",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
@@ -286,7 +286,7 @@
         },
         {
           "id": "c_giu_dien_cho_radar_va_phao",
-          "label": "Giữ toàn bộ công suất máy phát cho radar và máy mã hóa trung đoàn, chỉ cấp hai lọ thuốc tê thông thường xuống trạm xá cầm chừng tới sáng",
+          "label": "Dồn điện máy phát cho radar và mã hóa, chỉ cấp thuốc tê thường",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 5 } },
             { "addStat": { "stat": "TiepTe", "delta": 3 } },
@@ -299,7 +299,7 @@
         },
         {
           "id": "c_keo_may_phat_bo_hoang",
-          "label": "Cử ngay tổ xung kích cùng xe tời của bác tài Bảy luồn xuống khúc cua số 4 kéo chiếc máy phát công binh bị bỏ lại về dựng trạm riêng cho Hà",
+          "label": "Điều tổ xung kích kéo máy phát bỏ hoang dưới đèo về cho Hà",
           "effects": [
             { "addStat": { "stat": "SiKhi", "delta": 3 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
@@ -545,7 +545,7 @@
       "choices": [
         {
           "id": "c_tu_choi_va_sao_luu_cong_dien",
-          "label": "Từ chối thẳng bản 'mệnh lệnh sạch', bắt Hùng chứng kiến việc phát nguyên bản báo cáo trung thực và bí mật kẹp giữ bản dự thảo của Hùng vào tập chứng cứ",
+          "label": "Bác bỏ lệnh sạch, phát nguyên báo cáo thật và giữ lại dự thảo",
           "effects": [
             { "setFlag": "giu_bang_chung_pham_quang_hung" },
             { "addStat": { "stat": "KyLuat", "delta": 6 } },
@@ -559,7 +559,7 @@
         },
         {
           "id": "c_gia_vo_tri_hoan_giu_ban_goc",
-          "label": "Lấy cớ chưa đối chiếu xong danh sách thương binh để trì hoãn ký giấy, bí mật lệnh cho đài cơ yếu sao lưu toàn bộ công điện gốc của Hùng làm bằng chứng",
+          "label": "Vờ trì hoãn việc ký giấy để cơ yếu bí mật sao lưu công điện",
           "effects": [
             { "setFlag": "giu_bang_chung_pham_quang_hung" },
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
@@ -571,7 +571,7 @@
         },
         {
           "id": "c_ky_hop_thuc_hoa_so_lieu",
-          "label": "Đặt bút ký hợp thức hóa toàn bộ bản báo cáo 'sạch' theo yêu cầu của Hùng để đổi lấy ba xe đạn cối tăng cường và suất tiến cử lên Lữ đoàn",
+          "label": "Ký hợp thức hóa báo cáo sạch của Hùng để đổi lấy đạn tăng cường",
           "effects": [
             { "setFlag": "thoa_hiep_hung_de_thang_chuc" },
             { "addStat": { "stat": "TiepTe", "delta": 6 } },
@@ -586,7 +586,7 @@
         },
         {
           "id": "c_thoa_hiep_nua_voi",
-          "label": "Chỉ đồng ý gộp số liệu hao hụt đạn dược và xe tải cho đẹp sổ sách nhằm xin chi viện, nhưng cương quyết giữ lại tên người chết và dân công",
+          "label": "Gộp số liệu vật tư nhưng kiên quyết giữ nguyên tên người hy sinh",
           "effects": [
             { "setFlag": "thoa_hiep_hung_de_thang_chuc" },
             { "addStat": { "stat": "TiepTe", "delta": 3 } },
@@ -724,7 +724,7 @@
       "choices": [
         {
           "id": "c_dung_to_trinh_sat_lam_moi_nhu",
-          "label": "Ra lệnh cho tổ trinh sát T4 phát tín hiệu giả làm Sở Chỉ Huy để hút gọn đội hình Thiết Phong vào lòng chảo, rồi giội pháo hủy diệt phủ trùm cả mỏm đá",
+          "label": "Lệnh tổ trinh sát phát sóng mồi dụ Thiết Phong vào tầm pháo",
           "effects": [
             { "setFlag": "hy_sinh_to_trinh_sat_bach_vu" },
             { "addStat": { "stat": "TiepTe", "delta": 5 } },
@@ -738,7 +738,7 @@
         },
         {
           "id": "c_son_danh_chan_cuu_to",
-          "label": "Chuẩn y cho Đỗ Thành Sơn dẫn trung đội cơ động đánh tạt sườn giữ khe đá, kéo toàn bộ hỏa lực yểm trợ để đón tổ trinh sát rút về",
+          "label": "Cho Sơn dẫn trung đội đánh tạt sườn giữ khe đá đón trinh sát",
           "effects": [
             { "setFlag": "son_bi_thuong_bach_vu" },
             { "setCharState": { "char": "son", "state": "injured" } },
@@ -751,7 +751,7 @@
         },
         {
           "id": "c_tu_minh_phan_kich_cung_son",
-          "label": "Cầm tiểu liên tự mình dẫn trung đội dự bị Sở Chỉ Huy lao xuống khe sườn tây hợp vây cùng Sơn đánh bật mũi xung kích Thiết Phong",
+          "label": "Đích thân dẫn đội dự bị xuống sườn tây hợp vây cùng Sơn phản kích",
           "effects": [
             { "setFlag": "son_bi_thuong_bach_vu" },
             { "setCharState": { "char": "son", "state": "injured" } },
@@ -766,7 +766,7 @@
         },
         {
           "id": "c_ban_man_khoi_can_dan",
-          "label": "Bắn cấp tập toàn bộ cơ số đạn khói và pháo sáng còn lại trong kho để mù hóa toàn bộ sườn tây, mở màn che cho tổ trinh sát tự bò về theo rãnh cạn",
+          "label": "Bắn cấp tập đạn khói che sườn tây cho tổ trinh sát tự rút",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": -7 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
@@ -909,7 +909,7 @@
       "choices": [
         {
           "id": "c_uu_tien_tai_thuong_binh_va_dan",
-          "label": "Dành toàn bộ thùng xe tải tốt nhất của bác tài Bảy để tải thương binh nặng và dân công bị thương về tuyến sau trước, ban chỉ huy hành quân bộ xuống chân đèo",
+          "label": "Dành xe tốt nhất tải thương binh về sau, ban chỉ huy hành quân bộ",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
@@ -921,7 +921,7 @@
         },
         {
           "id": "c_don_dan_giu_chot",
-          "label": "Gạn bỏ toàn bộ đồ đạc cá nhân không thiết yếu tại Sở Chỉ Huy để dồn hết tải trọng xe kéo các hòm đạn cối còn nguyên về bàn giao cho đơn vị thay chốt",
+          "label": "Bỏ lại đồ cá nhân, dồn tải trọng xe chở đạn cối bàn giao chốt",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addStat": { "stat": "TiepTe", "delta": 3 } },
@@ -931,7 +931,7 @@
         },
         {
           "id": "c_truy_vet_duong_day_cap",
-          "label": "Phối hợp cùng bộ phận thông tin của Linh và phản gián đối chiếu đường bò của đặc công Thiết Phong để tìm ra kẻ chỉ điểm tọa độ trạm xá",
+          "label": "Cùng Linh và phản gián truy dấu vết kẻ chỉ điểm tọa độ trạm xá",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
             { "addRel": { "char": "thao", "delta": 2 } },
@@ -1040,7 +1040,7 @@
       "choices": [
         {
           "id": "c_tat_dong_ho_doc_het_ten",
-          "label": "Bấm tắt chiếc đồng hồ hẹn giờ trên bục, đặt úp mặt đồng hồ nứt bên cạnh micro và đọc rõ từng họ tên, quê quán của tất cả liệt sĩ Bạch Vũ trong cuốn sổ bìa xanh",
+          "label": "Tắt đồng hồ hẹn giờ, đọc đầy đủ tên từng liệt sĩ trong sổ xanh",
           "effects": [
             { "setFlag": "tat_dong_ho_doc_ten_liet_si" },
             { "addStat": { "stat": "TinhDongDoi", "delta": 6 } },
@@ -1053,7 +1053,7 @@
         },
         {
           "id": "c_moi_y_si_ha_doc_ten_chung",
-          "label": "Tắt đồng hồ nghi lễ, mời Y sĩ Hà cùng đại diện tổ trinh sát bước lên bục cùng đọc đủ tên cả chiến sĩ hy sinh lẫn những người dân công đã ngã xuống dưới trạm xá",
+          "label": "Mời Y sĩ Hà lên bục cùng đọc tên cả bộ đội và dân công",
           "effects": [
             { "setFlag": "tat_dong_ho_doc_ten_liet_si" },
             { "addStat": { "stat": "NhanTamDan", "delta": 5 } },
@@ -1065,7 +1065,7 @@
         },
         {
           "id": "c_giu_gio_hanh_quan",
-          "label": "Đọc bản tổng kết chiến công ngắn gọn đúng mười lăm phút theo đúng đồng hồ quy định để kịp đưa đoàn xe xuất phát xuống Thiên Lang trước cơn mưa lớn",
+          "label": "Đọc tổng kết đúng giờ quy định để kịp đưa đoàn xe xuống Thiên Lang",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 5 } },
             { "addStat": { "stat": "TiepTe", "delta": 3 } },
@@ -1076,7 +1076,7 @@
         {
           "id": "c_trao_so_cho_thao",
           "condition": { "flag": "giu_bang_chung_pham_quang_hung" },
-          "label": "Đọc lời tưởng niệm ngắn rồi nhân lúc thu dọn bục lễ bí mật chuyển tận tay bản sao hồ sơ Mệnh Lệnh Sạch của Hùng cho giao liên phản gián của Thảo",
+          "label": "Đọc tưởng niệm ngắn rồi bí mật giao bản sao hồ sơ cho người Thảo",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addRel": { "char": "thao", "delta": 3 } },

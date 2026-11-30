@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-label="action_mud_convoy">
+  <defs>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="comicDots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.9" fill="#ffffff" fill-opacity="0.045"/>
+    </pattern>
+    
+      <linearGradient id="stormSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0f172a"/>
+        <stop offset="100%" stop-color="#334155"/>
+      </linearGradient>
+      <linearGradient id="headLight" x1="0" y1="0.5" x2="1" y2="0.5">
+        <stop offset="0%" stop-color="#fde047" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+      </linearGradient>
+    
+  </defs>
+  
+      <rect width="960" height="420" fill="url(#stormSky)"/>
+      <!-- Steep mountain pass backdrop -->
+      <path d="M0,180 L210,85 L430,175 L640,95 L960,190 L960,290 L0,290 Z" fill="#1e293b"/>
+      <!-- Muddy uphill slope -->
+      <polygon points="0,335 960,210 960,420 0,420" fill="#451a03"/>
+      <path d="M0,355 Q480,290 960,235" stroke="#78350f" stroke-width="10" fill="none"/>
+      <!-- Headlight beams cutting forward -->
+      <polygon points="560,248 930,165 930,275" fill="url(#headLight)"/>
+      <!-- Heavy olive military supply truck tilted uphill -->
+      <g transform="translate(260,178) rotate(-8)">
+        <rect x="0" y="0" width="215" height="96" rx="8" fill="#365314" stroke="#65a30d" stroke-opacity="0.45" stroke-width="2.5"/>
+        <path d="M0,0 Q105,-22 215,0 Z" fill="#3f6212"/>
+        <rect x="220" y="24" width="84" height="72" rx="8" fill="#4d7c0f" stroke="#84cc16" stroke-opacity="0.4" stroke-width="2"/>
+        <polygon points="246,32 290,32 296,62 246,62" fill="#93c5fd" fill-opacity="0.55"/>
+        <circle cx="58" cy="102" r="26" fill="#090d16" stroke="#475569" stroke-width="5"/>
+        <circle cx="155" cy="102" r="26" fill="#090d16" stroke="#475569" stroke-width="5"/>
+        <circle cx="268" cy="102" r="26" fill="#090d16" stroke="#475569" stroke-width="5"/>
+        <circle cx="304" cy="76" r="8" fill="#fde047" filter="url(#softGlow)"/>
+      </g>
+      <!-- Driving rain streaks -->
+      <g stroke="#cbd5e1" stroke-opacity="0.28" stroke-width="1.5">
+        <line x1="120" y1="20" x2="85" y2="110"/><line x1="280" y1="35" x2="245" y2="125"/>
+        <line x1="460" y1="15" x2="425" y2="105"/><line x1="690" y1="45" x2="655" y2="135"/>
+        <line x1="840" y1="25" x2="805" y2="115"/>
+      </g>
+    
+  <rect width="960" height="420" fill="url(#comicDots)" pointer-events="none"/>
+</svg>

@@ -90,7 +90,7 @@
       "choices": [
         {
           "id": "c_sa_ban_phoi_hop",
-          "label": "Kết hợp bảng tính thời gian của Quang với điểm đặt gỗ lót bánh xe mà Khang chỉ ra ở mép bùn",
+          "label": "Kết hợp bảng tính của Quang với phương án lót gỗ của Khang",
           "effects": [
             {
               "addStat": {
@@ -121,7 +121,7 @@
         },
         {
           "id": "c_sa_ban_thuc_dia",
-          "label": "Bác bỏ giả định chạy đều của Quang, yêu cầu cho tổ trinh sát đi bộ dò độ lún trước mỗi khúc cua",
+          "label": "Bác bỏ giả định chạy đều, yêu cầu trinh sát dò lún trước cua",
           "effects": [
             {
               "addStat": {
@@ -146,7 +146,7 @@
         },
         {
           "id": "c_sa_ban_hau_can",
-          "label": "Đưa xe quân y và thùng thuốc vượt đèo theo nhịp đầu trước khi nước dâng, dồn xe đạn nặng đi sau khi đã gia cố cầu",
+          "label": "Cho xe quân y qua đèo trước, dồn xe đạn đi sau khi gia cố",
           "effects": [
             {
               "addStat": {
@@ -165,7 +165,7 @@
         },
         {
           "id": "c_sa_ban_tham_muu",
-          "label": "Chọn phương án chia đôi đội hình theo xác suất của Quang và khóa chặt các mốc giờ báo cáo vô tuyến",
+          "label": "Chọn phương án chia đôi đội hình và khóa mốc báo cáo vô tuyến",
           "effects": [
             {
               "addStat": {
@@ -307,7 +307,7 @@
       "choices": [
         {
           "id": "c_vuot_ngam_diu_quang",
-          "label": "Tháo bớt hộp đạn của Quang sang vai mình, dùng khăn tam giác băng chặt cổ chân cho cậu rồi dìu qua ngầm",
+          "label": "San bớt đạn, băng nhanh cổ chân rồi dìu Quang vượt qua ngầm",
           "effects": [
             {
               "addStat": {
@@ -332,7 +332,7 @@
         },
         {
           "id": "c_vuot_ngam_cang_day",
-          "label": "Bám theo mép rễ cây phía thượng lưu căng dây dù nối ba người thành một trục ngang để vượt dòng xiết",
+          "label": "Bám rễ cây thượng lưu, căng dây dù nối ba người vượt dòng xiết",
           "effects": [
             {
               "addStat": {
@@ -357,7 +357,7 @@
         },
         {
           "id": "c_vuot_ngam_xung_phong",
-          "label": "Giữ nhịp đi gắt, giật lấy bao đạn bục quai của Khang kẹp vào nách rồi kéo cả tổ băng thẳng sang bờ bên kia",
+          "label": "Ôm bao đạn bục quai của Khang, kéo cả tổ băng thẳng qua ngầm",
           "effects": [
             {
               "addStat": {
@@ -382,7 +382,7 @@
         },
         {
           "id": "c_vuot_ngam_tui_tin",
-          "label": "Tạm dừng hai phút dưới hốc đá ven bờ để buộc lại toàn bộ túi đựng tài liệu và dây trang bị trước khi lội nước",
+          "label": "Tạm dừng dưới hốc đá để buộc gọn túi tài liệu trước khi lội",
           "effects": [
             {
               "addStat": {
@@ -494,7 +494,7 @@
       "choices": [
         {
           "id": "c_chuyen_kenh_du_phong",
-          "label": "Bỏ qua kênh Beta, phát mật lệnh chuẩn chuyển toàn bộ đoàn xe sang lộ phụ B và khóa im lặng vô tuyến 3 phút",
+          "label": "Bỏ kênh Beta, phát lệnh chuyển đoàn xe sang lộ phụ dự phòng",
           "effects": [
             {
               "addStat": {
@@ -525,7 +525,7 @@
         },
         {
           "id": "c_xac_minh_truc_tiep_bay",
-          "label": "Cắt ngang nhiễu bằng mật danh riêng của xe dẫn đầu bác tài Bảy, ép xác nhận mốc địa hình thực tế trước khi bẻ lái",
+          "label": "Gọi thẳng mật danh xe bác Bảy, ép xác nhận mốc trước khi rẽ",
           "effects": [
             {
               "addStat": {
@@ -556,7 +556,7 @@
         },
         {
           "id": "c_tao_tin_gia_nghi_binh",
-          "label": "Phát lặp tọa độ cũ ở kênh chính để hút máy gây nhiễu, đồng thời đánh tín hiệu đèn hiệu bên sườn cho đội hình rẽ nhánh",
+          "label": "Phát tọa độ cũ nghi binh rồi đánh đèn hiệu cho đội hình rẽ",
           "effects": [
             {
               "addStat": {
@@ -581,7 +581,7 @@
         },
         {
           "id": "c_do_du_mat_nhip",
-          "label": "Lật lại bảng mã giấy để đối chiếu kỹ thêm một nhịp trước khi bấm tổ hợp phát lệnh",
+          "label": "Chần chừ lật bảng mã giấy đối chiếu thêm trước khi phát lệnh",
           "effects": [
             {
               "addStat": {
@@ -655,7 +655,7 @@
       "choices": [
         {
           "id": "c_phan_hoi_bat_tay",
-          "label": "Thừa nhận độ chính xác của Quang và rủ cậu tối nay tập thêm bài đọc mã mù không cần soi đèn",
+          "label": "Thừa nhận độ chính xác của Quang và hẹn tối tập đọc mã mù",
           "effects": [
             {
               "addRel": {
@@ -680,7 +680,7 @@
         },
         {
           "id": "c_phan_hoi_thuc_te",
-          "label": "Phản biện thẳng: bảng mã chỉ là cái khung, còn giọng nói và phán đoán người cầm máy mới quyết định sống còn",
+          "label": "Phản biện thẳng rằng phán đoán người cầm máy mới quyết định sống còn",
           "effects": [
             {
               "addStat": {
@@ -705,7 +705,7 @@
         },
         {
           "id": "c_phan_hoi_can_bang",
-          "label": "Nhắc Quang rằng mọi con số lẫn tiếng còi chỉ huy đều đang đặt lên mạng sống người lính chạy xe dưới đèo",
+          "label": "Nhắc Quang mọi con số chỉ huy đều gắn với mạng sống đồng đội",
           "effects": [
             {
               "addStat": {
@@ -771,7 +771,7 @@
       "choices": [
         {
           "id": "c_hoi_ban_do_giay",
-          "label": "Hỏi thầy vì sao phải giữ thói quen ghi tay trong khi bản đồ số và công điện mã hóa đã nhanh hơn rất nhiều",
+          "label": "Hỏi thầy vì sao vẫn giữ thói quen ghi tay giữa thời số hóa",
           "effects": [
             {
               "addStat": {
@@ -790,7 +790,7 @@
         },
         {
           "id": "c_hoi_ten_gach_chan",
-          "label": "Hỏi về những cái tên được gạch hai nét bút chì đỏ dưới chân trang trong cuốn sổ cũ thầy đang mở",
+          "label": "Hỏi về những cái tên gạch chì đỏ trong cuốn sổ cũ",
           "effects": [
             {
               "addStat": {
@@ -809,7 +809,7 @@
         },
         {
           "id": "c_hoi_sai_lam",
-          "label": "Hỏi thầy làm sao một người chỉ huy trẻ không trở nên liều mạng quá đà mà cũng không tê liệt vì sợ mắc lỗi",
+          "label": "Hỏi thầy cách giữ cân bằng giữa táo bạo và nỗi sợ sai",
           "effects": [
             {
               "addStat": {
@@ -917,7 +917,7 @@
       "choices": [
         {
           "id": "c_che_giau_ganh_thay",
-          "label": "Tự viết tên mình nhận kiểm tra muộn ở dòng kế tiếp để gánh thay phần thiếu sót cho Khang",
+          "label": "Tự ký tên nhận kiểm tra muộn để gánh lỗi thay cho Khang",
           "effects": [
             {
               "setFlag": "che_giau_loi_khang"
@@ -951,7 +951,7 @@
         },
         {
           "id": "c_bao_cao_trung_thuc",
-          "label": "Gạch chéo hai dòng trống đúng điều lệnh và cùng Khang lên báo thẳng thầy Vinh lúc sáu giờ kém",
+          "label": "Gạch chéo dòng trống đúng điều lệnh rồi cùng Khang báo thẳng thầy Vinh",
           "effects": [
             {
               "setFlag": "bao_cao_trung_thuc_quang_trung"
@@ -985,7 +985,7 @@
         },
         {
           "id": "c_kiem_tra_bo_sung",
-          "label": "Rủ Khang xuống kiểm tra lại khóa niêm phong tủ súng ngay trong đêm, lập biên bản bổ sung trung thực và cùng chịu phạt tập thể",
+          "label": "Cùng Khang kiểm tra lại tủ súng ngay đêm và lập biên bản",
           "effects": [
             {
               "setFlag": "bao_cao_trung_thuc_quang_trung"
@@ -1025,7 +1025,7 @@
         },
         {
           "id": "c_ky_lui_gio",
-          "label": "Che đèn pin dưới chăn để Khang ký lùi giờ cho khớp dòng trống trước khi nộp sổ sáng mai",
+          "label": "Che đèn cho Khang ký lùi giờ lấp dòng trống trước giờ nộp",
           "effects": [
             {
               "setFlag": "che_giau_loi_khang"
@@ -1190,7 +1190,7 @@
       "choices": [
         {
           "id": "c_ghi_ten_khang",
-          "label": "Viết ngay tên Lê Minh Khang vào dòng đầu tiên — người bạn giường tầng cùng bước ra từ cổng Quang Trung",
+          "label": "Viết tên người bạn đồng hành Lê Minh Khang vào dòng đầu tiên",
           "effects": [
             {
               "setFlag": "ghi_ten_khang_trang_dau"
@@ -1219,7 +1219,7 @@
         },
         {
           "id": "c_ghi_ten_bon_nguoi",
-          "label": "Ghi tên cả bốn người đã giữ nhịp chặng đầu — thầy Vinh, Khang, Quang và bác tài Bảy — kèm ngày rời trường",
+          "label": "Ghi tên bốn người giữ nhịp chặng đầu kèm ngày rời trường",
           "effects": [
             {
               "setFlag": "ghi_ten_khang_trang_dau"
@@ -1260,7 +1260,7 @@
         },
         {
           "id": "c_ghi_loi_sai_dem_qua",
-          "label": "Viết câu nhắc nhở của thầy Vinh về ba nhịp chậm và bài học sổ trực đêm qua lên đầu trang để tự răn mình",
+          "label": "Ghi lại lời thầy Vinh nhắc lỗi ba nhịp chậm để tự răn",
           "effects": [
             {
               "addStat": {
@@ -1292,7 +1292,7 @@
         },
         {
           "id": "c_de_trang_cho_thien_minh",
-          "label": "Gấp sổ bỏ lại vào túi áo ngực trái, dành trang đầu tiên cho đêm gác thực chiến đầu tiên tại Thiên Minh",
+          "label": "Gấp sổ cất vào túi áo, dành trang đầu cho chốt Thiên Minh",
           "effects": [
             {
               "addStat": {

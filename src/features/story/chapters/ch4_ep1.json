@@ -178,7 +178,7 @@
       "choices": [
         {
           "id": "c_soat_so_ban_giao",
-          "label": "Ngồi cùng các tiểu đội trưởng đối chiếu lại từng dòng sổ vũ khí và cơ số đạn bàn giao cho trung đội kế nhiệm",
+          "label": "Cùng các tiểu đội trưởng đối chiếu sổ vũ khí, đạn bàn giao",
           "effects": [
             {
               "addStat": {
@@ -197,7 +197,7 @@
         },
         {
           "id": "c_di_vong_chien_hao",
-          "label": "Đi dọc tuyến hào cũ kiểm tra lần cuối vết phồng rộp bàn chân, tất khô và băng cá nhân của từng chiến sĩ",
+          "label": "Đi dọc chiến hào kiểm tra lần cuối bàn chân, quân trang anh em",
           "effects": [
             {
               "addStat": {
@@ -216,7 +216,7 @@
         },
         {
           "id": "c_viet_thu_hau_phuong",
-          "label": "Giúp tổ văn thư chép nốt phong bì thư tay gửi về gia đình các đồng đội vừa xuất quân và bị thương sau trận lũ",
+          "label": "Giúp tổ văn thư viết nốt thư tay gửi về gia đình đồng đội",
           "effects": [
             {
               "addStat": {
@@ -235,7 +235,7 @@
         },
         {
           "id": "c_gap_gia_lang_duong_nui",
-          "label": "Cắt thêm bao muối và pin đèn khô ra bìa rừng trao tận tay Già Kiên trước khi rời thung lũng",
+          "label": "Mang thêm muối và pin đèn ra bìa rừng chia tay Già Kiên",
           "condition": {
             "charAlive": "gia_lang"
           },
@@ -376,7 +376,7 @@
       "choices": [
         {
           "id": "c_nhan_so_khong_ly_do",
-          "label": "Báo cáo ngắn gọn nhận đủ sổ quân số và chỉ xin xác nhận giờ báo động đêm nay của đại đội",
+          "label": "Báo cáo nhận đủ sổ quân số và hỏi giờ báo động đêm",
           "effects": [
             {
               "addRel": {
@@ -395,7 +395,7 @@
         },
         {
           "id": "c_hoi_uu_tien_so_do",
-          "label": "Hỏi thẳng Đại đội trưởng xem sáng mai ưu tiên kiểm tra sơ đồ tác chiến hay danh sách nhân sự trước",
+          "label": "Hỏi thẳng Đại đội trưởng ưu tiên tác chiến hay nhân sự sáng mai",
           "effects": [
             {
               "addRel": {
@@ -414,7 +414,7 @@
         },
         {
           "id": "c_hoi_linh_vang_mat",
-          "label": "Xin phép hỏi xem trong 128 người có ai đang nằm trạm xá hay đi tiền trạm ngoài bờ sông chưa về",
+          "label": "Hỏi xem trong 128 người có ai đang vắng mặt hay nằm trạm xá",
           "effects": [
             {
               "addRel": {
@@ -480,7 +480,7 @@
       "choices": [
         {
           "id": "c_hoc_meo_thu_kho",
-          "label": "Áp dụng mẹo của cậu thủ kho, thức trắng đêm gom đủ 128 cái tên theo khẩu đội, giọng quê và ghi chú vào sổ bìa xanh",
+          "label": "Thức trắng đêm áp dụng mẹo thủ kho để thuộc đủ 128 cái tên",
           "effects": [
             {
               "setFlag": "thuoc_ten_dai_doi_huyen_ung"
@@ -521,7 +521,7 @@
         },
         {
           "id": "c_di_vong_ham_ngu",
-          "label": "Cầm đèn pin bọc giấy đỏ và bản ghi của thủ kho đi kiểm tra từng lán ngủ, đối chiếu tận mặt từng chiến sĩ đang trực và nghỉ",
+          "label": "Cầm đèn pin đi từng lán ngủ đối chiếu tận mặt từng chiến sĩ",
           "effects": [
             {
               "setFlag": "thuoc_ten_dai_doi_huyen_ung"
@@ -562,7 +562,7 @@
         },
         {
           "id": "c_nho_nhom_truong",
-          "label": "Hoàn thành sơ đồ tác chiến trước, rồi chỉ học thuộc tên 30 cán bộ tiểu đội và tổ trưởng hỏa lực, phần còn lại ghi bảng tra bỏ túi",
+          "label": "Xong sơ đồ tác chiến trước rồi chỉ nhớ tên 30 cán bộ khung",
           "effects": [
             {
               "addRel": {
@@ -593,7 +593,7 @@
         },
         {
           "id": "c_giao_van_thu_ngu_du",
-          "label": "Nhờ văn thư chép bảng tra nhanh theo vần chữ cái, tranh thủ chợp mắt năm tiếng giữ sức cho buổi diễn tập sáng mai",
+          "label": "Nhờ văn thư chép bảng tra nhanh rồi chợp mắt giữ sức sáng mai",
           "effects": [
             {
               "addRel": {
@@ -729,7 +729,7 @@
       "choices": [
         {
           "id": "c_phu_tam_giu_co",
-          "label": "Ngồi xuống hòm gỗ giữ căng mép vải cờ để Tám khâu nốt góc rách, rồi kiểm tra lại đống củi khô dự trữ cho bếp mùa mưa",
+          "label": "Phụ Tám giữ mép cờ để khâu góc rách và xem kho củi",
           "effects": [
             {
               "addRel": {
@@ -754,7 +754,7 @@
         },
         {
           "id": "c_kiem_ke_xe_bay",
-          "label": "Cùng bác tài Bảy kiểm lại biên bản giao nhận pin đèn khô và cắt cử hai chiến sĩ trực ban ra bốc dỡ gọn trước khi trời tối",
+          "label": "Cùng bác tài Bảy kiểm biên bản pin đèn và bốc dỡ hàng",
           "effects": [
             {
               "addRel": {
@@ -779,7 +779,7 @@
         },
         {
           "id": "c_hoi_tham_bua_com",
-          "label": "Hỏi nhỏ Tám và Bảy xem mấy tuần nay có chiến sĩ nào hay bỏ bữa cơm chiều, đau bụng hoặc giấu bệnh vì ngại báo quân y không",
+          "label": "Hỏi nhỏ Tám và Bảy xem có chiến sĩ nào bỏ bữa, giấu bệnh",
           "effects": [
             {
               "addRel": {
@@ -843,7 +843,7 @@
       "choices": [
         {
           "id": "c_moi_tam_ky_so",
-          "label": "Gọi Binh nhất Trần Văn Tám quay lại, mời anh cầm bút ký tên vào Sổ Truyền Thống ngay dưới mục giữ gìn cờ đại đội",
+          "label": "Gọi Tám quay lại mời anh ký tên vào Sổ Truyền Thống",
           "effects": [
             {
               "setFlag": "ghi_ten_anh_nuoi_tam_vao_so"
@@ -884,7 +884,7 @@
         },
         {
           "id": "c_ghi_ten_tam_so_xanh",
-          "label": "Giữ nguyên quy định ký Sổ Truyền Thống, nhưng chép tên Tám vào cuốn sổ bìa xanh riêng và cắt người lợp lại mái bếp đang dột",
+          "label": "Giữ nguyên lệ cũ, ghi tên Tám vào sổ xanh và sửa mái bếp",
           "effects": [
             {
               "addRel": {
@@ -909,7 +909,7 @@
         },
         {
           "id": "c_giu_nguyen_le_cu",
-          "label": "Cảm ơn bình trà của Tám và giữ chặt lệ cũ của sổ danh dự, hứa sẽ đề xuất tăng khẩu phần thịt cho tổ bếp đợt tới",
+          "label": "Giữ chặt lệ cũ sổ danh dự và hứa cải thiện khẩu phần bếp",
           "effects": [
             {
               "addRel": {
@@ -1021,7 +1021,7 @@
       "choices": [
         {
           "id": "c_phuc_kich_im_lang",
-          "label": "Quay tay quay điện thoại dây dã chiến, lệnh các chốt giữ im tiếng súng chờ xuồng vào đúng tầm lưới đánh úp tại bãi lau",
+          "label": "Lệnh các chốt giữ im lặng chờ xuồng vào tầm lưới đánh úp",
           "effects": [
             {
               "addStat": {
@@ -1046,7 +1046,7 @@
         },
         {
           "id": "c_ban_phao_sang_ap_dao",
-          "label": "Bắn ngay hai phát pháo sáng và lệnh đại liên quét mặt sông phủ đầu, ép hai chiếc xuồng phải quay đầu bỏ chạy",
+          "label": "Bắn pháo sáng và lệnh đại liên quét mặt sông phủ đầu",
           "effects": [
             {
               "addStat": {
@@ -1071,7 +1071,7 @@
         },
         {
           "id": "c_giu_im_lang_chan_ben",
-          "label": "Giữ nguyên vị trí phòng thủ chặt quanh khu vực cầu phao và kho đạn, không phân tán quân xuống bãi lau trong sương mù",
+          "label": "Co cụm phòng thủ chặt quanh cầu phao và kho đạn",
           "effects": [
             {
               "addStat": {
@@ -1096,7 +1096,7 @@
         },
         {
           "id": "c_doi_tan_so_du_phong_linh",
-          "label": "Tin tuyệt đối vào Linh, lập tức chuyển toàn bộ mạng liên lạc sang bảng mã khắc đồng dự phòng và tung pháo hiệu giả đánh lạc hướng địch",
+          "label": "Tin Linh, đổi sang bảng mã dự phòng và tung pháo hiệu giả",
           "effects": [
             {
               "addStat": {
@@ -1266,7 +1266,7 @@
       "choices": [
         {
           "id": "c_ghi_ten_huyen_ung_va_tam",
-          "label": "Chép lại những bài học xương máu về 128 cái tên và góc cờ vá của Tám vào sổ bìa xanh, cho anh em trực đêm nghỉ bù đủ giấc",
+          "label": "Ghi bài học đêm nay vào sổ xanh và cho trực đêm nghỉ bù",
           "effects": [
             {
               "addStat": {
@@ -1285,7 +1285,7 @@
         },
         {
           "id": "c_siet_ky_luat_tan_so",
-          "label": "Ghi chép chính xác khung giờ nhiễu sóng của Thiết Phong cùng Linh, siết chặt quy tắc đổi mật khẩu vô tuyến toàn đại đội",
+          "label": "Cùng Linh ghi khung giờ nhiễu sóng, siết kỷ luật đổi mật khẩu",
           "effects": [
             {
               "addStat": {
@@ -1310,7 +1310,7 @@
         },
         {
           "id": "c_kiem_kho_cung_bay_tam",
-          "label": "Cùng bác tài Bảy và Tám rà soát lại cơ số lương khô, thuốc men và pin dự phòng sẵn sàng cho lệnh cơ động sang Xích Phong",
+          "label": "Cùng Bảy và Tám rà soát lương khô, thuốc men chờ lệnh cơ động",
           "effects": [
             {
               "addStat": {

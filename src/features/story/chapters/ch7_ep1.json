@@ -448,7 +448,7 @@
       "choices": [
         {
           "id": "c19_uu_tien_cap_thuoc_va_dien_tram_xa",
-          "label": "Ký lệnh khẩn mở kho dự trữ chiến lược, ưu tiên đưa máy phát và thuốc men qua nút Khe Mây lên các trạm xá tuyến đầu",
+          "label": "Mở kho dự trữ cấp thuốc men và máy phát cho tuyến đầu",
           "effects": [
             {
               "addStat": {
@@ -479,7 +479,7 @@
         },
         {
           "id": "c19_phong_toa_so_lieu_chenh_lech",
-          "label": "Ban hành lệnh phong tỏa tạm thời toàn bộ sổ nhập xuất kho giữa Bắc Vực và Long Vũ để kiểm đếm lại từng tấn dầu",
+          "label": "Phong tỏa sổ sách nhập xuất hai chiến khu để kiểm kê dầu",
           "effects": [
             {
               "addStat": {
@@ -504,7 +504,7 @@
         },
         {
           "id": "c19_truc_tiep_thi_sat_bai_trung_chuyen",
-          "label": "Bỏ qua nghi thức đón tiếp, đi xe thiết giáp thẳng xuống trạm chuyển tải nghe sĩ quan thực địa báo cáo tại chỗ",
+          "label": "Bỏ qua nghi thức, trực tiếp xuống trạm chuyển tải nắm tình hình",
           "effects": [
             {
               "addStat": {
@@ -529,7 +529,7 @@
         },
         {
           "id": "c19_tung_bien_doi_san_uav_bien_gioi",
-          "label": "Điều động lực lượng phòng không tầm thấp lập hành lang quét sạch UAV trinh sát Thiết Phong quanh trục Khe Mây",
+          "label": "Điều phòng không tầm thấp quét UAV trinh sát quanh Khe Mây",
           "effects": [
             {
               "addStat": {
@@ -866,7 +866,7 @@
       "choices": [
         {
           "id": "c19_phuc_chuc_thao_trinh_hoi_dong",
-          "label": "Ký lệnh phục chức và bảo vệ toàn quyền cho Lê Phương Thảo, đưa thẳng hồ sơ chứng từ vào chương trình nghị sự Hội Đồng Tối Cao",
+          "label": "Phục chức cho Thảo và đưa thẳng hồ sơ ra Hội Đồng",
           "condition": {
             "charAlive": "thao"
           },
@@ -922,7 +922,7 @@
         },
         {
           "id": "c19_giao_thao_kiem_toan_ngam_khe_may",
-          "label": "Khôi phục công tác âm thầm cho Thảo xuống thẳng ga Khe Mây thu thập thêm tang vật, chưa vội đối đầu công khai với phe Hùng tại Hội Đồng",
+          "label": "Âm thầm cử Thảo xuống ga Khe Mây thu thập thêm chứng cứ",
           "condition": {
             "charAlive": "thao"
           },
@@ -962,7 +962,7 @@
         },
         {
           "id": "c19_gac_ho_so_giu_on_dinh_nha_thau",
-          "label": "Chấp thuận đề nghị của Phạm Quang Hùng: đóng băng hồ sơ phản gián qua mùa chiến dịch để bảo đảm các nhà thầu tiếp vận không đình trệ nguồn dầu",
+          "label": "Chấp thuận đề nghị của Hùng, tạm đóng băng hồ sơ phản gián",
           "effects": [
             {
               "addStat": {
@@ -999,7 +999,7 @@
         },
         {
           "id": "c19_lap_to_thanh_tra_si_quan_thuc_dia",
-          "label": "Tự lập tổ thanh tra liên khu gồm các sĩ quan chiến trường kiểm tra chéo thẳng sổ kho cảng và ga tàu, không phụ thuộc phe phái tham mưu",
+          "label": "Lập tổ thanh tra thực địa độc lập kiểm tra chéo các kho cảng",
           "effects": [
             {
               "addStat": {
@@ -1316,7 +1316,7 @@
       "choices": [
         {
           "id": "c19_gach_bo_hop_tu_phoi_hop",
-          "label": "Cầm bút chì đỏ gạch phăng lịch họp 14 giờ, ra lệnh cho Bắc Vực và Long Vũ tự phối hợp trực tiếp qua sóng chỉ huy dã chiến ngay lập tức",
+          "label": "Gạch bỏ lịch họp, lệnh hai chiến khu tự phối hợp ngay",
           "effects": [
             {
               "setFlag": "gach_bo_cuoc_hop_tu_phoi_hop"
@@ -1363,7 +1363,7 @@
         },
         {
           "id": "c19_lenh_khan_muoi_phut",
-          "label": "Biến cuộc họp thành lệnh đứng mười phút: ép các cục trưởng ký giấy trắng ủy quyền ngay tại chỗ để hai chiến khu lập tức điều xe",
+          "label": "Rút gọn họp thành lệnh đứng mười phút, ép ký điều xe ngay",
           "effects": [
             {
               "setFlag": "gach_bo_cuoc_hop_tu_phoi_hop"
@@ -1391,7 +1391,7 @@
         },
         {
           "id": "c19_giu_cuoc_hop_14_gio",
-          "label": "Tuân thủ điều lệnh chính quy: giữ đoàn xe tản vào lùm cây chờ đúng cuộc họp 14 giờ thông qua biên bản phân bổ trách nhiệm",
+          "label": "Cho đoàn xe tản ẩn, giữ đúng lịch họp 14 giờ phân bổ",
           "effects": [
             {
               "addStat": {
@@ -1428,7 +1428,7 @@
         },
         {
           "id": "c19_giao_hai_tu_lenh_vung_tu_xu_ly",
-          "label": "Không hủy cũng không dự họp, chuyển thẳng quyền quyết định cho hai Tư lệnh vùng tự thu xếp mà không phát lệnh thống nhất từ Trung tâm",
+          "label": "Đứng ngoài cuộc họp, giao quyền tự quyết cho hai Tư lệnh vùng",
           "effects": [
             {
               "addStat": {
@@ -1503,7 +1503,7 @@
       "choices": [
         {
           "id": "c19_mo_tuyen_duong_vong_ket_hop",
-          "label": "Ra lệnh tản sà lan vào các rạch phụ Long Vũ nối tuyến dân sinh, cho xe tải chuyển hướng vượt đèo đá vôi cũ và kéo lưới phòng không bọc đầu cầu",
+          "label": "Tản sà lan vào rạch phụ, điều xe vòng đèo và bọc phòng không",
           "effects": [
             {
               "addStat": {
@@ -1528,7 +1528,7 @@
         },
         {
           "id": "c19_don_hoa_luc_cuu_dau_bac_vuc",
-          "label": "Dồn toàn bộ pháo phòng không và ca nô hộ tống bảo vệ đoàn tàu dầu lên Bắc Vực, bỏ mặc các sà lan hàng phụ ven bến tự xoay xở",
+          "label": "Dồn toàn lực hộ tống đoàn tàu dầu, bỏ mặc sà lan hàng phụ",
           "effects": [
             {
               "addStat": {
@@ -1559,7 +1559,7 @@
         },
         {
           "id": "c19_phan_tan_xe_tai_nho_le",
-          "label": "Xé lẻ toàn bộ đoàn xe thành từng tốp ba chiếc tắt đèn chạy xuyên đêm qua đường mòn bản dân, chấp nhận chậm tiến độ để bảo toàn người và hàng",
+          "label": "Xé lẻ đoàn xe tắt đèn chạy xuyên đêm theo đường mòn bản dân",
           "effects": [
             {
               "addStat": {
@@ -1590,7 +1590,7 @@
         },
         {
           "id": "c19_giu_nguyen_phuong_an_cu",
-          "label": "Giữ nguyên đội hình trên trục lộ chính Khe Mây chờ trạm radar xác minh xong hướng bay của bầy UAV rồi mới nổ súng đánh chặn",
+          "label": "Giữ nguyên đội hình trên trục chính, chờ radar xác minh hướng UAV",
           "effects": [
             {
               "addStat": {
@@ -2327,7 +2327,7 @@
       "choices": [
         {
           "id": "c19_lui_ghe_trao_quyen_ke_nhiem",
-          "label": "Đẩy ghế lùi lại một bước khỏi bàn tròn, ký giao toàn bộ quyền điều hành tác chiến và tiếp vận thường trực Liên Chiến Khu cho lớp sĩ quan kế nhiệm",
+          "label": "Lùi khỏi bàn tròn, trao toàn quyền điều hành cho lớp kế nhiệm",
           "effects": [
             {
               "setFlag": "lui_ghe_trao_quyen_ke_nhiem"
@@ -2374,7 +2374,7 @@
         },
         {
           "id": "c19_dong_chu_tri_luan_phien",
-          "label": "Thiết lập cơ chế đồng chủ trì luân phiên: để sĩ quan thực địa ký lệnh tiếp vận và tác chiến trực tiếp, bạn chỉ giữ vai trò bảo trợ trước Hội Đồng",
+          "label": "Lập cơ chế đồng chủ trì luân phiên, giữ vai trò bảo trợ hậu thuẫn",
           "effects": [
             {
               "setFlag": "lui_ghe_trao_quyen_ke_nhiem"
@@ -2408,7 +2408,7 @@
         },
         {
           "id": "c19_giu_quyen_phu_quyet_tuyet_doi",
-          "label": "Giữ chặt quyền phủ quyết tối hậu của Đại Thống Soái đối với mọi điều động liên vùng để tránh sai lệch trong thời điểm nhạy cảm",
+          "label": "Giữ chặt quyền phủ quyết tối hậu với mọi lệnh điều động liên vùng",
           "effects": [
             {
               "addStat": {
@@ -2439,7 +2439,7 @@
         },
         {
           "id": "c19_chia_quyen_voi_van_phong_hung",
-          "label": "Chia đôi quyền phê duyệt tiếp vận với ban tham mưu của Phạm Quang Hùng để đổi lấy sự đồng thuận nhanh chóng tại Hội Đồng Tối Cao",
+          "label": "Chia đôi quyền duyệt tiếp vận với phe Hùng để lấy đồng thuận",
           "effects": [
             {
               "addStat": {
@@ -2516,7 +2516,7 @@
       "choices": [
         {
           "id": "c19_khoi_dong_cau_hang_khong_khan_cap",
-          "label": "Khẩn cấp điều phi đội vận tải lập cầu hàng không tạm thời bù đắp lỗ hổng Khe Mây vừa bị đứt gãy trước khi bước vào phòng Hội Đồng",
+          "label": "Mở gấp cầu hàng không khẩn cấp bù đắp tuyến Khe Mây",
           "condition": {
             "flag": "mat_kiem_soat_tuyen_tiep_te"
           },
@@ -2544,7 +2544,7 @@
         },
         {
           "id": "c19_ghi_ten_ke_nhiem_mang_chung_tu",
-          "label": "Ghi tên những sĩ quan nhận ca kế nhiệm vào cuốn sổ bìa xanh, đồng thời khóa chặt toàn bộ cuống phiếu chênh lệch dầu mang thẳng ra Hội Đồng",
+          "label": "Ghi tên người kế nhiệm vào sổ và mang cuống phiếu ra Hội Đồng",
           "effects": [
             {
               "addStat": {
@@ -2569,7 +2569,7 @@
         },
         {
           "id": "c19_tang_du_tru_mua_dong_ben_khe_may",
-          "label": "Ban hành mật lệnh tăng thêm hai mươi phần trăm cơ số dự trữ thuốc và nhiên liệu tại các kho phụ quanh Khe Mây cho cả dân lẫn quân",
+          "label": "Ra mật lệnh tăng thêm hai mươi phần trăm dự trữ quanh Khe Mây",
           "effects": [
             {
               "addStat": {
@@ -2588,7 +2588,7 @@
         },
         {
           "id": "c19_doc_menh_lenh_doan_ket_hai_chien_khu",
-          "label": "Phát sóng ngắn một mệnh lệnh ngắn gọn chào hai chiến khu: giữ vững lưng cho nhau giữa mùa gió bấc cho tới ngày toàn thắng",
+          "label": "Phát sóng ngắn động viên hai chiến khu giữ vững thế liên hoàn",
           "effects": [
             {
               "addStat": {

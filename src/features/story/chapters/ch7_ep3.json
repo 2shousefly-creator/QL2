@@ -548,7 +548,7 @@
       "choices": [
         {
           "id": "c21_neo_la_chan_radar_va_song",
-          "label": "Dồn công binh viễn thông và kíp phòng không cơ động bảo vệ chuỗi trạm radar dẫn đường từ Bắc Vực xuống Long Vũ",
+          "label": "Dồn công binh và phòng không bảo vệ chuỗi radar dẫn đường",
           "effects": [
             {
               "addStat": {
@@ -567,7 +567,7 @@
         },
         {
           "id": "c21_giu_hanh_lang_dan_ben_da",
-          "label": "Đưa lữ đoàn cơ giới nhẹ và đội công binh cầu đường án ngữ cửa ngõ Thung Lũng Bến Đá để che chắn khu dân sơ tán",
+          "label": "Đưa cơ giới nhẹ và công binh án ngữ cửa ngõ Bến Đá",
           "effects": [
             {
               "addStat": {
@@ -586,7 +586,7 @@
         },
         {
           "id": "c21_tap_trung_phao_danh_duong_sat",
-          "label": "Tập trung toàn bộ pháo phản lực và không quân chiến thuật sẵn sàng tập kích phủ đầu tuyến tiếp vận đường sắt của Hắc Ưng",
+          "label": "Tập trung pháo phản lực và không quân đánh phủ đầu tuyến đường sắt",
           "effects": [
             {
               "addStat": {
@@ -605,7 +605,7 @@
         },
         {
           "id": "c21_phan_tan_dai_chi_huy_song_song",
-          "label": "Chia khối dự bị thành hai cụm chỉ huy song song giữa Bắc Vực và Long Vũ kèm đường dây hữu tuyến dự phòng",
+          "label": "Chia lực lượng dự bị thành hai cụm chỉ huy song song liên kết",
           "effects": [
             {
               "addStat": {
@@ -1391,7 +1391,7 @@
       "choices": [
         {
           "id": "c21_uu_tien_so_tan_benh_xa_dan",
-          "label": "Lệnh cho toàn bộ đoàn xe hai cầu lùi vào khe đá đón thương binh và người dân từ các bệnh xá sơ tán ra khỏi vùng nguy hiểm trước",
+          "label": "Dồn toàn bộ đoàn xe ưu tiên sơ tán thương binh và dân trước",
           "effects": [
             {
               "addStat": {
@@ -1416,7 +1416,7 @@
         },
         {
           "id": "c21_giu_hanh_lang_cam_cu_ban_dem",
-          "label": "Giữ kíp trinh sát và bộ binh chốt chặt hai sườn đèo làm lá chắn sống để đoàn xe vừa chở dân vừa chuyển ngược đạn dược ra tiền tiêu",
+          "label": "Chốt giữ hai sườn đèo che chắn cho đoàn xe chạy hai chiều",
           "effects": [
             {
               "addStat": {
@@ -1441,7 +1441,7 @@
         },
         {
           "id": "c21_khoa_xe_chi_cho_dan_va_pin",
-          "label": "Ưu tiên tuyệt đối toàn bộ xe tải chở đạn chống tăng và pin máy phát ra trận địa pháo, yêu cầu dân bản tiếp tục bám hầm đá tại chỗ",
+          "label": "Dành toàn bộ xe tải chở đạn và pin, lệnh dân bám hầm đá",
           "effects": [
             {
               "addStat": {
@@ -1484,7 +1484,7 @@
       "choices": [
         {
           "id": "c21_cam_oanh_tac_mo_hanh_lang",
-          "label": "Từ chối ký lệnh oanh tạc khu đệm dân cư; chỉ cho phép pháo chính xác khóa hai đầu đèo cô lập địch và bảo vệ khu hầm đá",
+          "label": "Cấm oanh tạc khu dân cư, dùng pháo chính xác khóa hai đầu đèo",
           "effects": [
             {
               "setFlag": "tu_choi_lenh_oanh_tac_dan_cu"
@@ -1525,7 +1525,7 @@
         },
         {
           "id": "c21_tung_dac_nhiem_tach_dich_khoi_dan",
-          "label": "Hủy lệnh oanh tạc, tung lực lượng đặc nhiệm đánh thọc sườn buộc thiết giáp Thiết Phong phải cơ động rời khỏi khu trú ẩn dân sự",
+          "label": "Hủy oanh tạc, tung đặc nhiệm đánh thọc sườn tách địch khỏi dân",
           "effects": [
             {
               "setFlag": "tu_choi_lenh_oanh_tac_dan_cu"
@@ -1566,7 +1566,7 @@
         },
         {
           "id": "c21_duyet_oanh_tac_canh_bao_5_phut",
-          "label": "Ký lệnh tổng công kích tiệt diệt sau khi thả truyền đơn và phát loa cảnh báo năm phút xuống thung lũng",
+          "label": "Phát loa cảnh báo năm phút rồi ký lệnh tổng công kích",
           "effects": [
             {
               "setFlag": "duyet_lenh_tong_cong_tiet_diet"
@@ -1607,7 +1607,7 @@
         },
         {
           "id": "c21_duyet_lenh_tong_cong_tiet_diet",
-          "label": "Ký duyệt ngay Lệnh Tổng Công Kích Tiệt Diệt toàn diện vào tọa độ mỏ đá nhằm bẻ gãy hoàn toàn xương sống Thiết Phong",
+          "label": "Ký duyệt ngay lệnh tổng công kích tiệt diệt tọa độ mỏ đá",
           "effects": [
             {
               "setFlag": "duyet_lenh_tong_cong_tiet_diet"
@@ -1799,7 +1799,7 @@
       "choices": [
         {
           "id": "c21_chuyen_huu_tuyen_co_lai_doi_hinh",
-          "label": "Ngắt toàn bộ sóng vô tuyến bị lộ, chuyển sang hệ thống hữu tuyến dây trần, pháo hiệu và kéo gọn hai cánh sườn về giữ chặt trục tiếp tế",
+          "label": "Ngắt vô tuyến sang hữu tuyến dây trần, thu gọn đội hình giữ trục",
           "effects": [
             {
               "addStat": {
@@ -1824,7 +1824,7 @@
         },
         {
           "id": "c21_lieu_linh_tong_phan_cong_xuyen_dem",
-          "label": "Bất chấp mất liên lạc vô tuyến và thiếu hậu cần, lệnh cho toàn tuyến dốc sạch dầu đạn đánh thọc sâu xuyên thẳng qua đội hình địch",
+          "label": "Bất chấp mất sóng, lệnh toàn tuyến dốc lực đánh thọc sâu xuyên đêm",
           "effects": [
             {
               "addStat": {
@@ -1843,7 +1843,7 @@
         },
         {
           "id": "c21_xa_kho_du_tru_cuu_tram_song",
-          "label": "Mở kho dự trữ chiến lược cấp tối cao phát bù nhiên liệu và pin sạch cho các trạm chuyển tiếp giữ sống mạch máu Bắc Vực – Long Vũ",
+          "label": "Mở kho dự trữ cấp cao tiếp pin và dầu cứu các trạm sóng",
           "effects": [
             {
               "addStat": {
@@ -2067,7 +2067,7 @@
       "choices": [
         {
           "id": "c21_dam_phan_ep_rut_quan_ky_hiep_dinh",
-          "label": "Giữ đường truyền đàm phán trực diện — đưa ra bản tối hậu thư buộc Hắc Ưng rút toàn bộ quân Thiết Phong khỏi biên giới và ký khung hiệp định ngừng bắn",
+          "label": "Mở đàm phán trực diện, ra tối hậu thư buộc Thiết Phong rút quân",
           "effects": [
             {
               "setFlag": "hac_ung_ky_hiep_dinh"
@@ -2095,7 +2095,7 @@
         },
         {
           "id": "c21_dam_phan_kem_ap_luc_bao_vay",
-          "label": "Mở đàm phán song song với siết chặt gọng kìm vây lỏng — đổi hành lang rút quân an toàn lấy việc Thiết Phong bàn giao toàn bộ vũ khí nặng",
+          "label": "Vừa đàm phán vừa siết vòng vây, ép địch nộp lại vũ khí nặng",
           "effects": [
             {
               "setFlag": "hac_ung_ky_hiep_dinh"
@@ -2123,7 +2123,7 @@
         },
         {
           "id": "c21_dinh_vi_kenh_rieng_tap_kich_tieu_diet",
-          "label": "Kéo dài câu chuyện thêm chín mươi giây để trạm radar chốt tọa độ kênh riêng rồi tung đòn tên lửa chiến thuật đánh sập sở chỉ huy cơ động của Hắc Ưng",
+          "label": "Câu giờ định vị tọa độ kênh riêng rồi phóng tên lửa tập kích",
           "effects": [
             {
               "setFlag": "hac_ung_bi_danh_bai"
@@ -2157,7 +2157,7 @@
         },
         {
           "id": "c21_ngat_kenh_tong_tan_cong_hiep_dong",
-          "label": "Cúp thẳng kênh riêng, phát lệnh tổng tiến công hiệp đồng Bắc Vực – Long Vũ quét sạch bộ máy chỉ huy Thiết Phong trên chiến trường",
+          "label": "Cúp thẳng kênh riêng, phát lệnh tổng tiến công hiệp đồng toàn mặt trận",
           "effects": [
             {
               "setFlag": "hac_ung_bi_danh_bai"
@@ -2397,7 +2397,7 @@
       "choices": [
         {
           "id": "c21_uu_tien_tai_thiet_truong_hoc_tram_xa",
-          "label": "Ưu tiên mở lại lưới điện cho các trạm xá vùng cao, sửa cầu dân sinh và nối lại tuyến xe chở sách vở cho Thiên Lang, Long Vũ, Bến Đá",
+          "label": "Ưu tiên khôi phục điện trạm xá, cầu dân sinh và trường học",
           "effects": [
             {
               "addStat": {
@@ -2416,7 +2416,7 @@
         },
         {
           "id": "c21_kiem_toan_minh_bach_ho_so_liet_si",
-          "label": "Thành lập ban rà soát minh bạch toàn bộ hồ sơ thương vong, công trạng và các sai phạm hậu cần — không để bất kỳ tên người lính nào bị bỏ quên",
+          "label": "Lập ban rà soát minh bạch hồ sơ thương vong, công trạng và sai phạm",
           "effects": [
             {
               "addStat": {
@@ -2435,7 +2435,7 @@
         },
         {
           "id": "c21_don_thuong_binh_ve_que_giu_co",
-          "label": "Cắt kíp trực hậu cần ưu tiên đón thương binh, đưa hài cốt đồng đội về quê hương và cho các đơn vị tuyến đầu luân phiên nghỉ phép",
+          "label": "Ưu tiên đón thương binh, đưa liệt sĩ về quê và cho quân nghỉ phép",
           "effects": [
             {
               "addStat": {
@@ -2454,7 +2454,7 @@
         },
         {
           "id": "c21_cung_co_la_chan_bien_gioi_ra_pha_min",
-          "label": "Triển khai công binh rà phá bom mìn toàn tuyến, củng cố lưới radar biên ải và giữ trạng thái sẵn sàng chiến đấu lâu dài",
+          "label": "Triển khai rà phá bom mìn, củng cố radar và giữ trực chiến biên ải",
           "effects": [
             {
               "addStat": {

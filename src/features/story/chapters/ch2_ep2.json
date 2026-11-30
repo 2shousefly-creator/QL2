@@ -106,7 +106,7 @@
       "choices": [
         {
           "id": "ke_vuon_tang_gia",
-          "label": "Kéo Lộc và Dũng đi khơi rãnh thoát nước, xếp đá hộc giữ bốn luống cải tăng gia và che mái chuồng gà",
+          "label": "Kéo Lộc và Dũng khơi rãnh thoát nước, che chắn vườn rau chuồng gà",
           "effects": [
             {
               "addStat": {
@@ -131,7 +131,7 @@
         },
         {
           "id": "gia_co_ham_thong_tin",
-          "label": "Phụ Trần Mỹ Linh bọc cao su các mối nối dây hữu tuyến và kê cao hòm pin máy vô tuyến khỏi nền đá ẩm",
+          "label": "Phụ Linh bọc kín mối nối dây hữu tuyến và kê cao hòm pin",
           "effects": [
             {
               "addStat": {
@@ -156,7 +156,7 @@
         },
         {
           "id": "phu_chot_3_bao_cat",
-          "label": "Sang Chốt 3 cùng Khang và Dũng đóng cọc chằng mái tăng, đắp thêm hàng bao cát chặn gió lùa mép hào",
+          "label": "Sang Chốt 3 cùng Khang và Dũng chằng mái tăng, đắp thêm bao cát",
           "effects": [
             {
               "addStat": {
@@ -264,7 +264,7 @@
       "choices": [
         {
           "id": "chia_luong_cho_chot_3",
-          "label": "Bớt một nửa số lương khô dự phòng, bám dây thừng lội ngang khe lũ mang sang Chốt 3 cho Khang và Dũng",
+          "label": "Trích nửa số lương khô, vượt khe lũ tiếp tế cho Chốt 3",
           "effects": [
             {
               "setFlag": "chia_luong_kho_cho_chot_3"
@@ -304,7 +304,7 @@
         },
         {
           "id": "keo_day_tra_gung_chia_deu",
-          "label": "Giữ nguyên cơ số chiến đấu lớn, chia đều cơm nguội Chốt 2 cho Lộc với Linh rồi kéo dây ròng rọc gửi trà gừng nóng sang Chốt 3",
+          "label": "Giữ nguyên lương khô, chia cơm nguội và kéo dây tiếp trà gừng",
           "effects": [
             {
               "addStat": {
@@ -341,7 +341,7 @@
         },
         {
           "id": "khoa_hom_giu_lenh_cung",
-          "label": "Khóa chặt hòm lương khô dự phòng đúng điều lệnh đại đội, chỉ gửi sang Chốt 3 ca nước sôi pha muối",
+          "label": "Khóa chặt hòm lương khô theo lệnh, chỉ gửi Chốt 3 nước muối nóng",
           "effects": [
             {
               "addStat": {
@@ -378,7 +378,7 @@
         },
         {
           "id": "hai_rau_nau_chao_cuu_doi",
-          "label": "Cùng Lộc lội mép rừng trúc hái măng đắng với rau rừng nấu nồi cháo loãng chia cả hai chốt, giữ lại nguyên vẹn lương khô",
+          "label": "Cùng Lộc hái măng rau rừng nấu cháo chia hai chốt, giữ lương khô",
           "effects": [
             {
               "addStat": {
@@ -519,7 +519,7 @@
       "choices": [
         {
           "id": "giu_ba_nhip_quet_khe",
-          "label": "Giữ cả tổ dừng lại ba nhịp cho Linh quét sóng, đặt Khang khóa góc cao rồi mới cho Dũng tiến chậm kiểm tra mép khe",
+          "label": "Cho Linh quét sóng, Khang khóa góc cao rồi mới để Dũng dò khe",
           "effects": [
             {
               "addStat": {
@@ -550,7 +550,7 @@
         },
         {
           "id": "cho_dung_bam_dau_nhanh",
-          "label": "Ủng hộ Dũng bám nhanh theo dấu giày xuống nửa dốc để không mất dấu, tôi trực tiếp bám sát yểm trợ phía sau",
+          "label": "Cho Dũng bám nhanh dấu giày xuống dốc, tôi theo sau yểm trợ",
           "effects": [
             {
               "addStat": {
@@ -581,7 +581,7 @@
         },
         {
           "id": "bo_qua_khe_canh_bao_ban",
-          "label": "Không chui vào khe mù, ghi tọa độ dấu chân vào sổ rồi vòng theo sống núi xuống thẳng đầu Bản Sương Mù cảnh báo trước",
+          "label": "Ghi tọa độ dấu chân, vòng sống núi xuống cảnh báo Bản Sương Mù",
           "effects": [
             {
               "addStat": {
@@ -677,7 +677,7 @@
       "choices": [
         {
           "id": "chep_so_ban_do_gia_kien",
-          "label": "Mở cuốn sổ bìa xanh, chép thật kỹ sơ đồ đường mòn suối đá và lối tắt tránh cầu đá theo chỉ dẫn của Già Kiên",
+          "label": "Chép kỹ sơ đồ đường mòn suối đá của Già Kiên vào sổ xanh",
           "effects": [
             {
               "setFlag": "nhan_duong_mon_gia_lang"
@@ -711,7 +711,7 @@
         },
         {
           "id": "di_xem_tan_mat_khe_can",
-          "label": "Nhờ Già Kiên chỉ tận mắt cửa khe đá khô nối thẳng vào hang trú ẩn rồi ghi nhớ trong đầu, không vẽ lộ lên giấy",
+          "label": "Nhờ Già Kiên chỉ tận mắt cửa khe đá, ghi nhớ không chép giấy",
           "effects": [
             {
               "setFlag": "nhan_duong_mon_gia_lang"
@@ -745,7 +745,7 @@
         },
         {
           "id": "tu_choi_kheo_tin_dan_su",
-          "label": "Cảm ơn tấm lòng của già nhưng từ chối khéo bản vẽ đường mòn dân sự, dặn bà con giữ khoảng cách an toàn tránh hỏa lực",
+          "label": "Từ chối khéo bản vẽ đường mòn, dặn Già Kiên giữ khoảng cách an toàn",
           "effects": [
             {
               "addStat": {
@@ -863,7 +863,7 @@
       "choices": [
         {
           "id": "cat_ca_to_cuu_dan",
-          "label": "Bẻ lệnh giữ sống đá, dẫn toàn tổ trượt thẳng xuống thung lũng mở đường sơ tán Già Kiên và bà con vào hang trú ẩn",
+          "label": "Rời sống đá, dẫn cả tổ xuống thung lũng mở đường sơ tán dân bản",
           "effects": [
             {
               "setFlag": "cuu_dan_ban_suong_mu"
@@ -915,7 +915,7 @@
         },
         {
           "id": "chia_mui_dung_ung_cuu",
-          "label": "Giữ Khang và Linh trên sống đá ghìm hỏa lực sườn Đông, cắt Dũng và Lộc lao xuống mở đường cầu đá cho Già Kiên",
+          "label": "Giữ hỏa lực trên cao, cắt Dũng và Lộc lao xuống cứu Già Kiên",
           "effects": [
             {
               "addStat": {
@@ -952,7 +952,7 @@
         },
         {
           "id": "hoa_luc_tu_xa_ban_hieu",
-          "label": "Giữ vị trí trên cao bắn đạn vạch đường cảnh báo và xả hỏa lực phá thế tổ trinh sát địch, không rời cao điểm",
+          "label": "Bám cao điểm bắn đạn vạch đường cảnh báo và đánh phá tổ địch",
           "effects": [
             {
               "setFlag": "gia_lang_hi_sinh"
@@ -986,7 +986,7 @@
         },
         {
           "id": "giu_tuyen_phuc_kich_tren_cao",
-          "label": "Chấp hành tuyệt đối công điện, giữ im lặng trên sống đá 412 chờ toán hiệu chỉnh pháo lọt vào ổ phục kích",
+          "label": "Giữ im lặng trên sống đá 412, phục kích toán hiệu chỉnh pháo địch",
           "effects": [
             {
               "setFlag": "gia_lang_hi_sinh"
@@ -1266,7 +1266,7 @@
       "choices": [
         {
           "id": "ky_nhan_trach_nhiem_to",
-          "label": "Tự ghi rõ mình là người ra quyết định cuối cùng và liệt kê trung thực toàn bộ tình hình dân bản vào biên bản trực",
+          "label": "Ghi rõ trách nhiệm chỉ huy và báo cáo trung thực tình hình dân bản",
           "effects": [
             {
               "addStat": {
@@ -1303,7 +1303,7 @@
         },
         {
           "id": "doi_chieu_so_lieu_ky_thuat",
-          "label": "Cùng Linh đối chiếu giờ phút nhiễu sóng, tọa độ đạn rơi và góc rút của địch để nộp báo cáo kỹ thuật đầy đủ",
+          "label": "Cùng Linh đối chiếu số liệu nhiễu sóng và tọa độ đạn nộp báo cáo",
           "effects": [
             {
               "addStat": {
@@ -1334,7 +1334,7 @@
         },
         {
           "id": "ra_soat_vanh_dai_truoc",
-          "label": "Ký gọn biên bản rồi kéo Dũng đi kiểm tra ngay dây cảm biến vành đai và nắp hòm đạn dự phòng sau năm ngày mưa",
+          "label": "Ký gọn biên bản rồi cùng Dũng ra kiểm tra ngay dây vành đai",
           "effects": [
             {
               "addStat": {

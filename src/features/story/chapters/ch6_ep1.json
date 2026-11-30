@@ -277,7 +277,7 @@
       "choices": [
         {
           "id": "c16_kiem_chot_gac_va_ao_am",
-          "label": "Đích thân leo bộ lên các vọng gác sườn Bắc kiểm tra quân trang chống rét, điều chỉnh lịch đổi gác ngắn lại giữa băng giá",
+          "label": "Đích thân lên vọng gác sườn Bắc kiểm tra quân trang chống rét",
           "effects": [
             {
               "addStat": {
@@ -302,7 +302,7 @@
         },
         {
           "id": "c16_niêm_phong_kho_dau_kiem_tra",
-          "label": "Cho lập biên bản niêm phong ngay lô phuy dầu nghi bị pha tạp, trích mẫu kiểm định và bắt đơn vị cung ứng giải trình",
+          "label": "Niêm phong ngay lô dầu nghi pha tạp để kiểm định làm rõ",
           "effects": [
             {
               "addStat": {
@@ -333,7 +333,7 @@
         },
         {
           "id": "c16_nghien_cuu_sa_ban_bien_gioi",
-          "label": "Ngồi trọn đêm trong hầm bản đồ cùng ban tác chiến, đối chiếu quy luật chuyển quân mùa đông năm trước của Thiết Phong",
+          "label": "Ở lại hầm bản đồ đối chiếu quy luật chuyển quân của Thiết Phong",
           "effects": [
             {
               "addStat": {
@@ -509,7 +509,7 @@
       "choices": [
         {
           "id": "c16_day_chot_tien_tieu",
-          "label": "Đẩy mạnh hỏa lực và công sự tiền tiêu lên các mỏm cao điểm án ngữ biên giới để chặn đứng mọi mũi dò đường của Thiết Phong",
+          "label": "Đẩy hỏa lực và công sự lên các cao điểm án ngữ biên giới",
           "effects": [
             {
               "addStat": {
@@ -534,7 +534,7 @@
         },
         {
           "id": "c16_cung_co_ham_hau_can",
-          "label": "Ưu tiên đào hầm trú ẩn giữ nhiệt, gia cố kho dầu và lát gỗ chống trơn các tuyến đèo trước khi bung quân ra sườn trước",
+          "label": "Ưu tiên đào hầm giữ nhiệt và gia cố kho dầu hậu cần",
           "effects": [
             {
               "addStat": {
@@ -559,7 +559,7 @@
         },
         {
           "id": "c16_phoi_hop_dan_ban_dan_duong",
-          "label": "Phối hợp với các bản vùng cao biên giới lập tổ tuần tra đường mòn núi đá và mở chung trạm sưởi ấm dân quân",
+          "label": "Phối hợp dân bản lập tổ tuần tra đường mòn và trạm sưởi",
           "effects": [
             {
               "addStat": {
@@ -584,7 +584,7 @@
         },
         {
           "id": "c16_co_dong_phuc_kich_khe_da",
-          "label": "Giữ chủ lực ở tuyến hầm giữa, tung các đại đội khinh binh cơ động luân phiên phục kích theo từng khe đá để tiết kiệm nhiên liệu",
+          "label": "Giữ chủ lực ở tuyến giữa, tung khinh binh phục kích khe đá",
           "effects": [
             {
               "addStat": {
@@ -694,7 +694,7 @@
       "choices": [
         {
           "id": "c16_trien_khai_tan_so_gia",
-          "label": "Tin nhận định của Linh: dựng đài phát mồi chạy vòng lặp giả trên tần số cũ, đồng thời cho công binh kéo đường dây hữu tuyến bọc thép nối các đèo",
+          "label": "Theo phương án của Linh: dựng đài phát mồi và kéo dây hữu tuyến",
           "effects": [
             {
               "addStat": {
@@ -725,7 +725,7 @@
         },
         {
           "id": "c16_san_tram_nhieu_bien_gioi",
-          "label": "Tung phân đội trinh sát luồn khe núi đá áp sát biên giới ngay trong đêm để định vị và đánh phá trạm tiếp sóng điện tử tiền phương của địch",
+          "label": "Tung trinh sát luồn đêm đánh phá trạm tiếp sóng tiền phương của địch",
           "effects": [
             {
               "addStat": {
@@ -756,7 +756,7 @@
         },
         {
           "id": "c16_giu_im_lang_vo_tuyen",
-          "label": "Ban hành lệnh im lặng vô tuyến tuyệt đối bảy mươi hai giờ, phủ lưới tản nhiệt ngụy trang máy phát và dùng người chạy bộ truyền mật lệnh",
+          "label": "Giữ im lặng vô tuyến tuyệt đối, chuyển sang truyền tin chạy bộ",
           "effects": [
             {
               "addStat": {
@@ -781,7 +781,7 @@
         },
         {
           "id": "c16_phan_tin_nghi_binh_quang",
-          "label": "Dùng bài toán nghi binh của Quang: dựng trận địa pháo gỗ bên sườn Đông và phát lệnh di chuyển giả để đánh lừa cảm biến của Hắc Ưng",
+          "label": "Dùng kế nghi binh của Quang: dựng pháo gỗ đánh lừa cảm biến địch",
           "effects": [
             {
               "addStat": {
@@ -921,7 +921,7 @@
       "choices": [
         {
           "id": "c16_uu_tien_tram_xa_bac_vuc",
-          "label": "Ưu tiên cấp máy phát và đoàn xe dầu sưởi cho cả 3 trạm xá chấm bút chì của Thu Hà, yêu cầu pháo binh dùng bảng ngắm cơ khí dự phòng",
+          "label": "Ưu tiên máy phát và dầu sưởi cho ba trạm xá của Thu Hà",
           "effects": [
             {
               "setFlag": "uu_tien_tram_xa_bac_vuc"
@@ -974,7 +974,7 @@
         },
         {
           "id": "c16_chia_luong_dau_chia_ca_hai",
-          "label": "Cắt toàn bộ điện sưởi và đèn chiếu sáng tại Sở Chỉ Huy Quân Đoàn, chia đôi máy phát để giữ sống cả trạm xá lẫn các khẩu đội pháo nòng cốt",
+          "label": "Cắt điện Sở Chỉ Huy để chia đều máy phát cho hai tuyến",
           "effects": [
             {
               "setFlag": "uu_tien_tram_xa_bac_vuc"
@@ -1021,7 +1021,7 @@
         },
         {
           "id": "c16_cat_dien_tram_xa_cho_phao_binh",
-          "label": "Dồn 100% máy phát điện cho trận địa pháo binh và radar phòng không, lệnh cho trạm xá chuyển bệnh nhân xuống chân núi bằng cáng bộ",
+          "label": "Dồn toàn bộ máy phát cho pháo binh và đài radar phòng không",
           "effects": [
             {
               "setFlag": "cat_dien_tram_xa_cho_phao_binh"
@@ -1074,7 +1074,7 @@
         },
         {
           "id": "c16_thiet_quan_luat_tich_thu_dau_dan",
-          "label": "Áp dụng thiết quân luật thời chiến: cắt điện trạm xá đồng thời trưng thu toàn bộ dầu sưởi dự trữ của các bản vùng cao nạp cho pháo binh",
+          "label": "Thiết quân luật: cắt điện trạm xá và trưng thu dầu dân bản",
           "effects": [
             {
               "setFlag": "cat_dien_tram_xa_cho_phao_binh"
@@ -1326,7 +1326,7 @@
       "choices": [
         {
           "id": "c16_phan_kich_chinh_xac_giai_vay_y_te",
-          "label": "Tung ngay đại đội cơ động dự bị áp sát bọc lót tuyến đường trạm xá, điều pháo bắn chặn dứt điểm mũi khe Tây theo tọa độ thủ công",
+          "label": "Tung cơ động bọc lót trạm xá, điều pháo chặn mũi khe Tây",
           "effects": [
             {
               "addStat": {
@@ -1357,7 +1357,7 @@
         },
         {
           "id": "c16_khai_hoa_tong_luc_chan_deo",
-          "label": "Mở hỏa lực pháo phản lực tổng lực bịt kín toàn bộ cửa ngõ khe Tây và dốc chân núi để diệt gọn địch, bất chấp nguy cơ tuyết lở xuống đường cứu thương",
+          "label": "Khai hỏa pháo phản lực tổng lực bịt kín cửa ngõ khe Tây",
           "effects": [
             {
               "addStat": {
@@ -1388,7 +1388,7 @@
         },
         {
           "id": "c16_chuyen_kenh_du_phong_phan_phao",
-          "label": "Dùng thuật toán nhảy tần số của Linh khóa ngược tọa độ xe phát nhiễu Thiết Phong, gọi pháo tầm xa đập nát bộ não điện tử của Hắc Ưng",
+          "label": "Dùng thuật toán của Linh khóa tọa độ và dập cụm phát nhiễu",
           "effects": [
             {
               "addStat": {
@@ -1425,7 +1425,7 @@
         },
         {
           "id": "c16_dong_cua_ham_giu_phao_tinh",
-          "label": "Lệnh toàn tuyến rút sâu vào hầm bê tông cố thủ chờ bão tan, bảo toàn lực lượng và đạn dược tới hừng đông",
+          "label": "Lệnh toàn tuyến rút vào hầm cố thủ bảo toàn lực lượng",
           "effects": [
             {
               "addStat": {
@@ -1732,7 +1732,7 @@
       "choices": [
         {
           "id": "c16_khoa_so_bao_toan_tram_xa",
-          "label": "Ghi rõ vào lệnh bàn giao chỉ tiêu cố định cấp dầu sưởi mùa đông cho các trạm xá vùng cao và các bản dân cư quanh Đèo Gió",
+          "label": "Khóa chỉ tiêu cấp dầu sưởi cố định cho trạm xá và dân bản",
           "effects": [
             {
               "addStat": {
@@ -1751,7 +1751,7 @@
         },
         {
           "id": "c16_day_manh_canh_gioi_radar",
-          "label": "Lệnh các đài radar đỉnh núi Bắc Vực siết chặt lịch nhảy tần số chống nhiễu của Linh và chuẩn bị đối chiếu nguồn dầu gửi từ Long Vũ lên",
+          "label": "Siết lịch nhảy tần số radar và chuẩn bị đối chiếu nguồn dầu",
           "effects": [
             {
               "addStat": {
@@ -1776,7 +1776,7 @@
         },
         {
           "id": "c16_gui_ban_sao_so_cho_son",
-          "label": "Chép lại danh sách các điểm tựa then chốt và tên những người lính gác đêm từ cuốn sổ bìa xanh gửi lại cho ban chỉ huy Bắc Vực",
+          "label": "Chép danh sách điểm tựa và người gác từ sổ xanh gửi lại",
           "effects": [
             {
               "addStat": {

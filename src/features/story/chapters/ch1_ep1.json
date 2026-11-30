@@ -62,7 +62,7 @@
       "choices": [
         {
           "id": "c_chay_nghiem_tuc",
-          "label": "Im lặng cắn răng chạy đủ bốn vòng đúng nhịp cự ly, không để hụt bước cuối hàng",
+          "label": "Im lặng cắn răng chạy đủ bốn vòng đúng nhịp cự ly",
           "effects": [
             {
               "addStat": {
@@ -87,7 +87,7 @@
         },
         {
           "id": "c_cho_khang_nhip",
-          "label": "Bám sát nhịp thở của Khang ở cuối hàng, lấy tiếng bước chân bạn làm chuẩn giữ đều tốc độ",
+          "label": "Bám sát bước chân Khang ở cuối hàng để giữ đều nhịp chạy",
           "effects": [
             {
               "addStat": {
@@ -112,7 +112,7 @@
         },
         {
           "id": "c_ghi_chu_loi_minh",
-          "label": "Chạy xong vòng phạt liền tranh thủ giờ nghỉ ghi lại lỗi chậm ba nhịp vào mảnh giấy nhỏ trong túi áo",
+          "label": "Chạy xong vòng phạt liền ghi lại lỗi chậm nhịp vào giấy",
           "effects": [
             {
               "addStat": {
@@ -137,7 +137,7 @@
         },
         {
           "id": "c_bien_minh_day_giay",
-          "label": "Vừa chạy vừa càu nhàu với Khang rằng dây giày ướt từ đêm qua mới làm mình trễ ba giây",
+          "label": "Vừa chạy vừa phân bua với Khang tại dây giày bị ướt",
           "effects": [
             {
               "addStat": {
@@ -251,7 +251,7 @@
       "choices": [
         {
           "id": "c_do_do_doc_suoi",
-          "label": "Giơ tay đề xuất tính lưu vực hứng nước từ các đường đồng mức hai bên sườn núi trước khi xuống suối",
+          "label": "Giơ tay đề xuất tính lưu vực từ đường đồng mức hai sườn núi",
           "effects": [
             {
               "addStat": {
@@ -276,7 +276,7 @@
         },
         {
           "id": "c_de_nghi_khao_sat_thuc_dia",
-          "label": "Đứng dậy trả lời: phải kiểm tra mực nước rỉ qua đất sét, dấu rác bám gốc cây và tiếng nước dội từ thượng nguồn",
+          "label": "Đứng dậy đề nghị khảo sát dấu nước và tiếng suối thực địa",
           "effects": [
             {
               "addStat": {
@@ -307,7 +307,7 @@
         },
         {
           "id": "c_giu_im_lang_ghi_chep",
-          "label": "Im lặng đánh dấu câu hỏi của thầy vào sổ tay và quan sát xem những học viên đứng đầu lớp phản ứng thế nào",
+          "label": "Im lặng ghi câu hỏi vào sổ tay rồi quan sát phản ứng lớp",
           "effects": [
             {
               "addStat": {
@@ -379,7 +379,7 @@
       "choices": [
         {
           "id": "c_chia_se_ghi_chu_quang",
-          "label": "Ra hiệu tay gọi Quang lại, chìa mảnh ghi chú chỉnh tọa độ sạt lở để hai tổ cùng cắt vòng qua sống đồi an toàn",
+          "label": "Gọi Quang lại chia sẻ tọa độ sạt lở để cùng vòng sống đồi",
           "effects": [
             {
               "setFlag": "hop_tac_voi_quang_quang_trung"
@@ -407,7 +407,7 @@
         },
         {
           "id": "c_vuot_mat_quang_thuc_dia",
-          "label": "Giữ kín đường vòng mới tìm ra, dốc toàn lực kéo Khang bứt tốc qua sườn trên để về đích trước Quang",
+          "label": "Giữ kín đường vòng, kéo Khang bứt tốc vượt mặt Quang về đích",
           "effects": [
             {
               "setFlag": "canh_tranh_thang_quang"
@@ -435,7 +435,7 @@
         },
         {
           "id": "c_doi_chieu_voi_quang_va_khang",
-          "label": "Đề nghị Quang hợp sức đo lại góc phương vị mới cùng Khang, chia sẻ ghi chú địa hình để cả hai tổ về đúng giờ",
+          "label": "Đề nghị Quang cùng Khang đo lại góc phương vị và đối chiếu",
           "effects": [
             {
               "setFlag": "hop_tac_voi_quang_quang_trung"
@@ -469,7 +469,7 @@
         },
         {
           "id": "c_dau_tri_xac_suat_quang",
-          "label": "Cảnh báo ngắn cho Quang biết khe phía trước sạt, rồi chủ động tách hướng thi đấu sòng phẳng xem ai đọc địa hình nhanh hơn",
+          "label": "Cảnh báo cho Quang nguy hiểm phía trước rồi sòng phẳng thi đấu",
           "effects": [
             {
               "setFlag": "canh_tranh_thang_quang"
@@ -632,7 +632,7 @@
       "choices": [
         {
           "id": "c_vac_thung_thuoc_len_tram",
-          "label": "Tháo bớt dây chằng, cùng Khang khiêng thẳng hai thùng thuốc thủy tinh vượt dốc bùn lên trước cho kịp ca bệnh",
+          "label": "Tháo dây chằng, cùng Khang khiêng thẳng hai thùng thuốc vượt dốc bùn",
           "effects": [
             {
               "setFlag": "giup_bay_tram_y_te"
@@ -672,7 +672,7 @@
         },
         {
           "id": "c_chen_go_cuu_xe_truoc",
-          "label": "Nhảy xuống rãnh bùn cùng Khang chèn cành thông và đá hộc dưới lốp sau, hiệp đồng cùng bác Bảy kéo xe qua dốc",
+          "label": "Chèn gỗ đá dưới lốp sau, hiệp đồng bác Bảy kéo xe qua dốc",
           "effects": [
             {
               "setFlag": "giup_bay_tram_y_te"
@@ -706,7 +706,7 @@
         },
         {
           "id": "c_che_bat_goi_nguoi",
-          "label": "Cởi áo mưa phủ kín kiện thuốc rồi giữ xe tại chỗ, cử Khang chạy bộ lên trạm xá gọi thêm y tá xuống phụ khiêng",
+          "label": "Phủ áo mưa giữ xe tại chỗ, cử Khang lên trạm gọi người",
           "effects": [
             {
               "addStat": {
@@ -737,7 +737,7 @@
         },
         {
           "id": "c_cho_xe_keo_tieu_doan",
-          "label": "Giữ nguyên vị trí niêm phong hàng theo đúng quy trình vận tải, báo trực ban điều xe kéo lên cứu hộ tránh hỏng thùng thuốc",
+          "label": "Giữ nguyên niêm phong hàng theo quy trình, báo trực ban điều xe kéo",
           "effects": [
             {
               "addStat": {
@@ -963,7 +963,7 @@
       "choices": [
         {
           "id": "c_bam_la_ban_vuot_cay_do",
-          "label": "Tin tuyệt đối vào kim dạ quang góc 035 độ, ra lệnh cả nhóm trèo thẳng qua thân thông đổ giữ đúng đường chim bay",
+          "label": "Tin tuyệt đối kim địa bàn, dẫn nhóm trèo thẳng qua thân thông đổ",
           "effects": [
             {
               "addStat": {
@@ -988,7 +988,7 @@
         },
         {
           "id": "c_vong_suon_giu_doi_hinh",
-          "label": "Dùng tín hiệu chạm vai truyền xuống cho Khang và tốp sau, dẫn cả hàng vòng sườn phải tránh cả cây đổ lẫn hố mương",
+          "label": "Truyền tín hiệu chạm vai, dẫn cả đội hình vòng sang sườn phải",
           "effects": [
             {
               "addStat": {
@@ -1013,7 +1013,7 @@
         },
         {
           "id": "c_buoc_lai_dau_moc",
-          "label": "Quỳ xuống che áo mưa giật nhanh dải băng trắng khỏi miệng hố mương, buộc lại vào cành cao cho tốp sau rồi mới băng lên",
+          "label": "Dừng lại buộc lại dải băng đánh dấu lên cành cao cho tốp sau",
           "effects": [
             {
               "addStat": {
@@ -1038,7 +1038,7 @@
         },
         {
           "id": "c_timeout_bam_la_ban",
-          "label": "Chần chừ lau mặt kính địa bàn giữa lúc gió tạt, để Khang phải huých vai kéo bừa qua mép rãnh trơn trong phút cuối",
+          "label": "Chần chừ lau mặt kính địa bàn giữa gió tạt ở phút cuối",
           "effects": [
             {
               "addStat": {

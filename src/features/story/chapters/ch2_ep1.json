@@ -88,7 +88,7 @@
       "choices": [
         {
           "id": "nhan_sua_bao_cat_cung_loc",
-          "label": "Bắt cặp cùng Bùi Văn Lộc vét bùn và xếp lại hàng bao cát bị sụt ở hào giao thông số 2",
+          "label": "Cùng Lộc vét bùn, gia cố bao cát tại hào số 2",
           "effects": [
             {
               "addStat": {
@@ -113,7 +113,7 @@
         },
         {
           "id": "kiem_tra_duong_day_chot_3",
-          "label": "Vác cuộn dây trần men theo vách đá lên Chốt 3 cùng Lê Minh Khang kiểm tra lại tuyến liên lạc",
+          "label": "Mang cuộn dây lên Chốt 3 cùng Khang kiểm tra tuyến liên lạc",
           "effects": [
             {
               "addStat": {
@@ -138,7 +138,7 @@
         },
         {
           "id": "gia_co_vuon_rau_chuong_ga",
-          "label": "Ở lại cùng anh Nam kè đá hộc quanh vườn cải tăng gia và gia cố mái chuồng gà tránh gió lùa",
+          "label": "Ở lại cùng anh Nam kè đá vườn rau và che chuồng gà",
           "effects": [
             {
               "addStat": {
@@ -337,7 +337,7 @@
       "choices": [
         {
           "id": "chep_tan_so_du_phong",
-          "label": "Mở cuốn sổ bìa xanh ra chép lại ngay dải tần số dự phòng và bảng nhịp gõ tay khẩn cấp của Linh",
+          "label": "Chép ngay tần số dự phòng và bảng nhịp gõ tay của Linh",
           "effects": [
             {
               "addStat": {
@@ -362,7 +362,7 @@
         },
         {
           "id": "hoi_ve_tram_radar_sau",
-          "label": "Hỏi kỹ Linh cách phân biệt sóng nhiễu do giông sét với sóng dò tọa độ của máy bay trinh sát địch",
+          "label": "Hỏi Linh cách phân biệt nhiễu giông sét với sóng trinh sát địch",
           "effects": [
             {
               "addStat": {
@@ -387,7 +387,7 @@
         },
         {
           "id": "nhac_linh_giu_am_binh_acquy",
-          "label": "Kiếm bao tải khô và tấm ván kê cao hai bình ắc quy lên khỏi nền đất ẩm để giữ nguồn điện qua đêm",
+          "label": "Tìm ván khô kê cao hai bình ắc quy khỏi nền đất ẩm",
           "effects": [
             {
               "addStat": {
@@ -483,7 +483,7 @@
       "choices": [
         {
           "id": "doi_tan_so_du_phong_linh",
-          "label": "Tin cảnh báo của Linh: khóa kênh 44.8 MHz, chuyển sang tần số dự phòng gửi điện hỏi xác nhận trực ban đại đội",
+          "label": "Tin Linh: khóa kênh chính, chuyển tần số dự phòng hỏi đại đội",
           "effects": [
             {
               "setFlag": "tin_canh_bao_mat_ma_linh"
@@ -523,7 +523,7 @@
         },
         {
           "id": "tra_loi_nghi_binh_keo_dai",
-          "label": "Chuyển kênh dự phòng cảnh báo đại đội, đồng thời mang máy phụ ra mỏm đá trống phát tín hiệu giả đánh lạc hướng địch",
+          "label": "Báo đại đội qua kênh dự phòng, dùng máy phụ phát nghi binh",
           "effects": [
             {
               "setFlag": "tin_canh_bao_mat_ma_linh"
@@ -563,7 +563,7 @@
         },
         {
           "id": "phan_hoi_kenh_chuan_nhanh",
-          "label": "Bỏ qua suy đoán của Linh: trả lời nhanh gọn đúng kênh chuẩn 44.8 MHz theo điều lệnh để không trễ hạn đại đội",
+          "label": "Giữ đúng điều lệnh, hồi âm đại đội trên kênh chuẩn 44.8 MHz",
           "effects": [
             {
               "setFlag": "bo_qua_nhieu_song_linh"
@@ -597,7 +597,7 @@
         },
         {
           "id": "im_lang_vo_tuyen_cho_nam",
-          "label": "Tắt nguồn toàn bộ máy phát giữ im lặng vô tuyến tuyệt đối và cử Lộc chạy ra rừng gọi anh Nam về xử lý",
+          "label": "Cắt im lặng vô tuyến tuyệt đối và gọi anh Nam về xử lý",
           "effects": [
             {
               "setFlag": "bo_qua_nhieu_song_linh"
@@ -766,7 +766,7 @@
       "choices": [
         {
           "id": "hoa_giai_chia_to_kem_cap",
-          "label": "Đứng ra dàn xếp: ghi nhận mắt trinh sát của Dũng và cảnh giác của Khang, giữ Khang-Lộc yểm trợ trên mỏm cao còn tôi và Dũng bò sát 20m thăm dò",
+          "label": "Dàn xếp chia mũi: Khang yểm trợ trên cao, tôi cùng Dũng xuống thăm dò",
           "effects": [
             {
               "setFlag": "hoa_giai_khang_va_dung"
@@ -806,7 +806,7 @@
         },
         {
           "id": "ung_ho_dung_ap_sat",
-          "label": "Ủng hộ Dũng: chấp nhận mạo hiểm không cần yểm trợ từ trên, dẫn cả mũi tràn thẳng xuống hàm ếch đá đánh úp trước khi trời tối",
+          "label": "Nghe Dũng: dồn cả mũi tràn thẳng xuống hàm ếch đánh úp ngay",
           "effects": [
             {
               "setFlag": "ung_ho_dung_dot_kich"
@@ -846,7 +846,7 @@
         },
         {
           "id": "ung_ho_khang_rut_giu_chot",
-          "label": "Theo phương án của Khang: tuyệt đối không sa xuống lòng khe hẹp, đánh dấu tọa độ dấu giày rồi rút cả tổ về rìa hàng rào giữ chốt",
+          "label": "Theo Khang: đánh dấu tọa độ rồi rút cả tổ về giữ chốt",
           "effects": [
             {
               "setFlag": "hoa_giai_khang_va_dung"
@@ -886,7 +886,7 @@
         },
         {
           "id": "dat_day_bay_kiem_soat_khe",
-          "label": "Khóa cổ chai từ lưng chừng dốc: phân Khang và Dũng phối hợp giăng dây bẫy chuông lon ngang lối hẹp thay vì chui xuống hang tối",
+          "label": "Khóa cổ chai lưng dốc, cho Khang và Dũng giăng dây bẫy lối hẹp",
           "effects": [
             {
               "setFlag": "hoa_giai_khang_va_dung"
@@ -985,7 +985,7 @@
       "choices": [
         {
           "id": "kiem_tra_day_tai_chot_2",
-          "label": "Ra vọng gác số 2 kiểm tra lại độ căng bao cát, lau khô nòng súng và chỉnh góc nhìn đêm cùng Lộc",
+          "label": "Ra vọng 2 cùng Lộc kiểm tra bao cát và chỉnh góc bắn đêm",
           "effects": [
             {
               "addStat": {
@@ -1010,7 +1010,7 @@
         },
         {
           "id": "on_ma_morse_voi_linh",
-          "label": "Ghép lại quy ước gõ tay Morse và dây kéo chuông báo động từ hầm thông tin của Linh ra các vọng gác",
+          "label": "Khớp lại quy ước Morse và dây chuông báo động cùng Linh",
           "effects": [
             {
               "addStat": {
@@ -1035,7 +1035,7 @@
         },
         {
           "id": "chia_tra_nong_khang_dung",
-          "label": "Mang ấm nước lá vối nóng ra góc hào chia cho Khang và Dũng uống đỡ lạnh trước giờ trực chiến",
+          "label": "Mang ấm nước lá vối nóng ra hào chia cho Khang và Dũng",
           "effects": [
             {
               "addStat": {
@@ -1107,7 +1107,7 @@
       "choices": [
         {
           "id": "phoi_hop_linh_dung_khang",
-          "label": "Giật dây báo Linh nháy đèn định hướng sang Đông, ra hiệu Dũng đánh tạt sườn rào và giữ hỏa lực Khang khóa đường rút",
+          "label": "Ra hiệu Linh soi đèn hướng Đông, cho Dũng và Khang đánh bọc sườn",
           "effects": [
             {
               "addStat": {
@@ -1150,7 +1150,7 @@
         },
         {
           "id": "ban_chi_thien_bao_dong",
-          "label": "Bắn ngay một loạt đạn ngắn chặn đầu rồi giật pháo sáng dù soi rõ toàn bộ khu vực hàng rào Đông",
+          "label": "Nổ súng chặn đầu rồi giật pháo sáng soi rõ hàng rào Đông",
           "effects": [
             {
               "addStat": {
@@ -1181,7 +1181,7 @@
         },
         {
           "id": "de_dung_don_ep_ra_ngoai",
-          "label": "Phất tay cho Dũng lao thẳng ra ngoài rào chặn đánh giáp lá cà còn tôi và Lộc bắn phủ đầu trực diện",
+          "label": "Lệnh Dũng xông ra ngoài rào đánh chặn, tổ trực diện bắn phủ đầu",
           "effects": [
             {
               "addStat": {
@@ -1218,7 +1218,7 @@
         },
         {
           "id": "giu_im_lang_doi_xac_minh",
-          "label": "Nín thở giữ im lặng tuyệt đối chờ toán địch bò hẳn vào sát mép bao cát mới đồng loạt nổ súng",
+          "label": "Giữ im lặng tuyệt đối, ém súng chờ địch bò sát bờ bao cát",
           "effects": [
             {
               "addStat": {

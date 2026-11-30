@@ -172,7 +172,7 @@
       "choices": [
         {
           "id": "c_tong_kiem_ke_kho_bai",
-          "label": "Ra lệnh tổng kiểm kê thực tế từng hòm đạn, can dầu và thùng thuốc, đối chiếu thẳng với phiếu xuất kho trung đoàn",
+          "label": "Tổng kiểm kê thực tế từng hòm đạn, can dầu và thùng thuốc",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addStat": { "stat": "TiepTe", "delta": 4 } },
@@ -182,7 +182,7 @@
         },
         {
           "id": "c_huan_luyen_hop_luyen_dem",
-          "label": "Tổ chức ngay bài tập hợp luyện cơ động ban đêm, ghép cựu binh kèm tân binh vượt dốc sỏi và bắn đạn thật cự ly gần",
+          "label": "Tổ chức hợp luyện cơ động ban đêm, ghép cựu binh kèm tân binh",
           "effects": [
             { "addStat": { "stat": "SiKhi", "delta": 5 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
@@ -192,7 +192,7 @@
         },
         {
           "id": "c_khoi_thong_duong_dan_sinh",
-          "label": "Cử một trung đội kết hợp quân y xuống khơi thông mương thoát nước, phát muối i-ốt và thuốc cảm cho bà con xóm rìa rừng",
+          "label": "Cử trung đội cùng quân y xuống khơi mương, phát thuốc cho dân",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 6 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
@@ -202,7 +202,7 @@
         },
         {
           "id": "c_siet_trinh_sat_va_ma_hoa",
-          "label": "Đẩy hai tổ trinh sát áp sát chân đồi Bạch Vũ vẽ lại điểm mù địa hình và thay mới toàn bộ bảng mã liên lạc nội bộ",
+          "label": "Đẩy trinh sát nắm địa hình Bạch Vũ và thay mới bảng mã",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
             { "addStat": { "stat": "SiKhi", "delta": 3 } },
@@ -360,7 +360,7 @@
       "choices": [
         {
           "id": "c_niem_phong_hien_truong",
-          "label": "Cho vệ binh niêm phong tại chỗ toàn bộ số thùng hàng, mời đại diện ba bộ phận ký biên bản chụp ảnh làm chứng cứ cứng",
+          "label": "Cho vệ binh niêm phong lô hàng, lập biên bản xác nhận tại chỗ",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 5 } },
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
@@ -372,7 +372,7 @@
         },
         {
           "id": "c_giu_chung_cu_kin_vao_so",
-          "label": "Rút ngay thuốc dự phòng của tiểu đoàn bù sang trạm xá cho Hà, còn thước đo dầu của Bảy và số lô giả được ghi kín vào sổ bìa xanh",
+          "label": "Xuất thuốc dự phòng cho trạm xá, ghi kín bằng chứng vào sổ xanh",
           "effects": [
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
             { "addStat": { "stat": "TiepTe", "delta": 3 } },
@@ -384,7 +384,7 @@
         },
         {
           "id": "c_ky_nhan_co_dieu_kien",
-          "label": "Ký nhận tạm để giải phóng xe quay vòng đúng giờ, chỉ ghi chú dòng nhỏ 'đang đối soát' gửi công văn hành chính lên trung đoàn",
+          "label": "Ký nhận tạm để giải phóng xe, kèm ghi chú đối soát lên trên",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 2 } },
             { "addStat": { "stat": "TiepTe", "delta": 1 } },
@@ -557,7 +557,7 @@
       "choices": [
         {
           "id": "c_khoa_vong_vay_bat_tai_cho",
-          "label": "Ra lệnh cắt cầu dao nhánh ngoài, dẫn ngay tổ vệ binh của Sơn ập vào lán giao liên bắt tại trận kẻ cắm thiết bị phát lậu",
+          "label": "Cắt điện nhánh ngoài rồi dẫn vệ binh ập vào lán bắt tại trận",
           "effects": [
             { "setFlag": "chan_noi_gian_thien_lang" },
             { "addStat": { "stat": "KyLuat", "delta": 5 } },
@@ -570,7 +570,7 @@
         },
         {
           "id": "c_bom_toa_do_gia_nhu_dich",
-          "label": "Cắt ghép gấp tọa độ kho giả vào tệp đồng bộ để xung nén tự phát đi đánh lừa pháo địch và giữ nguyên hiện trường phục kích kẻ nhận tin",
+          "label": "Ghép tọa độ kho giả vào xung phát lậu để nhử pháo địch",
           "effects": [
             { "setFlag": "chan_noi_gian_thien_lang" },
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
@@ -582,7 +582,7 @@
         },
         {
           "id": "c_bo_qua_truy_vet_doi_kho",
-          "label": "Bỏ qua đầu cuối lán giao liên để huy động toàn bộ lực lượng chuyển gấp các thùng dầu sang khe núi mới trước khi trời tối hẳn",
+          "label": "Dồn toàn lực chuyển gấp kho dầu sang khe núi mới trước khi tối",
           "effects": [
             { "setFlag": "bo_lot_noi_gian_thien_lang" },
             { "addStat": { "stat": "TiepTe", "delta": -4 } },
@@ -594,7 +594,7 @@
         },
         {
           "id": "c_cho_lenh_tham_muu_trung_doan",
-          "label": "Chờ xác minh bằng văn bản của ban tham mưu trung đoàn trước khi đụng vào thiết bị giao liên thuộc tuyến trên",
+          "label": "Chờ văn bản xác minh của tham mưu trung đoàn trước khi can thiệp",
           "effects": [
             { "setFlag": "bo_lot_noi_gian_thien_lang" },
             { "addStat": { "stat": "KyLuat", "delta": -2 } },
@@ -705,7 +705,7 @@
       "choices": [
         {
           "id": "c_nhan_ho_so_va_trao_tin_tuyet_doi",
-          "label": "Nhận giữ tập hồ sơ mật gấp góc, đồng thời giao lại toàn bộ ghi chép đo dầu của Bảy, hộp thuốc giả của Hà và dấu vết sóng lạ từ đài Linh",
+          "label": "Nhận giữ hồ sơ mật và trao lại toàn bộ chứng cứ cho Thảo",
           "effects": [
             { "setFlag": "nhan_ho_so_mat_thao" },
             { "setFlag": "thao_tin_tuong_tuyet_doi" },
@@ -725,7 +725,7 @@
         },
         {
           "id": "c_nhan_ho_so_giu_rieng_minh",
-          "label": "Nhận cất giữ tập hồ sơ mật vào ngăn bí mật của xắc cốt chỉ huy để tự mình đối chứng, nhưng tạm giữ lại các ghi chép nội bộ tiểu đoàn",
+          "label": "Nhận cất hồ sơ mật nhưng tạm giữ lại các ghi chép nội bộ",
           "effects": [
             { "setFlag": "nhan_ho_so_mat_thao" },
             { "unlockRelic": "ho_so_mat_thao" },
@@ -743,7 +743,7 @@
         },
         {
           "id": "c_tu_choi_giu_ho_so_mat",
-          "label": "Từ chối cất giữ tài liệu điều tra nội bộ tại tiểu đoàn chiến đấu, đề nghị phản gián tự nộp thẳng lên Bộ Tư Lệnh theo đúng tuyến",
+          "label": "Từ chối giữ tài liệu mật, đề nghị phản gián báo cáo thẳng lên trên",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": -2 } },
             { "addRel": { "char": "thao", "delta": -2 } },
@@ -814,7 +814,7 @@
       "choices": [
         {
           "id": "c_giu_nguyen_so_lieu_that",
-          "label": "Đẩy trả bộ hồ sơ cắt xén lại trước mặt Hùng, ghim bản thống kê thực tế đầy đủ vào trang đầu và giữ bản công điện gốc có chữ ký đối chứng vào cặp khóa",
+          "label": "Đẩy trả hồ sơ cắt xén, ghim bản thống kê thực tế vào trang đầu",
           "effects": [
             { "setFlag": "giu_bang_chung_pham_quang_hung" },
             { "addStat": { "stat": "KyLuat", "delta": 6 } },
@@ -830,7 +830,7 @@
         {
           "id": "c_ep_hung_bang_ho_so_mat",
           "condition": { "flag": "nhan_ho_so_mat_thao" },
-          "label": "Đọc đúng ba mã lô hàng xuất khống từ hồ sơ mật Thảo mà không lộ nguồn, buộc Hùng phải ký lệnh bù ngay xe thuốc thật mới chịu ký nhận bàn giao",
+          "label": "Đọc đúng ba mã hàng xuất khống để ép Hùng ký bù xe thuốc",
           "effects": [
             { "setFlag": "giu_bang_chung_pham_quang_hung" },
             { "addStat": { "stat": "TiepTe", "delta": 5 } },
@@ -843,7 +843,7 @@
         },
         {
           "id": "c_hoan_binh_ky_phu_luc_mem",
-          "label": "Từ chối sửa số liệu thương vong nhưng đồng ý ký phụ lục ghi nhận chung chung phần thiếu hụt vật tư để tránh nổ ra xung đột ngay trước giờ hành quân",
+          "label": "Giữ nguyên số liệu thương vong, chỉ ký phụ lục chung về vật tư",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": -1 } },
             { "addStat": { "stat": "SiKhi", "delta": 1 } },
@@ -855,7 +855,7 @@
         },
         {
           "id": "c_ky_thoa_hiep_thang_chuc",
-          "label": "Đặt bút ký hợp thức hóa bộ hồ sơ sạch của Phạm Quang Hùng để đổi lấy xe đạn ưu tiên và suất đề bạt Trung tá ngay trong chiến dịch Bạch Vũ",
+          "label": "Ký hợp thức hóa hồ sơ sạch cho Hùng để đổi lấy xe đạn",
           "effects": [
             { "setFlag": "thoa_hiep_hung_de_thang_chuc" },
             { "addStat": { "stat": "KyLuat", "delta": -6 } },
@@ -945,7 +945,7 @@
       "choices": [
         {
           "id": "c_boc_giua_doan_hau_can",
-          "label": "Xếp xe nhiên liệu của Bảy và xe quân y vào giữa đội hình có trung đội hỏa lực cối hộ tống hai đầu",
+          "label": "Xếp xe nhiên liệu và quân y vào giữa, bố trí hỏa lực hộ tống",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": 4 } },
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
@@ -957,7 +957,7 @@
         },
         {
           "id": "c_dan_dau_cung_dai_vo_tuyen",
-          "label": "Ngồi thẳng trên xe trinh sát mở đường cùng tổ vô tuyến giữ liên lạc sống, nắm chắc chiếc bật lửa của Khang trong túi ngực",
+          "label": "Ngồi xe trinh sát mở đường cùng tổ vô tuyến giữ liên lạc sống",
           "effects": [
             { "addStat": { "stat": "SiKhi", "delta": 5 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } }
@@ -966,7 +966,7 @@
         },
         {
           "id": "c_niem_phong_chung_tu_chong_nuoc",
-          "label": "Bọc kín toàn bộ bản sao chứng từ gốc và cuốn sổ bìa xanh vào hộp sắt chống nước khóa chặt cùng túi mật mã chỉ huy",
+          "label": "Niêm phong chứng từ gốc và sổ xanh vào hộp sắt chống nước",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 2 } }

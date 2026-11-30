@@ -206,7 +206,7 @@
       "choices": [
         {
           "id": "c23_di_bo_het_nhip_cau_dem_tru_cu",
-          "label": "Đi bộ từ đầu cầu Bắc sang đầu cầu Nam dọc theo làn người đi bộ, đếm từng trụ cầu cũ và cúi chào dòng sông",
+          "label": "Đi bộ dọc nhịp cầu mới, đếm trụ cầu cũ và cúi chào dòng sông",
           "effects": [
             {
               "addStat": {
@@ -225,7 +225,7 @@
         },
         {
           "id": "c23_kiem_tra_tuyen_ke_chong_lu",
-          "label": "Ghé tổ công binh cầu đường ven đê hỏi thăm tiến độ gia cố bờ kè chống lũ cho đường đi học của trẻ em quanh cầu",
+          "label": "Ghé tổ công binh ven đê kiểm tra tiến độ gia cố kè chống lũ",
           "effects": [
             {
               "addStat": {
@@ -244,7 +244,7 @@
         },
         {
           "id": "c23_chep_lai_ten_liet_si_xich_thuy",
-          "label": "Mở Cuốn Sổ Bìa Xanh ngay trên thành đá để đối chiếu lại tên từng trinh sát Xích Phong còn khắc trên bia, không để sót một dòng",
+          "label": "Mở Cuốn Sổ Bìa Xanh đối chiếu tên trinh sát khắc trên bia đá",
           "effects": [
             {
               "addStat": {
@@ -270,7 +270,7 @@
         },
         {
           "id": "c23_dat_nhanh_hoa_trang_chao_nghiem",
-          "label": "Mua một bó hoa cúc trắng ở quán nước đầu đê, đặt ngay ngắn dưới chân bia rồi đứng nghiêm chào điều lệnh trong ba mươi giây lặng im",
+          "label": "Đặt bó hoa cúc trắng dưới chân bia và đứng nghiêm chào điều lệnh",
           "effects": [
             {
               "addStat": {
@@ -603,7 +603,7 @@
       "choices": [
         {
           "id": "c23_lao_ra_chan_xe_dan_pha_da",
-          "label": "Bật cửa lao ra khỏi xe bất chấp mưa lớn, hô tài xế bỏ lại hàng hóa chạy ngược về phía an toàn và dùng gậy gỗ chặn bớt dòng đá nhỏ",
+          "label": "Lao ra khỏi xe, hô tài xế bỏ hàng chạy về phía an toàn",
           "effects": [
             {
               "addStat": {
@@ -622,7 +622,7 @@
         },
         {
           "id": "c23_ban_hieu_ra_lenh_phong_toa",
-          "label": "Bắn pháo hiệu đỏ cảnh giới khóa hai đầu dốc đèo, hét lớn buộc dân lùi khỏi bán kính nổ rồi điện khẩn gọi đội công binh gần nhất lên xử lý",
+          "label": "Bắn pháo hiệu khóa hai đầu đèo, sơ tán dân và gọi công binh",
           "effects": [
             {
               "addStat": {
@@ -641,7 +641,7 @@
         },
         {
           "id": "c23_keo_xe_dan_qua_doan_sat",
-          "label": "Cùng đồng chí lái xe quăng nhanh sợi cáp kéo vào càng trước chiếc xe ba gác, rồ ga lôi cả người lẫn xe thoát khỏi vùng sạt trong một nhịp",
+          "label": "Móc cáp kéo chiếc xe ba gác cùng dân thoát khỏi đoạn sạt lở",
           "effects": [
             {
               "addStat": {
@@ -1050,7 +1050,7 @@
       "choices": [
         {
           "id": "c23_cong_khai_minh_bach_ho_so",
-          "label": "Giải mật và công khai minh bạch toàn bộ hồ sơ kiểm toán thương vong cùng sai phạm nội bộ để lịch sử phán xét công bằng",
+          "label": "Giải mật và công khai hồ sơ thương vong cùng sai phạm nội bộ",
           "effects": [
             {
               "addStat": {
@@ -1075,7 +1075,7 @@
         },
         {
           "id": "c23_niem_phong_giu_danh_du_don_vi",
-          "label": "Công bố đầy đủ danh sách liệt sĩ và chiến công, nhưng niêm phong phần điều tra mâu thuẫn nội bộ trong ba mươi năm để giữ ổn định hậu chiến",
+          "label": "Công bố danh sách liệt sĩ, niêm phong hồ sơ mâu thuẫn nội bộ",
           "effects": [
             {
               "addStat": {
@@ -1094,7 +1094,7 @@
         },
         {
           "id": "c23_gui_ban_sao_ve_hoc_vien",
-          "label": "Chuyển bản sao đầy đủ toàn bộ bài học tác chiến và phản gián về Học Viện Quang Trung làm giáo trình thực tế không tô hồng cho khóa sau",
+          "label": "Chuyển toàn bộ bài học thực chiến về làm giáo trình Quang Trung",
           "effects": [
             {
               "addStat": {
@@ -1120,7 +1120,7 @@
         },
         {
           "id": "c23_lap_quy_ho_tro_gia_dinh",
-          "label": "Khóa sổ điều tra hình thức và dồn toàn bộ ngân sách tồn đọng từ kho hậu cần sang quỹ hỗ trợ gia đình thương binh, liệt sĩ vùng xa",
+          "label": "Khép điều tra hình thức, dồn ngân sách tồn hỗ trợ gia đình liệt sĩ",
           "effects": [
             {
               "addStat": {
@@ -1357,7 +1357,7 @@
       "choices": [
         {
           "id": "c23_ban_giao_duong_tuan_tra_thanh_duong_dan",
-          "label": "Cam kết mở rộng toàn bộ đường mòn tuần tra cũ thành tuyến đường bê tông y tế và đường đi học do bộ đội cùng dân bản chung tay bảo trì",
+          "label": "Cam kết mở rộng đường tuần tra cũ thành đường bê tông dân sinh",
           "effects": [
             {
               "addStat": {
@@ -1376,7 +1376,7 @@
         },
         {
           "id": "c23_giu_tram_lien_ket_phong_lu",
-          "label": "Duy trì một tổ công binh và cảnh báo lũ quét cắm chốt thường trực phối hợp cùng các trưởng bản giữ an toàn mùa mưa bão",
+          "label": "Duy trì tổ công binh và trạm cảnh báo lũ quét cùng dân bản",
           "effects": [
             {
               "addStat": {
@@ -1401,7 +1401,7 @@
         },
         {
           "id": "c23_ghi_ten_ban_lang_vao_bia_tuong_niem",
-          "label": "Đề xuất khắc tên những người dân dẫn đường và già làng đã cứu bộ đội lên cùng bia tưởng niệm Thiên Minh, không tách riêng quân với dân",
+          "label": "Đề xuất khắc tên người dẫn đường và già làng lên bia Thiên Minh",
           "effects": [
             {
               "addStat": {
@@ -1520,7 +1520,7 @@
       "choices": [
         {
           "id": "c23_o_lai_truc_tron_ca_gac_dem",
-          "label": "Xin miễn phiên trực cho lính trẻ, một mình ở lại vọng gác Thiên Minh trực trọn ca đêm bình yên cuối cùng và ký sắc lệnh giữ trạm làm điểm truyền thống cựu binh",
+          "label": "Miễn trực cho lính trẻ, một mình gác trọn đêm trên vọng gác",
           "effects": [
             {
               "setFlag": "tro_ve_vong_gac_thien_minh"
@@ -1549,7 +1549,7 @@
         },
         {
           "id": "c23_cung_linh_tre_dung_gac_giu_chot",
-          "label": "Đứng gác chung hai canh giờ cùng kíp chiến sĩ mới, chỉ lại góc khuất núi đá rồi ký quyết định giữ nguyên vọng gác Thiên Minh làm trạm truyền lửa",
+          "label": "Đứng gác chung với lính trẻ và giữ vọng gác làm trạm truyền lửa",
           "effects": [
             {
               "setFlag": "tro_ve_vong_gac_thien_minh"
@@ -1578,7 +1578,7 @@
         },
         {
           "id": "c23_chuyen_thanh_tram_tu_dong_roi_nui",
-          "label": "Chuyển vọng gác Thiên Minh thành trạm cảm biến tự động để lính trẻ không phải chịu rét gác đêm nữa, rồi xuống núi lên đường về Quang Trung ngay",
+          "label": "Chuyển vọng gác thành trạm cảm biến tự động rồi về Quang Trung",
           "effects": [
             {
               "addStat": {
@@ -1629,7 +1629,7 @@
       "choices": [
         {
           "id": "c23_nhac_thay_giao_cho_ba_nhip",
-          "label": "Bước lại gần người cán bộ trẻ, khẽ nhắc quy tắc cũ của thầy Vinh: cho cậu ta chạy thêm một vòng cuối hàng rồi mới hỏi lý do chứ không quát trước mặt trung đội",
+          "label": "Nhắc cán bộ trẻ giữ nếp thầy Vinh, phạt chạy nhẹ rồi mới hỏi",
           "effects": [
             {
               "addStat": {
@@ -1648,7 +1648,7 @@
         },
         {
           "id": "c23_tu_tay_chinh_day_giay",
-          "label": "Chờ đội hình chạy qua góc sân rồi bước tới cúi xuống chỉ cho cậu học viên cách cột nút dây kép chống tuột trên nền sỏi ướt",
+          "label": "Chờ đội hình qua rồi bước tới chỉ học viên cách buộc dây giày",
           "effects": [
             {
               "addStat": {
@@ -1667,7 +1667,7 @@
         },
         {
           "id": "c23_dung_im_ngoai_hang_cay",
-          "label": "Đứng lặng yên sau hàng xà cừ không lộ diện để học viện tự rèn kỷ luật theo đúng nếp truyền thống từ bao đời nay",
+          "label": "Đứng yên sau hàng xà cừ để học viện tự rèn kỷ luật",
           "effects": [
             {
               "addStat": {
@@ -1759,7 +1759,7 @@
       "choices": [
         {
           "id": "c23_gui_so_vao_tu_luu_tru_trang_trong",
-          "label": "Chỉ ghi ngày tháng trở về ở góc dưới trang áp chót, rồi gửi Cuốn Sổ Bìa Xanh lại tủ lưu trữ Quang Trung với trọn một trang trắng cuối cho khóa học viên sau",
+          "label": "Ghi ngày trở về rồi gửi cuốn sổ kèm trang trắng vào tủ lưu trữ",
           "effects": [
             {
               "setFlag": "gui_so_bia_xanh_ve_thu_vien"
@@ -1788,7 +1788,7 @@
         },
         {
           "id": "c23_viet_ten_liet_si_roi_gui_thu_vien",
-          "label": "Nắn nót chép lại tên những người đồng đội không thể đi cùng về đến Quang Trung vào nửa đầu trang cuối, để trống nửa dưới rồi gửi vào thư viện trường",
+          "label": "Chép tên đồng đội ngã xuống lên trang cuối rồi gửi vào thư viện",
           "effects": [
             {
               "setFlag": "gui_so_bia_xanh_ve_thu_vien"
@@ -1817,7 +1817,7 @@
         },
         {
           "id": "c23_giu_so_ben_minh_toi_ngay_nham_chuc",
-          "label": "Gấp sổ bỏ lại vào túi áo khoác Tổng Tư Lệnh, giữ kỷ vật bên mình thêm qua đêm nay cho tới khi hoàn thành quyết định lịch sử ngày mai",
+          "label": "Cất cuốn sổ vào túi áo, giữ bên mình qua đêm trước ngày quyết định",
           "effects": [
             {
               "addStat": {
@@ -1836,7 +1836,7 @@
         },
         {
           "id": "c23_sao_chep_ban_chinh_giu_ban_goc",
-          "label": "Sao chép cẩn thận phần ghi chép chiến thuật để lại kho tư liệu học viện, còn cuốn sổ gốc sờn gáy giữ làm vật tùy thân bên bàn làm việc",
+          "label": "Sao chép phần chiến thuật gửi học viện, giữ cuốn sổ gốc làm kỷ vật",
           "effects": [
             {
               "addStat": {
@@ -2009,7 +2009,7 @@
       "choices": [
         {
           "id": "c23_trao_quyen_luu_giu_cho_the_he_sau",
-          "label": "Trao toàn bộ nhật ký chiến trường, sổ giao ca và quyền biên soạn tài liệu kinh nghiệm tác chiến cho thế hệ Quang, Linh và lớp sĩ quan trẻ tự quyết định tương lai",
+          "label": "Trao toàn bộ tư liệu tác chiến cho thế hệ Quang và Linh tự quyết",
           "effects": [
             {
               "setFlag": "trao_so_cho_quang_va_linh"
@@ -2038,7 +2038,7 @@
         },
         {
           "id": "c23_lap_nhom_bien_soan_doc_lap",
-          "label": "Thành lập hội đồng biên soạn độc lập giao cho nhóm Quang và Linh chủ trì, cho phép phản biện thẳng thắn mọi sai lầm chỉ huy thời chiến",
+          "label": "Lập hội đồng biên soạn độc lập, cho phép phản biện sai lầm thời chiến",
           "effects": [
             {
               "setFlag": "trao_so_cho_quang_va_linh"
@@ -2067,7 +2067,7 @@
         },
         {
           "id": "c23_giu_quyen_phe_duyet_tai_bo_tong",
-          "label": "Tạm giữ quyền phê duyệt hệ thống tài liệu tại Bộ Tổng Tham Mưu để tự mình rà soát từng chương trước khi giao xuống các trường quân sự",
+          "label": "Giữ quyền phê duyệt tài liệu tại Bộ Tổng Tham Mưu để tự rà soát",
           "effects": [
             {
               "addStat": {

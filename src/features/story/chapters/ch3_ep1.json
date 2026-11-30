@@ -268,7 +268,7 @@
       "choices": [
         {
           "id": "c_kiem_tra_sung_dung",
-          "label": "Bắt Dũng đứng chờ, tự tay tháo kiểm tra kim hỏa khẩu súng cũ và lập phiếu ký nhận hai bên trước khi phát pháo sáng",
+          "label": "Kiểm tra kỹ kim hỏa và bắt Dũng ký phiếu đủ trước khi giao",
           "effects": [
             {
               "addStat": {
@@ -299,7 +299,7 @@
         },
         {
           "id": "c_giao_nhanh_giu_suc",
-          "label": "Cho Dũng đổi nhanh súng trên giá hai và cầm tạm hai quả pháo sáng không cần ghi phiếu ngay để anh em ngủ sớm giữ sức",
+          "label": "Cho Dũng đổi nhanh súng và cầm tạm pháo sáng, để mai ghi sổ",
           "effects": [
             {
               "addStat": {
@@ -330,7 +330,7 @@
         },
         {
           "id": "c_goi_loc_phu_lau_dau",
-          "label": "Gọi Bùi Văn Lộc qua cùng lau dầu giá súng, dạy Lộc cách kiểm tra chốt kim hỏa và ghi sổ xuất nhập chuẩn từng dòng",
+          "label": "Gọi Lộc sang cùng lau dầu giá súng và hướng dẫn ghi sổ chuẩn",
           "effects": [
             {
               "addStat": {
@@ -361,7 +361,7 @@
         },
         {
           "id": "c_hoan_phat_giu_niem_phong",
-          "label": "Kiên quyết không phá niêm phong thùng pháo sáng dự phòng ban đêm, hẹn Dũng 4 giờ sáng tập trung xuất kho đúng quy trình",
+          "label": "Giữ nguyên niêm phong thùng pháo sáng, hẹn Dũng sáng mai xuất kho",
           "effects": [
             {
               "addStat": {
@@ -437,7 +437,7 @@
       "choices": [
         {
           "id": "c_sua_so_minh_bach",
-          "label": "Thức trắng đêm lục thùng sổ trực cũ để truy tung tích 3 quả pháo sáng và 2 số súng lệch, gạch mực đỏ sửa sổ minh bạch",
+          "label": "Thức đêm lục sổ cũ truy tung tích pháo sáng và sửa sổ minh bạch",
           "effects": [
             {
               "setFlag": "sua_so_kho_sung_minh_bach"
@@ -478,7 +478,7 @@
         },
         {
           "id": "c_hoi_khang_chot_3",
-          "label": "Men theo đường hào tối sang Chốt 3 gọi Khang dậy đối chiếu nhật ký bắn pháo sáng và lịch đổi súng tuần trước",
+          "label": "Sang Chốt 3 gọi Khang dậy đối chiếu nhật ký pháo sáng và đổi súng",
           "effects": [
             {
               "addRel": {
@@ -497,7 +497,7 @@
         },
         {
           "id": "c_danh_thuc_loc_kiem",
-          "label": "Đánh thức Bùi Văn Lộc qua phụ rọi đèn kiểm lại toàn bộ số seri trên ba giá súng và tìm cuống phiếu phát pháo sáng",
+          "label": "Đánh thức Lộc sang rọi đèn kiểm lại số súng và tìm cuống phiếu",
           "effects": [
             {
               "addRel": {
@@ -516,7 +516,7 @@
         },
         {
           "id": "c_bo_qua_sai_lech",
-          "label": "Xoắn tạm dây niêm phong, ký nháy 'đã khớp kiểm kê' bên lề trang sổ rồi tắt đèn đi ngủ kịp ca tuần tra sáng",
+          "label": "Xoắn tạm dây niêm phong, ký nháy khớp sổ rồi đi ngủ sớm",
           "effects": [
             {
               "setFlag": "bo_qua_sai_lech_kho_sung"
@@ -586,7 +586,7 @@
       "choices": [
         {
           "id": "c_lap_bien_ban_chuan",
-          "label": "Thức tiếp tới gần sáng để chuyển trả súng đúng giá, gạch mực đỏ sửa sổ và đính kèm tờ giải trình đầy đủ",
+          "label": "Thức tới sáng xếp lại súng, sửa sổ mực đỏ kèm tờ giải trình",
           "effects": [
             {
               "setFlag": "sua_so_kho_sung_minh_bach"
@@ -627,7 +627,7 @@
         },
         {
           "id": "c_ghi_chu_tam_ngu_bu",
-          "label": "Kẹp tạm tờ giấy nháp vào bìa sau sổ cái rồi ký nháy 'đã kiểm đủ' để kịp chợp mắt trước ca tuần tra 5 giờ",
+          "label": "Kẹp giấy nháp sau sổ cái, ký nháy xác nhận rồi tranh thủ chợp mắt",
           "effects": [
             {
               "setFlag": "bo_qua_sai_lech_kho_sung"
@@ -662,7 +662,7 @@
         },
         {
           "id": "c_bao_som_nam_xac_nhan",
-          "label": "Gõ cửa đánh thức Trung sĩ Nam ngay trong đêm để cùng đối chiếu chứng từ và ký xác nhận phụ lục sửa lỗi",
+          "label": "Đánh thức Trung sĩ Nam ngay trong đêm để đối chiếu và ký sửa lỗi",
           "effects": [
             {
               "setFlag": "sua_so_kho_sung_minh_bach"
@@ -822,7 +822,7 @@
       "choices": [
         {
           "id": "c_nhan_loi_dung_nghiem",
-          "label": "Đứng nghiêm nhận lỗi ký nháy thiếu đối chiếu đêm qua, giao lại sai lệch trung thực và xin 24 giờ truy lục sổ Chốt 3",
+          "label": "Đứng nghiêm nhận lỗi ký nháy, báo trung thực và xin hạn truy lục sổ",
           "effects": [
             {
               "addStat": {
@@ -853,7 +853,7 @@
         },
         {
           "id": "c_nguy_tao_giay_to",
-          "label": "Viện cớ mái kho dột làm nhòe giấy gốc rồi viết vội một phiếu xuất lùi ngày để khớp cột pháo sáng và số súng",
+          "label": "Viện cớ giấy gốc bị nhòe rồi viết vội phiếu xuất lùi ngày",
           "effects": [
             {
               "addStat": {
@@ -884,7 +884,7 @@
         },
         {
           "id": "c_goi_dong_doi_xac_minh",
-          "label": "Xin tạm dừng một phút để gọi ngay bác Bảy và Khang đang đứng ngoài sân vào làm chứng trực tiếp việc tiêu hao pháo sáng",
+          "label": "Xin gọi bác Bảy và Khang ngoài sân vào làm chứng trực tiếp",
           "effects": [
             {
               "addStat": {
@@ -915,7 +915,7 @@
         },
         {
           "id": "c_dung_hinh_im_lang",
-          "label": "Đứng cứng họng không thốt nổi lời giải thích nào khi viên trợ lý gõ bút lên dòng chữ ký nháy",
+          "label": "Đứng chết lặng im bặt khi viên trợ lý chỉ vào dòng chữ ký nháy",
           "effects": [
             {
               "addStat": {
@@ -1056,7 +1056,7 @@
       "choices": [
         {
           "id": "c_ung_ho_dung_tuan_tra",
-          "label": "Ủng hộ Dũng cho tổ trinh sát đi sớm hơn nửa tiếng để rà mép suối, nhưng bắt buộc mang theo 2 quả pháo sáng dự phòng",
+          "label": "Cho tổ Dũng đi tuần tra sớm xuống mép suối nhưng mang đủ pháo sáng",
           "effects": [
             {
               "addStat": {
@@ -1087,7 +1087,7 @@
         },
         {
           "id": "c_dong_tinh_khang_giu_chot",
-          "label": "Đứng về phía sự thận trọng của Khang, giữ nguyên cự ly tuần tra chuẩn và tập trung kiểm tra pin máy bộ đàm trước",
+          "label": "Nghe theo Khang giữ nguyên cự ly chuẩn và kiểm tra máy liên lạc trước",
           "effects": [
             {
               "addStat": {
@@ -1118,7 +1118,7 @@
         },
         {
           "id": "c_phan_cong_hai_mui",
-          "label": "Chia nhịp phối hợp: Dũng dẫn mũi trinh sát rà dốc trên cao lúc hửng sáng, còn Khang giữ tuyến hỏa lực Chốt 3 bọc lót tầm nhìn",
+          "label": "Chia hai mũi: Dũng trinh sát dốc cao, Khang giữ Chốt 3 bọc lót",
           "effects": [
             {
               "addStat": {
@@ -1240,7 +1240,7 @@
       "choices": [
         {
           "id": "c_hoc_que_quan_anh_em",
-          "label": "Ngồi cùng anh Nam đọc thuộc hết tên tuổi, quê quán và hoàn cảnh gia đình từng chiến sĩ ở những trang cuối cuốn sổ tiểu đội",
+          "label": "Ngồi cùng anh Nam học thuộc tên tuổi và hoàn cảnh từng chiến sĩ",
           "effects": [
             {
               "addStat": {
@@ -1271,7 +1271,7 @@
         },
         {
           "id": "c_ra_soat_khi_tai_toan_dien",
-          "label": "Cùng Khang và Dũng tập báo động mở kho cấp súng trong 60 giây, kiểm tra lại toàn bộ pháo sáng và đạn cơ số",
+          "label": "Tập báo động mở kho nhanh cùng Khang và Dũng, kiểm lại đạn pháo sáng",
           "effects": [
             {
               "addStat": {
@@ -1302,7 +1302,7 @@
         },
         {
           "id": "c_noi_kenh_vo_tuyen_linh",
-          "label": "Phối hợp với phòng vô tuyến của Linh và xe tiếp vận bác Bảy để khóa chặt lịch dự phòng tần số và tuyến tiếp tế",
+          "label": "Khóa lịch tần số vô tuyến với Linh và tuyến tiếp vận cùng bác Bảy",
           "effects": [
             {
               "addStat": {
@@ -1333,7 +1333,7 @@
         },
         {
           "id": "c_xuong_ban_kiem_tra_dan",
-          "label": "Đi bộ theo đường mòn sườn núi rà lại các mốc sơ tán dân cư và mực nước suối cạn quanh khu vực Bản Sương Mù",
+          "label": "Đi rà mốc sơ tán dân và mực nước suối quanh Bản Sương Mù",
           "effects": [
             {
               "addStat": {

@@ -212,7 +212,7 @@
       "choices": [
         {
           "id": "c_step_back_observe",
-          "label": "Đứng yên trong bóng tối đầu hiên quan sát từ xa, giao trọn quyền điều phối đổi gác cho tiểu đội phó và Lộc",
+          "label": "Đứng đầu hiên quan sát từ xa, giao quyền đổi gác cho tiểu đội phó",
           "effects": [
             {
               "addStat": {
@@ -243,7 +243,7 @@
         },
         {
           "id": "c_shadow_last_pair",
-          "label": "Âm thầm đi cách kíp đổi gác năm bước chân trong hào làm điểm tựa an toàn, tuyệt đối không cất tiếng can thiệp",
+          "label": "Lặng lẽ đi sau kíp đổi gác năm bước trong hào, không lên tiếng",
           "effects": [
             {
               "addStat": {
@@ -274,7 +274,7 @@
         },
         {
           "id": "c_pair_veteran_rookie",
-          "label": "Chỉnh lại danh sách bắt cặp người cũ kèm lính mới ngay trước cửa hầm rồi mới thả kíp ra hào",
+          "label": "Xếp lại kíp người cũ kèm lính mới trước khi cho ra hào gác",
           "effects": [
             {
               "addStat": {
@@ -299,7 +299,7 @@
         },
         {
           "id": "c_stopwatch_micromanage",
-          "label": "Cầm đèn pin che tay và đồng hồ bấm giây đi sát từng vọng gác kiểm tra góc súng, độ căng quai mũ sắt của từng người",
+          "label": "Cầm đồng hồ bấm giây đi sát từng vọng gác kiểm tra từng chi tiết",
           "effects": [
             {
               "addStat": {
@@ -478,7 +478,7 @@
       "choices": [
         {
           "id": "c_so_chung_giu_ky_hieu_le_trong",
-          "label": "Rót trà ngồi cùng cả ba người, gộp ký hiệu quen của từng tổ vào một cuốn sổ chung và chừa lề trống rộng cho chuyện thực địa",
+          "label": "Ngồi cùng cả ba gộp ký hiệu vào một sổ chung, chừa lề thực địa",
           "effects": [
             {
               "addStat": {
@@ -522,7 +522,7 @@
         },
         {
           "id": "c_so_ba_mau_dan_chieu",
-          "label": "Giữ nguyên ba cuốn sổ cũ làm sổ gốc tại tổ, chỉ đóng thêm tờ đối chiếu ba màu ở bìa đầu và dành trang cuối ghi nối chéo",
+          "label": "Giữ nguyên ba cuốn sổ tổ, chỉ thêm tờ đối chiếu ba màu ở đầu",
           "effects": [
             {
               "addStat": {
@@ -560,7 +560,7 @@
         },
         {
           "id": "c_hai_tang_chuan_hoa",
-          "label": "Bắt buộc chuẩn hóa cột số đạn và giờ gác theo mẫu tiểu đoàn, còn phần lề sau cho phép từng tổ tự vẽ sơ đồ địa hình quen tay",
+          "label": "Chuẩn hóa cột đạn và giờ gác, còn lề sau để từng tổ tự vẽ",
           "effects": [
             {
               "addStat": {
@@ -592,7 +592,7 @@
         },
         {
           "id": "c_ep_chep_bieu_mau_tieu_doan",
-          "label": "Phát biểu mẫu chính quy của tiểu đoàn, yêu cầu ba tiểu đội trưởng chép sạch lại toàn bộ sổ sách theo đúng quy chuẩn trước giờ tắt đèn",
+          "label": "Phát biểu mẫu tiểu đoàn, yêu cầu cả ba chép lại sổ ngay tối nay",
           "effects": [
             {
               "addStat": {
@@ -763,7 +763,7 @@
       "choices": [
         {
           "id": "c_cat_to_ung_cuu_quang",
-          "label": "Cắt ngay một tổ ứng cứu sáu người mang dây thừng, xẻng và cáng gấp lên bới bùn kéo tổ Quang thoát khỏi vùng pháo",
+          "label": "Cắt ngay tổ sáu người mang dây và cáng lên bới bùn cứu tổ Quang",
           "effects": [
             {
               "setFlag": "quang_nho_an_tinh_van_long"
@@ -809,7 +809,7 @@
         },
         {
           "id": "c_dan_than_keo_quang_va_giu_chot",
-          "label": "Giữ nguyên đội hình phòng ngự sườn đông, đích thân dẫn Lộc và hai lính công binh mang xẻng lao lên dốc bùn cứu Quang",
+          "label": "Giữ đội hình sườn đông, tự mình dẫn Lộc và công binh lên cứu Quang",
           "effects": [
             {
               "setFlag": "quang_nho_an_tinh_van_long"
@@ -855,7 +855,7 @@
         },
         {
           "id": "c_nem_day_yem_tro_tu_xa",
-          "label": "Giữ chặt trận địa phòng ngự, chỉ bắn hỏa lực nghi binh góc trên và ném dây thừng từ bờ kè cao cho tổ Quang tự bò lên",
+          "label": "Giữ chặt trận địa, bắn nghi binh rồi ném dây kéo tổ Quang lên",
           "effects": [
             {
               "addStat": {
@@ -886,7 +886,7 @@
         },
         {
           "id": "c_giu_tran_dia_cho_chi_vien",
-          "label": "Không xé lẻ trung đội giữa pháo kích — giữ nguyên vị trí chiến đấu và điện về tiểu đoàn xin đội cứu hộ tuyến sau",
+          "label": "Giữ nguyên đội hình chiến đấu, điện về tiểu đoàn xin chi viện cứu hộ",
           "effects": [
             {
               "addStat": {
@@ -1060,7 +1060,7 @@
       "choices": [
         {
           "id": "c_dung_chot_giong_che_cho_tram",
-          "label": "Kéo hỏa lực trung liên khóa chặt khe tây, dẫn tổ Công binh lao lên Gò Thông dựng bao cát và giữ cứng cột ăng-ten cho Linh",
+          "label": "Khóa hỏa lực khe tây, dẫn công binh lên Gò Thông giữ trạm sóng",
           "effects": [
             {
               "setFlag": "bao_ve_tram_song_linh_van_long"
@@ -1100,7 +1100,7 @@
         },
         {
           "id": "c_nghi_binh_den_pin_keo_raiders",
-          "label": "Chia tổ trinh sát của Dũng thả pháo sáng và bắn chặn hướng kho đạn để hút địch xuống thấp, giữ yên Gò Thông cho Linh phát tin",
+          "label": "Cho tổ Dũng thả pháo sáng hướng kho đạn để hút địch khỏi Gò Thông",
           "effects": [
             {
               "setFlag": "bao_ve_tram_song_linh_van_long"
@@ -1146,7 +1146,7 @@
         },
         {
           "id": "c_cu_hai_nguoi_thao_anten_chay",
-          "label": "Lệnh cho Linh lập tức hạ cột ăng-ten, ôm máy rút xuống hầm bê tông chân đồi — giữ người và khí tài nhưng chấp nhận mất sóng đêm nay",
+          "label": "Lệnh Linh hạ cột ăng-ten, ôm máy rút xuống hầm bê tông chân đồi",
           "effects": [
             {
               "addStat": {
@@ -1183,7 +1183,7 @@
         },
         {
           "id": "c_rut_ve_bo_tram_song",
-          "label": "Dồn toàn bộ lực lượng xuống vây chặt giữ kho đạn và lán chỉ huy chân đồi, để tổ bảo vệ hai người trên Gò Thông tự cầm cự",
+          "label": "Dồn toàn lực xuống giữ kho đạn chân đồi, để Gò Thông tự cầm cự",
           "effects": [
             {
               "addStat": {
@@ -1343,7 +1343,7 @@
       "choices": [
         {
           "id": "c_ghi_ten_nhung_nguoi_giu_song",
-          "label": "Chép tên ba tiểu đội trưởng Vân Long, nhóm khảo sát của Quang và kíp trực thông tin của Linh vào trang sổ như những người đã giữ vững mạch máu thung lũng",
+          "label": "Chép tên ba tiểu đội trưởng, tổ Quang và kíp của Linh vào sổ",
           "effects": [
             {
               "addStat": {
@@ -1368,7 +1368,7 @@
         },
         {
           "id": "c_ghi_thong_so_sat_lo_va_tan_so",
-          "label": "Ghi chép chính xác tọa độ vết trượt Khe Đá Đỏ, góc chết pháo binh và tần số sóng bão làm tư liệu điều lệnh trực chiến",
+          "label": "Ghi chính xác tọa độ sạt lở Khe Đá Đỏ và tần số sóng bão",
           "effects": [
             {
               "addStat": {
@@ -1393,7 +1393,7 @@
         },
         {
           "id": "c_de_trang_trong_cho_ca_sau",
-          "label": "Chỉ ghi ngày tháng rồi chừa nửa trang giấy trống cho ca trực kế tiếp — nhắc mình rằng thử thách thực sự của Vân Long vẫn đang ở phía trước",
+          "label": "Chỉ ghi ngày tháng rồi chừa nửa trang trống cho ca trực kế tiếp",
           "effects": [
             {
               "addStat": {

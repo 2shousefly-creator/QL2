@@ -120,7 +120,7 @@
       "choices": [
         {
           "id": "c_chia_se_thuc_dia",
-          "label": "Nói thẳng với Quang rằng chốt tiền tiêu đòi hỏi tai nghe gió và bước chân lội sình hơn là những đường kẻ sạch sẽ trên bản đồ",
+          "label": "Nhắc Quang chốt tiền tiêu cần đôi chân lội sình hơn lý thuyết",
           "effects": [
             {
               "addStat": {
@@ -151,7 +151,7 @@
         },
         {
           "id": "c_trao_doi_so_lieu",
-          "label": "Trao đổi với Quang về độ dốc địa hình, góc khuất radar và suy hao sóng vô tuyến khi trời đổ mưa dông trên dãy đá vôi",
+          "label": "Trao đổi với Quang về góc khuất radar và suy hao sóng vùng núi",
           "effects": [
             {
               "addStat": {
@@ -182,7 +182,7 @@
         },
         {
           "id": "c_phu_bay_xich_lop",
-          "label": "Không tranh luận lý thuyết, nhảy xuống bùn phụ bác tài Bảy siết lại dây chằng hàng và kiểm tra xích lốp trước khi vượt cầu",
+          "label": "Nhảy xuống bùn phụ bác Bảy siết dây hàng và kiểm tra xích lốp",
           "effects": [
             {
               "addStat": {
@@ -207,7 +207,7 @@
         },
         {
           "id": "c_ghi_lo_trinh_so_xanh",
-          "label": "Rút cuốn sổ bìa xanh ra ghi chú nhanh các điểm sạt lở và vị trí cầu yếu dọc đèo để lưu lại cho các chuyến tiếp tế sau",
+          "label": "Rút sổ xanh ghi chú nhanh các điểm sạt lở và cầu yếu",
           "effects": [
             {
               "addStat": {
@@ -420,7 +420,7 @@
       "choices": [
         {
           "id": "c_kem_cap_loc_kien_nhan",
-          "label": "Bỏ qua bữa cơm nóng đúng giờ, ngồi xuống bên đống sỏi chỉ Lộc thắt từng nút dây hãm cho đến khi quen tay",
+          "label": "Nhịn bữa cơm đúng giờ để ngồi chỉ Lộc thắt từng nút dây",
           "effects": [
             {
               "setFlag": "kem_cap_loc_kien_nhan"
@@ -460,7 +460,7 @@
         },
         {
           "id": "c_ky_luat_cung_loc",
-          "label": "Ra lệnh Lộc đứng nghiêm, chạy đủ năm vòng quanh bãi sỏi rồi tự tháo buộc lại toàn bộ dây trong ba phút theo đúng điều lệnh",
+          "label": "Phạt Lộc chạy năm vòng bãi sỏi rồi tự buộc dây đúng giờ",
           "effects": [
             {
               "setFlag": "ky_luat_cung_loc"
@@ -494,7 +494,7 @@
         },
         {
           "id": "c_giao_khang_bat_cap",
-          "label": "Giao Khang kèm trực tiếp bằng mẹo buộc dây ghe miền Tây trong khi bạn đứng bấm nhịp và kiểm tra độ chắc từng khóa gài",
+          "label": "Giao Khang kèm mẹo buộc dây cho Lộc còn mình đứng bấm nhịp",
           "effects": [
             {
               "addRel": {
@@ -525,7 +525,7 @@
         },
         {
           "id": "c_chinh_sua_day_khoen",
-          "label": "Rút dao bấm cắt bớt đầu dây tưa, nắn thẳng chiếc khoen sắt bị móp giúp Lộc rồi mới chỉ cậu gài khóa cho nhanh",
+          "label": "Cắt gọn đầu dây tưa và nắn khoen sắt giúp Lộc dễ gài",
           "effects": [
             {
               "addRel": {
@@ -647,7 +647,7 @@
       "choices": [
         {
           "id": "c_chia_goc_quan_sat",
-          "label": "Chia đôi rành mạch góc quan sát khe suối và thử trước hai nhịp nháy đèn bọc vải đỏ sang chốt 3 của Khang",
+          "label": "Chia đôi góc quan sát khe suối và thử tín hiệu đèn với Khang",
           "effects": [
             {
               "addStat": {
@@ -672,7 +672,7 @@
         },
         {
           "id": "c_kiem_tra_day_bao_dong",
-          "label": "Rà lại mối nối dây còi báo động điện dọc thành bao cát và vặn sẵn tần số dự phòng trên bộ đàm pin khô",
+          "label": "Rà lại dây còi báo động và đặt sẵn tần số bộ đàm dự phòng",
           "effects": [
             {
               "addStat": {
@@ -691,7 +691,7 @@
         },
         {
           "id": "c_dong_vien_loc_tam_su",
-          "label": "Bẻ đôi thanh lương khô cuối cùng trong túi áo đưa Lộc nhai cho đỡ run lạnh và dặn cậu nhịp thở đều khi canh đêm",
+          "label": "Chia nửa thanh lương khô động viên Lộc giữ bình tĩnh trước ca gác",
           "effects": [
             {
               "addStat": {
@@ -829,7 +829,7 @@
       "choices": [
         {
           "id": "giu_vung_chot_khong_coi",
-          "label": "Giữ tĩnh lặng, che tay nháy đèn đỏ báo Khang khóa chéo hẻm đá và cử Lộc bò hào về gọi anh Nam",
+          "label": "Giữ im lặng, báo Khang khóa hẻm đá và cử Lộc về gọi viện",
           "effects": [
             {
               "setFlag": "giu_vung_chot_khong_coi"
@@ -864,7 +864,7 @@
         },
         {
           "id": "no_sung_canh_bao_som",
-          "label": "Giương súng bắn ngay một phát chỉ thiên cảnh báo để đánh động toàn doanh trại dậy ứng chiến",
+          "label": "Giương súng bắn ngay phát chỉ thiên đánh động toàn trại ứng chiến",
           "effects": [
             {
               "setFlag": "no_sung_canh_bao_som"
@@ -893,7 +893,7 @@
         },
         {
           "id": "do_du_trong_dem_set",
-          "label": "Nín thở quan sát thêm vài giây xem có phải thú rừng hay cành cây gãy trong giông gió",
+          "label": "Nín thở quan sát thêm vài giây để chắc chắn mục tiêu trong mưa",
           "effects": [
             {
               "setFlag": "do_du_trong_dem_set"
@@ -928,7 +928,7 @@
         },
         {
           "id": "phoi_hop_kep_suon_khang",
-          "label": "Bấm hai nhịp câm trên bộ đàm pin khô rồi nháy đèn đỏ hiệp đồng với Khang từ chốt 3 đánh kẹp sườn hai mép hẻm đá",
+          "label": "Bấm nhịp bộ đàm hiệp đồng cùng Khang đánh kẹp sườn hẻm đá",
           "effects": [
             {
               "addStat": {

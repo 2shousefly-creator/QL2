@@ -264,7 +264,7 @@
       "choices": [
         {
           "id": "c17_noi_tuyen_sach_chinh_thuc",
-          "label": "Nối mọi chấm chì vùng xa thành Tuyến Sách Long Vũ chính thức, ghép sách vở và đèn pin lên toàn bộ chiều xe quân sự quay đầu",
+          "label": "Mở Tuyến Sách Long Vũ chính thức trên các chuyến xe quay đầu",
           "effects": [
             {
               "setFlag": "tuyen_sach_vung_xa_long_vu"
@@ -299,7 +299,7 @@
         },
         {
           "id": "c17_thiet_lap_xa_lan_sach",
-          "label": "Giữ nguyên nhịp xe tải chở đạn, điều xà lan công binh cỡ nhỏ chở sách theo tuyến kênh rạch để bảo toàn dầu cho Bắc Vực",
+          "label": "Giữ nhịp xe đạn, dùng xà lan công binh chở sách đường thủy",
           "effects": [
             {
               "setFlag": "tuyen_sach_vung_xa_long_vu"
@@ -334,7 +334,7 @@
         },
         {
           "id": "c17_chia_mot_phan_xe_giao_lien",
-          "label": "Chỉ tách mười lăm kiện sách cấp thiết nhất giao cho xe thông tin liên lạc mang theo rải dọc trục lộ chính",
+          "label": "Giao một phần sách thiết yếu cho xe thông tin rải dọc lộ",
           "effects": [
             {
               "addStat": {
@@ -359,7 +359,7 @@
         },
         {
           "id": "c17_niêm_phong_thuan_quan_su",
-          "label": "Giữ nguyên tắc thuần quân sự, niêm phong toàn bộ kho sách chờ chính quyền dân sự tự thu xếp phương tiện bốc dỡ",
+          "label": "Niêm phong kho sách, giữ đội xe phục vụ thuần túy quân sự",
           "effects": [
             {
               "addStat": {
@@ -519,7 +519,7 @@
       "choices": [
         {
           "id": "c17_kiem_toan_dem_khuya",
-          "label": "Thành lập tổ kiểm tra độc lập ngay trong đêm, niêm phong sổ gốc Cầu cảng số 4 và gọi phản gián cùng đối chiếu từng bồn dầu",
+          "label": "Lập tổ kiểm toán độc lập, niêm phong sổ Cầu cảng số 4",
           "effects": [
             {
               "addStat": {
@@ -556,7 +556,7 @@
         },
         {
           "id": "c17_tich_thu_dieu_chinh_kho",
-          "label": "Áp dụng kỷ luật thời chiến, lập tức trưng thu toàn bộ số dầu tồn ngoài hợp đồng để đẩy thẳng ra đoàn tàu tiếp vận Bắc Vực",
+          "label": "Trưng thu ngay lượng dầu tồn ngoài hợp đồng chuyển ra Bắc Vực",
           "effects": [
             {
               "addStat": {
@@ -581,7 +581,7 @@
         },
         {
           "id": "c17_xuat_hang_khan_bo_qua_so_sach",
-          "label": "Không dừng dây chuyền bốc xếp, yêu cầu nhà thầu bù đủ dầu trong 24 giờ để giữ nhịp xuất hàng khẩn cấp cho Bắc Vực",
+          "label": "Giữ nhịp bốc xếp, buộc nhà thầu bù đủ dầu trong ngày mai",
           "effects": [
             {
               "addStat": {
@@ -739,7 +739,7 @@
       "choices": [
         {
           "id": "c17_dung_bang_chung_bao_ve_thao",
-          "label": "Đặt thẳng công điện gốc và hồ sơ mật Ch.V lên bàn, bác bỏ lệnh đình chỉ và đưa Thảo vào diện bảo vệ trực tiếp của Tư lệnh",
+          "label": "Đưa chứng cứ mật ra bàn, bác lệnh đình chỉ và bảo vệ Thảo",
           "condition": {
             "any": [
               {
@@ -793,7 +793,7 @@
         },
         {
           "id": "c17_tieu_hao_uy_tin_che_cho_thao",
-          "label": "Dùng toàn bộ quyền hạn Thượng Tướng phủ quyết lệnh đình chỉ, chấp nhận chịu sức ép chính trị và sự chậm trễ từ nhóm nhà thầu",
+          "label": "Dùng quyền Thượng Tướng phủ quyết thẳng lệnh đình chỉ của Hùng",
           "effects": [
             {
               "addStat": {
@@ -837,7 +837,7 @@
         },
         {
           "id": "c17_chuyen_thao_ra_tuyen_truoc",
-          "label": "Thỏa hiệp chiến thuật: rút Thảo khỏi vụ kiểm tra cảng Long Vũ nhưng giữ nguyên cấp hàm, biệt phái cô lên kiểm tra tần số ở Bắc Vực",
+          "label": "Rút Thảo khỏi cảng Long Vũ, biệt phái cô ra tuyến Bắc Vực",
           "effects": [
             {
               "addStat": {
@@ -874,7 +874,7 @@
         },
         {
           "id": "c17_ky_dinh_chi_thao",
-          "label": "Đặt bút ký lệnh tạm đình chỉ Lê Phương Thảo để giữ thông suốt nguồn dầu mùa đông và sự ổn định của Bộ Tham mưu",
+          "label": "Ký lệnh tạm đình chỉ Thảo để giữ ổn định nguồn dầu",
           "effects": [
             {
               "setFlag": "thao_bi_dinh_chi"
@@ -1110,7 +1110,7 @@
       "choices": [
         {
           "id": "c17_chuyen_tinh_than_va_y_te",
-          "label": "Ra lệnh các trạm xá và hầm dân sự dưới chân núi sơ tán vào hang đá an toàn, phát hiệu lệnh động viên toàn tuyến giữ vững đội hình",
+          "label": "Sơ tán trạm xá dân sự vào hang đá và phát lệnh giữ đội hình",
           "effects": [
             {
               "addStat": {
@@ -1135,7 +1135,7 @@
         },
         {
           "id": "c17_don_dau_va_xe_co_gioi",
-          "label": "Dồn toàn bộ xe tiếp dầu chiến đấu và thùng đạn dự phòng lên sát chân dốc đèo, sẵn sàng cho đòn xuất kích lực lượng cơ động",
+          "label": "Đẩy xe tiếp dầu và đạn dự phòng áp sát chân dốc đèo",
           "effects": [
             {
               "addStat": {
@@ -1154,7 +1154,7 @@
         },
         {
           "id": "c17_dung_mang_luoi_nghi_binh",
-          "label": "Mở lưới phát sóng giả dọc thung lũng để kéo giãn đội hình trinh sát Thiết Phong, giữ nhịp tiếp vận thông suốt từ Long Vũ lên",
+          "label": "Mở lưới phát sóng giả dọc thung lũng đánh lạc hướng trinh sát địch",
           "effects": [
             {
               "addStat": {
@@ -1307,7 +1307,7 @@
       "choices": [
         {
           "id": "c17_dieu_co_dong_giai_vay",
-          "label": "Tung ngay biên đội trực thăng vũ trang và xe thiết giáp dự bị lao thẳng lên đỉnh núi phá vây cứu Trạm Radar và tổ của Linh",
+          "label": "Tung trực thăng vũ trang và thiết giáp lao lên cứu Trạm Radar",
           "effects": [
             {
               "setFlag": "bao_ve_tram_radar_bac_vuc"
@@ -1354,7 +1354,7 @@
         },
         {
           "id": "c17_vuot_deo_phu_tiep_ung",
-          "label": "Giữ chủ lực giữ cửa đèo chính, cắt phân đội xung kích nhẹ băng qua đường đèo phụ sườn Đông đánh tập hậu giải vây Trạm Radar",
+          "label": "Giữ cửa đèo chính, cắt xung kích luồn đèo phụ đánh tập hậu",
           "effects": [
             {
               "addStat": {
@@ -1373,7 +1373,7 @@
         },
         {
           "id": "c17_phan_phao_giai_ma_nhieu",
-          "label": "Dùng bảng tần số dự phòng của Linh và hồ sơ phản gián bẻ ngược chùm nhiễu, gọi pháo Long Vũ bắn chặn chính xác lưng địch",
+          "label": "Bẻ ngược chùm nhiễu, gọi pháo Long Vũ bắn chặn sau lưng địch",
           "condition": {
             "any": [
               {
@@ -1430,7 +1430,7 @@
         },
         {
           "id": "c17_giu_du_bi_thung_lung",
-          "label": "Khóa chặt toàn bộ lực lượng dự bị giữ thung lũng chính, lệnh cho tổ của Linh cố thủ phát tín hiệu tới khi cháy máy",
+          "label": "Giữ chặt dự bị dưới thung lũng, lệnh tổ Linh cố thủ đỉnh núi",
           "effects": [
             {
               "setFlag": "linh_hi_sinh_tram_radar"
@@ -1878,7 +1878,7 @@
       "choices": [
         {
           "id": "c17_ghi_day_du_so_bia_xanh",
-          "label": "Ghi nguyên văn tên những người giữ đài, tuyến xe chở sách và số liệu dầu thực tế vào sổ bìa xanh rồi phát bản sao cho hai chiến khu",
+          "label": "Ghi đầy đủ tên người giữ đài và số dầu thật vào sổ xanh",
           "effects": [
             {
               "addStat": {
@@ -1897,7 +1897,7 @@
         },
         {
           "id": "c17_siet_bao_mat_cang_va_dai",
-          "label": "Ban hành lệnh thiết quân luật kỹ thuật cho toàn bộ cầu cảng Long Vũ và mạng radar Bắc Vực trước giờ Thiết Phong nổ súng",
+          "label": "Ban hành thiết quân luật kỹ thuật tại cảng Long Vũ và đài radar",
           "effects": [
             {
               "addStat": {
@@ -1916,7 +1916,7 @@
         },
         {
           "id": "c17_hieu_trieu_hai_chien_khu",
-          "label": "Mở sóng ngắn đọc lời hiệu triệu ngắn gọn nối liền hai chiến khu: giữ vững hậu phương Long Vũ để làm điểm tựa cho Bắc Vực",
+          "label": "Mở sóng ngắn đọc hiệu triệu gắn kết hai chiến khu giữ thế trận",
           "effects": [
             {
               "addStat": {

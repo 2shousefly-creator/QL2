@@ -81,7 +81,7 @@
       "choices": [
         {
           "id": "c_so_tan_ha_luu",
-          "label": "Cắt một kíp xuống bản hạ lưu phụ dân kê cao kho thóc và di chuyển người già lên gò đất cao trước khi lũ tràn",
+          "label": "Cắt một kíp xuống bản hạ lưu phụ dân sơ tán lên gò cao",
           "effects": [
             {
               "addStat": {
@@ -118,7 +118,7 @@
         },
         {
           "id": "c_neo_cap_ke_kho",
-          "label": "Dồn toàn bộ anh em ra gia cố thêm dây cáp neo mố Cầu Vân Long, đưa toàn bộ đạn dược và kíp nổ lên kệ chống ngập",
+          "label": "Dồn quân gia cố dây cáp Cầu Vân Long và kê cao kho đạn",
           "effects": [
             {
               "addStat": {
@@ -143,7 +143,7 @@
         },
         {
           "id": "c_ve_tuyen_thoat_lu",
-          "label": "Đích thân dẫn tiểu đội trưởng Trinh sát leo sườn đá đánh dấu cọc tiêu thoát lũ và hành lang rút quân đêm cho từng tổ",
+          "label": "Dẫn tổ trưởng trinh sát leo sườn đá cắm cọc tiêu thoát lũ đêm",
           "effects": [
             {
               "addStat": {
@@ -275,7 +275,7 @@
       "choices": [
         {
           "id": "c_hiep_dong_tinh_xac_suat",
-          "label": "Cùng Quang đối chiếu lại biên độ nước dâng với nhật ký thực địa của ba tiểu đội để điều chỉnh cữ thời gian dự phòng",
+          "label": "Cùng Quang đối chiếu biên độ nước với thực địa để chỉnh giờ dự phòng",
           "effects": [
             {
               "addStat": {
@@ -300,7 +300,7 @@
         },
         {
           "id": "c_phan_bac_lich_giay",
-          "label": "Gạt thẳng biểu đồ giờ cố định: ở dưới lòng suối bùn đất đổi từng phút, không thể khóa sinh mạng lính bằng con số trên giấy",
+          "label": "Bác bỏ biểu đồ giờ cố định vì lòng suối biến đổi từng phút",
           "effects": [
             {
               "addStat": {
@@ -331,7 +331,7 @@
         },
         {
           "id": "c_phan_cong_quang_giu_dai",
-          "label": "Đề nghị Quang trực tiếp lên gò đá ngồi cạnh trạm vô tuyến của Linh để giữ liên lạc hỏa lực yểm trợ với tiểu đoàn",
+          "label": "Cử Quang lên gò đá ngồi cạnh trạm Linh giữ liên lạc hỏa lực",
           "effects": [
             {
               "addStat": {
@@ -499,7 +499,7 @@
       "choices": [
         {
           "id": "c_bam_duong_mon_suoi_da",
-          "label": "Cho Dũng dẫn tổ ba người sang bờ tây bám đúng tuyến đường mòn sườn núi đá, quy định giờ rút tối đa trước 03 giờ sáng",
+          "label": "Cho tổ Dũng sang bờ tây bám đường mòn đá, hẹn giờ rút cố định",
           "effects": [
             {
               "addStat": {
@@ -530,7 +530,7 @@
         },
         {
           "id": "c_tham_sau_khe_da_trang",
-          "label": "Giao Dũng thọc sâu vào khe Đá Trắng đặt mìn cảnh giới và đếm đầu xe Thiết Phong dù tốn thời gian hơn",
+          "label": "Lệnh Dũng thọc sâu khe Đá Trắng đặt mìn và đếm xe Thiết Phong",
           "effects": [
             {
               "addStat": {
@@ -567,7 +567,7 @@
         },
         {
           "id": "c_chot_sat_dau_cau_tay",
-          "label": "Giới hạn tổ trinh sát chỉ chốt cách đầu cầu tây không quá một trăm năm mươi mét, thấy ánh đèn xe là rút ngay",
+          "label": "Chốt tổ trinh sát sát đầu cầu tây, hễ thấy đèn xe là rút ngay",
           "effects": [
             {
               "addStat": {
@@ -598,7 +598,7 @@
         },
         {
           "id": "c_dung_ban_ve_gia_lang",
-          "label": "Trao cho Dũng bản vẽ đường mòn suối đá của Già Kiên để bám sườn cao tránh bùn trơn và giữ hướng rút phụ về cầu",
+          "label": "Trao bản vẽ của Già Kiên để tổ Dũng bám sườn cao giữ đường rút",
           "condition": {
             "flag": "nhan_duong_mon_gia_lang"
           },
@@ -802,7 +802,7 @@
       "choices": [
         {
           "id": "c_dich_than_cuu_to",
-          "label": "Bẻ lệnh giờ nổ — tự mình mang dây cứu hộ cùng anh Nam lao qua mặt cầu đang ngập lũ kéo tổ Dũng quay về",
+          "label": "Bẻ lệnh giờ nổ, cùng anh Nam mang dây lao qua cầu cứu tổ Dũng",
           "effects": [
             {
               "setFlag": "cuu_to_trinh_sat_van_long"
@@ -860,7 +860,7 @@
         },
         {
           "id": "c_cuu_va_dat_min_phu",
-          "label": "Lệnh tổ Dũng gài bộc phá phụ hãm xe địch đầu cầu tây, cử Lộc giữ dây cứu hộ bờ đông mở hành lang hẹp cho cả hai cùng rút",
+          "label": "Lệnh tổ Dũng gài bộc phá cản xe, cử Lộc giữ dây cứu hộ",
           "effects": [
             {
               "setFlag": "cuu_to_trinh_sat_van_long"
@@ -912,7 +912,7 @@
         },
         {
           "id": "c_giu_lenh_cat_cau",
-          "label": "Chấp hành tuyệt đối lệnh cắt cầu đúng mốc G+03 phút — nhấn nút kích nổ ngay để khóa chặt cửa ngõ thung lũng",
+          "label": "Giữ đúng lệnh cắt cầu, bấm nút kích nổ ngay tại mốc G+03 phút",
           "effects": [
             {
               "setFlag": "giu_lenh_cat_cau_van_long"
@@ -967,7 +967,7 @@
         },
         {
           "id": "c_cho_xac_nhan_tieu_doan",
-          "label": "Giữ hỏa lực cầm chừng, chờ tín hiệu xác nhận cuối cùng từ Tiểu đoàn trước khi quyết định bấm nút nổ",
+          "label": "Giữ hỏa lực cầm chừng, chờ lệnh xác nhận cuối cùng từ Tiểu đoàn",
           "effects": [
             {
               "setFlag": "giu_lenh_cat_cau_van_long"
@@ -1512,7 +1512,7 @@
       "choices": [
         {
           "id": "c_bao_cao_trung_thuc_tung_phut",
-          "label": "Ghi trung thực từng mốc phút lệch giờ, từng viên đạn thiếu hụt và tên đầy đủ người bị thương hoặc hi sinh để làm bài học thực chiến",
+          "label": "Ghi trung thực giờ lệch, số đạn hao hụt và danh sách thương vong",
           "effects": [
             {
               "addStat": {
@@ -1543,7 +1543,7 @@
         },
         {
           "id": "c_nhan_manh_ket_qua_giu_thung_lung",
-          "label": "Nhấn mạnh chiến công chặn đứng xe Thiết Phong và giữ vững cửa ngõ thung lũng, gọt gọn phần tranh cãi giờ kích nổ cho sạch hồ sơ",
+          "label": "Nhấn mạnh chiến công chặn Thiết Phong giữ thung lũng, lược gọn phần tranh cãi",
           "effects": [
             {
               "addStat": {
@@ -1574,7 +1574,7 @@
         },
         {
           "id": "c_uu_tien_dan_sinh_va_cau_phao",
-          "label": "Đặt mục kiến nghị cấp bách về dây cáp cầu phao, quân y và lương thực cứu trợ dân vùng ngập lên đầu bản báo cáo trước mục thành tích",
+          "label": "Đưa kiến nghị cầu phao, quân y và cứu trợ dân lên đầu báo cáo",
           "effects": [
             {
               "addStat": {
@@ -1605,7 +1605,7 @@
         },
         {
           "id": "c_ghi_danh_trinh_sat_vo_tuyen",
-          "label": "Đích thân ghi nhận công trạng của trinh sát, đài thông tin Linh và tổ Hỏa lực bờ đông vào phần đầu bản báo cáo trước khi ký giáp lai",
+          "label": "Đưa công trạng trinh sát, đài Linh và tổ hỏa lực lên đầu báo cáo",
           "effects": [
             {
               "addStat": {
@@ -1703,7 +1703,7 @@
       "choices": [
         {
           "id": "c_ghi_ten_dong_doi_van_long",
-          "label": "Viết đủ tên từng đồng đội đã sát cánh, nằm trên cáng thương hay vĩnh viễn nằm lại dưới dòng lũ Vân Long",
+          "label": "Viết đủ tên từng đồng đội đã sát cánh hay ngã xuống ở Vân Long",
           "effects": [
             {
               "addStat": {
@@ -1728,7 +1728,7 @@
         },
         {
           "id": "c_ghi_thong_so_tac_chien",
-          "label": "Chép ngắn gọn cữ nước lũ quét, cách bọc kíp chống nước và bài học hiệp đồng vô tuyến cho trung đội mới ở Xích Thủy",
+          "label": "Chép gọn thông số lũ, cách bọc kíp và bài học hiệp đồng vô tuyến",
           "effects": [
             {
               "addStat": {
@@ -1753,7 +1753,7 @@
         },
         {
           "id": "c_de_nua_trang_trong_tu_nhac",
-          "label": "Chỉ ghi ngày tháng Cầu Vân Long sập rồi chừa nửa trang trắng để tự nhắc rằng không tấm bản đồ nào đo hết giá máu xương",
+          "label": "Chỉ ghi ngày Cầu Vân Long sập rồi chừa nửa trang trắng tự nhắc mình",
           "effects": [
             {
               "addStat": {

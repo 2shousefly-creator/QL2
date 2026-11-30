@@ -74,7 +74,7 @@
       "choices": [
         {
           "id": "bao_cao_doi_lo_qua_bay",
-          "label": "Ghi đúng số lượng đạn ẩm vào biên bản, báo cáo thẳng lên đại đội và nhờ chuyến xe của bác Bảy chở lô đạn mới lên thay",
+          "label": "Báo cáo thẳng đại đội số đạn ẩm, xin đổi lô đạn mới",
           "effects": [
             {
               "setFlag": "bao_cao_thieu_dan_thien_minh"
@@ -120,7 +120,7 @@
         },
         {
           "id": "giu_kin_lau_dan_cung_khang",
-          "label": "Giữ kín ngoài sổ sách, cùng Khang và Lộc phân loại từng viên, lau dầu phơi khô bên bếp than để giữ chỉ tiêu tiểu đội",
+          "label": "Giấu ngoài sổ sách, cùng Khang và Lộc lau dầu phơi khô từng viên",
           "effects": [
             {
               "setFlag": "giu_kin_su_co_kho_dan"
@@ -166,7 +166,7 @@
         },
         {
           "id": "bao_cao_nhan_trach_nhiem",
-          "label": "Báo cáo trung thực tỷ lệ đạn hỏng, đồng thời tự nhận ca trực đục rãnh thoát nước hang cùng anh Nam để chia trách nhiệm",
+          "label": "Báo cáo trung thực đạn hỏng, tự nhận thêm ca đục rãnh thoát nước hang",
           "effects": [
             {
               "setFlag": "bao_cao_thieu_dan_thien_minh"
@@ -206,7 +206,7 @@
         },
         {
           "id": "giu_kin_ban_thu_voi_dung",
-          "label": "Không báo cáo lên trên, cùng Dũng đem một phần lô đạn ra khe đá sau đồi bắn kiểm tra thực tế để lọc bỏ đạn lép",
+          "label": "Giấu cấp trên, cùng Dũng mang đạn ra khe đá bắn thử lọc lép",
           "effects": [
             {
               "setFlag": "giu_kin_su_co_kho_dan"
@@ -410,7 +410,7 @@
       "choices": [
         {
           "id": "kem_loc_tu_bai_quang_trung",
-          "label": "Đè nhẹ nòng súng xuống, nhắc khẽ câu 'Chậm ba nhịp là thắng' từ buổi tập buộc dây ở Quang Trung rồi cùng Lộc phân đôi góc quan sát",
+          "label": "Đè nhẹ nòng súng, nhắc Lộc bài học chậm ba nhịp ở Quang Trung",
           "condition": {
             "flag": "kem_cap_loc_kien_nhan"
           },
@@ -447,7 +447,7 @@
         },
         {
           "id": "on_dinh_loc_cham_rai",
-          "label": "Đặt tay giữ vững vai Lộc, hướng dẫn cậu hít thở chậm bốn nhịp và kiên nhẫn chờ bóng đen lộ rõ trước khi quyết định",
+          "label": "Giữ chặt vai Lộc, hướng dẫn thở đều chờ bóng đen lộ rõ",
           "effects": [
             {
               "setFlag": "loc_vung_tam_binh_nhat"
@@ -475,7 +475,7 @@
         },
         {
           "id": "dung_ky_luat_ep_loc_lui",
-          "label": "Quát khẽ bắt Lộc khóa súng lùi sát vách đá phía sau, tự mình chiếm trọn lỗ châu mai canh giữ suốt ca gác",
+          "label": "Lệnh Lộc khóa súng lùi lại, tự mình giữ trọn lỗ châu mai",
           "effects": [
             {
               "addStat": {
@@ -506,7 +506,7 @@
         },
         {
           "id": "ban_loat_chi_duong_canh_bao",
-          "label": "Nổ một phát súng đơn góc cao về phía vách đá bên trái để dọa mục tiêu lộ diện mà không cho Lộc bắn bừa",
+          "label": "Bắn một phát chỉ thiên góc cao dọa mục tiêu, cấm Lộc nổ súng",
           "effects": [
             {
               "addStat": {
@@ -675,7 +675,7 @@
       "choices": [
         {
           "id": "cai_day_bay_khe_gia_lang",
-          "label": "Dựa theo bản vẽ suối đá của Già Kiên, kéo dây bẫy pháo hiệu khóa kín ngách đá vôi hẹp sau rặng trúc",
+          "label": "Theo bản vẽ Già Kiên, giăng dây bẫy pháo hiệu khóa ngách đá hẹp",
           "condition": {
             "flag": "nhan_duong_mon_gia_lang"
           },
@@ -715,7 +715,7 @@
         },
         {
           "id": "gia_co_hoa_luc_cheo_chot_3",
-          "label": "Đắp thêm bao cát ở yên ngựa trung tâm, căn lại góc bắn chéo khóa chặt sườn dốc nối sang Chốt 3 của Khang",
+          "label": "Đắp bao cát yên ngựa, căn góc bắn chéo khóa sườn nối Chốt 3",
           "effects": [
             {
               "addStat": {
@@ -746,7 +746,7 @@
         },
         {
           "id": "day_dung_ra_tien_tieu",
-          "label": "Cho Dũng cơ động ra lập tổ cảnh giới sớm sát mép rừng trúc để bắt động tĩnh từ ngoài hàng rào",
+          "label": "Đẩy Dũng ra mép rừng trúc lập tổ cảnh giới sớm ngoài hàng rào",
           "effects": [
             {
               "addStat": {
@@ -777,7 +777,7 @@
         },
         {
           "id": "kiem_tra_lai_day_huu_tuyen",
-          "label": "Cùng Linh rà soát lại toàn bộ đường dây điện thoại hữu tuyến nối các chốt phòng khi sóng vô tuyến bị ép nhiễu",
+          "label": "Cùng Linh rà soát toàn bộ đường dây hữu tuyến nối các chốt",
           "effects": [
             {
               "addStat": {
@@ -959,7 +959,7 @@
       "choices": [
         {
           "id": "danh_boc_suon_bat_song",
-          "label": "Ra hiệu Khang bắn áp chế, dẫn Dũng đánh bọc sườn lao thẳng xuống rãnh hào bắt sống tên thám báo cùng máy truyền tin",
+          "label": "Cho Khang bắn áp chế, dẫn Dũng bọc sườn lao xuống bắt sống thám báo",
           "effects": [
             {
               "setFlag": "bat_song_tham_bao_thien_minh"
@@ -1005,7 +1005,7 @@
         },
         {
           "id": "hoa_luc_cheo_cung_loc",
-          "label": "Phối hợp cùng Lộc và Khang thiết lập lưới lửa chéo khóa chặt lòng hào, ép toán địch bỏ lại khí tài mà tháo chạy sạch sẽ",
+          "label": "Cùng Lộc và Khang tạo lưới lửa chéo khóa chặt lòng hào",
           "effects": [
             {
               "addStat": {
@@ -1042,7 +1042,7 @@
         },
         {
           "id": "goi_coi_chieu_sang_truy_kich",
-          "label": "Quay chuông điện gọi súng cối 60mm bắn đạn chiếu sáng lên trời rồi dẫn Dũng xung phong truy kích thẳng ra mép hàng rào",
+          "label": "Gọi cối 60mm bắn chiếu sáng rồi dẫn Dũng xung phong truy kích",
           "effects": [
             {
               "addStat": {
@@ -1079,7 +1079,7 @@
         },
         {
           "id": "giu_tuyen_ham_hoa_luc_phong_ngu",
-          "label": "Giữ nguyên vị trí phòng ngự trong công sự, chỉ huy tổ bắn từng loạt ngắn chuẩn xác bẻ gãy đợt áp sát của địch",
+          "label": "Giữ vững công sự, chỉ huy tổ bắn loạt ngắn bẻ gãy mũi địch",
           "effects": [
             {
               "addStat": {
@@ -1205,7 +1205,7 @@
       "choices": [
         {
           "id": "ghi_ten_dong_doi_so_xanh",
-          "label": "Mở cuốn sổ bìa xanh của thầy Vinh, ghi lại tên những người đồng đội đã giữ vững chốt đêm qua cùng lời tự nhắc về ca gác đạn thật",
+          "label": "Ghi tên đồng đội giữ chốt vào cuốn sổ bìa xanh của thầy Vinh",
           "effects": [
             {
               "addStat": {
@@ -1236,7 +1236,7 @@
         },
         {
           "id": "de_lai_ban_ve_cho_chot_moi",
-          "label": "Vẽ nhanh sơ đồ các góc khuất bụi trúc và vết nứt rỉ nước trong hang đạn, kẹp thẳng vào sổ giao ca cho tiểu đội mới lên thay",
+          "label": "Vẽ sơ đồ góc khuất và hang đạn kẹp vào sổ giao ca",
           "effects": [
             {
               "addStat": {
@@ -1261,7 +1261,7 @@
         },
         {
           "id": "nhin_xuong_ban_suong_mu",
-          "label": "Bước ra sát mép đá nhìn xuống dải ruộng bậc thang Bản Sương Mù dưới thung lũng một lần cuối trước khi rời chốt",
+          "label": "Đứng bên mép đá nhìn xuống Bản Sương Mù lần cuối trước khi đi",
           "effects": [
             {
               "addStat": {

@@ -279,7 +279,7 @@
       "choices": [
         {
           "id": "c20_dat_sinh_mang_va_dan_sinh_len_dau",
-          "label": "Khẳng định chiến thắng chỉ có giá trị khi gắn liền với việc bảo toàn tối đa sinh mạng người lính và giữ vững hành lang dân sinh phía sau tuyến lửa",
+          "label": "Đặt bảo toàn sinh mạng người lính và hành lang dân sinh lên đầu",
           "effects": [
             {
               "addStat": {
@@ -304,7 +304,7 @@
         },
         {
           "id": "c20_nhan_manh_ky_luat_lien_chien_khu",
-          "label": "Đề cao tính chính quy thống nhất, kỷ luật mệnh lệnh tuyệt đối và chuẩn hóa hiệp đồng tác chiến giữa hai đại chiến khu Bắc Vực — Long Vũ",
+          "label": "Đề cao kỷ luật tuyệt đối và chuẩn hóa hiệp đồng hai chiến khu",
           "effects": [
             {
               "addStat": {
@@ -323,7 +323,7 @@
         },
         {
           "id": "c20_mo_co_che_phan_bien_tu_tuyen_dau",
-          "label": "Đề xuất đưa cơ chế phản biện trung thực từ cấp tiểu đội lên thẳng Bộ Tổng Tham Mưu thành điều khoản bắt buộc, xóa bỏ bệnh làm đẹp báo cáo",
+          "label": "Đưa cơ chế phản biện trung thực từ tuyến đầu vào điều khoản bắt buộc",
           "effects": [
             {
               "addStat": {
@@ -348,7 +348,7 @@
         },
         {
           "id": "c20_tap_trung_toi_uu_hoa_quyet_chien",
-          "label": "Yêu cầu tập trung toàn bộ thảo luận vào tốc độ tiếp vận hỏa lực và chuỗi chỉ huy gọn nhẹ cho đòn tổng phản công sắp tới, gác lại tranh luận trừu tượng",
+          "label": "Tập trung hoàn toàn vào tốc độ tiếp vận và chuỗi chỉ huy quyết chiến",
           "effects": [
             {
               "addStat": {
@@ -671,7 +671,7 @@
       "choices": [
         {
           "id": "c20_giu_nguyen_cau_hoi_ben_le",
-          "label": "Ra lệnh giữ nguyên văn câu hỏi của học viên Quang Trung bên lề trang Học Thuyết Quốc Gia như một điều nhắc nhở thường trực về trách nhiệm với người dưới chốt",
+          "label": "Giữ nguyên văn câu hỏi của học viên bên lề bản Học Thuyết",
           "effects": [
             {
               "setFlag": "giu_cau_hoi_hoc_vien_ben_le"
@@ -718,7 +718,7 @@
         },
         {
           "id": "c20_luu_phu_luc_noi_bo_niem_phong",
-          "label": "Cho chép đầy đủ câu hỏi vào tập phụ lục lưu hành nội bộ dành riêng cho cấp chỉ huy, không đưa lên lề văn kiện phổ biến toàn quân",
+          "label": "Đưa câu hỏi vào phụ lục nội bộ chỉ dành cho cấp chỉ huy",
           "effects": [
             {
               "addStat": {
@@ -749,7 +749,7 @@
         },
         {
           "id": "c20_bien_tap_thanh_thuat_ngu_ky_thuat",
-          "label": "Giao tổ thư ký biên tập lại câu hỏi thành mục 'cơ chế cân đối tổn thất và thông tin hậu phương' để văn bản giữ được vẻ chuẩn mực hành chính",
+          "label": "Biên tập lại câu hỏi thành thuật ngữ hành chính chuẩn mực",
           "effects": [
             {
               "addStat": {
@@ -780,7 +780,7 @@
         },
         {
           "id": "c20_xoa_khoi_bien_ban_giu_on_dinh",
-          "label": "Đồng ý xóa hẳn câu hỏi khỏi biên bản thẩm định, nhắc nhở học viên Quang Trung giữ kỷ luật phát ngôn trước giờ chiến dịch quyết định",
+          "label": "Xóa hẳn câu hỏi khỏi biên bản, nhắc nhở giữ kỷ luật phát ngôn",
           "effects": [
             {
               "addStat": {
@@ -1274,7 +1274,7 @@
       "choices": [
         {
           "id": "c20_trieu_tap_nhan_chung_co_so",
-          "label": "Ký lệnh triệu tập ngay đại diện đội vận tải, thông tin và thanh tra phản gián ngồi sẵn tại phòng chờ để sẵn sàng đối chất trực tiếp từng chữ ký sống",
+          "label": "Triệu tập nhân chứng vận tải, thông tin và phản gián sẵn sàng đối chất",
           "effects": [
             {
               "addStat": {
@@ -1299,7 +1299,7 @@
         },
         {
           "id": "c20_khoa_cua_doi_chieu_chuoi_cong_dien",
-          "label": "Tự tay sắp xếp chuỗi công điện gốc, sổ bìa xanh và nhật ký kho đạn thành hồ sơ kỹ thuật hoàn chỉnh không một kẽ hở pháp lý",
+          "label": "Tự tay sắp xếp công điện gốc và sổ sách thành hồ sơ kín kẽ",
           "effects": [
             {
               "addStat": {
@@ -1324,7 +1324,7 @@
         },
         {
           "id": "c20_tham_do_dieu_kien_rut_lui_cua_hung",
-          "label": "Bật đèn xanh cho liên lạc viên nhắn riêng Phạm Quang Hùng gặp mặt năm phút trước giờ họp để thăm dò giới hạn nhượng bộ của phe ông ta",
+          "label": "Nhắn riêng Hùng gặp mặt năm phút để thăm dò giới hạn nhượng bộ",
           "effects": [
             {
               "addRel": {
@@ -1349,7 +1349,7 @@
         },
         {
           "id": "c20_gui_ban_sao_phong_toa_duong_bung_bit",
-          "label": "Gửi trước bản sao mã hóa của toàn bộ hồ sơ sai phạm sang Ban Thanh Tra Trung Ương và hai Bộ Tư Lệnh chiến khu để khóa chặt mọi âm mưu bưng bít",
+          "label": "Gửi trước bản sao mã hóa hồ sơ sang Thanh Tra và hai chiến khu",
           "effects": [
             {
               "addStat": {
@@ -1689,7 +1689,7 @@
       "choices": [
         {
           "id": "c20_dap_tra_thang_thung_truoc_mat_hung",
-          "label": "Từ chối thẳng thừng lời mặc cả, tuyên bố sẽ đặt toàn bộ công điện gốc và dấu chữ ký thật lên mặt kính Hội Đồng cho tất cả cùng nhìn thấy",
+          "label": "Từ chối thẳng thừng, tuyên bố sẽ phơi bày toàn bộ chứng cứ gốc",
           "effects": [
             {
               "addStat": {
@@ -1714,7 +1714,7 @@
         },
         {
           "id": "c20_giu_thai_do_lanh_lung_khong_hua",
-          "label": "Không khẳng định cũng không từ chối trước mặt Hùng, lặng lẽ khóa cặp hồ sơ và bước thẳng vào hội trường giữ quyền chủ động tuyệt đối",
+          "label": "Giữ im lặng lạnh lùng, khóa cặp hồ sơ bước thẳng vào hội trường",
           "effects": [
             {
               "addStat": {
@@ -1733,7 +1733,7 @@
         },
         {
           "id": "c20_ngo_y_can_nhac_vi_tiep_te_hau_phuong",
-          "label": "Tỏ ý sẵn sàng cân nhắc phương án 'đóng hồ sơ nội bộ' nếu xe đạn dự trữ đặc biệt thực sự lăn bánh ra Bắc Vực ngay trong đêm nay",
+          "label": "Ngỏ ý cân nhắc thỏa hiệp nếu xe đạn lăn bánh ngay đêm nay",
           "effects": [
             {
               "addStat": {
@@ -1805,7 +1805,7 @@
       "choices": [
         {
           "id": "c20_phanh_phui_bang_cong_dien_goc",
-          "label": "Mở khóa cặp da tung toàn bộ công điện gốc, nhật ký kho rỗng và lệnh điều chuyển giả lên màn hình lớn, phanh phui trực diện Phạm Quang Hùng trước Hội Đồng",
+          "label": "Tung toàn bộ công điện gốc và lệnh giả lên màn hình vạch mặt Hùng",
           "effects": [
             {
               "setFlag": "phanh_phui_hung_truoc_hoi_dong"
@@ -1876,7 +1876,7 @@
         },
         {
           "id": "c20_goi_thao_quang_doi_chat_cheo",
-          "label": "Gọi Thảo và Quang trình bản đối chiếu chữ ký sống song song với nhật ký vô tuyến, khóa chặt từng đường rút lui để Hội Đồng tước quyền Phạm Quang Hùng ngay tại bàn",
+          "label": "Gọi Thảo và Quang lên đối chiếu chữ ký sống, khóa chặt đường lui",
           "condition": {
             "any": [
               {
@@ -1951,7 +1951,7 @@
         },
         {
           "id": "c20_bat_tay_hung_giu_ghe_tu_tinh",
-          "label": "Chấp nhận thỏa hiệp với Hùng: gán sự cố lô đạn cho lỗi đóng gói nhiễu loạn mùa đông, khép nhanh hồ sơ để giữ nguyên bộ máy hậu cần và phiếu bầu Tứ Tinh",
+          "label": "Bắt tay thỏa hiệp với Hùng, khép hồ sơ sai phạm vào lỗi kỹ thuật",
           "effects": [
             {
               "setFlag": "bat_tay_hung_giu_ghe"
@@ -2022,7 +2022,7 @@
         },
         {
           "id": "c20_chan_chu_hoa_giai_hung",
-          "label": "Do dự trước nguy cơ tê liệt toàn bộ tuyến tiếp vận trước giờ N, im lặng để kiến nghị 'tạm hoãn thanh tra giữ ổn định' của phe Hùng được thông qua",
+          "label": "Im lặng do dự, để kiến nghị hoãn thanh tra của phe Hùng thông qua",
           "effects": [
             {
               "setFlag": "bat_tay_hung_giu_ghe"
@@ -2567,7 +2567,7 @@
       "choices": [
         {
           "id": "c20_phat_hanh_hoc_thuyet_nhan_ban",
-          "label": "Ký ban hành bản Học Thuyết hoàn chỉnh mang tinh thần bảo vệ con người truyền xuống từng giảng đường Quang Trung và mọi chốt tiền tiêu trước bình minh",
+          "label": "Ban hành ngay bản Học Thuyết nhân bản xuống học viện và tiền tiêu",
           "effects": [
             {
               "addStat": {
@@ -2592,7 +2592,7 @@
         },
         {
           "id": "c20_chuyen_toan_bo_sang_tac_chien_mat",
-          "label": "Kích hoạt trạng thái tác chiến mật cấp cao nhất trên toàn hệ thống tham mưu, khóa chặt tần số liên lạc chuẩn bị cho đòn phản công chiến lược",
+          "label": "Kích hoạt tác chiến mật cấp cao nhất và khóa chặt tần số chỉ huy",
           "effects": [
             {
               "addStat": {
@@ -2611,7 +2611,7 @@
         },
         {
           "id": "c20_mat_uoc_khong_bo_lai_dan_sinh",
-          "label": "Gửi điện riêng tới hai Bộ Tư Lệnh Bắc Vực và Long Vũ xác lập mật ước bằng mọi giá phải mở hành lang sơ tán cho khu đệm dân cư trước giờ nổ súng",
+          "label": "Gửi mật ước yêu cầu hai chiến khu bảo đảm hành lang sơ tán dân",
           "effects": [
             {
               "addStat": {
@@ -2630,7 +2630,7 @@
         },
         {
           "id": "c20_ghi_lai_su_that_dem_doi_chat",
-          "label": "Mở cuốn sổ bìa xanh nắn nót chép lại toàn bộ sự thật về phiên đối chất hôm nay — kể cả những vết rạn không thể xóa — để tự soi chiếu trước giờ xuất quân",
+          "label": "Ghi chép lại toàn bộ sự thật phiên đối chất vào sổ bìa xanh",
           "effects": [
             {
               "addStat": {

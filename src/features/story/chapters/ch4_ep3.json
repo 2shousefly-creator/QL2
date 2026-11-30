@@ -64,7 +64,7 @@
       "choices": [
         {
           "id": "c_doi_mat_ma_khan_linh",
-          "label": "Tin cảnh báo của Linh, ra lệnh xoay sang tinh thể tần số dự phòng và cử hai chiến sĩ liên lạc chạy bộ qua cầu đối chiếu trực tiếp với Khang",
+          "label": "Tin Linh, đổi sang tần số dự phòng và cử người gặp Khang",
           "effects": [
             {
               "addStat": {
@@ -101,7 +101,7 @@
         },
         {
           "id": "c_giu_kenh_toc_do",
-          "label": "Giữ nguyên băng tần chính theo tính toán tốc độ của Quang, chỉ dặn miệng anh em thêm tiếng lóng quê hương để nhận mặt nhau khi cấp bách",
+          "label": "Giữ nguyên băng tần chính theo Quang, dùng tiếng lóng nhận mặt nhau",
           "effects": [
             {
               "addStat": {
@@ -132,7 +132,7 @@
         },
         {
           "id": "c_keo_day_huu_tuyen",
-          "label": "Cho công binh kéo thêm đường dây điện thoại hữu tuyến kẹp dọc gầm dầm thép cầu sang bờ bắc, dùng vô tuyến chỉ để phát tín hiệu nghi binh",
+          "label": "Cho công binh kéo dây hữu tuyến qua cầu, dùng vô tuyến nghi binh",
           "effects": [
             {
               "addStat": {
@@ -169,7 +169,7 @@
         },
         {
           "id": "c_bo_qua_song_la",
-          "label": "Gạt cảnh báo nhiễu sóng sang một bên để dồn toàn bộ quân số đào sâu công sự và vác bao cát gia cố bờ kè",
+          "label": "Gạt cảnh báo nhiễu sóng, dồn toàn quân đào công sự gia cố bờ",
           "effects": [
             {
               "addStat": {
@@ -251,7 +251,7 @@
       "choices": [
         {
           "id": "c_uu_tien_phao",
-          "label": "Ưu tiên dỡ toàn bộ hòm đạn cối 120 ly và mìn chống tăng đưa thẳng vào trận địa hỏa lực bờ nam",
+          "label": "Dỡ toàn bộ đạn cối và mìn chống tăng cho hỏa lực bờ nam",
           "effects": [
             {
               "addStat": {
@@ -282,7 +282,7 @@
         },
         {
           "id": "c_tiep_te_bo_bac",
-          "label": "Chia ngay phân nửa đạn, lương khô và túi quân y cho tổ tải bộ vượt cầu tiếp ứng sang chốt bờ bắc của Khang",
+          "label": "Chia phân nửa đạn, lương thực vượt cầu tiếp ứng cho Khang",
           "effects": [
             {
               "addStat": {
@@ -319,7 +319,7 @@
         },
         {
           "id": "c_se_chia_dan_ben_da",
-          "label": "Trích một phần gạo sấy, thuốc cảm và đèn pin giao cho hầm trú ẩn dân xóm Bến Đá, phần đạn dỡ về kho đầu cầu",
+          "label": "Trích gạo sấy, thuốc men cho xóm Bến Đá, đạn dỡ về kho cầu",
           "effects": [
             {
               "addStat": {
@@ -350,7 +350,7 @@
         },
         {
           "id": "c_giu_xe_du_bi",
-          "label": "Chỉ dỡ lựu đạn cầm tay và dây kíp, giữ nguyên phần hàng nặng trên xe giấu sâu trong khe tre làm lực lượng dự bị cơ động",
+          "label": "Chỉ dỡ lựu đạn, dây kíp, giấu phần hàng nặng làm dự bị",
           "effects": [
             {
               "addStat": {
@@ -518,7 +518,7 @@
       "choices": [
         {
           "id": "c_kiem_day_kich_no",
-          "label": "Đi cùng tổ công binh kiểm tra lại toàn bộ hộp kíp nổ, bọc thêm một lớp keo chống ẩm và quy ước tín hiệu đèn chớp dự phòng",
+          "label": "Cùng tổ công binh kiểm tra hộp kíp nổ và tín hiệu đèn chớp",
           "effects": [
             {
               "addStat": {
@@ -543,7 +543,7 @@
         },
         {
           "id": "c_dong_vien_chien_hao",
-          "label": "Đi dọc từng hầm chiến đấu Huyền Ưng nhắc từng chiến sĩ kiểm tra chốt đạn, chia nốt mấy điếu thuốc khô giữ tỉnh táo",
+          "label": "Đi dọc từng hầm chiến đấu nhắc anh em kiểm tra chốt đạn",
           "effects": [
             {
               "addStat": {
@@ -568,7 +568,7 @@
         },
         {
           "id": "c_dan_do_xom_ben_da",
-          "label": "Tạt nhanh qua rìa xóm Bến Đá kiểm tra còi báo động cho thầy giáo trường làng và các hộ dân ven đê xuống hầm",
+          "label": "Tạt qua rìa xóm Bến Đá kiểm tra còi báo động cho dân",
           "effects": [
             {
               "addStat": {
@@ -735,7 +735,7 @@
       "choices": [
         {
           "id": "c_phan_phao_xung_kich_cuu_khang",
-          "label": "Ra lệnh bắn pháo cối chặn sát sườn đầy mạo hiểm, tự mình dẫn mũi xung kích Huyền Ưng lao qua cầu kéo tổ Khang về",
+          "label": "Gọi cối chặn sát sườn, tự dẫn xung kích qua cầu cứu Khang",
           "effects": [
             {
               "addStat": {
@@ -748,7 +748,7 @@
         },
         {
           "id": "c_giu_hoa_luc_cho_xac_nhan",
-          "label": "Giữ nguyên mặt cầu, chờ pháo binh tiểu đoàn hiệu chỉnh xong tọa độ an toàn rồi mới tung tổ tiếp ứng sang bờ bắc",
+          "label": "Giữ mặt cầu, chờ pháo hiệu chỉnh tọa độ mới tung quân tiếp ứng",
           "effects": [
             {
               "addStat": {
@@ -761,7 +761,7 @@
         },
         {
           "id": "c_no_cau_ngay_lap_tuc",
-          "label": "Giật kíp nổ đánh sập ngay nhịp cầu Xích Thủy theo đúng điều lệnh phòng ngự vành đai để chặn đứng thiết giáp địch",
+          "label": "Giật kíp nổ đánh sập ngay nhịp cầu Xích Thủy chặn thiết giáp",
           "effects": [
             {
               "addStat": {
@@ -786,7 +786,7 @@
         },
         {
           "id": "c_phat_lenh_kenh_mo_khan_cap",
-          "label": "Phá bỏ quy tắc bảo mật, phát lệnh tập hợp khẩn cấp không mã hóa trên kênh mở gọi toàn bộ hỏa lực và bộ binh lao về cầu cùng lúc",
+          "label": "Phá quy tắc bảo mật, phát lệnh không mã hóa gọi tổng lực cứu cầu",
           "effects": [
             {
               "setFlag": "lo_ma_vo_tuyen_xich_thuy"
@@ -1134,7 +1134,7 @@
       "choices": [
         {
           "id": "c_nhan_trach_nhiem_minh_bach",
-          "label": "Ký nhận hoàn toàn trách nhiệm chỉ huy trực tiếp tại hiện trường, giao nộp nguyên văn nhật ký vô tuyến gốc và toàn bộ dòng thời gian trận cầu",
+          "label": "Ký nhận hoàn toàn trách nhiệm, giao nộp nguyên văn nhật ký gốc",
           "effects": [
             {
               "setFlag": "hop_tac_dieu_tra_thao"
@@ -1168,7 +1168,7 @@
         },
         {
           "id": "c_giai_trinh_chien_thuat_dung_muc",
-          "label": "Nộp đủ sổ trực gốc nhưng viết thêm phần giải trình nhấn mạnh áp lực xe tăng địch và kế hoạch bảo vệ dân xóm Bến Đá buộc phải xử lý tức thời",
+          "label": "Nộp đủ sổ trực gốc kèm giải trình áp lực xe tăng và dân",
           "effects": [
             {
               "addStat": {
@@ -1193,7 +1193,7 @@
         },
         {
           "id": "c_do_loi_ha_si_cong_binh",
-          "label": "Sửa lệch năm phút trên bản tường trình nháp, đổ lỗi cho hạ sĩ công binh đầu cầu hoảng loạn tự ý kích nổ sai trình tự lệnh",
+          "label": "Sửa lệch giờ tường trình, đổ lỗi cho hạ sĩ công binh hoảng loạn",
           "effects": [
             {
               "setFlag": "giau_ho_so_truoc_thao"
@@ -1230,7 +1230,7 @@
           "condition": {
             "flag": "lo_ma_vo_tuyen_xich_thuy"
           },
-          "label": "Lén xóa đoạn băng ghi âm kênh mở, lập biên bản giả đổ lỗi do thiết bị của tổ Linh bị chập mạch và địch giả giọng phát tán mật mã",
+          "label": "Xóa băng ghi âm kênh mở, lập biên bản đổ lỗi thiết bị tổ Linh",
           "effects": [
             {
               "setFlag": "giau_ho_so_truoc_thao"
@@ -1449,7 +1449,7 @@
       "choices": [
         {
           "id": "c_ghi_ten_nguoi_xich_thuy",
-          "label": "Ghi thật rõ tên từng đồng đội giữ chốt, người chuyển tin và các hộ dân xóm Bến Đá đã cùng sống sót qua đêm Cầu Xích Thủy",
+          "label": "Ghi rõ tên đồng đội giữ chốt và dân xóm Bến Đá",
           "effects": [
             {
               "addStat": {
@@ -1468,7 +1468,7 @@
         },
         {
           "id": "c_ghi_bai_hoc_tac_chien",
-          "label": "Ghi lại chính xác các bài học xương máu về khóa mật mã vô tuyến, độ trễ hỏa lực cối và thời khắc kích nổ cắt cầu",
+          "label": "Ghi lại bài học về mật mã, độ trễ pháo và thời khắc cắt cầu",
           "effects": [
             {
               "addStat": {
@@ -1487,7 +1487,7 @@
         },
         {
           "id": "c_ap_dong_ho_len_trang_so",
-          "label": "Đặt nhẹ mặt đồng hồ nứt lên trang giấy xanh, viết một dòng tự nhắc không bao giờ để bản đồ che khuất tiếng thở dưới chiến hào",
+          "label": "Đặt mặt đồng hồ nứt lên trang sổ, tự nhắc đừng quên chiến hào",
           "effects": [
             {
               "addStat": {

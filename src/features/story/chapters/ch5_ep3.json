@@ -199,7 +199,7 @@
       "choices": [
         {
           "id": "c15_lap_tram_gia_bay_noi_gian",
-          "label": "Phối hợp Thảo và đài vô tuyến phát lịch sà lan giả để nhử kẻ nội gián lộ máy phát, chấp nhận lùi chuyến đạn đêm ba giờ",
+          "label": "Phối hợp Thảo phát lịch sà lan giả để nhử kẻ nội gián lộ diện",
           "effects": [
             { "setFlag": "chan_noi_gian_thien_lang" },
             { "setFlag": "thao_tin_tuong_tuyet_doi" },
@@ -213,7 +213,7 @@
         },
         {
           "id": "c15_khoa_kho_tra_so_tuyen",
-          "label": "Đóng kín toàn bộ cụm kho Cửa Đông ngay lập tức, điều vệ binh kiểm tra từng hòm lương khô và chữ ký giao nhận",
+          "label": "Đóng kín cụm kho Cửa Đông, cho vệ binh kiểm tra từng hòm hàng",
           "effects": [
             { "setFlag": "chan_noi_gian_thien_lang" },
             { "addStat": { "stat": "KyLuat", "delta": 5 } },
@@ -225,7 +225,7 @@
         },
         {
           "id": "c15_bo_qua_de_chuyen_dan_gap",
-          "label": "Giữ nguyên tốc độ xuất kho chuyển đạn và thuốc men lên tuyến trước ngay trong đêm, tạm gác cuộc rà soát sang sáng mai",
+          "label": "Giữ nguyên tốc độ xuất đạn và thuốc lên tuyến trước, hoãn việc rà soát",
           "effects": [
             { "setFlag": "bo_lot_noi_gian_thien_lang" },
             { "addStat": { "stat": "TiepTe", "delta": 5 } },
@@ -237,7 +237,7 @@
         },
         {
           "id": "c15_giao_to_trinh_sat_kiem_tra",
-          "label": "Chia nửa lượng sà lan đi trước, chỉ cắt một tiểu tổ trinh sát đi tuần lén ngoài bến bãi mà không chạm vào sổ sách văn thư",
+          "label": "Cho nửa sà lan xuất bến trước, cử trinh sát tuần lén ngoài bãi",
           "effects": [
             { "setFlag": "bo_lot_noi_gian_thien_lang" },
             { "addStat": { "stat": "SiKhi", "delta": 2 } },
@@ -349,7 +349,7 @@
       "choices": [
         {
           "id": "c15_giu_cong_dien_goc_hung",
-          "label": "Từ chối ký phụ lục làm đẹp số liệu, niêm phong giữ lại bản công điện gốc của Hùng trong túi hồ sơ cá nhân làm bằng chứng",
+          "label": "Từ chối ký làm đẹp số liệu, niêm phong giữ lại công điện gốc",
           "effects": [
             { "setFlag": "giu_bang_chung_pham_quang_hung" },
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
@@ -362,7 +362,7 @@
         },
         {
           "id": "c15_trao_ho_so_cho_thao",
-          "label": "Từ chối thẳng thừng và sao gửi ngay bản công điện ép số liệu của Hùng sang hồ sơ mật gấp góc của phản gián Lê Phương Thảo",
+          "label": "Từ chối thẳng thừng và sao gửi ngay công điện ép số liệu cho Thảo",
           "effects": [
             { "setFlag": "giu_bang_chung_pham_quang_hung" },
             { "setFlag": "nhan_ho_so_mat_thao" },
@@ -376,7 +376,7 @@
         },
         {
           "id": "c15_thoa_hiep_ky_nhay_hung",
-          "label": "Ký nháy hợp thức hóa sổ sách theo đề nghị của Hùng để nhận ngay lượng dầu pháo dự bị và giữ đường thăng tiến cấp Tướng",
+          "label": "Ký nháy hợp thức hóa sổ sách theo ý Hùng để lấy dầu dự bị",
           "effects": [
             { "setFlag": "thoa_hiep_hung_de_thang_chuc" },
             { "addStat": { "stat": "TiepTe", "delta": 6 } },
@@ -391,7 +391,7 @@
         },
         {
           "id": "c15_tri_hoan_khong_ky",
-          "label": "Trì hoãn không ký cả hai văn bản, tự cắt giảm khẩu phần dầu nội bộ sở chỉ huy để giữ nguyên cứu trợ dân sự mà không đối đầu trực diện",
+          "label": "Không ký cả hai bản, tự cắt dầu sở chỉ huy giữ cứu trợ dân",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": -4 } },
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
@@ -501,7 +501,7 @@
       "choices": [
         {
           "id": "c15_cuu_dan_va_ca_hai_tuyen",
-          "label": "Rút sạch hai tiểu đội công binh gác kho dự bị, chia đôi lực lượng lao tới cả Đập Tràn cứu xe Bảy lẫn Gò Tràm cùng xuồng anh Tám",
+          "label": "Rút công binh gác kho, chia đôi quân cứu cả hai mũi Bảy và Tám",
           "effects": [
             { "setFlag": "cuu_dan_vung_lu_thien_lang" },
             { "addStat": { "stat": "NhanTamDan", "delta": 6 } },
@@ -515,7 +515,7 @@
         },
         {
           "id": "c15_uu_tien_xuong_cuu_dan_tam",
-          "label": "Dồn toàn bộ xuồng máy bọc thép xuống Gò Tràm hỗ trợ anh Tám sơ tán dân và trẻ nhỏ, lệnh cho xe bác Bảy tự tìm cách bám bờ đập",
+          "label": "Dồn toàn bộ xuồng bọc thép xuống Gò Tràm cùng anh Tám sơ tán dân",
           "effects": [
             { "setFlag": "cuu_dan_vung_lu_thien_lang" },
             { "addStat": { "stat": "NhanTamDan", "delta": 7 } },
@@ -528,7 +528,7 @@
         },
         {
           "id": "c15_uu_tien_xe_dan_bay",
-          "label": "Tung xe kéo công binh ra Đập Tràn cứu ngay xe thuốc và đạn pháo của bác Bảy, để đội xuồng chèo của anh Tám tự xoay xở bên trường học",
+          "label": "Tung xe kéo công binh ra Đập Tràn cứu xe thuốc và đạn của Bảy",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": 6 } },
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
@@ -540,7 +540,7 @@
         },
         {
           "id": "c15_giu_doi_hinh_cat_cuu_tro",
-          "label": "Giữ nguyên đội hình công binh ở bờ cao bảo vệ trận địa pháo phòng thủ, lệnh cả Bảy và Tám tự hủy hàng hoặc bỏ phương tiện rút lui",
+          "label": "Giữ nguyên công binh bảo vệ trận địa pháo, lệnh hai mũi tự rút lui",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": 8 } },
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
@@ -825,7 +825,7 @@
       "choices": [
         {
           "id": "c15_nhan_loi_va_sua_sai",
-          "label": "Thừa nhận sai sót và sức ép hậu cần đã làm mất người mất của, mở sổ bìa xanh ghi tên người ngã xuống và cam kết tự mình giữ cửa đập cứu dân",
+          "label": "Thừa nhận sai sót, ghi tên người ngã xuống và cam kết giữ cửa đập",
           "effects": [
             { "addStat": { "stat": "TinhDongDoi", "delta": 4 } },
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
@@ -836,7 +836,7 @@
         },
         {
           "id": "c15_bao_ve_ly_le_hieu_suat",
-          "label": "Nói thẳng với Khang rằng chỉ huy cấp Lữ đoàn buộc phải cân bằng hiệu suất toàn mặt trận chứ không thể điều hành bằng cảm tính cá nhân",
+          "label": "Nói thẳng với Khang chỉ huy phải cân bằng hiệu suất, tránh cảm tính",
           "effects": [
             { "setFlag": "khang_bat_dong_thien_lang" },
             { "setCharState": { "char": "khang", "state": "estranged" } },
@@ -848,7 +848,7 @@
         },
         {
           "id": "c15_im_lang_ghi_so_xanh",
-          "label": "Im lặng viết nốt tên những đồng đội vừa hi sinh vào trang sổ xanh rồi đẩy xấp công điện gốc trên bàn sang cho Khang tự đọc",
+          "label": "Im lặng ghi tên đồng đội vào sổ xanh rồi đẩy công điện cho Khang",
           "effects": [
             { "addStat": { "stat": "TinhDongDoi", "delta": 2 } },
             { "addRel": { "char": "khang", "delta": -1 } }
@@ -1005,7 +1005,7 @@
       "choices": [
         {
           "id": "c15_rut_het_kho_chan_dap",
-          "label": "Dốc sạch toàn bộ bao cát, dây cáp và đạn dự trữ cuối cùng trong kho nổi lập bức tường chắn bảo vệ trực tiếp hành lang rút lui của dân và bộ đội",
+          "label": "Dốc sạch kho nổi lập tường chắn bảo vệ hành lang rút quân và dân",
           "effects": [
             { "addStat": { "stat": "TiepTe", "delta": -6 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 7 } },
@@ -1016,7 +1016,7 @@
         },
         {
           "id": "c15_phan_phao_chan_duong_bo",
-          "label": "Tập trung toàn bộ cối 82 ly và trung liên bắn chặn theo ô bàn cờ vào tuyến xuồng tiếp cận của địch ngoài bãi lau sậy",
+          "label": "Tập trung cối và trung liên bắn chặn tuyến xuồng địch ngoài bãi lau sậy",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addStat": { "stat": "SiKhi", "delta": 4 } },
@@ -1026,7 +1026,7 @@
         },
         {
           "id": "c15_mo_van_phu_giam_ap",
-          "label": "Ra lệnh mở trước van xả phụ phía đông để hạ bớt áp lực nước lên cửa xả chính, chấp nhận ngập đồng hoang để giữ chân đê",
+          "label": "Mở van xả phụ phía đông để giảm áp lực nước cho cửa xả chính",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 4 } },
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
@@ -1037,7 +1037,7 @@
         },
         {
           "id": "c15_dung_thuyen_may_danh_vuot",
-          "label": "Lệnh cho hai phân đội xung kích nhảy xuống xuồng máy lao thẳng vào giữa luồng nước phản kích cận chiến với đặc công địch",
+          "label": "Lệnh hai phân đội xung kích đi xuồng máy lao thẳng phản kích cận chiến",
           "effects": [
             { "addStat": { "stat": "SiKhi", "delta": 5 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 3 } },
@@ -1063,7 +1063,7 @@
       "choices": [
         {
           "id": "c15_o_lai_giu_cua_xa_hi_sinh",
-          "label": "Trao cuốn sổ bìa xanh cho người liên lạc, tự mình nhảy thẳng xuống hố van xả thay tổ công binh ghì chặt chốt thép giữ cửa đập cho toàn bộ đồng đội và dân thường thoát nạn",
+          "label": "Trao sổ xanh cho liên lạc, tự mình nhảy xuống hố van giữ cửa đập",
           "condition": {
             "all": [
               { "statMin": { "stat": "TinhDongDoi", "value": 70 } },
@@ -1078,7 +1078,7 @@
         },
         {
           "id": "c15_to_chuc_rut_cuon_chieu",
-          "label": "Hét lệnh tổ chức đội hình rút cuốn chiếu từng phân đội qua cầu phao, móc dây tời xe chỉ huy kéo ghì chốt thép từ mép bờ cao",
+          "label": "Tổ chức rút cuốn chiếu qua cầu phao, dùng tời xe kéo ghì chốt thép",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 4 } },
             { "addStat": { "stat": "SiKhi", "delta": 4 } },
@@ -1088,7 +1088,7 @@
         },
         {
           "id": "c15_pha_dap_phu_doi_dong_nuoc",
-          "label": "Ra lệnh kích nổ phá có kiểm soát bờ đê phụ phía đông để xẻ dòng nước lũ tràn ra đồng hoang, giảm áp khẩn cấp cho Cửa Xả Số 2",
+          "label": "Kích nổ phá có kiểm soát đê phụ phía đông để giảm áp cửa xả",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 5 } },
             { "addStat": { "stat": "TiepTe", "delta": -4 } },
@@ -1098,7 +1098,7 @@
         },
         {
           "id": "c15_goi_hoa_luc_chot_song",
-          "label": "Gọi toàn bộ hỏa lực cối hạng nặng bắn khóa chặt mặt sông thượng lưu, dọn đường cho kíp công binh dự phòng lao xuống chèn dầm thép",
+          "label": "Gọi hỏa lực cối bắn khóa thượng lưu, dọn đường cho công binh chèn dầm",
           "effects": [
             { "addStat": { "stat": "SiKhi", "delta": 5 } },
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
@@ -1234,7 +1234,7 @@
       "choices": [
         {
           "id": "c15_ghi_ten_nguoi_dan_va_anh_nuoi",
-          "label": "Nắn nót chép lại tên những người giữ bến xuồng, anh nuôi, lái xe và các điểm trường vùng lũ Thiên Lang để không bao giờ quên mặt đất sau lưng",
+          "label": "Chép lại tên những người giữ bến, anh nuôi, lái xe vùng lũ Thiên Lang",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 3 } },
             { "addStat": { "stat": "TinhDongDoi", "delta": 3 } }
@@ -1243,7 +1243,7 @@
         },
         {
           "id": "c15_kep_ban_do_but_chi_vao_so",
-          "label": "Gấp gọn tấm bản đồ nhỏ Thiên Lang có nét bút chì 2B của Thu Hà kẹp chung vào gáy sổ, tự nhắc mọi nét vẽ chiến lược đều đè lên cuộc sống thật",
+          "label": "Gấp tấm bản đồ bút chì của Thu Hà kẹp vào gáy sổ bìa xanh",
           "effects": [
             { "addStat": { "stat": "NhanTamDan", "delta": 2 } },
             { "addStat": { "stat": "SiKhi", "delta": 3 } }
@@ -1252,7 +1252,7 @@
         },
         {
           "id": "c15_ghi_lai_bai_hoc_doi_noi_gian",
-          "label": "Ghi rõ các lỗ hổng bảo mật đường dây vận tải và thủ đoạn ép số liệu hậu phương để chuẩn bị đối đầu trực diện ở cấp Tướng",
+          "label": "Ghi rõ lỗ hổng bảo mật và thủ đoạn ép số liệu hậu phương",
           "effects": [
             { "addStat": { "stat": "KyLuat", "delta": 3 } },
             { "addStat": { "stat": "TiepTe", "delta": 2 } }

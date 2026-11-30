@@ -200,7 +200,7 @@
       "choices": [
         {
           "id": "c18_cong_bo_su_that_kiem_toan",
-          "label": "Đặt thẳng hồ sơ đối chiếu thực địa lên mặt kính sa bàn, công bố sự thật về thiếu hụt dầu và yêu cầu đặt toàn bộ kho cảng dưới lệnh kiểm soát trực tiếp của Bộ Tổng Tham Mưu",
+          "label": "Công bố hồ sơ thiếu dầu và thu hồi quyền kiểm soát kho cảng",
           "effects": [
             {
               "addStat": {
@@ -243,7 +243,7 @@
         },
         {
           "id": "c18_giu_on_dinh_bo_may_hau_can",
-          "label": "Tạm gác việc đối chất sổ sách trong 72 giờ đầu, giữ nguyên guồng điều vận của Phạm Quang Hùng để kịp đẩy đạn dược ra tiền tuyến trước khi trời sáng",
+          "label": "Tạm gác đối chất sổ sách, giữ guồng điều vận đẩy đạn ra tuyến trước",
           "effects": [
             {
               "addStat": {
@@ -280,7 +280,7 @@
         },
         {
           "id": "c18_tach_du_bi_yem_tro_hai_dau",
-          "label": "Đề nghị Hội đồng chia lực lượng dự bị chiến lược thành hai mũi cơ động bọc lót cả tuyến y tế Bắc Vực lẫn các bến cảng dân sinh Long Vũ",
+          "label": "Chia lực lượng dự bị làm hai mũi bọc lót cả hai chiến khu",
           "effects": [
             {
               "addStat": {
@@ -311,7 +311,7 @@
         },
         {
           "id": "c18_chu_dong_phan_cong_truoc_binh_minh",
-          "label": "Đề nghị phê chuẩn ngay phương án phản công chủ động, dồn toàn bộ pháo phản lực và không quân chiến thuật đánh chặn đội hình Thiết Phong trước rạng đông",
+          "label": "Đề nghị phản công chủ động, dồn hỏa lực chặn Thiết Phong trước rạng đông",
           "effects": [
             {
               "addStat": {
@@ -559,7 +559,7 @@
       "choices": [
         {
           "id": "c18_giai_ma_phan_kich_vuot_nhieu",
-          "label": "Áp dụng ngay nhịp nhảy tần số giải mã được, điều xe bọc thép luồn đường mòn núi đá đánh sập cụm xe gây nhiễu của Hắc Ưng từ sau lưng",
+          "label": "Theo tần số giải mã, điều bọc thép luồn núi đánh sập xe nhiễu",
           "condition": {
             "flag": "giai_ma_bay_hac_ung"
           },
@@ -593,7 +593,7 @@
         },
         {
           "id": "c18_chuyen_huu_tuyen_rut_gon_tuyen",
-          "label": "Ra lệnh tắt toàn bộ đài vô tuyến, chuyển sang điều phối bằng dây cáp ngầm và giao liên chạy bộ để thu gọn đội hình phòng ngự nhím thép",
+          "label": "Tắt vô tuyến, dùng cáp ngầm và giao liên thu gọn đội hình phòng ngự",
           "effects": [
             {
               "addStat": {
@@ -624,7 +624,7 @@
         },
         {
           "id": "c18_day_du_bi_theo_kenh_chinh",
-          "label": "Bất chấp cảnh báo nhiễu sóng, tung thẳng đoàn tăng thiết giáp dự bị cuối cùng tiến dọc trục lộ chính thung lũng Bắc Vực để húc vỡ vòng vây",
+          "label": "Tung đoàn tăng dự bị tiến dọc trục lộ chính húc vỡ vòng vây",
           "effects": [
             {
               "setFlag": "vo_tran_tuyen_bac_vuc"
@@ -658,7 +658,7 @@
         },
         {
           "id": "c18_chia_lua_ve_long_vu_truoc",
-          "label": "Dồn toàn bộ không quân và pháo chi viện giải tỏa cửa biển Long Vũ trước, lệnh cho tuyến ngoài Bắc Vực tự chống cự cầm chừng qua đêm",
+          "label": "Dồn hỏa lực giải tỏa cửa biển Long Vũ, lệnh Bắc Vực tự cầm cự",
           "effects": [
             {
               "setFlag": "vo_tran_tuyen_bac_vuc"
@@ -849,7 +849,7 @@
       "choices": [
         {
           "id": "c18_lat_tay_duong_day_hung",
-          "label": "Từ chối ký bản báo cáo điều chỉnh, trình thẳng hồ sơ gốc vạch trần nhóm nhà thầu giữ hàng của Hùng và trưng thu kho dự trữ quốc gia dưới lệnh quân pháp",
+          "label": "Từ chối ký, trình hồ sơ gốc vạch trần nhóm nhà thầu giữ hàng",
           "effects": [
             {
               "addStat": {
@@ -892,7 +892,7 @@
         },
         {
           "id": "c18_tach_luong_tiep_te_quan_su",
-          "label": "Không ký bản báo cáo giả nhưng cũng tạm gác việc phanh phui để tránh chia rẽ hội đồng, âm thầm chuyển quyền điều xe đạn sang các đơn vị vận tải quân sự thuần túy",
+          "label": "Không ký báo cáo giả, âm thầm chuyển quyền điều đạn sang quân đội",
           "effects": [
             {
               "addStat": {
@@ -917,7 +917,7 @@
         },
         {
           "id": "c18_bat_tay_tam_thoi_voi_hung",
-          "label": "Chấp nhận ký nháy bản báo cáo đã làm sạch của Hùng để lập tức mở khóa ba đoàn xe đạn dự trữ quốc gia chi viện khẩn cho mặt trận",
+          "label": "Ký nháy báo cáo của Hùng để mở khóa ngay ba đoàn xe đạn",
           "effects": [
             {
               "addStat": {
@@ -1066,7 +1066,7 @@
       "choices": [
         {
           "id": "c18_dam_phan_ngung_ban_cuu_dan",
-          "label": "Mở kênh đàm phán ngừng bắn chiến thuật sáu giờ với Hắc Ưng để sơ tán toàn bộ 1.200 dân thường và thương binh khỏi vùng đệm, giữ quân trong thế sẵn sàng cao độ",
+          "label": "Mở kênh đàm phán ngừng bắn sáu giờ để sơ tán dân và thương binh",
           "effects": [
             {
               "setFlag": "dam_phan_ngung_ban_hac_ung"
@@ -1107,7 +1107,7 @@
         },
         {
           "id": "c18_pha_huy_kho_tiep_van_hac_ung",
-          "label": "Bác bỏ đề nghị ngừng bắn, phát lệnh tổng công kích tên lửa và pháo tầm xa phá hủy hoàn toàn Kho Tiếp Vận Thung Lũng Đá Đỏ của Hắc Ưng trước bình minh",
+          "label": "Bác bỏ ngừng bắn, phóng tên lửa diệt Kho Tiếp Vận Thung Lũng Đá Đỏ",
           "effects": [
             {
               "setFlag": "pha_huy_kho_tiep_van_hac_ung"
@@ -1154,7 +1154,7 @@
         },
         {
           "id": "c18_ngung_ban_kem_trinh_sat_khoa_suon",
-          "label": "Chấp nhận ngừng bắn hai giờ có điều kiện: mở hành lang hẹp phía Nam sơ tán dân đồng thời cài đặc nhiệm trinh sát khóa chặt đường chuyển dầu của địch",
+          "label": "Ngừng bắn hai giờ sơ tán dân, đồng thời cài đặc nhiệm khóa đường dầu",
           "effects": [
             {
               "setFlag": "dam_phan_ngung_ban_hac_ung"
@@ -1195,7 +1195,7 @@
         },
         {
           "id": "c18_tong_cong_kich_qua_vung_nhieu",
-          "label": "Phớt lờ nhiễu sóng tàn dư ở thung lũng giữa, tung nốt toàn bộ binh lực dự bị cuối cùng đánh thẳng xuyên tâm vào khu vực phát sóng địch",
+          "label": "Phớt lờ nhiễu sóng, tung binh lực dự bị đánh xuyên tâm khu phát sóng",
           "effects": [
             {
               "addStat": {
@@ -1420,7 +1420,7 @@
       "choices": [
         {
           "id": "c18_tu_minh_bay_chot_chan_hau",
-          "label": "Trao tạm quyền điều hành sa bàn cho ban tham mưu, đích thân lên trực thăng chỉ huy tiền phương dẫn đầu biên đội bay thẳng ra Đèo Đá Trắng mở đường cho đồng đội phá vây",
+          "label": "Đích thân lên trực thăng dẫn đầu biên đội bay ra Đèo Đá Trắng",
           "effects": [
             {
               "addStat": {
@@ -1445,7 +1445,7 @@
         },
         {
           "id": "c18_dieu_phoi_tu_sa_ban",
-          "label": "Giữ chặt vị trí tại Phòng Sa Bàn Trung Tâm, đồng bộ pháo tầm xa và phi đội không người lái tạo bức tường lửa chính xác bọc lót cho chốt Đèo Đá Trắng rút xuống",
+          "label": "Giữ vị trí tại Sa Bàn, điều pháo và phi đội bọc lót đường rút",
           "effects": [
             {
               "addStat": {
@@ -1470,7 +1470,7 @@
         },
         {
           "id": "c18_mo_van_tai_dan_su_so_tan_kep",
-          "label": "Điều động toàn bộ xe công binh và lực lượng cứu hộ cơ giới từ tuyến sau vừa phá băng mở đường cứu thương binh vừa bảo vệ các bản dân quanh chân đèo",
+          "label": "Điều công binh phá băng mở đường cứu thương binh và bảo vệ dân",
           "effects": [
             {
               "addStat": {
@@ -1495,7 +1495,7 @@
         },
         {
           "id": "c18_dung_nghi_binh_hut_hoa_luc",
-          "label": "Kích hoạt đồng loạt các trạm phát sóng mồi ở sườn Đông để hút hỏa lực địch quay đầu, tạo khoảng trống mười phút cho chốt chặn hậu tự luồn rừng thoát vây",
+          "label": "Kích hoạt sóng mồi sườn Đông hút hỏa lực địch để chốt hậu thoát vây",
           "effects": [
             {
               "addStat": {
@@ -1763,7 +1763,7 @@
       "choices": [
         {
           "id": "c18_giu_chu_tin_voi_nguoi_linh",
-          "label": "Ghi rõ: Mọi ngôi sao trên vai đều phải trả lời bằng sự an toàn của người lính giữ chốt và ánh đèn ấm trong từng trạm xá dân sinh",
+          "label": "Ghi rõ: Quân hàm phải trả lời bằng an toàn của lính và trạm xá",
           "effects": [
             {
               "addStat": {
@@ -1782,7 +1782,7 @@
         },
         {
           "id": "c18_siet_ky_cuong_truoc_hoi_dong",
-          "label": "Ghi rõ: Quét sạch những con số giả tạo trong nội bộ tham mưu trước khi bước vào trận quyết định cuối cùng với Hắc Ưng",
+          "label": "Ghi rõ: Quét sạch con số giả trong tham mưu trước trận quyết định",
           "effects": [
             {
               "addStat": {
@@ -1801,7 +1801,7 @@
         },
         {
           "id": "c18_giu_nhip_cau_lien_khu",
-          "label": "Ghi rõ: Liên chiến khu Bắc Vực và Long Vũ là một mạch máu thống nhất — giữ thông suốt hậu cần và tín hiệu tới ngày toàn thắng",
+          "label": "Ghi rõ: Giữ thông suốt hậu cần và tín hiệu giữa hai chiến khu",
           "effects": [
             {
               "addStat": {

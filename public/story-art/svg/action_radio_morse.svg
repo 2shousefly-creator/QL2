@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-label="action_radio_morse">
+  <defs>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="comicDots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.9" fill="#ffffff" fill-opacity="0.045"/>
+    </pattern>
+    
+      <linearGradient id="crtGlow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#064e3b"/>
+        <stop offset="100%" stop-color="#022c22"/>
+      </linearGradient>
+    
+  </defs>
+  
+      <rect width="960" height="420" fill="#050a14"/>
+      <!-- Field radio transceiver chassis -->
+      <rect x="165" y="58" width="630" height="288" rx="16" fill="#1e293b" stroke="#475569" stroke-width="4"/>
+      <!-- Glowing CRT oscilloscope screen -->
+      <rect x="205" y="95" width="335" height="160" rx="10" fill="url(#crtGlow)" stroke="#10b981" stroke-width="2.5"/>
+      <g stroke="#10b981" stroke-opacity="0.2" stroke-width="1">
+        <line x1="205" y1="135" x2="540" y2="135"/>
+        <line x1="205" y1="175" x2="540" y2="175"/>
+        <line x1="205" y1="215" x2="540" y2="215"/>
+        <line x1="275" y1="95" x2="275" y2="255"/>
+        <line x1="345" y1="95" x2="345" y2="255"/>
+        <line x1="415" y1="95" x2="415" y2="255"/>
+        <line x1="485" y1="95" x2="485" y2="255"/>
+      </g>
+      <path d="M210,175 L255,175 L270,122 L292,226 L312,140 L330,198 L352,175 L395,175 L414,116 L434,232 L455,152 L472,188 L495,175 L535,175" fill="none" stroke="#34d399" stroke-width="4" stroke-linejoin="round" filter="url(#softGlow)"/>
+      <!-- Dials & meters on right side of chassis -->
+      <circle cx="625" cy="145" r="36" fill="#0f172a" stroke="#94a3b8" stroke-width="4"/>
+      <line x1="625" y1="145" x2="648" y2="122" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="720" cy="145" r="24" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
+      <rect x="580" y="210" width="175" height="44" rx="6" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+      <text x="667" y="238" font-family="monospace" font-size="18" font-weight="700" fill="#fbbf24" text-anchor="middle">148.725 MHz</text>
+      <!-- Brass Morse key in foreground -->
+      <rect x="425" y="340" width="165" height="24" rx="5" fill="#475569"/>
+      <rect x="445" y="324" width="110" height="12" rx="4" fill="#d97706"/>
+      <circle cx="555" cy="316" r="15" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+    
+  <rect width="960" height="420" fill="url(#comicDots)" pointer-events="none"/>
+</svg>

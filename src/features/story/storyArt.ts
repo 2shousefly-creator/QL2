@@ -32,7 +32,25 @@ export type StorySceneId =
   | "end_nga_xuong"
   | "end_thoa_hiep"
   | "end_toa_an_binh"
-  | "end_vong_vay_vo_tuyen";
+  | "end_vong_vay_vo_tuyen"
+  | "action_track_run"
+  | "action_barracks_fold"
+  | "action_tea_potato"
+  | "action_letter_home"
+  | "action_blue_notebook"
+  | "action_armory_check"
+  | "action_radio_morse"
+  | "action_mud_convoy"
+  | "action_night_patrol"
+  | "action_camp_kitchen"
+  | "action_sand_table"
+  | "action_med_triage"
+  | "action_flood_boat"
+  | "action_radar_jam"
+  | "action_secret_dossier"
+  | "action_memorial_sunset"
+  | "action_artillery_ridge"
+  | "action_command_briefing";
 
 export const STORY_CHARACTER_PORTRAITS: Record<Exclude<CharacterId, "player">, string> = {
   khang: "/story-art/chars/khang.webp",
@@ -85,6 +103,24 @@ export const STORY_SCENE_PATHS: Record<StorySceneId, string> = {
   end_thoa_hiep: "/story-art/scenes/end_thoa_hiep.webp",
   end_toa_an_binh: "/story-art/scenes/end_toa_an_binh.webp",
   end_vong_vay_vo_tuyen: "/story-art/scenes/end_vong_vay_vo_tuyen.webp",
+  action_track_run: "/story-art/svg/action_track_run.svg",
+  action_barracks_fold: "/story-art/svg/action_barracks_fold.svg",
+  action_tea_potato: "/story-art/svg/action_tea_potato.svg",
+  action_letter_home: "/story-art/svg/action_letter_home.svg",
+  action_blue_notebook: "/story-art/svg/action_blue_notebook.svg",
+  action_armory_check: "/story-art/svg/action_armory_check.svg",
+  action_radio_morse: "/story-art/svg/action_radio_morse.svg",
+  action_mud_convoy: "/story-art/svg/action_mud_convoy.svg",
+  action_night_patrol: "/story-art/svg/action_night_patrol.svg",
+  action_camp_kitchen: "/story-art/svg/action_camp_kitchen.svg",
+  action_sand_table: "/story-art/svg/action_sand_table.svg",
+  action_med_triage: "/story-art/svg/action_med_triage.svg",
+  action_flood_boat: "/story-art/svg/action_flood_boat.svg",
+  action_radar_jam: "/story-art/svg/action_radar_jam.svg",
+  action_secret_dossier: "/story-art/svg/action_secret_dossier.svg",
+  action_memorial_sunset: "/story-art/svg/action_memorial_sunset.svg",
+  action_artillery_ridge: "/story-art/svg/action_artillery_ridge.svg",
+  action_command_briefing: "/story-art/svg/action_command_briefing.svg",
 };
 
 const ENDING_SCENE_MAP: Record<string, StorySceneId> = {
@@ -105,12 +141,12 @@ const FRAMING_CLASSES = [
 ] as const;
 
 const MOOD_OVERLAYS: Record<NonNullable<StoryNode["mood"]> | "default", string> = {
-  calm: "from-slate-950/75 via-slate-900/20 to-slate-950/45",
-  warm: "from-amber-950/70 via-amber-900/15 to-slate-950/45",
-  tense: "from-slate-950/80 via-sky-950/25 to-slate-950/55",
-  urgent: "from-rose-950/75 via-amber-950/25 to-slate-950/55",
-  somber: "from-slate-950/85 via-indigo-950/30 to-slate-950/60",
-  default: "from-slate-950/75 via-slate-900/20 to-slate-950/50",
+  calm: "from-slate-950/75 via-slate-900/15 to-slate-950/35",
+  warm: "from-amber-950/70 via-amber-900/10 to-slate-950/35",
+  tense: "from-slate-950/80 via-sky-950/20 to-slate-950/45",
+  urgent: "from-rose-950/75 via-amber-950/20 to-slate-950/45",
+  somber: "from-slate-950/85 via-indigo-950/25 to-slate-950/50",
+  default: "from-slate-950/75 via-slate-900/15 to-slate-950/40",
 };
 
 function normalizeVi(input: string): string {
@@ -135,131 +171,141 @@ export function getCharacterPortraitSrc(speaker?: CharacterId): string | null {
   return STORY_CHARACTER_PORTRAITS[speaker] ?? null;
 }
 
-function matchSceneFromContext(node: StoryNode, chapterNumber: number): StorySceneId {
-  const raw = `${node.location ?? ""} ${node.id} ${node.text.slice(0, 260)}`;
-  const txt = normalizeVi(raw);
+function pickVariant(nodeId: string, candidates: StorySceneId[]): StorySceneId {
+  return candidates[hashString(nodeId) % candidates.length];
+}
 
+function matchSceneFromContext(node: StoryNode, chapterNumber: number): StorySceneId {
+  const txt = normalizeVi(`${node.location ?? ""} ${node.id} ${node.text.slice(0, 320)}`);
   const has = (...terms: string[]) => terms.some((t) => txt.includes(t));
 
-  // Direct iconic battle / event / ending markers
-  if (has("dong ho nut", "mat kinh nut", "liet si", "tuong niem", "khac ten", "bia mo")) {
-    return "cracked_watch_somber";
-  }
-  if (has("tram radar", "ang-ten", "viec radar", "dinh nui radar", "linh_hi_sinh")) {
-    return "radar_peak_under_fire";
-  }
-  if (has("hac ung", "kenh rieng", "148.725", "thoa hiep ngung ban", "soat tan so dich")) {
-    return "hac_ung_radio_duel";
-  }
-  if (has("phong sa ban trung tam", "tong tham muu", "hoi dong thong soai", "hoi dong quoc phong", "bo chi huy toi cao", "hoi truong kin")) {
-    return "supreme_staff_glass_room";
-  }
-  if (has("cau xich thuy", "xich thuy")) {
-    return "xich_thuy_bridge_battle";
-  }
-  if (has("cau van long", "cat cau", "da trang", "khe thuong nguon") || (chapterNumber === 3 && has("lu quet", "bo tay", "bo dong"))) {
-    return "van_long_flood_bridge";
-  }
-  if (has("ban suong mu", "gia kien", "gia lang", "nha san")) {
-    return "ban_suong_mu";
-  }
-  if (has("thien lang", "dap tran", "cua xa", "go tram", "xuong cuu ho", "vung lu")) {
-    return "thien_lang_white_flood";
-  }
-  if (has("long vu", "cau cang", "tuyen sach", "xa lan", "cang bien")) {
-    return "long_vu_port_books";
-  }
-  if (has("bach vu", "412")) {
-    return has("ho so", "lam sach", "doi chat", "hung") ? "hq_dossier_clash" : "bach_vu_ridge_artillery";
-  }
-  if (has("bac vuc", "tuyet", "suong muoi", "am do", "deo da")) {
-    return "bac_vuc_winter_pass";
-  }
-  if (has("huyen ung", "128", "hang quan", "va goc co")) {
-    return "huyen_ung_muster";
-  }
-  if (has("kho vu khi", "kho sung", "so kho", "bao quan sung")) {
-    return "armory_inspection";
-  }
-  if (has("benh xa", "quan y", "tram xa", "bong bang", "thuoc sat trung", "tram y te")) {
-    return chapterNumber >= 6 && has("dien", "lanh", "ret", "bac vuc") ? "bac_vuc_winter_pass" : "field_infirmary_rain";
-  }
-  if (has("xe tai", "doc bun", "chuyen xe", "khuc cua", "keo gung", "bac tai")) {
-    return "mud_convoy_truck";
-  }
-  if (has("giuong tang", "phong b2", "xep chan", "noi vu", "khu nha o")) {
-    return "qt_barracks_banter";
-  }
-  if (has("thu vien", "giang duong", "hoc vien", "luan van", "hoc thuyet", "cong truong", "san soi do", "quang trung")) {
-    return has("cong chinh", "san tap", "soi do", "hanh quan", "chay bo") ? "qt_gate_dawn" : "qt_lecture_library";
-  }
-  if (has("bep", "nha an", "tra dac", "mi tom", "bi-dong", "can tin", "com nam", "anh nuoi")) {
-    return "tm_bunker_tea";
-  }
-  if (has("ho so mat", "tham tra", "doi chat", "xac minh", "hoi dong ky luat", "toa an binh")) {
-    return chapterNumber <= 4 ? "xich_phong_warroom" : "hq_dossier_clash";
-  }
-  if (has("xich phong", "phong tac chien")) {
-    return "xich_phong_warroom";
-  }
-  if (has("ham thong tin", "vo tuyen", "mat ma", "morse", "nhieu song", "co yeu", "dai phat") || node.type === "dispatch") {
-    return chapterNumber >= 6 ? "supreme_staff_glass_room" : "radio_cipher_bunker";
-  }
-  if (has("vong gac", "gac dem", "ca gac") && (node.mood === "urgent" || node.mood === "tense" || has("set", "mat dien", "giong", "mua"))) {
-    return "tm_watchpost_storm";
-  }
-  if (has("phuc kich", "tap kich", "tuan tra", "no sung", "dan coi", "trinh sat") && (node.mood === "urgent" || node.mood === "tense")) {
-    return chapterNumber >= 5 ? "bach_vu_ridge_artillery" : "limestone_ambush";
-  }
-  if (has("tang gia", "vuon rau", "chuong ga", "san tieu doi", "hiên nha", "thien minh")) {
-    return "tm_camp_morning";
+  // Concrete action / prop beats first -> alternate crisp SVG art and key scenes for rich frame-to-frame variety
+  if (node.type === "dispatch" || has("morse", "tan so", "nhieu song", "mat ma", "co yeu", "148.725", "vo tuyen", "dien dai", "ong nghe")) {
+    if (has("hac ung", "kenh rieng")) return pickVariant(node.id, ["hac_ung_radio_duel", "action_radio_morse"]);
+    return pickVariant(node.id, ["action_radio_morse", "radio_cipher_bunker"]);
   }
 
-  // Fallback by chapter & mood
+  if (has("dong ho nut", "mat kinh nut", "tuong niem", "bia mo", "liet si", "khac ten", "vong hoa")) {
+    return pickVariant(node.id, ["action_memorial_sunset", "cracked_watch_somber"]);
+  }
+
+  if (has("radar", "ang-ten", "tram radar", "gay nhieu", "linh_hi_sinh")) {
+    return pickVariant(node.id, ["action_radar_jam", "radar_peak_under_fire"]);
+  }
+
+  if (has("xuong cuu ho", "day thung", "cat cau", "dong xiet", "lu quet", "cau van long")) {
+    return pickVariant(node.id, ["action_flood_boat", chapterNumber >= 5 ? "thien_lang_white_flood" : "van_long_flood_bridge"]);
+  }
+
+  if (has("ho so mat", "ket sat", "tham tra", "doi chat", "toa an binh", "hoi dong ky luat", "ban cung")) {
+    return pickVariant(node.id, ["action_secret_dossier", "hq_dossier_clash"]);
+  }
+
+  if (has("so bia xanh", "so xanh", "but chi 2b", "ghi chep", "cuon so", "ghi so", "so tay")) {
+    return pickVariant(node.id, ["action_blue_notebook", "qt_lecture_library"]);
+  }
+
+  if (has("thu nha", "phong bi", "net chu", "gui ve nha", "la thu", "tam anh")) {
+    return "action_letter_home";
+  }
+
+  if (has("chay bo", "san soi do", "vong san", "hanh quan", "bai chay", "cong chinh")) {
+    return pickVariant(node.id, ["action_track_run", "qt_gate_dawn"]);
+  }
+
+  if (has("xep chan", "noi vu", "giuong tang", "phong b2", "gap chan", "vuong goc")) {
+    return pickVariant(node.id, ["action_barracks_fold", "qt_barracks_banter"]);
+  }
+
+  if (has("tra dac", "khoai nuong", "khoai lang", "ca sat", "bi-dong", "uong nuoc", "am nuoc")) {
+    return pickVariant(node.id, ["action_tea_potato", "tm_bunker_tea"]);
+  }
+
+  if (has("den pin", "kho sung", "kho vu khi", "lau sung", "so kho", "kiem kho", "chia khoa")) {
+    return pickVariant(node.id, ["action_armory_check", "armory_inspection"]);
+  }
+
+  if (has("xe tai", "doc bun", "chuyen xe", "khuc cua", "day xe", "banh xe", "bac tai")) {
+    return pickVariant(node.id, ["action_mud_convoy", "mud_convoy_truck"]);
+  }
+
+  if (has("sa ban", "ban do tac chien", "mui ten do", "giang duong", "luan van", "thu vien")) {
+    return pickVariant(node.id, ["action_sand_table", "qt_lecture_library"]);
+  }
+
+  if (has("benh xa", "quan y", "tram xa", "bong bang", "thuoc sat trung", "cang cuu thuong", "cap cuu")) {
+    return pickVariant(node.id, ["action_med_triage", chapterNumber >= 6 ? "bac_vuc_winter_pass" : "field_infirmary_rain"]);
+  }
+
+  if (has("bep", "anh nuoi", "va co", "khau co", "com nam", "noi chao", "nha an")) {
+    return pickVariant(node.id, ["action_camp_kitchen", "huyen_ung_muster"]);
+  }
+
+  if (has("phao sang", "tuan tra", "phuc kich", "tap kich", "vong gac", "ca gac", "tieng sung")) {
+    if (chapterNumber >= 5 || has("phao kich", "dan coi", "bach vu")) {
+      return pickVariant(node.id, ["action_artillery_ridge", "bach_vu_ridge_artillery"]);
+    }
+    return pickVariant(node.id, ["action_night_patrol", "limestone_ambush", "tm_watchpost_storm"]);
+  }
+
+  if (has("hoi dong", "tong tham muu", "bo chi huy", "phong kinh", "thong soai", "xich phong", "phong tac chien")) {
+    return pickVariant(node.id, ["action_command_briefing", chapterNumber >= 6 ? "supreme_staff_glass_room" : "xich_phong_warroom"]);
+  }
+
+  // Named geographic environments
+  if (has("cau xich thuy", "xich thuy")) return "xich_thuy_bridge_battle";
+  if (has("ban suong mu", "gia kien", "gia lang", "nha san")) return "ban_suong_mu";
+  if (has("thien lang", "dap tran", "cua xa")) return "thien_lang_white_flood";
+  if (has("long vu", "cau cang", "xa lan", "cang bien")) return "long_vu_port_books";
+  if (has("bac vuc", "tuyet", "suong muoi", "ret")) return "bac_vuc_winter_pass";
+  if (has("huyen ung", "128")) return "huyen_ung_muster";
+  if (has("tang gia", "vuon rau", "hien nha", "thien minh")) return "tm_camp_morning";
+
+  // Rich rotating fallback pool per mood & chapter
   if (node.mood === "somber") {
-    return chapterNumber >= 6 ? "bac_vuc_winter_pass" : "cracked_watch_somber";
+    return pickVariant(node.id, ["action_memorial_sunset", "cracked_watch_somber", "action_letter_home"]);
   }
   if (node.mood === "warm") {
-    return chapterNumber === 1 ? "qt_barracks_banter" : "tm_bunker_tea";
+    return pickVariant(node.id, chapterNumber === 1 ? ["action_barracks_fold", "action_tea_potato", "qt_barracks_banter"] : ["action_tea_potato", "action_camp_kitchen", "tm_bunker_tea"]);
   }
   if (node.mood === "urgent" || node.mood === "tense") {
     switch (chapterNumber) {
       case 1:
-        return "tm_watchpost_storm";
+        return pickVariant(node.id, ["action_track_run", "action_night_patrol", "tm_watchpost_storm"]);
       case 2:
-        return "limestone_ambush";
+        return pickVariant(node.id, ["action_night_patrol", "limestone_ambush", "action_armory_check"]);
       case 3:
-        return "van_long_flood_bridge";
+        return pickVariant(node.id, ["action_flood_boat", "van_long_flood_bridge", "action_radio_morse"]);
       case 4:
-        return "xich_thuy_bridge_battle";
+        return pickVariant(node.id, ["xich_thuy_bridge_battle", "action_sand_table", "action_med_triage"]);
       case 5:
-        return "bach_vu_ridge_artillery";
+        return pickVariant(node.id, ["action_artillery_ridge", "bach_vu_ridge_artillery", "action_secret_dossier"]);
       case 6:
-        return "radar_peak_under_fire";
+        return pickVariant(node.id, ["action_radar_jam", "radar_peak_under_fire", "bac_vuc_winter_pass"]);
       case 7:
-        return "hac_ung_radio_duel";
+        return pickVariant(node.id, ["action_command_briefing", "hac_ung_radio_duel", "action_secret_dossier"]);
       default:
-        return "supreme_staff_glass_room";
+        return pickVariant(node.id, ["action_command_briefing", "supreme_staff_glass_room", "action_memorial_sunset"]);
     }
   }
 
   switch (chapterNumber) {
     case 1:
-      return "qt_gate_dawn";
+      return pickVariant(node.id, ["action_blue_notebook", "qt_gate_dawn", "action_barracks_fold"]);
     case 2:
-      return "tm_camp_morning";
+      return pickVariant(node.id, ["tm_camp_morning", "action_tea_potato", "action_armory_check"]);
     case 3:
-      return "radio_cipher_bunker";
+      return pickVariant(node.id, ["action_radio_morse", "radio_cipher_bunker", "action_mud_convoy"]);
     case 4:
-      return "xich_phong_warroom";
+      return pickVariant(node.id, ["action_sand_table", "xich_phong_warroom", "action_camp_kitchen"]);
     case 5:
-      return "hq_dossier_clash";
+      return pickVariant(node.id, ["action_secret_dossier", "hq_dossier_clash", "action_med_triage"]);
     case 6:
-      return "long_vu_port_books";
+      return pickVariant(node.id, ["long_vu_port_books", "action_letter_home", "bac_vuc_winter_pass"]);
     case 7:
-      return "supreme_staff_glass_room";
+      return pickVariant(node.id, ["supreme_staff_glass_room", "action_command_briefing", "action_radio_morse"]);
     default:
-      return "end_hoa_binh";
+      return pickVariant(node.id, ["action_memorial_sunset", "action_blue_notebook", "qt_gate_dawn"]);
   }
 }
 
@@ -291,4 +337,47 @@ export function resolveStoryNodeArt(node: StoryNode, chapterNumber: number): Res
     framingClass,
     moodOverlayClass,
   };
+}
+
+export type PickedActionCategory =
+  | "advance"
+  | "protect"
+  | "radio"
+  | "inspect"
+  | "rescue"
+  | "speak"
+  | "stealth"
+  | "command";
+
+export interface PickedActionArt {
+  category: PickedActionCategory;
+  accentHex: string;
+}
+
+export function resolvePickedActionArt(label: string): PickedActionArt {
+  const txt = normalizeVi(label);
+  const has = (...terms: string[]) => terms.some((t) => txt.includes(t));
+
+  if (has("vo tuyen", "morse", "dien dai", "phat tin", "lien lac", "tan so", "kenh", "song")) {
+    return { category: "radio", accentHex: "#38bdf8" };
+  }
+  if (has("cuu", "băng", "y te", "quan y", "so tan", "dan", "thuong binh", "keo len")) {
+    return { category: "rescue", accentHex: "#fb7185" };
+  }
+  if (has("che chan", "bao ve", "giu vung", "chot", "phong ngu", "yem tro", "can lai")) {
+    return { category: "protect", accentHex: "#34d399" };
+  }
+  if (has("kiem tra", "soi", "doc ky", "xem xet", "doi chieu", "tham tra", "ho so", "ghi")) {
+    return { category: "inspect", accentHex: "#60a5fa" };
+  }
+  if (has("im lang", "bi mat", "an minh", "vong", "ngam", "rut lui", "giau", "ne")) {
+    return { category: "stealth", accentHex: "#a78bfa" };
+  }
+  if (has("xung phong", "tien", "chay", "tan cong", "vuot", "thi dau", "but pha", "truy")) {
+    return { category: "advance", accentHex: "#f59e0b" };
+  }
+  if (has("noi", "thuyet phuc", "canh bao", "tranh luan", "hoi", "giai thich", "keu goi", "xin")) {
+    return { category: "speak", accentHex: "#fbbf24" };
+  }
+  return { category: "command", accentHex: "#10b981" };
 }

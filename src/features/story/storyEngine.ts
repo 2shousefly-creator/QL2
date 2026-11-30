@@ -120,26 +120,16 @@ export function applyEffects(
       const meta = STORY_STATS_META[stat];
       if (meta) {
         state.stats[stat] = Math.max(meta.min, Math.min(meta.max, (state.stats[stat] ?? meta.initial) + delta));
-        if (delta !== 0) {
-          notices.push(`${meta.label} ${delta > 0 ? "+" : ""}${delta}`);
-        }
       }
     } else if ("addRel" in ef) {
       const { char, delta } = ef.addRel;
       const meta = STORY_RELATIONSHIPS_META[char as keyof typeof STORY_RELATIONSHIPS_META];
       if (meta) {
         state.relationships[char] = Math.max(meta.min, Math.min(meta.max, (state.relationships[char] ?? meta.initial) + delta));
-        if (delta !== 0) {
-          notices.push(`Tin cậy ${meta.label} ${delta > 0 ? "+" : ""}${delta}`);
-        }
       }
     } else if ("setCharState" in ef) {
       const { char, state: nextCharState } = ef.setCharState;
       state.characterStates[char] = nextCharState;
-      const info = STORY_CHARACTERS_META[char];
-      if (info) {
-        notices.push(`${info.displayName}: cập nhật trạng thái`);
-      }
     } else if ("unlockRelic" in ef) {
       if (!state.relics.includes(ef.unlockRelic)) {
         state.relics.push(ef.unlockRelic);
