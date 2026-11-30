@@ -4,6 +4,7 @@ import { plotWorldPoint } from '../farmWorldLayout';
 import type { MobilePlot } from '../mobile/mobileTypes';
 import type { FarmVisualEvent } from '../pixi/farmPixiTypes';
 import { gridPointToWorld } from './FarmThreeCoords';
+import { SpringScalar, windWave } from './FarmThreeMotionKit';
 import type { FarmThreeTextures } from './FarmThreeTextures';
 
 const QUALITY_RING_COLORS: Record<string, number> = {
@@ -14,6 +15,8 @@ const QUALITY_RING_COLORS: Record<string, number> = {
 
 type PlotSlot3D = {
   index: number;
+  wx: number;
+  wz: number;
   root: THREE.Group;
   soilMesh: THREE.Mesh;
   soilMat: THREE.MeshStandardMaterial;
@@ -24,6 +27,7 @@ type PlotSlot3D = {
   qualityRing: THREE.Mesh;
   pestOrbs: THREE.Mesh[];
   fertSparkles: THREE.Mesh[];
+  popSpring: SpringScalar;
   phase: number;
 };
 
@@ -43,22 +47,22 @@ export class FarmThreeCrops {
   private readonly disposableGeos: THREE.BufferGeometry[] = [];
   private readonly disposableMats: THREE.Material[] = [];
 
-  // Shared materials for crops
   private readonly matStem = new THREE.MeshStandardMaterial({ color: 0x4b9336, roughness: 0.78 });
-  private readonly matLeafLight = new THREE.MeshStandardMaterial({ color: 0x6ac44d, roughness: 0.75 });
-  private readonly matLeafDark = new THREE.MeshStandardMaterial({ color: 0x2f7532, roughness: 0.8 });
+  private readonly matLeafLight = new THREE.MeshStandardMaterial({ color: 0x6ac44d, roughness: 0.72 });
+  private readonly matLeafDark = new THREE.MeshStandardMaterial({ color: 0x2f7532, roughness: 0.78 });
   private readonly matTrunk = new THREE.MeshStandardMaterial({ color: 0x734a28, roughness: 0.9 });
   private readonly matSeedMound = new THREE.MeshStandardMaterial({ color: 0x4e321a, roughness: 0.95 });
   private readonly matWoodBorder: THREE.MeshStandardMaterial;
+  private readonly matWoodCorner: THREE.MeshStandardMaterial;
   private readonly matPestOrb = new THREE.MeshStandardMaterial({
     color: 0xef4444,
     emissive: new THREE.Color(0x991b1b),
-    emissiveIntensity: 0.5,
+    emissiveIntensity: 0.6,
   });
   private readonly matFertSparkle = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
     emissive: new THREE.Color(0xfacc15),
-    emissiveIntensity: 0.85,
+    emissiveIntensity: 0.9,
   });
 
   constructor(private readonly textures: FarmThreeTextures) {
@@ -67,6 +71,10 @@ export class FarmThreeCrops {
       color: 0x9e6a3d,
       roughness: 0.85,
     });
+    this.matWoodCorner = new THREE.MeshStandardMaterial({
+      color: 0x6b4323,
+      roughness: 0.88,
+    });
     this.disposableMats.push(
       this.matStem,
       this.matLeafLight,
@@ -74,17 +82,19 @@ export class FarmThreeCrops {
       this.matTrunk,
       this.matSeedMound,
       this.matWoodBorder,
+      this.matWoodCorner,
       this.matPestOrb,
       this.matFertSparkle
     );
 
     const frameGeo = this.trackGeo(new THREE.BoxGeometry(1.78, 0.16, 1.78));
+    const cornerPostGeo = this.trackGeo(new THREE.BoxGeometry(0.14, 0.24, 0.14));
     const soilGeo = this.trackGeo(new THREE.BoxGeometry(1.56, 0.18, 1.56));
-    const ringGeo = this.trackGeo(new THREE.RingGeometry(0.84, 0.96, 28));
+    const ringGeo = this.trackGeo(new THREE.RingGeometry(0.84, 0.97, 32));
     ringGeo.rotateX(-Math.PI / 2);
-    const qRingGeo = this.trackGeo(new THREE.RingGeometry(0.68, 0.78, 28));
+    const qRingGeo = this.trackGeo(new THREE.RingGeometry(0.68, 0.78, 32));
     qRingGeo.rotateX(-Math.PI / 2);
-    const orbGeo = this.trackGeo(new THREE.OctahedronGeometry(0.075, 0));
+    const orbGeo = this.trackGeo(new THREE.OctahedronGeometry(0.078, 0));
 
     for (let i = 0; i < 24; i++) {
       const wp = gridPointToWorld(plotWorldPoint(i));
@@ -97,6 +107,17 @@ export class FarmThreeCrops {
       frame.receiveShadow = true;
       frame.userData.hitTarget = { type: 'plot', index: i };
       root.add(frame);
+
+      // 4 crafted corner posts per raised soil bed
+      for (const cx of [-0.84, 0.84]) {
+        for (const cz of [-0.84, 0.84]) {
+          const cp = new THREE.Mesh(cornerPostGeo, this.matWoodCorner);
+          cp.position.set(cx, 0.12, cz);
+          cp.castShadow = true;
+          cp.userData.hitTarget = { type: 'plot', index: i };
+          root.add(cp);
+        }
+      }
 
       const soilMat = this.trackMat(
         new THREE.MeshStandardMaterial({
@@ -128,7 +149,7 @@ export class FarmThreeCrops {
           new THREE.MeshBasicMaterial({
             color: 0xfacc15,
             transparent: true,
-            opacity: 0.9,
+            opacity: 0.92,
           })
         )
       );
@@ -175,6 +196,8 @@ export class FarmThreeCrops {
       this.group.add(root);
       this.slots.push({
         index: i,
+        wx: wp.x,
+        wz: wp.z,
         root,
         soilMesh,
         soilMat,
@@ -185,8 +208,16 @@ export class FarmThreeCrops {
         qualityRing,
         pestOrbs,
         fertSparkles,
+        popSpring: new SpringScalar(1, 220, 13),
         phase: i * 0.43,
       });
+    }
+  }
+
+  triggerTapBounce(plotIndex: number) {
+    const slot = this.slots[plotIndex];
+    if (slot) {
+      slot.popSpring.impulse(3.2);
     }
   }
 
@@ -203,7 +234,7 @@ export class FarmThreeCrops {
     const g = new THREE.Group();
 
     const makeFruitMat = (hex: number) =>
-      this.trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45 }));
+      this.trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.36 }));
 
     if (stage === 'seeded') {
       for (const [ox, oz] of [
@@ -227,13 +258,13 @@ export class FarmThreeCrops {
         [-0.2, 0.24],
         [0.25, 0.22],
       ]) {
-        const stalk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.025, 0.03, 0.2, 6)), this.matStem);
-        stalk.position.set(ox, 0.1, oz);
-        const l1 = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.08, 8, 6)), this.matLeafLight);
+        const stalk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 6)), this.matStem);
+        stalk.position.set(ox, 0.11, oz);
+        const l1 = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.085, 8, 6)), this.matLeafLight);
         l1.scale.set(1.3, 0.45, 0.8);
-        l1.position.set(ox - 0.06, 0.2, oz);
+        l1.position.set(ox - 0.06, 0.22, oz);
         const l2 = l1.clone();
-        l2.position.set(ox + 0.06, 0.2, oz);
+        l2.position.set(ox + 0.06, 0.22, oz);
         g.add(stalk, l1, l2);
       }
       this.tagGroup(g, plotIndex);
@@ -243,7 +274,6 @@ export class FarmThreeCrops {
     const maturityScale = stage === 'young' ? 0.56 : stage === 'growing' ? 0.78 : stage === 'mature' ? 0.94 : 1.08;
     const isFruitVisible = stage === 'growing' || stage === 'mature' || stage === 'ready';
 
-    // Build distinct high-poly stylized botanical models per CropId
     switch (cropId) {
       case 'carrot': {
         const carrotMat = makeFruitMat(0xf97316);
@@ -252,15 +282,15 @@ export class FarmThreeCrops {
             const x = r * 0.28;
             const z = c * 0.26;
             if (isFruitVisible) {
-              const rootTip = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.11, 0.24, 10)), carrotMat);
+              const rootTip = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.115, 0.26, 12)), carrotMat);
               rootTip.rotation.x = Math.PI;
-              rootTip.position.set(x, 0.08, z);
+              rootTip.position.set(x, 0.09, z);
               g.add(rootTip);
             }
-            for (let b = 0; b < 3; b++) {
-              const frond = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.07, 0.36, 6)), this.matLeafLight);
-              frond.position.set(x + (b - 1) * 0.04, 0.26, z);
-              frond.rotation.z = (b - 1) * 0.32;
+            for (let b = 0; b < 4; b++) {
+              const frond = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.068, 0.38, 6)), this.matLeafLight);
+              frond.position.set(x + (b - 1.5) * 0.035, 0.27, z);
+              frond.rotation.z = (b - 1.5) * 0.28;
               frond.castShadow = true;
               g.add(frond);
             }
@@ -277,14 +307,14 @@ export class FarmThreeCrops {
           [-0.25, 0.25],
           [0.25, -0.25],
         ]) {
-          const head = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.19, 2)), innerMat);
+          const head = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.2, 2)), innerMat);
           head.position.set(ox, 0.16, oz);
           head.castShadow = true;
           g.add(head);
           for (let l = 0; l < 4; l++) {
-            const leaf = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.16, 8, 6)), this.matLeafLight);
+            const leaf = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.165, 8, 6)), this.matLeafLight);
             const ang = (l * Math.PI) / 2;
-            leaf.scale.set(1.2, 0.35, 0.9);
+            leaf.scale.set(1.25, 0.36, 0.95);
             leaf.position.set(ox + Math.cos(ang) * 0.14, 0.1, oz + Math.sin(ang) * 0.14);
             leaf.rotation.y = -ang;
             g.add(leaf);
@@ -305,7 +335,7 @@ export class FarmThreeCrops {
           bush.castShadow = true;
           g.add(bush);
           if (isFruitVisible) {
-            const spud = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.1, 8, 6)), tuberMat);
+            const spud = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.105, 8, 6)), tuberMat);
             spud.scale.set(1.3, 0.85, 0.95);
             spud.position.set(ox + 0.15, 0.06, oz + 0.14);
             g.add(spud);
@@ -320,8 +350,8 @@ export class FarmThreeCrops {
           [-0.26, -0.22],
           [0.26, 0.2],
         ]) {
-          const stake = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.03, 0.03, 0.82, 6)), this.matTrunk);
-          stake.position.set(ox, 0.41, oz);
+          const stake = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.03, 0.03, 0.84, 6)), this.matTrunk);
+          stake.position.set(ox, 0.42, oz);
           stake.castShadow = true;
           const bush = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.28, 1)), this.matLeafDark);
           bush.position.set(ox, 0.42, oz);
@@ -330,7 +360,7 @@ export class FarmThreeCrops {
           if (isFruitVisible) {
             for (let k = 0; k < 4; k++) {
               const ang = (k * Math.PI) / 2 + 0.3;
-              const orb = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.085, 10, 8)), fruitMat);
+              const orb = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.088, 10, 8)), fruitMat);
               orb.position.set(ox + Math.cos(ang) * 0.24, 0.32 + (k % 2) * 0.18, oz + Math.sin(ang) * 0.24);
               g.add(orb);
             }
@@ -354,7 +384,7 @@ export class FarmThreeCrops {
           if (isFruitVisible) {
             for (let b = 0; b < 3; b++) {
               const ang = b * 2.1;
-              const berry = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.055, 0.1, 8)), berryMat);
+              const berry = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.058, 0.11, 8)), berryMat);
               berry.rotation.x = Math.PI;
               berry.position.set(ox + Math.cos(ang) * 0.18, 0.14, oz + Math.sin(ang) * 0.18);
               g.add(berry);
@@ -372,12 +402,12 @@ export class FarmThreeCrops {
           [-0.22, 0.28],
           [0.26, 0.24],
         ]) {
-          const stalk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.04, 0.06, 0.95, 8)), this.matStem);
-          stalk.position.set(ox, 0.47, oz);
+          const stalk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.04, 0.06, 0.96, 8)), this.matStem);
+          stalk.position.set(ox, 0.48, oz);
           stalk.castShadow = true;
           g.add(stalk);
-          const tassel = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.08, 0.2, 6)), cobMat);
-          tassel.position.set(ox, 1.0, oz);
+          const tassel = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.08, 0.22, 6)), cobMat);
+          tassel.position.set(ox, 1.02, oz);
           g.add(tassel);
           if (isFruitVisible) {
             const cob = new THREE.Mesh(this.trackGeo(new THREE.CapsuleGeometry(0.055, 0.14, 4, 8)), cobMat);
@@ -451,7 +481,6 @@ export class FarmThreeCrops {
       }
 
       case 'dragon_fruit': {
-        // Lúa (Golden Rice sheaves)
         const riceMat = makeFruitMat(isFruitVisible ? 0xf59e0b : 0x65a30d);
         for (let r = -1; r <= 1; r++) {
           for (let c = -1; c <= 1; c++) {
@@ -471,7 +500,6 @@ export class FarmThreeCrops {
 
       case 'grape': {
         const grapeMat = makeFruitMat(0x7e22ce);
-        // Trellis arch
         for (const ox of [-0.45, 0.45]) {
           const p = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6)), this.matTrunk);
           p.position.set(ox, 0.45, 0);
@@ -518,7 +546,6 @@ export class FarmThreeCrops {
       }
 
       default: {
-        // Orchard fruiting trees: orange, mango, apple, pear, avocado, durian, mangosteen
         const fruitHex: Partial<Record<CropId, number>> = {
           orange: 0xf97316,
           mango: 0xfbbf24,
@@ -535,7 +562,9 @@ export class FarmThreeCrops {
         const canopy = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.46, 2)), this.matLeafDark);
         canopy.position.y = 0.84;
         canopy.castShadow = true;
-        g.add(trunk, canopy);
+        const crownHighlight = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.28, 1)), this.matLeafLight);
+        crownHighlight.position.set(0.14, 1.05, 0.1);
+        g.add(trunk, canopy, crownHighlight);
 
         if (isFruitVisible) {
           for (let f = 0; f < 5; f++) {
@@ -572,6 +601,9 @@ export class FarmThreeCrops {
 
   private spawnBurst(plotIndex: number, kind: FarmVisualEvent['kind']) {
     const wp = gridPointToWorld(plotWorldPoint(plotIndex));
+    const slot = this.slots[plotIndex];
+    if (slot) slot.popSpring.impulse(4.2);
+
     const color =
       kind === 'water'
         ? 0x38bdf8
@@ -583,19 +615,19 @@ export class FarmThreeCrops {
               ? 0xfef08a
               : 0xa16207;
     const mat = this.trackMat(new THREE.MeshBasicMaterial({ color }));
-    const geo = this.trackGeo(new THREE.SphereGeometry(0.06, 6, 6));
+    const geo = this.trackGeo(new THREE.SphereGeometry(0.065, 6, 6));
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 14; i++) {
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(wp.x, 0.45, wp.z);
-      const ang = (i / 10) * Math.PI * 2;
-      const spd = 1.1 + (i % 3) * 0.45;
+      m.position.set(wp.x, 0.5, wp.z);
+      const ang = (i / 14) * Math.PI * 2;
+      const spd = 1.0 + (i % 4) * 0.42;
       this.group.add(m);
       this.bursts.push({
         mesh: m,
-        vel: new THREE.Vector3(Math.cos(ang) * spd, 2.2 + (i % 2) * 0.8, Math.sin(ang) * spd),
+        vel: new THREE.Vector3(Math.cos(ang) * spd, 2.4 + (i % 3) * 0.75, Math.sin(ang) * spd),
         life: 0,
-        maxLife: 0.75,
+        maxLife: 0.85,
       });
     }
   }
@@ -604,6 +636,7 @@ export class FarmThreeCrops {
     plots: readonly MobilePlot[],
     selectedPlot: number | null,
     events: readonly FarmVisualEvent[],
+    windStrength: number,
     dt: number,
     nowSec: number,
     reducedMotion: boolean
@@ -634,6 +667,10 @@ export class FarmThreeCrops {
       if (!data) continue;
 
       slot.selectionRing.visible = selectedPlot === i;
+      if (slot.selectionRing.visible && !reducedMotion) {
+        const s = 1 + Math.sin(nowSec * 5) * 0.04;
+        slot.selectionRing.scale.set(s, s, 1);
+      }
 
       if (data.status === 'locked') {
         slot.lockStake.visible = true;
@@ -656,45 +693,58 @@ export class FarmThreeCrops {
         this.clearCropAnchor(slot.cropAnchor);
         if (data.cropId && (data.status === 'growing' || data.status === 'ready')) {
           slot.cropAnchor.add(this.buildCropMesh(data.cropId, data.artStage, i));
+          slot.popSpring.value = 0.45;
+          slot.popSpring.impulse(3.5);
         }
       }
 
-      // Wind sway & ready pulse
-      if (!reducedMotion && slot.cropAnchor.children.length > 0) {
-        slot.cropAnchor.rotation.z = Math.sin(nowSec * 1.8 + slot.phase) * 0.032;
-        if (data.status === 'ready') {
-          const bob = 1 + Math.sin(nowSec * 3.4 + slot.phase) * 0.04;
-          slot.cropAnchor.scale.set(1, bob, 1);
+      if (slot.cropAnchor.children.length > 0) {
+        const springY = reducedMotion ? 1 : Math.max(0.5, slot.popSpring.step(dt));
+        const invXZ = 1 / Math.sqrt(Math.max(0.5, springY));
+        const readyBob =
+          !reducedMotion && data.status === 'ready' ? Math.sin(nowSec * 3.5 + slot.phase) * 0.045 : 0;
+
+        slot.cropAnchor.scale.set(invXZ, springY + readyBob, invXZ);
+
+        if (!reducedMotion) {
+          const wv = windWave(nowSec, slot.wx, slot.wz, windStrength);
+          slot.cropAnchor.rotation.z = wv;
+          slot.cropAnchor.rotation.x = wv * 0.55;
         } else {
-          slot.cropAnchor.scale.set(1, 1, 1);
+          slot.cropAnchor.rotation.set(0, 0, 0);
         }
       }
 
-      // Quality ring for ready crops
       if (data.status === 'ready' && data.quality && QUALITY_RING_COLORS[data.quality]) {
         slot.qualityRing.visible = true;
-        (slot.qualityRing.material as THREE.MeshBasicMaterial).color.setHex(
-          QUALITY_RING_COLORS[data.quality]
-        );
+        const mat = slot.qualityRing.material as THREE.MeshBasicMaterial;
+        mat.color.setHex(QUALITY_RING_COLORS[data.quality]);
+        mat.opacity = reducedMotion ? 0.72 : 0.55 + Math.sin(nowSec * 4 + slot.phase) * 0.25;
       } else {
         slot.qualityRing.visible = false;
       }
 
-      // Pest orbs circling infected crops
       slot.pestOrbs.forEach((orb, idx) => {
         orb.visible = Boolean(data.pest);
         if (orb.visible) {
-          const ang = nowSec * 2.8 + idx * 2.1 + slot.phase;
-          orb.position.set(Math.cos(ang) * 0.42, 0.6 + Math.sin(ang * 2) * 0.14, Math.sin(ang) * 0.42);
+          const ang = nowSec * 3.1 + idx * 2.1 + slot.phase;
+          orb.position.set(
+            Math.cos(ang) * 0.44,
+            0.62 + Math.sin(ang * 2.4) * 0.16,
+            Math.sin(ang) * 0.44
+          );
         }
       });
 
-      // Fertilizer golden sparkles
       slot.fertSparkles.forEach((sp, idx) => {
         sp.visible = Boolean(data.fertilizer && data.status === 'growing');
         if (sp.visible) {
-          const ang = -nowSec * 1.8 + idx * Math.PI;
-          sp.position.set(Math.cos(ang) * 0.34, 0.38 + ((nowSec * 0.5 + idx * 0.5) % 0.4), Math.sin(ang) * 0.34);
+          const ang = -nowSec * 2.0 + idx * Math.PI;
+          sp.position.set(
+            Math.cos(ang) * 0.35,
+            0.35 + ((nowSec * 0.6 + idx * 0.5) % 0.48),
+            Math.sin(ang) * 0.35
+          );
         }
       });
     }

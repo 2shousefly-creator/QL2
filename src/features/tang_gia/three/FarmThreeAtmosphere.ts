@@ -13,6 +13,7 @@ type AtmospherePreset = {
   hemiGround: THREE.Color;
   hemiIntensity: number;
   exposure: number;
+  windStrength: number;
 };
 
 const PRESETS = {
@@ -28,6 +29,7 @@ const PRESETS = {
     hemiGround: new THREE.Color(0x638f40),
     hemiIntensity: 1.05,
     exposure: 1.08,
+    windStrength: 0.9,
   },
   day_hot_summer: {
     skyTop: new THREE.Color(0x3a94eb),
@@ -41,6 +43,7 @@ const PRESETS = {
     hemiGround: new THREE.Color(0x7d993d),
     hemiIntensity: 1.15,
     exposure: 1.14,
+    windStrength: 0.72,
   },
   day_cool: {
     skyTop: new THREE.Color(0x7ca7cb),
@@ -54,6 +57,7 @@ const PRESETS = {
     hemiGround: new THREE.Color(0x557a49),
     hemiIntensity: 1.15,
     exposure: 1.0,
+    windStrength: 1.32,
   },
   day_rain: {
     skyTop: new THREE.Color(0x475e78),
@@ -67,32 +71,35 @@ const PRESETS = {
     hemiGround: new THREE.Color(0x3a5239),
     hemiIntensity: 0.98,
     exposure: 0.92,
+    windStrength: 1.55,
   },
   night_calm: {
     skyTop: new THREE.Color(0x0c1830),
-    skyBottom: new THREE.Color(0x21395c),
-    fogColor: new THREE.Color(0x162945),
-    fogDensity: 0.014,
-    dirColor: new THREE.Color(0x8cb8ff),
-    dirIntensity: 0.58,
+    skyBottom: new THREE.Color(0x223c62),
+    fogColor: new THREE.Color(0x182c4b),
+    fogDensity: 0.013,
+    dirColor: new THREE.Color(0x94beff),
+    dirIntensity: 0.64,
     dirPos: new THREE.Vector3(-12, 20, -10),
-    hemiSky: new THREE.Color(0x2d4e85),
-    hemiGround: new THREE.Color(0x13211a),
-    hemiIntensity: 0.62,
-    exposure: 0.92,
+    hemiSky: new THREE.Color(0x335794),
+    hemiGround: new THREE.Color(0x162620),
+    hemiIntensity: 0.74,
+    exposure: 0.98,
+    windStrength: 0.65,
   },
   night_rain: {
     skyTop: new THREE.Color(0x091121),
     skyBottom: new THREE.Color(0x18283e),
     fogColor: new THREE.Color(0x122033),
-    fogDensity: 0.022,
-    dirColor: new THREE.Color(0x789cc7),
-    dirIntensity: 0.42,
+    fogDensity: 0.021,
+    dirColor: new THREE.Color(0x7fa5d2),
+    dirIntensity: 0.48,
     dirPos: new THREE.Vector3(-10, 18, -8),
-    hemiSky: new THREE.Color(0x233b5c),
-    hemiGround: new THREE.Color(0x0e1814),
-    hemiIntensity: 0.52,
-    exposure: 0.86,
+    hemiSky: new THREE.Color(0x284369),
+    hemiGround: new THREE.Color(0x111d18),
+    hemiIntensity: 0.62,
+    exposure: 0.92,
+    windStrength: 1.55,
   },
 } satisfies Record<string, AtmospherePreset>;
 
@@ -129,8 +136,9 @@ export class FarmThreeAtmosphere {
   private readonly seasonalCount = 72;
 
   nightMix = 0;
+  windStrength = 0.9;
 
-  constructor(private readonly scene: THREE.Scene) {
+  constructor(scene: THREE.Scene) {
     this.fog = new THREE.FogExp2(0xcce7f6, 0.0085);
     scene.fog = this.fog;
 
@@ -288,6 +296,7 @@ export class FarmThreeAtmosphere {
 
     const targetNight = phase === 'night' ? 1 : 0;
     this.nightMix += (targetNight - this.nightMix) * lerpAlpha;
+    this.windStrength += (preset.windStrength - this.windStrength) * lerpAlpha;
 
     const isRain = weather === 'rain';
     this.rainLines.visible = isRain;
@@ -328,12 +337,12 @@ export class FarmThreeAtmosphere {
       this.seasonalMat.color.setHex(
         showFireflies ? 0xfde047 : SEASON_PARTICLE_COLORS[season]
       );
-      this.seasonalMat.size = showFireflies ? 0.2 : season === 'autumn' ? 0.19 : 0.14;
+      this.seasonalMat.size = showFireflies ? 0.22 : season === 'autumn' ? 0.19 : 0.15;
       this.seasonalMat.opacity = showFireflies
-        ? 0.55 + Math.sin(nowSec * 3.2) * 0.35
+        ? 0.58 + Math.sin(nowSec * 3.2) * 0.35
         : phase === 'night'
-          ? 0.4
-          : 0.72;
+          ? 0.42
+          : 0.74;
 
       const arr = this.seasonalPositions;
       for (let i = 0; i < this.seasonalCount; i++) {
@@ -347,7 +356,7 @@ export class FarmThreeAtmosphere {
           arr[idx + 1] -= dt * 1.15;
           if (arr[idx + 1] < 0.1) arr[idx + 1] = 7.5;
         } else {
-          arr[idx] += dt * 0.65;
+          arr[idx] += dt * (0.55 * this.windStrength);
           arr[idx + 1] -= dt * (season === 'summer' ? 0.25 : 0.65);
           arr[idx + 2] += Math.cos(nowSec * 0.7 + i) * dt * 0.25;
           if (arr[idx] > 15) arr[idx] = -15;

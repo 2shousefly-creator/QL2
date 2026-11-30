@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FARM_ANCHORS, FARM_PEN, plotWorldPoint } from '../farmWorldLayout';
+import { FARM_PEN, plotWorldPoint } from '../farmWorldLayout';
 import type { FarmThreeHitTarget } from './FarmThreeCoords';
 import { FARM_THREE_BOUNDS, gridPointToWorld, gridToWorld } from './FarmThreeCoords';
 import { FarmThreeTextures } from './FarmThreeTextures';
@@ -74,13 +74,14 @@ export function mountFarmThreeScene(
 
   scene.add(environment.group, crops.group, animals.group, farmer.group);
 
-  // Camera state (isometric-style elevated 3/4 view over garden by default)
   const gardenFocus = gridToWorld(3.8, 6.2);
   let camTargetX = gardenFocus.x;
   let camTargetZ = gardenFocus.z;
   let goalTargetX = gardenFocus.x;
   let goalTargetZ = gardenFocus.z;
-  let zoomFactor = 1.0; // 0.65 (wide) .. 1.9 (close-up)
+  let panVelX = 0;
+  let panVelZ = 0;
+  let zoomFactor = 1.0;
   let goalZoom = 1.0;
   let following = false;
   let lastPushNonce = 0;
@@ -99,7 +100,6 @@ export function mountFarmThreeScene(
     camera.updateProjectionMatrix();
     if (!viewInitialized) {
       viewInitialized = true;
-      // Portrait mobile starts zoomed slightly comfortably out so the 4x6 garden fits cleanly
       if (width < 540) {
         zoomFactor = 0.88;
         goalZoom = 0.88;
@@ -129,6 +129,8 @@ export function mountFarmThreeScene(
   const controls: FarmWorldControls = {
     focus(target) {
       following = false;
+      panVelX = 0;
+      panVelZ = 0;
       let wp: { x: number; z: number };
       if (target === 'pen') {
         wp = gridToWorld((FARM_PEN.left + FARM_PEN.right) / 2 - 0.5, (FARM_PEN.top + FARM_PEN.bottom) / 2);
@@ -148,6 +150,8 @@ export function mountFarmThreeScene(
     },
     focusPlot(index) {
       following = false;
+      panVelX = 0;
+      panVelZ = 0;
       const wp = gridPointToWorld(plotWorldPoint(index));
       [goalTargetX, goalTargetZ] = clampTarget(wp.x, wp.z);
       if (reducedMotion) {
@@ -158,6 +162,8 @@ export function mountFarmThreeScene(
     },
     follow(value) {
       following = value;
+      panVelX = 0;
+      panVelZ = 0;
       callbacks.onReady(controls, following, Math.round(goalZoom * 100));
     },
     zoom(factor) {
@@ -175,7 +181,6 @@ export function mountFarmThreeScene(
 
   callbacks.onReady(controls, following, Math.round(zoomFactor * 100));
 
-  // Raycasting & Touch/Pointer Pan/Pinch Controls
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
   const activePointers = new Map<number, { x: number; y: number }>();
@@ -187,9 +192,11 @@ export function mountFarmThreeScene(
     if (props.blocked) return;
     switch (hit.type) {
       case 'plot':
+        crops.triggerTapBounce(hit.index);
         props.selectPlot(hit.index);
         break;
       case 'animal':
+        animals.triggerTapJoy(hit.id);
         props.selectAnimal(hit.id);
         break;
       case 'trough':
@@ -236,6 +243,8 @@ export function mountFarmThreeScene(
 
   const onPointerDown = (e: PointerEvent) => {
     if (props.blocked) return;
+    panVelX = 0;
+    panVelZ = 0;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
       renderer.domElement.setPointerCapture(e.pointerId);
@@ -266,6 +275,9 @@ export function mountFarmThreeScene(
         [goalTargetX, goalTargetZ] = clampTarget(goalTargetX + worldDx, goalTargetZ + worldDz);
         camTargetX = goalTargetX;
         camTargetZ = goalTargetZ;
+        // Record flick inertia velocity
+        panVelX = worldDx * 42;
+        panVelZ = worldDz * 42;
       }
     } else if (activePointers.size === 2) {
       const pts = [...activePointers.values()];
@@ -286,6 +298,8 @@ export function mountFarmThreeScene(
       renderer.domElement.releasePointerCapture(e.pointerId);
     } catch {}
     if (wasSingle && dragStart && movedDistance <= 9) {
+      panVelX = 0;
+      panVelZ = 0;
       handleTap(e.clientX, e.clientY);
     }
     if (activePointers.size === 0) {
@@ -308,7 +322,6 @@ export function mountFarmThreeScene(
   dom.addEventListener('pointercancel', onPointerUp);
   dom.addEventListener('wheel', onWheel, { passive: false });
 
-  // Reusable vectors for projecting 3D anchors to DOM pixel coords
   const projVec = new THREE.Vector3();
   const projectToScreen = (world: THREE.Vector3): ScreenAnchor => {
     projVec.copy(world).project(camera);
@@ -331,7 +344,6 @@ export function mountFarmThreeScene(
     return new THREE.Vector3(wp.x, 0.92, wp.z);
   });
 
-  // Main render loop
   let lastPerfMs = performance.now();
   let rafId = 0;
 
@@ -348,7 +360,6 @@ export function mountFarmThreeScene(
     const nowSec = nowMs * 0.001;
 
     try {
-      // Handle camera push notifications
       if (props.pushTarget && props.pushTarget.nonce !== lastPushNonce) {
         lastPushNonce = props.pushTarget.nonce;
         controls.focus(props.pushTarget.section);
@@ -359,7 +370,14 @@ export function mountFarmThreeScene(
         controls.focus('worker');
       }
       if (following && farmer.group.visible) {
+        panVelX = 0;
+        panVelZ = 0;
         [goalTargetX, goalTargetZ] = clampTarget(farmer.group.position.x, farmer.group.position.z);
+      } else if (activePointers.size === 0 && !reducedMotion && (Math.abs(panVelX) > 0.02 || Math.abs(panVelZ) > 0.02)) {
+        [goalTargetX, goalTargetZ] = clampTarget(goalTargetX + panVelX * dt, goalTargetZ + panVelZ * dt);
+        const friction = Math.pow(0.015, dt);
+        panVelX *= friction;
+        panVelZ *= friction;
       }
 
       const camSmooth = reducedMotion ? 1 : Math.min(1, dt * 8.5);
@@ -376,16 +394,33 @@ export function mountFarmThreeScene(
 
       const snap = props.snapshot;
       const isNight = snap.phase === 'night';
+      const isRain = snap.weather === 'rain';
 
       atmosphere.update(dt, nowSec, snap.phase, snap.weather, snap.season, reducedMotion, renderer);
-      environment.update(snap.season, snap.feed, atmosphere.nightMix, nowSec, reducedMotion, snap.upgrades);
-      crops.update(snap.plots, props.selectedPlot, props.events, dt, nowSec, reducedMotion);
+      environment.update(
+        snap.season,
+        snap.feed,
+        atmosphere.nightMix,
+        atmosphere.windStrength,
+        nowSec,
+        reducedMotion,
+        isRain,
+        snap.upgrades
+      );
+      crops.update(
+        snap.plots,
+        props.selectedPlot,
+        props.events,
+        atmosphere.windStrength,
+        dt,
+        nowSec,
+        reducedMotion
+      );
       animals.update(snap.animals, props.selectedAnimal, snap.feed, isNight, dt, nowSec, reducedMotion);
       farmer.update(snap.worker, isNight, dt, nowMs, reducedMotion);
 
       renderer.render(scene, camera);
 
-      // Emit projected HUD coordinates (trough %, farmer chip, plot chips)
       const troughAnchor = projectToScreen(environment.troughHudWorldPos);
       const farmerAnchor = projectToScreen(farmer.worldPos);
       const plotChips: PlotScreenChip[] = [];

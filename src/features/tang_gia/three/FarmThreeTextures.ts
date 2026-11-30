@@ -28,113 +28,141 @@ export class FarmThreeTextures {
   readonly straw: THREE.CanvasTexture;
   readonly wood: THREE.CanvasTexture;
   readonly roofTile: THREE.CanvasTexture;
+  readonly barnSiding: THREE.CanvasTexture;
   readonly feedGrain: THREE.CanvasTexture;
+  readonly lightPool: THREE.CanvasTexture;
 
   constructor() {
     this.grass = this.buildGrassTexture();
     this.cobble = this.buildCobbleTexture();
-    this.soilNormal = this.buildSoilTexture('#5e3b22', '#462a17', '#754d30', false);
-    this.soilWet = this.buildSoilTexture('#3b2313', '#27160b', '#4d301d', false);
-    this.soilDry = this.buildSoilTexture('#9c774d', '#7b5834', '#b48d61', true);
+    this.soilNormal = this.buildSoilTexture('#5d3a21', '#422714', '#794f31', false);
+    this.soilWet = this.buildSoilTexture('#351e0f', '#211107', '#492b19', false);
+    this.soilDry = this.buildSoilTexture('#a27b4f', '#7e5932', '#b99264', true);
     this.straw = this.buildStrawTexture();
     this.wood = this.buildWoodTexture();
     this.roofTile = this.buildRoofTileTexture();
+    this.barnSiding = this.buildBarnSidingTexture();
     this.feedGrain = this.buildFeedGrainTexture();
+    this.lightPool = this.buildLightPoolTexture();
   }
 
   private buildGrassTexture(): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(256, 256);
-    ctx.fillStyle = '#5c9d42';
-    ctx.fillRect(0, 0, 256, 256);
+    const [c, ctx] = createCanvas(512, 512);
+    ctx.fillStyle = '#5a9b40';
+    ctx.fillRect(0, 0, 512, 512);
 
-    // Soft dappled meadow patches
-    for (let i = 0; i < 42; i++) {
-      const x = ((i * 73) % 256);
-      const y = ((i * 137) % 256);
-      const r = 18 + (i % 5) * 8;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 198, 78, 0.25)' : 'rgba(63, 121, 45, 0.22)';
+    // Organic dappled meadow variation
+    for (let i = 0; i < 95; i++) {
+      const x = (i * 107) % 512;
+      const y = (i * 193) % 512;
+      const r = 24 + (i % 6) * 12;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(138, 206, 82, 0.24)' : i % 3 === 1 ? 'rgba(56, 112, 40, 0.24)' : 'rgba(110, 178, 66, 0.2)';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Crisp painted grass tufts
-    for (let i = 0; i < 320; i++) {
-      const x = ((i * 97 + 13) % 256);
-      const y = ((i * 53 + 29) % 256);
-      ctx.strokeStyle = i % 3 === 0 ? '#7ec856' : i % 3 === 1 ? '#4d8a37' : '#96d869';
-      ctx.lineWidth = 1.6;
+    // Fine painted grass blades + clover dots
+    for (let i = 0; i < 820; i++) {
+      const x = (i * 137 + 19) % 512;
+      const y = (i * 89 + 37) % 512;
+      ctx.strokeStyle = i % 3 === 0 ? '#85d05a' : i % 3 === 1 ? '#488433' : '#9ee070';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(x, y + 6);
-      ctx.lineTo(x - 2, y);
-      ctx.moveTo(x + 2, y + 6);
-      ctx.lineTo(x + 3, y - 1);
+      ctx.moveTo(x, y + 9);
+      ctx.lineTo(x - 3, y);
+      ctx.moveTo(x + 3, y + 9);
+      ctx.lineTo(x + 5, y - 1);
       ctx.stroke();
+
+      if (i % 19 === 0) {
+        ctx.fillStyle = 'rgba(255, 250, 210, 0.42)';
+        ctx.beginPath();
+        ctx.arc(x + 4, y + 2, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     return makeTex(c, 16, 16);
   }
 
   private buildCobbleTexture(): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(256, 256);
-    ctx.fillStyle = '#8b8070';
-    ctx.fillRect(0, 0, 256, 256);
+    const [c, ctx] = createCanvas(512, 512);
+    ctx.fillStyle = '#6f6759';
+    ctx.fillRect(0, 0, 512, 512);
 
-    const cols = 4;
-    const rows = 4;
-    const w = 256 / cols;
-    const h = 256 / rows;
-    const stoneColors = ['#cbbba4', '#bfb098', '#d4c6b0', '#b5a48c'];
+    // Subtle moss tint in stone joints
+    for (let i = 0; i < 64; i++) {
+      ctx.fillStyle = 'rgba(84, 128, 62, 0.24)';
+      ctx.beginPath();
+      ctx.arc((i * 83) % 512, (i * 149) % 512, 16 + (i % 4) * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const cols = 6;
+    const rows = 6;
+    const w = 512 / cols;
+    const h = 512 / rows;
+    const stoneColors = ['#cbbba3', '#bfb098', '#d7c9b4', '#b4a38a', '#c4b49c'];
 
     for (let r = 0; r < rows; r++) {
       const offset = (r % 2) * (w * 0.5);
       for (let col = -1; col <= cols; col++) {
-        const x = col * w + offset + 4;
-        const y = r * h + 4;
-        ctx.fillStyle = stoneColors[(r * 3 + col + 4) % stoneColors.length];
+        const idx = Math.abs(r * 7 + col * 3);
+        const x = col * w + offset + 5;
+        const y = r * h + 5;
+        const sw = w - 10;
+        const sh = h - 10;
+
+        ctx.fillStyle = stoneColors[idx % stoneColors.length];
         ctx.beginPath();
-        ctx.roundRect(x, y, w - 8, h - 8, 12);
+        ctx.roundRect(x, y, sw, sh, 16);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
-        ctx.lineWidth = 2;
+
+        // Top highlight bevel + bottom shadow edge
+        ctx.strokeStyle = 'rgba(255, 252, 240, 0.36)';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+        ctx.fillRect(x + 6, y + sh - 7, sw - 12, 4);
       }
     }
     return makeTex(c, 1, 1);
   }
 
   private buildSoilTexture(base: string, dark: string, light: string, cracked: boolean): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(256, 256);
+    const [c, ctx] = createCanvas(512, 512);
     ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
 
-    // Tilled garden furrows
-    for (let y = 14; y < 256; y += 36) {
+    // Rich deep tilled garden furrows
+    for (let y = 20; y < 512; y += 64) {
       ctx.fillStyle = dark;
-      ctx.fillRect(0, y, 256, 11);
+      ctx.fillRect(0, y, 512, 22);
       ctx.fillStyle = light;
-      ctx.fillRect(0, y + 11, 256, 7);
+      ctx.fillRect(0, y + 22, 512, 14);
     }
 
-    // Soil clods
-    for (let i = 0; i < 120; i++) {
-      const x = (i * 67 + 19) % 256;
-      const y = (i * 113 + 7) % 256;
+    // Organic soil clods
+    for (let i = 0; i < 360; i++) {
+      const x = (i * 97 + 23) % 512;
+      const y = (i * 163 + 11) % 512;
       ctx.fillStyle = i % 2 === 0 ? dark : light;
       ctx.beginPath();
-      ctx.arc(x, y, 2.2 + (i % 3), 0, Math.PI * 2);
+      ctx.arc(x, y, 3 + (i % 4) * 1.4, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (cracked) {
-      ctx.strokeStyle = 'rgba(54, 34, 18, 0.55)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 16; i++) {
-        const sx = (i * 59) % 220 + 18;
-        const sy = (i * 83) % 220 + 18;
+      ctx.strokeStyle = 'rgba(54, 34, 18, 0.6)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 28; i++) {
+        const sx = (i * 89) % 450 + 30;
+        const sy = (i * 127) % 450 + 30;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + 18, sy + 9);
-        ctx.lineTo(sx + 32, sy - 4);
+        ctx.lineTo(sx + 28, sy + 14);
+        ctx.lineTo(sx + 48, sy - 6);
         ctx.stroke();
       }
     }
@@ -142,66 +170,107 @@ export class FarmThreeTextures {
   }
 
   private buildStrawTexture(): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(256, 256);
-    ctx.fillStyle = '#c5a562';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 240; i++) {
-      const x = (i * 47) % 256;
-      const y = (i * 89) % 256;
+    const [c, ctx] = createCanvas(512, 512);
+    ctx.fillStyle = '#c4a25e';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 620; i++) {
+      const x = (i * 73) % 512;
+      const y = (i * 139) % 512;
       const angle = ((i * 37) % 314) / 100;
-      ctx.strokeStyle = i % 2 === 0 ? '#dfc07b' : '#a88743';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = i % 3 === 0 ? '#e3c47d' : i % 3 === 1 ? '#aa8844' : '#f1d693';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(angle) * 14, y + Math.sin(angle) * 14);
+      ctx.lineTo(x + Math.cos(angle) * 20, y + Math.sin(angle) * 20);
       ctx.stroke();
     }
     return makeTex(c, 4, 4);
   }
 
   private buildWoodTexture(): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(256, 256);
-    ctx.fillStyle = '#9c683d';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 32) {
-      ctx.fillStyle = y % 64 === 0 ? '#8c5a32' : '#ab7548';
-      ctx.fillRect(0, y, 256, 30);
-      ctx.fillStyle = '#5e391b';
-      ctx.fillRect(0, y + 30, 256, 2);
+    const [c, ctx] = createCanvas(512, 512);
+    ctx.fillStyle = '#9c673b';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 64) {
+      ctx.fillStyle = y % 128 === 0 ? '#8c5a31' : '#ad7749';
+      ctx.fillRect(0, y, 512, 60);
+      ctx.fillStyle = '#583418';
+      ctx.fillRect(0, y + 60, 512, 4);
+
+      // Subtle wood grain & knots
+      ctx.strokeStyle = 'rgba(72, 40, 18, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y + 22);
+      ctx.bezierCurveTo(170, y + 14, 340, y + 32, 512, y + 20);
+      ctx.stroke();
     }
     return makeTex(c, 1, 1);
   }
 
   private buildRoofTileTexture(): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(256, 256);
-    ctx.fillStyle = '#b94832';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let row = 0; row < 8; row++) {
-      const y = row * 32;
-      for (let col = 0; col < 8; col++) {
-        const x = col * 32 + ((row % 2) * 16);
-        ctx.fillStyle = (row + col) % 2 === 0 ? '#cc573f' : '#a83d29';
+    const [c, ctx] = createCanvas(512, 512);
+    ctx.fillStyle = '#b4422c';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let row = 0; row < 12; row++) {
+      const y = row * (512 / 12);
+      const h = 512 / 12;
+      for (let col = -1; col < 12; col++) {
+        const w = 512 / 10;
+        const x = col * w + ((row % 2) * w * 0.5);
+        ctx.fillStyle = (row + col) % 2 === 0 ? '#cb543c' : '#a13825';
         ctx.beginPath();
-        ctx.roundRect(x - 14, y + 2, 28, 28, 6);
+        ctx.roundRect(x + 2, y + 2, w - 4, h - 2, 10);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 224, 200, 0.2)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
     }
     return makeTex(c, 2, 2);
   }
 
+  private buildBarnSidingTexture(): THREE.CanvasTexture {
+    const [c, ctx] = createCanvas(256, 256);
+    ctx.fillStyle = '#b83728';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 32) {
+      ctx.fillStyle = x % 64 === 0 ? '#c43e2e' : '#aa3123';
+      ctx.fillRect(x, 0, 29, 256);
+      ctx.fillStyle = '#6f1d13';
+      ctx.fillRect(x + 29, 0, 3, 256);
+    }
+    return makeTex(c, 2, 1);
+  }
+
   private buildFeedGrainTexture(): THREE.CanvasTexture {
-    const [c, ctx] = createCanvas(128, 128);
+    const [c, ctx] = createCanvas(256, 256);
     ctx.fillStyle = '#eab308';
-    ctx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 200; i++) {
-      const x = (i * 37) % 128;
-      const y = (i * 71) % 128;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 420; i++) {
+      const x = (i * 59) % 256;
+      const y = (i * 103) % 256;
       ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#ca8a04' : '#f59e0b';
       ctx.beginPath();
-      ctx.ellipse(x, y, 3, 2, i, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 4.5, 2.8, i, 0, Math.PI * 2);
       ctx.fill();
     }
     return makeTex(c, 2, 1);
+  }
+
+  private buildLightPoolTexture(): THREE.CanvasTexture {
+    const [c, ctx] = createCanvas(256, 256);
+    const grad = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255, 214, 130, 0.92)');
+    grad.addColorStop(0.35, 'rgba(255, 184, 77, 0.48)');
+    grad.addColorStop(0.7, 'rgba(255, 158, 48, 0.14)');
+    grad.addColorStop(1, 'rgba(255, 140, 30, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   dispose() {
@@ -213,6 +282,8 @@ export class FarmThreeTextures {
     this.straw.dispose();
     this.wood.dispose();
     this.roofTile.dispose();
+    this.barnSiding.dispose();
     this.feedGrain.dispose();
+    this.lightPool.dispose();
   }
 }

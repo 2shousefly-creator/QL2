@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AnimalTypeId } from '../farmTypes';
 import type { MobileAnimal } from '../mobile/mobileTypes';
 import { PEN_PADDOCK_WORLD } from './FarmThreeCoords';
+import { lerpAngle, SpringScalar } from './FarmThreeMotionKit';
 
 type SpeciesVisualSpec = {
   bodyColor: number;
@@ -131,12 +132,15 @@ const SPECIES_SPECS: Record<AnimalTypeId, SpeciesVisualSpec> = {
   },
 };
 
+type AnimalBehaviorState = 'walk' | 'idle_look' | 'peck' | 'eat_trough' | 'wing_flap';
+
 type AnimalAgent = {
   id: string;
   species: AnimalTypeId;
   root: THREE.Group;
   bodyGroup: THREE.Group;
   headGroup: THREE.Group;
+  tailGroup: THREE.Object3D;
   leftWing: THREE.Mesh;
   rightWing: THREE.Mesh;
   leftLeg: THREE.Mesh;
@@ -147,8 +151,10 @@ type AnimalAgent = {
   target: THREE.Vector2;
   yaw: number;
   speed: number;
-  waitTimer: number;
-  peckTimer: number;
+  state: AnimalBehaviorState;
+  stateTimer: number;
+  hopSpring: SpringScalar;
+  flapTimer: number;
   seed: number;
 };
 
@@ -157,8 +163,6 @@ export class FarmThreeAnimals {
   private readonly agents = new Map<string, AnimalAgent>();
   private readonly disposableGeos: THREE.BufferGeometry[] = [];
   private readonly disposableMats: THREE.Material[] = [];
-
-  constructor() {}
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
     this.disposableGeos.push(g);
@@ -191,11 +195,15 @@ export class FarmThreeAnimals {
     return inBarn || inTrough;
   }
 
+  private isNearTrough(x: number, z: number): boolean {
+    const t = PEN_PADDOCK_WORLD.troughBox;
+    return x >= t.minX - 0.5 && x <= t.maxX + 1.35 && z >= t.minZ - 0.4 && z <= t.maxZ + 0.4;
+  }
+
   private pickValidWaypoint(agent: { seed: number }, hasFeed: boolean): THREE.Vector2 {
-    // 25% chance when trough has feed to wander closer to the feed trough
-    if (hasFeed && this.nextRand(agent) < 0.25) {
-      const tx = PEN_PADDOCK_WORLD.troughBox.maxX + 0.45 + this.nextRand(agent) * 1.1;
-      const tz = PEN_PADDOCK_WORLD.troughBox.minZ + this.nextRand(agent) * 1.9;
+    if (hasFeed && this.nextRand(agent) < 0.28) {
+      const tx = PEN_PADDOCK_WORLD.troughBox.maxX + 0.42 + this.nextRand(agent) * 0.9;
+      const tz = PEN_PADDOCK_WORLD.troughBox.minZ + this.nextRand(agent) * 1.75;
       if (!this.isInsideObstacle(tx, tz)) return new THREE.Vector2(tx, tz);
     }
 
@@ -214,6 +222,14 @@ export class FarmThreeAnimals {
     );
   }
 
+  triggerTapJoy(animalId: string) {
+    const agent = this.agents.get(animalId);
+    if (agent) {
+      agent.hopSpring.impulse(4.8);
+      agent.flapTimer = 0.75;
+    }
+  }
+
   private buildAgent(animal: MobileAnimal): AnimalAgent {
     const spec = SPECIES_SPECS[animal.species] ?? SPECIES_SPECS.chicken;
     const seedObj = { seed: this.hashId(animal.id) || 1 };
@@ -222,31 +238,40 @@ export class FarmThreeAnimals {
     const root = new THREE.Group();
     root.position.set(startPos.x, 0, startPos.y);
 
-    const bodyMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.72 }));
-    const wingMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.wingColor, roughness: 0.75 }));
-    const beakMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.beakColor, roughness: 0.55 }));
-    const accMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.6 }));
-    const eyeMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 }));
+    const bodyMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.7 }));
+    const wingMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.wingColor, roughness: 0.72 }));
+    const beakMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.beakColor, roughness: 0.5 }));
+    const accMat = this.trackMat(new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.55 }));
+    const whiteMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
+    const pupilMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }));
 
-    const legGeo = this.trackGeo(new THREE.CylinderGeometry(0.024, 0.02, spec.legHeight, 6));
+    const legGeo = this.trackGeo(new THREE.CylinderGeometry(0.025, 0.02, spec.legHeight, 6));
+    const footGeo = this.trackGeo(new THREE.BoxGeometry(0.06, 0.02, 0.09));
     const leftLeg = new THREE.Mesh(legGeo, beakMat);
     leftLeg.position.set(-0.09, spec.legHeight * 0.5, 0);
+    const lFoot = new THREE.Mesh(footGeo, beakMat);
+    lFoot.position.set(0, -spec.legHeight * 0.45, 0.025);
+    leftLeg.add(lFoot);
+
     const rightLeg = new THREE.Mesh(legGeo, beakMat);
     rightLeg.position.set(0.09, spec.legHeight * 0.5, 0);
+    const rFoot = new THREE.Mesh(footGeo, beakMat);
+    rFoot.position.set(0, -spec.legHeight * 0.45, 0.025);
+    rightLeg.add(rFoot);
     root.add(leftLeg, rightLeg);
 
     const bodyGroup = new THREE.Group();
     bodyGroup.position.y = spec.legHeight + 0.16 * spec.bodyScale[1];
     root.add(bodyGroup);
 
-    const torso = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.22, 14, 12)), bodyMat);
+    const torso = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.22, 16, 12)), bodyMat);
     torso.scale.set(...spec.bodyScale);
     torso.castShadow = true;
     torso.receiveShadow = true;
     bodyGroup.add(torso);
 
-    const wingGeo = this.trackGeo(new THREE.SphereGeometry(0.14, 10, 8));
-    wingGeo.scale(0.38, 0.72, 1.15);
+    const wingGeo = this.trackGeo(new THREE.SphereGeometry(0.145, 10, 8));
+    wingGeo.scale(0.38, 0.72, 1.18);
     const leftWing = new THREE.Mesh(wingGeo, wingMat);
     leftWing.position.set(-0.21 * spec.bodyScale[0], 0.02, -0.02);
     leftWing.castShadow = true;
@@ -255,24 +280,41 @@ export class FarmThreeAnimals {
     rightWing.castShadow = true;
     bodyGroup.add(leftWing, rightWing);
 
-    // Tail or Peafowl/Turkey fan
+    // Expressive tail or Peafowl/Turkey fan
+    let tailGroup: THREE.Object3D;
     if (spec.hasFanTail) {
+      const fanG = new THREE.Group();
       const fanMat = this.trackMat(
-        new THREE.MeshStandardMaterial({ color: spec.fanColor ?? spec.wingColor, roughness: 0.68, side: THREE.DoubleSide })
+        new THREE.MeshStandardMaterial({
+          color: spec.fanColor ?? spec.wingColor,
+          roughness: 0.65,
+          side: THREE.DoubleSide,
+        })
       );
-      const fan = new THREE.Mesh(this.trackGeo(new THREE.CircleGeometry(0.32, 12, 0, Math.PI)), fanMat);
-      fan.position.set(0, 0.18, -0.22 * spec.bodyScale[2]);
+      const fan = new THREE.Mesh(this.trackGeo(new THREE.CircleGeometry(0.34, 14, 0, Math.PI)), fanMat);
       fan.rotation.x = -0.25;
       fan.castShadow = true;
-      bodyGroup.add(fan);
+      fanG.add(fan);
+      if (animal.species === 'peafowl') {
+        for (let t = 0; t < 5; t++) {
+          const ang = 0.35 + (t / 4) * (Math.PI - 0.7);
+          const spot = new THREE.Mesh(this.trackGeo(new THREE.CircleGeometry(0.036, 8)), accMat);
+          spot.position.set(Math.cos(ang) * 0.25, Math.sin(ang) * 0.25, 0.02);
+          fanG.add(spot);
+        }
+      }
+      fanG.position.set(0, 0.18, -0.22 * spec.bodyScale[2]);
+      bodyGroup.add(fanG);
+      tailGroup = fanG;
     } else {
-      const tail = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.08, 0.22, 8)), wingMat);
+      const tail = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.085, 0.24, 8)), wingMat);
       tail.position.set(0, 0.1, -0.23 * spec.bodyScale[2]);
       tail.rotation.x = -0.95;
       bodyGroup.add(tail);
+      tailGroup = tail;
     }
 
-    // Neck & Head
+    // Neck & Expressive Head
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 0.1 * spec.bodyScale[1], 0.18 * spec.bodyScale[2]);
     bodyGroup.add(headGroup);
@@ -284,30 +326,35 @@ export class FarmThreeAnimals {
     neck.position.y = (spec.neckHeight + 0.04) * 0.5;
     headGroup.add(neck);
 
-    const head = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.115, 12, 10)), bodyMat);
+    const head = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.118, 12, 10)), bodyMat);
     head.position.set(0, spec.neckHeight + 0.08, 0.02);
     head.castShadow = true;
     headGroup.add(head);
 
-    const beak = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.042, 0.11, 8)), beakMat);
+    const beak = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.044, 0.115, 8)), beakMat);
     beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, spec.neckHeight + 0.06, 0.15);
+    beak.position.set(0, spec.neckHeight + 0.06, 0.155);
     headGroup.add(beak);
 
-    for (const ex of [-0.075, 0.075]) {
-      const eye = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.02, 6, 6)), eyeMat);
-      eye.position.set(ex, spec.neckHeight + 0.1, 0.09);
-      headGroup.add(eye);
+    // Expressive eyes (white sclera + pupil)
+    for (const ex of [-0.074, 0.074]) {
+      const sclera = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.025, 6, 6)), whiteMat);
+      sclera.position.set(ex, spec.neckHeight + 0.1, 0.086);
+      const pupil = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.015, 6, 6)), pupilMat);
+      pupil.position.set(ex * 1.06, spec.neckHeight + 0.1, 0.105);
+      headGroup.add(sclera, pupil);
     }
 
     if (spec.hasComb) {
-      const comb = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.035, 0.075, 0.11)), accMat);
-      comb.position.set(0, spec.neckHeight + 0.19, 0.03);
-      headGroup.add(comb);
+      const comb = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.036, 0.08, 0.12)), accMat);
+      comb.position.set(0, spec.neckHeight + 0.195, 0.03);
+      const wattle = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.032, 6, 6)), accMat);
+      wattle.position.set(0, spec.neckHeight + 0.01, 0.11);
+      headGroup.add(comb, wattle);
     }
 
     const selectionRing = new THREE.Mesh(
-      this.trackGeo(new THREE.RingGeometry(0.32, 0.4, 24)).rotateX(-Math.PI / 2),
+      this.trackGeo(new THREE.RingGeometry(0.32, 0.41, 28)).rotateX(-Math.PI / 2),
       this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92 }))
     );
     selectionRing.position.y = 0.06;
@@ -320,13 +367,13 @@ export class FarmThreeAnimals {
         new THREE.MeshStandardMaterial({
           color: 0xfef3c7,
           emissive: new THREE.Color(0xf59e0b),
-          emissiveIntensity: 0.35,
+          emissiveIntensity: 0.4,
           roughness: 0.35,
         })
       )
     );
     eggBadge.scale.set(1, 1.32, 1);
-    eggBadge.position.set(0, spec.legHeight + 0.68, 0);
+    eggBadge.position.set(0, spec.legHeight + 0.7, 0);
     eggBadge.visible = false;
     root.add(eggBadge);
 
@@ -343,6 +390,7 @@ export class FarmThreeAnimals {
       root,
       bodyGroup,
       headGroup,
+      tailGroup,
       leftWing,
       rightWing,
       leftLeg,
@@ -352,9 +400,11 @@ export class FarmThreeAnimals {
       pos: startPos,
       target,
       yaw: seedObj.seed % 6,
-      speed: 0.55 + this.nextRand(seedObj) * 0.35,
-      waitTimer: 0.8 + this.nextRand(seedObj) * 2.5,
-      peckTimer: 0,
+      speed: 0.58 + this.nextRand(seedObj) * 0.34,
+      state: 'walk',
+      stateTimer: 1.5 + this.nextRand(seedObj) * 2.5,
+      hopSpring: new SpringScalar(0, 220, 14),
+      flapTimer: 0,
       seed: seedObj.seed,
     };
   }
@@ -392,11 +442,13 @@ export class FarmThreeAnimals {
     for (let i = 0; i < animals.length; i++) {
       const animal = animals[i];
       const agent = list[i];
+      const spec = SPECIES_SPECS[animal.species] ?? SPECIES_SPECS.chicken;
+      const baseBodyY = spec.legHeight + 0.16 * spec.bodyScale[1];
 
       agent.selectionRing.visible = selectedAnimalId === animal.id;
       agent.eggBadge.visible = !animal.dead && animal.storedEggs > 0;
       if (agent.eggBadge.visible && !reducedMotion) {
-        agent.eggBadge.position.y = 0.88 + Math.sin(nowSec * 4.2 + i) * 0.08;
+        agent.eggBadge.position.y = 0.9 + Math.sin(nowSec * 4.2 + i) * 0.08;
       }
 
       agent.root.scale.setScalar(Math.max(0.65, Math.min(1.45, animal.scale)));
@@ -408,89 +460,128 @@ export class FarmThreeAnimals {
       }
       agent.bodyGroup.rotation.z = 0;
 
+      // Tap joy hop spring & wing flutter
+      const hopY = reducedMotion ? 0 : Math.max(0, agent.hopSpring.step(dt) * 0.16);
+      if (agent.flapTimer > 0) {
+        agent.flapTimer = Math.max(0, agent.flapTimer - dt);
+        const flap = Math.sin(nowSec * 28) * 0.85;
+        agent.leftWing.rotation.z = -0.35 + flap;
+        agent.rightWing.rotation.z = 0.35 - flap;
+      } else {
+        agent.leftWing.rotation.z *= Math.max(0, 1 - dt * 10);
+        agent.rightWing.rotation.z *= Math.max(0, 1 - dt * 10);
+      }
+
       if (reducedMotion || isNight) {
-        // Resting peacefully at night
-        agent.bodyGroup.position.y = isNight ? 0.18 : 0.32;
-        agent.headGroup.rotation.x = isNight ? 0.28 : 0;
+        // Peaceful sleeping / calm breathing at night
+        const breath = isNight && !reducedMotion ? 1 + Math.sin(nowSec * 1.8 + i) * 0.035 : 1;
+        agent.bodyGroup.position.y = (isNight ? 0.17 : baseBodyY) + hopY;
+        agent.bodyGroup.scale.set(breath, 2 - breath, breath);
+        agent.headGroup.rotation.x = isNight ? 0.32 : 0;
         agent.leftLeg.rotation.x = 0;
         agent.rightLeg.rotation.x = 0;
         continue;
       }
+      agent.bodyGroup.scale.set(1, 1, 1);
 
-      if (agent.waitTimer > 0) {
-        agent.waitTimer -= dt;
-        // Natural ground pecking / glancing while idle
-        agent.peckTimer += dt;
-        const peckWave = Math.sin(agent.peckTimer * 7.5);
-        agent.headGroup.rotation.x = peckWave > 0.35 ? 0.55 : 0;
-        agent.headGroup.rotation.y = Math.sin(agent.peckTimer * 1.4) * 0.25;
-        agent.leftLeg.rotation.x = 0;
-        agent.rightLeg.rotation.x = 0;
-        agent.bodyGroup.rotation.z = 0;
-        if (agent.waitTimer <= 0) {
+      agent.stateTimer -= dt;
+
+      if (agent.state === 'walk') {
+        const toTarget = new THREE.Vector2().subVectors(agent.target, agent.pos);
+        const dist = toTarget.length();
+        if (dist < 0.24 || agent.stateTimer <= 0) {
+          const nearTrough = hasFeed && this.isNearTrough(agent.pos.x, agent.pos.y);
+          const roll = this.nextRand(agent);
+          agent.state = nearTrough && roll < 0.65
+            ? 'eat_trough'
+            : roll < 0.5
+              ? 'peck'
+              : roll < 0.82
+                ? 'idle_look'
+                : 'wing_flap';
+          agent.stateTimer = agent.state === 'wing_flap' ? 1.1 : 1.8 + this.nextRand(agent) * 2.4;
+          if (agent.state === 'wing_flap') agent.flapTimer = 1.0;
+          continue;
+        }
+
+        const dir = toTarget.divideScalar(dist);
+        for (let j = 0; j < list.length; j++) {
+          if (i === j) continue;
+          const other = list[j];
+          const dx = agent.pos.x - other.pos.x;
+          const dz = agent.pos.y - other.pos.y;
+          const sepDist = Math.hypot(dx, dz);
+          if (sepDist > 0.001 && sepDist < 0.74) {
+            const push = (0.74 - sepDist) * 1.35;
+            dir.x += (dx / sepDist) * push;
+            dir.y += (dz / sepDist) * push;
+          }
+        }
+        if (dir.lengthSq() > 0.0001) dir.normalize();
+
+        const moveSpeed = (animal.weak ? 0.48 : 1.0) * agent.speed;
+        const nextX = THREE.MathUtils.clamp(
+          agent.pos.x + dir.x * moveSpeed * dt,
+          PEN_PADDOCK_WORLD.minX,
+          PEN_PADDOCK_WORLD.maxX
+        );
+        const nextZ = THREE.MathUtils.clamp(
+          agent.pos.y + dir.y * moveSpeed * dt,
+          PEN_PADDOCK_WORLD.minZ,
+          PEN_PADDOCK_WORLD.maxZ
+        );
+
+        if (!this.isInsideObstacle(nextX, nextZ)) {
+          agent.pos.set(nextX, nextZ);
+        } else {
           agent.target = this.pickValidWaypoint(agent, hasFeed);
         }
-        continue;
-      }
 
-      // Compute steering vector + gentle separation from neighbor animals
-      const toTarget = new THREE.Vector2().subVectors(agent.target, agent.pos);
-      const dist = toTarget.length();
-      if (dist < 0.24) {
-        agent.waitTimer = 1.4 + this.nextRand(agent) * 3.2;
-        agent.peckTimer = 0;
-        continue;
-      }
+        const desiredYaw = Math.atan2(dir.x, dir.y);
+        agent.yaw = lerpAngle(agent.yaw, desiredYaw, dt * 8.5);
+        agent.root.position.set(agent.pos.x, 0, agent.pos.y);
+        agent.root.rotation.y = agent.yaw;
 
-      const dir = toTarget.divideScalar(dist);
-      for (let j = 0; j < list.length; j++) {
-        if (i === j) continue;
-        const other = list[j];
-        const dx = agent.pos.x - other.pos.x;
-        const dz = agent.pos.y - other.pos.y;
-        const sepDist = Math.hypot(dx, dz);
-        if (sepDist > 0.001 && sepDist < 0.72) {
-          const push = (0.72 - sepDist) * 1.3;
-          dir.x += (dx / sepDist) * push;
-          dir.y += (dz / sepDist) * push;
+        const stride = nowSec * 10.5 * moveSpeed + i * 1.4;
+        agent.leftLeg.rotation.x = Math.sin(stride) * 0.48;
+        agent.rightLeg.rotation.x = -Math.sin(stride) * 0.48;
+        agent.bodyGroup.position.y = baseBodyY + Math.abs(Math.sin(stride)) * 0.028 + hopY;
+        agent.bodyGroup.rotation.z = Math.sin(stride) * 0.075;
+        agent.headGroup.rotation.x = Math.sin(stride * 2) * 0.09;
+        agent.headGroup.rotation.y = 0;
+        agent.tailGroup.rotation.z = Math.cos(stride) * 0.08;
+      } else {
+        agent.root.position.set(agent.pos.x, 0, agent.pos.y);
+        agent.leftLeg.rotation.x *= Math.max(0, 1 - dt * 10);
+        agent.rightLeg.rotation.x *= Math.max(0, 1 - dt * 10);
+        agent.bodyGroup.position.y = baseBodyY + hopY;
+
+        if (agent.state === 'eat_trough') {
+          const troughX = (PEN_PADDOCK_WORLD.troughBox.minX + PEN_PADDOCK_WORLD.troughBox.maxX) * 0.5;
+          const troughZ = (PEN_PADDOCK_WORLD.troughBox.minZ + PEN_PADDOCK_WORLD.troughBox.maxZ) * 0.5;
+          agent.yaw = lerpAngle(agent.yaw, Math.atan2(troughX - agent.pos.x, troughZ - agent.pos.y), dt * 6);
+          agent.root.rotation.y = agent.yaw;
+          const dip = Math.max(0, Math.sin(nowSec * 9.0 + i));
+          agent.headGroup.rotation.x = dip * 0.65;
+          agent.bodyGroup.rotation.x = dip * 0.16;
+        } else if (agent.state === 'peck') {
+          const peck = Math.sin(nowSec * 10.0 + i) > 0.35 ? 0.62 : 0;
+          agent.headGroup.rotation.x = peck;
+          agent.bodyGroup.rotation.x = peck * 0.12;
+        } else {
+          // idle_look or wing_flap
+          agent.bodyGroup.rotation.x *= Math.max(0, 1 - dt * 8);
+          agent.headGroup.rotation.x = 0;
+          agent.headGroup.rotation.y = Math.sin(nowSec * 2.2 + i) * 0.35;
+        }
+
+        if (agent.stateTimer <= 0) {
+          agent.bodyGroup.rotation.x = 0;
+          agent.state = 'walk';
+          agent.target = this.pickValidWaypoint(agent, hasFeed);
+          agent.stateTimer = 4 + this.nextRand(agent) * 4;
         }
       }
-      if (dir.lengthSq() > 0.0001) dir.normalize();
-
-      const moveSpeed = (animal.weak ? 0.48 : 1.0) * agent.speed;
-      const nextX = THREE.MathUtils.clamp(
-        agent.pos.x + dir.x * moveSpeed * dt,
-        PEN_PADDOCK_WORLD.minX,
-        PEN_PADDOCK_WORLD.maxX
-      );
-      const nextZ = THREE.MathUtils.clamp(
-        agent.pos.y + dir.y * moveSpeed * dt,
-        PEN_PADDOCK_WORLD.minZ,
-        PEN_PADDOCK_WORLD.maxZ
-      );
-
-      if (!this.isInsideObstacle(nextX, nextZ)) {
-        agent.pos.set(nextX, nextZ);
-      } else {
-        agent.target = this.pickValidWaypoint(agent, hasFeed);
-      }
-
-      const desiredYaw = Math.atan2(dir.x, dir.y);
-      let diff = desiredYaw - agent.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      agent.yaw += diff * Math.min(1, dt * 8);
-
-      agent.root.position.set(agent.pos.x, 0, agent.pos.y);
-      agent.root.rotation.y = agent.yaw;
-
-      // Waddle & leg stride animation
-      const stride = nowSec * 10 * moveSpeed + i * 1.4;
-      agent.leftLeg.rotation.x = Math.sin(stride) * 0.45;
-      agent.rightLeg.rotation.x = -Math.sin(stride) * 0.45;
-      agent.bodyGroup.rotation.z = Math.sin(stride) * 0.07;
-      agent.headGroup.rotation.x = Math.sin(stride * 2) * 0.08;
-      agent.headGroup.rotation.y = 0;
     }
   }
 
