@@ -145,7 +145,10 @@ export function planFarmWorker(farm: FarmSaveState, context: FarmWorkerContext, 
   const w = farm.worker!;
   if (w.status !== 'employed' || w.action) return;
   const jobs = getFarmWorkerJobs(farm, context, at);
-  if(!jobs.length){w.stroll ??= createFarmStroll(w.position,at);return;}
+  if (!jobs.length) {
+    w.stroll = undefined;
+    return;
+  }
   w.position=workerPositionAt(w,at);
   const estimate = (j: Job) => (Math.abs(j.anchor.x - w.position.x) + Math.abs(j.anchor.y - w.position.y)) / 1.8 * 1000 + FARM_TASKS.find(t => t.id === j.task)!.duration;
   const score = (j: Job) => {

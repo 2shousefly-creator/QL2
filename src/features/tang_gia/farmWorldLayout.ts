@@ -43,12 +43,97 @@ export function farmPathDuration(path: FarmPoint[], speedMultiplier: number = 1)
   const effectiveSpeed = FARM_WALK_SPEED * Math.max(0.5, speedMultiplier);
   return path.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - path[index].x, point.y - path[index].y), 0) / effectiveSpeed * 1000;
 }
+export type FarmerIdleActivityKind =
+  | 'cut_grass'
+  | 'prune_tree'
+  | 'rest_breeze'
+  | 'tend_flowers'
+  | 'check_well';
+
+export type FarmerIdlePose = {
+  kind: FarmerIdleActivityKind;
+  label: string;
+  position: FarmPoint;
+  facing: FarmPoint;
+  walking: boolean;
+  progress: number;
+};
+
+type IdleStation = {
+  kind: FarmerIdleActivityKind;
+  label: string;
+  position: FarmPoint;
+  facing: FarmPoint;
+};
+
+const FARMER_IDLE_STATIONS: readonly IdleStation[] = [
+  { kind: 'cut_grass', label: 'Cắt cỏ', position: { x: 8.6, y: 12.2 }, facing: { x: 9.2, y: 13.0 } },
+  { kind: 'prune_tree', label: 'Tỉa cây', position: { x: 9.2, y: 2.8 }, facing: { x: 9.8, y: 2.0 } },
+  { kind: 'rest_breeze', label: 'Ngồi hóng gió', position: { x: 12.0, y: 0.35 }, facing: { x: 12.0, y: 2.0 } },
+  { kind: 'tend_flowers', label: 'Tỉa hoa', position: { x: 0.4, y: 6.2 }, facing: { x: -0.6, y: 6.2 } },
+  { kind: 'check_well', label: 'Chăm giếng', position: { x: 9.0, y: 5.8 }, facing: { x: 9.0, y: 5.0 } },
+];
+
+const IDLE_CYCLE_MS = 18_000;
+const IDLE_WALK_MS = 3_800;
+
+function hashEmploymentSeed(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % FARMER_IDLE_STATIONS.length;
+}
+
+export function getFarmerIdlePose(worker: FarmWorkerState, now: number): FarmerIdlePose {
+  const count = FARMER_IDLE_STATIONS.length;
+  const seedOffset = hashEmploymentSeed(worker.employmentId || 'default');
+  const elapsed = Math.max(0, now);
+  const slot = Math.floor(elapsed / IDLE_CYCLE_MS);
+  const inSlotMs = elapsed - slot * IDLE_CYCLE_MS;
+  const prevStation = FARMER_IDLE_STATIONS[(slot + count - 1 + seedOffset) % count];
+  const nextStation = FARMER_IDLE_STATIONS[(slot + seedOffset) % count];
+
+  if (inSlotMs < IDLE_WALK_MS) {
+    const path = findFarmPath(prevStation.position, nextStation.position);
+    if (path.length >= 2) {
+      const totalLen = path
+        .slice(1)
+        .reduce((acc, pt, idx) => acc + Math.hypot(pt.x - path[idx].x, pt.y - path[idx].y), 0);
+      const t = inSlotMs / IDLE_WALK_MS;
+      const smooth = t * t * (3 - 2 * t);
+      const pos = pointAlongFarmPath(path, totalLen * smooth);
+      return {
+        kind: nextStation.kind,
+        label: nextStation.label,
+        position: pos,
+        facing: nextStation.position,
+        walking: true,
+        progress: smooth,
+      };
+    }
+  }
+
+  const choreProgress = Math.max(
+    0,
+    Math.min(1, (inSlotMs - IDLE_WALK_MS) / Math.max(1, IDLE_CYCLE_MS - IDLE_WALK_MS))
+  );
+  return {
+    kind: nextStation.kind,
+    label: nextStation.label,
+    position: nextStation.position,
+    facing: nextStation.facing,
+    walking: false,
+    progress: choreProgress,
+  };
+}
+
 export function workerPositionAt(worker: FarmWorkerState, now: number): FarmPoint {
   const action = worker.action;
   if (!action) {
-    const stroll=worker.stroll;
-    if(worker.status!=='employed'||!stroll||stroll.duration<=0)return worker.position;
-    return pointAlongFarmPath(stroll.path, (Math.max(0,now-stroll.startedAt)%stroll.duration)/1000*.8);
+    if (worker.status !== 'employed') return worker.position;
+    return getFarmerIdlePose(worker, now).position;
   }
   if (now >= action.arrivedAt || action.arrivedAt <= action.departedAt) return action.workAnchor;
   const totalLen = action.path.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - action.path[index].x, point.y - action.path[index].y), 0);

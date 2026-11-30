@@ -1,0 +1,447 @@
+import * as THREE from 'three';
+import { FARM_ANCHORS, FARM_PEN, plotWorldPoint } from '../farmWorldLayout';
+import type { FarmThreeHitTarget } from './FarmThreeCoords';
+import { FARM_THREE_BOUNDS, gridPointToWorld, gridToWorld } from './FarmThreeCoords';
+import { FarmThreeTextures } from './FarmThreeTextures';
+import { FarmThreeEnvironment } from './FarmThreeEnvironment';
+import { FarmThreeAtmosphere } from './FarmThreeAtmosphere';
+import { FarmThreeCrops } from './FarmThreeCrops';
+import { FarmThreeAnimals } from './FarmThreeAnimals';
+import { FarmThreeFarmer } from './FarmThreeFarmer';
+import type { FarmWorldProps, FarmWorldControls } from '../world/FarmWorldScene';
+
+export type ScreenAnchor = { x: number; y: number; visible: boolean };
+export type FarmerScreenAnchor = ScreenAnchor & { label: string };
+export type PlotScreenChip = {
+  index: number;
+  x: number;
+  y: number;
+  visible: boolean;
+};
+
+export type FarmThreeProjections = {
+  trough: ScreenAnchor;
+  farmer: FarmerScreenAnchor;
+  plots: PlotScreenChip[];
+};
+
+export type FarmThreeSceneHandle = {
+  controls: FarmWorldControls;
+  updateProps(next: FarmWorldProps, reducedMotion: boolean): void;
+  dispose(): void;
+};
+
+export function mountFarmThreeScene(
+  container: HTMLElement,
+  initialProps: FarmWorldProps,
+  initialReducedMotion: boolean,
+  callbacks: {
+    onReady(controls: FarmWorldControls, following: boolean, zoomPercent: number): void;
+    onProjections(proj: FarmThreeProjections): void;
+    onError(): void;
+  }
+): FarmThreeSceneHandle {
+  let props = initialProps;
+  let reducedMotion = initialReducedMotion;
+  let disposed = false;
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+    alpha: false,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.display = 'block';
+  renderer.domElement.style.touchAction = 'none';
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 130);
+
+  const textures = new FarmThreeTextures();
+  const atmosphere = new FarmThreeAtmosphere(scene);
+  const environment = new FarmThreeEnvironment(textures);
+  const crops = new FarmThreeCrops(textures);
+  const animals = new FarmThreeAnimals();
+  const farmer = new FarmThreeFarmer();
+
+  scene.add(environment.group, crops.group, animals.group, farmer.group);
+
+  // Camera state (isometric-style elevated 3/4 view over garden by default)
+  const gardenFocus = gridToWorld(3.8, 6.2);
+  let camTargetX = gardenFocus.x;
+  let camTargetZ = gardenFocus.z;
+  let goalTargetX = gardenFocus.x;
+  let goalTargetZ = gardenFocus.z;
+  let zoomFactor = 1.0; // 0.65 (wide) .. 1.9 (close-up)
+  let goalZoom = 1.0;
+  let following = false;
+  let lastPushNonce = 0;
+  let lastWorkerNonce = 0;
+  let lastReportedZoom = 100;
+
+  let width = Math.max(1, container.clientWidth);
+  let height = Math.max(1, container.clientHeight);
+  let viewInitialized = false;
+
+  const updateCameraAspectAndZoomDefaults = () => {
+    width = Math.max(1, container.clientWidth);
+    height = Math.max(1, container.clientHeight);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    if (!viewInitialized) {
+      viewInitialized = true;
+      // Portrait mobile starts zoomed slightly comfortably out so the 4x6 garden fits cleanly
+      if (width < 540) {
+        zoomFactor = 0.88;
+        goalZoom = 0.88;
+      }
+      syncCameraTransform();
+    }
+  };
+
+  const clampTarget = (tx: number, tz: number): [number, number] => [
+    THREE.MathUtils.clamp(tx, FARM_THREE_BOUNDS.minX, FARM_THREE_BOUNDS.maxX),
+    THREE.MathUtils.clamp(tz, FARM_THREE_BOUNDS.minZ, FARM_THREE_BOUNDS.maxZ),
+  ];
+
+  const syncCameraTransform = () => {
+    const baseDist = width < 540 ? 21.5 : 17.5;
+    const dist = baseDist / zoomFactor;
+    const offsetY = dist * 0.72;
+    const offsetZ = dist * 0.68;
+    camera.position.set(camTargetX - offsetZ * 0.22, offsetY, camTargetZ + offsetZ);
+    camera.lookAt(camTargetX, 0.2, camTargetZ);
+  };
+
+  updateCameraAspectAndZoomDefaults();
+  const resizeObserver = new ResizeObserver(() => updateCameraAspectAndZoomDefaults());
+  resizeObserver.observe(container);
+
+  const controls: FarmWorldControls = {
+    focus(target) {
+      following = false;
+      let wp: { x: number; z: number };
+      if (target === 'pen') {
+        wp = gridToWorld((FARM_PEN.left + FARM_PEN.right) / 2 - 0.5, (FARM_PEN.top + FARM_PEN.bottom) / 2);
+      } else if (target === 'worker' && farmer.group.visible) {
+        wp = { x: farmer.group.position.x, z: farmer.group.position.z };
+      } else if (target === 'center') {
+        wp = gridToWorld(8.5, 6.8);
+      } else {
+        wp = gridToWorld(3.8, 6.2);
+      }
+      [goalTargetX, goalTargetZ] = clampTarget(wp.x, wp.z);
+      if (reducedMotion) {
+        camTargetX = goalTargetX;
+        camTargetZ = goalTargetZ;
+      }
+      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+    },
+    focusPlot(index) {
+      following = false;
+      const wp = gridPointToWorld(plotWorldPoint(index));
+      [goalTargetX, goalTargetZ] = clampTarget(wp.x, wp.z);
+      if (reducedMotion) {
+        camTargetX = goalTargetX;
+        camTargetZ = goalTargetZ;
+      }
+      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+    },
+    follow(value) {
+      following = value;
+      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+    },
+    zoom(factor) {
+      goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.58, 1.95);
+      if (reducedMotion) zoomFactor = goalZoom;
+      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+    },
+    resetZoom() {
+      goalZoom = width < 540 ? 0.88 : 1.0;
+      if (reducedMotion) zoomFactor = goalZoom;
+      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+    },
+    retry() {},
+  };
+
+  callbacks.onReady(controls, following, Math.round(zoomFactor * 100));
+
+  // Raycasting & Touch/Pointer Pan/Pinch Controls
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let dragStart: { x: number; y: number } | null = null;
+  let movedDistance = 0;
+  let lastPinchDist = 0;
+
+  const dispatchHitTarget = (hit: FarmThreeHitTarget) => {
+    if (props.blocked) return;
+    switch (hit.type) {
+      case 'plot':
+        props.selectPlot(hit.index);
+        break;
+      case 'animal':
+        props.selectAnimal(hit.id);
+        break;
+      case 'trough':
+        props.openTrough();
+        break;
+      case 'pen':
+        props.openPen();
+        break;
+      case 'eggs':
+        props.openEggs();
+        break;
+      case 'warehouse':
+        props.openWarehouse();
+        break;
+      case 'store':
+        props.openStore();
+        break;
+      case 'upgrades':
+        props.openUpgrades?.();
+        break;
+      case 'worker':
+        props.openEmployee();
+        break;
+    }
+  };
+
+  const handleTap = (clientX: number, clientY: number) => {
+    if (props.blocked) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObjects([crops.group, animals.group, farmer.group, environment.group], true);
+    for (const h of hits) {
+      const target = h.object.userData?.hitTarget as FarmThreeHitTarget | undefined;
+      if (target) {
+        dispatchHitTarget(target);
+        return;
+      }
+    }
+    props.clearSelection();
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (props.blocked) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {}
+    if (activePointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY };
+      movedDistance = 0;
+    } else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId)!;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1 && dragStart) {
+      movedDistance += Math.hypot(dx, dy);
+      if (movedDistance > 6) {
+        following = false;
+        const panScale = (width < 540 ? 0.032 : 0.024) / zoomFactor;
+        const worldDx = -(dx * 0.96 - dy * 0.22) * panScale;
+        const worldDz = -(dy * 1.15 + dx * 0.22) * panScale;
+        [goalTargetX, goalTargetZ] = clampTarget(goalTargetX + worldDx, goalTargetZ + worldDz);
+        camTargetX = goalTargetX;
+        camTargetZ = goalTargetZ;
+      }
+    } else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      const nextDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist > 4) {
+        const ratio = nextDist / lastPinchDist;
+        goalZoom = THREE.MathUtils.clamp(goalZoom * ratio, 0.58, 1.95);
+        zoomFactor = goalZoom;
+      }
+      lastPinchDist = nextDist;
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    const wasSingle = activePointers.size === 1;
+    activePointers.delete(e.pointerId);
+    try {
+      renderer.domElement.releasePointerCapture(e.pointerId);
+    } catch {}
+    if (wasSingle && dragStart && movedDistance <= 9) {
+      handleTap(e.clientX, e.clientY);
+    }
+    if (activePointers.size === 0) {
+      dragStart = null;
+      lastPinchDist = 0;
+    }
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    if (props.blocked) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.58, 1.95);
+  };
+
+  const dom = renderer.domElement;
+  dom.addEventListener('pointerdown', onPointerDown);
+  dom.addEventListener('pointermove', onPointerMove);
+  dom.addEventListener('pointerup', onPointerUp);
+  dom.addEventListener('pointercancel', onPointerUp);
+  dom.addEventListener('wheel', onWheel, { passive: false });
+
+  // Reusable vectors for projecting 3D anchors to DOM pixel coords
+  const projVec = new THREE.Vector3();
+  const projectToScreen = (world: THREE.Vector3): ScreenAnchor => {
+    projVec.copy(world).project(camera);
+    const visible =
+      projVec.z >= -1 &&
+      projVec.z <= 1 &&
+      projVec.x >= -1.08 &&
+      projVec.x <= 1.08 &&
+      projVec.y >= -1.08 &&
+      projVec.y <= 1.08;
+    return {
+      x: (projVec.x * 0.5 + 0.5) * width,
+      y: (-projVec.y * 0.5 + 0.5) * height,
+      visible,
+    };
+  };
+
+  const plotWorldAnchors = Array.from({ length: 24 }, (_, idx) => {
+    const wp = gridPointToWorld(plotWorldPoint(idx));
+    return new THREE.Vector3(wp.x, 0.92, wp.z);
+  });
+
+  // Main render loop
+  let lastPerfMs = performance.now();
+  let rafId = 0;
+
+  const tick = () => {
+    if (disposed) return;
+    rafId = requestAnimationFrame(tick);
+    if (document.hidden) return;
+
+    const perfNow = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (perfNow - lastPerfMs) / 1000));
+    lastPerfMs = perfNow;
+
+    const nowMs = Date.now();
+    const nowSec = nowMs * 0.001;
+
+    try {
+      // Handle camera push notifications
+      if (props.pushTarget && props.pushTarget.nonce !== lastPushNonce) {
+        lastPushNonce = props.pushTarget.nonce;
+        controls.focus(props.pushTarget.section);
+      }
+      if (props.workerCamera && props.workerCamera.nonce !== lastWorkerNonce) {
+        lastWorkerNonce = props.workerCamera.nonce;
+        following = props.workerCamera.follow;
+        controls.focus('worker');
+      }
+      if (following && farmer.group.visible) {
+        [goalTargetX, goalTargetZ] = clampTarget(farmer.group.position.x, farmer.group.position.z);
+      }
+
+      const camSmooth = reducedMotion ? 1 : Math.min(1, dt * 8.5);
+      camTargetX += (goalTargetX - camTargetX) * camSmooth;
+      camTargetZ += (goalTargetZ - camTargetZ) * camSmooth;
+      zoomFactor += (goalZoom - zoomFactor) * camSmooth;
+      syncCameraTransform();
+
+      const roundedZoom = Math.round(zoomFactor * 100);
+      if (roundedZoom !== lastReportedZoom) {
+        lastReportedZoom = roundedZoom;
+        callbacks.onReady(controls, following, roundedZoom);
+      }
+
+      const snap = props.snapshot;
+      const isNight = snap.phase === 'night';
+
+      atmosphere.update(dt, nowSec, snap.phase, snap.weather, snap.season, reducedMotion, renderer);
+      environment.update(snap.season, snap.feed, atmosphere.nightMix, nowSec, reducedMotion, snap.upgrades);
+      crops.update(snap.plots, props.selectedPlot, props.events, dt, nowSec, reducedMotion);
+      animals.update(snap.animals, props.selectedAnimal, snap.feed, isNight, dt, nowSec, reducedMotion);
+      farmer.update(snap.worker, isNight, dt, nowMs, reducedMotion);
+
+      renderer.render(scene, camera);
+
+      // Emit projected HUD coordinates (trough %, farmer chip, plot chips)
+      const troughAnchor = projectToScreen(environment.troughHudWorldPos);
+      const farmerAnchor = projectToScreen(farmer.worldPos);
+      const plotChips: PlotScreenChip[] = [];
+      for (let i = 0; i < 24; i++) {
+        const p = snap.plots[i];
+        if (!p || p.status === 'locked') continue;
+        if (p.status === 'ready' || p.pest || p.thirsty || props.selectedPlot === i) {
+          const sa = projectToScreen(plotWorldAnchors[i]);
+          if (sa.visible) {
+            plotChips.push({ index: i, x: sa.x, y: sa.y, visible: true });
+          }
+        }
+      }
+
+      callbacks.onProjections({
+        trough: troughAnchor,
+        farmer: {
+          ...farmerAnchor,
+          visible: farmer.group.visible && farmerAnchor.visible && Boolean(farmer.currentLabel),
+          label: farmer.currentLabel,
+        },
+        plots: plotChips,
+      });
+    } catch {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      callbacks.onError();
+    }
+  };
+
+  rafId = requestAnimationFrame(tick);
+
+  return {
+    controls,
+    updateProps(next, nextReduced) {
+      props = next;
+      reducedMotion = nextReduced;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointermove', onPointerMove);
+      dom.removeEventListener('pointerup', onPointerUp);
+      dom.removeEventListener('pointercancel', onPointerUp);
+      dom.removeEventListener('wheel', onWheel);
+      crops.dispose();
+      animals.dispose();
+      farmer.dispose();
+      environment.dispose();
+      atmosphere.dispose();
+      textures.dispose();
+      renderer.dispose();
+      if (dom.parentNode === container) container.removeChild(dom);
+    },
+  };
+}

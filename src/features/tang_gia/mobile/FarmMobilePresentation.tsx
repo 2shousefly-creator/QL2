@@ -18,12 +18,16 @@ export type FarmPresentationActions = {
   openPlantModal: () => void;
   openFertilizeModal: () => void;
   unlockSelectedPlot: () => void;
+  openFeed?: () => void;
+  openEnterPen?: () => void;
+  sellAllEggsQuick?: () => void;
   quickDismissAnimal: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
 };
 
 export default function FarmMobilePresentation({
+  activeTab,
   bridge,
   events,
   reducedMotion,
@@ -34,6 +38,7 @@ export default function FarmMobilePresentation({
   workerCamera,
   actions,
 }: {
+  activeTab?: FarmMobileTab;
   bridge: Pick<
     FarmMobileBridge,
     'snapshot' | 'modal' | 'openModal' | 'selectedPlot' | 'selectedAnimal' | 'selectPlot' | 'selectAnimal'
@@ -65,7 +70,7 @@ export default function FarmMobilePresentation({
       reducedMotion={reducedMotion || systemReduced}
       model={{
         snapshot: bridge.snapshot,
-        tab: 'garden',
+        tab: activeTab ?? 'garden',
         selectedPlot: bridge.selectedPlot,
         selectedAnimal: bridge.selectedAnimal,
         sheet: null,

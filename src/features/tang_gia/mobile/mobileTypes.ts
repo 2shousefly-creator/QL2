@@ -149,6 +149,9 @@ export type FarmMobileModel = {
   openFertilizeModal?: () => void;
   unlockSelectedPlot?: () => void;
   quickFeedPen?: () => void;
+  openFeed?: () => void;
+  openEnterPen?: () => void;
+  sellAllEggsQuick?: () => void;
   quickDismissAnimal?: () => void;
   soundEnabled?: boolean;
   onToggleSound?: () => void;

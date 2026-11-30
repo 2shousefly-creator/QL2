@@ -1,25 +1,22 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
   Bird,
   BookOpen,
   Bug,
-  CircleAlert,
-  ClipboardCheck,
   CloudRain,
   CloudSun,
   Coins,
-  Crosshair,
   Droplets,
   Egg,
   Eye,
   EyeOff,
   FlaskConical,
   Info,
-  LocateFixed,
   Lock,
-  Map as MapIcon,
   Moon,
+  MoreHorizontal,
+  PlusCircle,
   RefreshCw,
   Shovel,
   Sprout,
@@ -36,9 +33,9 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { PixiSceneHost } from '../../../components/core-visual/pixi/PixiSceneHost';
 import { QUALITY_CONFIG } from '../weatherEngine';
-import { createFarmWorldScene, type FarmWorldControls, type FarmWorldProps } from './FarmWorldScene';
+import type { FarmWorldControls, FarmWorldProps } from './FarmWorldScene';
+import { mountFarmThreeScene, type FarmThreeSceneHandle } from '../three/FarmThreeScene';
 import './farm-world.css';
 
 class WorldBoundary extends React.Component<
@@ -57,48 +54,6 @@ class WorldBoundary extends React.Component<
   }
 }
 
-function IconButton({
-  label,
-  disabled,
-  pressed,
-  warning,
-  className,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  pressed?: boolean;
-  warning?: boolean;
-  className?: string;
-  onClick(): void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className={className}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      aria-pressed={pressed}
-      data-warning={warning || undefined}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-function getMinimapCellState(plot: FarmWorldProps['snapshot']['plots'][number]) {
-  if (plot.status === 'locked') return 'locked';
-  if (plot.status === 'ready') return 'ready';
-  if (plot.pest) return 'pest';
-  if (plot.moisture < 40) return 'thirsty';
-  if (plot.status === 'growing') return 'growing';
-  return 'empty';
-}
-
 export function FarmWorldCanvas({
   model,
   reducedMotion,
@@ -106,16 +61,22 @@ export function FarmWorldCanvas({
   model: Omit<FarmWorldProps, 'publish'>;
   reducedMotion: boolean;
 }) {
-  const control = useRef<FarmWorldControls | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<FarmThreeSceneHandle | null>(null);
+  const controlRef = useRef<FarmWorldControls | null>(null);
+  const troughFloatRef = useRef<HTMLButtonElement | null>(null);
+  const farmerFloatRef = useRef<HTMLDivElement | null>(null);
+  const plotChipsLayerRef = useRef<HTMLDivElement | null>(null);
+
   const [failed, setFailed] = useState(false);
-  const [assetFailed, setAssetFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showPlotInfo, setShowPlotInfo] = useState(true);
   const [following, setFollowing] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
-  const [attempt, setAttempt] = useState(0);
-  const [showPlotInfo, setShowPlotInfo] = useState(true);
-  const [minimapOpen, setMinimapOpen] = useState(
-    () => (typeof window !== 'undefined' ? window.innerWidth >= 520 : true)
-  );
+
+  const latestPropsRef = useRef({ model, reducedMotion, showPlotInfo });
+  latestPropsRef.current = { model, reducedMotion, showPlotInfo };
 
   const s = model.snapshot;
   const blocked = model.blocked;
@@ -124,6 +85,94 @@ export function FarmWorldCanvas({
   const selectedAnimal = model.selectedAnimal
     ? s.animals.find((a) => a.id === model.selectedAnimal) ?? null
     : null;
+
+  useEffect(() => {
+    if (failed) return;
+    const container = viewportRef.current;
+    if (!container) return;
+
+    const fullProps: FarmWorldProps = {
+      ...latestPropsRef.current.model,
+      showPlotInfo: latestPropsRef.current.showPlotInfo,
+      publish: () => {},
+    };
+
+    const handle = mountFarmThreeScene(container, fullProps, latestPropsRef.current.reducedMotion, {
+      onReady(controls, isFollowing, zoomPct) {
+        controlRef.current = controls;
+        setFollowing(isFollowing);
+        setZoomPercent(zoomPct);
+      },
+      onProjections(proj) {
+        const tEl = troughFloatRef.current;
+        if (tEl) {
+          if (proj.trough.visible) {
+            tEl.style.opacity = '1';
+            tEl.style.pointerEvents = 'auto';
+            tEl.style.transform = `translate3d(${Math.round(proj.trough.x)}px, ${Math.round(proj.trough.y)}px, 0) translate(-50%, -100%)`;
+          } else {
+            tEl.style.opacity = '0';
+            tEl.style.pointerEvents = 'none';
+          }
+        }
+
+        const fEl = farmerFloatRef.current;
+        if (fEl) {
+          if (proj.farmer.visible && proj.farmer.label) {
+            fEl.style.opacity = '1';
+            fEl.style.transform = `translate3d(${Math.round(proj.farmer.x)}px, ${Math.round(proj.farmer.y)}px, 0) translate(-50%, -100%)`;
+            const span = fEl.firstElementChild as HTMLElement | null;
+            if (span && span.textContent !== proj.farmer.label) {
+              span.textContent = proj.farmer.label;
+            }
+          } else {
+            fEl.style.opacity = '0';
+          }
+        }
+
+        const layer = plotChipsLayerRef.current;
+        if (layer) {
+          if (!latestPropsRef.current.showPlotInfo) {
+            layer.style.display = 'none';
+          } else {
+            layer.style.display = 'block';
+            const chipMap = new Map(proj.plots.map((c) => [c.index, c]));
+            for (const child of Array.from(layer.children) as HTMLElement[]) {
+              const idx = Number(child.dataset.plotIdx);
+              const chip = chipMap.get(idx);
+              if (chip && chip.visible) {
+                child.style.opacity = '1';
+                child.style.transform = `translate3d(${Math.round(chip.x)}px, ${Math.round(chip.y)}px, 0) translate(-50%, -100%)`;
+              } else {
+                child.style.opacity = '0';
+              }
+            }
+          }
+        }
+      },
+      onError() {
+        setFailed(true);
+      },
+    });
+
+    sceneRef.current = handle;
+    return () => {
+      sceneRef.current = null;
+      controlRef.current = null;
+      handle.dispose();
+    };
+  }, [failed, attempt]);
+
+  useEffect(() => {
+    sceneRef.current?.updateProps(
+      {
+        ...model,
+        showPlotInfo,
+        publish: () => {},
+      },
+      reducedMotion
+    );
+  }, [model, reducedMotion, showPlotInfo]);
 
   const WeatherIcon =
     s.weather === 'rain'
@@ -136,627 +185,612 @@ export function FarmWorldCanvas({
           ? CloudSun
           : Wind;
 
+  const menuAlertCount = s.logisticsReadyCount + (s.affordableUpgradesCount > 0 ? 1 : 0);
+
+  const hasBatchActions =
+    model.tab === 'garden' &&
+    !selectedPlot &&
+    !selectedAnimal &&
+    (s.batchCounts.readyPlots > 0 ||
+      s.batchCounts.dryPlots > 0 ||
+      s.batchCounts.pestPlots > 0 ||
+      s.batchCounts.replantPlots > 0);
+
+  const focus = (target: 'garden' | 'pen' | 'worker' | 'center') => {
+    controlRef.current?.focus(target);
+    if (target === 'garden' || target === 'pen') model.selectTab(target);
+  };
+
   const semantics = (
-    <div
-      className="sr-only"
-      aria-label="Đối tượng nông trại"
-    >
+    <div className="sr-only" aria-label="Đối tượng nông trại">
       {s.plots.map((p) => (
-        <button
-          key={p.index}
-          disabled={blocked}
-          onClick={() => model.selectPlot(p.index)}
-        >
-          {p.index + 1}. {p.title} ·{' '}
-          {p.status === 'locked' ? 'Chưa khai hoang' : p.timer || 'Ô trống'} · Độ ẩm{' '}
-          {Math.round(p.moisture)}%{p.thirsty ? ' · Cần nước' : ''}
-          {p.pest ? ' · Có sâu' : ''}
+        <button key={p.index} disabled={blocked} onClick={() => model.selectPlot(p.index)}>
+          {p.index + 1}. {p.title}
         </button>
       ))}
       {s.animals.map((a) => (
-        <button
-          key={a.id}
-          disabled={blocked}
-          onClick={() => model.selectAnimal(a.id)}
-        >
-          {a.title} · {a.timer}
+        <button key={a.id} disabled={blocked} onClick={() => model.selectAnimal(a.id)}>
+          {a.title}
         </button>
       ))}
       <button disabled={blocked} onClick={model.openTrough}>
         Máng ăn · {s.feedLabel}
-      </button>
-      <button disabled={blocked} onClick={model.openPen}>
-        Chuồng nuôi
-      </button>
-      <button disabled={blocked} onClick={model.openEggs}>
-        Kho trứng · {s.eggs}
       </button>
     </div>
   );
 
   const fallback = (
     <div className="farm-world-recovery">
-      <p>Chế độ tối giản — dữ liệu và nông dân vẫn tiếp tục.</p>
+      <p>Đồ họa 3D tạm gián đoạn — dữ liệu trang trại vẫn an toàn.</p>
       <button
         onClick={() => {
           setFailed(false);
           setAttempt((x) => x + 1);
         }}
       >
-        Thử mở lại cảnh
+        Mở lại cảnh 3D
       </button>
-      <div className="farm-world-fallback">{semantics.props.children}</div>
+      <div className="farm-world-fallback">
+        {s.plots.map((p) => (
+          <button key={p.index} disabled={blocked} onClick={() => model.selectPlot(p.index)}>
+            Ô #{p.index + 1}: {p.title}
+          </button>
+        ))}
+      </div>
     </div>
   );
 
-  const focus = (target: 'garden' | 'pen' | 'worker' | 'center') => {
-    control.current?.focus(target);
-    if (target === 'garden' || target === 'pen') model.selectTab(target);
-  };
-
-  const hasBatchActions =
-    s.batchCounts.dryPlots > 0 ||
-    s.batchCounts.pestPlots > 0 ||
-    s.batchCounts.replantPlots > 0 ||
-    s.batchCounts.readyPlots > 0;
+  const feedColor =
+    s.feed <= 20 ? '#ef4444' : s.feed <= 50 ? '#f59e0b' : '#4ade80';
 
   return (
     <div
-      className="farm-world-shell farm-world-shell--compact"
-      onClick={(e) => e.stopPropagation()}
+      className="farm-world-shell farm-world-shell--portrait"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (menuOpen) setMenuOpen(false);
+      }}
     >
-      <div className="farm-world-hud">
-        <div className="farm-world-wallet" aria-label={`Ví Tăng Gia: ${s.gold} vàng`}>
-          <Coins aria-hidden="true" />
-          <strong>{s.gold}</strong>
-        </div>
-        <IconButton
-          className="farm-weather-chip"
-          label={`${s.seasonLabel} · ${s.weatherLabel}`}
-          disabled={blocked}
-          onClick={model.openWeather}
-        >
-          <WeatherIcon aria-hidden="true" />
-          <span>{s.seasonLabel}</span>
-          {s.phase === 'night' && s.weather !== 'sunny' && (
-            <Moon className="farm-icon-badge" aria-hidden="true" />
-          )}
-        </IconButton>
-        {model.onToggleSound && (
-          <IconButton
-            label={model.soundEnabled === false ? 'Bật âm thanh' : 'Tắt âm thanh'}
-            pressed={model.soundEnabled !== false}
-            disabled={blocked}
-            onClick={model.onToggleSound}
-          >
-            {model.soundEnabled === false ? (
-              <VolumeX aria-hidden="true" />
-            ) : (
-              <Volume2 aria-hidden="true" />
-            )}
-          </IconButton>
-        )}
-        <IconButton
-          label={showPlotInfo ? 'Ẩn thông tin cây' : 'Hiện thông tin cây'}
-          pressed={showPlotInfo}
-          disabled={blocked}
-          onClick={() => setShowPlotInfo((v) => !v)}
-        >
-          {showPlotInfo ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-        </IconButton>
-        <IconButton label="Nội dung cập nhật" disabled={blocked} onClick={model.openRelease}>
-          <Info aria-hidden="true" />
-        </IconButton>
-      </div>
-
-      <nav className="farm-world-navigation" aria-label="Camera nông trại">
-        {(
-          [
-            ['garden', 'Đến vườn', Sprout],
-            ['pen', 'Đến chuồng nuôi', Bird],
-            ['worker', 'Đến nông dân', UserRound],
-            ['center', 'Về trung tâm', LocateFixed],
-          ] as const
-        ).map(([target, label, Icon]) => (
-          <IconButton
-            key={target}
-            label={label}
-            disabled={blocked}
-            onClick={() => focus(target)}
-          >
-            <Icon aria-hidden="true" />
-          </IconButton>
-        ))}
-        <IconButton
-          label={following ? 'Dừng theo dõi nông dân' : 'Theo dõi nông dân'}
-          pressed={following}
-          disabled={blocked}
-          onClick={() => control.current?.follow(!following)}
-        >
-          <Crosshair aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Thu nhỏ"
-          disabled={blocked}
-          onClick={() => control.current?.zoom(0.84)}
-        >
-          <ZoomOut aria-hidden="true" />
-        </IconButton>
-        <button
-          type="button"
-          className="farm-zoom-readout"
-          aria-label={`Thu phóng ${zoomPercent}% — Chạm để đặt lại 100%`}
-          title="Đặt lại thu phóng 100%"
-          disabled={blocked}
-          onClick={() => control.current?.resetZoom()}
-        >
-          {zoomPercent}%
-        </button>
-        <IconButton
-          label="Phóng to"
-          disabled={blocked}
-          onClick={() => control.current?.zoom(1.19)}
-        >
-          <ZoomIn aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label={minimapOpen ? 'Thu gọn bản đồ nhỏ' : 'Mở bản đồ nhỏ'}
-          pressed={minimapOpen}
-          disabled={blocked}
-          onClick={() => setMinimapOpen((v) => !v)}
-        >
-          <MapIcon aria-hidden="true" />
-        </IconButton>
-      </nav>
-
+      {/* 1. Full-height Interactive 3D Viewport */}
       <div
         className="farm-world-viewport"
         onKeyDown={(e) => {
-          if (e.key === 'Escape') model.clearSelection();
+          if (e.key === 'Escape') {
+            setMenuOpen(false);
+            model.clearSelection();
+          }
         }}
       >
         {failed ? (
           fallback
         ) : (
           <WorldBoundary key={attempt} fallback={fallback} onFailure={() => setFailed(true)}>
-            <PixiSceneHost
-              factory={createFarmWorldScene}
-              visualProps={{
-                ...model,
-                showPlotInfo,
-                publish: (controls, assetsFailed, isFollowing, nextZoomPercent) => {
-                  control.current = controls;
-                  queueMicrotask(() => {
-                    setAssetFailed(assetsFailed);
-                    setFollowing(isFollowing);
-                    if (typeof nextZoomPercent === 'number') {
-                      setZoomPercent(nextZoomPercent);
-                    }
-                  });
-                },
-              }}
-              reducedMotion={reducedMotion || !!blocked}
-              onUnavailable={() => setFailed(true)}
-            />
+            <div ref={viewportRef} className="farm-three-mount" />
           </WorldBoundary>
         )}
 
+        {/* World-Space Floating Trough % + Progress Bar */}
         {!failed && (
-          <div className="farm-world-zoom-pill" aria-label="Điều khiển thu phóng nhanh">
-            <button
-              type="button"
-              disabled={blocked}
-              aria-label="Thu nhỏ khu vườn"
-              title="Thu nhỏ"
-              onClick={() => control.current?.zoom(0.84)}
-            >
-              <ZoomOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="farm-world-zoom-pill__pct"
-              disabled={blocked}
-              aria-label="Đặt lại thu phóng 100%"
-              title="Đặt lại 100%"
-              onClick={() => control.current?.resetZoom()}
-            >
-              {zoomPercent}%
-            </button>
-            <button
-              type="button"
-              disabled={blocked}
-              aria-label="Phóng to khu vườn"
-              title="Phóng to"
-              onClick={() => control.current?.zoom(1.19)}
-            >
-              <ZoomIn className="h-4 w-4" aria-hidden="true" />
-            </button>
+          <button
+            ref={troughFloatRef}
+            type="button"
+            disabled={blocked}
+            onClick={model.openTrough}
+            className={`farm-trough-float ${s.feed <= 20 ? 'is-low' : ''}`}
+            aria-label={`Máng ăn còn ${s.feedLabel}`}
+            style={{ opacity: 0, pointerEvents: 'none' }}
+          >
+            <div className="farm-trough-float__head">
+              <Utensils className="w-3 h-3 shrink-0" />
+              <span>{s.feedLabel}</span>
+            </div>
+            <div className="farm-trough-float__track">
+              <div
+                className="farm-trough-float__fill"
+                style={{
+                  width: `${Math.max(0, Math.min(100, s.feed))}%`,
+                  backgroundColor: feedColor,
+                }}
+              />
+            </div>
+          </button>
+        )}
+
+        {/* World-Space Floating Farmer Chore Chip */}
+        {!failed && (
+          <div
+            ref={farmerFloatRef}
+            className="farm-farmer-float"
+            style={{ opacity: 0 }}
+            aria-hidden="true"
+          >
+            <span>...</span>
           </div>
         )}
 
-        {assetFailed && !failed && (
-          <div className="farm-world-asset-warning" role="status">
-            Một số ảnh chưa tải được.{' '}
-            <button onClick={() => control.current?.retry()}>Tải lại ảnh</button>
-            <button onClick={() => setFailed(true)}>Chế độ tối giản</button>
+        {/* World-Space Plot Status Badges (only urgent/ready plots to keep screen clean) */}
+        {!failed && (
+          <div ref={plotChipsLayerRef} className="farm-plot-chips-layer" aria-hidden="true">
+            {s.plots.map((p) => {
+              const show =
+                p.status === 'ready' ||
+                p.pest ||
+                (p.status === 'growing' && p.thirsty) ||
+                model.selectedPlot === p.index;
+              if (!show) return null;
+              const badgeTone =
+                p.status === 'ready'
+                  ? 'ready'
+                  : p.pest
+                    ? 'pest'
+                    : p.thirsty
+                      ? 'water'
+                      : 'selected';
+              const badgeText =
+                p.status === 'ready'
+                  ? 'Thu'
+                  : p.pest
+                    ? 'Sâu'
+                    : p.thirsty
+                      ? 'Khô'
+                      : p.timer || `#${p.index + 1}`;
+              return (
+                <div
+                  key={p.index}
+                  data-plot-idx={p.index}
+                  data-tone={badgeTone}
+                  className="farm-plot-chip"
+                  style={{ opacity: 0 }}
+                >
+                  {badgeText}
+                </div>
+              );
+            })}
           </div>
         )}
 
-        {!failed && minimapOpen && (
-          <div className="farm-world-minimap" aria-label="Bản đồ nhanh nông trại">
-            <div className="farm-minimap-head">
-              <span>Bản đồ nhanh</span>
+        {/* Top Floating Compact HUD (Portrait-First) */}
+        <header className="farm-top-hud">
+          <div className="farm-wallet-pill">
+            <div className="farm-wallet-row">
+              <Coins className="w-4 h-4 text-amber-300 shrink-0" />
+              <strong>{s.gold}</strong>
+            </div>
+            <div className="farm-xp-mini" title={`XP cấp hàm: ${s.xp.toFixed(1)}%`}>
+              <div className="farm-xp-mini__track">
+                <div className="farm-xp-mini__fill" style={{ width: `${Math.min(100, s.xp)}%` }} />
+              </div>
+              <span>{s.xp.toFixed(0)}%</span>
+            </div>
+          </div>
+
+          <div className="farm-top-right">
+            <button
+              type="button"
+              disabled={blocked}
+              onClick={model.openWeather}
+              className="farm-pill-btn farm-weather-pill"
+              aria-label={`${s.seasonLabel} · ${s.weatherLabel}`}
+            >
+              <WeatherIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>{s.weatherLabel}</span>
+            </button>
+
+            <div className="relative">
               <button
                 type="button"
-                className="farm-minimap-close"
-                aria-label="Thu gọn bản đồ nhỏ"
-                onClick={() => setMinimapOpen(false)}
+                disabled={blocked}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen((v) => !v);
+                }}
+                className="farm-pill-btn farm-more-btn"
+                aria-label="Mở menu phụ"
+                aria-expanded={menuOpen}
               >
-                <X className="h-3.5 w-3.5" />
+                <MoreHorizontal className="w-4 h-4" />
+                {menuAlertCount > 0 && <span className="farm-alert-dot" aria-hidden="true" />}
               </button>
-            </div>
-            <div className="farm-minimap-body">
-              <div className="farm-minimap-grid">
-                {s.plots.map((p) => (
+
+              {menuOpen && (
+                <div
+                  className="farm-more-popover"
+                  onClick={(e) => e.stopPropagation()}
+                  role="menu"
+                >
+                  {model.openLogistics && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        model.openLogistics?.();
+                      }}
+                    >
+                      <ClipboardCheckIcon />
+                      <span>Đơn Hàng</span>
+                      {s.logisticsReadyCount > 0 && (
+                        <em className="farm-pop-badge">{s.logisticsReadyCount}</em>
+                      )}
+                    </button>
+                  )}
+                  {model.openUpgrades && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        model.openUpgrades?.();
+                      }}
+                    >
+                      <ArrowUpCircle className="w-4 h-4 text-emerald-400" />
+                      <span>Nâng Cấp</span>
+                      {s.affordableUpgradesCount > 0 && (
+                        <em className="farm-pop-badge">{s.affordableUpgradesCount}</em>
+                      )}
+                    </button>
+                  )}
+                  {model.openAlmanac && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        model.openAlmanac?.();
+                      }}
+                    >
+                      <BookOpen className="w-4 h-4 text-sky-300" />
+                      <span>Sổ Tay</span>
+                    </button>
+                  )}
                   <button
-                    key={p.index}
                     type="button"
-                    disabled={blocked}
-                    className="farm-minimap-cell"
-                    data-state={getMinimapCellState(p)}
-                    data-selected={model.selectedPlot === p.index || undefined}
-                    aria-label={`Ô ${p.index + 1}: ${p.title}`}
-                    title={`Ô ${p.index + 1}: ${p.title}`}
+                    onClick={() => setShowPlotInfo((v) => !v)}
+                  >
+                    {showPlotInfo ? (
+                      <Eye className="w-4 h-4 text-amber-300" />
+                    ) : (
+                      <EyeOff className="w-4 h-4 text-slate-400" />
+                    )}
+                    <span>{showPlotInfo ? 'Ẩn nhãn ô đất' : 'Hiện nhãn ô đất'}</span>
+                  </button>
+                  {model.onToggleSound && (
+                    <button type="button" onClick={model.onToggleSound}>
+                      {model.soundEnabled === false ? (
+                        <VolumeX className="w-4 h-4 text-slate-400" />
+                      ) : (
+                        <Volume2 className="w-4 h-4 text-emerald-300" />
+                      )}
+                      <span>{model.soundEnabled === false ? 'Bật âm thanh' : 'Tắt âm thanh'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
                     onClick={() => {
-                      control.current?.focusPlot(p.index);
-                      model.selectPlot(p.index);
+                      setMenuOpen(false);
+                      model.openRelease();
                     }}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                disabled={blocked}
-                className="farm-minimap-pen"
-                data-warning={
-                  (s.feed <= 20 || s.animals.some((a) => a.dead)) && s.animals.length > 0
-                    ? true
-                    : undefined
-                }
-                aria-label="Đến chuồng nuôi"
-                onClick={() => focus('pen')}
-              >
-                <Bird className="h-3.5 w-3.5" />
-                <span>
-                  {s.animals.length}/{s.capacity}
-                </span>
-              </button>
+                  >
+                    <Info className="w-4 h-4 text-slate-300" />
+                    <span>Cập Nhật</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        )}
+        </header>
 
-        {!failed && (selectedPlot || selectedAnimal) && (
-          <aside className="farm-world-selection" aria-live="polite">
-            <div className="farm-world-selection-head">
-              <div className="farm-world-selection-title">
-                <strong className="truncate">
-                  {selectedPlot
-                    ? `Ô #${selectedPlot.index + 1} · ${selectedPlot.title}`
-                    : selectedAnimal?.title}
-                </strong>
-                {selectedPlot?.quality && (
-                  <span
-                    className="farm-world-quality-pill"
-                    data-quality={selectedPlot.quality}
-                  >
-                    {QUALITY_CONFIG[selectedPlot.quality].name}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                className="farm-sel-close"
-                disabled={blocked}
-                aria-label="Bỏ chọn"
-                onClick={model.clearSelection}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p>{selectedPlot?.timer || selectedAnimal?.timer || (selectedPlot?.status === 'empty' ? 'Sẵn sàng gieo hạt' : '')}</p>
-            <p className="text-emerald-100/85">
-              {selectedPlot?.detail ?? `Sống còn: ${selectedAnimal?.lifeRemaining}`}
-            </p>
-            {selectedPlot?.rewardLabel && (
-              <p className="text-amber-200 font-semibold">{selectedPlot.rewardLabel}</p>
-            )}
-
-            {selectedPlot && selectedPlot.status !== 'locked' && (
-              <div className="farm-sel-bars">
-                <div className="farm-sel-bar-row">
-                  <span>Độ ẩm</span>
-                  <div className="farm-sel-bar-track">
-                    <div
-                      className="farm-sel-bar-fill"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, selectedPlot.moisture))}%`,
-                        background: selectedPlot.thirsty ? '#f59e0b' : '#38bdf8',
-                      }}
-                    />
-                  </div>
-                  <span className="text-right">{Math.round(selectedPlot.moisture)}%</span>
-                </div>
-                {selectedPlot.status === 'growing' && (
-                  <>
-                    <div className="farm-sel-bar-row">
-                      <span>Lớn</span>
-                      <div className="farm-sel-bar-track">
-                        <div
-                          className="farm-sel-bar-fill"
-                          style={{
-                            width: `${Math.round((selectedPlot.growth ?? 0) * 100)}%`,
-                            background: '#4ade80',
-                          }}
-                        />
-                      </div>
-                      <span className="text-right">
-                        {Math.round((selectedPlot.growth ?? 0) * 100)}%
-                      </span>
-                    </div>
-                    <div className="farm-sel-bar-row">
-                      <span>Sâu hại</span>
-                      <div className="farm-sel-bar-track">
-                        <div
-                          className="farm-sel-bar-fill"
-                          style={{
-                            width: `${Math.round(selectedPlot.pestPressure ?? 0)}%`,
-                            background: selectedPlot.pest ? '#ef4444' : '#a3e635',
-                          }}
-                        />
-                      </div>
-                      <span className="text-right">
-                        {Math.round(selectedPlot.pestPressure ?? 0)}%
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {selectedAnimal && !selectedAnimal.dead && (
-              <div className="farm-sel-bars">
-                <div className="farm-sel-bar-row">
-                  <span>Tuổi thọ</span>
-                  <div className="farm-sel-bar-track">
-                    <div
-                      className="farm-sel-bar-fill"
-                      style={{
-                        width: `${Math.round(selectedAnimal.lifeRatio * 100)}%`,
-                        background: selectedAnimal.weak ? '#f59e0b' : '#34d399',
-                      }}
-                    />
-                  </div>
-                  <span className="text-right">{Math.round(selectedAnimal.lifeRatio * 100)}%</span>
-                </div>
-              </div>
-            )}
-
-            <div className="farm-world-selection-actions">
-              {selectedPlot?.status === 'ready' && model.quickHarvestPlot && (
-                <button
-                  type="button"
-                  data-primary="true"
-                  disabled={blocked}
-                  onClick={model.quickHarvestPlot}
-                >
-                  <Wheat className="h-3.5 w-3.5" /> Thu hoạch
-                </button>
-              )}
-              {selectedPlot?.status === 'empty' && selectedPlot.canReplant && model.quickReplantPlot && (
-                <button
-                  type="button"
-                  data-primary="true"
-                  disabled={blocked}
-                  onClick={model.quickReplantPlot}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Gieo lại
-                </button>
-              )}
-              {selectedPlot?.status === 'empty' && model.openPlantModal && (
-                <button
-                  type="button"
-                  data-primary={!selectedPlot.canReplant || undefined}
-                  disabled={blocked}
-                  onClick={model.openPlantModal}
-                >
-                  <Sprout className="h-3.5 w-3.5" /> Gieo hạt
-                </button>
-              )}
-              {selectedPlot?.status === 'locked' && model.unlockSelectedPlot && (
-                <button
-                  type="button"
-                  data-primary="true"
-                  disabled={blocked}
-                  onClick={model.unlockSelectedPlot}
-                >
-                  <Lock className="h-3.5 w-3.5" /> Khai hoang
-                </button>
-              )}
-              {selectedPlot &&
-                selectedPlot.status !== 'locked' &&
-                selectedPlot.moisture < 98 &&
-                model.quickWaterPlot && (
-                  <button type="button" disabled={blocked} onClick={model.quickWaterPlot}>
-                    <Droplets className="h-3.5 w-3.5" /> Tưới
-                  </button>
-                )}
-              {selectedPlot?.pest && model.quickTreatPlot && (
-                <button type="button" disabled={blocked} onClick={model.quickTreatPlot}>
-                  <Bug className="h-3.5 w-3.5" /> Diệt sâu
-                </button>
-              )}
-              {selectedPlot?.status === 'growing' &&
-                !selectedPlot.fertilizer &&
-                model.openFertilizeModal && (
-                  <button type="button" disabled={blocked} onClick={model.openFertilizeModal}>
-                    <FlaskConical className="h-3.5 w-3.5" /> Bón phân
-                  </button>
-                )}
-              {selectedPlot?.status === 'growing' && model.quickClearPlot && (
-                <button type="button" disabled={blocked} onClick={model.quickClearPlot}>
-                  <Shovel className="h-3.5 w-3.5" /> Nhổ
-                </button>
-              )}
-              {selectedAnimal && model.openTrough && (
-                <button
-                  type="button"
-                  data-primary="true"
-                  disabled={blocked}
-                  onClick={model.openTrough}
-                >
-                  <Utensils className="h-3.5 w-3.5" /> Máng ăn
-                </button>
-              )}
-              {selectedAnimal && model.quickDismissAnimal && (
-                <button type="button" disabled={blocked} onClick={model.quickDismissAnimal}>
-                  <X className="h-3.5 w-3.5" /> {selectedAnimal.dead ? 'Dọn' : 'Đuổi'}
-                </button>
-              )}
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {hasBatchActions && (
-        <div className="farm-world-quickbar" aria-label="Thao tác nhanh đồng loạt">
-          {s.batchCounts.readyPlots > 0 && model.harvestAll && (
-            <button type="button" data-tone="ready" disabled={blocked} onClick={model.harvestAll}>
-              <Wheat className="h-3.5 w-3.5" /> Thu tất ({s.batchCounts.readyPlots})
-            </button>
-          )}
-          {s.batchCounts.dryPlots > 0 && model.waterAll && (
-            <button type="button" data-tone="water" disabled={blocked} onClick={model.waterAll}>
-              <Droplets className="h-3.5 w-3.5" /> Tưới tất ({s.batchCounts.dryPlots})
-            </button>
-          )}
-          {s.batchCounts.pestPlots > 0 && model.treatAll && (
-            <button type="button" data-tone="pest" disabled={blocked} onClick={model.treatAll}>
-              <Bug className="h-3.5 w-3.5" /> Diệt sâu ({s.batchCounts.pestPlots})
-            </button>
-          )}
-          {s.batchCounts.replantPlots > 0 && model.replantAll && (
-            <button type="button" data-tone="replant" disabled={blocked} onClick={model.replantAll}>
-              <RefreshCw className="h-3.5 w-3.5" /> Gieo lại ({s.batchCounts.replantPlots})
+        {/* Compact Zone Switcher (Vườn / Chuồng / Nông dân) */}
+        <div className="farm-zone-switch">
+          <button
+            type="button"
+            disabled={blocked}
+            data-active={model.tab === 'garden' || undefined}
+            onClick={() => focus('garden')}
+          >
+            <Sprout className="w-3.5 h-3.5" />
+            <span>Vườn</span>
+          </button>
+          <button
+            type="button"
+            disabled={blocked}
+            data-active={model.tab === 'pen' || undefined}
+            onClick={() => focus('pen')}
+          >
+            <Bird className="w-3.5 h-3.5" />
+            <span>Chuồng</span>
+          </button>
+          {s.worker?.status === 'employed' && (
+            <button
+              type="button"
+              disabled={blocked}
+              data-active={following || undefined}
+              onClick={() => {
+                const next = !following;
+                controlRef.current?.follow(next);
+                if (next) controlRef.current?.focus('worker');
+              }}
+              title="Theo dõi nông dân"
+            >
+              <UserRound className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-      )}
 
-      <div className="farm-world-pen-status" aria-label="Tình trạng chăn nuôi">
-        <IconButton
-          disabled={blocked}
-          label={`Máng ăn ${s.feedLabel} · ${s.feedRemaining}${s.dangerRemaining ? ` · Nguy hiểm ${s.dangerRemaining}` : ''}`}
-          warning={s.feed <= 20}
-          onClick={model.openTrough}
-        >
-          <Utensils aria-hidden="true" />
-          <strong>{s.feedLabel}</strong>
-          <progress
-            aria-label="Thức ăn còn lại"
-            max={100}
-            value={Math.max(0, Math.min(100, s.feed))}
-          />
-        </IconButton>
-        <IconButton
-          disabled={blocked}
-          label={`Vật nuôi ${s.animals.length}/${s.capacity}`}
-          onClick={model.openPen}
-        >
-          <Bird aria-hidden="true" />
-          <strong>
-            {s.animals.length}/{s.capacity}
-          </strong>
-        </IconButton>
-        <IconButton disabled={blocked} label={`Kho trứng ${s.eggs}`} onClick={model.openEggs}>
-          <Egg aria-hidden="true" />
-          <strong>{s.eggs}</strong>
-        </IconButton>
+        {/* Desktop-only subtle zoom controls (hidden on touch/mobile portrait where pinch zoom works) */}
+        {!failed && (
+          <div className="farm-desktop-zoom" aria-label="Thu phóng">
+            <button type="button" disabled={blocked} onClick={() => controlRef.current?.zoom(0.84)} aria-label="Thu nhỏ">
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button type="button" disabled={blocked} onClick={() => controlRef.current?.resetZoom()}>
+              {zoomPercent}%
+            </button>
+            <button type="button" disabled={blocked} onClick={() => controlRef.current?.zoom(1.18)} aria-label="Phóng to">
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Contextual Bottom-Overlay Area: Batch Strip OR Selected Plot/Animal Card OR Pen Quick Bar */}
+        <div className="farm-bottom-context">
+          {hasBatchActions && (
+            <div className="farm-batch-strip" aria-label="Thao tác nhanh">
+              {s.batchCounts.readyPlots > 0 && model.harvestAll && (
+                <button type="button" data-tone="ready" disabled={blocked} onClick={model.harvestAll}>
+                  <Wheat className="w-3.5 h-3.5" /> Thu tất ({s.batchCounts.readyPlots})
+                </button>
+              )}
+              {s.batchCounts.dryPlots > 0 && model.waterAll && (
+                <button type="button" data-tone="water" disabled={blocked} onClick={model.waterAll}>
+                  <Droplets className="w-3.5 h-3.5" /> Tưới tất ({s.batchCounts.dryPlots})
+                </button>
+              )}
+              {s.batchCounts.pestPlots > 0 && model.treatAll && (
+                <button type="button" data-tone="pest" disabled={blocked} onClick={model.treatAll}>
+                  <Bug className="w-3.5 h-3.5" /> Diệt sâu ({s.batchCounts.pestPlots})
+                </button>
+              )}
+              {s.batchCounts.replantPlots > 0 && model.replantAll && (
+                <button type="button" data-tone="replant" disabled={blocked} onClick={model.replantAll}>
+                  <RefreshCw className="w-3.5 h-3.5" /> Gieo lại ({s.batchCounts.replantPlots})
+                </button>
+              )}
+            </div>
+          )}
+
+          {!failed && !selectedPlot && !selectedAnimal && model.tab === 'pen' && (
+            <div className="farm-pen-quickbar" aria-label="Quản lý chuồng nuôi">
+              {model.openEnterPen && (
+                <button type="button" disabled={blocked} onClick={model.openEnterPen}>
+                  <PlusCircle className="w-4 h-4 text-emerald-300" />
+                  <span>Thả nuôi</span>
+                </button>
+              )}
+              {model.openFeed && (
+                <button
+                  type="button"
+                  disabled={blocked}
+                  data-warning={s.feed <= 20 || undefined}
+                  onClick={model.openFeed}
+                >
+                  <Wheat className="w-4 h-4 text-amber-300" />
+                  <span>Cho ăn ({s.feedLabel})</span>
+                </button>
+              )}
+              {model.sellAllEggsQuick && (
+                <button
+                  type="button"
+                  disabled={blocked}
+                  data-primary={s.eggs > 0 || undefined}
+                  onClick={model.sellAllEggsQuick}
+                >
+                  <Egg className="w-4 h-4" />
+                  <span>Bán trứng ({s.eggs})</span>
+                </button>
+              )}
+              <button type="button" disabled={blocked} onClick={model.openTrough}>
+                <Utensils className="w-4 h-4 text-sky-300" />
+                <span>Máng ăn</span>
+              </button>
+            </div>
+          )}
+
+          {!failed && (selectedPlot || selectedAnimal) && (
+            <aside className="farm-selection-card" aria-live="polite">
+              <div className="farm-selection-card__head">
+                <div className="farm-selection-card__title">
+                  <strong className="truncate">
+                    {selectedPlot
+                      ? `Ô #${selectedPlot.index + 1} · ${selectedPlot.title}`
+                      : selectedAnimal?.title}
+                  </strong>
+                  {selectedPlot?.quality && (
+                    <span className="farm-quality-badge" data-quality={selectedPlot.quality}>
+                      {QUALITY_CONFIG[selectedPlot.quality].name}
+                    </span>
+                  )}
+                  <span className="farm-selection-card__timer">
+                    {selectedPlot?.timer ||
+                      selectedAnimal?.timer ||
+                      (selectedPlot?.status === 'empty' ? 'Ô trống' : '')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="farm-sel-close"
+                  disabled={blocked}
+                  aria-label="Đóng"
+                  onClick={model.clearSelection}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {selectedPlot && selectedPlot.status !== 'locked' && (
+                <div className="farm-sel-meters">
+                  <div>
+                    <span>Ẩm {Math.round(selectedPlot.moisture)}%</span>
+                    <div>
+                      <i
+                        style={{
+                          width: `${Math.max(0, Math.min(100, selectedPlot.moisture))}%`,
+                          background: selectedPlot.thirsty ? '#f59e0b' : '#38bdf8',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {selectedPlot.status === 'growing' && (
+                    <>
+                      <div>
+                        <span>Lớn {Math.round((selectedPlot.growth ?? 0) * 100)}%</span>
+                        <div>
+                          <i
+                            style={{
+                              width: `${Math.round((selectedPlot.growth ?? 0) * 100)}%`,
+                              background: '#4ade80',
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <span>Sâu {Math.round(selectedPlot.pestPressure ?? 0)}%</span>
+                        <div>
+                          <i
+                            style={{
+                              width: `${Math.round(selectedPlot.pestPressure ?? 0)}%`,
+                              background: selectedPlot.pest ? '#ef4444' : '#a3e635',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {selectedAnimal && !selectedAnimal.dead && (
+                <div className="farm-sel-meters">
+                  <div>
+                    <span>Sống còn {Math.round(selectedAnimal.lifeRatio * 100)}% ({selectedAnimal.lifeRemaining})</span>
+                    <div>
+                      <i
+                        style={{
+                          width: `${Math.round(selectedAnimal.lifeRatio * 100)}%`,
+                          background: selectedAnimal.weak ? '#f59e0b' : '#34d399',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="farm-selection-actions">
+                {selectedPlot?.status === 'ready' && model.quickHarvestPlot && (
+                  <button type="button" data-primary="true" disabled={blocked} onClick={model.quickHarvestPlot}>
+                    <Wheat className="w-4 h-4" /> Thu hoạch
+                  </button>
+                )}
+                {selectedPlot?.status === 'empty' && selectedPlot.canReplant && model.quickReplantPlot && (
+                  <button type="button" data-primary="true" disabled={blocked} onClick={model.quickReplantPlot}>
+                    <RefreshCw className="w-4 h-4" /> Gieo lại
+                  </button>
+                )}
+                {selectedPlot?.status === 'empty' && model.openPlantModal && (
+                  <button
+                    type="button"
+                    data-primary={!selectedPlot.canReplant || undefined}
+                    disabled={blocked}
+                    onClick={model.openPlantModal}
+                  >
+                    <Sprout className="w-4 h-4" /> Gieo hạt
+                  </button>
+                )}
+                {selectedPlot?.status === 'locked' && model.unlockSelectedPlot && (
+                  <button type="button" data-primary="true" disabled={blocked} onClick={model.unlockSelectedPlot}>
+                    <Lock className="w-4 h-4" /> Khai hoang
+                  </button>
+                )}
+                {selectedPlot &&
+                  selectedPlot.status !== 'locked' &&
+                  selectedPlot.moisture < 98 &&
+                  model.quickWaterPlot && (
+                    <button type="button" disabled={blocked} onClick={model.quickWaterPlot}>
+                      <Droplets className="w-4 h-4" /> Tưới
+                    </button>
+                  )}
+                {selectedPlot?.pest && model.quickTreatPlot && (
+                  <button type="button" data-danger="true" disabled={blocked} onClick={model.quickTreatPlot}>
+                    <Bug className="w-4 h-4" /> Diệt sâu
+                  </button>
+                )}
+                {selectedPlot?.status === 'growing' &&
+                  !selectedPlot.fertilizer &&
+                  model.openFertilizeModal && (
+                    <button type="button" disabled={blocked} onClick={model.openFertilizeModal}>
+                      <FlaskConical className="w-4 h-4" /> Bón phân
+                    </button>
+                  )}
+                {selectedPlot?.status === 'growing' && model.quickClearPlot && (
+                  <button type="button" disabled={blocked} onClick={model.quickClearPlot}>
+                    <Shovel className="w-4 h-4" /> Nhổ
+                  </button>
+                )}
+                {selectedAnimal && model.openTrough && (
+                  <button type="button" data-primary="true" disabled={blocked} onClick={model.openTrough}>
+                    <Utensils className="w-4 h-4" /> Máng ăn
+                  </button>
+                )}
+                {selectedAnimal && model.quickDismissAnimal && (
+                  <button type="button" disabled={blocked} onClick={model.quickDismissAnimal}>
+                    <X className="w-4 h-4" /> {selectedAnimal.dead ? 'Dọn' : 'Đuổi'}
+                  </button>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
 
-      <div className="farm-world-shortcuts">
-        <IconButton disabled={blocked} label="Kho" onClick={model.openWarehouse}>
-          <Warehouse aria-hidden="true" />
-        </IconButton>
-        <IconButton disabled={blocked} label="Cửa hàng" onClick={model.openStore}>
-          <Store aria-hidden="true" />
-        </IconButton>
-        <IconButton disabled={blocked} label="Thuê Người" onClick={model.openEmployee}>
-          <UserRound aria-hidden="true" />
-          {s.worker?.status === 'employed' && <span className="farm-btn-dot" aria-hidden="true" />}
-        </IconButton>
-        {model.openLogistics && (
-          <IconButton
-            disabled={blocked}
-            label="Đơn Hàng Hậu Cần"
-            warning={s.logisticsReadyCount > 0}
-            onClick={model.openLogistics}
-          >
-            <ClipboardCheck aria-hidden="true" />
-            {s.logisticsReadyCount > 0 && (
-              <span className="farm-btn-badge" aria-hidden="true">
-                {s.logisticsReadyCount}
-              </span>
-            )}
-          </IconButton>
-        )}
-        {model.openUpgrades && (
-          <IconButton
-            disabled={blocked}
-            label="Nâng Cấp Hạ Tầng"
-            warning={s.affordableUpgradesCount > 0}
-            onClick={model.openUpgrades}
-          >
-            <ArrowUpCircle aria-hidden="true" />
-            {s.affordableUpgradesCount > 0 && (
-              <span className="farm-btn-dot" aria-hidden="true" />
-            )}
-          </IconButton>
-        )}
-        {model.openAlmanac && (
-          <IconButton disabled={blocked} label="Sổ Tay Nông Sản" onClick={model.openAlmanac}>
-            <BookOpen aria-hidden="true" />
-          </IconButton>
-        )}
-        {s.plots.some((p) => p.thirsty || p.pest || p.status === 'ready') && (
-          <IconButton
-            disabled={blocked}
-            label="Đến ô cần chăm sóc"
-            warning
-            onClick={() => {
-              const p = s.plots.find((x) => x.pest || x.thirsty || x.status === 'ready');
-              if (p) {
-                control.current?.focusPlot(p.index);
-                model.selectPlot(p.index);
-              }
-            }}
-          >
-            <Wheat aria-hidden="true" />
-          </IconButton>
-        )}
-        {(s.feed <= 20 || s.animals.some((a) => a.dead)) && s.animals.length > 0 && (
-          <IconButton
-            disabled={blocked}
-            label="Chuồng cần chăm sóc"
-            warning
-            onClick={() => control.current?.focus('pen')}
-          >
-            <CircleAlert aria-hidden="true" />
-          </IconButton>
-        )}
-      </div>
+      {/* Clean 4-Button Portrait Thumb Dock */}
+      <footer className="farm-thumb-dock" aria-label="Thanh tác vụ chính">
+        <button type="button" disabled={blocked} onClick={model.openStore}>
+          <Store className="w-5 h-5 text-amber-300" />
+          <span>Cửa hàng</span>
+        </button>
+
+        <button type="button" disabled={blocked} onClick={model.openWarehouse}>
+          <Warehouse className="w-5 h-5 text-sky-300" />
+          <span>Kho</span>
+          {s.eggs > 0 && <em className="farm-dock-badge">{s.eggs}</em>}
+        </button>
+
+        <button
+          type="button"
+          disabled={blocked}
+          data-active={model.tab === 'pen' || undefined}
+          onClick={() => focus('pen')}
+        >
+          <Bird className="w-5 h-5 text-emerald-300" />
+          <span>Chuồng ({s.animals.length}/{s.capacity})</span>
+          {s.feed <= 20 && s.animals.length > 0 && <span className="farm-alert-dot" aria-hidden="true" />}
+        </button>
+
+        <button type="button" disabled={blocked} onClick={model.openEmployee}>
+          <UserRound className="w-5 h-5 text-amber-200" />
+          <span>Nông dân</span>
+          {s.worker?.status === 'employed' && <span className="farm-worker-dot" aria-hidden="true" />}
+        </button>
+      </footer>
 
       {semantics}
     </div>
+  );
+}
+
+function ClipboardCheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="8" y="2" width="8" height="4" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      <path d="m9 14 2 2 4-4" />
+    </svg>
   );
 }

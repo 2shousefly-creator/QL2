@@ -1203,7 +1203,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
     <div
       onClick={handleClearSelection}
       data-farm-reduced-motion={gameState.settings.reducedMotion ? "true" : undefined}
-      className={`command-art-menu command-art-logistics command-screen logistics-command-screen w-full max-w-5xl mx-auto p-2 sm:p-4 space-y-3 font-sans pb-36 relative ${mobileActive ? 'farm-graphics-screen' : FARM_MOBILE_REQUESTED ? 'overflow-y-auto h-full' : ''}`}
+      className={`command-art-menu command-art-logistics command-screen logistics-command-screen w-full max-w-5xl mx-auto font-sans relative ${mobileActive ? 'farm-graphics-screen p-1.5 sm:p-2 pb-16 sm:pb-20' : FARM_MOBILE_REQUESTED ? 'p-2 sm:p-4 space-y-3 pb-36 overflow-y-auto h-full' : 'p-2 sm:p-4 space-y-3 pb-36'}`}
     >
       {/* --- HUD HEADER (STICKY) --- */}
       {!mobileActive && farmModal?.type !== "trough" && (
@@ -1271,14 +1271,15 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
         </div>
       )}
 
-      <FarmXpProgressBar gameState={gameState} />
+      {!mobileActive && <FarmXpProgressBar gameState={gameState} />}
       {!mobileActive && <div className="farm-release-actions"><button className="min-h-11 px-4 text-amber-200" onClick={e => { e.stopPropagation(); openFarmModal({type:"release"}); }}>Nội dung cập nhật</button>
       <button onClick={e => { e.stopPropagation(); openFarmModal({ type: "employee" }); }}>Thuê Người{farmState.worker?.status === "employed" ? " · Đang thuê" : ""}</button></div>}
       {farmModal?.type === "release" && <AppModal theme="farm" archetype="transaction" onClose={closeFarmModal} closeOnBackdrop labelledBy="farm-release-title"><OverlayHeader><h2 id="farm-release-title">{FARM_RELEASE.title}</h2></OverlayHeader><OverlayBody><ul className="space-y-3 list-disc pl-5">{FARM_RELEASE.items.map(item => <li key={item}>{item}</li>)}</ul></OverlayBody><OverlayFooter><ModalButton onClick={closeFarmModal}>Đã hiểu</ModalButton></OverlayFooter></AppModal>}
       {farmModal?.type === "employee" && <EmployeeManagement state={gameState} rank={currentRank} now={now} onClose={closeFarmModal} onLocate={follow => { closeFarmModal(); setWorkerCamera({ nonce: Date.now(), follow }); }} onConfirm={assignment => { updateFarm((farm, draft) => confirmFarmAssignment(farm, getCurrentRank(draft.progression.currentRankIndex), assignment, Math.max(Date.now(), draft.time.lastSettledAt))); closeFarmModal(); }} />}
 
-      {/* --- MAIN 2D TOP-DOWN SCENE (SINGLE SCREEN) --- */}
+      {/* --- MAIN 3D / 2D SCENE --- */}
       {mobileActive ? (<FarmMobilePresentation
+        activeTab={contextMode === "pen" ? "pen" : "garden"}
         workerCamera={workerCamera}
         onClearSelection={handleClearSelection}
         bridge={{
@@ -1311,6 +1312,9 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
               handleUnlockPlot(selectedPlotIndex);
             }
           },
+          openFeed: () => openFarmModal({ type: "feed" }),
+          openEnterPen: () => openFarmModal({ type: "enter-pen" }),
+          sellAllEggsQuick: handleSellAllEggsQuick,
           quickDismissAnimal: handleDismissAnimal,
           soundEnabled: Boolean(gameState.settings?.soundEnabled ?? true),
           onToggleSound: handleToggleSound,
@@ -1367,8 +1371,8 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
         now={now}
       />}
 
-      {/* --- CONTEXTUAL BOTTOM TOOLBAR --- */}
-      {contextMode !== "none" && farmModal?.type !== "trough" && (
+      {/* --- CONTEXTUAL BOTTOM TOOLBAR (2D LEGACY ONLY) --- */}
+      {!mobileActive && contextMode !== "none" && farmModal?.type !== "trough" && (
         <div
           onClick={(e) => e.stopPropagation()}
           className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] left-1/2 -translate-x-1/2 z-30 w-full max-w-xl px-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
