@@ -74,31 +74,31 @@ const PRESETS = {
     windStrength: 1.55,
   },
   night_calm: {
-    skyTop: new THREE.Color(0x0c1830),
-    skyBottom: new THREE.Color(0x223c62),
-    fogColor: new THREE.Color(0x182c4b),
-    fogDensity: 0.013,
-    dirColor: new THREE.Color(0x94beff),
-    dirIntensity: 0.64,
+    skyTop: new THREE.Color(0x0d1b36),
+    skyBottom: new THREE.Color(0x27436e),
+    fogColor: new THREE.Color(0x1a3052),
+    fogDensity: 0.011,
+    dirColor: new THREE.Color(0x9ec6ff),
+    dirIntensity: 0.74,
     dirPos: new THREE.Vector3(-12, 20, -10),
-    hemiSky: new THREE.Color(0x335794),
-    hemiGround: new THREE.Color(0x162620),
-    hemiIntensity: 0.74,
-    exposure: 0.98,
+    hemiSky: new THREE.Color(0x3a61a6),
+    hemiGround: new THREE.Color(0x1b2d24),
+    hemiIntensity: 0.84,
+    exposure: 1.04,
     windStrength: 0.65,
   },
   night_rain: {
-    skyTop: new THREE.Color(0x091121),
-    skyBottom: new THREE.Color(0x18283e),
-    fogColor: new THREE.Color(0x122033),
-    fogDensity: 0.021,
-    dirColor: new THREE.Color(0x7fa5d2),
-    dirIntensity: 0.48,
+    skyTop: new THREE.Color(0x0a1326),
+    skyBottom: new THREE.Color(0x1c2e48),
+    fogColor: new THREE.Color(0x14243a),
+    fogDensity: 0.019,
+    dirColor: new THREE.Color(0x88addb),
+    dirIntensity: 0.56,
     dirPos: new THREE.Vector3(-10, 18, -8),
-    hemiSky: new THREE.Color(0x284369),
-    hemiGround: new THREE.Color(0x111d18),
-    hemiIntensity: 0.62,
-    exposure: 0.92,
+    hemiSky: new THREE.Color(0x2d4a75),
+    hemiGround: new THREE.Color(0x15221c),
+    hemiIntensity: 0.72,
+    exposure: 0.96,
     windStrength: 1.55,
   },
 } satisfies Record<string, AtmospherePreset>;
@@ -176,17 +176,19 @@ export class FarmThreeAtmosphere {
     this.hemiLight = new THREE.HemisphereLight(0x9bd7ff, 0x638f40, 1.05);
     scene.add(this.hemiLight);
 
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 600;
+    const shadowRes = isMobile ? 512 : 1024;
     this.dirLight = new THREE.DirectionalLight(0xfff4da, 2.25);
     this.dirLight.position.set(14, 24, 13);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.dirLight.shadow.camera.near = 4;
     this.dirLight.shadow.camera.far = 64;
     this.dirLight.shadow.camera.left = -18;
     this.dirLight.shadow.camera.right = 18;
     this.dirLight.shadow.camera.top = 18;
     this.dirLight.shadow.camera.bottom = -18;
-    this.dirLight.shadow.bias = -0.0007;
+    this.dirLight.shadow.bias = -0.0012;
     scene.add(this.dirLight);
 
     // 3D Falling Rain

@@ -37,6 +37,7 @@ export function mountFarmThreeScene(
   initialReducedMotion: boolean,
   callbacks: {
     onReady(controls: FarmWorldControls, following: boolean, zoomPercent: number): void;
+    onZoomPercent?(zoomPercent: number): void;
     onProjections(proj: FarmThreeProjections): void;
     onError(): void;
   }
@@ -45,14 +46,15 @@ export function mountFarmThreeScene(
   let reducedMotion = initialReducedMotion;
   let disposed = false;
 
+  const isMobileViewport = container.clientWidth < 600;
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
     alpha: false,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileViewport ? 1.25 : 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = isMobileViewport ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -63,7 +65,7 @@ export function mountFarmThreeScene(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 130);
+  const camera = new THREE.PerspectiveCamera(34, 1, 2.0, 95);
 
   const textures = new FarmThreeTextures();
   const atmosphere = new FarmThreeAtmosphere(scene);
@@ -88,25 +90,9 @@ export function mountFarmThreeScene(
   let lastWorkerNonce = 0;
   let lastReportedZoom = 100;
 
-  let width = Math.max(1, container.clientWidth);
-  let height = Math.max(1, container.clientHeight);
+  let width = 0;
+  let height = 0;
   let viewInitialized = false;
-
-  const updateCameraAspectAndZoomDefaults = () => {
-    width = Math.max(1, container.clientWidth);
-    height = Math.max(1, container.clientHeight);
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    if (!viewInitialized) {
-      viewInitialized = true;
-      if (width < 540) {
-        zoomFactor = 0.88;
-        goalZoom = 0.88;
-      }
-      syncCameraTransform();
-    }
-  };
 
   const clampTarget = (tx: number, tz: number): [number, number] => [
     THREE.MathUtils.clamp(tx, FARM_THREE_BOUNDS.minX, FARM_THREE_BOUNDS.maxX),
@@ -120,6 +106,31 @@ export function mountFarmThreeScene(
     const offsetZ = dist * 0.68;
     camera.position.set(camTargetX - offsetZ * 0.22, offsetY, camTargetZ + offsetZ);
     camera.lookAt(camTargetX, 0.2, camTargetZ);
+  };
+
+  const updateCameraAspectAndZoomDefaults = () => {
+    const nextW = Math.max(1, container.clientWidth);
+    const nextH = Math.max(1, container.clientHeight);
+    if (viewInitialized && Math.abs(nextW - width) < 2 && Math.abs(nextH - height) < 2) {
+      return;
+    }
+    width = nextW;
+    height = nextH;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 600 ? 1.25 : 1.5));
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    if (!viewInitialized) {
+      viewInitialized = true;
+      if (width < 540) {
+        zoomFactor = 0.88;
+        goalZoom = 0.88;
+      }
+      syncCameraTransform();
+    } else {
+      // Immediately re-render after resize so mobile never flashes a blank cleared buffer
+      renderer.render(scene, camera);
+    }
   };
 
   updateCameraAspectAndZoomDefaults();
@@ -169,12 +180,12 @@ export function mountFarmThreeScene(
     zoom(factor) {
       goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.58, 1.95);
       if (reducedMotion) zoomFactor = goalZoom;
-      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+      callbacks.onZoomPercent?.(Math.round(goalZoom * 100));
     },
     resetZoom() {
       goalZoom = width < 540 ? 0.88 : 1.0;
       if (reducedMotion) zoomFactor = goalZoom;
-      callbacks.onReady(controls, following, Math.round(goalZoom * 100));
+      callbacks.onZoomPercent?.(Math.round(goalZoom * 100));
     },
     retry() {},
   };
@@ -187,6 +198,8 @@ export function mountFarmThreeScene(
   let dragStart: { x: number; y: number } | null = null;
   let movedDistance = 0;
   let lastPinchDist = 0;
+  let wasPinching = false;
+  let lastMoveMs = 0;
 
   const dispatchHitTarget = (hit: FarmThreeHitTarget) => {
     if (props.blocked) return;
@@ -252,7 +265,11 @@ export function mountFarmThreeScene(
     if (activePointers.size === 1) {
       dragStart = { x: e.clientX, y: e.clientY };
       movedDistance = 0;
-    } else if (activePointers.size === 2) {
+      wasPinching = false;
+      lastMoveMs = performance.now();
+    } else if (activePointers.size >= 2) {
+      dragStart = null;
+      wasPinching = true;
       const pts = [...activePointers.values()];
       lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
     }
@@ -265,34 +282,38 @@ export function mountFarmThreeScene(
     const dy = e.clientY - prev.y;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    if (activePointers.size === 1 && dragStart) {
+    if (activePointers.size === 1 && dragStart && !wasPinching) {
       movedDistance += Math.hypot(dx, dy);
       if (movedDistance > 6) {
         following = false;
-        const panScale = (width < 540 ? 0.032 : 0.024) / zoomFactor;
+        const nowMove = performance.now();
+        const moveDt = Math.max(0.008, (nowMove - lastMoveMs) / 1000);
+        lastMoveMs = nowMove;
+
+        const panScale = (width < 540 ? 0.03 : 0.023) / zoomFactor;
         const worldDx = -(dx * 0.96 - dy * 0.22) * panScale;
         const worldDz = -(dy * 1.15 + dx * 0.22) * panScale;
         [goalTargetX, goalTargetZ] = clampTarget(goalTargetX + worldDx, goalTargetZ + worldDz);
-        camTargetX = goalTargetX;
-        camTargetZ = goalTargetZ;
-        // Record flick inertia velocity
-        panVelX = worldDx * 42;
-        panVelZ = worldDz * 42;
+
+        // Smooth EMA flick velocity instead of noisy spikes
+        const instVx = THREE.MathUtils.clamp(worldDx / moveDt, -18, 18);
+        const instVz = THREE.MathUtils.clamp(worldDz / moveDt, -18, 18);
+        panVelX = panVelX * 0.45 + instVx * 0.55;
+        panVelZ = panVelZ * 0.45 + instVz * 0.55;
       }
-    } else if (activePointers.size === 2) {
+    } else if (activePointers.size >= 2) {
       const pts = [...activePointers.values()];
       const nextDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       if (lastPinchDist > 4) {
-        const ratio = nextDist / lastPinchDist;
+        const ratio = THREE.MathUtils.clamp(nextDist / lastPinchDist, 0.85, 1.18);
         goalZoom = THREE.MathUtils.clamp(goalZoom * ratio, 0.58, 1.95);
-        zoomFactor = goalZoom;
       }
       lastPinchDist = nextDist;
     }
   };
 
   const onPointerUp = (e: PointerEvent) => {
-    const wasSingle = activePointers.size === 1;
+    const wasSingle = activePointers.size === 1 && !wasPinching;
     activePointers.delete(e.pointerId);
     try {
       renderer.domElement.releasePointerCapture(e.pointerId);
@@ -305,6 +326,10 @@ export function mountFarmThreeScene(
     if (activePointers.size === 0) {
       dragStart = null;
       lastPinchDist = 0;
+      wasPinching = false;
+    } else if (activePointers.size === 1) {
+      lastPinchDist = 0;
+      dragStart = null;
     }
   };
 
@@ -380,16 +405,17 @@ export function mountFarmThreeScene(
         panVelZ *= friction;
       }
 
-      const camSmooth = reducedMotion ? 1 : Math.min(1, dt * 8.5);
+      const isActivelyInteracting = activePointers.size > 0;
+      const camSmooth = reducedMotion ? 1 : Math.min(1, dt * (isActivelyInteracting ? 24 : 10));
       camTargetX += (goalTargetX - camTargetX) * camSmooth;
       camTargetZ += (goalTargetZ - camTargetZ) * camSmooth;
-      zoomFactor += (goalZoom - zoomFactor) * camSmooth;
+      zoomFactor += (goalZoom - zoomFactor) * (reducedMotion ? 1 : Math.min(1, dt * 18));
       syncCameraTransform();
 
       const roundedZoom = Math.round(zoomFactor * 100);
       if (roundedZoom !== lastReportedZoom) {
         lastReportedZoom = roundedZoom;
-        callbacks.onReady(controls, following, roundedZoom);
+        callbacks.onZoomPercent?.(roundedZoom);
       }
 
       const snap = props.snapshot;
@@ -412,6 +438,7 @@ export function mountFarmThreeScene(
         props.selectedPlot,
         props.events,
         atmosphere.windStrength,
+        atmosphere.nightMix,
         dt,
         nowSec,
         reducedMotion

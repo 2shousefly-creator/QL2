@@ -150,7 +150,9 @@ export class FarmThreeEnvironment {
     return m;
   }
 
-  private addGroundLightPool(parent: THREE.Object3D, x: number, z: number, radius = 3.1) {
+  private lightPoolIdx = 0;
+
+  private addGroundLightPool(parent: THREE.Object3D, x: number, z: number, radius = 3.8) {
     const poolGeo = this.trackGeo(new THREE.PlaneGeometry(radius * 2, radius * 2));
     poolGeo.rotateX(-Math.PI / 2);
     const poolMat = this.trackMat(
@@ -159,12 +161,15 @@ export class FarmThreeEnvironment {
         transparent: true,
         opacity: 0,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         blending: THREE.AdditiveBlending,
       })
     );
     this.lightPoolMats.push(poolMat);
     const mesh = new THREE.Mesh(poolGeo, poolMat);
-    mesh.position.set(x, 0.06, z);
+    mesh.position.set(x, 0.115 + (this.lightPoolIdx++ * 0.003), z);
     parent.add(mesh);
   }
 
@@ -174,16 +179,16 @@ export class FarmThreeEnvironment {
     y: number,
     z: number,
     withPointLight = false,
-    lightDistance = 14,
-    maxIntensity = 2.8
+    lightDistance = 18.5,
+    maxIntensity = 16.5
   ) {
     const capMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x263240, roughness: 0.55, metalness: 0.3 }));
     const bulbMat = this.trackMat(
       new THREE.MeshStandardMaterial({
-        color: 0xfff0ba,
-        emissive: new THREE.Color(0xffaa33),
+        color: 0xfff3c4,
+        emissive: new THREE.Color(0xffb844),
         emissiveIntensity: 0,
-        roughness: 0.22,
+        roughness: 0.2,
       })
     );
     this.lanternGlowMats.push(bulbMat);
@@ -192,13 +197,13 @@ export class FarmThreeEnvironment {
     cap.position.set(x, y + 0.14, z);
     parent.add(cap);
 
-    const bulb = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.12, 10, 8)), bulbMat);
+    const bulb = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.125, 10, 8)), bulbMat);
     bulb.position.set(x, y, z);
     parent.add(bulb);
 
     if (withPointLight) {
-      const light = new THREE.PointLight(0xffb85c, 0, lightDistance, 1.35);
-      light.position.set(x, y + 0.12, z);
+      const light = new THREE.PointLight(0xffcf78, 0, lightDistance, 0.85);
+      light.position.set(x, y + 0.35, z);
       parent.add(light);
       this.lanternLights.push({ light, maxIntensity });
     }
@@ -213,26 +218,23 @@ export class FarmThreeEnvironment {
     );
 
     const plinthGeo = this.trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 0.24, 8));
-    const poleGeo = this.trackGeo(new THREE.CylinderGeometry(0.052, 0.075, 2.35, 10));
+    const poleGeo = this.trackGeo(new THREE.CylinderGeometry(0.052, 0.075, 2.38, 10));
     const armGeo = this.trackGeo(new THREE.BoxGeometry(0.36, 0.06, 0.06));
 
-    // 12 crafted street lamp posts illuminating EVERY part of the Garden & Livestock Pen
-    // 8 carry active GPU PointLights (kept <= 10 total across scene); all 12 emit warm bulbs + additive light pools
+    // 12 crafted street lamp posts across Garden, Livestock Pen & Avenue.
+    // 7 wide-radius physical PointLights (decay=0.85, distance=18.5, intensity=16.5) cover all 24 plots + pen brightly.
     const lampSpecs: [number, number, boolean][] = [
-      // Garden perimeter & inner crossroads (6 lamp posts, 5 with wide PointLights)
       [-0.45, 0.1, true],
       [8.25, 0.1, true],
       [4.0, 4.0, true],
       [4.0, 8.0, true],
       [-0.45, 12.15, true],
       [8.25, 12.15, false],
-      // Livestock Pen corners & trough (4 lamp posts, 2 with wide PointLights — Barn has 1 too)
       [10.2, 6.7, true],
       [17.3, 6.7, false],
       [10.2, 13.3, false],
       [17.3, 13.3, true],
-      // Main avenue & pen gate (2 lamp posts, 1 PointLight)
-      [8.9, 5.1, true],
+      [8.9, 5.1, false],
       [9.4, 9.8, false],
     ];
 
@@ -248,16 +250,16 @@ export class FarmThreeEnvironment {
       post.add(plinth);
 
       const pole = new THREE.Mesh(poleGeo, ironMat);
-      pole.position.y = 1.3;
+      pole.position.y = 1.32;
       pole.castShadow = true;
       post.add(pole);
 
       const arm = new THREE.Mesh(armGeo, ironMat);
-      arm.position.set(0.16, 2.42, 0);
+      arm.position.set(0.16, 2.45, 0);
       post.add(arm);
 
-      this.addLanternCore(post, 0.3, 2.28, 0, hasLight, 14.5, 3.05);
-      this.addGroundLightPool(post, 0.2, 0, 3.45);
+      this.addLanternCore(post, 0.3, 2.31, 0, hasLight, 18.5, 16.5);
+      this.addGroundLightPool(post, 0.2, 0, 4.35);
       this.group.add(post);
     }
   }
@@ -289,31 +291,32 @@ export class FarmThreeEnvironment {
       })
     );
 
-    const addPathStrip = (x0: number, y0: number, x1: number, y1: number, widthTiles: number) => {
+    const addPathStrip = (x0: number, y0: number, x1: number, y1: number, widthTiles: number, yCenter: number) => {
       const a = gridToWorld(x0, y0);
       const b = gridToWorld(x1, y1);
       const len = Math.hypot(b.x - a.x, b.z - a.z) + widthTiles * TILE_SIZE * 0.65;
       const w = widthTiles * TILE_SIZE;
-      const geo = this.trackGeo(new THREE.BoxGeometry(w, 0.06, len));
+      const geo = this.trackGeo(new THREE.BoxGeometry(w, 0.056, len));
       const strip = new THREE.Mesh(geo, cobbleMat);
-      strip.position.set((a.x + b.x) / 2, 0.03, (a.z + b.z) / 2);
+      strip.position.set((a.x + b.x) / 2, yCenter, (a.z + b.z) / 2);
       strip.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
       strip.receiveShadow = true;
       this.group.add(strip);
     };
 
+    // Stagger Y slightly between vertical and horizontal strips to prevent Z-fighting at intersections
     for (let x = 0; x <= 8; x += 2) {
-      addPathStrip(x, 0, x, 12, 0.56);
+      addPathStrip(x, 0, x, 12, 0.56, 0.036);
     }
     for (let y = 0; y <= 12; y += 2) {
-      addPathStrip(0, y, 8.2, y, 0.52);
+      addPathStrip(0, y, 8.2, y, 0.52, 0.044);
     }
-    addPathStrip(9.0, 0.2, 9.0, 13.6, 0.94);
-    addPathStrip(9.0, 3.8, 14.2, 3.8, 0.85);
-    addPathStrip(12.0, 0.6, 12.0, 3.8, 0.72);
-    addPathStrip(9.0, 10.0, 10.7, 10.0, 0.72);
-    addPathStrip(9.0, 13.8, 14.0, 13.8, 0.72);
-    addPathStrip(14.0, 13.3, 14.0, 14.0, 0.65);
+    addPathStrip(9.0, 0.2, 9.0, 13.6, 0.94, 0.048);
+    addPathStrip(9.0, 3.8, 14.2, 3.8, 0.85, 0.04);
+    addPathStrip(12.0, 0.6, 12.0, 3.8, 0.72, 0.036);
+    addPathStrip(9.0, 10.0, 10.7, 10.0, 0.72, 0.04);
+    addPathStrip(9.0, 13.8, 14.0, 13.8, 0.72, 0.04);
+    addPathStrip(14.0, 13.3, 14.0, 14.0, 0.65, 0.036);
   }
 
   private buildFences() {
@@ -780,8 +783,8 @@ export class FarmThreeEnvironment {
     g.add(vaneGroup);
     this.weatherVaneGroup = vaneGroup;
 
-    this.addLanternCore(g, -0.2, 1.68, 1.26, true, 13, 2.8);
-    this.addGroundLightPool(g, -0.2, 1.55, 3.1);
+    this.addLanternCore(g, -0.2, 1.68, 1.26, false);
+    this.addGroundLightPool(g, -0.2, 1.55, 3.3);
     tagHit(g, { type: 'pen' });
     this.group.add(g);
   }
@@ -831,8 +834,8 @@ export class FarmThreeEnvironment {
     crate.castShadow = true;
     g.add(crate);
 
-    this.addLanternCore(g, 0.55, 1.54, 1.14, true, 12, 2.6);
-    this.addGroundLightPool(g, 0.55, 1.35, 2.8);
+    this.addLanternCore(g, 0.55, 1.54, 1.14, false);
+    this.addGroundLightPool(g, 0.55, 1.35, 3.0);
     tagHit(g, { type: 'warehouse' });
     this.group.add(g);
   }

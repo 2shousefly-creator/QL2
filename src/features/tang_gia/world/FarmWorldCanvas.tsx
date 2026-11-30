@@ -67,13 +67,13 @@ export function FarmWorldCanvas({
   const troughFloatRef = useRef<HTMLButtonElement | null>(null);
   const farmerFloatRef = useRef<HTMLDivElement | null>(null);
   const plotChipsLayerRef = useRef<HTMLDivElement | null>(null);
+  const zoomTextRef = useRef<HTMLButtonElement | null>(null);
 
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showPlotInfo, setShowPlotInfo] = useState(true);
   const [following, setFollowing] = useState(false);
-  const [zoomPercent, setZoomPercent] = useState(100);
 
   const latestPropsRef = useRef({ model, reducedMotion, showPlotInfo });
   latestPropsRef.current = { model, reducedMotion, showPlotInfo };
@@ -100,8 +100,15 @@ export function FarmWorldCanvas({
     const handle = mountFarmThreeScene(container, fullProps, latestPropsRef.current.reducedMotion, {
       onReady(controls, isFollowing, zoomPct) {
         controlRef.current = controls;
-        setFollowing(isFollowing);
-        setZoomPercent(zoomPct);
+        setFollowing((prev) => (prev === isFollowing ? prev : isFollowing));
+        if (zoomTextRef.current) {
+          zoomTextRef.current.textContent = `${zoomPct}%`;
+        }
+      },
+      onZoomPercent(zoomPct) {
+        if (zoomTextRef.current) {
+          zoomTextRef.current.textContent = `${zoomPct}%`;
+        }
       },
       onProjections(proj) {
         const tEl = troughFloatRef.current;
@@ -520,8 +527,8 @@ export function FarmWorldCanvas({
             <button type="button" disabled={blocked} onClick={() => controlRef.current?.zoom(0.84)} aria-label="Thu nhỏ">
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <button type="button" disabled={blocked} onClick={() => controlRef.current?.resetZoom()}>
-              {zoomPercent}%
+            <button ref={zoomTextRef} type="button" disabled={blocked} onClick={() => controlRef.current?.resetZoom()}>
+              100%
             </button>
             <button type="button" disabled={blocked} onClick={() => controlRef.current?.zoom(1.18)} aria-label="Phóng to">
               <ZoomIn className="w-3.5 h-3.5" />

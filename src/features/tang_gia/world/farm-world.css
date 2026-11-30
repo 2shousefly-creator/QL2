@@ -49,10 +49,10 @@
   padding: 4px 8px 5px;
   border-radius: 10px;
   border: 1.5px solid rgba(250, 204, 21, 0.72);
-  background: rgba(15, 27, 20, 0.9);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 27, 20, 0.92);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   color: #fef3c7;
+  will-change: transform;
   transition: opacity 0.15s ease;
 }
 
@@ -94,6 +94,7 @@
   top: 0;
   z-index: 3;
   pointer-events: none;
+  will-change: transform;
   transition: opacity 0.15s ease;
 }
 
@@ -128,9 +129,10 @@
   font-weight: 900;
   line-height: 1.1;
   color: #fff;
-  background: rgba(15, 23, 42, 0.86);
+  background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.35);
   white-space: nowrap;
+  will-change: transform;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
