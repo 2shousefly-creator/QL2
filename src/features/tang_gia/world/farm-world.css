@@ -39,45 +39,54 @@
   height: 100%;
 }
 
-/* World-space Floating Trough Feed Overlay (% + progress bar) */
+/* World-space Floating Trough Feed Overlay (% + progress bar) — frameless & -35% text */
 .farm-trough-float {
   position: absolute;
   left: 0;
   top: 0;
   z-index: 4;
-  min-width: 68px;
-  padding: 4px 8px 5px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(250, 204, 21, 0.72);
-  background: rgba(15, 27, 20, 0.92);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  min-width: 44px;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: #fef3c7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85);
   will-change: transform;
   transition: opacity 0.15s ease;
 }
 
 .farm-trough-float.is-low {
-  border-color: rgba(239, 68, 68, 0.95);
-  background: rgba(69, 10, 10, 0.92);
+  border: none;
+  background: transparent;
+  color: #fca5a5;
 }
 
 .farm-trough-float__head {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 2.5px;
+  font-size: 7.2px;
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
+.farm-trough-float__head svg {
+  width: 8px;
+  height: 8px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.95));
+}
+
 .farm-trough-float__track {
-  margin-top: 3px;
-  height: 4.5px;
-  width: 100%;
+  margin: 2px auto 0;
+  height: 3px;
+  width: 42px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.58);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
   overflow: hidden;
 }
 
@@ -87,7 +96,7 @@
   transition: width 0.25s ease;
 }
 
-/* World-space Farmer Chore Pill */
+/* World-space Farmer Chore Label — frameless & -35% text */
 .farm-farmer-float {
   position: absolute;
   left: 0;
@@ -100,18 +109,20 @@
 
 .farm-farmer-float > span {
   display: inline-block;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(253, 224, 71, 0.55);
-  background: rgba(15, 27, 20, 0.85);
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
   color: #fef08a;
-  font-size: 10px;
+  font-size: 6.5px;
   font-weight: 800;
+  line-height: 1.1;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  box-shadow: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85);
 }
 
-/* World-space Plot Status Chips */
+/* World-space Plot Status Labels — frameless & -35% text */
 .farm-plot-chips-layer {
   position: absolute;
   inset: 0;
@@ -123,38 +134,42 @@
   position: absolute;
   left: 0;
   top: 0;
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-size: 9.5px;
+  padding: 0;
+  border-radius: 0;
+  font-size: 6.2px;
   font-weight: 900;
-  line-height: 1.1;
-  color: #fff;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  line-height: 1.05;
+  color: #f8fafc;
+  background: transparent;
+  border: none;
   white-space: nowrap;
   will-change: transform;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.88);
 }
 
 .farm-plot-chip[data-tone='ready'] {
-  background: rgba(161, 98, 7, 0.94);
-  border-color: #fde047;
-  color: #fef9c3;
+  background: transparent;
+  border: none;
+  color: #fde047;
 }
 
 .farm-plot-chip[data-tone='pest'] {
-  background: rgba(153, 27, 27, 0.94);
-  border-color: #fca5a5;
+  background: transparent;
+  border: none;
+  color: #fca5a5;
 }
 
 .farm-plot-chip[data-tone='water'] {
-  background: rgba(3, 105, 161, 0.92);
-  border-color: #7dd3fc;
+  background: transparent;
+  border: none;
+  color: #7dd3fc;
 }
 
 .farm-plot-chip[data-tone='selected'] {
-  background: rgba(20, 83, 45, 0.92);
-  border-color: #86efac;
+  background: transparent;
+  border: none;
+  color: #86efac;
 }
 
 /* Top Floating Portrait HUD */

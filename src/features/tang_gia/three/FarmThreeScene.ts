@@ -65,7 +65,7 @@ export function mountFarmThreeScene(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 2.0, 95);
+  const camera = new THREE.PerspectiveCamera(34, 1, 2.0, 115);
 
   const textures = new FarmThreeTextures();
   const atmosphere = new FarmThreeAtmosphere(scene);
@@ -428,6 +428,7 @@ export function mountFarmThreeScene(
         snap.feed,
         atmosphere.nightMix,
         atmosphere.windStrength,
+        dt,
         nowSec,
         reducedMotion,
         isRain,
@@ -443,7 +444,7 @@ export function mountFarmThreeScene(
         nowSec,
         reducedMotion
       );
-      animals.update(snap.animals, props.selectedAnimal, snap.feed, isNight, dt, nowSec, reducedMotion);
+      animals.update(snap.animals, props.selectedAnimal, snap.feed, isRain, dt, nowSec, reducedMotion);
       farmer.update(snap.worker, isNight, dt, nowMs, reducedMotion);
 
       renderer.render(scene, camera);

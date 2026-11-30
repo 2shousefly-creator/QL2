@@ -1,6 +1,7 @@
 import type { FarmAssignment, FarmTask, FarmWorkerState } from './farmWorkerTypes';
 export const FARM_DAY_MS = 86_400_000;
 export const FARM_WAGE = 50;
+export const FARM_DAILY_WAGE = 200;
 export const FARM_WALK_SPEED = 1.8;
 export const FARM_TASKS: { id: FarmTask; name: string; duration: number }[] = [
   { id: 'water', name: 'Tưới nước', duration: 2500 },

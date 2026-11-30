@@ -1,11 +1,11 @@
 import type { GameState, RankStep } from '../../game/types';
-import { ANIMAL_CATALOG, CROP_CATALOG, FEED_CATALOG, FERTILIZER_CATALOG } from './farmCatalog';
+import { ANIMAL_CATALOG, CROP_CATALOG, EGG_INFO_MAP, FEED_CATALOG, FERTILIZER_CATALOG } from './farmCatalog';
 import { buyFarmSupply, addAnimalToPen, applyFertilizerToGrowingCrop, dismissAnimal, feedPenBuff, getAnimalCapacity, getFarmSupplyBudget, getItemOriginalPrice, harvestPlot, hasCropFertilizer, plantSeedWithFertilizer, rankAtLeast, sellEggs, treatPestOnSelectedPlot, waterSelectedPlot } from './farmEngine';
 import { canTreatPest, getPestRatePerHour, PEST_DAMAGE_DELAY_MS } from './pestEngine';
 import { getCanonicalWeatherSlot, getSoilMoistureRatePerHour } from './weatherEngine';
 import { getNormalTroughDurationMs, getStarvationDeadlineAt } from './animalLifecycle';
 import { FARM_ANCHORS, createFarmStroll, farmPathDuration, findFarmPath, plotWorkAnchor, workerPositionAt } from './farmWorldLayout';
-import { createFarmWorker, FARM_DAY_MS, FARM_TASKS, FARM_WAGE } from './farmWorkerConfig';
+import { createFarmWorker, FARM_DAILY_WAGE, FARM_DAY_MS, FARM_TASKS, FARM_WAGE } from './farmWorkerConfig';
 import { normalizeAssignment } from './farmWorkerMigration';
 import {
   getEggAnimalTypeId,
@@ -25,7 +25,36 @@ export type FarmWorkerContext = { rank: RankStep; xpFull(): boolean; nextXpFullA
 type Job = Pick<FarmWorkerAction, 'task' | 'target' | 'plotId' | 'cropId' | 'fertilizerId' | 'animalId' | 'eggId' | 'quality' | 'supply' | 'targetVersion'> & { anchor: FarmPoint; deadline: number; priority: number };
 const jobKey = (j: Pick<Job, 'task' | 'target'>) => `${j.task}:${j.target}`;
 const jobIdentity = (j: Job | FarmWorkerAction) => JSON.stringify([j.task, j.target, j.cropId, j.fertilizerId, j.animalId, j.eggId, j.quality, j.supply, j.targetVersion]);
-export const farmWorkerDailyWage = (assignment: FarmAssignment) => assignment.tasks.length * FARM_WAGE;
+const ALL_EGG_IDS = Object.keys(EGG_INFO_MAP) as FarmAssignment['eggs'];
+const ALL_QUALITIES: ItemQuality[] = ['thuong', 'tot', 'hiem', 'hoan_my'];
+const ALL_SUPPLY_KEYS = [
+  ...CROP_CATALOG.map(x => `seeds:${x.id}`),
+  ...FERTILIZER_CATALOG.map(x => `fertilizer:${x.id}`),
+  ...FEED_CATALOG.map(x => `feed:${x.id}`),
+  ...ANIMAL_CATALOG.map(x => `animals:${x.id}`),
+];
+
+export function createFullAutoFarmAssignment(reserve = FARM_DAILY_WAGE): FarmAssignment {
+  return {
+    tasks: FARM_TASKS.map(t => t.id),
+    scope: 'all',
+    plotIds: [],
+    feedId: 'feed_normal',
+    feedThreshold: 30,
+    animalTargets: {},
+    eggs: [...ALL_EGG_IDS],
+    qualities: [...ALL_QUALITIES],
+    restock: {
+      confirmed: true,
+      items: [...ALL_SUPPLY_KEYS],
+      dailyLimit: 1_000_000,
+      reserve: Math.max(0, Math.floor(Number.isFinite(reserve) ? reserve : FARM_DAILY_WAGE)),
+    },
+  };
+}
+
+export const farmWorkerDailyWage = (_assignment?: FarmAssignment) => FARM_DAILY_WAGE;
+export { FARM_WAGE };
 export function appendWorkerLog(worker: FarmWorkerState, entry: FarmWorkerState['log'][number]) { worker.log.push(entry); worker.log = worker.log.slice(-48); }
 export function accrueFarmWages(worker: FarmWorkerState, at: number) {
   if (worker.status !== 'employed') return;
@@ -56,84 +85,96 @@ export function confirmFarmAssignment(farm: FarmSaveState, rank: RankStep, assig
     w.status = 'employed'; w.employmentId = `${Math.floor(at)}:${w.sequence + 1}`; w.hiredAt = at;
     w.nextPayrollAt = at + FARM_DAY_MS; w.wageUpdatedAt = at; w.wageUnits = 0;
     w.lastSettledAt = at; w.action = null; w.stroll = undefined; w.position = FARM_ANCHORS.rest; w.departedAt = null; w.unpaidGold = 0;
-    appendWorkerLog(w, { at, kind: 'hired', gold: 0, message: 'Đã tuyển nông dân. Lương đầu tiên đến hạn sau 24 giờ.' });
+    appendWorkerLog(w, { at, kind: 'hired', gold: 0, message: `Đã tuyển nông dân tự động · ${FARM_DAILY_WAGE} vàng/ngày. Lương đầu tiên đến hạn sau 24 giờ.` });
   } else accrueFarmWages(w, at);
-  w.assignment = normalizeAssignment(assignment); w.revision++;
-  appendWorkerLog(w, { at, kind: 'assignment', gold: 0, message: `Đã giao ${w.assignment.tasks.length} việc · ${farmWorkerDailyWage(w.assignment)} vàng/24h.` });
-  return { success: true, message: 'Đã xác nhận giao việc.' };
+  const reserve = Number.isFinite(assignment?.restock?.reserve) ? Math.max(0, Math.floor(assignment.restock.reserve)) : FARM_DAILY_WAGE;
+  w.assignment = normalizeAssignment(createFullAutoFarmAssignment(reserve)); w.revision++;
+  appendWorkerLog(w, { at, kind: 'assignment', gold: 0, message: `Đã kích hoạt nông dân tự động toàn diện · ${FARM_DAILY_WAGE} vàng/24h.` });
+  return { success: true, message: 'Đã kích hoạt nông dân tự động.' };
 }
 
 function supplyDefinition(category: SupplyCategory, id: string) {
   return (category === 'seeds' ? CROP_CATALOG : category === 'fertilizer' ? FERTILIZER_CATALOG : category === 'feed' ? FEED_CATALOG : ANIMAL_CATALOG).find(item => item.id === id);
 }
+function getWorkerReserveAndLimit(assignment: FarmAssignment) {
+  const reserve = assignment.restock.confirmed ? assignment.restock.reserve : FARM_DAILY_WAGE;
+  const dailyLimit = assignment.restock.confirmed && assignment.restock.dailyLimit > 0 ? assignment.restock.dailyLimit : 1_000_000;
+  return { reserve, dailyLimit };
+}
 export function getFarmWorkerJobs(farm: FarmSaveState, context: FarmWorkerContext, now: number): Job[] {
   const w = farm.worker!, a = w.assignment, jobs: Job[] = [], blocked = new Set<string>();
-  const has = (task: FarmTask) => a.tasks.includes(task);
   const weather = getCanonicalWeatherSlot(now, farm.weatherSeed ?? 133742);
   const moistureRate = getSoilMoistureRatePerHour(weather.season, weather.phase, weather.weather);
   const pestRate = getPestRatePerHour(weather.season, weather.weather);
   const add = (job: Job) => { jobs.push(job); w.waitingSince[jobKey(job)] ??= now; };
   if (now >= w.budgetWindowAt + FARM_DAY_MS) { w.budgetWindowAt += Math.floor((now - w.budgetWindowAt) / FARM_DAY_MS) * FARM_DAY_MS; w.budgetSpent = 0; }
-  const budget = getFarmSupplyBudget(farm.gold, a.restock.reserve, a.restock.dailyLimit - w.budgetSpent);
+  const { reserve, dailyLimit } = getWorkerReserveAndLimit(a);
+  const budget = getFarmSupplyBudget(farm.gold, reserve, dailyLimit - w.budgetSpent);
   const need = (category: SupplyCategory, id: string, desired = 1, priority = 4) => {
     const owned = (farm.inventory[category] as Record<string, number>)[id] ?? 0;
     if (owned >= desired) return true;
     const key = `${category}:${id}`, def = supplyDefinition(category, id);
-    if (!has('restock') || !a.restock.confirmed || (category !== 'seeds' && !a.restock.items.includes(key))) { blocked.add('Chờ vật tư — cần quyền và danh mục mua bổ sung đã xác nhận.'); return owned > 0; }
     if (!def || !rankAtLeast(context.rank, def.requiredRank)) { blocked.add('Vật tư chưa đạt quân hàm yêu cầu.'); return owned > 0; }
     const price = getItemOriginalPrice(category, id);
     const count = Math.max(0, Math.min(desired - owned, 24, price > 0 ? Math.floor(budget / price) : 24));
-    if (!count) { blocked.add('Chờ ngân sách vật tư hoặc số dư được bảo vệ.'); return owned > 0; }
+    if (!count) { blocked.add('Chờ vàng vượt mức giữ lại để mua vật tư.'); return owned > 0; }
     if (!jobs.some(job => job.task === 'restock' && job.target === key)) add({ task: 'restock', target: key, supply: { category, id, count }, anchor: FARM_ANCHORS.store, deadline: Infinity, priority });
     return owned > 0;
   };
   const bestCrop = [...CROP_CATALOG].reverse().find(crop =>
     rankAtLeast(context.rank, crop.requiredRank) &&
-    ((farm.inventory.seeds[crop.id] ?? 0) > 0 ||
-      (has('restock') && a.restock.confirmed && crop.seedCostGold <= budget))
+    ((farm.inventory.seeds[crop.id] ?? 0) > 0 || crop.seedCostGold <= budget)
+  ) ?? [...CROP_CATALOG].reverse().find(crop => rankAtLeast(context.rank, crop.requiredRank));
+  const bestFertilizer = [...FERTILIZER_CATALOG].reverse().find(fert =>
+    rankAtLeast(context.rank, fert.requiredRank) &&
+    ((farm.inventory.fertilizer[fert.id] ?? 0) > 0 || fert.purchaseGold <= budget)
   );
+  const bestFeed = [...FEED_CATALOG].reverse().find(feed =>
+    rankAtLeast(context.rank, feed.requiredRank) &&
+    ((farm.inventory.feed[feed.id] ?? 0) > 0 || feed.costGold <= budget)
+  ) ?? FEED_CATALOG[0];
+  const bestAnimal = [...ANIMAL_CATALOG].reverse().find(animal =>
+    rankAtLeast(context.rank, animal.requiredRank) &&
+    ((farm.inventory.animals[animal.id] ?? 0) > 0 || animal.purchaseGold <= budget)
+  );
+
   for (let i = 0; i < farm.plots.length; i++) {
     const p = farm.plots[i];
-    if (p.status === 'locked' || a.scope === 'selected' && !a.plotIds.includes(i)) continue;
+    if (p.status === 'locked') continue;
     const common = { target: `Ô ${i + 1}`, plotId: i, anchor: plotWorkAnchor(i), deadline: Infinity, priority: 5, targetVersion: p.status === 'growing' || p.status === 'ready' ? p.plantedAt : undefined };
-    if (has('water') && p.soilMoisture <= 60) add({ ...common, task: 'water', priority: p.soilMoisture < 35 ? 0 : 3, deadline: moistureRate < 0 ? now + Math.max(0, p.soilMoisture - 20) / -moistureRate * 3_600_000 : Infinity });
-    if ((p.status === 'growing' || p.status === 'ready') && has('pest') && canTreatPest(p)) add({ ...common, task: 'pest', priority: 1, deadline: p.pestOutbreakAt !== null ? p.pestOutbreakAt + PEST_DAMAGE_DELAY_MS : now + (100 - p.pestPressure) / pestRate * 3_600_000 + PEST_DAMAGE_DELAY_MS });
-    if (p.status === 'ready' && has('harvest') && !context.xpFull()) add({ ...common, task: 'harvest', priority: 2 });
-    if (p.status === 'empty' && has('plant')) {
-      const crop = bestCrop;
-      if (!crop) blocked.add('Chờ hạt giống hoặc ngân sách mua bổ sung.');
-      else if (p.soilMoisture < 20) blocked.add(`Ô ${i + 1}: Đất quá khô${has('water') ? ', đang chờ tưới' : ', chưa giao tưới'}.`);
-      else if (need('seeds', crop.id)) add({ ...common, task: 'plant', cropId: crop.id, priority: 4 });
+    if (p.soilMoisture <= 60) add({ ...common, task: 'water', priority: p.soilMoisture < 35 ? 0 : 3, deadline: moistureRate < 0 ? now + Math.max(0, p.soilMoisture - 20) / -moistureRate * 3_600_000 : Infinity });
+    if ((p.status === 'growing' || p.status === 'ready') && canTreatPest(p)) add({ ...common, task: 'pest', priority: 1, deadline: p.pestOutbreakAt !== null ? p.pestOutbreakAt + PEST_DAMAGE_DELAY_MS : now + (100 - p.pestPressure) / pestRate * 3_600_000 + PEST_DAMAGE_DELAY_MS });
+    if (p.status === 'ready' && !context.xpFull()) add({ ...common, task: 'harvest', priority: 2 });
+    if (p.status === 'empty') {
+      if (!bestCrop) blocked.add('Chờ hạt giống hoặc ngân sách mua bổ sung.');
+      else if (p.soilMoisture < 20) blocked.add(`Ô ${i + 1}: Đất quá khô, đang chờ tưới.`);
+      else if (need('seeds', bestCrop.id)) add({ ...common, task: 'plant', cropId: bestCrop.id, priority: 4 });
     }
-    if (p.status === 'growing' && has('fertilize') && !hasCropFertilizer(p)) {
-      const fertilizer = FERTILIZER_CATALOG.find(item => item.id === p.lastFertilizerId);
-      if (!fertilizer) blocked.add(`Ô ${i + 1}: ${p.lastFertilizerId === null ? 'Đã chọn không dùng phân' : 'Chưa chọn phân'}.`);
-      else if (rankAtLeast(context.rank, fertilizer.requiredRank) && need('fertilizer', fertilizer.id)) add({ ...common, task: 'fertilize', fertilizerId: fertilizer.id, priority: 4 });
+    if (p.status === 'growing' && !hasCropFertilizer(p)) {
+      if (bestFertilizer && need('fertilizer', bestFertilizer.id)) add({ ...common, task: 'fertilize', fertilizerId: bestFertilizer.id, priority: 4 });
     }
   }
   const living = farm.penAnimals.filter(x => x.deathAt === null);
-  if (has('feed') && living.length) {
-    if (farm.penFeedBuffValue <= a.feedThreshold) w.feedRefilling = true;
+  const feedThreshold = Math.max(30, a.feedThreshold);
+  if (living.length) {
+    if (farm.penFeedBuffValue <= feedThreshold) w.feedRefilling = true;
     if (farm.penFeedBuffValue >= 99.99) w.feedRefilling = false;
-    const feed = FEED_CATALOG.find(x => x.id === a.feedId)!;
-    if (w.feedRefilling && rankAtLeast(context.rank, feed.requiredRank) && need('feed', a.feedId, Math.ceil((100 - farm.penFeedBuffValue) / feed.buffAmount), 0)) {
+    if (w.feedRefilling && rankAtLeast(context.rank, bestFeed.requiredRank) && need('feed', bestFeed.id, Math.ceil((100 - farm.penFeedBuffValue) / bestFeed.buffAmount), 0)) {
       const emptyAt = now + farm.penFeedBuffValue / 100 * (getNormalTroughDurationMs(living.length) * getTroughDurationMultiplier(farm));
       add({ task: 'feed', target: 'Máng ăn', anchor: FARM_ANCHORS.trough, deadline: getStarvationDeadlineAt(farm.penStarvationStartedAt ?? null) ?? emptyAt + 43_200_000, priority: 0 });
     }
   }
-  if (has('clean_dead')) for (const animal of farm.penAnimals) if (animal.deathAt !== null) add({ task: 'clean_dead', target: animal.instanceId, anchor: FARM_ANCHORS.pen, deadline: Infinity, priority: 4 });
-  if (has('replace_animals')) for (const def of ANIMAL_CATALOG) {
-    const target = a.animalTargets[def.id] ?? 0, existing = living.filter(x => x.animalTypeId === def.id).length;
-    if (existing >= target || !rankAtLeast(context.rank, def.requiredRank)) continue;
-    if (farm.penAnimals.length >= getAnimalCapacity(context.rank)) { blocked.add('Chuồng đầy — cần dọn vật nuôi chết nếu có.'); continue; }
-    if (need('animals', def.id, Math.min(target - existing, getAnimalCapacity(context.rank) - farm.penAnimals.length))) add({ task: 'replace_animals', target: def.id, animalId: def.id, anchor: FARM_ANCHORS.pen, deadline: Infinity, priority: 5 });
+  for (const animal of farm.penAnimals) if (animal.deathAt !== null) add({ task: 'clean_dead', target: animal.instanceId, anchor: FARM_ANCHORS.pen, deadline: Infinity, priority: 4 });
+  const capacity = getAnimalCapacity(context.rank);
+  const slotsFree = Math.max(0, capacity - farm.penAnimals.length);
+  if (slotsFree > 0 && bestAnimal && need('animals', bestAnimal.id, 1, 5)) {
+    add({ task: 'replace_animals', target: bestAnimal.id, animalId: bestAnimal.id, anchor: FARM_ANCHORS.pen, deadline: Infinity, priority: 5 });
   }
-  if (has('sell_eggs') && !context.xpFull()) for (const eggId of a.eggs) for (const quality of a.qualities) {
+  if (!context.xpFull()) for (const eggId of ALL_EGG_IDS) for (const quality of ALL_QUALITIES) {
     if ((farm.eggQualityInventory?.[eggId]?.[quality]?.count ?? 0) > 0) add({ task: 'sell_eggs', target: `${eggId}:${quality}`, eggId, quality, anchor: FARM_ANCHORS.market, deadline: Infinity, priority: 2 });
   }
   if (context.xpFull()) {
-    if (has('harvest')) blocked.add('Thu hoạch tạm dừng — EXP đã đầy, chờ thăng quân hàm.');
-    if (has('sell_eggs')) blocked.add('Bán trứng tạm dừng — EXP đã đầy, chờ thăng quân hàm.');
+    blocked.add('Thu hoạch & bán trứng tạm dừng — EXP đã đầy, chờ thăng quân hàm.');
   }
   w.blocked = [...blocked].slice(0, 12);
   const keys = new Set(jobs.map(jobKey));
@@ -156,7 +197,7 @@ export function planFarmWorker(farm: FarmSaveState, context: FarmWorkerContext, 
     if (slack <= 60_000) return -1_000_000 + slack;
     return j.priority * 60_000 - Math.min(360_000, (at - w.waitingSince[jobKey(j)]) / 10);
   };
-  jobs.sort((a, b) => score(a) - score(b) || estimate(a) - estimate(b) || w.waitingSince[jobKey(a)] - w.waitingSince[jobKey(b)] || jobKey(a).localeCompare(jobKey(b)));
+  jobs.sort((a, b) => score(a) - score(b) || (a.task === b.task && a.plotId !== undefined && b.plotId !== undefined ? a.plotId - b.plotId : 0) || estimate(a) - estimate(b) || w.waitingSince[jobKey(a)] - w.waitingSince[jobKey(b)] || jobKey(a).localeCompare(jobKey(b)));
   for (const job of jobs) {
     const path = findFarmPath(w.position, job.anchor);
     if (!path.length) continue;
@@ -174,7 +215,7 @@ export function finishFarmWorkerAction(state: GameState, context: FarmWorkerCont
   const farm = state.farm!, w = farm.worker!, action = w.action;
   if (!action || w.status !== 'employed') return;
   if (at < action.arrivedAt) {
-    if (!w.assignment.tasks.includes(action.task) || (action.task === 'harvest' || action.task === 'sell_eggs') && context.xpFull()) { w.position = workerPositionAt(w, at); w.action = null; w.revision++; }
+    if ((action.task === 'harvest' || action.task === 'sell_eggs') && context.xpFull()) { w.position = workerPositionAt(w, at); w.action = null; w.revision++; }
     return;
   }
   const valid = getFarmWorkerJobs(farm, context, at).some(job => jobIdentity(job) === jobIdentity(action));
@@ -237,13 +278,15 @@ export function finishFarmWorkerAction(state: GameState, context: FarmWorkerCont
       }
       break;
     }
-    case 'feed':
-      success = feedPenBuff(farm, w.assignment.feedId, 1, at, context.rank).success;
+    case 'feed': {
+      const ownedFeed = [...FEED_CATALOG].reverse().find(f => rankAtLeast(context.rank, f.requiredRank) && (farm.inventory.feed[f.id] ?? 0) > 0) ?? FEED_CATALOG[0];
+      success = feedPenBuff(farm, ownedFeed.id, 1, at, context.rank).success;
       if (success) {
         recordFeedBagsUsed(state, 1);
         recordLogisticsProgress(farm, 'livestock', 1, at);
       }
       break;
+    }
     case 'clean_dead': success = farm.penAnimals.some(x => x.instanceId === action.target && x.deathAt !== null) && dismissAnimal(farm, action.target, at); break;
     case 'replace_animals':
       success = addAnimalToPen(farm, action.animalId!, at, context.rank).success;
@@ -251,7 +294,8 @@ export function finishFarmWorkerAction(state: GameState, context: FarmWorkerCont
       break;
     case 'restock': {
       const { category, id, count } = action.supply!, cost = getItemOriginalPrice(category, id) * count;
-      const purchase = buyFarmSupply(farm, category, id, count, context.rank, w.assignment.restock.reserve, w.assignment.restock.dailyLimit - w.budgetSpent);
+      const { reserve, dailyLimit } = getWorkerReserveAndLimit(w.assignment);
+      const purchase = buyFarmSupply(farm, category, id, count, context.rank, reserve, dailyLimit - w.budgetSpent);
       if (!purchase.success) break;
       w.budgetSpent += cost; w.totals.supplies += cost; success = true;
       appendWorkerLog(w, { at, kind: 'supplies', gold: -cost, message: `Mua ${count} ${supplyDefinition(category, id)?.name ?? id}: ${cost} vàng.` }); break;

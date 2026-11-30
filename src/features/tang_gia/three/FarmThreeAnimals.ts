@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { FARM_PEN } from '../farmWorldLayout';
 import type { AnimalTypeId } from '../farmTypes';
 import type { MobileAnimal } from '../mobile/mobileTypes';
-import { PEN_PADDOCK_WORLD } from './FarmThreeCoords';
+import { gridToWorld, PEN_PADDOCK_WORLD } from './FarmThreeCoords';
 import { lerpAngle, SpringScalar } from './FarmThreeMotionKit';
 
 type SpeciesVisualSpec = {
@@ -132,7 +133,29 @@ const SPECIES_SPECS: Record<AnimalTypeId, SpeciesVisualSpec> = {
   },
 };
 
-type AnimalBehaviorState = 'walk' | 'idle_look' | 'peck' | 'eat_trough' | 'wing_flap';
+type AnimalBehaviorState =
+  | 'walk'
+  | 'hop_play'
+  | 'peck'
+  | 'eat_trough'
+  | 'lie_rest'
+  | 'groom'
+  | 'wing_flap'
+  | 'seek_barn'
+  | 'in_barn';
+
+const INITIAL_STATES: readonly AnimalBehaviorState[] = [
+  'walk',
+  'peck',
+  'lie_rest',
+  'groom',
+  'hop_play',
+  'wing_flap',
+];
+
+const barnCenterWorld = gridToWorld(FARM_PEN.barn.x, FARM_PEN.barn.y);
+const BARN_DOOR = new THREE.Vector2(barnCenterWorld.x - 0.2, barnCenterWorld.z + 1.55);
+const BARN_INSIDE = new THREE.Vector2(barnCenterWorld.x - 0.2, barnCenterWorld.z + 0.15);
 
 type AnimalAgent = {
   id: string;
@@ -155,6 +178,8 @@ type AnimalAgent = {
   stateTimer: number;
   hopSpring: SpringScalar;
   flapTimer: number;
+  restBlend: number;
+  groomSide: number;
   seed: number;
 };
 
@@ -384,6 +409,7 @@ export class FarmThreeAnimals {
     this.group.add(root);
 
     const target = this.pickValidWaypoint(seedObj, false);
+    const initialState = INITIAL_STATES[seedObj.seed % INITIAL_STATES.length];
     return {
       id: animal.id,
       species: animal.species,
@@ -400,20 +426,50 @@ export class FarmThreeAnimals {
       pos: startPos,
       target,
       yaw: seedObj.seed % 6,
-      speed: 0.58 + this.nextRand(seedObj) * 0.34,
-      state: 'walk',
-      stateTimer: 1.5 + this.nextRand(seedObj) * 2.5,
+      speed: 0.6 + this.nextRand(seedObj) * 0.38,
+      state: initialState,
+      stateTimer: 1.2 + this.nextRand(seedObj) * 3.0,
       hopSpring: new SpringScalar(0, 220, 14),
-      flapTimer: 0,
+      flapTimer: initialState === 'wing_flap' ? 0.9 : 0,
+      restBlend: initialState === 'lie_rest' ? 1 : 0,
+      groomSide: seedObj.seed % 2 === 0 ? 1 : -1,
       seed: seedObj.seed,
     };
+  }
+
+  private rollNextState(agent: AnimalAgent, hasFeed: boolean) {
+    const nearTrough = hasFeed && this.isNearTrough(agent.pos.x, agent.pos.y);
+    const roll = this.nextRand(agent);
+    if (nearTrough && roll < 0.62) {
+      agent.state = 'eat_trough';
+      agent.stateTimer = 2.6 + this.nextRand(agent) * 2.2;
+    } else if (roll < 0.24) {
+      agent.state = 'peck';
+      agent.stateTimer = 2.0 + this.nextRand(agent) * 2.0;
+    } else if (roll < 0.44) {
+      agent.state = 'lie_rest';
+      agent.stateTimer = 3.2 + this.nextRand(agent) * 3.2;
+    } else if (roll < 0.64) {
+      agent.state = 'groom';
+      agent.groomSide = this.nextRand(agent) < 0.5 ? -1 : 1;
+      agent.stateTimer = 2.2 + this.nextRand(agent) * 1.8;
+    } else if (roll < 0.84) {
+      agent.state = 'hop_play';
+      agent.target = this.pickValidWaypoint(agent, false);
+      agent.flapTimer = 0.85;
+      agent.stateTimer = 2.0 + this.nextRand(agent) * 1.8;
+    } else {
+      agent.state = 'wing_flap';
+      agent.flapTimer = 1.15;
+      agent.stateTimer = 1.25;
+    }
   }
 
   update(
     animals: readonly MobileAnimal[],
     selectedAnimalId: string | null,
     feedPercent: number,
-    isNight: boolean,
+    isRain: boolean,
     dt: number,
     nowSec: number,
     reducedMotion: boolean
@@ -454,53 +510,118 @@ export class FarmThreeAnimals {
       agent.root.scale.setScalar(Math.max(0.65, Math.min(1.45, animal.scale)));
 
       if (animal.dead) {
+        agent.root.visible = true;
         agent.bodyGroup.rotation.z = Math.PI * 0.45;
         agent.bodyGroup.position.y = 0.14;
         continue;
       }
       agent.bodyGroup.rotation.z = 0;
 
+      // Rain sheltering: living animals rush into the Barn and shelter inside during rain
+      if (isRain) {
+        agent.restBlend = Math.max(0, agent.restBlend - dt * 8);
+        if (agent.state !== 'seek_barn' && agent.state !== 'in_barn') {
+          agent.state = 'seek_barn';
+          agent.flapTimer = 0.55;
+        }
+        if (reducedMotion || agent.state === 'in_barn') {
+          agent.state = 'in_barn';
+          agent.pos.copy(BARN_INSIDE);
+          agent.root.position.set(agent.pos.x, 0, agent.pos.y);
+          agent.root.visible = false;
+          continue;
+        }
+
+        agent.root.visible = true;
+        // Clear trough first if behind it, then approach barn door, then enter barn interior
+        const goal =
+          agent.pos.x < 4.5 && agent.pos.y < 2.8
+            ? new THREE.Vector2(5.2, 3.4)
+            : agent.pos.y > BARN_DOOR.y + 0.18 || Math.abs(agent.pos.x - BARN_DOOR.x) > 0.72
+              ? BARN_DOOR
+              : BARN_INSIDE;
+        const toGoal = new THREE.Vector2().subVectors(goal, agent.pos);
+        const dist = toGoal.length();
+        const insideDist = agent.pos.distanceTo(BARN_INSIDE);
+        if (insideDist < 0.48) {
+          agent.state = 'in_barn';
+          agent.pos.copy(BARN_INSIDE);
+          agent.root.visible = false;
+          continue;
+        }
+
+        const dir = dist > 0.001 ? toGoal.divideScalar(dist) : new THREE.Vector2(0, -1);
+        const runSpeed = agent.speed * 1.85;
+        agent.pos.set(
+          THREE.MathUtils.clamp(agent.pos.x + dir.x * runSpeed * dt, PEN_PADDOCK_WORLD.minX, PEN_PADDOCK_WORLD.maxX),
+          THREE.MathUtils.clamp(agent.pos.y + dir.y * runSpeed * dt, PEN_PADDOCK_WORLD.minZ, PEN_PADDOCK_WORLD.maxZ)
+        );
+        agent.yaw = lerpAngle(agent.yaw, Math.atan2(dir.x, dir.y), dt * 11);
+        agent.root.position.set(agent.pos.x, 0, agent.pos.y);
+        agent.root.rotation.y = agent.yaw;
+
+        const stride = nowSec * 15 + i * 1.2;
+        agent.leftLeg.rotation.x = Math.sin(stride) * 0.6;
+        agent.rightLeg.rotation.x = -Math.sin(stride) * 0.6;
+        agent.bodyGroup.position.y = baseBodyY + Math.abs(Math.sin(stride)) * 0.04;
+        agent.leftWing.rotation.z = -0.3 + Math.sin(nowSec * 22 + i) * 0.55;
+        agent.rightWing.rotation.z = 0.3 - Math.sin(nowSec * 22 + i) * 0.55;
+        agent.headGroup.rotation.x = 0.14;
+        agent.headGroup.rotation.y = 0;
+        continue;
+      }
+
+      // Rain stopped -> emerge back out of the barn doorway into the sunlit/moonlit paddock
+      if (agent.state === 'in_barn' || agent.state === 'seek_barn') {
+        agent.pos.set(BARN_DOOR.x + ((i % 3) - 1) * 0.45, BARN_DOOR.y + 0.35 + (i % 2) * 0.3);
+        agent.root.visible = true;
+        agent.state = 'walk';
+        agent.target = this.pickValidWaypoint(agent, hasFeed);
+        agent.stateTimer = 3.2 + this.nextRand(agent) * 3.0;
+      }
+      agent.root.visible = true;
+
       // Tap joy hop spring & wing flutter
       const hopY = reducedMotion ? 0 : Math.max(0, agent.hopSpring.step(dt) * 0.16);
       if (agent.flapTimer > 0) {
         agent.flapTimer = Math.max(0, agent.flapTimer - dt);
-        const flap = Math.sin(nowSec * 28) * 0.85;
+        const flap = Math.sin(nowSec * 28 + i) * 0.85;
         agent.leftWing.rotation.z = -0.35 + flap;
         agent.rightWing.rotation.z = 0.35 - flap;
+      } else if (agent.state === 'groom') {
+        const ruffle = Math.sin(nowSec * 18 + i) * 0.22;
+        if (agent.groomSide < 0) {
+          agent.leftWing.rotation.z = -0.25 + ruffle;
+          agent.rightWing.rotation.z *= Math.max(0, 1 - dt * 10);
+        } else {
+          agent.rightWing.rotation.z = 0.25 - ruffle;
+          agent.leftWing.rotation.z *= Math.max(0, 1 - dt * 10);
+        }
       } else {
         agent.leftWing.rotation.z *= Math.max(0, 1 - dt * 10);
         agent.rightWing.rotation.z *= Math.max(0, 1 - dt * 10);
       }
 
-      if (reducedMotion || isNight) {
-        // Peaceful sleeping / calm breathing at night
-        const breath = isNight && !reducedMotion ? 1 + Math.sin(nowSec * 1.8 + i) * 0.035 : 1;
-        agent.bodyGroup.position.y = (isNight ? 0.17 : baseBodyY) + hopY;
-        agent.bodyGroup.scale.set(breath, 2 - breath, breath);
-        agent.headGroup.rotation.x = isNight ? 0.32 : 0;
+      if (reducedMotion) {
+        agent.restBlend = 0;
+        agent.bodyGroup.position.y = baseBodyY;
+        agent.bodyGroup.scale.set(1, 1, 1);
+        agent.headGroup.rotation.set(0, 0, 0);
         agent.leftLeg.rotation.x = 0;
         agent.rightLeg.rotation.x = 0;
         continue;
       }
-      agent.bodyGroup.scale.set(1, 1, 1);
+
+      const targetRest = agent.state === 'lie_rest' ? 1 : 0;
+      agent.restBlend += (targetRest - agent.restBlend) * Math.min(1, dt * 6);
 
       agent.stateTimer -= dt;
 
-      if (agent.state === 'walk') {
+      if (agent.state === 'walk' || agent.state === 'hop_play') {
         const toTarget = new THREE.Vector2().subVectors(agent.target, agent.pos);
         const dist = toTarget.length();
         if (dist < 0.24 || agent.stateTimer <= 0) {
-          const nearTrough = hasFeed && this.isNearTrough(agent.pos.x, agent.pos.y);
-          const roll = this.nextRand(agent);
-          agent.state = nearTrough && roll < 0.65
-            ? 'eat_trough'
-            : roll < 0.5
-              ? 'peck'
-              : roll < 0.82
-                ? 'idle_look'
-                : 'wing_flap';
-          agent.stateTimer = agent.state === 'wing_flap' ? 1.1 : 1.8 + this.nextRand(agent) * 2.4;
-          if (agent.state === 'wing_flap') agent.flapTimer = 1.0;
+          this.rollNextState(agent, hasFeed);
           continue;
         }
 
@@ -508,6 +629,7 @@ export class FarmThreeAnimals {
         for (let j = 0; j < list.length; j++) {
           if (i === j) continue;
           const other = list[j];
+          if (!other.root.visible) continue;
           const dx = agent.pos.x - other.pos.x;
           const dz = agent.pos.y - other.pos.y;
           const sepDist = Math.hypot(dx, dz);
@@ -519,7 +641,8 @@ export class FarmThreeAnimals {
         }
         if (dir.lengthSq() > 0.0001) dir.normalize();
 
-        const moveSpeed = (animal.weak ? 0.48 : 1.0) * agent.speed;
+        const paceFactor = agent.state === 'hop_play' ? 1.32 : 1.0;
+        const moveSpeed = (animal.weak ? 0.48 : paceFactor) * agent.speed;
         const nextX = THREE.MathUtils.clamp(
           agent.pos.x + dir.x * moveSpeed * dt,
           PEN_PADDOCK_WORLD.minX,
@@ -539,22 +662,28 @@ export class FarmThreeAnimals {
 
         const desiredYaw = Math.atan2(dir.x, dir.y);
         agent.yaw = lerpAngle(agent.yaw, desiredYaw, dt * 8.5);
-        agent.root.position.set(agent.pos.x, 0, agent.pos.y);
+        const playHop = agent.state === 'hop_play' ? Math.abs(Math.sin(nowSec * 9.5 + i)) * 0.22 : 0;
+        agent.root.position.set(agent.pos.x, playHop, agent.pos.y);
         agent.root.rotation.y = agent.yaw;
 
         const stride = nowSec * 10.5 * moveSpeed + i * 1.4;
         agent.leftLeg.rotation.x = Math.sin(stride) * 0.48;
         agent.rightLeg.rotation.x = -Math.sin(stride) * 0.48;
         agent.bodyGroup.position.y = baseBodyY + Math.abs(Math.sin(stride)) * 0.028 + hopY;
+        agent.bodyGroup.rotation.x = 0;
         agent.bodyGroup.rotation.z = Math.sin(stride) * 0.075;
+        agent.bodyGroup.scale.set(1, 1, 1);
         agent.headGroup.rotation.x = Math.sin(stride * 2) * 0.09;
         agent.headGroup.rotation.y = 0;
         agent.tailGroup.rotation.z = Math.cos(stride) * 0.08;
       } else {
         agent.root.position.set(agent.pos.x, 0, agent.pos.y);
-        agent.leftLeg.rotation.x *= Math.max(0, 1 - dt * 10);
-        agent.rightLeg.rotation.x *= Math.max(0, 1 - dt * 10);
-        agent.bodyGroup.position.y = baseBodyY + hopY;
+        const crouchLeg = -0.82 * agent.restBlend;
+        agent.leftLeg.rotation.x += (crouchLeg - agent.leftLeg.rotation.x) * Math.min(1, dt * 8);
+        agent.rightLeg.rotation.x += (crouchLeg - agent.rightLeg.rotation.x) * Math.min(1, dt * 8);
+
+        const lyingY = 0.15 + Math.max(0, (spec.legHeight - 0.16) * 0.35);
+        agent.bodyGroup.position.y = THREE.MathUtils.lerp(baseBodyY, lyingY, agent.restBlend) + hopY;
 
         if (agent.state === 'eat_trough') {
           const troughX = (PEN_PADDOCK_WORLD.troughBox.minX + PEN_PADDOCK_WORLD.troughBox.maxX) * 0.5;
@@ -563,23 +692,40 @@ export class FarmThreeAnimals {
           agent.root.rotation.y = agent.yaw;
           const dip = Math.max(0, Math.sin(nowSec * 9.0 + i));
           agent.headGroup.rotation.x = dip * 0.65;
+          agent.headGroup.rotation.y = 0;
           agent.bodyGroup.rotation.x = dip * 0.16;
+          agent.bodyGroup.scale.set(1, 1, 1);
         } else if (agent.state === 'peck') {
-          const peck = Math.sin(nowSec * 10.0 + i) > 0.35 ? 0.62 : 0;
+          const peck = Math.sin(nowSec * 10.5 + i) > 0.3 ? 0.64 : 0.05;
           agent.headGroup.rotation.x = peck;
-          agent.bodyGroup.rotation.x = peck * 0.12;
+          agent.headGroup.rotation.y = Math.sin(nowSec * 3.1 + i) * 0.14;
+          agent.bodyGroup.rotation.x = peck * 0.14;
+          agent.bodyGroup.scale.set(1, 1, 1);
+        } else if (agent.state === 'lie_rest') {
+          const breath = 1 + Math.sin(nowSec * 2.1 + i) * 0.032;
+          agent.bodyGroup.scale.set(breath, 2 - breath, breath);
+          agent.bodyGroup.rotation.x = 0.05;
+          agent.headGroup.rotation.x = 0.18 + Math.sin(nowSec * 1.1 + i) * 0.08;
+          agent.headGroup.rotation.y = Math.sin(nowSec * 0.8 + i) * 0.25;
+        } else if (agent.state === 'groom') {
+          agent.bodyGroup.rotation.x = 0.08;
+          agent.bodyGroup.scale.set(1, 1, 1);
+          agent.headGroup.rotation.y = agent.groomSide * 1.15;
+          agent.headGroup.rotation.x = 0.44 + Math.sin(nowSec * 14 + i) * 0.14;
         } else {
-          // idle_look or wing_flap
+          // wing_flap
           agent.bodyGroup.rotation.x *= Math.max(0, 1 - dt * 8);
-          agent.headGroup.rotation.x = 0;
-          agent.headGroup.rotation.y = Math.sin(nowSec * 2.2 + i) * 0.35;
+          agent.bodyGroup.scale.set(1, 1, 1);
+          agent.headGroup.rotation.x = -0.18;
+          agent.headGroup.rotation.y = Math.sin(nowSec * 3.0 + i) * 0.28;
         }
 
         if (agent.stateTimer <= 0) {
           agent.bodyGroup.rotation.x = 0;
+          agent.bodyGroup.scale.set(1, 1, 1);
           agent.state = 'walk';
           agent.target = this.pickValidWaypoint(agent, hasFeed);
-          agent.stateTimer = 4 + this.nextRand(agent) * 4;
+          agent.stateTimer = 3.5 + this.nextRand(agent) * 4.5;
         }
       }
     }

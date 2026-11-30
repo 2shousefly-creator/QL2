@@ -17,10 +17,10 @@ export function gridPointToWorld(pt: FarmPoint): { x: number; z: number } {
 }
 
 export const FARM_THREE_BOUNDS = {
-  minX: (0 - GRID_CENTER_X) * TILE_SIZE - 2.5,
-  maxX: (17 - GRID_CENTER_X) * TILE_SIZE + 2.5,
-  minZ: (0 - GRID_CENTER_Y) * TILE_SIZE - 2.5,
-  maxZ: (14 - GRID_CENTER_Y) * TILE_SIZE + 2.5,
+  minX: (0 - GRID_CENTER_X) * TILE_SIZE - 2.8,
+  maxX: (17 - GRID_CENTER_X) * TILE_SIZE + 5.2,
+  minZ: (0 - GRID_CENTER_Y) * TILE_SIZE - 5.4,
+  maxZ: (14 - GRID_CENTER_Y) * TILE_SIZE + 5.4,
 };
 
 export const PEN_PADDOCK_WORLD = {

@@ -31,6 +31,8 @@ export class FarmThreeTextures {
   readonly barnSiding: THREE.CanvasTexture;
   readonly feedGrain: THREE.CanvasTexture;
   readonly lightPool: THREE.CanvasTexture;
+  readonly riverWater: THREE.CanvasTexture;
+  readonly asphaltRoad: THREE.CanvasTexture;
 
   constructor() {
     this.grass = this.buildGrassTexture();
@@ -44,6 +46,8 @@ export class FarmThreeTextures {
     this.barnSiding = this.buildBarnSidingTexture();
     this.feedGrain = this.buildFeedGrainTexture();
     this.lightPool = this.buildLightPoolTexture();
+    this.riverWater = this.buildRiverWaterTexture();
+    this.asphaltRoad = this.buildAsphaltRoadTexture();
   }
 
   private buildGrassTexture(): THREE.CanvasTexture {
@@ -273,6 +277,60 @@ export class FarmThreeTextures {
     return tex;
   }
 
+  private buildRiverWaterTexture(): THREE.CanvasTexture {
+    const [c, ctx] = createCanvas(512, 256);
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#1e7898');
+    grad.addColorStop(0.25, '#2b9ec2');
+    grad.addColorStop(0.5, '#34b3d4');
+    grad.addColorStop(0.75, '#2b9ec2');
+    grad.addColorStop(1, '#1e7898');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Flowing water current ribbons & bright foam streaks
+    for (let i = 0; i < 65; i++) {
+      const x = (i * 93) % 512;
+      const y = 14 + ((i * 47) % 228);
+      const len = 36 + (i % 5) * 18;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(224, 247, 255, 0.42)' : 'rgba(125, 226, 250, 0.28)';
+      ctx.lineWidth = i % 4 === 0 ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + len * 0.35, y - 5, x + len * 0.7, y + 5, x + len, y);
+      ctx.stroke();
+    }
+
+    return makeTex(c, 12, 1);
+  }
+
+  private buildAsphaltRoadTexture(): THREE.CanvasTexture {
+    const [c, ctx] = createCanvas(512, 256);
+    ctx.fillStyle = '#3b424c';
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Fine aggregate road grain
+    for (let i = 0; i < 520; i++) {
+      const x = (i * 89) % 512;
+      const y = (i * 151) % 256;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+      ctx.fillRect(x, y, 3, 2);
+    }
+
+    // Crisp outer edge lines
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.78)';
+    ctx.fillRect(0, 14, 512, 7);
+    ctx.fillRect(0, 235, 512, 7);
+
+    // Dashed yellow center divider
+    ctx.fillStyle = '#facc15';
+    for (let x = 16; x < 512; x += 96) {
+      ctx.fillRect(x, 124, 54, 8);
+    }
+
+    return makeTex(c, 18, 1);
+  }
+
   dispose() {
     this.grass.dispose();
     this.cobble.dispose();
@@ -285,5 +343,7 @@ export class FarmThreeTextures {
     this.barnSiding.dispose();
     this.feedGrain.dispose();
     this.lightPool.dispose();
+    this.riverWater.dispose();
+    this.asphaltRoad.dispose();
   }
 }

@@ -45,6 +45,24 @@ type SoaringBird = {
   altitude: number;
 };
 
+type VehicleAgent = {
+  group: THREE.Group;
+  wheels: THREE.Mesh[];
+  headlightMats: THREE.MeshStandardMaterial[];
+  taillightMats: THREE.MeshStandardMaterial[];
+  axis: 'x' | 'z';
+  fixedCoord: number;
+  dir: 1 | -1;
+  pos: number;
+  minBound: number;
+  maxBound: number;
+  speed: number;
+  waitTimer: number;
+  minWait: number;
+  maxWait: number;
+  seed: number;
+};
+
 export class FarmThreeEnvironment {
   readonly group = new THREE.Group();
   readonly troughHudWorldPos: THREE.Vector3;
@@ -53,6 +71,8 @@ export class FarmThreeEnvironment {
   private readonly grassMat: THREE.MeshStandardMaterial;
   private readonly flowerMat: THREE.MeshStandardMaterial;
   private readonly grassUniforms = { uTime: { value: 0 }, uWind: { value: 0.9 } };
+  private riverWaterMat?: THREE.MeshStandardMaterial;
+  private readonly riverFoamMats: THREE.MeshBasicMaterial[] = [];
 
   private readonly treeCanopies: {
     mat: THREE.MeshStandardMaterial;
@@ -65,25 +85,44 @@ export class FarmThreeEnvironment {
   private readonly lanternLights: { light: THREE.PointLight; maxIntensity: number }[] = [];
   private readonly lightPoolMats: THREE.MeshBasicMaterial[] = [];
 
-  // Animated environment props & wildlife
+  // Animated environment props & wildlife & vehicles
   private weatherVaneGroup?: THREE.Group;
   private wellBucketGroup?: THREE.Group;
   private readonly butterflies: ButterflyAgent[] = [];
   private readonly soaringBirds: SoaringBird[] = [];
+  private readonly vehicles: VehicleAgent[] = [];
 
   private readonly disposableGeos: THREE.BufferGeometry[] = [];
   private readonly disposableMats: THREE.Material[] = [];
 
   constructor(private readonly textures: FarmThreeTextures) {
-    // 1. Sculpted terrain meadow + rolling surrounding valley
-    const terrainGeo = new THREE.PlaneGeometry(84, 84, 48, 48);
+    // 1. Sculpted terrain meadow + river channel on top edge + flat outer road corridors
+    const terrainGeo = new THREE.PlaneGeometry(84, 84, 56, 56);
     terrainGeo.rotateX(-Math.PI / 2);
     const pos = terrainGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vz = pos.getZ(i);
-      const dx = Math.max(0, Math.abs(vx) - 16);
-      const dz = Math.max(0, Math.abs(vz) - 14);
+
+      // Smooth recessed river channel along top/north edge (z in [-18.6, -12.3])
+      const inRiverBand = vz >= -18.8 && vz <= -12.1;
+      const inSouthRoadBand = vz >= 11.4 && vz <= 17.2;
+      const inEastRoadBand = vx >= 14.4 && vx <= 19.8;
+
+      if (inRiverBand) {
+        const t = (vz - (-15.45)) / 3.35; // -1..1 across river
+        const depth = Math.max(0, 1 - t * t);
+        pos.setY(i, -0.92 * depth);
+        continue;
+      }
+
+      if (inSouthRoadBand || inEastRoadBand) {
+        pos.setY(i, 0);
+        continue;
+      }
+
+      const dx = Math.max(0, Math.abs(vx) - 19.5);
+      const dz = vz < 0 ? Math.max(0, -vz - 19.2) : Math.max(0, vz - 17.4);
       const distOut = Math.hypot(dx, dz);
       if (distOut > 0.2) {
         const wave = Math.sin(vx * 0.14) * Math.cos(vz * 0.12) * 0.95 + distOut * 0.15;
@@ -113,19 +152,23 @@ export class FarmThreeEnvironment {
     // 4. Pen Fences + Gateways + Perimeter Picket Borders
     this.buildFences();
 
-    // 5. Full Garden & Pen Wrought-Iron Night Lamp Posts (Req #1)
+    // 5. Full Garden & Pen Wrought-Iron Night Lamp Posts
     this.buildLampPosts();
 
-    // 6. Lush Trees, Hedges, Flowers & Farm Life Props (Req #2)
+    // 6. Scenic Northern River + Outer Main Roads & Vehicles
+    this.buildRiver();
+    this.buildOuterRoadsAndTraffic();
+
+    // 7. Lush Trees, Hedges, Flowers & Farm Life Props
     this.buildTreesAndHedges();
     this.buildFarmProps();
 
-    // 7. GPU Wind-Animated Instanced Grass Blades & Wildflowers (Req #3)
+    // 8. GPU Wind-Animated Instanced Grass Blades & Wildflowers
     const { grassMat, flowerMat } = this.buildInstancedGrassAndFlowers();
     this.grassMat = grassMat;
     this.flowerMat = flowerMat;
 
-    // 8. High-Detail Interactive 3D Buildings
+    // 9. High-Detail Interactive 3D Buildings
     this.buildBarn();
     this.buildWarehouse();
     this.buildStore();
@@ -137,7 +180,7 @@ export class FarmThreeEnvironment {
     this.feedPileMesh = feedPile;
     this.troughHudWorldPos = worldPos;
 
-    // 9. Living Butterflies & Soaring Sky Birds
+    // 10. Living Butterflies & Soaring Sky Birds
     this.buildWildlife();
   }
 
@@ -673,7 +716,10 @@ export class FarmThreeEnvironment {
         gy >= FARM_PEN.top - 0.3 &&
         gy <= FARM_PEN.bottom + 0.3;
       const inBuildings = gx >= 9.6 && gx <= 15.5 && gy >= -0.3 && gy <= 4.4;
-      if (inGardenRect || inPenRect || inBuildings) continue;
+      const inRiver = wz <= -11.75 && wz >= -18.9;
+      const inSouthRoad = wz >= 11.7 && wz <= 16.8;
+      const inEastRoad = wx >= 14.7 && wx <= 19.4;
+      if (inGardenRect || inPenRect || inBuildings || inRiver || inSouthRoad || inEastRoad) continue;
       candidates.push({ x: wx, z: wz, scale: 0.85 + (i % 7) * 0.1, rot: (i * 1.1) % (Math.PI * 2) });
     }
 
@@ -1093,6 +1139,366 @@ export class FarmThreeEnvironment {
     };
   }
 
+  private buildRiver() {
+    const riverZ = -15.45;
+    const waterGeo = this.trackGeo(new THREE.PlaneGeometry(84, 5.2));
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: this.textures.riverWater,
+        color: 0xffffff,
+        roughness: 0.16,
+        metalness: 0.16,
+        transparent: true,
+        opacity: 0.92,
+      })
+    );
+    this.riverWaterMat = waterMat;
+    const water = new THREE.Mesh(waterGeo, waterMat);
+    water.position.set(0, -0.2, riverZ);
+    water.receiveShadow = true;
+    this.group.add(water);
+
+    // Gentle sandy/pebble riverbank strips along south & north edges
+    const bankMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xc2ab82, roughness: 0.95 }));
+    for (const bz of [-12.35, -18.55]) {
+      const bankGeo = this.trackGeo(new THREE.PlaneGeometry(84, 0.85));
+      bankGeo.rotateX(-Math.PI / 2);
+      const bank = new THREE.Mesh(bankGeo, bankMat);
+      bank.position.set(0, 0.014, bz);
+      bank.receiveShadow = true;
+      this.group.add(bank);
+    }
+
+    // Subtle shoreline foam ribbons
+    for (const fz of [-12.82, -18.08]) {
+      const foamMat = this.trackMat(
+        new THREE.MeshBasicMaterial({
+          color: 0xe0f7ff,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+        })
+      );
+      this.riverFoamMats.push(foamMat);
+      const foamGeo = this.trackGeo(new THREE.PlaneGeometry(84, 0.24));
+      foamGeo.rotateX(-Math.PI / 2);
+      const foam = new THREE.Mesh(foamGeo, foamMat);
+      foam.position.set(0, -0.175, fz);
+      this.group.add(foam);
+    }
+
+    // Riverbank stones, cattail reeds & floating water lilies
+    const stoneMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x787d76, roughness: 0.9 }));
+    const reedStemMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 }));
+    const reedHeadMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }));
+    const lilyMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 }));
+
+    for (let i = 0; i < 16; i++) {
+      const rx = -20 + i * 2.55 + (i % 3) * 0.4;
+      const rz = i % 2 === 0 ? -12.4 : -18.4;
+      const sc = 0.28 + (i % 3) * 0.14;
+      const rock = new THREE.Mesh(this.trackGeo(new THREE.DodecahedronGeometry(sc, 1)), stoneMat);
+      rock.position.set(rx, sc * 0.32, rz);
+      rock.scale.set(1.25, 0.65, 1.0);
+      rock.castShadow = true;
+      this.group.add(rock);
+
+      if (i % 2 === 0) {
+        for (let r = 0; r < 3; r++) {
+          const stem = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.02, 0.025, 0.68, 5)), reedStemMat);
+          stem.position.set(rx + 0.35 + r * 0.12, 0.32, -12.6 + r * 0.08);
+          stem.rotation.z = (r - 1) * 0.12;
+          this.group.add(stem);
+          if (r === 1) {
+            const head = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 0.16, 6)), reedHeadMat);
+            head.position.set(stem.position.x, 0.58, stem.position.z);
+            this.group.add(head);
+          }
+        }
+      }
+    }
+
+    for (const [lx, lz] of [[-9.5, -14.2], [-3.2, -16.1], [2.4, -13.9], [7.8, -16.4], [11.6, -14.6]] as const) {
+      const pad = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 12)), lilyMat);
+      pad.position.set(lx, -0.17, lz);
+      this.group.add(pad);
+    }
+
+    // Small wooden riverside fishing pier behind the Rest Pavilion
+    const woodMat = this.trackMat(new THREE.MeshStandardMaterial({ map: this.textures.wood, roughness: 0.86 }));
+    const pier = new THREE.Group();
+    pier.position.set(4.7, 0, -12.5);
+    const deck = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.75, 0.12, 2.2)), woodMat);
+    deck.position.set(0, 0.14, -0.6);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    pier.add(deck);
+    for (const px of [-0.72, 0.72]) {
+      for (const pz of [0.25, -1.45]) {
+        const post = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.07, 0.08, 0.85, 8)), woodMat);
+        post.position.set(px, 0.02, pz);
+        pier.add(post);
+      }
+    }
+    this.group.add(pier);
+
+    // Timber road bridge carrying the East Road across the flowing river at x = 17.1
+    const bridge = new THREE.Group();
+    bridge.position.set(17.1, 0, riverZ);
+    const bridgeDeck = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(3.3, 0.22, 6.2)), woodMat);
+    bridgeDeck.position.y = 0.08;
+    bridgeDeck.castShadow = true;
+    bridgeDeck.receiveShadow = true;
+    bridge.add(bridgeDeck);
+    for (const rx of [-1.52, 1.52]) {
+      const rail = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.12, 0.14, 6.2)), woodMat);
+      rail.position.set(rx, 0.62, 0);
+      bridge.add(rail);
+      for (let pz = -2.6; pz <= 2.61; pz += 1.3) {
+        const post = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.14, 0.65, 0.14)), woodMat);
+        post.position.set(rx, 0.36, pz);
+        post.castShadow = true;
+        bridge.add(post);
+      }
+    }
+    this.group.add(bridge);
+  }
+
+  private buildVehicleMesh(
+    bodyColor: number,
+    cabinColor: number,
+    kind: 'military_truck' | 'farm_pickup' | 'delivery_van'
+  ): {
+    group: THREE.Group;
+    wheels: THREE.Mesh[];
+    headlightMats: THREE.MeshStandardMaterial[];
+    taillightMats: THREE.MeshStandardMaterial[];
+  } {
+    const g = new THREE.Group();
+    const wheels: THREE.Mesh[] = [];
+    const headlightMats: THREE.MeshStandardMaterial[] = [];
+    const taillightMats: THREE.MeshStandardMaterial[] = [];
+
+    const bodyMat = this.trackMat(new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.55, metalness: 0.15 }));
+    const cabinMat = this.trackMat(new THREE.MeshStandardMaterial({ color: cabinColor, roughness: 0.65 }));
+    const glassMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.15, metalness: 0.35 }));
+    const tireMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
+    const rimMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.5 }));
+    const bumperMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 }));
+    const woodMat = this.trackMat(new THREE.MeshStandardMaterial({ map: this.textures.wood, roughness: 0.85 }));
+
+    const hlMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xfef9c3,
+        emissive: new THREE.Color(0xfef08a),
+        emissiveIntensity: 0.15,
+      })
+    );
+    const tlMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: new THREE.Color(0xdc2626),
+        emissiveIntensity: 0.15,
+      })
+    );
+    headlightMats.push(hlMat);
+    taillightMats.push(tlMat);
+
+    // Wheels (local forward = +Z)
+    const wheelGeo = this.trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 12));
+    wheelGeo.rotateZ(Math.PI / 2);
+    const rimGeo = this.trackGeo(new THREE.CylinderGeometry(0.12, 0.12, 0.19, 8));
+    rimGeo.rotateZ(Math.PI / 2);
+
+    const zFront = kind === 'delivery_van' ? 0.68 : 0.82;
+    const zRear = kind === 'delivery_van' ? -0.68 : -0.78;
+    for (const wx of [-0.52, 0.52]) {
+      for (const wz of [zFront, zRear]) {
+        const w = new THREE.Mesh(wheelGeo, tireMat);
+        w.position.set(wx, 0.24, wz);
+        w.castShadow = true;
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        w.add(rim);
+        g.add(w);
+        wheels.push(w);
+      }
+    }
+
+    // Chassis & Bumpers
+    const chassisLen = kind === 'delivery_van' ? 2.1 : 2.45;
+    const chassis = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.06, 0.22, chassisLen)), bumperMat);
+    chassis.position.y = 0.34;
+    chassis.castShadow = true;
+    g.add(chassis);
+
+    if (kind === 'military_truck') {
+      const hood = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.98, 0.42, 0.55)), bodyMat);
+      hood.position.set(0, 0.62, 0.88);
+      hood.castShadow = true;
+      const cab = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.02, 0.52, 0.68)), bodyMat);
+      cab.position.set(0, 0.94, 0.42);
+      cab.castShadow = true;
+      const windshield = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.86, 0.28, 0.06)), glassMat);
+      windshield.position.set(0, 0.98, 0.76);
+      const tarp = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.06, 0.86, 1.28)), cabinMat);
+      tarp.position.set(0, 0.88, -0.58);
+      tarp.castShadow = true;
+      g.add(hood, cab, windshield, tarp);
+    } else if (kind === 'farm_pickup') {
+      const hood = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.98, 0.36, 0.62)), bodyMat);
+      hood.position.set(0, 0.6, 0.84);
+      hood.castShadow = true;
+      const cab = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.0, 0.48, 0.68)), cabinMat);
+      cab.position.set(0, 0.88, 0.26);
+      cab.castShadow = true;
+      const windshield = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.86, 0.26, 0.06)), glassMat);
+      windshield.position.set(0, 0.92, 0.61);
+      const bed = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.02, 0.34, 1.1)), bodyMat);
+      bed.position.set(0, 0.6, -0.64);
+      bed.castShadow = true;
+      const crate1 = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.42, 0.32, 0.42)), woodMat);
+      crate1.position.set(-0.22, 0.86, -0.62);
+      const crate2 = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.38, 0.28, 0.38)), woodMat);
+      crate2.position.set(0.22, 0.84, -0.56);
+      g.add(hood, cab, windshield, bed, crate1, crate2);
+    } else {
+      const vanBody = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.0, 0.82, 1.98)), bodyMat);
+      vanBody.position.set(0, 0.82, -0.02);
+      vanBody.castShadow = true;
+      const stripe = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.03, 0.22, 1.92)), cabinMat);
+      stripe.position.set(0, 0.66, -0.02);
+      const windshield = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.84, 0.34, 0.06)), glassMat);
+      windshield.position.set(0, 0.94, 0.97);
+      g.add(vanBody, stripe, windshield);
+    }
+
+    const frontZ = chassisLen * 0.5 + 0.02;
+    const backZ = -chassisLen * 0.5 - 0.02;
+    const lampGeo = this.trackGeo(new THREE.BoxGeometry(0.16, 0.1, 0.06));
+    for (const lx of [-0.34, 0.34]) {
+      const hl = new THREE.Mesh(lampGeo, hlMat);
+      hl.position.set(lx, 0.52, frontZ);
+      const tl = new THREE.Mesh(lampGeo, tlMat);
+      tl.position.set(lx, 0.5, backZ);
+      g.add(hl, tl);
+    }
+
+    return { group: g, wheels, headlightMats, taillightMats };
+  }
+
+  private buildOuterRoadsAndTraffic() {
+    const gravelMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x8d877a, roughness: 0.94 }));
+    const asphaltMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: this.textures.asphaltRoad,
+        roughness: 0.88,
+      })
+    );
+
+    // 1. Wide South Main Road (x in [-42, 42], z = 14.2)
+    const southShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(84, 4.3));
+    southShoulderGeo.rotateX(-Math.PI / 2);
+    const southShoulder = new THREE.Mesh(southShoulderGeo, gravelMat);
+    southShoulder.position.set(0, 0.015, 14.2);
+    southShoulder.receiveShadow = true;
+    this.group.add(southShoulder);
+
+    const southRoadGeo = this.trackGeo(new THREE.PlaneGeometry(84, 3.4));
+    southRoadGeo.rotateX(-Math.PI / 2);
+    const southRoad = new THREE.Mesh(southRoadGeo, asphaltMat);
+    southRoad.position.set(0, 0.028, 14.2);
+    southRoad.receiveShadow = true;
+    this.group.add(southRoad);
+
+    // 2. East Connecting Avenue (x = 17.1, z from -24 to +24, bridging across the northern river)
+    const eastShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(48, 3.8));
+    eastShoulderGeo.rotateX(-Math.PI / 2);
+    const eastShoulder = new THREE.Mesh(eastShoulderGeo, gravelMat);
+    eastShoulder.rotation.y = Math.PI / 2;
+    eastShoulder.position.set(17.1, 0.011, 2.0);
+    eastShoulder.receiveShadow = true;
+    this.group.add(eastShoulder);
+
+    const eastRoadGeo = this.trackGeo(new THREE.PlaneGeometry(48, 3.0));
+    eastRoadGeo.rotateX(-Math.PI / 2);
+    const eastRoad = new THREE.Mesh(eastRoadGeo, asphaltMat);
+    eastRoad.rotation.y = Math.PI / 2;
+    eastRoad.position.set(17.1, 0.022, 2.0);
+    eastRoad.receiveShadow = true;
+    this.group.add(eastRoad);
+
+    // Roadside white/red safety bollards along South Road
+    const postMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 }));
+    const tipMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 }));
+    for (let x = -18; x <= 14; x += 6) {
+      const bollard = new THREE.Group();
+      bollard.position.set(x, 0, 12.1);
+      const body = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.06, 0.07, 0.56, 8)), postMat);
+      body.position.y = 0.28;
+      body.castShadow = true;
+      const tip = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.062, 0.062, 0.12, 8)), tipMat);
+      tip.position.y = 0.5;
+      bollard.add(body, tip);
+      this.group.add(bollard);
+    }
+
+    // 3. Occasional passing 3D vehicles so the countryside road feels alive
+    const armyTruck = this.buildVehicleMesh(0x4d6b3c, 0x6f7f50, 'military_truck');
+    armyTruck.group.rotation.y = Math.PI / 2;
+    this.group.add(armyTruck.group);
+    this.vehicles.push({
+      ...armyTruck,
+      axis: 'x',
+      fixedCoord: 15.05,
+      dir: 1,
+      pos: -14,
+      minBound: -35,
+      maxBound: 35,
+      speed: 5.4,
+      waitTimer: 1.5,
+      minWait: 7,
+      maxWait: 13,
+      seed: 101,
+    });
+
+    const pickup = this.buildVehicleMesh(0xc24130, 0xfef3c7, 'farm_pickup');
+    pickup.group.rotation.y = -Math.PI / 2;
+    this.group.add(pickup.group);
+    this.vehicles.push({
+      ...pickup,
+      axis: 'x',
+      fixedCoord: 13.35,
+      dir: -1,
+      pos: 28,
+      minBound: -35,
+      maxBound: 35,
+      speed: 6.2,
+      waitTimer: 4.5,
+      minWait: 6,
+      maxWait: 12,
+      seed: 202,
+    });
+
+    const van = this.buildVehicleMesh(0x2563eb, 0xf8fafc, 'delivery_van');
+    van.group.rotation.y = 0;
+    this.group.add(van.group);
+    this.vehicles.push({
+      ...van,
+      axis: 'z',
+      fixedCoord: 17.8,
+      dir: 1,
+      pos: -26,
+      minBound: -26,
+      maxBound: 26,
+      speed: 5.8,
+      waitTimer: 8.5,
+      minWait: 8,
+      maxWait: 15,
+      seed: 303,
+    });
+  }
+
   private buildWildlife() {
     const butterflyColors = [0xfde047, 0xf472b6, 0x38bdf8, 0xfb923c, 0xc084fc, 0xa3e635];
     const wingGeo = this.trackGeo(new THREE.PlaneGeometry(0.14, 0.11));
@@ -1162,6 +1568,7 @@ export class FarmThreeEnvironment {
     feedPercent: number,
     nightMix: number,
     windStrength: number,
+    dt: number,
     nowSec: number,
     reducedMotion: boolean,
     isRain: boolean,
@@ -1173,6 +1580,59 @@ export class FarmThreeEnvironment {
 
     this.grassUniforms.uTime.value = reducedMotion ? 0 : nowSec;
     this.grassUniforms.uWind.value = windStrength;
+
+    // Animated flowing river water & shoreline shimmer
+    if (!reducedMotion) {
+      this.textures.riverWater.offset.x = (this.textures.riverWater.offset.x + dt * 0.24) % 1;
+    }
+    if (this.riverWaterMat) {
+      this.riverWaterMat.color.setRGB(
+        THREE.MathUtils.lerp(1, 0.34, nightMix),
+        THREE.MathUtils.lerp(1, 0.5, nightMix),
+        THREE.MathUtils.lerp(1, 0.72, nightMix)
+      );
+    }
+    for (const fm of this.riverFoamMats) {
+      fm.opacity = THREE.MathUtils.lerp(0.36, 0.16, nightMix) + (reducedMotion ? 0 : Math.sin(nowSec * 2.4) * 0.05);
+    }
+
+    // Passing outer road traffic with night headlights + taillights
+    const lightBoost = nightMix > 0.15 ? nightMix * 2.2 : 0.1;
+    for (const v of this.vehicles) {
+      if (reducedMotion) {
+        v.group.visible = false;
+        continue;
+      }
+      if (v.waitTimer > 0) {
+        v.waitTimer -= dt;
+        v.group.visible = false;
+        continue;
+      }
+      v.group.visible = true;
+      v.pos += v.dir * v.speed * dt;
+      const outOfBounds = v.dir > 0 ? v.pos > v.maxBound : v.pos < v.minBound;
+      if (outOfBounds) {
+        v.pos = v.dir > 0 ? v.minBound : v.maxBound;
+        v.seed = (Math.imul(v.seed, 1664525) + 1013904223) >>> 0;
+        const r = v.seed / 4294967296;
+        v.waitTimer = v.minWait + r * (v.maxWait - v.minWait);
+        v.group.visible = false;
+        continue;
+      }
+
+      const roadY = v.axis === 'z' && v.pos > -18.5 && v.pos < -12.3 ? 0.19 : 0.025;
+      const rumble = Math.sin(nowSec * 16 + v.seed) * 0.01;
+      if (v.axis === 'x') {
+        v.group.position.set(v.pos, roadY + rumble, v.fixedCoord);
+      } else {
+        v.group.position.set(v.fixedCoord, roadY + rumble, v.pos);
+      }
+
+      const wheelSpin = v.speed * dt * 4.2;
+      for (const w of v.wheels) w.rotation.x += wheelSpin;
+      for (const hm of v.headlightMats) hm.emissiveIntensity = lightBoost;
+      for (const tm of v.taillightMats) tm.emissiveIntensity = lightBoost * 0.85;
+    }
 
     for (const c of this.treeCanopies) {
       if (c.isConifer) {

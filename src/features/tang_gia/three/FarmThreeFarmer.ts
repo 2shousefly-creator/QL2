@@ -46,6 +46,8 @@ export class FarmThreeFarmer {
   private readonly particles: ClipParticle[] = [];
   private particleCooldown = 0;
 
+  private readonly visualPos = new THREE.Vector2();
+  private posInitialized = false;
   private yaw = 0;
   private readonly disposableGeos: THREE.BufferGeometry[] = [];
   private readonly disposableMats: THREE.Material[] = [];
@@ -229,6 +231,7 @@ export class FarmThreeFarmer {
     }
 
     if (!worker || worker.status !== 'employed') {
+      this.posInitialized = false;
       this.group.visible = false;
       this.currentLabel = '';
       return;
@@ -243,6 +246,85 @@ export class FarmThreeFarmer {
     this.toolCan.visible = false;
     this.toolFan.visible = false;
 
+    // Resolve desired logic target & station info without ever teleporting the 3D mesh
+    let goalX = 0;
+    let goalZ = 0;
+    let lookX: number | null = null;
+    let lookZ: number | null = null;
+    let pathWalking = false;
+    let baseLabel = '';
+    let idleKind: ReturnType<typeof getFarmerIdlePose>['kind'] | null = null;
+    let activeTask: FarmTask | null = null;
+
+    if (worker.action) {
+      const wp = gridPointToWorld(workerPositionAt(worker, nowMs));
+      goalX = wp.x;
+      goalZ = wp.z;
+      pathWalking = nowMs < worker.action.arrivedAt;
+      activeTask = worker.action.task;
+      baseLabel = TASK_LABELS[activeTask] ?? 'Đang làm việc';
+    } else {
+      const idle = getFarmerIdlePose(worker, nowMs);
+      const wp = gridPointToWorld(idle.position);
+      const look = gridPointToWorld(idle.facing);
+      goalX = wp.x;
+      goalZ = wp.z;
+      lookX = look.x;
+      lookZ = look.z;
+      pathWalking = idle.walking;
+      idleKind = idle.kind;
+      baseLabel = idle.label;
+    }
+
+    if (!this.posInitialized) {
+      this.visualPos.set(goalX, goalZ);
+      this.posInitialized = true;
+    }
+
+    // Smooth continuous walking toward target position (prevents sudden snaps on state transitions)
+    const dx = goalX - this.visualPos.x;
+    const dz = goalZ - this.visualPos.y;
+    const dist = Math.hypot(dx, dz);
+    let arrivingWalk = false;
+
+    if (reducedMotion) {
+      this.visualPos.set(goalX, goalZ);
+    } else if (dist > 0.14) {
+      arrivingWalk = true;
+      const moveSpeed = dist > 4.0 ? 4.4 : dist > 1.5 ? 3.2 : 2.4;
+      const step = Math.min(dist, moveSpeed * dt);
+      this.visualPos.x += (dx / dist) * step;
+      this.visualPos.y += (dz / dist) * step;
+      this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), dt * 11);
+    } else {
+      const settle = Math.min(1, dt * 14);
+      this.visualPos.x += dx * settle;
+      this.visualPos.y += dz * settle;
+      if (pathWalking && dist > 0.004) {
+        this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), dt * 12);
+      } else if (!pathWalking && lookX !== null && lookZ !== null) {
+        const targetYaw = Math.atan2(lookX - this.visualPos.x, lookZ - this.visualPos.y);
+        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 8.5);
+      }
+    }
+
+    const wx = this.visualPos.x;
+    const wz = this.visualPos.y;
+    this.group.position.set(wx, 0, wz);
+    this.group.rotation.y = this.yaw;
+
+    const isMoving = !reducedMotion && (arrivingWalk || pathWalking);
+    if (arrivingWalk) {
+      this.currentLabel = baseLabel.startsWith('Đi ') ? baseLabel : `Đi ${baseLabel.toLowerCase()}`;
+    } else if (pathWalking && worker.action === null) {
+      this.currentLabel = `Đi ${baseLabel.toLowerCase()}`;
+    } else {
+      this.currentLabel = baseLabel;
+    }
+
+    if (activeTask === 'water') this.toolCan.visible = true;
+    else if (activeTask === 'harvest') this.toolSickle.visible = true;
+
     // Target pose variables blended smoothly each frame so transitions never snap
     let targetHipY = 0;
     let targetTorsoX = 0;
@@ -255,113 +337,78 @@ export class FarmThreeFarmer {
     let targetRArmY = 0;
     let targetRArmZ = 0;
 
-    if (worker.action) {
-      const posGrid = workerPositionAt(worker, nowMs);
-      const wp = gridPointToWorld(posGrid);
-      const dx = wp.x - this.group.position.x;
-      const dz = wp.z - this.group.position.z;
-      const walking = Math.hypot(dx, dz) > 0.01 || nowMs < worker.action.arrivedAt;
-
-      if (Math.hypot(dx, dz) > 0.002) {
-        this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), dt * 12);
-      }
-      this.group.position.set(wp.x, 0, wp.z);
-      this.group.rotation.y = this.yaw;
-      this.currentLabel = TASK_LABELS[worker.action.task] ?? 'Đang làm việc';
-
-      if (worker.action.task === 'water') this.toolCan.visible = true;
-      else if (worker.action.task === 'harvest') this.toolSickle.visible = true;
-
-      if (!reducedMotion && walking) {
-        const s = nowSec * 10;
-        targetHipY = Math.abs(Math.sin(s)) * 0.035;
-        targetLLegX = Math.sin(s) * 0.56;
-        targetRLegX = -Math.sin(s) * 0.56;
-        targetLArmX = -Math.sin(s) * 0.45;
-        targetRArmX = Math.sin(s) * 0.45;
-      } else if (!reducedMotion) {
+    if (isMoving) {
+      const s = nowSec * (activeTask ? 10 : 8.6);
+      targetHipY = Math.abs(Math.sin(s)) * 0.034;
+      targetLLegX = Math.sin(s) * 0.54;
+      targetRLegX = -Math.sin(s) * 0.54;
+      targetLArmX = -Math.sin(s) * 0.44;
+      targetRArmX = Math.sin(s) * 0.44;
+    } else if (activeTask) {
+      if (!reducedMotion) {
         targetTorsoX = 0.24;
         targetRArmX = -0.78 + Math.sin(nowSec * 6.2) * 0.35;
         this.particleCooldown -= dt;
-        if (worker.action.task === 'water' && this.particleCooldown <= 0) {
+        if (activeTask === 'water' && this.particleCooldown <= 0) {
           this.particleCooldown = 0.28;
-          this.spawnChoreParticle(0x38bdf8, new THREE.Vector3(wp.x, 0.72, wp.z));
+          this.spawnChoreParticle(0x38bdf8, new THREE.Vector3(wx, 0.72, wz));
         }
       }
-    } else {
-      const idle = getFarmerIdlePose(worker, nowMs);
-      const wp = gridPointToWorld(idle.position);
-      const look = gridPointToWorld(idle.facing);
-      this.group.position.set(wp.x, 0, wp.z);
-      this.currentLabel = idle.walking ? `Đi ${idle.label.toLowerCase()}` : idle.label;
+    } else if (idleKind) {
+      this.particleCooldown -= dt;
+      switch (idleKind) {
+        case 'cut_grass':
+          this.toolSickle.visible = true;
+          targetTorsoX = 0.32;
+          targetRArmX = -0.88;
+          targetRArmY = Math.sin(nowSec * 5.6) * 0.68;
+          targetLArmX = -0.35;
+          if (!reducedMotion && this.particleCooldown <= 0) {
+            this.particleCooldown = 0.42;
+            this.spawnChoreParticle(0x65a30d, new THREE.Vector3(wx, 0.26, wz));
+          }
+          break;
 
-      const targetYaw = Math.atan2(look.x - wp.x, look.z - wp.z);
-      this.yaw = lerpAngle(this.yaw, targetYaw, dt * 8.5);
-      this.group.rotation.y = this.yaw;
+        case 'prune_tree':
+          this.toolSickle.visible = true;
+          targetHeadX = -0.26;
+          targetRArmX = -1.65 + Math.sin(nowSec * 6.0) * 0.3;
+          targetLArmX = -0.9;
+          if (!reducedMotion && this.particleCooldown <= 0) {
+            this.particleCooldown = 0.55;
+            this.spawnChoreParticle(0x4ade80, new THREE.Vector3(wx, 1.38, wz));
+          }
+          break;
 
-      if (idle.walking && !reducedMotion) {
-        const s = nowSec * 8.4;
-        targetHipY = Math.abs(Math.sin(s)) * 0.03;
-        targetLLegX = Math.sin(s) * 0.52;
-        targetRLegX = -Math.sin(s) * 0.52;
-        targetLArmX = -Math.sin(s) * 0.4;
-        targetRArmX = Math.sin(s) * 0.4;
-      } else {
-        this.particleCooldown -= dt;
-        switch (idle.kind) {
-          case 'cut_grass':
-            this.toolSickle.visible = true;
-            targetTorsoX = 0.32;
-            targetRArmX = -0.88;
-            targetRArmY = Math.sin(nowSec * 5.6) * 0.68;
-            targetLArmX = -0.35;
-            if (!reducedMotion && this.particleCooldown <= 0) {
-              this.particleCooldown = 0.42;
-              this.spawnChoreParticle(0x65a30d, new THREE.Vector3(wp.x, 0.26, wp.z));
-            }
-            break;
+        case 'rest_breeze':
+          this.toolFan.visible = true;
+          targetHipY = -0.18;
+          targetLLegX = -Math.PI * 0.42;
+          targetRLegX = -Math.PI * 0.42;
+          targetTorsoX = -0.08 + Math.sin(nowSec * 1.4) * 0.03;
+          targetRArmX = -0.86;
+          targetRArmZ = -0.25 + Math.sin(nowSec * 4.8) * 0.3;
+          targetHeadY = Math.sin(nowSec * 0.9) * 0.22;
+          if (!reducedMotion && this.particleCooldown <= 0) {
+            this.particleCooldown = 0.75;
+            this.spawnChoreParticle(0xbae6fd, new THREE.Vector3(wx, 0.85, wz), 0);
+          }
+          break;
 
-          case 'prune_tree':
-            this.toolSickle.visible = true;
-            targetHeadX = -0.26;
-            targetRArmX = -1.65 + Math.sin(nowSec * 6.0) * 0.3;
-            targetLArmX = -0.9;
-            if (!reducedMotion && this.particleCooldown <= 0) {
-              this.particleCooldown = 0.55;
-              this.spawnChoreParticle(0x4ade80, new THREE.Vector3(wp.x, 1.38, wp.z));
-            }
-            break;
+        case 'tend_flowers':
+          targetHipY = -0.14;
+          targetLLegX = -0.5;
+          targetRLegX = -0.2;
+          targetTorsoX = 0.38;
+          targetRArmX = -0.95 + Math.sin(nowSec * 4.0) * 0.24;
+          targetLArmX = -0.85;
+          break;
 
-          case 'rest_breeze':
-            this.toolFan.visible = true;
-            targetHipY = -0.18;
-            targetLLegX = -Math.PI * 0.42;
-            targetRLegX = -Math.PI * 0.42;
-            targetTorsoX = -0.08 + Math.sin(nowSec * 1.4) * 0.03;
-            targetRArmX = -0.86;
-            targetRArmZ = -0.25 + Math.sin(nowSec * 4.8) * 0.3;
-            targetHeadY = Math.sin(nowSec * 0.9) * 0.22;
-            if (!reducedMotion && this.particleCooldown <= 0) {
-              this.particleCooldown = 0.75;
-              this.spawnChoreParticle(0xbae6fd, new THREE.Vector3(wp.x, 0.85, wp.z), 0);
-            }
-            break;
-
-          case 'tend_flowers':
-            targetHipY = -0.14;
-            targetLLegX = -0.5;
-            targetRLegX = -0.2;
-            targetTorsoX = 0.38;
-            targetRArmX = -0.95 + Math.sin(nowSec * 4.0) * 0.24;
-            targetLArmX = -0.85;
-            break;
-
-          case 'check_well':
-            targetTorsoX = 0.14;
-            targetRArmX = -0.92 + Math.sin(nowSec * 3.4) * 0.26;
-            targetLArmX = -0.6;
-            break;
-        }
+        case 'check_well':
+          targetTorsoX = 0.14;
+          targetRArmX = -0.92 + Math.sin(nowSec * 3.4) * 0.26;
+          targetLArmX = -0.6;
+          break;
       }
     }
 
