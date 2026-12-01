@@ -14,6 +14,10 @@ import { advanceFarmTimeline } from "../features/tang_gia/farmTimeline";
 import { applyFarmXpReward } from "../features/tang_gia/farmXpReward";
 import { captureDelegationStart, createDelegationReport } from "./delegationReport";
 import { evaluateMedalUnlocks } from "./medals/medalEngine";
+import {
+  collectProjectedFarmXpEvents,
+  solveEtaMsWithFarmEvents,
+} from "./farmXpForecast";
 
 /**
  * Returns current effective XP rate in ticks per ms based on mode and energy percent.
@@ -155,6 +159,8 @@ export function getEtaDetailsToFullBar(state: GameState, nowMs: number = Date.no
   delegationEta: string | null;
   onlineEta: string | null;
   hasBoost: boolean;
+  farmBoostActive?: boolean;
+  farmReadyCoversRank?: boolean;
   message?: string;
 } {
   const currentRankIndex = state.progression.currentRankIndex;
@@ -189,15 +195,60 @@ export function getEtaDetailsToFullBar(state: GameState, nowMs: number = Date.no
   const mult = isOnline ? getEnergyMultiplier(energyPercent, active) : 1;
   const hasBoost = isOnline && mult > 1;
 
-  const msRemainingDelegation = Math.ceil(remTicks / gameConfig.delegationXpTicksPerMs);
-  const msRemainingOnline = calculateMsToEarnTicksWithEnergy(energyPercent, remTicks);
+  const maxPassiveMs = Math.ceil(remTicks / gameConfig.delegationXpTicksPerMs);
+  const horizonMs = nowMs + Math.min(maxPassiveMs, 30 * 86_400_000);
+  const farmEvents = collectProjectedFarmXpEvents(state, nowMs, horizonMs);
+
+  const delegationResult = solveEtaMsWithFarmEvents({
+    remTicks,
+    nowMs,
+    passiveRateTicksPerMs: gameConfig.delegationXpTicksPerMs,
+    events: farmEvents,
+  });
+
+  if (delegationResult.readyFarmCovered) {
+    return {
+      isFull: false,
+      isMaxRank,
+      delegationEta: "0s",
+      onlineEta: null,
+      hasBoost: false,
+      farmBoostActive: true,
+      farmReadyCoversRank: true,
+      message: "Thu hoạch Tăng Gia đủ thăng cấp!",
+    };
+  }
+
+  const onlineResult = hasBoost
+    ? solveEtaMsWithFarmEvents({
+        remTicks,
+        nowMs,
+        useEnergy: true,
+        startEnergy: energyPercent,
+        events: farmEvents,
+      })
+    : null;
+
+  const farmBoostActive =
+    delegationResult.farmSavedMs >= 1000 ||
+    (onlineResult !== null && onlineResult.farmSavedMs >= 1000);
+
+  const delegationStr = formatDuration(delegationResult.etaMs);
+  const onlineStr = onlineResult ? formatDuration(onlineResult.etaMs) : null;
+  const showSplitBoost =
+    hasBoost &&
+    onlineResult !== null &&
+    onlineResult.etaMs < delegationResult.etaMs &&
+    onlineStr !== delegationStr;
 
   return {
     isFull: false,
     isMaxRank,
-    delegationEta: formatDuration(msRemainingDelegation),
-    onlineEta: hasBoost ? formatDuration(msRemainingOnline) : null,
-    hasBoost,
+    delegationEta: showSplitBoost ? delegationStr : (onlineStr ?? delegationStr),
+    onlineEta: showSplitBoost ? onlineStr : null,
+    hasBoost: showSplitBoost,
+    farmBoostActive,
+    farmReadyCoversRank: false,
   };
 }
 

@@ -10,6 +10,10 @@ import {
 import { RANK_STEPS } from "./rankBuilder";
 import { RANK_FAMILIES } from "./rankFamilies";
 import { getEstimatedEarningRate } from "./recentActivity";
+import {
+  collectProjectedFarmXpEvents,
+  solveEtaMsWithFarmEvents,
+} from "./farmXpForecast";
 
 export function clamp01(val: number): number {
   return Math.max(0, Math.min(1, val));
@@ -145,7 +149,17 @@ export function getEtaToNextRankFamily(
   const nominalChallengeMs = getNominalChallengeTimeToNextFamily(state) || 0;
   const rateInfo = getEstimatedEarningRate(state, nowMs);
 
-  const xpTimeMs = rateInfo.xpTicksPerMs > 0 ? remainingTicks / rateInfo.xpTicksPerMs : 0;
+  const pureXpTimeMs = rateInfo.xpTicksPerMs > 0 ? remainingTicks / rateInfo.xpTicksPerMs : 0;
+  const horizonMs = nowMs + Math.min(pureXpTimeMs, 30 * 86_400_000);
+  const farmEvents = collectProjectedFarmXpEvents(state, nowMs, horizonMs);
+  const farmSolved = solveEtaMsWithFarmEvents({
+    remTicks: remainingTicks,
+    nowMs,
+    passiveRateTicksPerMs: rateInfo.xpTicksPerMs,
+    events: farmEvents,
+  });
+
+  const xpTimeMs = farmSolved.etaMs;
   const etaMs = Math.max(0, Math.round(xpTimeMs + nominalChallengeMs));
 
   return {

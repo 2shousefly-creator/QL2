@@ -72,12 +72,17 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
 
   const targetPercentage = getDisplayedXpPercentage(isMaxRank ? totalEarnedTicks : currentTicks, reqTicks);
   const isNearPromotion = !isMaxRank && !isFull && targetPercentage >= 95;
+  const activeRateTicksPerMs =
+    isFull || Boolean(state.ui.pendingPromotionCeremony)
+      ? 0
+      : isOnline
+      ? currentMult * 10
+      : 10;
 
   const prevTicksRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [burstSignal, setBurstSignal] = useState<XpPlasmaBurstSignal>({
     seq: 0,
-    deltaXp: 0,
     intense: false,
   });
   const [isShaking, setIsShaking] = useState(false);
@@ -106,20 +111,23 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
       prevTicksRef.current = totalEarnedTicks;
       return;
     }
-    const deltaXp = Math.floor((totalEarnedTicks - prevTicksRef.current) / xpTicksPerXp);
-    if (deltaXp >= 1) {
-      prevTicksRef.current += deltaXp * xpTicksPerXp;
-      const intense = deltaXp >= 2;
-      setBurstSignal((prev) => ({ seq: prev.seq + 1, deltaXp, intense }));
+    const deltaTicks = totalEarnedTicks - prevTicksRef.current;
+    // Trigger explosive shockwave + micro-shake on discrete XP gains >= 0.5 XP (e.g. farm harvest, egg sale, training)
+    if (deltaTicks >= xpTicksPerXp * 0.5) {
+      prevTicksRef.current = totalEarnedTicks;
+      const intense = deltaTicks >= xpTicksPerXp * 1.5;
+      setBurstSignal((prev) => ({ seq: prev.seq + 1, intense }));
       if (intense) {
         triggerShake();
       }
+    } else if (deltaTicks >= xpTicksPerXp) {
+      prevTicksRef.current += Math.floor(deltaTicks / xpTicksPerXp) * xpTicksPerXp;
     }
   }, [totalEarnedTicks, xpTicksPerXp, reducedMotion]);
 
   const handleTrackTapPulse = () => {
     if (reducedMotion) return;
-    setBurstSignal((prev) => ({ seq: prev.seq + 1, deltaXp: 0, intense: false }));
+    setBurstSignal((prev) => ({ seq: prev.seq + 1, intense: false }));
   };
 
   const trackStateClass = isFull
@@ -232,6 +240,9 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
               hasEnergyBoost={hasEnergyBoost}
               isNearPromotion={isNearPromotion}
               isFull={isFull}
+              totalXpEarnedTicks={totalEarnedTicks}
+              activeRateTicksPerMs={activeRateTicksPerMs}
+              xpTicksPerXp={xpTicksPerXp}
               compact={compact}
               reducedMotion={reducedMotion}
               burstSignal={burstSignal}
