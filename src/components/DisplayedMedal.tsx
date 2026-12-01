@@ -9,12 +9,14 @@ import {
 type DisplayedMedalProps = {
   medal: MedalDefinition;
   itemHeight: number;
+  scale?: number;
   onSelectMedal?: (medal: MedalDefinition) => void;
 };
 
 type DisplayedMedalColumnProps = {
   medalIds: string[];
   badgeSize?: number;
+  scale?: number;
   onSelectMedal?: (medal: MedalDefinition) => void;
   className?: string;
 };
@@ -33,25 +35,49 @@ const formatMedalName = (name: string): { line1: string; line2?: string } => {
 export const DisplayedMedal: React.FC<DisplayedMedalProps> = ({
   medal,
   itemHeight,
+  scale = 1,
   onSelectMedal,
 }) => {
   const formatted = formatMedalName(medal.name);
   const tierStyle = MEDAL_TIER_STYLES[medal.tier];
+  const isCompact = scale <= 0.65;
 
   const content = (
     <>
-      <div className={`${tierStyle.ribbonBg} border ${tierStyle.ribbonBorder} rounded-xs px-1.5 h-6 sm:h-7 min-w-[44px] max-w-full w-auto inline-flex flex-col items-center justify-center shadow-md shadow-black/50`}>
-        <span className="block text-[8px] sm:text-[9px] font-bold text-white text-center leading-[1.1] truncate max-w-[70px] sm:max-w-[76px] select-none tracking-tight drop-shadow-sm">
+      <div
+        className={`${tierStyle.ribbonBg} border ${tierStyle.ribbonBorder} rounded-xs ${
+          isCompact
+            ? "px-1 h-[13px] sm:h-[15px] min-w-[22px]"
+            : "px-1.5 h-6 sm:h-7 min-w-[44px]"
+        } max-w-full w-auto inline-flex flex-col items-center justify-center shadow-md shadow-black/50`}
+      >
+        <span
+          className={`block font-bold text-white text-center leading-[1.08] truncate select-none tracking-tight drop-shadow-sm ${
+            isCompact
+              ? "text-[4.4px] sm:text-[5px] max-w-[34px] sm:max-w-[42px]"
+              : "text-[8px] sm:text-[9px] max-w-[70px] sm:max-w-[76px]"
+          }`}
+        >
           {formatted.line1}
         </span>
         {formatted.line2 && (
-          <span className="block text-[8px] sm:text-[9px] font-bold text-white text-center leading-[1.1] truncate max-w-[70px] sm:max-w-[76px] select-none tracking-tight drop-shadow-sm">
+          <span
+            className={`block font-bold text-white text-center leading-[1.08] truncate select-none tracking-tight drop-shadow-sm ${
+              isCompact
+                ? "text-[4.4px] sm:text-[5px] max-w-[34px] sm:max-w-[42px]"
+                : "text-[8px] sm:text-[9px] max-w-[70px] sm:max-w-[76px]"
+            }`}
+          >
             {formatted.line2}
           </span>
         )}
       </div>
 
-      <span className="text-[32px] sm:text-[38px] leading-none filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] -mt-0.5 select-none">
+      <span
+        className={`leading-none filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] -mt-0.5 select-none ${
+          isCompact ? "text-[16px] sm:text-[19px]" : "text-[32px] sm:text-[38px]"
+        }`}
+      >
         {medal.iconSymbol}
       </span>
     </>
@@ -93,6 +119,7 @@ export const DisplayedMedal: React.FC<DisplayedMedalProps> = ({
 export const DisplayedMedalColumn: React.FC<DisplayedMedalColumnProps> = ({
   medalIds,
   badgeSize = 224,
+  scale = 1,
   onSelectMedal,
   className = "",
 }) => {
@@ -103,10 +130,11 @@ export const DisplayedMedalColumn: React.FC<DisplayedMedalColumnProps> = ({
   if (medals.length === 0) return null;
 
   const itemHeight = badgeSize / 3;
+  const isCompact = scale <= 0.65;
 
   return (
     <div
-      className={`w-16 sm:w-22 flex flex-col items-center justify-start z-20 shrink-0 ${className}`}
+      className={`${isCompact ? "w-full" : "w-16 sm:w-22"} flex flex-col items-center justify-start z-20 shrink-0 ${className}`}
       style={{ height: `var(--rank-badge-size, ${badgeSize}px)` }}
     >
       {medals.map((medal) => (
@@ -114,6 +142,7 @@ export const DisplayedMedalColumn: React.FC<DisplayedMedalColumnProps> = ({
           key={medal.id}
           medal={medal}
           itemHeight={itemHeight}
+          scale={scale}
           onSelectMedal={onSelectMedal}
         />
       ))}

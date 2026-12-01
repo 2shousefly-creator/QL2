@@ -17,6 +17,7 @@ type HomeXpJourneyProps = {
   state: GameState;
   reducedMotion?: boolean;
   hasEnergyBoost?: boolean;
+  compact?: boolean;
   onOpenRankDetail?: (rankIndex: number) => void;
   className?: string;
 };
@@ -25,6 +26,7 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
   state,
   reducedMotion = false,
   hasEnergyBoost: hasEnergyBoostProp,
+  compact = false,
   onOpenRankDetail,
   className = "",
 }) => {
@@ -69,20 +71,34 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
 
   const targetPercentage = getDisplayedXpPercentage(isMaxRank ? totalEarnedTicks : currentTicks, reqTicks);
 
+  const endpointBadgeSize = compact ? 35 : 50;
+
   return (
     <div data-ui-protected="true" className={`w-full relative select-none ${className}`}>
       {/* Centered % Progress Label above the Bar (No "Kinh nghiệm (XP)" text) */}
-      <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold mb-1 text-center">
+      <div
+        className={`flex items-center justify-center gap-1.5 font-bold text-center ${
+          compact ? "text-[9px] sm:text-[10px] mb-0.5" : "text-xs sm:text-sm mb-1"
+        }`}
+      >
         <span className={isFull ? "text-amber-300 font-extrabold" : "theme-text-accent font-extrabold"}>
           {isJourneyCompleted ? "TỐI ĐA" : `${targetPercentage.toFixed(1)}%`}
         </span>
       </div>
 
       {/* 3-Region Layout on a Single Row - Perfectly Centered */}
-      <div className="relative z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3 w-full max-w-full overflow-hidden">
+      <div
+        className={`relative z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center w-full max-w-full overflow-hidden ${
+          compact ? "gap-1.5 sm:gap-2" : "gap-2 sm:gap-3"
+        }`}
+      >
         
         {/* ==================== 1. LEFT ENDPOINT (CURRENT RANK) ==================== */}
-        <div className="flex flex-col items-center justify-center text-center w-[50px] sm:w-[58px] shrink-0">
+        <div
+          className={`flex flex-col items-center justify-center text-center shrink-0 ${
+            compact ? "w-[35px] sm:w-[40px]" : "w-[50px] sm:w-[58px]"
+          }`}
+        >
           <button
             type="button"
             onClick={() => onOpenRankDetail?.(currentRank.rankIndex)}
@@ -91,7 +107,7 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
           >
             <RankBadge
               badge={currentFamily.badge}
-              size={50}
+              size={endpointBadgeSize}
               isCurrent={true}
               className="theme-rank-glow"
             />
@@ -101,15 +117,17 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
 
         {/* ==================== 2. CENTER (MAIN XP JOURNEY BAR) ==================== */}
         <div className="flex items-center justify-center w-full min-w-0">
-          {/* XP Track Container - Increased thickness by 25% (h-[45px] sm:h-[52px]) */}
+          {/* XP Track Container */}
           <div
-            className={`home-xp-command-track continuous-progress-track relative w-full h-[45px] sm:h-[52px] rounded-none bg-slate-950 border ${
+            className={`home-xp-command-track continuous-progress-track relative w-full ${
+              compact ? "h-[31px] sm:h-[36px] p-0.5" : "h-[45px] sm:h-[52px] p-1"
+            } rounded-none bg-slate-950 border ${
               isFull
                 ? "border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(250,204,21,0.5)]"
                 : hasEnergyBoost
                 ? "border-amber-300 ring-2 ring-amber-400/70 shadow-[0_0_25px_rgba(251,191,36,0.7)]"
                 : "theme-progress-track"
-            } p-1 overflow-hidden transition-all duration-300 shadow-inner flex items-center`}
+            } overflow-hidden transition-all duration-300 shadow-inner flex items-center`}
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
@@ -127,9 +145,17 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
 
             {/* Energy Boost Icon inside XP Bar on Left */}
             {hasEnergyBoost && (
-              <div className="absolute left-2 sm:left-2.5 z-30 flex items-center justify-center pointer-events-none">
-                <div className="p-1 rounded-full bg-amber-400/20 border border-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.85)] bg-slate-950/80 backdrop-blur-xs animate-pulse">
-                  <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 fill-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+              <div className={`absolute ${compact ? "left-1" : "left-2 sm:left-2.5"} z-30 flex items-center justify-center pointer-events-none`}>
+                <div
+                  className={`${
+                    compact ? "p-0.5" : "p-1"
+                  } rounded-full bg-amber-400/20 border border-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.85)] bg-slate-950/80 backdrop-blur-xs animate-pulse`}
+                >
+                  <Zap
+                    className={`${
+                      compact ? "w-2.5 h-2.5 sm:w-3 sm:h-3" : "w-3.5 h-3.5 sm:w-4 sm:h-4"
+                    } text-amber-300 fill-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]`}
+                  />
                 </div>
               </div>
             )}
@@ -156,24 +182,32 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
             </div>
 
             {/* Overlay Text inside Bar */}
-            <div className="absolute inset-0 z-30 flex items-center justify-center font-black text-xs sm:text-sm tracking-wide text-slate-100 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] pointer-events-none px-1">
+            <div
+              className={`absolute inset-0 z-30 flex items-center justify-center font-black tracking-wide text-slate-100 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] pointer-events-none px-1 ${
+                compact ? "text-[8.2px] sm:text-[9.5px]" : "text-xs sm:text-sm"
+              }`}
+            >
               {isMaxRank ? (
                 isJourneyCompleted ? (
                   <span className="text-amber-200 font-extrabold uppercase tracking-wider flex items-center gap-1">
-                    <Crown className="w-4 h-4 text-amber-300" />
+                    <Crown className={`${compact ? "w-3 h-3" : "w-4 h-4"} text-amber-300`} />
                     <span>Đã Hoàn Tất Hành Trình</span>
                   </span>
                 ) : (
-                  <span>
+                  <span className="whitespace-nowrap">
                     {displayCurrentXp} / {displayTargetXp} XP
                   </span>
                 )
               ) : isFull ? (
-                <span className="text-slate-950 font-black uppercase tracking-wider bg-amber-300 px-2.5 py-0.5 rounded text-xs shadow">
+                <span
+                  className={`text-slate-950 font-black uppercase tracking-wider bg-amber-300 rounded shadow whitespace-nowrap ${
+                    compact ? "px-1.5 py-0.5 text-[7.5px] sm:text-[9px]" : "px-2.5 py-0.5 text-xs"
+                  }`}
+                >
                   Sẵn Sàng Thăng Cấp
                 </span>
               ) : (
-                <span>
+                <span className="whitespace-nowrap">
                   {displayCurrentXp} / {displayTargetXp} XP
                 </span>
               )}
@@ -182,7 +216,11 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
         </div>
 
         {/* ==================== 3. RIGHT ENDPOINT (NEXT RANK) ==================== */}
-        <div className="flex flex-col items-center justify-center text-center w-[50px] sm:w-[58px] shrink-0">
+        <div
+          className={`flex flex-col items-center justify-center text-center shrink-0 ${
+            compact ? "w-[35px] sm:w-[40px]" : "w-[50px] sm:w-[58px]"
+          }`}
+        >
           {nextRank && nextFamily ? (
             <>
               <button
@@ -193,7 +231,7 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
               >
                 <RankBadge
                   badge={nextFamily.badge}
-                  size={50}
+                  size={endpointBadgeSize}
                   isLocked={false}
                   className="theme-rank-glow"
                 />
@@ -203,8 +241,12 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
           ) : (
             /* Terminal Marker when at MAX Rank (Tổng Tư Lệnh) */
             <div className="flex flex-col items-center justify-center text-center">
-              <div className="w-[48px] h-[48px] rounded-full bg-slate-900 border border-amber-500/50 flex items-center justify-center text-amber-300 shadow-md">
-                <Crown className="w-6 h-6 text-amber-400" />
+              <div
+                className={`${
+                  compact ? "w-[34px] h-[34px]" : "w-[48px] h-[48px]"
+                } rounded-full bg-slate-900 border border-amber-500/50 flex items-center justify-center text-amber-300 shadow-md`}
+              >
+                <Crown className={`${compact ? "w-4 h-4" : "w-6 h-6"} text-amber-400`} />
               </div>
             </div>
           )}

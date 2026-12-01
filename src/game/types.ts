@@ -159,6 +159,7 @@ export type TabType =
   | "idCard"
   | "journal"
   | "uniform"
+  | "duty"
   | "story";
 
 export type TrainingGameId =

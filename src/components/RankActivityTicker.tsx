@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { RankStep } from "../game/types";
-import {
-  resolveRankActivityPool,
-  ActivityTickerBag,
-  DEFAULT_ACTIVITY_POOL,
-} from "../game/rankActivityCatalog";
+import { useCurrentRankDuty } from "../game/dutyActivityStore";
 
 interface RankActivityTickerProps {
   rank: RankStep;
   progress?: number;
   reducedMotion?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
@@ -80,74 +77,52 @@ export const RankActivityTicker: React.FC<RankActivityTickerProps> = ({
   rank,
   progress = 0,
   reducedMotion = false,
+  compact = false,
   className = "",
 }) => {
-  const rankKey = `${rank.familyId}:${progress >= 1 ? 3 : progress >= 0.75 ? 2 : progress >= 0.5 ? 1 : 0}:${rank.rankIndex}`;
-  const bagRef = useRef<ActivityTickerBag | null>(null);
-
-  const [currentText, setCurrentText] = useState<string>("");
+  const duty = useCurrentRankDuty(rank, progress);
+  const [displayedText, setDisplayedText] = useState<string>(duty.text || FALLBACK_ACTIVITY_TEXT);
   const [animPhase, setAnimPhase] = useState<"enter" | "visible" | "exit">("visible");
-  const [isTabVisible, setIsTabVisible] = useState<boolean>(
-    typeof document !== "undefined" ? document.visibilityState === "visible" : true
-  );
+  const prevRankKeyRef = useRef<string>(duty.rankKey);
+  const prevSeqRef = useRef<number>(duty.sequence);
 
-  // Track tab visibility
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      setIsTabVisible(document.visibilityState === "visible");
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, []);
-
-  // When rankKey changes, re-initialize bag & set initial text
-  useEffect(() => {
-    const { regular, prep } = resolveRankActivityPool(rank, progress);
-    const pool = regular.length > 0 ? regular : DEFAULT_ACTIVITY_POOL;
-    const bag = new ActivityTickerBag(pool, prep);
-    bagRef.current = bag;
-
-    const initialText = bag.next() || FALLBACK_ACTIVITY_TEXT;
-    setCurrentText(initialText);
-    setAnimPhase("visible");
-  }, [rankKey]);
-
-  // State-machine driven rotation cycle
-  useEffect(() => {
-    if (!isTabVisible) return;
-
-    if (animPhase === "visible") {
-      const timer = setTimeout(() => {
-        setAnimPhase("exit");
-      }, 9600);
-      return () => clearTimeout(timer);
+    const nextText = duty.text || FALLBACK_ACTIVITY_TEXT;
+    if (duty.rankKey !== prevRankKeyRef.current) {
+      prevRankKeyRef.current = duty.rankKey;
+      prevSeqRef.current = duty.sequence;
+      setDisplayedText(nextText);
+      setAnimPhase("visible");
+      return;
     }
 
-    if (animPhase === "exit") {
-      const timer = setTimeout(() => {
-        if (!bagRef.current) {
-          const { regular, prep } = resolveRankActivityPool(rank, progress);
-          const pool = regular.length > 0 ? regular : DEFAULT_ACTIVITY_POOL;
-          bagRef.current = new ActivityTickerBag(pool, prep);
-        }
-        const nextText = bagRef.current.next() || FALLBACK_ACTIVITY_TEXT;
-        setCurrentText(nextText);
-        setAnimPhase("enter");
-      }, 300);
-      return () => clearTimeout(timer);
+    if (duty.sequence === prevSeqRef.current && nextText === displayedText) {
+      return;
+    }
+    prevSeqRef.current = duty.sequence;
+
+    if (reducedMotion) {
+      setDisplayedText(nextText);
+      setAnimPhase("visible");
+      return;
     }
 
-    if (animPhase === "enter") {
-      const timer = setTimeout(() => {
+    setAnimPhase("exit");
+    let enterTimer: ReturnType<typeof setTimeout> | null = null;
+    const swapTimer = setTimeout(() => {
+      setDisplayedText(nextText);
+      setAnimPhase("enter");
+      enterTimer = setTimeout(() => {
         setAnimPhase("visible");
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [animPhase, isTabVisible, rankKey]);
+      }, 40);
+    }, 260);
 
-  // Compute CSS transition class based on animation phase and reducedMotion
+    return () => {
+      clearTimeout(swapTimer);
+      if (enterTimer !== null) clearTimeout(enterTimer);
+    };
+  }, [duty.rankKey, duty.sequence, duty.text, reducedMotion]);
+
   const getTransitionStyle = () => {
     if (reducedMotion) {
       return "opacity-100 transition-opacity duration-300";
@@ -159,21 +134,33 @@ export const RankActivityTicker: React.FC<RankActivityTickerProps> = ({
     if (animPhase === "visible") {
       return "opacity-100 translate-y-0 transition-all duration-300 ease-out";
     }
-    return "opacity-0 -translate-y-1 transition-all duration-300 ease-in";
+    return "opacity-0 -translate-y-1 transition-all duration-260 ease-in";
   };
 
-  const activeText = currentText || FALLBACK_ACTIVITY_TEXT;
+  const activeText = displayedText || FALLBACK_ACTIVITY_TEXT;
 
   return (
     <div
       aria-hidden="true"
-      className={`rank-activity-ticker w-full min-h-[30px] flex items-center justify-center px-3 py-1 select-none ${className}`}
+      className={`rank-activity-ticker w-full ${
+        compact ? "min-h-[18px] px-1 py-0.5" : "min-h-[30px] px-3 py-1"
+      } flex items-center justify-center select-none ${className}`}
     >
       {/* Outer transition layer for enter/exit fade-slide */}
       <div className={`w-full flex items-center justify-center ${getTransitionStyle()}`}>
         {/* Row layer: items-start so dot stays aligned with line 1 of text */}
-        <div className="inline-flex items-start justify-center gap-2 max-w-full text-center text-[12.3px] sm:text-[13.6px] font-bold tracking-wide leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-          <span className={`theme-active-dot w-2 h-2 rounded-full shrink-0 mt-[0.38em] ${reducedMotion ? "" : "animate-pulse"}`} />
+        <div
+          className={`inline-flex items-start justify-center max-w-full text-center font-bold tracking-wide leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
+            compact
+              ? "gap-1.5 text-[8.8px] sm:text-[9.6px]"
+              : "gap-2 text-[12.3px] sm:text-[13.6px]"
+          }`}
+        >
+          <span
+            className={`theme-active-dot rounded-full shrink-0 ${
+              compact ? "w-1.5 h-1.5 mt-[0.38em]" : "w-2 h-2 mt-[0.38em]"
+            } ${reducedMotion ? "" : "animate-pulse"}`}
+          />
 
           {/* Grid Container for overlapping Base Text + Shimmer Overlay */}
           <div className="grid grid-cols-1 grid-rows-1 max-w-full min-w-0">

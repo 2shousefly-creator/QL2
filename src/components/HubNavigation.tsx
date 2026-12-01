@@ -18,6 +18,7 @@ import {
   ScrollText,
   Shirt,
   BookOpen,
+  Briefcase,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { TabType, GameState } from "../game/types";
@@ -68,6 +69,7 @@ export const HubNavigation: React.FC<HubNavigationProps> = ({
     activeTab === "idCard" ||
     activeTab === "journal" ||
     activeTab === "uniform" ||
+    activeTab === "duty" ||
     activeTab === "story";
 
   const mainTabs = [
@@ -131,6 +133,13 @@ export const HubNavigation: React.FC<HubNavigationProps> = ({
       fullName: "Thẻ Binh Nghiệp",
       subtitle: "Hồ sơ thành tích & huy hiệu",
       icon: Contact,
+    },
+    {
+      id: "duty" as TabType,
+      title: "Công Tác",
+      fullName: "Công Tác Thực Tế",
+      subtitle: "Theo dõi công việc 3D thời gian thực",
+      icon: Briefcase,
     },
     {
       id: "journal" as TabType,

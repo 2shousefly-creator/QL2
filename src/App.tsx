@@ -45,6 +45,7 @@ const MasteryScreen = lazy(() => import("./features/profile/MasteryScreen").then
 const IdCardScreen = lazy(() => import("./features/profile/IdCardScreen").then(m => ({ default: m.IdCardScreen })));
 const JournalScreen = lazy(() => import("./features/profile/JournalScreen").then(m => ({ default: m.JournalScreen })));
 const UniformScreen = lazy(() => import("./features/profile/UniformScreen").then(m => ({ default: m.UniformScreen })));
+const DutyScreen = lazy(() => import("./features/duty/DutyScreen").then(m => ({ default: m.DutyScreen })));
 const StoryCampaignScreen = lazy(() => import("./features/story/StoryCampaignScreen").then(m => ({ default: m.StoryCampaignScreen })));
 const TangGiaScreen = lazy(() => import("./features/tang_gia/TangGiaScreen").then(m => ({ default: m.TangGiaScreen })));
 const EntertainmentHubScreen = lazy(() => import("./features/entertainment/EntertainmentHubScreen").then(m => ({ default: m.EntertainmentHubScreen })));
@@ -695,7 +696,7 @@ export default function App() {
       )}
 
       {/* Main Interactive Body Area */}
-      {!isExclusivePromotionFlow && <main className={`relative z-10 flex-1 min-h-0 flex flex-col ${activeTab === "home" || (activeTab === "tang_gia" && FARM_MOBILE_REQUESTED) || (activeTab === "story" && isStoryReaderActive) ? "app-main-with-hub-navigation overflow-hidden" : isTrainingGameActive ? "overflow-y-auto" : "overflow-y-auto pb-28"}`}>
+      {!isExclusivePromotionFlow && <main className={`relative z-10 flex-1 min-h-0 flex flex-col ${activeTab === "home" || activeTab === "duty" || (activeTab === "tang_gia" && FARM_MOBILE_REQUESTED) || (activeTab === "story" && isStoryReaderActive) ? "app-main-with-hub-navigation overflow-hidden" : isTrainingGameActive ? "overflow-y-auto" : "overflow-y-auto pb-28"}`}>
         <CoreScreenTransition
           enabled={activeTab !== "training" && activeTab !== "entertainment"}
           reducedMotion={activeTab !== "training" && activeTab !== "entertainment" && gameState.settings.reducedMotion}
@@ -774,6 +775,13 @@ export default function App() {
               state={gameState}
               onBack={() => setActiveTab("profile")}
             /></UiSkinProvider>
+          )}
+          {activeTab === "duty" && (
+            <DutyScreen
+              state={gameState}
+              onDetailSheetToggle={setIsRankDetailOpen}
+              onBack={() => setActiveTab("home")}
+            />
           )}
           {activeTab === "entertainment" && (
             <EntertainmentHubScreen
