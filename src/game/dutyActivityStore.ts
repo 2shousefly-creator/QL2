@@ -3,6 +3,7 @@ import type { RankStep } from "./types";
 import {
   ActivityTickerBag,
   DEFAULT_ACTIVITY_POOL,
+  PROMOTION_PREP_PROGRESS_THRESHOLD,
   resolveRankActivityPool,
 } from "./rankActivityCatalog";
 
@@ -40,7 +41,7 @@ let rotationTimer: ReturnType<typeof setTimeout> | null = null;
 let visibilityBound = false;
 
 export function buildRankActivityKey(rank: RankStep, progress = 0): string {
-  return `${rank.familyId}:${rank.rankIndex}:${progress >= 1 ? "prep" : "core"}`;
+  return `${rank.familyId}:${rank.rankIndex}:${progress >= PROMOTION_PREP_PROGRESS_THRESHOLD ? "prep" : "core"}`;
 }
 
 function isTabVisible(): boolean {

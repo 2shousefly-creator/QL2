@@ -805,6 +805,8 @@ export function getTierPhase(tier: number, maxTier: number): TierPhase {
   return "late";
 }
 
+export const PROMOTION_PREP_PROGRESS_THRESHOLD = 0.95;
+
 export function resolveRankActivityPool(rank: RankStep, progress = 0): { regular: string[]; prep: string[] } {
   const entry = RANK_ACTIVITY_CATALOG[rank.familyId];
   if (!entry) {
@@ -815,7 +817,7 @@ export function resolveRankActivityPool(rank: RankStep, progress = 0): { regular
   if (rank.familyId === "academy") {
     return {
       regular: entry.core,
-      prep: entry.finalTierPrep || [],
+      prep: progress >= PROMOTION_PREP_PROGRESS_THRESHOLD ? entry.finalTierPrep || [] : [],
     };
   }
 
@@ -827,7 +829,9 @@ export function resolveRankActivityPool(rank: RankStep, progress = 0): { regular
     };
   }
 
-  if (progress >= 1) return { regular: entry.core, prep: entry.finalTierPrep || [] };
+  if (progress >= PROMOTION_PREP_PROGRESS_THRESHOLD) {
+    return { regular: entry.core, prep: entry.finalTierPrep || [] };
+  }
   const phase = progress >= 0.75 ? "late" : progress >= 0.5 ? "mid" : "early";
   let phaseLines: string[] = [];
   if (phase === "early") {
