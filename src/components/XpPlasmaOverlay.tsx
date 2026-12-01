@@ -57,9 +57,9 @@ type FloatingText = {
   isCool: boolean;
 };
 
-const EMIT_INTERVAL_SEC = 0.25;
-const HOLD_DURATION_SEC = 0.3;
-const FADE_DURATION_SEC = 0.38;
+const EMIT_INTERVAL_SEC = 0.75;
+const HOLD_DURATION_SEC = 0.45;
+const FADE_DURATION_SEC = 0.45;
 const MAX_FLOATING_LIFE_SEC = HOLD_DURATION_SEC + FADE_DURATION_SEC;
 
 function formatFloatingXp(roundedXp: number): string {
@@ -198,8 +198,8 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
     ) => {
       const text = formatFloatingXp(roundedXp);
       const isBigBurst = roundedXp >= 0.5;
-      const estW = text.length * (isCompact ? 5.3 : isBigBurst ? 6.8 : 6.1) + 10;
-      const estH = isCompact ? 13 : isBigBurst ? 18 : 15;
+      const estW = text.length * (isCompact ? 4.0 : isBigBurst ? 5.1 : 4.6) + 8;
+      const estH = isCompact ? 10 : isBigBurst ? 14 : 12;
       const marginX = estW * 0.5 + 4;
       const minX = Math.min(fxW * 0.5, marginX);
       const maxX = Math.max(minX, fxW - marginX);
@@ -629,7 +629,7 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
             ? 1
             : Math.max(0, 1 - Math.pow((f.life - f.holdDuration) / FADE_DURATION_SEC, 1.45));
         const popScale = f.life < 0.05 ? 0.86 + (f.life / 0.05) * 0.14 : 1;
-        const fontSize = cur.compact ? (f.isBigBurst ? 10 : 8.8) : f.isBigBurst ? 12.5 : 10.5;
+        const fontSize = cur.compact ? (f.isBigBurst ? 7.5 : 6.6) : f.isBigBurst ? 9.4 : 7.9;
 
         fxCtx.save();
         fxCtx.globalAlpha = alpha;
@@ -638,7 +638,8 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         fxCtx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
         fxCtx.textAlign = "center";
         fxCtx.textBaseline = "middle";
-        fxCtx.lineWidth = 3;
+        fxCtx.lineWidth = 1.05;
+        fxCtx.lineJoin = "round";
         fxCtx.strokeStyle = "rgba(2, 6, 23, 0.92)";
         fxCtx.strokeText(f.text, 0, 0);
         fxCtx.fillStyle = f.isBigBurst ? "#fde047" : f.isCool ? "#bae6fd" : "#fef08a";

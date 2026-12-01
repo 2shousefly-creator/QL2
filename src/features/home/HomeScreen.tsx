@@ -239,11 +239,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div
                       className={
                         etaDetails.farmReadyCoversRank
-                          ? "text-emerald-300 font-bold text-[10px] sm:text-[11px] flex items-center justify-center gap-1"
+                          ? "text-emerald-300 font-bold text-[10px] sm:text-[11px]"
                           : "text-slate-400 text-[10px] sm:text-[11px]"
                       }
                     >
-                      {etaDetails.farmReadyCoversRank && <span>🌾</span>}
                       <span>{etaDetails.message}</span>
                     </div>
                   ) : (
@@ -268,11 +267,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       {etaDetails.hasBoost && etaDetails.onlineEta && (
                         <span className="text-amber-300 font-bold drop-shadow-[0_0_6px_rgba(251,191,36,0.3)]">
                           {etaDetails.onlineEta}
-                        </span>
-                      )}
-                      {etaDetails.farmBoostActive && (
-                        <span className="text-[10px] opacity-85" aria-label="Đã tính EXP Tăng Gia">
-                          🌾
                         </span>
                       )}
                     </div>
