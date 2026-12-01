@@ -864,26 +864,28 @@ export class ActivityTickerBag {
   }
 
   private refill() {
-    let items: string[] = [];
-    if (this.prep.length > 0) {
-      // Aim for ~20% prep items in the bag
-      const prepCountToInclude = Math.max(1, Math.round(this.regular.length * 0.20));
-      const sampledPrep: string[] = [];
-      for (let i = 0; i < prepCountToInclude; i++) {
-        sampledPrep.push(this.prep[i % this.prep.length]);
-      }
-      items = [...this.regular, ...sampledPrep];
-    } else {
-      items = [...this.regular];
-    }
-
-    let shuffled = shuffleArray(items);
+    const items = Array.from(new Set([...this.regular, ...this.prep]));
+    const shuffled = shuffleArray(items);
 
     if (shuffled.length > 1 && shuffled[0] === this.lastItem) {
-      [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+      const swapIdx = shuffled.length > 2 ? 1 + Math.floor(Math.random() * (shuffled.length - 1)) : 1;
+      [shuffled[0], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[0]];
     }
 
     this.bag = shuffled;
+  }
+
+  public getRemaining(): string[] {
+    return [...this.bag];
+  }
+
+  public restoreState(remaining: string[], lastItem: string | null) {
+    const allowed = new Set([...this.regular, ...this.prep]);
+    this.bag = remaining.filter((item) => allowed.has(item));
+    this.lastItem = lastItem;
+    if (this.bag.length === 0) {
+      this.refill();
+    }
   }
 
   public next(): string {

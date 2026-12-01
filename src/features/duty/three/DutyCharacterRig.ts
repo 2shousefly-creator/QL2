@@ -69,34 +69,45 @@ export class DutyCharacterRig {
     this.phaseOffset = options.phaseOffset ?? 0;
 
     const style = getDutyUniformStyle(options.familyId);
+    const isOfficer =
+      style.familyId.startsWith("junior_") ||
+      style.familyId.startsWith("field_") ||
+      style.familyId.startsWith("general_") ||
+      style.familyId.startsWith("endgame_");
+    const isGeneralOrSupreme =
+      style.familyId.startsWith("general_") || style.familyId.startsWith("endgame_");
+
     const seedIdx = Math.abs(Math.round((options.phaseOffset ?? 0) * 10)) % DEFAULT_SKINS.length;
     const skinHex = options.skinTone ?? DEFAULT_SKINS[seedIdx];
     const hairHex = options.hairColor ?? DEFAULT_HAIRS[seedIdx];
 
-    const skinMat = this.mat(new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.62 }));
+    const skinMat = this.mat(new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.58 }));
+    const cheekMat = this.mat(new THREE.MeshStandardMaterial({ color: 0xf4a09c, roughness: 0.65 }));
     const hairMat = this.mat(new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 }));
-    const eyeMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 }));
-    const jacketMat = this.mat(new THREE.MeshStandardMaterial({ color: style.jacketColor, roughness: 0.66 }));
+    const whiteMat = this.mat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 }));
+    const eyeMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }));
+    const jacketMat = this.mat(new THREE.MeshStandardMaterial({ color: style.jacketColor, roughness: 0.64 }));
     const trouserMat = this.mat(new THREE.MeshStandardMaterial({ color: style.trouserColor, roughness: 0.78 }));
-    const collarMat = this.mat(new THREE.MeshStandardMaterial({ color: style.collarColor, roughness: 0.62 }));
+    const collarMat = this.mat(new THREE.MeshStandardMaterial({ color: style.collarColor, roughness: 0.58 }));
     const btnMat = this.mat(
-      new THREE.MeshStandardMaterial({ color: style.buttonColor, roughness: 0.32, metalness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: style.buttonColor, roughness: 0.3, metalness: 0.68 })
     );
     const trimMat = this.mat(
       new THREE.MeshStandardMaterial({
         color: style.trimColor ?? style.jacketColor,
-        roughness: 0.35,
-        metalness: style.trimColor ? 0.55 : 0.1,
+        roughness: 0.32,
+        metalness: style.trimColor ? 0.58 : 0.1,
       })
     );
-    const bootMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.55, metalness: 0.15 }));
-    const beltMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.65 }));
+    const bootMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.45, metalness: 0.2 }));
+    const beltMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.62 }));
 
     this.group.add(this.hipGroup);
 
-    // Articulated legs + combat boots + optional ceremonial trouser stripe
-    const thighGeo = this.geo(new THREE.CapsuleGeometry(0.072, 0.36, 6, 10));
-    const bootGeo = this.geo(new THREE.BoxGeometry(0.125, 0.1, 0.21));
+    // Articulated high-poly legs, trouser seam/stripe, combat dress shoes
+    const thighGeo = this.geo(new THREE.CapsuleGeometry(0.072, 0.36, 6, 12));
+    const bootGeo = this.geo(new THREE.BoxGeometry(0.125, 0.095, 0.215));
+    const bootCapGeo = this.geo(new THREE.SphereGeometry(0.062, 10, 8));
     const stripeGeo = this.geo(new THREE.BoxGeometry(0.018, 0.42, 0.032));
 
     for (const [legGroup, sx] of [
@@ -112,18 +123,21 @@ export class DutyCharacterRig {
 
       if (style.trouserStripe && style.trimColor) {
         const stripe = new THREE.Mesh(stripeGeo, trimMat);
-        stripe.position.set(sx > 0 ? 0.068 : -0.068, -0.22, 0);
+        stripe.position.set(sx > 0 ? 0.07 : -0.07, -0.22, 0);
         legGroup.add(stripe);
       }
 
       const boot = new THREE.Mesh(bootGeo, bootMat);
       boot.position.set(0, -0.45, 0.035);
       boot.castShadow = true;
-      legGroup.add(boot);
+      const toeCap = new THREE.Mesh(bootCapGeo, bootMat);
+      toeCap.scale.set(1, 0.72, 1.15);
+      toeCap.position.set(0, -0.455, 0.12);
+      legGroup.add(boot, toeCap);
       this.hipGroup.add(legGroup);
     }
 
-    // Heroic tailored tunic torso
+    // Heroic tailored tunic torso (clean non-coplanar Z depths so buttons/pockets never flicker)
     this.torsoGroup.position.set(0, 0.52, 0);
     this.hipGroup.add(this.torsoGroup);
 
@@ -133,148 +147,175 @@ export class DutyCharacterRig {
     chest.receiveShadow = true;
     this.torsoGroup.add(chest);
 
-    const shouldersBar = new THREE.Mesh(this.geo(new THREE.CapsuleGeometry(0.095, 0.32, 6, 10)), jacketMat);
+    const shouldersBar = new THREE.Mesh(this.geo(new THREE.CapsuleGeometry(0.096, 0.34, 6, 12)), jacketMat);
     shouldersBar.rotation.z = Math.PI / 2;
     shouldersBar.position.set(0, 0.43, 0);
     shouldersBar.castShadow = true;
     this.torsoGroup.add(shouldersBar);
 
-    const waist = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.155, 0.175, 0.14, 12)), jacketMat);
-    waist.position.y = 0.04;
-    this.torsoGroup.add(waist);
+    // Tailored lower tunic skirt below waist belt
+    const tunicSkirt = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.405, 0.14, 0.232)), jacketMat);
+    tunicSkirt.position.y = 0.015;
+    tunicSkirt.castShadow = true;
+    this.torsoGroup.add(tunicSkirt);
 
     // Dress belt + brass buckle
-    const belt = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.4, 0.052, 0.23)), beltMat);
-    belt.position.y = 0.08;
-    const buckle = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.075, 0.056, 0.03)), btnMat);
-    buckle.position.set(0, 0.08, 0.115);
+    const belt = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.415, 0.052, 0.242)), beltMat);
+    belt.position.y = 0.088;
+    const buckle = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.08, 0.058, 0.025)), btnMat);
+    buckle.position.set(0, 0.088, 0.125);
     this.torsoGroup.add(belt, buckle);
 
-    // Vertical placket & ceremonial buttons
-    const placket = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.036, 0.42, 0.015)), jacketMat);
-    placket.position.set(0, 0.24, 0.112);
+    // Placket + gold ceremonial piping + embossed buttons (stepped Z to prevent coplanar Z-fighting)
+    const placket = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.036, 0.42, 0.014)), jacketMat);
+    placket.position.set(0, 0.24, 0.115);
     this.torsoGroup.add(placket);
 
     if (style.goldPiping && style.trimColor) {
-      const piping = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.014, 0.44, 0.018)), trimMat);
-      piping.position.set(0.014, 0.24, 0.114);
+      const piping = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.014, 0.44, 0.012)), trimMat);
+      piping.position.set(0.015, 0.24, 0.122);
       this.torsoGroup.add(piping);
     }
 
-    const buttonGeo = this.geo(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 10));
+    const buttonGeo = this.geo(new THREE.CylinderGeometry(0.019, 0.019, 0.014, 12));
     buttonGeo.rotateX(Math.PI / 2);
     for (let b = 0; b < 4; b++) {
       const btn = new THREE.Mesh(buttonGeo, btnMat);
-      btn.position.set(0, 0.13 + b * 0.092, 0.12);
+      btn.position.set(0, 0.135 + b * 0.092, 0.132);
       this.torsoGroup.add(btn);
     }
 
-    // Chest or Hip Flap Pockets matching Quân Phục art
+    // Miniature Officer Medal Ribbon Bar on Left Chest (+X)
+    if (isOfficer) {
+      const rackBacking = new THREE.Mesh(
+        this.geo(new THREE.BoxGeometry(0.11, 0.036, 0.012)),
+        this.mat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 }))
+      );
+      rackBacking.position.set(0.11, 0.365, 0.117);
+      this.torsoGroup.add(rackBacking);
+
+      const ribbonColors = [0xdc2626, 0xfacc15, 0x2563eb];
+      ribbonColors.forEach((col, rIdx) => {
+        const bar = new THREE.Mesh(
+          this.geo(new THREE.BoxGeometry(0.032, 0.024, 0.008)),
+          this.mat(new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }))
+        );
+        bar.position.set(0.075 + rIdx * 0.034, 0.365, 0.124);
+        this.torsoGroup.add(bar);
+      });
+    }
+
+    // Ceremonial gold shoulder cord (aiguillette) for Generals & Supreme Command
+    if (isGeneralOrSupreme && style.trimColor) {
+      const cord = new THREE.Mesh(this.geo(new THREE.TorusGeometry(0.075, 0.012, 8, 16)), trimMat);
+      cord.position.set(-0.12, 0.36, 0.118);
+      cord.rotation.y = 0.25;
+      this.torsoGroup.add(cord);
+    }
+
+    // Chest / Hip Flap Pockets matching Quân Phục art
     if (style.chestPockets) {
-      const pGeo = this.geo(new THREE.BoxGeometry(0.11, 0.11, 0.02));
+      const pGeo = this.geo(new THREE.BoxGeometry(0.11, 0.105, 0.016));
       for (const px of [-0.11, 0.11]) {
         const pocket = new THREE.Mesh(pGeo, jacketMat);
-        pocket.position.set(px, 0.31, 0.112);
+        pocket.position.set(px, 0.295, 0.118);
         const pBtn = new THREE.Mesh(buttonGeo, btnMat);
         pBtn.scale.setScalar(0.75);
-        pBtn.position.set(px, 0.33, 0.123);
+        pBtn.position.set(px, 0.32, 0.13);
         this.torsoGroup.add(pocket, pBtn);
       }
     }
     if (style.hipPockets) {
-      const hGeo = this.geo(new THREE.BoxGeometry(0.12, 0.06, 0.022));
+      const hGeo = this.geo(new THREE.BoxGeometry(0.12, 0.06, 0.016));
       for (const px of [-0.11, 0.11]) {
         const pocket = new THREE.Mesh(hGeo, jacketMat);
-        pocket.position.set(px, 0.05, 0.115);
+        pocket.position.set(px, 0.035, 0.12);
         const pBtn = new THREE.Mesh(buttonGeo, btnMat);
         pBtn.scale.setScalar(0.75);
-        pBtn.position.set(px, 0.055, 0.126);
+        pBtn.position.set(px, 0.042, 0.132);
         this.torsoGroup.add(pocket, pBtn);
       }
     }
 
-    // Authentic Military Collar (Stand collar w/ trim & laurels OR Fold collar)
+    // Authentic Military Collar
     if (style.collarStyle === "stand") {
-      const collar = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.095, 0.102, 0.085, 14)), collarMat);
+      const collar = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.095, 0.104, 0.088, 16)), collarMat);
       collar.position.set(0, 0.51, 0.01);
       this.torsoGroup.add(collar);
 
       if (style.trimColor) {
-        const cTrim = new THREE.Mesh(this.geo(new THREE.TorusGeometry(0.096, 0.008, 6, 16)), trimMat);
+        const cTrim = new THREE.Mesh(this.geo(new THREE.TorusGeometry(0.097, 0.009, 8, 18)), trimMat);
         cTrim.rotation.x = Math.PI / 2;
-        cTrim.position.set(0, 0.55, 0.01);
+        cTrim.position.set(0, 0.552, 0.01);
         this.torsoGroup.add(cTrim);
       }
       if (style.laurelCollar) {
-        const leafGeo = this.geo(new THREE.BoxGeometry(0.04, 0.016, 0.012));
+        const leafGeo = this.geo(new THREE.BoxGeometry(0.042, 0.017, 0.012));
         for (const lx of [-0.048, 0.048]) {
           const laurel = new THREE.Mesh(leafGeo, trimMat);
-          laurel.position.set(lx, 0.515, 0.098);
+          laurel.position.set(lx, 0.515, 0.1);
           laurel.rotation.z = lx > 0 ? 0.38 : -0.38;
           this.torsoGroup.add(laurel);
         }
       }
     } else {
       for (const lx of [-0.055, 0.055]) {
-        const lapel = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.08, 0.065, 0.025)), collarMat);
-        lapel.position.set(lx, 0.49, 0.085);
+        const lapel = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.082, 0.065, 0.024)), collarMat);
+        lapel.position.set(lx, 0.49, 0.088);
         lapel.rotation.z = lx > 0 ? -0.38 : 0.38;
         lapel.rotation.y = lx > 0 ? 0.25 : -0.25;
         this.torsoGroup.add(lapel);
       }
     }
 
-    // Synced High-Detail Shoulder Boards from Uniform Art (/assets/uniforms/shoulder-boards/<familyId>.png)
+    // Proud 3D Shoulder Boards Synced directly to Quân Phục (/assets/uniforms/shoulder-boards/<familyId>.png)
     const shoulderTex = getShoulderBoardTexture(style.familyId);
     const backingMat = this.mat(
-      new THREE.MeshStandardMaterial({ color: style.shoulderBackingColor, roughness: 0.72 })
+      new THREE.MeshStandardMaterial({ color: style.shoulderBackingColor, roughness: 0.68 })
     );
     const shoulderTopMat = this.mat(
       new THREE.MeshStandardMaterial({
         map: shoulderTex,
         transparent: true,
         alphaTest: 0.2,
-        roughness: 0.42,
-        metalness: 0.2,
+        roughness: 0.38,
+        metalness: 0.22,
       })
     );
 
-    const backingGeo = this.geo(new THREE.BoxGeometry(0.145, 0.018, 0.064));
-
-    // Wearer-left (+X): outer edge at +X (u=0), button inward toward neck (-X, u=1) -> rotate Y PI
+    const backingGeo = this.geo(new THREE.BoxGeometry(0.16, 0.02, 0.07));
     const leftBoardGroup = new THREE.Group();
-    leftBoardGroup.position.set(0.185, 0.51, 0);
+    leftBoardGroup.position.set(0.188, 0.514, 0);
     leftBoardGroup.rotation.z = -0.18;
     const lBacking = new THREE.Mesh(backingGeo, backingMat);
-    const lFaceGeo = this.geo(new THREE.PlaneGeometry(0.148, 0.064));
+    const lFaceGeo = this.geo(new THREE.PlaneGeometry(0.162, 0.07));
     lFaceGeo.rotateX(-Math.PI / 2);
     lFaceGeo.rotateY(Math.PI);
     const lFace = new THREE.Mesh(lFaceGeo, shoulderTopMat);
-    lFace.position.y = 0.011;
+    lFace.position.y = 0.012;
     leftBoardGroup.add(lBacking, lFace);
 
-    // Wearer-right (-X): outer edge at -X (u=0), button inward toward neck (+X, u=1) -> default UV
     const rightBoardGroup = new THREE.Group();
-    rightBoardGroup.position.set(-0.185, 0.51, 0);
+    rightBoardGroup.position.set(-0.188, 0.514, 0);
     rightBoardGroup.rotation.z = 0.18;
     const rBacking = new THREE.Mesh(backingGeo, backingMat);
-    const rFaceGeo = this.geo(new THREE.PlaneGeometry(0.148, 0.064));
+    const rFaceGeo = this.geo(new THREE.PlaneGeometry(0.162, 0.07));
     rFaceGeo.rotateX(-Math.PI / 2);
     const rFace = new THREE.Mesh(rFaceGeo, shoulderTopMat);
-    rFace.position.y = 0.011;
+    rFace.position.y = 0.012;
     rightBoardGroup.add(rBacking, rFace);
 
     this.torsoGroup.add(leftBoardGroup, rightBoardGroup);
 
-    // Golden protagonist highlight ring (subtle floor halo so main character stands out immediately)
+    // Hero protagonist golden ground ring (hover-free Y offset at 0.016)
     if (options.isProtagonist) {
       const halo = new THREE.Mesh(
-        this.geo(new THREE.RingGeometry(0.3, 0.37, 28)).rotateX(-Math.PI / 2),
+        this.geo(new THREE.RingGeometry(0.32, 0.39, 32)).rotateX(-Math.PI / 2),
         this.mat(
           new THREE.MeshBasicMaterial({
             color: style.trimColor ?? 0xfacc15,
             transparent: true,
-            opacity: 0.45,
+            opacity: 0.5,
           })
         )
       );
@@ -282,54 +323,69 @@ export class DutyCharacterRig {
       this.group.add(halo);
     }
 
-    // Neck & Expressive Head
+    // Neck & High-Poly Expressive Head (ears, nose, eyebrows, sclera/pupils, cheeks, hair, cap)
     this.headGroup.position.set(0, 0.55, 0);
     this.torsoGroup.add(this.headGroup);
 
-    const neck = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.06, 0.068, 0.09, 10)), skinMat);
+    const neck = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.06, 0.068, 0.09, 12)), skinMat);
     neck.position.y = 0.03;
-    const head = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.135, 16, 14)), skinMat);
+    const head = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.136, 18, 16)), skinMat);
     head.position.y = 0.15;
     head.castShadow = true;
-    this.headGroup.add(neck, head);
+    const nose = new THREE.Mesh(this.geo(new THREE.ConeGeometry(0.02, 0.044, 6)), skinMat);
+    nose.rotation.x = Math.PI * 0.4;
+    nose.position.set(0, 0.142, 0.136);
+    this.headGroup.add(neck, head, nose);
 
     for (const ex of [-0.048, 0.048]) {
-      const eye = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.017, 6, 6)), eyeMat);
-      eye.position.set(ex, 0.155, 0.122);
-      this.headGroup.add(eye);
+      const sclera = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.021, 8, 8)), whiteMat);
+      sclera.position.set(ex, 0.16, 0.118);
+      const pupil = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.013, 8, 8)), eyeMat);
+      pupil.position.set(ex * 1.02, 0.16, 0.132);
+      const brow = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.042, 0.01, 0.012)), hairMat);
+      brow.position.set(ex, 0.19, 0.125);
+      const cheek = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.022, 6, 6)), cheekMat);
+      cheek.position.set(ex * 1.48, 0.122, 0.112);
+      const ear = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.026, 8, 8)), skinMat);
+      ear.scale.set(0.55, 1.0, 0.7);
+      ear.position.set(ex > 0 ? 0.132 : -0.132, 0.15, 0);
+      this.headGroup.add(sclera, pupil, brow, cheek, ear);
     }
 
     const hairCap = new THREE.Mesh(
-      this.geo(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      this.geo(new THREE.SphereGeometry(0.143, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)),
       hairMat
     );
-    hairCap.position.set(0, 0.16, -0.012);
+    hairCap.position.set(0, 0.162, -0.012);
     this.headGroup.add(hairCap);
 
-    // Optional Military Peaked Cap matching uniform family
     if (options.wearCap) {
-      const capMat = this.mat(new THREE.MeshStandardMaterial({ color: style.capColor, roughness: 0.6 }));
-      const visorMat = this.mat(new THREE.MeshStandardMaterial({ color: style.capVisorColor, roughness: 0.35 }));
-      const crown = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.165, 0.138, 0.075, 16)), capMat);
-      crown.position.set(0, 0.27, -0.01);
+      const capMat = this.mat(new THREE.MeshStandardMaterial({ color: style.capColor, roughness: 0.56 }));
+      const visorMat = this.mat(new THREE.MeshStandardMaterial({ color: style.capVisorColor, roughness: 0.3 }));
+      const crown = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.172, 0.14, 0.08, 18)), capMat);
+      crown.position.set(0, 0.275, -0.01);
       crown.castShadow = true;
-      const band = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.141, 0.141, 0.03, 16)), trimMat);
-      band.position.set(0, 0.23, 0);
-      const visor = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.18, 0.018, 0.11)), visorMat);
-      visor.position.set(0, 0.22, 0.125);
+      const band = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.143, 0.143, 0.034, 18)), trimMat);
+      band.position.set(0, 0.232, 0);
+      const cord = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.19, 6)), trimMat);
+      cord.rotation.z = Math.PI / 2;
+      cord.position.set(0, 0.222, 0.132);
+      const visor = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.185, 0.018, 0.115)), visorMat);
+      visor.position.set(0, 0.218, 0.13);
       visor.rotation.x = 0.16;
-      const capStar = new THREE.Mesh(this.geo(new THREE.OctahedronGeometry(0.022, 0)), btnMat);
-      capStar.position.set(0, 0.275, 0.145);
-      this.headGroup.add(crown, band, visor, capStar);
+      const capStar = new THREE.Mesh(this.geo(new THREE.OctahedronGeometry(0.025, 0)), btnMat);
+      capStar.position.set(0, 0.28, 0.152);
+      this.headGroup.add(crown, band, cord, visor, capStar);
     }
 
-    // Articulated Arms + Optional Duty Prop
-    const armGeo = this.geo(new THREE.CapsuleGeometry(0.052, 0.28, 5, 8));
+    // Articulated Sleeves + Officer Metallic Cuff Rings + Hands
+    const armGeo = this.geo(new THREE.CapsuleGeometry(0.052, 0.28, 6, 10));
+    const cuffGeo = this.geo(new THREE.CylinderGeometry(0.055, 0.055, 0.022, 12));
     const handGeo = this.geo(new THREE.SphereGeometry(0.05, 8, 8));
 
     for (const [armGroup, sx] of [
-      [this.leftArm, 0.24],
-      [this.rightArm, -0.24],
+      [this.leftArm, 0.244],
+      [this.rightArm, -0.244],
     ] as const) {
       armGroup.position.set(sx, 0.41, 0);
       const sleeve = new THREE.Mesh(armGeo, jacketMat);
@@ -338,18 +394,23 @@ export class DutyCharacterRig {
       const hand = new THREE.Mesh(handGeo, skinMat);
       hand.position.y = -0.34;
       armGroup.add(sleeve, hand);
+      if (isOfficer && style.trimColor) {
+        const cuff = new THREE.Mesh(cuffGeo, trimMat);
+        cuff.position.y = -0.285;
+        armGroup.add(cuff);
+      }
       this.torsoGroup.add(armGroup);
     }
 
     const propKind = options.prop ?? "none";
-    const woodMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x7c4a24, roughness: 0.8 }));
-    const metalMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.7 }));
+    const woodMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x7c4a24, roughness: 0.78 }));
+    const metalMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.72 }));
     const paperMat = this.mat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
 
     if (propKind === "clipboard") {
       const board = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.18, 0.018, 0.24)), woodMat);
       board.position.set(0, -0.34, 0.12);
-      const sheet = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.15, 0.022, 0.2)), paperMat);
+      const sheet = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.15, 0.024, 0.2)), paperMat);
       sheet.position.set(0, -0.335, 0.12);
       this.leftArm.add(board, sheet);
     } else if (propKind === "pointer") {
@@ -433,7 +494,6 @@ export class DutyCharacterRig {
 
     switch (this.pose) {
       case "briefing_chair": {
-        // Presiding or writing while seated upright around the briefing table
         hipY = -0.22;
         lLegX = -Math.PI * 0.44;
         rLegX = -Math.PI * 0.44;
@@ -457,7 +517,6 @@ export class DutyCharacterRig {
         break;
       }
       case "strategy_command": {
-        // Leaning over sand table pointing at sectors
         torsoX = 0.22;
         headX = 0.24;
         headY = Math.sin(t * 1.2) * 0.22;
@@ -477,7 +536,6 @@ export class DutyCharacterRig {
         break;
       }
       case "salute_report": {
-        // Crisp standing attention with periodic hand salute / clipboard presentation
         const saluteCycle = Math.sin(t * 0.95);
         torsoX = 0.02;
         headY = Math.sin(t * 0.7) * 0.08;
@@ -504,10 +562,10 @@ export class DutyCharacterRig {
       case "inspect_walk": {
         const s = t * 3.4;
         hipY = Math.abs(Math.sin(s)) * 0.025;
-        lLegX = Math.sin(s) * 0.38;
-        rLegX = -Math.sin(s) * 0.38;
+        lLegX = Math.sin(s) * 0.36;
+        rLegX = -Math.sin(s) * 0.36;
         lArmX = -0.55;
-        rArmX = Math.sin(s) * 0.25 - 0.12;
+        rArmX = Math.sin(s) * 0.24 - 0.12;
         headY = Math.sin(t * 1.4) * 0.3;
         break;
       }
@@ -527,7 +585,6 @@ export class DutyCharacterRig {
         break;
       }
       case "pt_exercise": {
-        // Synchronized military physical training / jumping jacks & arm raises
         const cycle = Math.sin(t * 4.4);
         hipY = Math.max(0, cycle) * 0.1;
         lLegX = cycle * 0.16;

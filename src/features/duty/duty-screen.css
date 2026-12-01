@@ -1,5 +1,5 @@
 .duty-screen {
-  --duty-badge-size: clamp(88px, min(28vw, 13.2dvh), 112px);
+  --duty-badge-size: clamp(84px, min(26vw, 12.5dvh), 108px);
   --duty-medal-col-w: clamp(36px, 11vw, 46px);
   --duty-medal-gap: clamp(3px, 1vw, 6px);
   --duty-cluster-width: calc(
@@ -22,20 +22,21 @@
   width: 100%;
   max-width: 30rem;
   margin-inline: auto;
-  padding: 6px 10px 8px;
-  gap: 6px;
+  padding: 6px 10px 14px;
+  gap: 8px;
 }
 
-/* Upper 1/2 screen: Synced Hero Rank, Medals (50%), Role, EXP Bar & Current Job (~70%) */
+/* Upper section: Tightly grouped Rank, Medals (50%), Role, EXP Bar & Current Job (~70%) */
 .duty-top-half {
   position: relative;
-  flex: 1 1 50%;
-  min-height: 0;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-evenly;
-  overflow: hidden;
+  justify-content: flex-start;
+  gap: 5px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 
 .duty-back-pill {
@@ -78,9 +79,9 @@
 }
 
 .duty-rank-name {
-  margin-top: 2px;
-  font-size: 13.5px;
-  line-height: 1.15;
+  margin-top: 1px;
+  font-size: 13px;
+  line-height: 1.12;
   font-weight: 900;
   color: #f1f5f9;
   letter-spacing: 0.02em;
@@ -88,12 +89,12 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
-/* ~30% smaller role plate compared to Home */
+/* ~30% smaller role plate tucked neatly right below rank name */
 .duty-role-plate {
-  width: min(100%, 272px);
+  width: var(--duty-cluster-width);
   margin-inline: auto;
-  padding: 4px 10px;
-  border-radius: 11px;
+  padding: 4px 8px;
+  border-radius: 10px;
   border: 1px solid rgba(250, 204, 21, 0.25);
   background: linear-gradient(135deg, rgba(30, 41, 45, 0.88), rgba(16, 25, 35, 0.92));
   text-align: center;
@@ -101,15 +102,15 @@
 
 .duty-role-plate__title {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 800;
   line-height: 1.15;
 }
 
 .duty-role-plate__unit {
-  font-size: 8.5px;
+  font-size: 8.4px;
   font-weight: 600;
   line-height: 1.15;
   margin-top: 2px;
@@ -123,10 +124,11 @@
   margin-inline: auto;
 }
 
-/* Lower 1/2 screen: 3D High-Poly Duty Film */
+/* Lower section: Lifted comfortably above bottom navigation */
 .duty-bottom-half {
-  flex: 1 1 50%;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
+  padding-bottom: 4px;
 }

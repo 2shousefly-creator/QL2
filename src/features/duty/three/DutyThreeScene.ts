@@ -14,13 +14,13 @@ type TransitionSlot = {
   elapsed: number;
 };
 
-const ENTER_DURATION = 0.92;
-const EXIT_DURATION = 0.58;
+const ENTER_DURATION = 0.9;
+const EXIT_DURATION = 0.56;
 const ENTER_DELAY = 0.12;
-const STAGGER_STEP = 0.032;
+const STAGGER_STEP = 0.028;
 
 function easeOutBackSoft(t: number): number {
-  const c1 = 1.25;
+  const c1 = 1.15;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
@@ -50,7 +50,7 @@ export function mountDutyThreeScene(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.1;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
@@ -61,21 +61,26 @@ export function mountDutyThreeScene(
   const scene = new THREE.Scene();
   const textures = new DutyThreeTextures();
 
+  // Studio 3-point military lighting: warm key + cool fill/rim for crisp uniform detail without shadow acne
   const ambientLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.05);
-  const keyLight = new THREE.DirectionalLight(0xfff3db, 2.0);
-  keyLight.position.set(5.5, 9.5, 6.5);
+  const keyLight = new THREE.DirectionalLight(0xfff5e0, 2.05);
+  keyLight.position.set(5.5, 9.8, 6.8);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
-  keyLight.shadow.camera.near = 1;
-  keyLight.shadow.camera.far = 26;
-  const sc = 5.5;
+  keyLight.shadow.camera.near = 1.5;
+  keyLight.shadow.camera.far = 25;
+  const sc = 5.6;
   keyLight.shadow.camera.left = -sc;
   keyLight.shadow.camera.right = sc;
   keyLight.shadow.camera.top = sc;
   keyLight.shadow.camera.bottom = -sc;
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.normalBias = 0.035;
 
-  scene.add(ambientLight, keyLight);
+  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.56);
+  rimLight.position.set(-5.5, 6.2, -4.5);
+
+  scene.add(ambientLight, keyLight, rimLight);
 
   const firstDiorama = buildDutyDiorama(initialSpec, textures);
   scene.add(firstDiorama.root);
@@ -83,9 +88,10 @@ export function mountDutyThreeScene(
   const bgColor = new THREE.Color(firstDiorama.bgColor);
   const fogColor = new THREE.Color(firstDiorama.fogColor);
   scene.background = bgColor;
-  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.028);
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.025);
 
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 65);
+  // Tight depth frustum (1.5..36) boosts mobile depth-buffer precision and eliminates Z-fighting flicker
+  const camera = new THREE.PerspectiveCamera(35, 1, 1.5, 36);
   const camPos = firstDiorama.cameraPos.clone();
   const camTarget = firstDiorama.cameraTarget.clone();
   let goalCamPos = firstDiorama.cameraPos.clone();
@@ -94,7 +100,7 @@ export function mountDutyThreeScene(
   let goalAmbientInt = firstDiorama.ambientIntensity;
   let goalKeyInt = firstDiorama.keyIntensity;
 
-  // Interactive gentle horizontal inspection orbit (+/- 0.35 rad)
+  // Interactive gentle horizontal inspection orbit (+/- 0.45 rad)
   let dragYaw = 0;
   let activePointer: { id: number; lastX: number } | null = null;
 
@@ -141,6 +147,12 @@ export function mountDutyThreeScene(
 
   const applyPerAssetTransition = (slot: TransitionSlot) => {
     if (slot.phase === "active") return;
+    if (slot.phase === "exiting") {
+      // Offset exiting diorama downward slightly so exiting & entering floor slabs never overlap coplanarly
+      slot.diorama.root.position.y = -0.09;
+    } else {
+      slot.diorama.root.position.y = 0;
+    }
     for (const asset of slot.diorama.assets) {
       const delay = asset.staggerIndex * STAGGER_STEP;
       if (slot.phase === "entering") {
@@ -151,11 +163,11 @@ export function mountDutyThreeScene(
         );
         const p = localT <= 0 ? 0 : easeOutBackSoft(localT);
         asset.obj.position.copy(asset.restPos).addScaledVector(asset.slideOffset, 1 - p);
-        const s = 0.72 + 0.28 * Math.min(1, localT * 1.4);
+        const s = 0.76 + 0.24 * Math.min(1, localT * 1.45);
         asset.obj.scale.setScalar(localT <= 0 ? 0.001 : s);
       } else if (slot.phase === "exiting") {
         const localT = THREE.MathUtils.clamp(
-          (slot.elapsed - delay * 0.65) / (EXIT_DURATION * 0.68),
+          (slot.elapsed - delay * 0.6) / (EXIT_DURATION * 0.68),
           0,
           1
         );
@@ -168,6 +180,7 @@ export function mountDutyThreeScene(
   };
 
   let lastPerfMs = performance.now();
+  let elapsedSec = 0;
   let rafId = 0;
 
   const tick = () => {
@@ -178,14 +191,13 @@ export function mountDutyThreeScene(
     const perfNow = performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (perfNow - lastPerfMs) / 1000));
     lastPerfMs = perfNow;
-    const nowSec = Date.now() * 0.001;
+    elapsedSec += dt;
 
     try {
-      // Update each diorama slot and staggered asset slide animations
       for (let i = slots.length - 1; i >= 0; i--) {
         const slot = slots[i];
         slot.elapsed += dt;
-        slot.diorama.update(nowSec, dt, reducedMotion);
+        slot.diorama.update(elapsedSec, dt, reducedMotion);
 
         if (slot.phase === "entering") {
           const maxAssetTime =
@@ -194,6 +206,7 @@ export function mountDutyThreeScene(
             ENTER_DURATION * 0.65;
           if (reducedMotion || slot.elapsed >= maxAssetTime) {
             slot.phase = "active";
+            slot.diorama.root.position.y = 0;
             for (const asset of slot.diorama.assets) {
               asset.obj.position.copy(asset.restPos);
               asset.obj.scale.setScalar(1);
@@ -203,7 +216,7 @@ export function mountDutyThreeScene(
           }
         } else if (slot.phase === "exiting") {
           const maxExitTime =
-            slot.diorama.assets.length * STAGGER_STEP * 0.65 + EXIT_DURATION * 0.68;
+            slot.diorama.assets.length * STAGGER_STEP * 0.6 + EXIT_DURATION * 0.68;
           if (reducedMotion || slot.elapsed >= maxExitTime) {
             scene.remove(slot.diorama.root);
             slot.diorama.dispose();
@@ -214,7 +227,6 @@ export function mountDutyThreeScene(
         }
       }
 
-      // Smooth camera, sky color & lighting transitions + subtle cinematic breathing
       if (!activePointer && !reducedMotion) {
         dragYaw *= Math.pow(0.18, dt);
       }
@@ -228,7 +240,7 @@ export function mountDutyThreeScene(
       ambientLight.intensity += (goalAmbientInt - ambientLight.intensity) * camBlend;
       keyLight.intensity += (goalKeyInt - keyLight.intensity) * camBlend;
 
-      const gentleSway = reducedMotion ? 0 : Math.sin(nowSec * 0.42) * 0.065;
+      const gentleSway = reducedMotion ? 0 : Math.sin(elapsedSec * 0.42) * 0.055;
       const offsetX = camPos.x - camTarget.x;
       const offsetZ = camPos.z - camTarget.z;
       const angle = dragYaw + gentleSway;
@@ -236,7 +248,7 @@ export function mountDutyThreeScene(
       const sinA = Math.sin(angle);
       camera.position.set(
         camTarget.x + offsetX * cosA - offsetZ * sinA,
-        camPos.y + (reducedMotion ? 0 : Math.sin(nowSec * 0.65) * 0.04),
+        camPos.y + (reducedMotion ? 0 : Math.sin(elapsedSec * 0.65) * 0.03),
         camTarget.z + offsetX * sinA + offsetZ * cosA
       );
       camera.lookAt(camTarget);
@@ -257,7 +269,6 @@ export function mountDutyThreeScene(
       if (filmKey === currentFilmKey) return;
       currentFilmKey = filmKey;
 
-      // Transition all currently visible dioramas out per-asset
       for (const slot of slots) {
         if (slot.phase !== "exiting") {
           slot.phase = "exiting";

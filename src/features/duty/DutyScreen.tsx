@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { CommandMenuProvider } from "../../components/core-visual/CommandMenuContext";
 import { HomeJourneyBackdrop } from "../../components/HomeJourneyBackdrop";
@@ -55,7 +55,10 @@ export const DutyScreen: React.FC<DutyScreenProps> = ({
 
   // Live 30s activity synced directly with HomeScreen
   const currentDuty = useCurrentRankDuty(currentRank, transitionProgress);
-  const filmSpec = resolveDutyFilmSpec(currentDuty.text, currentRank.familyId);
+  const filmSpec = useMemo(
+    () => resolveDutyFilmSpec(currentDuty.text, currentRank.familyId),
+    [currentDuty.text, currentRank.familyId]
+  );
   const filmKey = `${currentDuty.rankKey}:${currentDuty.sequence}:${filmSpec.sceneId}`;
 
   return (
@@ -67,7 +70,7 @@ export const DutyScreen: React.FC<DutyScreenProps> = ({
         <HomeJourneyBackdrop chapterId={currentChapter.id} reducedMotion={reducedMotion} />
 
         <div className="duty-split-shell">
-          {/* UPPER 1/2 SCREEN: 50% Rank + Medals, 70% Role + EXP Bar + Live Activity */}
+          {/* UPPER AREA: Compact Rank + 50% Medals + Role + EXP Bar + Live Activity */}
           <section className="duty-top-half" aria-label="Thông tin quân hàm và tiến độ công tác">
             {onBack && (
               <button
@@ -130,7 +133,7 @@ export const DutyScreen: React.FC<DutyScreenProps> = ({
               <h2 className="duty-rank-name">{currentRank.displayName}</h2>
             </div>
 
-            {/* 30% Smaller Role / Chức danh Plate */}
+            {/* 30% Smaller Role / Chức danh Plate tucked right under Rank */}
             <div className="duty-role-plate theme-card-accent">
               <div className="theme-badge duty-role-plate__title border">
                 {roleInfo.primaryTitle}
@@ -162,13 +165,11 @@ export const DutyScreen: React.FC<DutyScreenProps> = ({
             />
           </section>
 
-          {/* LOWER 1/2 SCREEN: Interactive 3D High-Poly Duty Film */}
+          {/* LOWER AREA: Interactive 3D High-Poly Duty Film lifted cleanly above Nav */}
           <section className="duty-bottom-half" aria-label="Thước phim 3D công tác thực tế">
             <DutyFilmCanvas
               spec={filmSpec}
               filmKey={filmKey}
-              startedAt={currentDuty.startedAt}
-              durationMs={currentDuty.durationMs}
               reducedMotion={reducedMotion}
             />
           </section>

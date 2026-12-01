@@ -28,12 +28,12 @@ export type DutyDioramaInstance = {
 };
 
 const SLIDE_DIRECTIONS: readonly THREE.Vector3[] = [
-  new THREE.Vector3(0, -3.2, 0),    // base lifts from below
-  new THREE.Vector3(0, 4.2, -2.5),  // walls drop gently from above-back
-  new THREE.Vector3(-5.0, 0.8, 0),  // left wing pieces slide from left
-  new THREE.Vector3(5.0, 0.8, 0),   // right wing pieces slide from right
-  new THREE.Vector3(0, 3.6, 2.2),   // props & characters settle smoothly
-  new THREE.Vector3(3.6, 2.2, -3.2),
+  new THREE.Vector3(0, -3.0, 0),
+  new THREE.Vector3(0, 4.0, -2.4),
+  new THREE.Vector3(-4.6, 0.8, 0),
+  new THREE.Vector3(4.6, 0.8, 0),
+  new THREE.Vector3(0, 3.4, 2.0),
+  new THREE.Vector3(3.4, 2.0, -3.0),
 ];
 
 class DioramaBuilder {
@@ -110,11 +110,162 @@ class DioramaBuilder {
       this.geo(new THREE.BoxGeometry(w + 0.24, 0.14, d + 0.24)),
       this.mat(new THREE.MeshStandardMaterial({ color: rimColor, roughness: 0.85 }))
     );
-    plinth.position.y = -0.24;
+    plinth.position.y = -0.25;
     plinth.receiveShadow = true;
     base.add(slab, plinth);
     this.addAsset(base, 0, 0);
     return base;
+  }
+
+  addFloorRug(w: number, d: number, color: number, borderColor: number) {
+    const rug = new THREE.Group();
+    const borderMat = this.mat(
+      new THREE.MeshStandardMaterial({
+        color: borderColor,
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      })
+    );
+    const fillMat = this.mat(
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.94,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      })
+    );
+    const outer = new THREE.Mesh(this.geo(new THREE.BoxGeometry(w, 0.014, d)), borderMat);
+    outer.position.y = 0.008;
+    outer.receiveShadow = true;
+    const inner = new THREE.Mesh(this.geo(new THREE.BoxGeometry(w - 0.28, 0.014, d - 0.28)), fillMat);
+    inner.position.y = 0.015;
+    inner.receiveShadow = true;
+    rug.add(outer, inner);
+    this.addAsset(rug, 0);
+    return rug;
+  }
+
+  addCornerWalls(
+    w: number,
+    d: number,
+    wallMat: THREE.Material,
+    trimMat: THREE.Material,
+    withWindow = true
+  ) {
+    const h = 3.0;
+    const backWall = new THREE.Group();
+    backWall.position.set(0, h * 0.5, -d * 0.5 + 0.1);
+    const bMesh = new THREE.Mesh(this.geo(new THREE.BoxGeometry(w, h, 0.18)), wallMat);
+    bMesh.receiveShadow = true;
+    const bTrim = new THREE.Mesh(this.geo(new THREE.BoxGeometry(w, 0.78, 0.21)), trimMat);
+    bTrim.position.y = -h * 0.5 + 0.39;
+    const crown = new THREE.Mesh(this.geo(new THREE.BoxGeometry(w + 0.06, 0.1, 0.24)), trimMat);
+    crown.position.y = h * 0.5 - 0.05;
+    backWall.add(bMesh, bTrim, crown);
+    this.addAsset(backWall, 1);
+
+    const sideWall = new THREE.Group();
+    sideWall.position.set(-w * 0.5 + 0.1, h * 0.5, 0);
+    const sMesh = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.18, h, d)), wallMat);
+    sMesh.receiveShadow = true;
+    const sTrim = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.21, 0.78, d)), trimMat);
+    sTrim.position.y = -h * 0.5 + 0.39;
+    sideWall.add(sMesh, sTrim);
+
+    if (withWindow) {
+      const winFrame = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.22, 1.15, 1.65)), trimMat);
+      winFrame.position.set(0.02, 0.22, -0.2);
+      const glass = new THREE.Mesh(
+        this.geo(new THREE.BoxGeometry(0.235, 0.96, 1.46)),
+        this.mat(
+          new THREE.MeshStandardMaterial({
+            color: 0xbae6fd,
+            emissive: new THREE.Color(0x7dd3fc),
+            emissiveIntensity: 0.48,
+            roughness: 0.2,
+          })
+        )
+      );
+      glass.position.set(0.025, 0.22, -0.2);
+      const mullion = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.245, 0.98, 0.05)), trimMat);
+      mullion.position.set(0.028, 0.22, -0.2);
+      sideWall.add(winFrame, glass, mullion);
+    }
+    this.addAsset(sideWall, 2);
+  }
+
+  addEmblemPlaque(x: number, y: number, z: number, dirPreset = 1) {
+    const pg = new THREE.Group();
+    pg.position.set(x, y, z);
+    const disc = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 18)).rotateX(Math.PI / 2),
+      this.mat(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5 }))
+    );
+    const rim = new THREE.Mesh(
+      this.geo(new THREE.TorusGeometry(0.27, 0.03, 8, 20)),
+      this.mat(new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.28 }))
+    );
+    const star = new THREE.Mesh(
+      this.geo(new THREE.OctahedronGeometry(0.11, 0)),
+      this.mat(new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.7, roughness: 0.22 }))
+    );
+    star.scale.set(1, 1, 0.35);
+    star.position.z = 0.03;
+    pg.add(disc, rim, star);
+    this.addAsset(pg, dirPreset);
+    return pg;
+  }
+
+  addPendantLamp(x: number, y: number, z: number, dirPreset = 1) {
+    const lg = new THREE.Group();
+    lg.position.set(x, y, z);
+    const cord = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.014, 0.014, 0.55, 6)),
+      this.mat(new THREE.MeshStandardMaterial({ color: 0x1e293b }))
+    );
+    cord.position.y = 0.275;
+    const shade = new THREE.Mesh(
+      this.geo(new THREE.ConeGeometry(0.24, 0.18, 12, 1, true)),
+      this.mat(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, side: THREE.DoubleSide }))
+    );
+    const bulb = new THREE.Mesh(
+      this.geo(new THREE.SphereGeometry(0.075, 10, 8)),
+      this.mat(
+        new THREE.MeshStandardMaterial({
+          color: 0xfef9c3,
+          emissive: new THREE.Color(0xfbbf24),
+          emissiveIntensity: 1.4,
+        })
+      )
+    );
+    bulb.position.y = -0.05;
+    lg.add(cord, shade, bulb);
+    this.addAsset(lg, dirPreset);
+    return lg;
+  }
+
+  addCornerPlant(x: number, z: number, dirPreset = 3) {
+    const pg = new THREE.Group();
+    pg.position.set(x, 0, z);
+    const pot = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.2, 0.14, 0.34, 12)),
+      this.mat(new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.8 }))
+    );
+    pot.position.y = 0.17;
+    pot.castShadow = true;
+    const leafMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 }));
+    pg.add(pot);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const leaf = new THREE.Mesh(this.geo(new THREE.ConeGeometry(0.11, 0.55, 6)), leafMat);
+      leaf.position.set(Math.cos(ang) * 0.14, 0.48, Math.sin(ang) * 0.14);
+      leaf.rotation.z = -Math.cos(ang) * 0.55;
+      leaf.rotation.x = Math.sin(ang) * 0.55;
+      pg.add(leaf);
+    }
+    this.addAsset(pg, dirPreset);
+    return pg;
   }
 
   addStandingFlag(x: number, z: number, height = 2.6, dirPreset = 2) {
@@ -130,17 +281,17 @@ class DioramaBuilder {
     const finial = new THREE.Mesh(this.geo(new THREE.SphereGeometry(0.06, 10, 10)), goldMat);
     finial.position.y = height + 0.04;
 
-    const flagGeo = this.geo(new THREE.PlaneGeometry(0.85, 0.56, 8, 4));
-    flagGeo.translate(0.425, 0, 0);
+    const flagGeo = this.geo(new THREE.PlaneGeometry(0.88, 0.58, 10, 4));
+    flagGeo.translate(0.44, 0, 0);
     const flagMat = this.mat(
       new THREE.MeshStandardMaterial({
         map: this.textures.militaryFlag,
         side: THREE.DoubleSide,
-        roughness: 0.65,
+        roughness: 0.62,
       })
     );
     const banner = new THREE.Mesh(flagGeo, flagMat);
-    banner.position.set(0.02, height - 0.32, 0);
+    banner.position.set(0.02, height - 0.34, 0);
     banner.castShadow = true;
     fg.add(plinth, pole, finial, banner);
     this.addAsset(fg, dirPreset);
@@ -176,10 +327,42 @@ class DioramaBuilder {
     this.addAsset(tg, dirPreset);
     this.onUpdate((nowSec, _dt, reducedMotion) => {
       if (!reducedMotion) {
-        tg.rotation.z = Math.sin(nowSec * 1.4 + x) * 0.025;
+        tg.rotation.z = Math.sin(nowSec * 1.4 + x) * 0.024;
       }
     });
     return tg;
+  }
+
+  addCommandJeep(x: number, z: number, rotY: number, dirPreset = 3) {
+    const jg = new THREE.Group();
+    jg.position.set(x, 0, z);
+    jg.rotation.y = rotY;
+    const oliveMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x3f5732, roughness: 0.62 }));
+    const canvasMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x5c6945, roughness: 0.84 }));
+    const tireMat = this.mat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
+    const glassMat = this.mat(new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.15, metalness: 0.35 }));
+    const wheelGeo = this.geo(new THREE.CylinderGeometry(0.25, 0.25, 0.18, 12)).rotateZ(Math.PI / 2);
+
+    for (const wx of [-0.56, 0.56]) {
+      for (const wz of [-0.72, 0.72]) {
+        const w = new THREE.Mesh(wheelGeo, tireMat);
+        w.position.set(wx, 0.25, wz);
+        w.castShadow = true;
+        jg.add(w);
+      }
+    }
+    const hull = new THREE.Mesh(this.geo(new THREE.BoxGeometry(1.12, 0.44, 2.25)), oliveMat);
+    hull.position.y = 0.48;
+    hull.castShadow = true;
+    const cabin = new THREE.Mesh(this.geo(new THREE.BoxGeometry(1.06, 0.52, 1.25)), canvasMat);
+    cabin.position.set(0, 0.95, -0.35);
+    cabin.castShadow = true;
+    const ws = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.96, 0.36, 0.06)), glassMat);
+    ws.position.set(0, 0.9, 0.34);
+    ws.rotation.x = -0.2;
+    jg.add(hull, cabin, ws);
+    this.addAsset(jg, dirPreset);
+    return jg;
   }
 
   addChair(x: number, z: number, rotY: number, dirPreset = 3) {
@@ -232,7 +415,7 @@ class DioramaBuilder {
       ambientColor: config.ambientColor ?? 0xdbeafe,
       ambientIntensity: config.ambientIntensity ?? 1.0,
       keyColor: config.keyColor ?? 0xfff3db,
-      keyIntensity: config.keyIntensity ?? 1.9,
+      keyIntensity: config.keyIntensity ?? 2.0,
       update(nowSec: number, dt: number, reducedMotion: boolean) {
         for (const ch of chars) ch.update(nowSec, dt, reducedMotion);
         for (const fn of anims) fn(nowSec, dt, reducedMotion);
@@ -255,87 +438,89 @@ export function buildDutyDiorama(
   const peerFam = getPeerUniformFamily(heroFam, "peer");
   const subFam = getPeerUniformFamily(heroFam, "subordinate");
   const supFam = getPeerUniformFamily(heroFam, "superior");
+  const trooperFam = spec.isOfficer ? "enlisted_2" : subFam;
 
   const wallColor =
     spec.venueScale === "supreme"
-      ? 0x262936
+      ? 0x262b38
       : spec.venueScale === "division" || spec.venueScale === "regiment"
         ? 0xd6d3c9
         : 0xcbd5c0;
-  const wallMat = b.mat(new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.88 }));
-  const wainscotMat = b.mat(new THREE.MeshStandardMaterial({ color: 0x5c361c, roughness: 0.78 }));
-  const tableMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.woodTable, roughness: 0.55 }));
+  const wallMat = b.mat(new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.86 }));
+  const wainscotMat = b.mat(new THREE.MeshStandardMaterial({ color: 0x5c361c, roughness: 0.76 }));
+  const tableMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.woodTable, roughness: 0.52 }));
   const woodFloorMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.woodFloor, roughness: 0.72 }));
   const concreteMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.concreteGround, roughness: 0.9 }));
   const grassMat = b.mat(new THREE.MeshStandardMaterial({ color: 0x4f8a3c, roughness: 0.9 }));
   const trailMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.trailDirt, roughness: 0.92 }));
-  const crateMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.steelCrate, roughness: 0.75 }));
-  const goldMat = b.mat(new THREE.MeshStandardMaterial({ color: 0xe6bf55, metalness: 0.65, roughness: 0.3 }));
-  const steelMat = b.mat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.45 }));
+  const crateMat = b.mat(new THREE.MeshStandardMaterial({ map: textures.steelCrate, roughness: 0.74 }));
+  const goldMat = b.mat(new THREE.MeshStandardMaterial({ color: 0xe6bf55, metalness: 0.65, roughness: 0.28 }));
+  const steelMat = b.mat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.52, roughness: 0.44 }));
   const paperMat = b.mat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
 
   switch (spec.sceneId) {
-    // 1. PHÒNG HỌP GIAO BAN (ví dụ: đang dự giao ban cùng chỉ huy cấp Trung Đoàn)
+    // 1. PHÒNG HỌP GIAO BAN
     case "briefing_room": {
-      b.addFloorBase(7.6, 5.6, woodFloorMat, 0x3b2618);
+      b.addFloorBase(7.8, 5.8, woodFloorMat, 0x3b2618);
+      b.addFloorRug(4.9, 2.7, 0x7f1d1d, 0xfacc15);
+      b.addCornerWalls(7.8, 5.8, wallMat, wainscotMat, true);
+      b.addEmblemPlaque(-2.15, 2.15, -2.74, 1);
+      b.addPendantLamp(-1.2, 2.95, 0.2, 1);
+      b.addPendantLamp(1.2, 2.95, 0.2, 1);
+      b.addCornerPlant(3.2, -2.2, 3);
 
-      const backWall = new THREE.Group();
-      backWall.position.set(0, 1.5, -2.55);
-      const wallMesh = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.6, 3.0, 0.2)), wallMat);
-      wallMesh.receiveShadow = true;
-      const trim = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.6, 0.8, 0.23)), wainscotMat);
-      trim.position.y = -1.1;
-      backWall.add(wallMesh, trim);
-      b.addAsset(backWall, 1);
-
-      // Wall tactical map + gold crest frame
       const boardGroup = new THREE.Group();
-      boardGroup.position.set(0, 1.75, -2.41);
-      const frame = new THREE.Mesh(b.geo(new THREE.BoxGeometry(2.6, 1.45, 0.08)), wainscotMat);
+      boardGroup.position.set(0.35, 1.72, -2.73);
+      const frame = new THREE.Mesh(b.geo(new THREE.BoxGeometry(2.75, 1.48, 0.08)), wainscotMat);
       const mapFace = new THREE.Mesh(
-        b.geo(new THREE.PlaneGeometry(2.4, 1.25)),
+        b.geo(new THREE.PlaneGeometry(2.55, 1.28)),
         b.mat(new THREE.MeshStandardMaterial({ map: textures.tacticalMap, roughness: 0.5 }))
       );
       mapFace.position.z = 0.045;
       boardGroup.add(frame, mapFace);
       b.addAsset(boardGroup, 1);
 
-      b.addStandingFlag(-2.85, -2.05, 2.55, 2);
+      b.addStandingFlag(-2.95, -2.15, 2.6, 2);
 
-      // Long polished conference table + papers + microphones + central emblem
       const table = new THREE.Group();
       table.position.set(0, 0, 0.25);
-      const top = new THREE.Mesh(b.geo(new THREE.BoxGeometry(4.2, 0.1, 1.65)), tableMat);
+      const top = new THREE.Mesh(b.geo(new THREE.BoxGeometry(4.3, 0.1, 1.68)), tableMat);
       top.position.y = 0.74;
       top.castShadow = true;
       top.receiveShadow = true;
-      table.add(top);
+      const feltInlay = new THREE.Mesh(
+        b.geo(new THREE.BoxGeometry(3.4, 0.012, 0.95)),
+        b.mat(new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.88 }))
+      );
+      feltInlay.position.y = 0.796;
+      table.add(top, feltInlay);
       for (const lx of [-1.7, 1.7]) {
         const leg = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.18, 0.72, 1.1)), wainscotMat);
         leg.position.set(lx, 0.36, 0);
         leg.castShadow = true;
         table.add(leg);
       }
-      for (const px of [-1.2, -0.2, 0.9]) {
-        const folder = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.32, 0.025, 0.42)), paperMat);
-        folder.position.set(px, 0.8, -0.35);
-        folder.rotation.y = px * 0.15;
-        const mic = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.015, 0.025, 0.18, 6)), steelMat);
-        mic.position.set(px + 0.18, 0.86, -0.2);
-        table.add(folder, mic);
+      for (const px of [-1.25, -0.25, 0.85]) {
+        const folder = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.3, 0.024, 0.4)), paperMat);
+        folder.position.set(px, 0.815, -0.35);
+        folder.rotation.y = px * 0.14;
+        const mic = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.014, 0.025, 0.18, 6)), steelMat);
+        mic.position.set(px + 0.18, 0.89, -0.18);
+        const cup = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.036, 0.03, 0.09, 8)), paperMat);
+        cup.position.set(px - 0.22, 0.85, -0.2);
+        table.add(folder, mic, cup);
       }
       const centerpiece = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.18, 0.22, 0.12, 12)), goldMat);
-      centerpiece.position.set(0, 0.85, 0);
+      centerpiece.position.set(0, 0.86, 0);
       table.add(centerpiece);
       b.addAsset(table, 4);
 
-      // Chairs & Officers around the briefing table
-      const isLeader = spec.protagonistRole === "leader";
-      b.addChair(0, -0.82, 0, 2);
+      const isLeader = spec.protagonistRole === "leader" || spec.isSeniorCommand;
+      b.addChair(0, -0.84, 0, 2);
       b.addCharacter(
         0,
         0,
-        -0.8,
+        -0.82,
         0,
         isLeader ? heroFam : supFam,
         "briefing_chair",
@@ -346,14 +531,14 @@ export function buildDutyDiorama(
         2
       );
 
-      b.addChair(-1.4, 1.25, Math.PI, 2);
-      b.addCharacter(-1.4, 0, 1.23, Math.PI, peerFam, "briefing_listen", "clipboard", false, false, 1.1, 2);
+      b.addChair(-1.4, 1.28, Math.PI, 2);
+      b.addCharacter(-1.4, 0, 1.26, Math.PI, peerFam, "briefing_listen", "clipboard", false, false, 1.1, 2);
 
-      b.addChair(1.4, 1.25, Math.PI, 3);
+      b.addChair(1.4, 1.28, Math.PI, 3);
       b.addCharacter(
         1.4,
         0,
-        1.23,
+        1.26,
         Math.PI,
         isLeader ? subFam : heroFam,
         isLeader ? "briefing_listen" : "briefing_chair",
@@ -364,83 +549,90 @@ export function buildDutyDiorama(
         3
       );
 
-      b.addChair(-2.35, 0.25, Math.PI * 0.5, 2);
-      b.addCharacter(-2.32, 0, 0.25, Math.PI * 0.5, subFam, "briefing_listen", "none", false, false, 2.7, 2);
+      b.addChair(-2.38, 0.25, Math.PI * 0.5, 2);
+      b.addCharacter(-2.34, 0, 0.25, Math.PI * 0.5, subFam, "briefing_listen", "none", false, false, 2.7, 2);
 
       return b.buildInstance({
-        cameraPos: new THREE.Vector3(0.4, 4.1, 6.2),
+        cameraPos: new THREE.Vector3(0.45, 4.1, 6.2),
         cameraTarget: new THREE.Vector3(0, 0.85, -0.2),
         bgColor: 0x161d29,
         fogColor: 0x161d29,
-        ambientIntensity: 1.05,
-        keyIntensity: 2.0,
+        ambientIntensity: 1.08,
+        keyIntensity: 2.05,
       });
     }
 
-    // 2. SỞ CHỈ HUY · SA BÀN CHIẾN LƯỢC
+    // 2. SỞ CHỈ HUY · SA BÀN
     case "war_room_strategy": {
-      b.addFloorBase(7.6, 5.6, b.mat(new THREE.MeshStandardMaterial({ color: 0x262e3d, roughness: 0.7 })), 0x111827);
-
-      const wall = new THREE.Group();
-      wall.position.set(0, 1.5, -2.55);
-      const back = new THREE.Mesh(
-        b.geo(new THREE.BoxGeometry(7.6, 3.0, 0.2)),
-        b.mat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }))
+      b.addFloorBase(7.8, 5.8, b.mat(new THREE.MeshStandardMaterial({ color: 0x262e3d, roughness: 0.7 })), 0x111827);
+      b.addCornerWalls(
+        7.8,
+        5.8,
+        b.mat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })),
+        steelMat,
+        false
       );
+      b.addEmblemPlaque(-2.5, 2.25, -2.74, 1);
+
+      const screenGroup = new THREE.Group();
+      screenGroup.position.set(0.2, 1.72, -2.74);
+      const bezel = new THREE.Mesh(b.geo(new THREE.BoxGeometry(4.0, 1.62, 0.08)), steelMat);
       const screen = new THREE.Mesh(
-        b.geo(new THREE.PlaneGeometry(3.8, 1.5)),
+        b.geo(new THREE.PlaneGeometry(3.8, 1.44)),
         b.mat(
           new THREE.MeshStandardMaterial({
             map: textures.tacticalMap,
-            emissive: new THREE.Color(0x164e63),
-            emissiveIntensity: 0.45,
+            emissive: new THREE.Color(0x0ea5e9),
+            emissiveIntensity: 0.42,
           })
         )
       );
-      screen.position.set(0, 0.2, 0.11);
-      wall.add(back, screen);
-      b.addAsset(wall, 1);
+      screen.position.z = 0.05;
+      screenGroup.add(bezel, screen);
+      b.addAsset(screenGroup, 1);
 
-      b.addStandingFlag(2.85, -1.9, 2.55, 3);
+      b.addStandingFlag(2.95, -2.05, 2.6, 3);
 
-      // 3D Tactical Sand Table in center
+      // 3D Tactical Sand Table with illuminated sector ring & radar sweep
       const sandTable = new THREE.Group();
-      sandTable.position.set(0, 0, 0.2);
-      const baseBox = new THREE.Mesh(b.geo(new THREE.BoxGeometry(3.2, 0.75, 2.1)), steelMat);
-      baseBox.position.y = 0.375;
+      sandTable.position.set(0, 0, 0.22);
+      const baseBox = new THREE.Mesh(b.geo(new THREE.BoxGeometry(3.3, 0.76, 2.15)), steelMat);
+      baseBox.position.y = 0.38;
       baseBox.castShadow = true;
       const tray = new THREE.Mesh(
-        b.geo(new THREE.BoxGeometry(2.9, 0.08, 1.8)),
-        b.mat(new THREE.MeshStandardMaterial({ map: textures.tacticalMap, roughness: 0.6 }))
+        b.geo(new THREE.BoxGeometry(3.0, 0.08, 1.85)),
+        b.mat(new THREE.MeshStandardMaterial({ map: textures.tacticalMap, roughness: 0.55 }))
       );
-      tray.position.y = 0.78;
-      // 3D terrain ridge & objective pins on sand table
+      tray.position.y = 0.79;
       const ridge = new THREE.Mesh(
-        b.geo(new THREE.ConeGeometry(0.42, 0.35, 8)),
+        b.geo(new THREE.ConeGeometry(0.45, 0.36, 8)),
         b.mat(new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 }))
       );
-      ridge.position.set(-0.6, 0.94, -0.2);
-      const markerMat = b.mat(
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: new THREE.Color(0xf59e0b), emissiveIntensity: 0.8 })
+      ridge.position.set(-0.65, 0.96, -0.25);
+      const holoRing = new THREE.Mesh(
+        b.geo(new THREE.TorusGeometry(0.48, 0.015, 6, 28)).rotateX(Math.PI / 2),
+        b.mat(new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 }))
       );
-      const pin1 = new THREE.Mesh(b.geo(new THREE.ConeGeometry(0.08, 0.26, 6)), markerMat);
-      pin1.position.set(0.45, 0.94, 0.15);
-      const pin2 = new THREE.Mesh(b.geo(new THREE.OctahedronGeometry(0.11, 0)), markerMat);
-      pin2.position.set(0.85, 0.94, -0.35);
-      sandTable.add(baseBox, tray, ridge, pin1, pin2);
+      holoRing.position.set(0.45, 0.86, 0.15);
+      const pin2 = new THREE.Mesh(
+        b.geo(new THREE.OctahedronGeometry(0.11, 0)),
+        b.mat(new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: new THREE.Color(0xf59e0b), emissiveIntensity: 0.85 }))
+      );
+      pin2.position.set(0.45, 1.0, 0.15);
+      sandTable.add(baseBox, tray, ridge, holoRing, pin2);
       b.addAsset(sandTable, 4);
 
       b.onUpdate((nowSec, _dt, reducedMotion) => {
         if (!reducedMotion) {
           pin2.rotation.y = nowSec * 1.8;
-          pin2.position.y = 0.96 + Math.sin(nowSec * 3.0) * 0.04;
+          pin2.position.y = 1.0 + Math.sin(nowSec * 3.0) * 0.04;
+          holoRing.scale.setScalar(0.92 + Math.sin(nowSec * 2.5) * 0.08);
         }
       });
 
-      // Commander (protagonist) + Staff officers
-      const isCmd = spec.protagonistRole !== "reporter";
+      const isCmd = spec.protagonistRole !== "reporter" || spec.isSeniorCommand;
       b.addCharacter(
-        -0.4,
+        -0.35,
         0,
         -1.08,
         0.18,
@@ -453,9 +645,9 @@ export function buildDutyDiorama(
         2
       );
       b.addCharacter(
-        1.55,
+        1.65,
         0,
-        0.4,
+        0.35,
         -Math.PI * 0.55,
         isCmd ? subFam : heroFam,
         isCmd ? "salute_report" : "strategy_command",
@@ -465,15 +657,15 @@ export function buildDutyDiorama(
         1.4,
         3
       );
-      b.addCharacter(-1.68, 0, 0.3, Math.PI * 0.5, peerFam, "inspect_walk", "clipboard", false, false, 2.3, 2);
+      b.addCharacter(-1.75, 0, 0.3, Math.PI * 0.5, peerFam, "inspect_walk", "clipboard", false, false, 2.3, 2);
 
       return b.buildInstance({
-        cameraPos: new THREE.Vector3(0.2, 4.2, 6.0),
+        cameraPos: new THREE.Vector3(0.3, 4.2, 6.0),
         cameraTarget: new THREE.Vector3(0, 0.85, 0),
         bgColor: 0x0f172a,
         fogColor: 0x0f172a,
         ambientColor: 0x93c5fd,
-        ambientIntensity: 0.95,
+        ambientIntensity: 0.98,
         keyColor: 0xfef3c7,
         keyIntensity: 2.1,
       });
@@ -481,46 +673,53 @@ export function buildDutyDiorama(
 
     // 3. BÀN THAM MƯU & BÁO CÁO
     case "report_desk": {
-      b.addFloorBase(7.2, 5.2, woodFloorMat, 0x3b2618);
-      const back = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.2, 2.9, 0.2)), wallMat);
-      back.position.set(0, 1.45, -2.35);
-      back.receiveShadow = true;
-      b.addAsset(back, 1);
+      b.addFloorBase(7.4, 5.4, woodFloorMat, 0x3b2618);
+      b.addFloorRug(4.0, 3.0, 0x1e3a5f, 0xd4af37);
+      b.addCornerWalls(7.4, 5.4, wallMat, wainscotMat, true);
+      b.addEmblemPlaque(0, 2.15, -2.54, 1);
+      b.addPendantLamp(0, 2.85, -0.35, 1);
+      b.addCornerPlant(-3.0, 1.8, 2);
 
       const bookshelf = new THREE.Group();
-      bookshelf.position.set(-2.3, 0, -2.0);
-      const shelfBox = new THREE.Mesh(b.geo(new THREE.BoxGeometry(1.3, 2.1, 0.45)), wainscotMat);
-      shelfBox.position.y = 1.05;
+      bookshelf.position.set(-2.2, 0, -2.2);
+      const shelfBox = new THREE.Mesh(b.geo(new THREE.BoxGeometry(1.35, 2.15, 0.45)), wainscotMat);
+      shelfBox.position.y = 1.075;
       shelfBox.castShadow = true;
-      bookshelf.add(shelfBox);
+      const binder1 = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.18, 0.28, 0.3)), b.mat(new THREE.MeshStandardMaterial({ color: 0xb91c1c })));
+      binder1.position.set(-0.3, 1.55, 0.12);
+      const binder2 = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.18, 0.28, 0.3)), b.mat(new THREE.MeshStandardMaterial({ color: 0x15803d })));
+      binder2.position.set(-0.08, 1.55, 0.12);
+      bookshelf.add(shelfBox, binder1, binder2);
       b.addAsset(bookshelf, 2);
-      b.addStandingFlag(2.5, -1.9, 2.5, 3);
+      b.addStandingFlag(2.55, -2.0, 2.55, 3);
 
       const desk = new THREE.Group();
       desk.position.set(0, 0, -0.35);
-      const deskTop = new THREE.Mesh(b.geo(new THREE.BoxGeometry(2.4, 0.1, 1.15)), tableMat);
+      const deskTop = new THREE.Mesh(b.geo(new THREE.BoxGeometry(2.5, 0.1, 1.2)), tableMat);
       deskTop.position.y = 0.76;
       deskTop.castShadow = true;
-      const body = new THREE.Mesh(b.geo(new THREE.BoxGeometry(2.2, 0.72, 0.96)), wainscotMat);
+      const body = new THREE.Mesh(b.geo(new THREE.BoxGeometry(2.3, 0.72, 1.0)), wainscotMat);
       body.position.y = 0.36;
-      const stack = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.32, 0.08, 0.4)), paperMat);
+      const stack = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.34, 0.08, 0.42)), paperMat);
       stack.position.set(-0.55, 0.85, 0.12);
+      const phone = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.2, 0.1, 0.22)), steelMat);
+      phone.position.set(0.45, 0.86, 0.15);
       const lampStem = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.03, 0.06, 0.35, 8)), goldMat);
-      lampStem.position.set(0.8, 0.96, -0.2);
+      lampStem.position.set(0.85, 0.96, -0.2);
       const lampShade = new THREE.Mesh(
         b.geo(new THREE.ConeGeometry(0.16, 0.14, 10)),
-        b.mat(new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: new THREE.Color(0x22c55e), emissiveIntensity: 0.25 }))
+        b.mat(new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: new THREE.Color(0x22c55e), emissiveIntensity: 0.32 }))
       );
-      lampShade.position.set(0.8, 1.14, -0.2);
-      desk.add(deskTop, body, stack, lampStem, lampShade);
+      lampShade.position.set(0.85, 1.14, -0.2);
+      desk.add(deskTop, body, stack, phone, lampStem, lampShade);
       b.addAsset(desk, 4);
 
       const heroAtDesk = spec.protagonistRole === "leader" || spec.protagonistRole === "inspector";
-      b.addChair(0, -1.18, 0, 2);
+      b.addChair(0, -1.2, 0, 2);
       b.addCharacter(
         0,
         0,
-        -1.15,
+        -1.18,
         0,
         heroAtDesk ? heroFam : supFam,
         "desk_review",
@@ -533,7 +732,7 @@ export function buildDutyDiorama(
       b.addCharacter(
         0.2,
         0,
-        1.15,
+        1.18,
         Math.PI,
         heroAtDesk ? subFam : heroFam,
         "salute_report",
@@ -545,34 +744,40 @@ export function buildDutyDiorama(
       );
 
       return b.buildInstance({
-        cameraPos: new THREE.Vector3(1.9, 3.5, 5.4),
-        cameraTarget: new THREE.Vector3(0, 0.85, 0),
+        cameraPos: new THREE.Vector3(2.0, 3.6, 5.5),
+        cameraTarget: new THREE.Vector3(0, 0.85, -0.1),
         bgColor: 0x1a1c26,
         fogColor: 0x1a1c26,
-        ambientIntensity: 1.0,
-        keyIntensity: 2.0,
+        ambientIntensity: 1.05,
+        keyIntensity: 2.05,
       });
     }
 
     // 4. SÂN ĐIỀU LỆNH ĐỘI NGŨ
     case "parade_drill": {
-      b.addFloorBase(8.0, 6.0, concreteMat, 0x334155);
+      b.addFloorBase(8.2, 6.2, concreteMat, 0x334155);
       const curb = new THREE.Mesh(
-        b.geo(new THREE.BoxGeometry(8.0, 0.25, 0.35)),
+        b.geo(new THREE.BoxGeometry(8.2, 0.25, 0.35)),
         b.mat(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.8 }))
       );
-      curb.position.set(0, 0.125, -2.75);
+      curb.position.set(0, 0.125, -2.85);
       b.addAsset(curb, 1);
 
-      b.addStandingFlag(-2.9, -2.3, 3.0, 2);
-      b.addPineTree(3.2, -2.3, 1.0, 3);
+      // Ceremonial regimental backdrop arch / podium
+      const facade = new THREE.Mesh(b.geo(new THREE.BoxGeometry(4.6, 1.9, 0.35)), wallMat);
+      facade.position.set(0, 0.95, -2.6);
+      facade.castShadow = true;
+      b.addAsset(facade, 1);
+      b.addEmblemPlaque(0, 1.45, -2.38, 1);
 
-      const isLead = spec.protagonistRole === "leader" || spec.protagonistRole === "inspector";
-      // Protagonist leads at front OR marches cleanly in formation
+      b.addStandingFlag(-3.0, -2.35, 3.1, 2);
+      b.addPineTree(3.25, -2.35, 1.05, 3);
+
+      const isLead = spec.isOfficer || spec.protagonistRole === "leader" || spec.protagonistRole === "inspector";
       b.addCharacter(
         isLead ? 0 : -0.9,
         0,
-        isLead ? 1.35 : 0.0,
+        isLead ? 1.45 : 0.0,
         isLead ? -Math.PI * 0.15 : 0,
         heroFam,
         isLead ? "inspect_walk" : "march_drill",
@@ -583,14 +788,14 @@ export function buildDutyDiorama(
         4
       );
       const squadCoords: [number, number][] = [
-        [-1.3, -0.6],
+        [-1.35, -0.6],
         [0, -0.6],
-        [1.3, -0.6],
-        [0.9, 0.6],
+        [1.35, -0.6],
+        [0.9, 0.55],
       ];
       squadCoords.forEach(([sx, sz], idx) => {
         if (!isLead && idx === 3) return;
-        b.addCharacter(sx, 0, sz, 0, idx === 0 && !isLead ? peerFam : subFam, "march_drill", "none", true, false, 0, idx % 2 === 0 ? 2 : 3);
+        b.addCharacter(sx, 0, sz, 0, idx === 0 && !isLead ? peerFam : trooperFam, "march_drill", "none", true, false, 0, idx % 2 === 0 ? 2 : 3);
       });
 
       return b.buildInstance({
@@ -609,14 +814,13 @@ export function buildDutyDiorama(
     case "firing_range": {
       b.addFloorBase(8.2, 6.0, grassMat, 0x3b4d2b);
       const berm = new THREE.Mesh(
-        b.geo(new THREE.BoxGeometry(8.0, 1.4, 1.1)),
+        b.geo(new THREE.BoxGeometry(8.2, 1.45, 1.1)),
         b.mat(new THREE.MeshStandardMaterial({ color: 0x785536, roughness: 0.95 }))
       );
-      berm.position.set(0, 0.7, -2.45);
+      berm.position.set(0, 0.725, -2.45);
       berm.castShadow = true;
       b.addAsset(berm, 1);
 
-      // Three range targets
       const targets: THREE.Group[] = [];
       for (const tx of [-1.8, 0, 1.8]) {
         const tg = new THREE.Group();
@@ -635,12 +839,11 @@ export function buildDutyDiorama(
         targets.push(tg);
       }
 
-      // Sandbag firing line
       const bagWall = new THREE.Mesh(
-        b.geo(new THREE.BoxGeometry(5.6, 0.38, 0.55)),
+        b.geo(new THREE.BoxGeometry(5.6, 0.42, 0.58)),
         b.mat(new THREE.MeshStandardMaterial({ map: textures.sandbag, roughness: 0.92 }))
       );
-      bagWall.position.set(0, 0.19, 0.55);
+      bagWall.position.set(0, 0.21, 0.55);
       bagWall.castShadow = true;
       b.addAsset(bagWall, 4);
 
@@ -652,12 +855,12 @@ export function buildDutyDiorama(
         }
       });
 
-      const isSupervisor = spec.protagonistRole === "inspector" || spec.protagonistRole === "leader";
+      const isSupervisor = spec.isOfficer || spec.protagonistRole === "inspector" || spec.protagonistRole === "leader";
       b.addCharacter(
         isSupervisor ? 2.1 : 0,
         0,
         1.35,
-        Math.PI,
+        isSupervisor ? -Math.PI * 0.75 : Math.PI,
         heroFam,
         isSupervisor ? "inspect_walk" : "aim_rifle",
         isSupervisor ? "clipboard" : "rifle",
@@ -666,9 +869,9 @@ export function buildDutyDiorama(
         0,
         4
       );
-      b.addCharacter(-1.45, 0, 1.35, Math.PI, subFam, "aim_rifle", "rifle", true, false, 0.5, 2);
+      b.addCharacter(-1.45, 0, 1.35, Math.PI, trooperFam, "aim_rifle", "rifle", true, false, 0.5, 2);
       if (isSupervisor) {
-        b.addCharacter(0, 0, 1.35, Math.PI, peerFam, "aim_rifle", "rifle", true, false, 1.2, 3);
+        b.addCharacter(0, 0, 1.35, Math.PI, trooperFam, "aim_rifle", "rifle", true, false, 1.2, 3);
       }
 
       return b.buildInstance({
@@ -687,7 +890,6 @@ export function buildDutyDiorama(
       b.addPineTree(-3.2, -2.1, 1.1, 2);
       b.addPineTree(3.2, -2.0, 1.0, 3);
 
-      // Pull-up bar rig
       const rig = new THREE.Group();
       rig.position.set(0, 0, -1.8);
       for (const px of [-1.2, 1.2]) {
@@ -702,9 +904,9 @@ export function buildDutyDiorama(
       rig.add(bar);
       b.addAsset(rig, 1);
 
-      b.addCharacter(0, 0, 0.85, 0, heroFam, "pt_exercise", "none", false, true, 0, 4);
-      b.addCharacter(-1.4, 0, -0.1, 0, peerFam, "pt_exercise", "none", false, false, 0.1, 2);
-      b.addCharacter(1.4, 0, -0.1, 0, subFam, "pt_exercise", "none", false, false, 0.1, 3);
+      b.addCharacter(0, 0, 0.85, 0, heroFam, spec.isOfficer ? "inspect_walk" : "pt_exercise", spec.isOfficer ? "clipboard" : "none", spec.isOfficer, true, 0, 4);
+      b.addCharacter(-1.4, 0, -0.1, 0, trooperFam, "pt_exercise", "none", false, false, 0.1, 2);
+      b.addCharacter(1.4, 0, -0.1, 0, trooperFam, "pt_exercise", "none", false, false, 0.1, 3);
 
       return b.buildInstance({
         cameraPos: new THREE.Vector3(1.8, 3.6, 6.0),
@@ -740,9 +942,9 @@ export function buildDutyDiorama(
         }
       });
 
-      b.addCharacter(0, 0, 0.8, 0, heroFam, "field_march_pack", "rucksack", true, true, 0, 4);
+      b.addCharacter(0, 0, 0.8, 0, heroFam, "field_march_pack", spec.isOfficer ? "clipboard" : "rucksack", true, true, 0, 4);
       b.addCharacter(-0.9, 0, -0.5, 0, peerFam, "field_march_pack", "rucksack", true, false, 1.2, 2);
-      b.addCharacter(0.85, 0, -1.3, 0, subFam, "field_march_pack", "rucksack", true, false, 2.4, 3);
+      b.addCharacter(0.85, 0, -1.3, 0, trooperFam, "field_march_pack", "rucksack", true, false, 2.4, 3);
 
       return b.buildInstance({
         cameraPos: new THREE.Vector3(2.8, 3.3, 5.4),
@@ -754,22 +956,19 @@ export function buildDutyDiorama(
       });
     }
 
-    // 8. PHÒNG Ở NỘI VỤ DOANH TRẠI
+    // 8. NỘI VỤ DOANH TRẠI (Officers inspect; Enlisted fold blankets)
     case "barracks_interior": {
-      b.addFloorBase(7.6, 5.4, woodFloorMat, 0x3b2618);
-      const back = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.6, 2.9, 0.2)), wallMat);
-      back.position.set(0, 1.45, -2.45);
-      b.addAsset(back, 1);
+      b.addFloorBase(7.6, 5.6, woodFloorMat, 0x3b2618);
+      b.addCornerWalls(7.6, 5.6, wallMat, wainscotMat, true);
+      b.addPendantLamp(0, 2.85, -0.3, 1);
 
-      // Military double bunk beds + crisp square folded olive blankets
       const blanketMat = b.mat(new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.9 }));
       for (const bx of [-2.0, 2.0]) {
         const bunk = new THREE.Group();
         bunk.position.set(bx, 0, -1.2);
-        const frameMat = steelMat;
         for (const px of [-0.6, 0.6]) {
           for (const pz of [-0.95, 0.95]) {
-            const post = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 8)), frameMat);
+            const post = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 8)), steelMat);
             post.position.set(px, 0.95, pz);
             bunk.add(post);
           }
@@ -786,54 +985,54 @@ export function buildDutyDiorama(
         b.addAsset(bunk, bx < 0 ? 2 : 3);
       }
 
-      const isInspector = spec.protagonistRole === "inspector" || spec.protagonistRole === "leader";
+      const isInspector = spec.isOfficer || spec.protagonistRole === "inspector" || spec.protagonistRole === "leader";
       b.addCharacter(
         isInspector ? 0 : -0.85,
         0,
-        isInspector ? 0.5 : -0.3,
-        isInspector ? 0.25 : -Math.PI * 0.45,
+        isInspector ? 0.55 : -0.3,
+        isInspector ? 0.35 : -Math.PI * 0.45,
         heroFam,
         isInspector ? "inspect_walk" : "fold_blanket",
         isInspector ? "clipboard" : "none",
-        false,
+        isInspector,
         true,
         0,
         4
       );
-      b.addCharacter(0.9, 0, -0.3, Math.PI * 0.45, subFam, "fold_blanket", "none", false, false, 1.3, 3);
+      b.addCharacter(0.9, 0, -0.3, Math.PI * 0.45, trooperFam, "fold_blanket", "none", false, false, 1.3, 3);
 
       return b.buildInstance({
-        cameraPos: new THREE.Vector3(0.4, 3.8, 5.8),
+        cameraPos: new THREE.Vector3(0.5, 3.8, 5.8),
         cameraTarget: new THREE.Vector3(0, 0.85, -0.4),
         bgColor: 0x1a222b,
         fogColor: 0x1a222b,
         ambientIntensity: 1.05,
-        keyIntensity: 1.95,
+        keyIntensity: 2.0,
       });
     }
 
     // 9. GIẢNG ĐƯỜNG CHÍNH TRỊ · QUÂN SỰ
     case "classroom_study": {
       b.addFloorBase(7.6, 5.6, woodFloorMat, 0x3b2618);
-      const wall = new THREE.Group();
-      wall.position.set(0, 1.5, -2.55);
-      const wMesh = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.6, 3.0, 0.2)), wallMat);
+      b.addCornerWalls(7.6, 5.6, wallMat, wainscotMat, true);
+      b.addPendantLamp(0, 2.85, 0.2, 1);
+
+      const boardGroup = new THREE.Group();
+      boardGroup.position.set(0.2, 1.72, -2.54);
       const boardFrame = new THREE.Mesh(b.geo(new THREE.BoxGeometry(3.2, 1.45, 0.08)), wainscotMat);
-      boardFrame.position.set(0, 0.25, 0.11);
       const boardFace = new THREE.Mesh(
         b.geo(new THREE.PlaneGeometry(3.0, 1.28)),
         b.mat(new THREE.MeshStandardMaterial({ map: textures.chalkboard, roughness: 0.78 }))
       );
-      boardFace.position.set(0, 0.25, 0.16);
-      wall.add(wMesh, boardFrame, boardFace);
-      b.addAsset(wall, 1);
+      boardFace.position.z = 0.045;
+      boardGroup.add(boardFrame, boardFace);
+      b.addAsset(boardGroup, 1);
 
       const podium = new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.75, 1.02, 0.55)), wainscotMat);
-      podium.position.set(1.55, 0.51, -1.65);
+      podium.position.set(1.65, 0.51, -1.65);
       podium.castShadow = true;
       b.addAsset(podium, 3);
 
-      // Two rows of student desks
       for (const [dx, dz] of [
         [-1.3, 0.25],
         [0.8, 0.25],
@@ -845,7 +1044,7 @@ export function buildDutyDiorama(
         b.addAsset(dMesh, dx < 0 ? 2 : 3);
       }
 
-      const heroTeaches = spec.protagonistRole === "leader" || spec.protagonistRole === "inspector";
+      const heroTeaches = spec.isOfficer || spec.protagonistRole === "leader" || spec.protagonistRole === "inspector";
       b.addCharacter(
         0.55,
         0,
@@ -864,7 +1063,7 @@ export function buildDutyDiorama(
         0,
         0.78,
         Math.PI,
-        heroTeaches ? subFam : heroFam,
+        heroTeaches ? trooperFam : heroFam,
         "lecture_study",
         "none",
         false,
@@ -875,7 +1074,7 @@ export function buildDutyDiorama(
       b.addCharacter(0.8, 0, 0.78, Math.PI, peerFam, "lecture_study", "none", false, false, 1.9, 3);
 
       return b.buildInstance({
-        cameraPos: new THREE.Vector3(-0.6, 3.9, 5.9),
+        cameraPos: new THREE.Vector3(-0.5, 3.9, 5.9),
         cameraTarget: new THREE.Vector3(0, 0.9, -0.3),
         bgColor: 0x162226,
         fogColor: 0x162226,
@@ -884,14 +1083,12 @@ export function buildDutyDiorama(
       });
     }
 
-    // 10. XƯỞNG BẢO QUẢN TRANG BỊ · VŨ KHÍ
+    // 10. KHU BẢO QUẢN TRANG BỊ (Officers inspect; Troops maintain gear)
     case "armory_equipment": {
       b.addFloorBase(7.6, 5.4, concreteMat, 0x1e293b);
-      const back = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.6, 2.9, 0.2)), wallMat);
-      back.position.set(0, 1.45, -2.45);
-      b.addAsset(back, 1);
+      b.addCornerWalls(7.6, 5.4, wallMat, steelMat, true);
+      b.addPendantLamp(0.2, 2.85, -0.4, 1);
 
-      // Rifle rack + heavy steel workbench
       const rack = new THREE.Mesh(b.geo(new THREE.BoxGeometry(1.8, 1.5, 0.4)), wainscotMat);
       rack.position.set(-1.9, 0.75, -1.9);
       rack.castShadow = true;
@@ -907,8 +1104,14 @@ export function buildDutyDiorama(
       bench.add(bTop, crateProp);
       b.addAsset(bench, 4);
 
-      b.addCharacter(0.15, 0, -1.2, 0, heroFam, "workbench_clean", "wrench", false, true, 0, 4);
-      b.addCharacter(1.25, 0, -1.2, -0.35, subFam, "workbench_clean", "none", false, false, 1.6, 3);
+      if (spec.isOfficer) {
+        b.addCharacter(-0.9, 0, 0.65, 0.45, heroFam, "inspect_walk", "clipboard", true, true, 0, 4);
+        b.addCharacter(0.2, 0, -1.2, 0, trooperFam, "workbench_clean", "wrench", false, false, 0.6, 2);
+        b.addCharacter(1.25, 0, -1.2, -0.35, trooperFam, "workbench_clean", "none", false, false, 1.6, 3);
+      } else {
+        b.addCharacter(0.15, 0, -1.2, 0, heroFam, "workbench_clean", "wrench", false, true, 0, 4);
+        b.addCharacter(1.25, 0, -1.2, -0.35, trooperFam, "workbench_clean", "none", false, false, 1.6, 3);
+      }
 
       return b.buildInstance({
         cameraPos: new THREE.Vector3(1.5, 3.6, 5.6),
@@ -920,10 +1123,9 @@ export function buildDutyDiorama(
       });
     }
 
-    // 11. KHO HẬU CẦN & BẢO ĐẢM
+    // 11. KHO HẬU CẦN & BẢO ĐẢM (Officers inspect inventory; Enlisted move crates)
     case "logistics_supply": {
       b.addFloorBase(7.8, 5.8, concreteMat, 0x334155);
-      // Stacked military supply crates
       for (const [cx, cy, cz] of [
         [-2.2, 0.45, -1.5],
         [-2.2, 1.35, -1.5],
@@ -936,21 +1138,21 @@ export function buildDutyDiorama(
         b.addAsset(crate, cx < 0 ? 2 : 3);
       }
 
-      const heroMoves = spec.protagonistRole === "member";
+      const heroDirects = spec.isOfficer || spec.protagonistRole !== "member";
       b.addCharacter(
         -0.4,
         0,
-        0.55,
-        0.2,
+        0.65,
+        0.25,
         heroFam,
-        heroMoves ? "carry_crate" : "inspect_walk",
-        heroMoves ? "crate" : "clipboard",
+        heroDirects ? "inspect_walk" : "carry_crate",
+        heroDirects ? "clipboard" : "crate",
         true,
         true,
         0,
         4
       );
-      b.addCharacter(1.15, 0, 0.15, -0.4, subFam, "carry_crate", "crate", true, false, 1.2, 3);
+      b.addCharacter(1.15, 0, 0.15, -0.4, trooperFam, "carry_crate", "crate", true, false, 1.2, 3);
 
       return b.buildInstance({
         cameraPos: new THREE.Vector3(2.0, 3.7, 5.9),
@@ -965,13 +1167,11 @@ export function buildDutyDiorama(
     // 12. TRẠM QUÂN Y & SƠ CỨU
     case "first_aid_clinic": {
       b.addFloorBase(7.6, 5.4, concreteMat, 0x334155);
-      const back = new THREE.Mesh(b.geo(new THREE.BoxGeometry(7.6, 2.8, 0.2)), paperMat);
-      back.position.set(0, 1.4, -2.4);
-      b.addAsset(back, 1);
+      b.addCornerWalls(7.6, 5.4, paperMat, steelMat, true);
 
       const crossMat = b.mat(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
       const cross = new THREE.Group();
-      cross.position.set(0, 1.85, -2.26);
+      cross.position.set(0, 1.85, -2.52);
       cross.add(
         new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.6, 0.18, 0.04)), crossMat),
         new THREE.Mesh(b.geo(new THREE.BoxGeometry(0.18, 0.6, 0.04)), crossMat)
@@ -1001,24 +1201,28 @@ export function buildDutyDiorama(
       });
     }
 
-    // 13. VỌNG GÁC & TRỰC BAN
+    // 13. VỌNG GÁC & TRỰC BAN (Enlisted stands post; Junior Officer inspects post with clipboard)
     case "guard_duty": {
       b.addFloorBase(7.8, 5.8, concreteMat, 0x262e3d);
       const booth = new THREE.Group();
       booth.position.set(-1.9, 0, -1.2);
-      const body = new THREE.Mesh(b.geo(new THREE.BoxGeometry(1.4, 2.2, 1.4)), wallMat);
+      const body = new THREE.Mesh(b.geo(new THREE.BoxGeometry(1.45, 2.2, 1.45)), wallMat);
       body.position.y = 1.1;
       body.castShadow = true;
+      const win = new THREE.Mesh(
+        b.geo(new THREE.BoxGeometry(0.8, 0.65, 0.08)),
+        b.mat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: new THREE.Color(0xfbbf24), emissiveIntensity: 0.45 }))
+      );
+      win.position.set(0, 1.45, 0.72);
       const roof = new THREE.Mesh(
         b.geo(new THREE.ConeGeometry(1.25, 0.7, 4)),
         b.mat(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.72 }))
       );
       roof.rotation.y = Math.PI / 4;
       roof.position.y = 2.55;
-      booth.add(body, roof);
+      booth.add(body, win, roof);
       b.addAsset(booth, 2);
 
-      // Barrier gate
       const gate = new THREE.Group();
       gate.position.set(-0.7, 0.88, 0.2);
       const arm = new THREE.Mesh(b.geo(new THREE.CylinderGeometry(0.045, 0.045, 3.2, 8)), paperMat);
@@ -1028,7 +1232,14 @@ export function buildDutyDiorama(
       b.addAsset(gate, 3);
 
       b.addStandingFlag(2.5, -1.8, 2.7, 3);
-      b.addCharacter(0.35, 0, 0.9, 0.1, heroFam, "guard_watch", "rifle", true, true, 0, 4);
+
+      if (spec.isOfficer) {
+        // Enlisted sentry stands watch; Officer hero inspects the guard post
+        b.addCharacter(-0.6, 0, 0.9, 0.2, "enlisted_2", "salute_report", "rifle", true, false, 0.3, 2);
+        b.addCharacter(0.85, 0, 1.05, -0.55, heroFam, "inspect_walk", "clipboard", true, true, 0, 4);
+      } else {
+        b.addCharacter(0.35, 0, 0.9, 0.1, heroFam, "guard_watch", "rifle", true, true, 0, 4);
+      }
 
       return b.buildInstance({
         cameraPos: new THREE.Vector3(2.2, 3.5, 5.9),
@@ -1062,8 +1273,8 @@ export function buildDutyDiorama(
       }
       b.addPineTree(2.8, -1.8, 1.05, 3);
 
-      b.addCharacter(-0.6, 0, 1.45, Math.PI, heroFam, "garden_tend", "watering_can", false, true, 0, 4);
-      b.addCharacter(1.5, 0, -0.35, -Math.PI * 0.5, subFam, "garden_tend", "none", false, false, 1.4, 3);
+      b.addCharacter(-0.6, 0, 1.45, Math.PI, heroFam, spec.isOfficer ? "inspect_walk" : "garden_tend", spec.isOfficer ? "clipboard" : "watering_can", spec.isOfficer, true, 0, 4);
+      b.addCharacter(1.5, 0, -0.35, -Math.PI * 0.5, trooperFam, "garden_tend", "watering_can", false, false, 1.4, 3);
 
       return b.buildInstance({
         cameraPos: new THREE.Vector3(2.2, 3.6, 5.9),
@@ -1075,25 +1286,21 @@ export function buildDutyDiorama(
       });
     }
 
-    // 15. KIỂM TRA THỰC ĐỊA ĐƠN VỊ (DEFAULT / UNIT INSPECTION)
+    // 15. KIỂM TRA THỰC ĐỊA ĐƠN VỊ (featuring 3D Military Command Jeep)
     case "field_inspection":
     default: {
-      b.addFloorBase(7.8, 5.8, concreteMat, 0x334155);
-      b.addStandingFlag(-2.7, -2.0, 2.8, 2);
-      b.addPineTree(2.9, -2.0, 1.05, 3);
+      b.addFloorBase(8.0, 6.0, concreteMat, 0x334155);
+      b.addStandingFlag(-2.85, -2.15, 2.85, 2);
+      b.addPineTree(3.0, -2.15, 1.05, 3);
+      b.addCommandJeep(1.9, -0.75, -0.45, 3);
 
-      const gearStand = new THREE.Mesh(b.geo(new THREE.BoxGeometry(1.6, 0.75, 0.8)), crateMat);
-      gearStand.position.set(1.7, 0.375, -1.2);
-      gearStand.castShadow = true;
-      b.addAsset(gearStand, 3);
-
-      b.addCharacter(-0.5, 0, 0.75, 0.32, heroFam, "inspect_walk", "clipboard", true, true, 0, 4);
-      b.addCharacter(1.05, 0, 0.35, -0.65, subFam, "salute_report", "none", true, false, 0.5, 3);
-      b.addCharacter(-1.6, 0, -0.6, 0.25, peerFam, "salute_report", "none", true, false, 1.3, 2);
+      b.addCharacter(-0.65, 0, 0.85, 0.35, heroFam, "inspect_walk", "clipboard", true, true, 0, 4);
+      b.addCharacter(0.85, 0, 0.65, -0.75, subFam, "salute_report", "none", true, false, 0.5, 3);
+      b.addCharacter(-1.65, 0, -0.5, 0.3, trooperFam, "salute_report", "none", true, false, 1.3, 2);
 
       return b.buildInstance({
-        cameraPos: new THREE.Vector3(2.1, 3.6, 6.0),
-        cameraTarget: new THREE.Vector3(0, 0.85, -0.1),
+        cameraPos: new THREE.Vector3(2.2, 3.6, 6.1),
+        cameraTarget: new THREE.Vector3(0.1, 0.85, -0.1),
         bgColor: 0x182b38,
         fogColor: 0x182b38,
         ambientIntensity: 1.12,
