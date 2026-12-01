@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Crown, Zap } from "lucide-react";
 import { GameState, RankStep } from "../game/types";
 import { RANK_FAMILIES } from "../game/rankFamilies";
@@ -12,6 +12,7 @@ import {
 } from "../game/xpEngine";
 import { ensureEnergyState, getEnergyMultiplier, isEnergyActive } from "../game/energyEngine";
 import { RankBadge } from "./RankBadge";
+import { XpPlasmaBurstSignal, XpPlasmaOverlay } from "./XpPlasmaOverlay";
 
 type HomeXpJourneyProps = {
   state: GameState;
@@ -70,6 +71,64 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
   const displayTargetXp = Math.max(0, Math.round(nextThresholdTicks / xpTicksPerXp)).toLocaleString("vi-VN");
 
   const targetPercentage = getDisplayedXpPercentage(isMaxRank ? totalEarnedTicks : currentTicks, reqTicks);
+  const isNearPromotion = !isMaxRank && !isFull && targetPercentage >= 95;
+
+  const prevTicksRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [burstSignal, setBurstSignal] = useState<XpPlasmaBurstSignal>({
+    seq: 0,
+    deltaXp: 0,
+    intense: false,
+  });
+  const [isShaking, setIsShaking] = useState(false);
+
+  const triggerShake = () => {
+    if (reducedMotion) return;
+    setIsShaking(false);
+    requestAnimationFrame(() => setIsShaking(true));
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = setTimeout(() => setIsShaking(false), 320);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevTicksRef.current === null) {
+      prevTicksRef.current = totalEarnedTicks;
+      return;
+    }
+    if (totalEarnedTicks < prevTicksRef.current) {
+      // Save switched or reset
+      prevTicksRef.current = totalEarnedTicks;
+      return;
+    }
+    const deltaXp = Math.floor((totalEarnedTicks - prevTicksRef.current) / xpTicksPerXp);
+    if (deltaXp >= 1) {
+      prevTicksRef.current += deltaXp * xpTicksPerXp;
+      const intense = deltaXp >= 2;
+      setBurstSignal((prev) => ({ seq: prev.seq + 1, deltaXp, intense }));
+      if (intense) {
+        triggerShake();
+      }
+    }
+  }, [totalEarnedTicks, xpTicksPerXp, reducedMotion]);
+
+  const handleTrackTapPulse = () => {
+    if (reducedMotion) return;
+    setBurstSignal((prev) => ({ seq: prev.seq + 1, deltaXp: 0, intense: false }));
+  };
+
+  const trackStateClass = isFull
+    ? "home-xp-plasma-track--full border-amber-400 ring-2 ring-amber-400/50"
+    : isNearPromotion
+    ? "home-xp-plasma-track--near border-orange-400 ring-2 ring-orange-400/60"
+    : hasEnergyBoost
+    ? "home-xp-plasma-track--boost border-amber-300 ring-2 ring-amber-400/70"
+    : "home-xp-plasma-track--normal theme-progress-track border-sky-400/45";
 
   const endpointBadgeSize = compact ? 35 : 50;
 
@@ -81,14 +140,22 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
           compact ? "text-[9px] sm:text-[10px] mb-0.5" : "text-xs sm:text-sm mb-1"
         }`}
       >
-        <span className={isFull ? "text-amber-300 font-extrabold" : "theme-text-accent font-extrabold"}>
+        <span
+          className={
+            isFull
+              ? "text-amber-300 font-extrabold"
+              : isNearPromotion
+              ? "text-orange-300 font-extrabold"
+              : "theme-text-accent font-extrabold"
+          }
+        >
           {isJourneyCompleted ? "TỐI ĐA" : `${targetPercentage.toFixed(1)}%`}
         </span>
       </div>
 
       {/* 3-Region Layout on a Single Row - Perfectly Centered */}
       <div
-        className={`relative z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center w-full max-w-full overflow-hidden ${
+        className={`relative z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center w-full max-w-full overflow-visible ${
           compact ? "gap-1.5 sm:gap-2" : "gap-2 sm:gap-3"
         }`}
       >
@@ -117,35 +184,66 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
 
         {/* ==================== 2. CENTER (MAIN XP JOURNEY BAR) ==================== */}
         <div className="flex items-center justify-center w-full min-w-0">
-          {/* XP Track Container */}
           <div
-            className={`home-xp-command-track continuous-progress-track relative w-full ${
-              compact ? "h-[31px] sm:h-[36px] p-0.5" : "h-[45px] sm:h-[52px] p-1"
-            } rounded-none bg-slate-950 border ${
-              isFull
-                ? "border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(250,204,21,0.5)]"
-                : hasEnergyBoost
-                ? "border-amber-300 ring-2 ring-amber-400/70 shadow-[0_0_25px_rgba(251,191,36,0.7)]"
-                : "theme-progress-track"
-            } overflow-hidden transition-all duration-300 shadow-inner flex items-center`}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={targetPercentage}
-            aria-label={`Tiến độ XP từ ${currentRank.displayName} đến ${nextRank?.displayName || "Tối Cao"}: ${displayCurrentXp} XP trên ${displayTargetXp} XP`}
+            className={`relative w-full min-w-0 ${isShaking ? "home-xp-plasma-shake" : ""} ${
+              reducedMotion ? "" : "cursor-pointer"
+            }`}
+            onClick={handleTrackTapPulse}
           >
-            {/* Background Connector Line */}
+            {/* XP Track Container */}
             <div
-              className={`absolute inset-0 pointer-events-none z-0 ${
-                hasEnergyBoost
-                  ? "bg-gradient-to-r from-amber-500/15 via-yellow-400/20 to-amber-500/15 animate-pulse"
-                  : "theme-bg-soft"
-              }`}
+              className={`home-xp-command-track continuous-progress-track relative w-full ${
+                compact ? "h-[31px] sm:h-[36px] p-0.5" : "h-[45px] sm:h-[52px] p-1"
+              } rounded-none bg-slate-950 border ${trackStateClass} overflow-hidden transition-all duration-300 shadow-inner flex items-center`}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={targetPercentage}
+              aria-label={`Tiến độ XP từ ${currentRank.displayName} đến ${nextRank?.displayName || "Tối Cao"}: ${displayCurrentXp} XP trên ${displayTargetXp} XP`}
+            >
+              {/* Background Connector Line */}
+              <div
+                className={`absolute inset-0 pointer-events-none z-0 ${
+                  hasEnergyBoost
+                    ? "bg-gradient-to-r from-amber-500/15 via-yellow-400/20 to-amber-500/15 animate-pulse"
+                    : "theme-bg-soft"
+                }`}
+              />
+
+              {/* Static Fill Bar Fallback (shown when reducedMotion is enabled) */}
+              {reducedMotion && (
+                <div
+                  className={`continuous-progress-fill h-full rounded-none relative overflow-hidden z-10 transition-[width] duration-300 ease-out ${
+                    isFull
+                      ? "bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300"
+                      : hasEnergyBoost
+                      ? "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-200 brightness-110"
+                      : "theme-progress-fill"
+                  }`}
+                  style={{ width: `${targetPercentage}%` }}
+                />
+              )}
+            </div>
+
+            {/* Dual-Layer Xung Điện Plasma Canvas */}
+            <XpPlasmaOverlay
+              targetPercentage={targetPercentage}
+              multiplier={currentMult}
+              hasEnergyBoost={hasEnergyBoost}
+              isNearPromotion={isNearPromotion}
+              isFull={isFull}
+              compact={compact}
+              reducedMotion={reducedMotion}
+              burstSignal={burstSignal}
             />
 
             {/* Energy Boost Icon inside XP Bar on Left */}
             {hasEnergyBoost && (
-              <div className={`absolute ${compact ? "left-1" : "left-2 sm:left-2.5"} z-30 flex items-center justify-center pointer-events-none`}>
+              <div
+                className={`absolute top-1/2 -translate-y-1/2 ${
+                  compact ? "left-1" : "left-2 sm:left-2.5"
+                } z-30 flex items-center justify-center pointer-events-none`}
+              >
                 <div
                   className={`${
                     compact ? "p-0.5" : "p-1"
@@ -159,27 +257,6 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
                 </div>
               </div>
             )}
-
-            {/* Fill Bar */}
-            <div
-              className={`continuous-progress-fill h-full rounded-none relative overflow-hidden z-10 transition-[width] duration-300 ease-out ${
-                isFull
-                  ? "bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.6)]"
-                  : hasEnergyBoost
-                  ? "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-200 shadow-[0_0_22px_rgba(251,191,36,0.9)] brightness-110"
-                  : "theme-progress-fill"
-              }`}
-              style={{ width: `${targetPercentage}%` }}
-            >
-              {/* Shimmer / Energy flow overlay */}
-              {!reducedMotion && !isFull && (
-                <div
-                  className={`absolute inset-0 bg-[linear-gradient(90deg,transparent_0%,rgba(255,255,255,0.4)_50%,transparent_100%)] ${
-                    hasEnergyBoost ? "animate-[shimmer_1.5s_infinite_linear]" : "animate-[shimmer_2.5s_infinite_linear]"
-                  }`}
-                />
-              )}
-            </div>
 
             {/* Overlay Text inside Bar */}
             <div
@@ -226,7 +303,9 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenRankDetail?.(nextRank.rankIndex)}
-                className="theme-focus flex flex-col items-center justify-center rounded-full focus:outline-none cursor-pointer"
+                className={`theme-focus flex flex-col items-center justify-center rounded-full focus:outline-none cursor-pointer ${
+                  (isNearPromotion || isFull) && !reducedMotion ? "home-xp-next-rank-charged" : ""
+                }`}
                 title={`Xem chi tiết cấp kế tiếp ${nextRank.displayName}`}
               >
                 <RankBadge
