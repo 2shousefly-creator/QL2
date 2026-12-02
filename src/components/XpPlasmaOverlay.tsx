@@ -40,13 +40,14 @@ type Shockwave = {
 };
 
 type FloatingText = {
+  startX: number;
+  startY: number;
+  ctrlOffsetX: number;
+  ctrlOffsetY: number;
   x: number;
   y: number;
-  vx: number;
-  vy: number;
-  swayFreq: number;
-  swayAmp: number;
-  swayPhase: number;
+  repulseX: number;
+  repulseY: number;
   w: number;
   h: number;
   text: string;
@@ -190,10 +191,10 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
       });
     };
 
-    const spawnNonOverlappingFloatingXp = (
+    const spawnConvergingFloatingXp = (
       roundedXp: number,
-      anchorX: number,
-      anchorY: number,
+      targetX: number,
+      targetY: number,
       isCool: boolean,
       isCompact: boolean
     ) => {
@@ -202,24 +203,30 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
       const estW = text.length * (isCompact ? 4.0 : isBigBurst ? 5.1 : 4.6) + 8;
       const estH = isCompact ? 10 : isBigBurst ? 14 : 12;
       const marginX = estW * 0.5 + 4;
+      const marginY = estH * 0.5 + 3;
       const minX = Math.min(fxW * 0.5, marginX);
       const maxX = Math.max(minX, fxW - marginX);
+      const minY = Math.min(fxH * 0.5, marginY);
+      const maxY = Math.max(minY, fxH - marginY);
       const clampX = (val: number) => Math.max(minX, Math.min(maxX, val));
+      const clampY = (val: number) => Math.max(minY, Math.min(maxY, val));
 
       laneFlip *= -1;
-      const baseOriginY = Math.max(estH + 6, Math.min(fxH - 12, anchorY - (isCompact ? 4 : 6)));
+      const minRadius = isCompact ? 22 : 30;
+      const maxRadius = isCompact ? 36 : 54;
 
-      // Sample 9 randomized candidates around anchor and pick maximum clearance
-      let bestX = clampX(anchorX + laneFlip * (10 + Math.random() * 16));
-      let bestY = baseOriginY;
+      // Sample 12 outer-ring candidates biased toward upper/lower arcs around the focal tip
+      let bestX = clampX(targetX + laneFlip * 24);
+      let bestY = clampY(targetY - (isCompact ? 24 : 34));
       let bestMinDist = -1;
 
-      for (let i = 0; i < 9; i++) {
-        const sign = i % 2 === 0 ? laneFlip : -laneFlip;
-        const spreadX = (i === 0 ? 0.35 : 0.25 + Math.random() * 0.95) * (isCompact ? 26 : 42) * sign;
-        const spreadY = (Math.random() - 0.55) * (isCompact ? 12 : 18);
-        const cx = clampX(anchorX + spreadX);
-        const cy = Math.max(estH + 4, Math.min(fxH - 10, baseOriginY + spreadY));
+      for (let i = 0; i < 12; i++) {
+        const verticalSign = (i % 3 === 2 ? -1 : 1) * (laneFlip > 0 ? -1 : 1);
+        const horizSpread = (Math.random() - 0.5) * 2.1; // wide arc across top/bottom
+        const angle = (verticalSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5) + horizSpread * 0.95;
+        const radius = minRadius + Math.random() * (maxRadius - minRadius);
+        const cx = clampX(targetX + Math.cos(angle) * radius * 1.25);
+        const cy = clampY(targetY + Math.sin(angle) * radius);
 
         let minClearance = Number.POSITIVE_INFINITY;
         for (const other of floatingTexts) {
@@ -235,21 +242,24 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         }
       }
 
-      // Compute natural randomized flight angle (fan upward -52°..+52°) nudged away from nearby labels
-      let angleBias = (Math.random() - 0.5) * 1.65 + (bestX - anchorX) * 0.014;
-      angleBias = Math.max(-0.92, Math.min(0.92, angleBias));
-      const speed = (isCompact ? 24 : 32) + Math.random() * (isBigBurst ? 18 : 14);
-      const vx = Math.sin(angleBias) * speed;
-      const vy = -Math.cos(angleBias) * speed;
+      // Randomized perpendicular Bézier curve bend for natural magnetic plasma absorption
+      const dxToTip = targetX - bestX;
+      const dyToTip = targetY - bestY;
+      const len = Math.max(1, Math.hypot(dxToTip, dyToTip));
+      const perpX = -dyToTip / len;
+      const perpY = dxToTip / len;
+      const bendDir = Math.random() < 0.5 ? -1 : 1;
+      const bendMag = ((isCompact ? 6 : 10) + Math.random() * (isCompact ? 6 : 12)) * bendDir;
 
       floatingTexts.push({
+        startX: bestX,
+        startY: bestY,
+        ctrlOffsetX: perpX * bendMag,
+        ctrlOffsetY: perpY * bendMag,
         x: bestX,
         y: bestY,
-        vx,
-        vy,
-        swayFreq: 3.2 + Math.random() * 2.5,
-        swayAmp: (isCompact ? 4 : 7) + Math.random() * 6,
-        swayPhase: Math.random() * Math.PI * 2,
+        repulseX: 0,
+        repulseY: 0,
         w: estW,
         h: estH,
         text,
@@ -372,10 +382,10 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
           const xpPerUnit = cur.xpTicksPerXp ?? 600_000;
           const roundedXp = Math.round((ticksToShow / xpPerUnit) * 10_000) / 10_000;
           if (roundedXp > 0) {
-            spawnNonOverlappingFloatingXp(
+            spawnConvergingFloatingXp(
               roundedXp,
               tipFxX,
-              offsetY + innerH * 0.28,
+              midY,
               isCool,
               Boolean(cur.compact)
             );
@@ -580,23 +590,40 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         fxCtx.restore();
       }
 
-      // Update floating +XP numbers with live anti-overlap separation
+      // Update converging +XP numbers along curved Bézier trajectories into the focal tip
       for (let i = floatingTexts.length - 1; i >= 0; i--) {
         const f = floatingTexts[i];
         f.life += dt;
         if (f.life >= f.maxLife) {
           floatingTexts.splice(i, 1);
+          // Absorption glint & mini-sparks at the focal tip when XP packet merges into bar
+          if (fillW > 2) {
+            burstFlash = Math.min(1, burstFlash + (f.isBigBurst ? 0.45 : 0.16));
+            const absorbSparks = cur.compact ? (f.isBigBurst ? 4 : 1) : f.isBigBurst ? 6 : 2;
+            for (let k = 0; k < absorbSparks; k++) {
+              spawnSpark(tipFxX, midY + (Math.random() - 0.5) * 10, f.isBigBurst ? 1.05 : 0.72, true, f.isCool);
+            }
+          }
           continue;
         }
-        const swayVx = Math.cos(f.life * f.swayFreq + f.swayPhase) * f.swayAmp;
-        f.x += (f.vx + swayVx) * dt;
-        f.y += f.vy * dt;
-        f.vy *= Math.pow(0.86, dt * 6);
-        f.x = Math.max(f.w * 0.5 + 4, Math.min(fxW - f.w * 0.5 - 4, f.x));
-        f.y = Math.max(f.h + 2, f.y);
+        const u = Math.min(1, f.life / f.maxLife);
+        // Gentle outside hover during hold, then accelerating magnetic pull into the tip
+        const t = 0.25 * u + 0.75 * (u * u * u);
+        const ctrlX = (f.startX + tipFxX) * 0.5 + f.ctrlOffsetX;
+        const ctrlY = (f.startY + midY) * 0.5 + f.ctrlOffsetY;
+        const oneMinusT = 1 - t;
+        const baseX = oneMinusT * oneMinusT * f.startX + 2 * oneMinusT * t * ctrlX + t * t * tipFxX;
+        const baseY = oneMinusT * oneMinusT * f.startY + 2 * oneMinusT * t * ctrlY + t * t * midY;
+
+        // Dampen anti-overlap offset smoothly to 0 as packet merges into focal tip
+        const repulseWeight = Math.max(0, 1 - u * u);
+        f.repulseX *= Math.pow(0.88, dt * 10);
+        f.repulseY *= Math.pow(0.88, dt * 10);
+        f.x = Math.max(f.w * 0.5 + 4, Math.min(fxW - f.w * 0.5 - 4, baseX + f.repulseX * repulseWeight));
+        f.y = Math.max(f.h * 0.5 + 2, Math.min(fxH - f.h * 0.5 - 2, baseY + f.repulseY * repulseWeight));
       }
 
-      // Pairwise repulsion so numbers never overlap or crowd each other
+      // Pairwise repulsion so converging numbers stay cleanly separated mid-flight
       for (let i = 0; i < floatingTexts.length; i++) {
         for (let j = i + 1; j < floatingTexts.length; j++) {
           const a = floatingTexts[i];
@@ -612,12 +639,16 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
             const dirY = dy === 0 ? -1 : Math.sign(dy);
             if (overlapX * 0.6 < overlapY) {
               const pushX = overlapX * 0.45;
+              a.repulseX -= dirX * pushX;
+              b.repulseX += dirX * pushX;
               a.x = Math.max(a.w * 0.5 + 4, Math.min(fxW - a.w * 0.5 - 4, a.x - dirX * pushX));
               b.x = Math.max(b.w * 0.5 + 4, Math.min(fxW - b.w * 0.5 - 4, b.x + dirX * pushX));
             } else {
               const pushY = overlapY * 0.45;
-              a.y = Math.max(a.h + 2, a.y - dirY * pushY);
-              b.y = Math.max(b.h + 2, b.y + dirY * pushY);
+              a.repulseY -= dirY * pushY;
+              b.repulseY += dirY * pushY;
+              a.y = Math.max(a.h * 0.5 + 2, Math.min(fxH - a.h * 0.5 - 2, a.y - dirY * pushY));
+              b.y = Math.max(b.h * 0.5 + 2, Math.min(fxH - b.h * 0.5 - 2, b.y + dirY * pushY));
             }
           }
         }
@@ -625,11 +656,18 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
 
       for (let i = 0; i < floatingTexts.length; i++) {
         const f = floatingTexts[i];
-        const alpha =
+        const popInAlpha = f.life < 0.07 ? f.life / 0.07 : 1;
+        const fadeOutAlpha =
           f.life <= f.holdDuration
             ? 1
             : Math.max(0, 1 - Math.pow((f.life - f.holdDuration) / FADE_DURATION_SEC, 1.45));
-        const popScale = f.life < 0.05 ? 0.86 + (f.life / 0.05) * 0.14 : 1;
+        const alpha = popInAlpha * fadeOutAlpha;
+        const popScale =
+          f.life < 0.07
+            ? 0.84 + (f.life / 0.07) * 0.16
+            : f.life <= f.holdDuration
+            ? 1
+            : 1 - ((f.life - f.holdDuration) / FADE_DURATION_SEC) * 0.44;
         const fontSize = cur.compact ? (f.isBigBurst ? 7.5 : 6.6) : f.isBigBurst ? 9.4 : 7.9;
 
         fxCtx.save();
@@ -673,10 +711,10 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         <canvas ref={innerCanvasRef} className="w-full h-full block" />
       </div>
 
-      {/* Layer 2: Overflow sparks, plasma electric arcs, shockwaves & +XP */}
+      {/* Layer 2: Overflow sparks, plasma electric arcs, shockwaves & converging +XP */}
       <div
         className={`absolute ${
-          compact ? "-top-8 -bottom-3 -inset-x-2" : "-top-11 -bottom-4 -inset-x-3"
+          compact ? "-top-8 -bottom-6 -inset-x-2" : "-top-11 -bottom-9 -inset-x-3"
         } z-25 pointer-events-none`}
       >
         <canvas ref={fxCanvasRef} className="w-full h-full block" />
