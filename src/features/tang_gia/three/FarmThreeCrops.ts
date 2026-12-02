@@ -185,7 +185,7 @@ export class FarmThreeCrops {
     // Shared instanced soil clods & outer border grass tufts (very high detail at minimal draw calls)
     const clodGeo = this.trackGeo(new THREE.DodecahedronGeometry(0.036, 1));
     this.clodInstanced = new THREE.InstancedMesh(clodGeo, this.matSoilClod, 24 * CLODS_PER_PLOT);
-    this.clodInstanced.castShadow = true;
+    this.clodInstanced.castShadow = false;
     this.clodInstanced.receiveShadow = true;
     this.group.add(this.clodInstanced);
 
@@ -287,13 +287,13 @@ export class FarmThreeCrops {
       );
 
       const soilBaseMesh = new THREE.Mesh(soilBaseGeo, soilMat);
-      soilBaseMesh.position.y = 0.08;
+      soilBaseMesh.position.y = 0.065;
       soilBaseMesh.receiveShadow = true;
       soilBaseMesh.userData.hitTarget = { type: 'plot', index: i };
       root.add(soilBaseMesh);
 
       const soilSculptedMesh = new THREE.Mesh(soilSculptedGeo, soilMat);
-      soilSculptedMesh.position.y = 0.15;
+      soilSculptedMesh.position.y = 0.152;
       soilSculptedMesh.castShadow = true;
       soilSculptedMesh.receiveShadow = true;
       soilSculptedMesh.userData.hitTarget = { type: 'plot', index: i };

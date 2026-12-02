@@ -187,18 +187,19 @@ export class FarmThreeAtmosphere {
     scene.add(this.hemiLight);
 
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 600;
-    const shadowRes = isMobile ? 1024 : 2048;
+    const shadowRes = isMobile ? 512 : 1024;
     this.dirLight = new THREE.DirectionalLight(0xfff8e6, 2.45);
     this.dirLight.position.set(14, 26, 14);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.dirLight.shadow.camera.near = 4;
-    this.dirLight.shadow.camera.far = 78;
-    this.dirLight.shadow.camera.left = -25;
-    this.dirLight.shadow.camera.right = 25;
-    this.dirLight.shadow.camera.top = 25;
-    this.dirLight.shadow.camera.bottom = -25;
+    this.dirLight.shadow.camera.far = 68;
+    this.dirLight.shadow.camera.left = -22;
+    this.dirLight.shadow.camera.right = 22;
+    this.dirLight.shadow.camera.top = 22;
+    this.dirLight.shadow.camera.bottom = -22;
     this.dirLight.shadow.bias = -0.001;
+    this.dirLight.shadow.normalBias = 0.035;
     scene.add(this.dirLight);
 
     // 3D Falling Rain

@@ -480,7 +480,7 @@ export class FarmThreeEnvironment {
         for (let tier = 0; tier < 4; tier++) {
           const r = (1.14 - tier * 0.21) * scale;
           const h = (1.3 - tier * 0.14) * scale;
-          const cone = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(r, h, 16)), foliageMat);
+          const cone = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(r, h, 12)), foliageMat);
           cone.position.y = (1.52 + tier * 0.66) * scale;
           cone.castShadow = true;
           cone.receiveShadow = true;
@@ -498,7 +498,7 @@ export class FarmThreeEnvironment {
         ];
         for (const [ox, oy, oz, r] of puffs) {
           const sphere = new THREE.Mesh(
-            this.trackGeo(new THREE.IcosahedronGeometry(r * scale, 3)),
+            this.trackGeo(new THREE.IcosahedronGeometry(r * scale, 2)),
             foliageMat
           );
           sphere.position.set(ox * scale, oy * scale, oz * scale);
@@ -514,23 +514,23 @@ export class FarmThreeEnvironment {
     };
 
     const treeSpots: [number, number, number, boolean][] = [
-      [-1.5, -0.8, 1.25, false],
-      [1.8, -1.5, 1.1, true],
-      [5.5, -1.6, 1.3, false],
-      [9.8, -1.4, 1.2, false],
-      [13.8, -1.5, 1.15, true],
-      [17.6, -0.5, 1.3, false],
-      [18.8, 3.2, 1.25, true],
-      [18.8, 7.5, 1.15, false],
-      [18.8, 11.8, 1.3, true],
-      [17.5, 15.0, 1.2, false],
-      [12.4, 15.2, 1.05, true],
-      [7.2, 14.8, 1.25, false],
-      [3.0, 15.0, 1.15, true],
-      [-1.5, 14.4, 1.2, false],
-      [-1.8, 10.2, 1.1, true],
-      [-1.8, 6.2, 1.25, false],
-      [-1.8, 2.4, 1.15, true],
+      [-0.85, -0.8, 1.22, false],
+      [1.8, -1.3, 1.1, true],
+      [5.5, -1.35, 1.28, false],
+      [9.8, -1.25, 1.2, false],
+      [13.8, -1.3, 1.15, true],
+      [17.5, -0.5, 1.22, false],
+      [17.8, 3.2, 1.18, true],
+      [17.9, 5.2, 1.12, false],
+      [17.9, 13.8, 1.15, true],
+      [17.1, 14.3, 1.12, false],
+      [12.4, 14.2, 1.05, true],
+      [7.2, 14.0, 1.2, false],
+      [3.0, 14.1, 1.15, true],
+      [-0.8, 14.0, 1.15, false],
+      [-1.0, 10.2, 1.1, true],
+      [-1.1, 6.2, 1.18, false],
+      [-1.0, 2.4, 1.12, true],
       [9.9, 1.8, 0.95, false],
       [13.4, -0.2, 1.05, false],
     ];
@@ -724,10 +724,11 @@ export class FarmThreeEnvironment {
         gy >= FARM_PEN.top - 0.3 &&
         gy <= FARM_PEN.bottom + 0.3;
       const inBuildings = gx >= 9.6 && gx <= 15.5 && gy >= -0.3 && gy <= 4.4;
-      const inRiver = wz <= -11.75 && wz >= -18.9;
-      const inSouthRoad = wz >= 11.7 && wz <= 16.8;
-      const inEastRoad = wx >= 14.7 && wx <= 19.4;
-      if (inGardenRect || inPenRect || inBuildings || inRiver || inSouthRoad || inEastRoad) continue;
+      const inRiverOrPromenade = wz <= -11.75 && wz >= -21.45;
+      const inSouthCorridor = wz >= 10.8 && wz <= 17.6;
+      const inEastCorridor = wx >= 13.95 && wx <= 19.3;
+      const inWestCorridor = wx <= -13.65 && wx >= -19.0;
+      if (inGardenRect || inPenRect || inBuildings || inRiverOrPromenade || inSouthCorridor || inEastCorridor || inWestCorridor) continue;
       candidates.push({ x: wx, z: wz, scale: 0.85 + (i % 7) * 0.1, rot: (i * 1.1) % (Math.PI * 2) });
     }
 
@@ -1168,12 +1169,20 @@ export class FarmThreeEnvironment {
     this.group.add(water);
 
     // Gentle sandy/pebble riverbank strips along south & north edges
-    const bankMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xc2ab82, roughness: 0.95 }));
+    const bankMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xc2ab82,
+        roughness: 0.95,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
     for (const bz of [-12.35, -18.55]) {
       const bankGeo = this.trackGeo(new THREE.PlaneGeometry(84, 0.85));
       bankGeo.rotateX(-Math.PI / 2);
       const bank = new THREE.Mesh(bankGeo, bankMat);
-      bank.position.set(0, 0.014, bz);
+      bank.position.set(0, 0.018, bz);
       bank.receiveShadow = true;
       this.group.add(bank);
     }
@@ -1396,45 +1405,61 @@ export class FarmThreeEnvironment {
   }
 
   private buildOuterRoadsAndTraffic() {
-    const gravelMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x8d877a, roughness: 0.94 }));
+    const gravelMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x8d877a,
+        roughness: 0.94,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
     const asphaltMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.asphaltRoad,
         roughness: 0.88,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
 
     // 1. Wide South Main Road (x in [-48, 48], z = 14.2)
-    const southShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(96, 4.3));
+    const southShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(96, 4.0));
     southShoulderGeo.rotateX(-Math.PI / 2);
     const southShoulder = new THREE.Mesh(southShoulderGeo, gravelMat);
-    southShoulder.position.set(0, 0.015, 14.2);
+    southShoulder.position.set(0, 0.032, 14.2);
     southShoulder.receiveShadow = true;
     this.group.add(southShoulder);
 
-    const southRoadGeo = this.trackGeo(new THREE.PlaneGeometry(96, 3.4));
+    const southRoadGeo = this.trackGeo(new THREE.PlaneGeometry(96, 3.2));
     southRoadGeo.rotateX(-Math.PI / 2);
     const southRoad = new THREE.Mesh(southRoadGeo, asphaltMat);
-    southRoad.position.set(0, 0.028, 14.2);
+    southRoad.position.set(0, 0.056, 14.2);
     southRoad.receiveShadow = true;
     this.group.add(southRoad);
 
-    // 2. East Connecting Avenue (x = 17.1, z from -24 to +24, bridging across the northern river)
-    const eastShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(48, 3.8));
-    eastShoulderGeo.rotateX(-Math.PI / 2);
-    const eastShoulder = new THREE.Mesh(eastShoulderGeo, gravelMat);
-    eastShoulder.rotation.y = Math.PI / 2;
-    eastShoulder.position.set(17.1, 0.011, 2.0);
-    eastShoulder.receiveShadow = true;
-    this.group.add(eastShoulder);
+    // 2. East Connecting Avenue (x = 17.1), split cleanly around South Road (z in [12.2, 16.2]) to prevent Z-fighting
+    for (const seg of [
+      { cz: -4.9, len: 34.2 },
+      { cz: 21.1, len: 9.8 },
+    ]) {
+      const eastShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(seg.len, 3.8));
+      eastShoulderGeo.rotateX(-Math.PI / 2);
+      const eastShoulder = new THREE.Mesh(eastShoulderGeo, gravelMat);
+      eastShoulder.rotation.y = Math.PI / 2;
+      eastShoulder.position.set(17.1, 0.026, seg.cz);
+      eastShoulder.receiveShadow = true;
+      this.group.add(eastShoulder);
 
-    const eastRoadGeo = this.trackGeo(new THREE.PlaneGeometry(48, 3.0));
-    eastRoadGeo.rotateX(-Math.PI / 2);
-    const eastRoad = new THREE.Mesh(eastRoadGeo, asphaltMat);
-    eastRoad.rotation.y = Math.PI / 2;
-    eastRoad.position.set(17.1, 0.022, 2.0);
-    eastRoad.receiveShadow = true;
-    this.group.add(eastRoad);
+      const eastRoadGeo = this.trackGeo(new THREE.PlaneGeometry(seg.len, 3.0));
+      eastRoadGeo.rotateX(-Math.PI / 2);
+      const eastRoad = new THREE.Mesh(eastRoadGeo, asphaltMat);
+      eastRoad.rotation.y = Math.PI / 2;
+      eastRoad.position.set(17.1, 0.048, seg.cz);
+      eastRoad.receiveShadow = true;
+      this.group.add(eastRoad);
+    }
 
     // Roadside white/red safety bollards along South Road
     const postMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 }));

@@ -111,10 +111,8 @@ export class FarmThreeVillage {
     g.add(plinth, pole, arm, cap, bulb);
 
     if (withLight) {
-      const light = new THREE.PointLight(0xffcf78, 0, 14, 0.9);
-      light.position.set(0.3, 2.3, 0);
-      g.add(light);
-      this.villageLampLights.push({ light, maxIntensity: 10.5 });
+      // Rely on glowing emissive bulbs + ground light-pool decals instead of extra dynamic PointLights
+      // so mobile GPUs avoid 10+ dynamic point lights per fragment during pan/zoom.
     }
 
     const poolGeo = this.trackGeo(new THREE.PlaneGeometry(7.2, 7.2));
@@ -126,47 +124,73 @@ export class FarmThreeVillage {
         opacity: 0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
     this.villageLightPoolMats.push(poolMat);
     const pool = new THREE.Mesh(poolGeo, poolMat);
-    pool.position.set(0.25, 0.045, 0);
+    pool.position.set(0.25, 0.088, 0);
     g.add(pool);
 
     this.group.add(g);
   }
 
   private buildVillageRoadsAndWalkways() {
-    const gravelMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x9b9484, roughness: 0.92 }));
-    const sidewalkMat = this.trackMat(new THREE.MeshStandardMaterial({ map: this.textures.cobble, roughness: 0.86 }));
+    const gravelMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x9b9484,
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
+    const sidewalkMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: this.textures.cobble,
+        roughness: 0.86,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
+    );
     const asphaltMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.asphaltRoad,
         roughness: 0.86,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
     const woodMat = this.trackMat(new THREE.MeshStandardMaterial({ map: this.textures.wood, roughness: 0.82 }));
 
-    // 1. West Village Lane (x = -16.8, z in [-12.2, 26])
-    const westShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(38.5, 3.9));
-    westShoulderGeo.rotateX(-Math.PI / 2);
-    const westShoulder = new THREE.Mesh(westShoulderGeo, gravelMat);
-    westShoulder.rotation.y = Math.PI / 2;
-    westShoulder.position.set(-16.8, 0.012, 7.0);
-    westShoulder.receiveShadow = true;
-    this.group.add(westShoulder);
+    // 1. West Village Lane (x = -16.8), split cleanly around South Road (z in [12.2, 16.2]) to prevent Z-fighting
+    for (const seg of [
+      { cz: 0.0, len: 24.4 },
+      { cz: 21.2, len: 10.0 },
+    ]) {
+      const westShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(seg.len, 3.9));
+      westShoulderGeo.rotateX(-Math.PI / 2);
+      const westShoulder = new THREE.Mesh(westShoulderGeo, gravelMat);
+      westShoulder.rotation.y = Math.PI / 2;
+      westShoulder.position.set(-16.8, 0.026, seg.cz);
+      westShoulder.receiveShadow = true;
+      this.group.add(westShoulder);
 
-    const westRoadGeo = this.trackGeo(new THREE.PlaneGeometry(38.5, 3.0));
-    westRoadGeo.rotateX(-Math.PI / 2);
-    const westRoad = new THREE.Mesh(westRoadGeo, asphaltMat);
-    westRoad.rotation.y = Math.PI / 2;
-    westRoad.position.set(-16.8, 0.023, 7.0);
-    westRoad.receiveShadow = true;
-    this.group.add(westRoad);
+      const westRoadGeo = this.trackGeo(new THREE.PlaneGeometry(seg.len, 3.0));
+      westRoadGeo.rotateX(-Math.PI / 2);
+      const westRoad = new THREE.Mesh(westRoadGeo, asphaltMat);
+      westRoad.rotation.y = Math.PI / 2;
+      westRoad.position.set(-16.8, 0.048, seg.cz);
+      westRoad.receiveShadow = true;
+      this.group.add(westRoad);
+    }
 
-    // 2. North Riverside Promenade along north riverbank (z = -20.0, x in [-26, 26])
-    const promGeo = this.trackGeo(new THREE.PlaneGeometry(54, 2.3));
-    promGeo.rotateX(-Math.PI / 2);
+    // 2. North Riverside Promenade along north riverbank (z = -20.0, x in [-27, 27])
+    const promGeo = this.trackGeo(new THREE.BoxGeometry(54, 0.044, 2.3));
     const prom = new THREE.Mesh(promGeo, sidewalkMat);
     prom.position.set(0, 0.022, -20.0);
     prom.receiveShadow = true;
@@ -193,7 +217,7 @@ export class FarmThreeVillage {
 
     for (const bx of [-10.5, 0.5, 11.2]) {
       const bench = new THREE.Group();
-      bench.position.set(bx, 0.02, -20.85);
+      bench.position.set(bx, 0.044, -20.85);
       const seat = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.35, 0.09, 0.45)), woodMat);
       seat.position.y = 0.36;
       seat.castShadow = true;
@@ -208,32 +232,36 @@ export class FarmThreeVillage {
       this.group.add(bench);
     }
 
-    // 3. Stone sidewalks along South Road (north & south curbs), West Lane & East Ave
-    const southWalkGeo = this.trackGeo(new THREE.PlaneGeometry(58, 1.35));
-    southWalkGeo.rotateX(-Math.PI / 2);
-    for (const sz of [11.95, 16.45]) {
-      const sw = new THREE.Mesh(southWalkGeo, sidewalkMat);
-      sw.position.set(0, 0.02, sz);
-      sw.receiveShadow = true;
-      this.group.add(sw);
+    // 3. Raised stone sidewalks split cleanly around road intersections (zero coplanar Z-fighting)
+    for (const sz of [11.6, 16.8]) {
+      for (const seg of [
+        { cx: -23.9, w: 10.2 },
+        { cx: 0.2, w: 30.0 },
+        { cx: 24.0, w: 10.0 },
+      ]) {
+        const swGeo = this.trackGeo(new THREE.BoxGeometry(seg.w, 0.044, 1.2));
+        const sw = new THREE.Mesh(swGeo, sidewalkMat);
+        sw.position.set(seg.cx, 0.022, sz);
+        sw.receiveShadow = true;
+        this.group.add(sw);
+      }
     }
 
-    const sideWalkVertGeo = this.trackGeo(new THREE.PlaneGeometry(1.2, 30));
-    sideWalkVertGeo.rotateX(-Math.PI / 2);
+    const sideWalkVertGeo = this.trackGeo(new THREE.BoxGeometry(1.1, 0.044, 23.2));
     const westWalk = new THREE.Mesh(sideWalkVertGeo, sidewalkMat);
-    westWalk.position.set(-14.8, 0.018, 2.5);
+    westWalk.position.set(-14.3, 0.022, -0.6);
     westWalk.receiveShadow = true;
     const eastWalk = new THREE.Mesh(sideWalkVertGeo, sidewalkMat);
-    eastWalk.position.set(15.1, 0.018, 2.5);
+    eastWalk.position.set(14.65, 0.022, -0.6);
     eastWalk.receiveShadow = true;
     this.group.add(westWalk, eastWalk);
 
     // Warm Village Street Lamps along South neighborhood, West Lane & North Promenade
-    this.addVillageLamp(-11.5, 16.6, -Math.PI / 2, true);
-    this.addVillageLamp(-1.5, 16.6, -Math.PI / 2, false);
-    this.addVillageLamp(8.5, 16.6, -Math.PI / 2, true);
-    this.addVillageLamp(-14.7, -3.5, Math.PI, false);
-    this.addVillageLamp(-14.7, 6.2, Math.PI, true);
+    this.addVillageLamp(-11.5, 16.9, -Math.PI / 2, true);
+    this.addVillageLamp(-1.5, 16.9, -Math.PI / 2, false);
+    this.addVillageLamp(8.5, 16.9, -Math.PI / 2, true);
+    this.addVillageLamp(-14.3, -3.5, Math.PI, false);
+    this.addVillageLamp(-14.3, 6.2, Math.PI, true);
     this.addVillageLamp(-8.2, -19.2, -Math.PI / 2, true);
     this.addVillageLamp(6.5, -19.2, -Math.PI / 2, false);
     this.addVillageLamp(19.2, -1.0, 0, true);
@@ -493,7 +521,7 @@ export class FarmThreeVillage {
         for (let p = 0; p < 4; p++) {
           const slat = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.09, 0.48, 0.08)), picketMat);
           slat.position.set(side * (0.72 + p * 0.34), 0.25, fz);
-          slat.castShadow = true;
+          slat.castShadow = false;
           g.add(slat);
         }
       }
@@ -552,6 +580,14 @@ export class FarmThreeVillage {
     this.buildHouse(6.6, -24.0, 0, { wallHex: 0xe0f2fe, roofHex: 0x475569, trimHex: 0xffffff, hasChimney: false, scale: 0.98 });
   }
 
+  private isClearOfRoads(x: number, z: number, pad = 1.0): boolean {
+    if (z >= 10.9 - pad && z <= 17.5 + pad) return false;
+    if (z >= -21.25 - pad && z <= -11.9 + pad) return false;
+    if (x >= -18.85 - pad && x <= -13.7 - pad && z >= -21.2 - pad && z <= 26.2 + pad) return false;
+    if (x >= 14.05 - pad && x <= 19.1 + pad && z >= -22.2 - pad && z <= 26.2 + pad) return false;
+    return true;
+  }
+
   private buildVillageTreesAndHedges() {
     const trunkMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x724729, roughness: 0.88 }));
 
@@ -562,15 +598,17 @@ export class FarmThreeVillage {
       kind: VillageTreeRef['kind'],
       phase: number
     ) => {
+      if (!this.isClearOfRoads(x, z, 0.95)) return;
+      const castOuterShadow = Math.abs(x) <= 20 && Math.abs(z) <= 20;
       const tg = new THREE.Group();
       tg.position.set(x, 0, z);
 
       const trunk = new THREE.Mesh(
-        this.trackGeo(new THREE.CylinderGeometry(0.13 * scale, 0.25 * scale, 1.55 * scale, 14)),
+        this.trackGeo(new THREE.CylinderGeometry(0.13 * scale, 0.25 * scale, 1.55 * scale, 10)),
         trunkMat
       );
       trunk.position.y = 0.76 * scale;
-      trunk.castShadow = true;
+      trunk.castShadow = castOuterShadow;
       trunk.receiveShadow = true;
       tg.add(trunk);
 
@@ -588,9 +626,9 @@ export class FarmThreeVillage {
         for (let tier = 0; tier < 4; tier++) {
           const r = (1.12 - tier * 0.2) * scale;
           const h = (1.28 - tier * 0.14) * scale;
-          const cone = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(r, h, 16)), canopyMat);
+          const cone = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(r, h, 12)), canopyMat);
           cone.position.y = (1.52 + tier * 0.65) * scale;
-          cone.castShadow = true;
+          cone.castShadow = castOuterShadow;
           cone.receiveShadow = true;
           tg.add(cone);
         }
@@ -605,11 +643,11 @@ export class FarmThreeVillage {
         ];
         for (const [ox, oy, oz, r] of puffs) {
           const sphere = new THREE.Mesh(
-            this.trackGeo(new THREE.IcosahedronGeometry(r * scale, 3)),
+            this.trackGeo(new THREE.IcosahedronGeometry(r * scale, 2)),
             canopyMat
           );
           sphere.position.set(ox * scale, oy * scale, oz * scale);
-          sphere.castShadow = true;
+          sphere.castShadow = castOuterShadow;
           sphere.receiveShadow = true;
           tg.add(sphere);
         }
@@ -620,62 +658,63 @@ export class FarmThreeVillage {
     };
 
     const spots: [number, number, number, VillageTreeRef['kind']][] = [
-      // South house yards & roadside
-      [-14.6, 18.2, 1.12, 'blossom_pink'],
-      [-7.4, 18.6, 1.2, 'broadleaf'],
-      [1.0, 18.8, 1.15, 'blossom_gold'],
-      [8.9, 18.6, 1.18, 'broadleaf'],
-      [15.4, 18.4, 1.1, 'conifer'],
-      [-19.5, 17.6, 1.25, 'broadleaf'],
+      // South house yards (strictly south of z = 17.5 sidewalk)
+      [-12.5, 18.8, 1.1, 'blossom_pink'],
+      [-7.4, 18.8, 1.2, 'broadleaf'],
+      [1.0, 18.9, 1.15, 'blossom_gold'],
+      [8.9, 18.8, 1.18, 'broadleaf'],
+      [14.6, 23.2, 1.1, 'conifer'],
+      [-21.2, 19.0, 1.25, 'broadleaf'],
       [-8.5, 24.4, 1.32, 'conifer'],
       [1.5, 24.6, 1.28, 'broadleaf'],
       [10.2, 24.5, 1.22, 'blossom_pink'],
-      [20.4, 18.2, 1.25, 'broadleaf'],
-      // West lane & cottages
-      [-20.6, -10.0, 1.25, 'broadleaf'],
+      [20.4, 18.6, 1.25, 'broadleaf'],
+      // West lane & cottages (strictly west of x = -18.85)
+      [-20.8, -10.0, 1.25, 'broadleaf'],
       [-21.5, -0.4, 1.18, 'blossom_pink'],
-      [-20.6, 9.6, 1.22, 'blossom_gold'],
+      [-20.8, 9.6, 1.22, 'blossom_gold'],
       [-25.4, -8.5, 1.32, 'conifer'],
       [-25.6, 1.5, 1.3, 'broadleaf'],
       [-25.2, 10.2, 1.25, 'conifer'],
-      // East homes & roadside
+      [-22.0, 20.6, 1.12, 'blossom_gold'],
+      [-22.5, -21.8, 1.15, 'broadleaf'],
+      // East homes & roadside (strictly east of x = 19.1)
       [21.6, -9.8, 1.2, 'blossom_gold'],
       [22.4, 0.4, 1.15, 'blossom_pink'],
       [21.5, 10.2, 1.22, 'broadleaf'],
       [26.2, -7.2, 1.35, 'conifer'],
       [26.4, 2.2, 1.3, 'broadleaf'],
       [26.0, 9.6, 1.28, 'conifer'],
-      // North riverbank & cottages
-      [-12.6, -21.8, 1.22, 'blossom_pink'],
-      [-3.0, -22.2, 1.24, 'broadleaf'],
-      [1.8, -22.2, 1.15, 'blossom_gold'],
-      [11.4, -22.0, 1.25, 'broadleaf'],
-      [-19.8, -21.5, 1.28, 'conifer'],
-      [14.2, -21.8, 1.18, 'blossom_pink'],
-      [-13.8, -11.2, 1.12, 'broadleaf'],
-      [-13.8, 10.6, 1.1, 'blossom_gold'],
+      // North riverbank & cottages (strictly north of z = -21.25 promenade)
+      [-12.6, -22.4, 1.22, 'blossom_pink'],
+      [-3.0, -22.4, 1.24, 'broadleaf'],
+      [1.8, -22.4, 1.15, 'blossom_gold'],
+      [11.4, -22.4, 1.25, 'broadleaf'],
+      [-20.2, -22.4, 1.28, 'conifer'],
+      [14.2, -22.4, 1.18, 'blossom_pink'],
     ];
 
     spots.forEach(([x, z, sc, kind], i) => addVillageTree(x, z, sc, kind, i * 0.65));
 
-    // Flowering bush clusters along road corners
+    // Flowering bush clusters along lawn borders (never over sidewalks/roads)
     const hedgeMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x4fb848, roughness: 0.82 }));
     const flowerMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.5 }));
     for (const [bx, bz] of [
-      [-14.2, 11.4],
-      [-7.0, 11.4],
-      [0.5, 11.4],
-      [7.8, 11.4],
-      [14.4, 11.4],
-      [-14.2, -11.6],
-      [-6.5, -19.2],
-      [4.5, -19.2],
+      [-12.4, 10.35],
+      [-6.5, 10.35],
+      [0.5, 10.35],
+      [7.5, 10.35],
+      [13.0, 10.35],
+      [-12.6, -11.3],
+      [-5.5, -22.0],
+      [4.2, -22.0],
     ]) {
-      const bush = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.38, 2)), hedgeMat);
+      if (!this.isClearOfRoads(bx, bz, 0.4)) continue;
+      const bush = new THREE.Mesh(this.trackGeo(new THREE.IcosahedronGeometry(0.38, 1)), hedgeMat);
       bush.scale.set(1.5, 0.78, 1.0);
       bush.position.set(bx, 0.24, bz);
-      bush.castShadow = true;
-      const fl = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.08, 8, 8)), flowerMat);
+      bush.castShadow = false;
+      const fl = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.08, 6, 6)), flowerMat);
       fl.position.set(bx + 0.16, 0.48, bz + 0.08);
       const fl2 = fl.clone();
       fl2.position.set(bx - 0.18, 0.45, bz - 0.06);
@@ -717,8 +756,8 @@ export class FarmThreeVillage {
         hat: 'nonla',
         speed: 1.15,
         waypoints: [
-          [-13.5, 12.0],
-          [13.5, 12.0],
+          [-13.5, 11.7],
+          [13.5, 11.7],
         ],
       },
       {
@@ -728,8 +767,8 @@ export class FarmThreeVillage {
         hat: 'none',
         speed: 1.25,
         waypoints: [
-          [14.0, 16.45],
-          [-14.0, 16.45],
+          [14.0, 16.7],
+          [-14.0, 16.7],
         ],
       },
       {
@@ -739,8 +778,8 @@ export class FarmThreeVillage {
         hat: 'cap',
         speed: 1.08,
         waypoints: [
-          [-14.8, 11.2],
-          [-14.8, -10.5],
+          [-14.3, 10.6],
+          [-14.3, -10.5],
         ],
       },
       {
@@ -773,8 +812,8 @@ export class FarmThreeVillage {
         hat: 'cap',
         speed: 1.22,
         waypoints: [
-          [15.1, -11.0],
-          [15.1, 11.5],
+          [14.65, -10.8],
+          [14.65, 10.6],
         ],
       },
       {
@@ -784,8 +823,8 @@ export class FarmThreeVillage {
         hat: 'nonla',
         speed: 1.12,
         waypoints: [
-          [15.1, 16.4],
-          [-3.0, 16.4],
+          [14.65, 16.7],
+          [-3.0, 16.7],
           [-3.0, 18.8],
         ],
       },
@@ -808,9 +847,9 @@ export class FarmThreeVillage {
         hat: 'cap',
         speed: 1.28,
         waypoints: [
-          [-9.5, 16.5],
-          [1.5, 16.5],
-          [10.2, 16.5],
+          [-9.5, 16.7],
+          [1.5, 16.7],
+          [10.2, 16.7],
         ],
       },
       {
@@ -820,9 +859,9 @@ export class FarmThreeVillage {
         hat: 'nonla',
         speed: 1.1,
         waypoints: [
-          [-14.8, -6.0],
+          [-14.3, -6.0],
           [-19.4, -5.0],
-          [-14.8, -2.0],
+          [-14.3, -2.0],
         ],
       },
     ];
@@ -1028,7 +1067,7 @@ export class FarmThreeVillage {
       const wz = THREE.MathUtils.lerp(curA.y, curB.y, p.segProgress);
 
       // Gentle bridge arch elevation if crossing West Footbridge at x ≈ -16.8
-      let wy = 0.02;
+      let wy = 0.044;
       if (Math.abs(wx - -16.8) < 1.3 && wz >= -18.65 && wz <= -12.25) {
         const tBridge = (wz - -15.45) / 6.4; // -0.5..0.5
         wy = 0.21 + Math.cos(tBridge * Math.PI) * 0.42;

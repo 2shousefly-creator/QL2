@@ -65,7 +65,7 @@ export function mountFarmThreeScene(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 2.0, 145);
+  const camera = new THREE.PerspectiveCamera(34, 1, 3.0, 130);
 
   const textures = new FarmThreeTextures();
   const atmosphere = new FarmThreeAtmosphere(scene);
@@ -306,7 +306,7 @@ export function mountFarmThreeScene(
       const nextDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       if (lastPinchDist > 4) {
         const ratio = THREE.MathUtils.clamp(nextDist / lastPinchDist, 0.85, 1.18);
-        goalZoom = THREE.MathUtils.clamp(goalZoom * ratio, 0.58, 1.95);
+        goalZoom = THREE.MathUtils.clamp(goalZoom * ratio, 0.48, 1.95);
       }
       lastPinchDist = nextDist;
     }
@@ -406,10 +406,10 @@ export function mountFarmThreeScene(
       }
 
       const isActivelyInteracting = activePointers.size > 0;
-      const camSmooth = reducedMotion ? 1 : Math.min(1, dt * (isActivelyInteracting ? 24 : 10));
+      const camSmooth = reducedMotion ? 1 : 1 - Math.exp(-(isActivelyInteracting ? 24 : 11) * dt);
       camTargetX += (goalTargetX - camTargetX) * camSmooth;
       camTargetZ += (goalTargetZ - camTargetZ) * camSmooth;
-      zoomFactor += (goalZoom - zoomFactor) * (reducedMotion ? 1 : Math.min(1, dt * 18));
+      zoomFactor += (goalZoom - zoomFactor) * (reducedMotion ? 1 : 1 - Math.exp(-16 * dt));
       syncCameraTransform();
 
       const roundedZoom = Math.round(zoomFactor * 100);
