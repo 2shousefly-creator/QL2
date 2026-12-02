@@ -50,6 +50,7 @@ export type MobilePlot = {
   moistureLabel: string;
   thirsty: boolean;
   fertilizer: boolean;
+  fertilizerId?: FertilizerTypeId | null;
   pest: boolean;
   pestPressure?: number;
   pestLevel?: 'none' | 'outbreak' | 'damaged' | 'severe';

@@ -18,90 +18,96 @@ type AtmospherePreset = {
 
 const PRESETS = {
   day_sunny: {
-    skyTop: new THREE.Color(0x52a8f2),
-    skyBottom: new THREE.Color(0xdcf0fc),
-    fogColor: new THREE.Color(0xcce7f6),
-    fogDensity: 0.0085,
-    dirColor: new THREE.Color(0xfff4da),
-    dirIntensity: 2.25,
-    dirPos: new THREE.Vector3(14, 24, 13),
-    hemiSky: new THREE.Color(0x9bd7ff),
-    hemiGround: new THREE.Color(0x638f40),
-    hemiIntensity: 1.05,
-    exposure: 1.08,
+    skyTop: new THREE.Color(0x38b6ff),
+    skyBottom: new THREE.Color(0xe8f8ff),
+    fogColor: new THREE.Color(0xd9f2ff),
+    fogDensity: 0.0062,
+    dirColor: new THREE.Color(0xfff8e6),
+    dirIntensity: 2.45,
+    dirPos: new THREE.Vector3(14, 26, 14),
+    hemiSky: new THREE.Color(0xb8eaff),
+    hemiGround: new THREE.Color(0x7bc24a),
+    hemiIntensity: 1.24,
+    ambientIntensity: 0.22,
+    exposure: 1.14,
     windStrength: 0.9,
   },
   day_hot_summer: {
-    skyTop: new THREE.Color(0x3a94eb),
-    skyBottom: new THREE.Color(0xffe7ba),
-    fogColor: new THREE.Color(0xf6dfb8),
-    fogDensity: 0.011,
-    dirColor: new THREE.Color(0xffdfa3),
-    dirIntensity: 2.65,
-    dirPos: new THREE.Vector3(8, 30, 10),
-    hemiSky: new THREE.Color(0xbce7ff),
-    hemiGround: new THREE.Color(0x7d993d),
-    hemiIntensity: 1.15,
-    exposure: 1.14,
+    skyTop: new THREE.Color(0x2ca5f5),
+    skyBottom: new THREE.Color(0xfff0c7),
+    fogColor: new THREE.Color(0xfbe8c4),
+    fogDensity: 0.0078,
+    dirColor: new THREE.Color(0xffe4ad),
+    dirIntensity: 2.75,
+    dirPos: new THREE.Vector3(10, 31, 11),
+    hemiSky: new THREE.Color(0xc9eeff),
+    hemiGround: new THREE.Color(0x8ec848),
+    hemiIntensity: 1.28,
+    ambientIntensity: 0.24,
+    exposure: 1.18,
     windStrength: 0.72,
   },
   day_cool: {
-    skyTop: new THREE.Color(0x7ca7cb),
-    skyBottom: new THREE.Color(0xdbe8f2),
-    fogColor: new THREE.Color(0xcfdde8),
-    fogDensity: 0.012,
-    dirColor: new THREE.Color(0xeef6ff),
-    dirIntensity: 1.4,
-    dirPos: new THREE.Vector3(12, 20, 14),
-    hemiSky: new THREE.Color(0xbad4ea),
-    hemiGround: new THREE.Color(0x557a49),
-    hemiIntensity: 1.15,
-    exposure: 1.0,
+    skyTop: new THREE.Color(0x6cb8e8),
+    skyBottom: new THREE.Color(0xebf6fd),
+    fogColor: new THREE.Color(0xdbeefa),
+    fogDensity: 0.0085,
+    dirColor: new THREE.Color(0xf5fbff),
+    dirIntensity: 1.78,
+    dirPos: new THREE.Vector3(13, 22, 14),
+    hemiSky: new THREE.Color(0xcbe4f7),
+    hemiGround: new THREE.Color(0x689e52),
+    hemiIntensity: 1.24,
+    ambientIntensity: 0.22,
+    exposure: 1.08,
     windStrength: 1.32,
   },
   day_rain: {
-    skyTop: new THREE.Color(0x475e78),
-    skyBottom: new THREE.Color(0x889cb0),
-    fogColor: new THREE.Color(0x798ea3),
-    fogDensity: 0.019,
-    dirColor: new THREE.Color(0xb9d0e8),
-    dirIntensity: 0.9,
-    dirPos: new THREE.Vector3(10, 19, 12),
-    hemiSky: new THREE.Color(0x7f9bb8),
-    hemiGround: new THREE.Color(0x3a5239),
-    hemiIntensity: 0.98,
-    exposure: 0.92,
+    skyTop: new THREE.Color(0x5c7c9c),
+    skyBottom: new THREE.Color(0xa3bcd1),
+    fogColor: new THREE.Color(0x94aec4),
+    fogDensity: 0.014,
+    dirColor: new THREE.Color(0xcde2f5),
+    dirIntensity: 1.15,
+    dirPos: new THREE.Vector3(11, 20, 12),
+    hemiSky: new THREE.Color(0x97b4cf),
+    hemiGround: new THREE.Color(0x4c6e46),
+    hemiIntensity: 1.08,
+    ambientIntensity: 0.16,
+    exposure: 1.0,
     windStrength: 1.55,
   },
   night_calm: {
-    skyTop: new THREE.Color(0x0d1b36),
-    skyBottom: new THREE.Color(0x27436e),
-    fogColor: new THREE.Color(0x1a3052),
-    fogDensity: 0.011,
-    dirColor: new THREE.Color(0x9ec6ff),
-    dirIntensity: 0.74,
-    dirPos: new THREE.Vector3(-12, 20, -10),
-    hemiSky: new THREE.Color(0x3a61a6),
-    hemiGround: new THREE.Color(0x1b2d24),
-    hemiIntensity: 0.84,
-    exposure: 1.04,
+    skyTop: new THREE.Color(0x13264a),
+    skyBottom: new THREE.Color(0x325487),
+    fogColor: new THREE.Color(0x223b66),
+    fogDensity: 0.009,
+    dirColor: new THREE.Color(0xa8cdff),
+    dirIntensity: 0.82,
+    dirPos: new THREE.Vector3(-12, 22, -10),
+    hemiSky: new THREE.Color(0x4672ba),
+    hemiGround: new THREE.Color(0x21362b),
+    hemiIntensity: 0.92,
+    ambientIntensity: 0.1,
+    exposure: 1.08,
     windStrength: 0.65,
   },
   night_rain: {
-    skyTop: new THREE.Color(0x0a1326),
-    skyBottom: new THREE.Color(0x1c2e48),
-    fogColor: new THREE.Color(0x14243a),
-    fogDensity: 0.019,
-    dirColor: new THREE.Color(0x88addb),
-    dirIntensity: 0.56,
-    dirPos: new THREE.Vector3(-10, 18, -8),
-    hemiSky: new THREE.Color(0x2d4a75),
-    hemiGround: new THREE.Color(0x15221c),
-    hemiIntensity: 0.72,
-    exposure: 0.96,
+    skyTop: new THREE.Color(0x0f1d38),
+    skyBottom: new THREE.Color(0x253e63),
+    fogColor: new THREE.Color(0x1a3050),
+    fogDensity: 0.015,
+    dirColor: new THREE.Color(0x94b8e6),
+    dirIntensity: 0.65,
+    dirPos: new THREE.Vector3(-10, 19, -8),
+    hemiSky: new THREE.Color(0x36598c),
+    hemiGround: new THREE.Color(0x1a2b23),
+    hemiIntensity: 0.8,
+    ambientIntensity: 0.08,
+    exposure: 1.0,
     windStrength: 1.55,
   },
-} satisfies Record<string, AtmospherePreset>;
+} satisfies Record<string, AtmospherePreset & { ambientIntensity: number }>;
 
 const SEASON_PARTICLE_COLORS: Record<SeasonType, number> = {
   spring: 0xfdb5d0,
@@ -113,6 +119,7 @@ const SEASON_PARTICLE_COLORS: Record<SeasonType, number> = {
 export class FarmThreeAtmosphere {
   readonly dirLight: THREE.DirectionalLight;
   readonly hemiLight: THREE.HemisphereLight;
+  readonly ambientLight: THREE.AmbientLight;
   readonly fog: THREE.FogExp2;
   private readonly skyMesh: THREE.Mesh;
   private readonly skyMat: THREE.ShaderMaterial;
@@ -139,11 +146,11 @@ export class FarmThreeAtmosphere {
   windStrength = 0.9;
 
   constructor(scene: THREE.Scene) {
-    this.fog = new THREE.FogExp2(0xcce7f6, 0.0085);
+    this.fog = new THREE.FogExp2(0xd9f2ff, 0.0062);
     scene.fog = this.fog;
 
     // Sky dome gradient without any floating sun or moon disc
-    const skyGeo = new THREE.SphereGeometry(62, 24, 16);
+    const skyGeo = new THREE.SphereGeometry(78, 32, 20);
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -173,22 +180,25 @@ export class FarmThreeAtmosphere {
     this.skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
     scene.add(this.skyMesh);
 
-    this.hemiLight = new THREE.HemisphereLight(0x9bd7ff, 0x638f40, 1.05);
+    this.ambientLight = new THREE.AmbientLight(0xfffdf5, 0.22);
+    scene.add(this.ambientLight);
+
+    this.hemiLight = new THREE.HemisphereLight(0xb8eaff, 0x7bc24a, 1.24);
     scene.add(this.hemiLight);
 
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 600;
-    const shadowRes = isMobile ? 512 : 1024;
-    this.dirLight = new THREE.DirectionalLight(0xfff4da, 2.25);
-    this.dirLight.position.set(14, 24, 13);
+    const shadowRes = isMobile ? 1024 : 2048;
+    this.dirLight = new THREE.DirectionalLight(0xfff8e6, 2.45);
+    this.dirLight.position.set(14, 26, 14);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.dirLight.shadow.camera.near = 4;
-    this.dirLight.shadow.camera.far = 64;
-    this.dirLight.shadow.camera.left = -18;
-    this.dirLight.shadow.camera.right = 18;
-    this.dirLight.shadow.camera.top = 18;
-    this.dirLight.shadow.camera.bottom = -18;
-    this.dirLight.shadow.bias = -0.0012;
+    this.dirLight.shadow.camera.far = 78;
+    this.dirLight.shadow.camera.left = -25;
+    this.dirLight.shadow.camera.right = 25;
+    this.dirLight.shadow.camera.top = 25;
+    this.dirLight.shadow.camera.bottom = -25;
+    this.dirLight.shadow.bias = -0.001;
     scene.add(this.dirLight);
 
     // 3D Falling Rain
@@ -291,6 +301,7 @@ export class FarmThreeAtmosphere {
     this.hemiLight.color.lerp(preset.hemiSky, lerpAlpha);
     this.hemiLight.groundColor.lerp(preset.hemiGround, lerpAlpha);
     this.hemiLight.intensity += (preset.hemiIntensity - this.hemiLight.intensity) * lerpAlpha;
+    this.ambientLight.intensity += ((preset as { ambientIntensity: number }).ambientIntensity - this.ambientLight.intensity) * lerpAlpha;
 
     if (renderer) {
       renderer.toneMappingExposure += (preset.exposure - renderer.toneMappingExposure) * lerpAlpha;

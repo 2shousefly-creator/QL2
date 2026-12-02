@@ -65,7 +65,7 @@ export function mountFarmThreeScene(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 2.0, 115);
+  const camera = new THREE.PerspectiveCamera(34, 1, 2.0, 145);
 
   const textures = new FarmThreeTextures();
   const atmosphere = new FarmThreeAtmosphere(scene);
@@ -178,7 +178,7 @@ export function mountFarmThreeScene(
       callbacks.onReady(controls, following, Math.round(goalZoom * 100));
     },
     zoom(factor) {
-      goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.58, 1.95);
+      goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.48, 1.95);
       if (reducedMotion) zoomFactor = goalZoom;
       callbacks.onZoomPercent?.(Math.round(goalZoom * 100));
     },
@@ -337,7 +337,7 @@ export function mountFarmThreeScene(
     if (props.blocked) return;
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.58, 1.95);
+    goalZoom = THREE.MathUtils.clamp(goalZoom * factor, 0.48, 1.95);
   };
 
   const dom = renderer.domElement;

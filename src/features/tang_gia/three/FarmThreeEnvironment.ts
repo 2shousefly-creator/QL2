@@ -3,19 +3,20 @@ import { FARM_ANCHORS, FARM_PEN } from '../farmWorldLayout';
 import type { FarmUpgradesState, SeasonType } from '../farmTypes';
 import { FARM_THREE_BOUNDS, gridToWorld, TILE_SIZE, type FarmThreeHitTarget } from './FarmThreeCoords';
 import type { FarmThreeTextures } from './FarmThreeTextures';
+import { FarmThreeVillage } from './FarmThreeVillage';
 
 const SEASON_GROUND_TINTS: Record<SeasonType, number> = {
-  spring: 0xf4ffe8,
+  spring: 0xf7ffef,
   summer: 0xffffff,
-  autumn: 0xeed59d,
-  winter: 0xd0e6df,
+  autumn: 0xf5dfac,
+  winter: 0xdeefe9,
 };
 
 const SEASON_FOLIAGE_TINTS: Record<SeasonType, number> = {
-  spring: 0x5ab84c,
-  summer: 0x3b9637,
-  autumn: 0xd98026,
-  winter: 0x5b8272,
+  spring: 0x6fd058,
+  summer: 0x4bb846,
+  autumn: 0xe38c2d,
+  winter: 0x6a9682,
 };
 
 function tagHit(obj: THREE.Object3D, hit: FarmThreeHitTarget) {
@@ -94,20 +95,23 @@ export class FarmThreeEnvironment {
 
   private readonly disposableGeos: THREE.BufferGeometry[] = [];
   private readonly disposableMats: THREE.Material[] = [];
+  private readonly village: FarmThreeVillage;
 
   constructor(private readonly textures: FarmThreeTextures) {
-    // 1. Sculpted terrain meadow + river channel on top edge + flat outer road corridors
-    const terrainGeo = new THREE.PlaneGeometry(84, 84, 56, 56);
+    // 1. Sculpted terrain meadow + river channel on top edge + flat village yards & road corridors
+    const terrainGeo = new THREE.PlaneGeometry(96, 96, 68, 68);
     terrainGeo.rotateX(-Math.PI / 2);
     const pos = terrainGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vz = pos.getZ(i);
 
-      // Smooth recessed river channel along top/north edge (z in [-18.6, -12.3])
+      // Smooth recessed river channel along top/north edge (z in [-18.8, -12.1])
       const inRiverBand = vz >= -18.8 && vz <= -12.1;
-      const inSouthRoadBand = vz >= 11.4 && vz <= 17.2;
-      const inEastRoadBand = vx >= 14.4 && vx <= 19.8;
+      const inSouthRoadAndVillage = vz >= 11.4 && vz <= 26.2 && Math.abs(vx) <= 24.5;
+      const inEastRoadAndVillage = vx >= 14.4 && vx <= 27.5 && vz >= -12.1 && vz <= 16.5;
+      const inWestRoadAndVillage = vx >= -26.5 && vx <= -14.2 && vz >= -12.1 && vz <= 16.5;
+      const inNorthVillage = vz >= -27.2 && vz <= -18.8 && Math.abs(vx) <= 22.0;
 
       if (inRiverBand) {
         const t = (vz - (-15.45)) / 3.35; // -1..1 across river
@@ -116,17 +120,17 @@ export class FarmThreeEnvironment {
         continue;
       }
 
-      if (inSouthRoadBand || inEastRoadBand) {
+      if (inSouthRoadAndVillage || inEastRoadAndVillage || inWestRoadAndVillage || inNorthVillage) {
         pos.setY(i, 0);
         continue;
       }
 
-      const dx = Math.max(0, Math.abs(vx) - 19.5);
-      const dz = vz < 0 ? Math.max(0, -vz - 19.2) : Math.max(0, vz - 17.4);
+      const dx = Math.max(0, Math.abs(vx) - 24.5);
+      const dz = vz < 0 ? Math.max(0, -vz - 26.8) : Math.max(0, vz - 26.2);
       const distOut = Math.hypot(dx, dz);
       if (distOut > 0.2) {
-        const wave = Math.sin(vx * 0.14) * Math.cos(vz * 0.12) * 0.95 + distOut * 0.15;
-        pos.setY(i, Math.min(5.2, wave));
+        const wave = Math.sin(vx * 0.14) * Math.cos(vz * 0.12) * 0.95 + distOut * 0.16;
+        pos.setY(i, Math.min(5.4, wave));
       }
     }
     terrainGeo.computeVertexNormals();
@@ -136,7 +140,7 @@ export class FarmThreeEnvironment {
       new THREE.MeshStandardMaterial({
         map: textures.grass,
         color: 0xffffff,
-        roughness: 0.92,
+        roughness: 0.9,
       })
     );
     const terrain = new THREE.Mesh(terrainGeo, this.meadowMat);
@@ -155,9 +159,11 @@ export class FarmThreeEnvironment {
     // 5. Full Garden & Pen Wrought-Iron Night Lamp Posts
     this.buildLampPosts();
 
-    // 6. Scenic Northern River + Outer Main Roads & Vehicles
+    // 6. Scenic Northern River + Outer Main Roads & Vehicles + Lively Surrounding Village
     this.buildRiver();
     this.buildOuterRoadsAndTraffic();
+    this.village = new FarmThreeVillage(textures);
+    this.group.add(this.village.group);
 
     // 7. Lush Trees, Hedges, Flowers & Farm Life Props
     this.buildTreesAndHedges();
@@ -455,27 +461,27 @@ export class FarmThreeEnvironment {
       tg.position.set(pos.x, 0, pos.z);
 
       const trunk = new THREE.Mesh(
-        this.trackGeo(new THREE.CylinderGeometry(0.14 * scale, 0.26 * scale, 1.5 * scale, 10)),
+        this.trackGeo(new THREE.CylinderGeometry(0.14 * scale, 0.27 * scale, 1.55 * scale, 14)),
         trunkMat
       );
-      trunk.position.y = 0.74 * scale;
+      trunk.position.y = 0.76 * scale;
       trunk.castShadow = true;
       trunk.receiveShadow = true;
       tg.add(trunk);
 
       const foliageMat = this.trackMat(
         new THREE.MeshStandardMaterial({
-          color: conifer ? 0x2e6f40 : 0x56a844,
-          roughness: 0.8,
+          color: conifer ? 0x358249 : 0x5cc24c,
+          roughness: 0.78,
         })
       );
 
       if (conifer) {
-        for (let tier = 0; tier < 3; tier++) {
-          const r = (1.12 - tier * 0.24) * scale;
-          const h = (1.38 - tier * 0.16) * scale;
-          const cone = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(r, h, 14)), foliageMat);
-          cone.position.y = (1.55 + tier * 0.78) * scale;
+        for (let tier = 0; tier < 4; tier++) {
+          const r = (1.14 - tier * 0.21) * scale;
+          const h = (1.3 - tier * 0.14) * scale;
+          const cone = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(r, h, 16)), foliageMat);
+          cone.position.y = (1.52 + tier * 0.66) * scale;
           cone.castShadow = true;
           cone.receiveShadow = true;
           tg.add(cone);
@@ -484,13 +490,15 @@ export class FarmThreeEnvironment {
       } else {
         const puffs: [number, number, number, number][] = [
           [0, 2.08, 0, 0.98],
-          [-0.48, 1.76, 0.28, 0.7],
-          [0.5, 1.8, -0.22, 0.74],
-          [0.12, 2.42, 0.26, 0.66],
+          [-0.5, 1.76, 0.28, 0.7],
+          [0.52, 1.8, -0.22, 0.74],
+          [0.14, 2.44, 0.26, 0.66],
+          [-0.24, 2.34, -0.32, 0.6],
+          [0.42, 2.15, 0.34, 0.58],
         ];
         for (const [ox, oy, oz, r] of puffs) {
           const sphere = new THREE.Mesh(
-            this.trackGeo(new THREE.IcosahedronGeometry(r * scale, 2)),
+            this.trackGeo(new THREE.IcosahedronGeometry(r * scale, 3)),
             foliageMat
           );
           sphere.position.set(ox * scale, oy * scale, oz * scale);
@@ -1141,7 +1149,7 @@ export class FarmThreeEnvironment {
 
   private buildRiver() {
     const riverZ = -15.45;
-    const waterGeo = this.trackGeo(new THREE.PlaneGeometry(84, 5.2));
+    const waterGeo = this.trackGeo(new THREE.PlaneGeometry(96, 5.2));
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = this.trackMat(
       new THREE.MeshStandardMaterial({
@@ -1396,15 +1404,15 @@ export class FarmThreeEnvironment {
       })
     );
 
-    // 1. Wide South Main Road (x in [-42, 42], z = 14.2)
-    const southShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(84, 4.3));
+    // 1. Wide South Main Road (x in [-48, 48], z = 14.2)
+    const southShoulderGeo = this.trackGeo(new THREE.PlaneGeometry(96, 4.3));
     southShoulderGeo.rotateX(-Math.PI / 2);
     const southShoulder = new THREE.Mesh(southShoulderGeo, gravelMat);
     southShoulder.position.set(0, 0.015, 14.2);
     southShoulder.receiveShadow = true;
     this.group.add(southShoulder);
 
-    const southRoadGeo = this.trackGeo(new THREE.PlaneGeometry(84, 3.4));
+    const southRoadGeo = this.trackGeo(new THREE.PlaneGeometry(96, 3.4));
     southRoadGeo.rotateX(-Math.PI / 2);
     const southRoad = new THREE.Mesh(southRoadGeo, asphaltMat);
     southRoad.position.set(0, 0.028, 14.2);
@@ -1496,6 +1504,24 @@ export class FarmThreeEnvironment {
       minWait: 8,
       maxWait: 15,
       seed: 303,
+    });
+
+    const westTruck = this.buildVehicleMesh(0xf59e0b, 0xfef3c7, 'farm_pickup');
+    westTruck.group.rotation.y = Math.PI;
+    this.group.add(westTruck.group);
+    this.vehicles.push({
+      ...westTruck,
+      axis: 'z',
+      fixedCoord: -16.8,
+      dir: -1,
+      pos: 25,
+      minBound: -11.2,
+      maxBound: 26,
+      speed: 5.2,
+      waitTimer: 3.0,
+      minWait: 7,
+      maxWait: 14,
+      seed: 404,
     });
   }
 
@@ -1636,19 +1662,21 @@ export class FarmThreeEnvironment {
 
     for (const c of this.treeCanopies) {
       if (c.isConifer) {
-        c.mat.color.setHex(season === 'winter' ? 0x3b6359 : 0x2c6b3d);
+        c.mat.color.setHex(season === 'winter' ? 0x3f6e5f : 0x358249);
       } else {
         c.mat.color.setHex(
           season === 'spring'
-            ? 0x62b850
+            ? 0x6fd058
             : season === 'summer'
-              ? 0x3e9b39
+              ? 0x4bb846
               : season === 'autumn'
-                ? 0xd97d26
-                : 0x5c806e
+                ? 0xe38c2d
+                : 0x6a9682
         );
       }
     }
+
+    this.village.update(season, nightMix, windStrength, dt, nowSec, reducedMotion, isRain);
 
     if (!reducedMotion) {
       for (const tg of this.treeGroups) {
@@ -1726,6 +1754,7 @@ export class FarmThreeEnvironment {
   }
 
   dispose() {
+    this.village.dispose();
     for (const g of this.disposableGeos) g.dispose();
     for (const m of this.disposableMats) m.dispose();
   }

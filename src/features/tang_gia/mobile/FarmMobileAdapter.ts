@@ -166,6 +166,7 @@ export function adaptFarmMobile(
       moistureLabel: getSoilMoisturePresentation(moisture).label,
       thirsty: plot.status !== 'locked' && (band === 'thirsty' || band === 'barren' || band === 'drying'),
       fertilizer: fertilized,
+      fertilizerId: fertilized && (plot.status === 'growing' || plot.status === 'ready') ? plot.fertilizerId ?? null : null,
       pest: pestActive,
       pestPressure,
       pestLevel,
