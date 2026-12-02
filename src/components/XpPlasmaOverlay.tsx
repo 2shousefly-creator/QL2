@@ -66,7 +66,8 @@ function formatFloatingXp(roundedXp: number): string {
   const fixed = roundedXp.toFixed(4);
   const [intPart, decPart] = fixed.split(".");
   const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `+${formattedInt}.${decPart} XP`;
+  const trimmedDec = decPart.replace(/0+$/, "");
+  return trimmedDec ? `+${formattedInt},${trimmedDec} XP` : `+${formattedInt} XP`;
 }
 
 function drawLightningBolt(
