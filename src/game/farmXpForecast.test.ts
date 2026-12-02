@@ -233,6 +233,22 @@ function runTests() {
     assert(snapshotBefore === snapshotAfter, "Case 7: Forecast never mutates state.farm");
   }
 
+  // 8. Regression: Multi-day rank in direct_online mode with EXP boost keeps showing crossed-out delegationEta + golden onlineEta
+  {
+    const state = makeTestState(40, 0, nowMs);
+    state.time.currentEarningMode = "direct_online";
+    state.time.energyPercent = 100;
+    state.time.energyUpdatedAt = nowMs;
+
+    const eta = getEtaDetailsToFullBar(state, nowMs);
+    assert(eta.hasBoost === true, "Case 8: Multi-day rank with 100% energy preserves hasBoost = true");
+    assert(eta.onlineEta !== null, `Case 8: onlineEta is shown (${eta.onlineEta})`);
+    assert(
+      eta.onlineEta !== eta.delegationEta,
+      `Case 8: onlineEta (${eta.onlineEta}) differs visibly from delegationEta (${eta.delegationEta})`
+    );
+  }
+
   console.log("\nALL FARM XP FORECAST TESTS PASSED");
 }
 

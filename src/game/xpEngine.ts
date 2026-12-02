@@ -146,6 +146,17 @@ export function formatDuration(ms: number): string {
   return `${seconds}s`;
 }
 
+function formatDurationWithMinutes(ms: number): string {
+  if (ms <= 0) return "0s";
+  const totalSec = Math.floor(ms / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+
+  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+  return formatDuration(ms);
+}
+
 export function formatCountdownTime(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -233,20 +244,26 @@ export function getEtaDetailsToFullBar(state: GameState, nowMs: number = Date.no
     delegationResult.farmSavedMs >= 1000 ||
     (onlineResult !== null && onlineResult.farmSavedMs >= 1000);
 
-  const delegationStr = formatDuration(delegationResult.etaMs);
-  const onlineStr = onlineResult ? formatDuration(onlineResult.etaMs) : null;
-  const showSplitBoost =
+  let delegationStr = formatDuration(delegationResult.etaMs);
+  let onlineStr = onlineResult ? formatDuration(onlineResult.etaMs) : null;
+
+  if (
     hasBoost &&
     onlineResult !== null &&
     onlineResult.etaMs < delegationResult.etaMs &&
-    onlineStr !== delegationStr;
+    onlineStr === delegationStr &&
+    delegationResult.etaMs >= 86_400_000
+  ) {
+    delegationStr = formatDurationWithMinutes(delegationResult.etaMs);
+    onlineStr = formatDurationWithMinutes(onlineResult.etaMs);
+  }
 
   return {
     isFull: false,
     isMaxRank,
-    delegationEta: showSplitBoost ? delegationStr : (onlineStr ?? delegationStr),
-    onlineEta: showSplitBoost ? onlineStr : null,
-    hasBoost: showSplitBoost,
+    delegationEta: delegationStr,
+    onlineEta: hasBoost ? onlineStr : null,
+    hasBoost,
     farmBoostActive,
     farmReadyCoversRank: false,
   };
