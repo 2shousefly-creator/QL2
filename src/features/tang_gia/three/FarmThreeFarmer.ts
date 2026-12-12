@@ -210,6 +210,7 @@ export class FarmThreeFarmer {
     });
   }
 
+  greeting=false;
   update(
     worker: FarmWorkerState | undefined,
     isNight: boolean,
@@ -412,6 +413,12 @@ export class FarmThreeFarmer {
       }
     }
 
+    if(this.greeting&&!isMoving&&!activeTask&&!pathWalking&&idleKind!=='rest_breeze'){
+      targetHipY=-.18;targetTorsoX=.44;targetHeadX=.24;targetRArmX=-.84+(reducedMotion?0:.24*Math.sin(nowSec*4));
+    }
+    if(!isMoving&&!pathWalking&&(activeTask==='plant'||activeTask==='harvest'||activeTask==='fertilize')){
+      targetHipY=-.12;targetTorsoX=.46;targetLLegX=-.24;targetRLegX=-.23;
+    }
     // Smooth pose interpolation
     const blend = reducedMotion ? 1 : Math.min(1, dt * 12);
     this.hipGroup.position.y += (targetHipY - this.hipGroup.position.y) * blend;

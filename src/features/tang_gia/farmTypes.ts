@@ -297,6 +297,7 @@ export type FarmAlmanacState = {
 };
 
 export type FarmSaveState = {
+  life?: import('./cozy/companions').Life;
   worker?: import("./farmWorkerTypes").FarmWorkerState;
   goldRemainder?: number;
   xpRemainder?: number;

@@ -650,10 +650,12 @@ export class FarmThreeCrops {
         if (!reducedMotion && !isSeedHollow) {
           const wv = windWave(nowSec, slot.wx, slot.wz, windStrength);
           slot.cropAnchor.rotation.z = wv;
-          slot.cropAnchor.rotation.x = wv * 0.55;
+          slot.cropAnchor.rotation.x = wv * (0.38 + slot.displayGrowth * 0.17);
         } else {
           slot.cropAnchor.rotation.set(0, 0, 0);
         }
+        // Fixed per plot so a crop keeps its orientation between stages.
+        slot.cropAnchor.rotation.y = isSeedHollow ? 0 : Math.sin(slot.phase * 7.7) * 0.12;
       }
 
       if (data.status === 'ready' && data.quality && QUALITY_RING_COLORS[data.quality]) {

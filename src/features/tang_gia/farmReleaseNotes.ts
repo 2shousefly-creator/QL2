@@ -1,10 +1,11 @@
 export const FARM_RELEASE = {
-  id: '2026-11-family-ranks',
-  title: 'Tăng Gia theo quân hàm',
+  id: '2026-12-cozy-countryside',
+  title: 'Dạo chơi ở Tăng Gia',
   items: [
-    'Mỗi quân hàm mở một nhóm vật tư và công trình. Quà thăng hàm được gộp vào một lần nhận.',
-    'Giao Trồng cây và Mua bổ sung vật tư để nông dân tự mua giống cao nhất đã mở trong hạn mức còn lại.',
-    'EXP thu hoạch và bán trứng giảm 50%, kể cả phần thưởng thêm từ phẩm chất, phân bón và nhà kho.',
-    'Cây trồng, đàn gia cầm, nông dân và cụm công trình có tạo hình mid-poly mới. Vật nuôi đi theo đường cong và cây lay theo từng đợt gió.',
+    'Mở Thú cưng để nhận bạn đầu tiên miễn phí. Thả tối đa ba bạn cùng ra vườn, hoặc cho nghỉ trong nhà.',
+    'Chạm vào thú cưng để chơi, cho ăn và ôm. Khi camera theo dõi, hãy vuốt lên bạn nhỏ để âu yếm.',
+    'Mỗi kỷ niệm mới mở thêm một lượt nhận nuôi. Không có EXP, tiền thưởng, hạn chăm sóc hay hình phạt vắng mặt.',
+    'Vào Nhân vật để thay trang phục và đi dạo. Chạm nơi muốn đến hoặc dùng cần điều khiển. Nông dân vẫn làm việc như thường.',
+    'Chọn biểu tượng máy ảnh để đổi góc nhìn, ngắm cảnh và điều chỉnh đồ họa. Chạm màn hình để thoát khi đã ẩn giao diện.',
   ],
 };

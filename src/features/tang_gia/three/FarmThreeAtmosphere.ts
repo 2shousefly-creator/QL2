@@ -145,16 +145,33 @@ export class FarmThreeAtmosphere {
   nightMix = 0;
   windStrength = 0.9;
 
+  private afterRain=0;
+  private raining=false;
+  private skyLight=new THREE.Color();
+  private tint=new THREE.Color();
+  private solarVector=new THREE.Vector3();
+  setDetail(shadow:number,fx:number){
+    const map=this.dirLight.shadow;
+    this.dirLight.castShadow=shadow>0;
+    if(shadow&&map.mapSize.width!==shadow){
+      map.mapSize.set(shadow,shadow);
+      map.map?.dispose();map.map=null;
+      map.needsUpdate=true;
+    }
+    this.rippleMesh.count=Math.floor(this.rippleCount*fx);
+    this.seasonalPoints.geometry.setDrawRange(0,Math.floor(this.seasonalCount*fx));
+  }
   constructor(scene: THREE.Scene) {
     this.fog = new THREE.FogExp2(0xd9f2ff, 0.0062);
     scene.fog = this.fog;
 
-    // Sky dome gradient without any floating sun or moon disc
+    // Sun, moon, scattered stars and high clouds follow the lighting clock.
     const skyGeo = new THREE.SphereGeometry(78, 32, 20);
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
+        uSun: {value:this.solarVector},uDusk:{value:0},uWet:{value:0},uArc:{value:0},uTime:{value:0},
         uTop: { value: PRESETS.day_sunny.skyTop.clone() },
         uBottom: { value: PRESETS.day_sunny.skyBottom.clone() },
       },
@@ -167,12 +184,25 @@ export class FarmThreeAtmosphere {
         }
       `,
       fragmentShader: `
+        uniform vec3 uSun;
+        uniform float uDusk,uTime,uWet,uArc;
         uniform vec3 uTop;
         uniform vec3 uBottom;
         varying vec3 vWorldPos;
         void main() {
           float h = clamp(normalize(vWorldPos).y * 1.45, 0.0, 1.0);
           vec3 col = mix(uBottom, uTop, pow(h, 0.65));
+          vec3 dir=normalize(vWorldPos-cameraPosition);
+          float r=length(dir-uSun);
+          vec2 q=dir.xz/max(.09,dir.y+.06)*3.0+vec2(uTime*.013,0.);
+          float cloud=sin(q.x)+sin(q.y*1.7)+cos(q.x*2.1-q.y)+.22*sin(5.*q.y+2.*q.x);
+          col=mix(col,vec3(.99,.94,.89),smoothstep(1.3,2.55,cloud)*smoothstep(0.,.25,dir.y)*.42*(1.-uDusk));
+          vec3 cell=floor(dir*184.);
+          float hash=fract(sin(dot(cell,vec3(12.9898,78.233,45.164)))*43758.5453);
+          col+=uDusk*smoothstep(.05,.4,dir.y)*step(.998,hash)*.62*(1.-uWet);
+          col+=mix(vec3(1.,.79,.44),vec3(.78,.91,1.),uDusk)*(1.-uWet)*(.47*exp(-r*6.)+1.-smoothstep(.036,.039,r));
+          float arc=length(dir.xy-vec2(-.11,-.23));
+          col+=vec3(.22,.19,.17)*(1.+cos((arc-.55)*135.+vec3(0.,2.,4.)))*(1.-smoothstep(.012,.037,abs(arc-.55)))*uArc*step(.0,dir.z);
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -285,40 +315,58 @@ export class FarmThreeAtmosphere {
     weather: WeatherType | string,
     season: SeasonType,
     reducedMotion: boolean,
-    renderer?: THREE.WebGLRenderer
+    renderer?: THREE.WebGLRenderer,
+    hour=12, fx=1
   ) {
     const preset = this.pickPreset(phase, weather, season);
     const lerpAlpha = reducedMotion ? 1 : Math.min(1, dt * 3.5);
 
-    (this.skyMat.uniforms.uTop.value as THREE.Color).lerp(preset.skyTop, lerpAlpha);
-    (this.skyMat.uniforms.uBottom.value as THREE.Color).lerp(preset.skyBottom, lerpAlpha);
-    this.fog.color.lerp(preset.fogColor, lerpAlpha);
-    this.fog.density += (preset.fogDensity - this.fog.density) * lerpAlpha;
-
-    this.dirLight.color.lerp(preset.dirColor, lerpAlpha);
-    this.dirLight.intensity += (preset.dirIntensity - this.dirLight.intensity) * lerpAlpha;
-    this.dirLight.position.lerp(preset.dirPos, lerpAlpha);
-
-    this.hemiLight.color.lerp(preset.hemiSky, lerpAlpha);
     this.hemiLight.groundColor.lerp(preset.hemiGround, lerpAlpha);
-    this.hemiLight.intensity += (preset.hemiIntensity - this.hemiLight.intensity) * lerpAlpha;
     this.ambientLight.intensity += ((preset as { ambientIntensity: number }).ambientIntensity - this.ambientLight.intensity) * lerpAlpha;
 
     if (renderer) {
       renderer.toneMappingExposure += (preset.exposure - renderer.toneMappingExposure) * lerpAlpha;
     }
 
-    const targetNight = phase === 'night' ? 1 : 0;
+    // Visual UTC+7 solar clock. The simulation still owns its season and weather.
+    const smooth=THREE.MathUtils.smoothstep;
+    const light=smooth(hour,4.9,7.15)*(1-smooth(hour,17,19.55));
+    const targetNight=1-light;
+    const arc=(hour-6)*Math.PI/12;
+    const wet=weather==='rain';
+    const warmth=(Math.exp(-((hour-6.02)**2)/1.46)+Math.exp(-((hour-17.72)**2)/2.54))*(wet?.29:1);
+    const mist=Math.exp(-((hour-5.88)**2)/1.52);
+    const u=this.skyMat.uniforms;
+    this.solarVector.set(Math.cos(arc),Math.max(.11,Math.abs(Math.sin(arc))),-.36).normalize();
+    u.uDusk.value=targetNight;u.uWet.value=wet?.88:0;u.uTime.value=reducedMotion?0:nowSec%86400;
+    if(this.raining&&!wet)this.afterRain=100;
+    this.raining=wet;
+    this.afterRain=Math.max(0,this.afterRain-dt);
+    u.uArc.value=wet?0:light*Math.min(1,this.afterRain/20);
+    const darkness=wet?PRESETS.night_rain:PRESETS.night_calm;
+    const bright=wet?PRESETS.day_rain:this.pickPreset('day',weather,season);
+    const mix=(a:THREE.Color,b:THREE.Color,accent:number,k=warmth)=>this.skyLight.copy(a).lerp(b,light).lerp(this.tint.setHex(accent),k);
+    u.uTop.value.copy(mix(darkness.skyTop,bright.skyTop,0x9580ca, warmth*.73));
+    u.uBottom.value.copy(mix(darkness.skyBottom,bright.skyBottom,0xffa669));
+    this.fog.color.copy(mix(darkness.fogColor,bright.fogColor,0xffcc98));
+    this.fog.density=.008+mist*.019+(wet?.009:0)+targetNight*.004+(season==='winter'?.005:0);
+    this.dirLight.position.copy(this.solarVector).multiplyScalar(34);
+    this.dirLight.color.copy(mix(darkness.dirColor,bright.dirColor,0xffb469));
+    this.dirLight.intensity=THREE.MathUtils.lerp(darkness.dirIntensity,bright.dirIntensity,light)*(1-.18*warmth);
+    this.hemiLight.color.copy(mix(darkness.hemiSky,bright.hemiSky,0xffc7b0,warmth*.67));
+    this.hemiLight.intensity=THREE.MathUtils.lerp(darkness.hemiIntensity,bright.hemiIntensity,light)+warmth*.16;
+    const drizzle=.7+.3*Math.sin(nowSec*.048);
+    this.rainLines.geometry.setDrawRange(0,Math.round(this.rainCount*fx*drizzle)*2);
     this.nightMix += (targetNight - this.nightMix) * lerpAlpha;
     this.windStrength += (preset.windStrength - this.windStrength) * lerpAlpha;
 
     const isRain = weather === 'rain';
-    this.rainLines.visible = isRain;
+    this.rainLines.visible = isRain && !reducedMotion;
     this.rippleMesh.visible = isRain && !reducedMotion;
 
     if (isRain && !reducedMotion) {
       const pos = this.rainPositions;
-      for (let i = 0; i < this.rainCount; i++) {
+      for (let i = 0; i < this.rainLines.geometry.drawRange.count / 2; i++) {
         const o = i * 6;
         let x = pos[o] - dt * 3.2;
         let y = pos[o + 1] - dt * 19;
@@ -332,7 +380,7 @@ export class FarmThreeAtmosphere {
       }
       this.rainLines.geometry.attributes.position.needsUpdate = true;
 
-      for (let i = 0; i < this.rippleCount; i++) {
+      for (let i = 0; i < this.rippleMesh.count; i++) {
         const life = (nowSec * 1.4 + i * 0.23) % 1;
         const rx = ((i * 89) % 28) - 14;
         const rz = ((i * 67) % 24) - 12;
@@ -359,7 +407,7 @@ export class FarmThreeAtmosphere {
           : 0.74;
 
       const arr = this.seasonalPositions;
-      for (let i = 0; i < this.seasonalCount; i++) {
+      for (let i = 0; i < Math.min(this.seasonalCount,this.seasonalPoints.geometry.drawRange.count); i++) {
         const idx = i * 3;
         if (showFireflies) {
           arr[idx] += Math.sin(nowSec * 0.9 + i) * dt * 0.4;
@@ -382,6 +430,8 @@ export class FarmThreeAtmosphere {
   }
 
   dispose() {
+    this.dirLight.shadow.dispose();
+    this.rippleMesh.dispose();
     this.skyMesh.geometry.dispose();
     this.skyMat.dispose();
     this.rainLines.geometry.dispose();

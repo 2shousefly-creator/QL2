@@ -662,6 +662,41 @@ class SoundManager {
     } catch {}
   }
 
+  // Use the same audio context and mute switch as the farm.
+  private playPetNotes(notes: number[][], timbre: OscillatorType) {
+    if (!this.enabled) return;
+    this.initCtx();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const [offset, from, peak, end, duration] of notes) {
+      const start = now + offset;
+      const voice = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      voice.type = timbre;
+      voice.frequency.setValueAtTime(from, start);
+      voice.frequency.exponentialRampToValueAtTime(peak, start + duration * .38);
+      voice.frequency.exponentialRampToValueAtTime(end, start + duration);
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(.054, start + .018);
+      envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      voice.connect(envelope).connect(ctx.destination);
+      voice.start(start);
+      voice.stop(start + duration);
+    }
+  }
+
+  public playPetWhistle() {
+    this.playPetNotes([[0, 840, 1110, 1270, .19], [.16, 1240, 1470, 908, .29]], "sine");
+  }
+
+  public playPetGreeting(kind: string) {
+    if (kind === "dog") this.playPetNotes([[0, 270, 470, 135, .21], [.21, 365, 520, 202, .14]], "triangle");
+    else if (kind === "cat") this.playPetNotes([[0, 472, 780, 340, .46]], "triangle");
+    else if (kind === "bird") this.playPetNotes([[0, 1220, 1830, 1560, .14], [.11, 1700, 1840, 1040, .19]], "sine");
+    else this.playPetNotes([[0, 440, 550, 720, .16], [.12, 660, 880, 920, .22]], "sine");
+  }
+
   public playFarmAnimal(species?: string) {
     if (!this.enabled) return;
     this.initCtx();

@@ -72,7 +72,6 @@ export class FarmThreeEnvironment {
   private readonly grassMat: THREE.MeshStandardMaterial;
   private readonly flowerMat: THREE.MeshStandardMaterial;
   private readonly grassUniforms = { uTime: { value: 0 }, uWind: { value: 0.9 } };
-  private riverWaterMat?: THREE.MeshStandardMaterial;
   private readonly riverFoamMats: THREE.MeshBasicMaterial[] = [];
 
   private readonly treeCanopies: {
@@ -516,8 +515,8 @@ export class FarmThreeEnvironment {
     const treeSpots: [number, number, number, boolean][] = [
       [-0.85, -0.8, 1.22, false],
       [1.8, -1.3, 1.1, true],
-      [5.5, -1.35, 1.28, false],
-      [9.8, -1.25, 1.2, false],
+      [3.7, -1.65, .79, false],
+      [16.8, -1.37, .81, false],
       [13.8, -1.3, 1.15, true],
       [17.5, -0.5, 1.22, false],
       [17.8, 3.2, 1.18, true],
@@ -728,6 +727,7 @@ export class FarmThreeEnvironment {
       const inSouthCorridor = wz >= 10.8 && wz <= 17.6;
       const inEastCorridor = wx >= 13.95 && wx <= 19.3;
       const inWestCorridor = wx <= -13.65 && wx >= -19.0;
+      if (wz < -9.25 && Math.abs(wx)<11) continue;
       if (inGardenRect || inPenRect || inBuildings || inRiverOrPromenade || inSouthCorridor || inEastCorridor || inWestCorridor) continue;
       candidates.push({ x: wx, z: wz, scale: 0.85 + (i % 7) * 0.1, rot: (i * 1.1) % (Math.PI * 2) });
     }
@@ -745,6 +745,7 @@ export class FarmThreeEnvironment {
     }
 
     const inst = new THREE.InstancedMesh(mergedGeo, grassMat, candidates.length);
+    inst.userData.foliage = true;
     inst.receiveShadow = true;
     const dummy = new THREE.Object3D();
     candidates.forEach((c, i) => {
@@ -775,6 +776,7 @@ export class FarmThreeEnvironment {
       flowers.setMatrixAt(i, dummy.matrix);
       flowers.setColorAt(i, colorTmp.setHex(flowerPalette[i % flowerPalette.length]));
     }
+    flowers.userData.foliage = true;
     flowers.instanceMatrix.needsUpdate = true;
     if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
     this.group.add(flowers);
@@ -1150,23 +1152,7 @@ export class FarmThreeEnvironment {
 
   private buildRiver() {
     const riverZ = -15.45;
-    const waterGeo = this.trackGeo(new THREE.PlaneGeometry(96, 5.2));
-    waterGeo.rotateX(-Math.PI / 2);
-    const waterMat = this.trackMat(
-      new THREE.MeshStandardMaterial({
-        map: this.textures.riverWater,
-        color: 0xffffff,
-        roughness: 0.16,
-        metalness: 0.16,
-        transparent: true,
-        opacity: 0.92,
-      })
-    );
-    this.riverWaterMat = waterMat;
-    const water = new THREE.Mesh(waterGeo, waterMat);
-    water.position.set(0, -0.2, riverZ);
-    water.receiveShadow = true;
-    this.group.add(water);
+    // The animated surface is owned by Countryside.
 
     // Gentle sandy/pebble riverbank strips along south & north edges
     const bankMat = this.trackMat(
@@ -1629,20 +1615,9 @@ export class FarmThreeEnvironment {
     this.grassMat.color.setHex(SEASON_FOLIAGE_TINTS[season]);
     this.flowerMat.color.setHex(0xffffff);
 
-    this.grassUniforms.uTime.value = reducedMotion ? 0 : nowSec;
+    this.grassUniforms.uTime.value = reducedMotion ? 0 : nowSec % 4096;
     this.grassUniforms.uWind.value = windStrength;
 
-    // Animated flowing river water & shoreline shimmer
-    if (!reducedMotion) {
-      this.textures.riverWater.offset.x = (this.textures.riverWater.offset.x + dt * 0.24) % 1;
-    }
-    if (this.riverWaterMat) {
-      this.riverWaterMat.color.setRGB(
-        THREE.MathUtils.lerp(1, 0.34, nightMix),
-        THREE.MathUtils.lerp(1, 0.5, nightMix),
-        THREE.MathUtils.lerp(1, 0.72, nightMix)
-      );
-    }
     for (const fm of this.riverFoamMats) {
       fm.opacity = THREE.MathUtils.lerp(0.36, 0.16, nightMix) + (reducedMotion ? 0 : Math.sin(nowSec * 2.4) * 0.05);
     }

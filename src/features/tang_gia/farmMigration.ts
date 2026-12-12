@@ -1,3 +1,4 @@
+import { restoreLife } from './cozy/companions';
 import { createFarmWorker } from "./farmWorkerConfig";
 import { normalizeFarmWorker } from "./farmWorkerMigration";
 import { FARM_REWARD_SCALE } from "./farmEconomy";
@@ -986,6 +987,7 @@ export function migrateFarmState(
   const almanac = normalizeAlmanac(farm.almanac);
 
   const normalized: FarmSaveState = {
+    ...(farm.life ? { life: restoreLife(farm.life as import('./cozy/companions').Life) } : {}),
     schemaVersion: CURRENT_FARM_SCHEMA_VERSION,
     gold,
     worker: normalizeFarmWorker(farm.worker, lastSettledAt),

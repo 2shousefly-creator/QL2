@@ -1,3 +1,5 @@
+import { YardContext } from './cozy/Courtyard';
+import { changeLife } from './cozy/companions';
 import "./components/farm-modals.css";
 import { FARM_RELEASE } from "./farmReleaseNotes";
 import { soundManager } from "../../game/audio";
@@ -1278,7 +1280,13 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
       {farmModal?.type === "employee" && <EmployeeManagement state={gameState} rank={currentRank} now={now} onClose={closeFarmModal} onLocate={follow => { closeFarmModal(); setWorkerCamera({ nonce: Date.now(), follow }); }} onConfirm={assignment => { updateFarm((farm, draft) => confirmFarmAssignment(farm, getCurrentRank(draft.progression.currentRankIndex), assignment, Math.max(Date.now(), draft.time.lastSettledAt))); closeFarmModal(); }} />}
 
       {/* --- MAIN 3D / 2D SCENE --- */}
-      {mobileActive ? (<FarmMobilePresentation
+      {mobileActive ? (<YardContext.Provider value={{
+        life:farmState.life,rank:currentRank.rankIndex,title:currentRank.displayName,name:gameState.player.displayName,
+        apply:change=>onUpdateGameState(draft=>{
+          draft.farm ??= createDefaultFarmState();
+          draft.farm.life = changeLife(draft.farm.life, change);
+        }),
+      }}><FarmMobilePresentation
         activeTab={contextMode === "pen" ? "pen" : "garden"}
         workerCamera={workerCamera}
         onClearSelection={handleClearSelection}
@@ -1331,7 +1339,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
         }))]} reducedMotion={gameState.settings.reducedMotion}
         onGardenTap={handleGardenTap} onPenTap={handlePenTap}
         pushTarget={pushTarget} onExit={() => { closeFarmModal(); setMobileActive(false); }}
-      />) : <TangGiaCanvas2D
+      /></YardContext.Provider>) : <TangGiaCanvas2D
         reducedMotion={gameState.settings.reducedMotion}
         plots={presentationState.plots}
         penAnimals={presentationState.penAnimals}

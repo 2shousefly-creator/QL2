@@ -671,13 +671,17 @@ export class FarmThreeAnimals {
         agent.rightLeg.rotation.x = -Math.sin(stride) * 0.48;
         agent.bodyGroup.position.y = baseBodyY + Math.abs(Math.sin(stride)) * 0.028 + hopY;
         agent.bodyGroup.rotation.x = 0;
-        agent.bodyGroup.rotation.z = Math.sin(stride) * 0.075;
+        const waddling = agent.species === 'duck' || agent.species === 'muscovy_duck' || agent.species === 'goose';
+        agent.bodyGroup.rotation.z = Math.sin(stride) * (waddling ? 0.13 : 0.075);
+        agent.headGroup.rotation.z = -agent.bodyGroup.rotation.z * 0.67;
         agent.bodyGroup.scale.set(1, 1, 1);
         agent.headGroup.rotation.x = Math.sin(stride * 2) * 0.09;
         agent.headGroup.rotation.y = 0;
         agent.tailGroup.rotation.z = Math.cos(stride) * 0.08;
       } else {
         agent.root.position.set(agent.pos.x, 0, agent.pos.y);
+        agent.bodyGroup.rotation.z *= Math.exp(-dt * 6);
+        agent.headGroup.rotation.z = agent.state === 'groom' ? agent.groomSide * .24 : 0;
         const crouchLeg = -0.82 * agent.restBlend;
         agent.leftLeg.rotation.x += (crouchLeg - agent.leftLeg.rotation.x) * Math.min(1, dt * 8);
         agent.rightLeg.rotation.x += (crouchLeg - agent.rightLeg.rotation.x) * Math.min(1, dt * 8);
@@ -696,7 +700,7 @@ export class FarmThreeAnimals {
           agent.bodyGroup.rotation.x = dip * 0.16;
           agent.bodyGroup.scale.set(1, 1, 1);
         } else if (agent.state === 'peck') {
-          const peck = Math.sin(nowSec * 10.5 + i) > 0.3 ? 0.64 : 0.05;
+          const peck = 0.05 + 0.59 * THREE.MathUtils.smoothstep(Math.sin(nowSec * 10.5 + i), -0.18, 0.76);
           agent.headGroup.rotation.x = peck;
           agent.headGroup.rotation.y = Math.sin(nowSec * 3.1 + i) * 0.14;
           agent.bodyGroup.rotation.x = peck * 0.14;
