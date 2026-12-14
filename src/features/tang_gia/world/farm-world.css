@@ -144,22 +144,24 @@
   height: 0;
   transform: translateY(-200vh);
   will-change: transform;
-  font-size: 10px;
+  contain: layout style;
   pointer-events: none;
   z-index: 2;
 }
 
-.farm-plot-chips-layer[data-dense] { --stagger: -5.25px; }
-.farm-plot-chips-layer[data-dense] [data-odd='true'] { --stagger: 5.25px; }
+.farm-plot-chips-layer[data-dense] { --stagger: -5px; }
+.farm-plot-chips-layer[data-dense] [data-odd='true'] { --stagger: 5px; }
 
 .farm-plot-chip {
   position: absolute;
-  left: 0;
-  top: 0;
-  line-height: 1.1;
-  font-family: system-ui, sans-serif;
+  width: 60px;
+  height: 12px;
+  margin: -12px 0 0 -30px;
+  text-align: center;
+  font: 800 10px/12px system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  text-size-adjust: none;
+  transition: none;
   color: white;
   white-space: nowrap;
   -webkit-text-size-adjust: none;
@@ -722,11 +724,18 @@
   --farm-leaf: #254e60;
   --farm-rim: #523829;
 }
-.farm-world-shell .farm-map-mount canvas {
-  image-rendering: auto;
+.farm-world-shell .farm-map-mount {
   cursor: grab;
+  touch-action: none;
+  overflow: hidden;
+  contain: strict;
 }
-.farm-world-shell .farm-map-mount canvas:active {
+.farm-world-shell .farm-map-mount canvas {
+  pointer-events: none;
+  transform-origin: center;
+  transition: none;
+}
+.farm-world-shell .farm-map-mount:active {
   cursor: grabbing;
 }
 .farm-world-shell[data-season] .farm-world-viewport {
@@ -916,12 +925,6 @@
   font: 800 17px/1.1 system-ui,sans-serif;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
-}
-.farm-clock time b {
-  margin-left: 4px;
-  font-size: 10px;
-  color: #ffdfa1;
-  vertical-align: 2px;
 }
 @media (max-width: 375px) {
   .farm-clock time { font-size: 15px; letter-spacing: 0; }

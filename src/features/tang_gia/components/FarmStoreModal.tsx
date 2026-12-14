@@ -1,4 +1,4 @@
-import { farmDuration } from "../farmClock";
+import { farmCountdown } from "../farmClock";
 import { MarketNav, EmptySearch, searchKey } from './MarketNav';
 import { normalizeCropReward } from "../farmEconomy";
 import { FarmMarketArt } from './FarmMarketArt';
@@ -17,6 +17,8 @@ import {
   rankAtLeast,
 } from "../farmEngine";
 import {
+  AnimalDefinition,
+  CropDefinition,
   AnimalTypeId,
   CropId,
   FeedTypeId,
@@ -68,7 +70,26 @@ const getAnimalEmoji = (id: AnimalTypeId) => {
   }
 };
 
+type TimedItem = CropDefinition | AnimalDefinition;
+
+function BaseTiming({ item }: { item: TimedItem }) {
+  const times: [string, number][] = "growthMs" in item
+    ? [["Sinh trưởng cơ bản", item.growthMs]]
+    : [["Chu kỳ đẻ trứng", item.eggIntervalMs], ["Tuổi thọ", item.lifespanMs]];
+  return (
+    <dl className="farm-base-times">
+      {times.map(([label, duration]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{farmCountdown(duration)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 interface PendingBuyState {
+  timing?: TimedItem;
   category: "crop" | "fertilizer" | "animal" | "feed";
   itemId: string;
   name: string;
@@ -274,7 +295,9 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
         <OverlayBody key={activeTab}>
           {!count && <EmptySearch reset={() => { setQuery(''); setAffordable(false); }} />}
           {count > 0 && (activeTab === "crop" || activeTab === "animal") && (
-            <p className="farm-shop-note">Giờ Tăng Gia ×2. Thời gian cơ bản có thể thay đổi theo điều kiện nuôi trồng. Phần thưởng tùy quy mô vườn và phẩm chất.</p>
+            <p className="farm-shop-note">Thời gian cơ bản tính theo giờ Tăng Gia (giờ:phút:giây). {activeTab === "crop"
+              ? "Thời gian đến khi chín còn tùy độ ẩm, thời tiết, phân bón và sâu bệnh."
+              : "Thức ăn tăng tốc có thể rút ngắn chu kỳ đẻ trứng."}</p>
           )}
             {/* TAB 1: CROPS */}
             {activeTab === "crop" &&
@@ -311,6 +334,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                           </h4>
                           {renderOwnedBadge(ownedCount)}
                         </div>
+                        <BaseTiming item={crop} />
 
                         <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-xs text-[var(--modal-text)]">
                           <div className="truncate">
@@ -318,9 +342,6 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                           </div>
                           <div className="truncate">
                             Thu: <span className="font-semibold text-[var(--modal-success)]">🪙{normalizeCropReward(crop.harvestGold, crop.harvestXp, { productivity: rewardScale, inputGold: crop.seedCostGold }).gold.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
-                          </div>
-                          <div className="truncate">
-                            Sinh trưởng cơ bản · <span className="font-mono font-medium text-[var(--modal-info)]">{farmDuration(crop.growthMs)}</span>
                           </div>
                           <div className="truncate">
                             XP: <span className="font-semibold text-[var(--modal-reward)]">⚡+{(crop.harvestXp * rewardScale).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
@@ -344,6 +365,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                         openBuyDialog({
                           category: "crop",
                           itemId: crop.id,
+                          timing: crop,
                           name: `Hạt giống ${crop.name}`,
                           icon: (
                             <FarmMarketArt enabled={mobileVisual} art={cropArt(crop.id, "mature")}><img loading="lazy" decoding="async" fetchPriority="low"
@@ -474,6 +496,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                           </h4>
                           {renderOwnedBadge(ownedCount)}
                         </div>
+                        <BaseTiming item={animal} />
 
                         <div
                           data-animal-store-stats="compact-two-column"
@@ -484,12 +507,6 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                           </div>
                           <div className="truncate">
                             Giá: <span className="font-bold text-[var(--modal-reward)]">{formatPrice(animal.purchaseGold)}</span>
-                          </div>
-                          <div className="truncate">
-                            Đẻ mỗi <span className="font-mono font-medium text-[var(--modal-info)]">{farmDuration(animal.eggIntervalMs)}</span>
-                          </div>
-                          <div data-animal-lifespan="hours" className="truncate">
-                            Tuổi thọ · <span className="font-semibold text-[var(--modal-danger)]">{farmDuration(animal.lifespanMs)}</span>
                           </div>
                           <div className="truncate">
                             Giá trứng: <span className="font-semibold text-[var(--modal-success)]">🪙{animal.eggSellGold.toLocaleString("vi-VN")}</span>
@@ -516,6 +533,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                         openBuyDialog({
                           category: "animal",
                           itemId: animal.id,
+                          timing: animal,
                           name: `Con giống ${animal.name}`,
                           icon: <FarmMarketArt enabled={mobileVisual} art={animalArt(animal.id)}>{getAnimalEmoji(animal.id)}</FarmMarketArt>,
                           unitCostGold: animal.purchaseGold,
@@ -647,6 +665,13 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
             </OverlayHeader>
 
             <OverlayBody>
+
+            {buyModalData.timing && (
+              <section className="mb-3">
+                <p className="farm-shop-note">Giờ Tăng Gia · giờ:phút:giây</p>
+                <BaseTiming item={buyModalData.timing} />
+              </section>
+            )}
 
             {/* Quantity Selector */}
             <div className="space-y-2">

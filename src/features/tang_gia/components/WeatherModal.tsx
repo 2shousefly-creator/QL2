@@ -40,7 +40,7 @@ export const WeatherModal: React.FC<WeatherModalProps> = ({
         <OverlayHeader className="flex items-start justify-between">
           <div>
             <h2 id="weather-modal-title" className="modal-title">Mùa & Thời Tiết</h2>
-            <p className="modal-copy">Giờ Tăng Gia ×2 · {farmClock(currentSlot.endMs - currentSlot.remainingMs)}</p>
+            <p className="modal-copy">Giờ Tăng Gia · {farmClock(currentSlot.endMs - currentSlot.remainingMs)}</p>
           </div>
           <ModalButton variant="icon"
             onClick={onClose}

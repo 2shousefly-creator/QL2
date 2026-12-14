@@ -169,7 +169,7 @@ export function mountHomestead(
     disposed = false,
     following = false,
     raf = 0,
-    density = 0;
+    terrainScale = 1;
   let previous = '',
     lastPush = 0,
     lastWorker = 0,
@@ -177,9 +177,9 @@ export function mountHomestead(
     viewTime = 0,
     clock = 0,
     last = 0,
+    lastPaint = 0,
     frame = 0,
-    lastInterval = 0,
-    terrainScale = 1;
+    lastInterval = 0;
   let workerPoint: XY = { x: 875, y: 268 },
     workerAngle = 0,
     workerVisible = false,
@@ -208,7 +208,7 @@ export function mountHomestead(
     const max = hooks.compact ? 1.25 : levels[quality].dpr;
     // Keep terrain and soil surfaces stable across every pan and pinch.
     terrainScale = hooks.compact ? 1 : [1.25, 1.5, 2, 2.5][quality];
-    density = Math.min(window.devicePixelRatio || 1, max, Math.sqrt(6000000 / (w * h)));
+    const density = Math.min(window.devicePixelRatio || 1, max, Math.sqrt(6000000 / (w * h)));
     const width = Math.round(w * density),
       height = Math.round(h * density);
     if (width === canvas.width && height === canvas.height) return;
@@ -265,7 +265,7 @@ export function mountHomestead(
     }
     return best;
   }
-  const gesture = gestures(canvas, camera, {
+  const gesture = gestures(container, camera, {
     enabled: () => !props.blocked && !props.courtyard.panel && !props.courtyard.hidden,
     drag() {
       const mode = props.courtyard.mode;
@@ -434,7 +434,7 @@ export function mountHomestead(
       hooks.onFarmer({ ...anchor({ x: farmerX, y: farmerY - 66 }, workerVisible), label });
     }
   }
-  function render(now: number, dt: number, slow: boolean) {
+  function render(now: number, dt: number, slow: boolean, navigating: boolean) {
     const port = props.courtyard,
       s = props.snapshot,
       fx = levels[port.life.quality].fx,
@@ -462,16 +462,14 @@ export function mountHomestead(
       workerLabel = action ? labels[action.task] : (idle?.label ?? 'Nông dân');
     }
     if (!slow) meadow.update(port, farmhand, rain, hour, dt, 0, reduced);
-    const navigating = gesture.active || camera.settling;
-    view(dt);
     syncLighting(s.now);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    c.setTransform(density, 0, 0, density, 0, 0);
+    c.setTransform(canvas.width / camera.width, 0, 0, canvas.height / camera.height, 0, 0);
     c.imageSmoothingQuality = navigating ? 'low' : 'high';
     camera.apply(c);
     if (back.paint(b, s.season, terrainScale, camera)) surfaceChanged = true;
-    sprites.begin(hooks.compact, density * camera.scale, navigating);
+    sprites.begin(hooks.compact, (canvas.width / camera.width) * camera.scale, navigating);
     daily(b, s, t, !reduced, camera);
     picks = [];
     const stack: { y: number; paint: () => void }[] = [];
@@ -584,7 +582,6 @@ export function mountHomestead(
       surfaceChanged = false;
       if (blankSurface(c)) throw new Error('Khung hình Tăng Gia mất lớp bản đồ');
     }
-    project();
   }
   function resume() {
     if (document.hidden || disposed) return;
@@ -614,8 +611,12 @@ export function mountHomestead(
     const port = props.courtyard;
     const slow = !!props.blocked || (!!port.panel && port.panel !== 'quick');
     const fps = hooks.compact ? 24 : levels[port.life.quality].fps;
-    const navigating = gesture.active || camera.settling;
-    const interval = 1000 / (slow ? 10 : navigating && fps >= 30 ? 60 : fps);
+    const navigating = !slow && (gesture.active || (
+      camera.settling && port.mode === 'farm' && !following && !port.panel
+    ));
+    // On a gesture, present the live camera every rAF. The bitmap has its
+    // own refresh budget independent of touch frequency and display refresh.
+    const interval = navigating ? 0 : 1000 / (slow ? 10 : fps);
     // A slightly early rAF at 60 Hz must not accidentally cost a whole frame.
     if (interval !== lastInterval) frame = 0;
     lastInterval = interval;
@@ -624,7 +625,14 @@ export function mountHomestead(
     const dt = clamp((ms - last) / 1000, 0.001, 0.1);
     last = ms;
     try {
-      render(Date.now(), dt, slow);
+      view(dt);
+      const reuseMs = navigating ? 1000 / Math.min(fps, 30) : 0;
+      if (camera.preparePaint(canvas, ms, reuseMs, surfaceChanged)) {
+        const sceneDt = clamp((ms - lastPaint) / 1000, 0.001, 0.1);
+        lastPaint = ms;
+        render(Date.now(), sceneDt, slow, navigating);
+      }
+      project();
     } catch (error) {
       cancelAnimationFrame(raf);
       console.error('Tăng Gia 2D', error);

@@ -1,3 +1,4 @@
+import { REAL_MS_PER_FARM_HOUR } from "./farmClock";
 import {
   AnimalDefinition,
   CropDefinition,
@@ -7,13 +8,15 @@ import {
   PlotUnlockDefinition,
 } from "./farmTypes";
 
+// Base durations are authored in Tăng Gia hours. Settlement and saved
+// deadlines continue to use elapsed milliseconds, including offline time.
 export const CROP_CATALOG: CropDefinition[] = [
   {
     id: "carrot",
     name: "Cà Rốt",
     seedCostGold: 0,
     harvestGold: 10,
-    growthMs: 5 * 60 * 60 * 1000, // 05h00m
+    growthMs: 10 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 2.5,
     requiredRank: { familyId: "hoc_vien", tier: null },
   },
@@ -22,7 +25,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Cải Bắp",
     seedCostGold: 5,
     harvestGold: 14,
-    growthMs: 7 * 60 * 60 * 1000, // 07h00m
+    growthMs: 14 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 4,
     requiredRank: { familyId: "binh_bet", tier: null },
   },
@@ -31,7 +34,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Khoai Tây",
     seedCostGold: 8,
     harvestGold: 30,
-    growthMs: 9 * 60 * 60 * 1000, // 09h00m
+    growthMs: 18 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 7.5,
     requiredRank: { familyId: "binh_nhi", tier: null },
   },
@@ -40,7 +43,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Cà Chua",
     seedCostGold: 11,
     harvestGold: 40,
-    growthMs: 11 * 60 * 60 * 1000, // 11h00m
+    growthMs: 22 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 10,
     requiredRank: { familyId: "binh_nhat", tier: null },
   },
@@ -49,7 +52,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Dâu Tây",
     seedCostGold: 15,
     harvestGold: 50,
-    growthMs: 13 * 60 * 60 * 1000, // 13h00m
+    growthMs: 26 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 13.5,
     requiredRank: { familyId: "ha_si", tier: null },
   },
@@ -58,7 +61,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Ngô",
     seedCostGold: 20,
     harvestGold: 70,
-    growthMs: 15 * 60 * 60 * 1000, // 15h00m
+    growthMs: 30 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 18.5,
     requiredRank: { familyId: "trung_si", tier: null },
   },
@@ -67,7 +70,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Bí Đỏ",
     seedCostGold: 30,
     harvestGold: 100,
-    growthMs: 18 * 60 * 60 * 1000, // 18h00m
+    growthMs: 36 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 24,
     requiredRank: { familyId: "thuong_si", tier: null },
   },
@@ -76,7 +79,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Dưa Hấu",
     seedCostGold: 40,
     harvestGold: 140,
-    growthMs: 21 * 60 * 60 * 1000, // 21h00m
+    growthMs: 42 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 30,
     requiredRank: { familyId: "thieu_uy", tier: null },
   },
@@ -85,7 +88,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Dứa",
     seedCostGold: 55,
     harvestGold: 190,
-    growthMs: 24 * 60 * 60 * 1000, // 24h00m
+    growthMs: 48 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 37.5,
     requiredRank: { familyId: "trung_uy", tier: null },
   },
@@ -94,7 +97,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Chuối",
     seedCostGold: 80,
     harvestGold: 240,
-    growthMs: 28 * 60 * 60 * 1000, // 28h00m
+    growthMs: 56 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 47,
     requiredRank: { familyId: "thuong_uy", tier: null },
   },
@@ -103,7 +106,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Cam",
     seedCostGold: 100,
     harvestGold: 290,
-    growthMs: 32 * 60 * 60 * 1000, // 32h00m
+    growthMs: 64 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 53.5,
     requiredRank: { familyId: "dai_uy", tier: null },
   },
@@ -112,7 +115,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Xoài",
     seedCostGold: 125,
     harvestGold: 340,
-    growthMs: 36 * 60 * 60 * 1000, // 36h00m
+    growthMs: 72 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 60.5,
     requiredRank: { familyId: "thieu_ta", tier: null },
   },
@@ -121,7 +124,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Táo",
     seedCostGold: 148,
     harvestGold: 390,
-    growthMs: 40 * 60 * 60 * 1000, // 40h00m
+    growthMs: 80 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 71,
     requiredRank: { familyId: "trung_ta", tier: null },
   },
@@ -130,7 +133,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Lê",
     seedCostGold: 170,
     harvestGold: 440,
-    growthMs: 44 * 60 * 60 * 1000, // 44h00m
+    growthMs: 88 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 83.5,
     requiredRank: { familyId: "thuong_ta", tier: null },
   },
@@ -139,7 +142,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Nho",
     seedCostGold: 203,
     harvestGold: 500,
-    growthMs: 48 * 60 * 60 * 1000, // 48h00m
+    growthMs: 96 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 99,
     requiredRank: { familyId: "dai_ta", tier: null },
   },
@@ -148,7 +151,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Lúa",
     seedCostGold: 230,
     harvestGold: 560,
-    growthMs: 54 * 60 * 60 * 1000, // 54h00m
+    growthMs: 108 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 113.5,
     requiredRank: { familyId: "thieu_tuong", tier: null },
   },
@@ -157,7 +160,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Bơ",
     seedCostGold: 260,
     harvestGold: 620,
-    growthMs: 60 * 60 * 60 * 1000, // 60h00m
+    growthMs: 120 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 132,
     requiredRank: { familyId: "trung_tuong", tier: null },
   },
@@ -166,7 +169,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Sầu Riêng",
     seedCostGold: 290,
     harvestGold: 690,
-    growthMs: 72 * 60 * 60 * 1000, // 72h00m
+    growthMs: 144 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 155,
     requiredRank: { familyId: "thuong_tuong", tier: null },
   },
@@ -175,7 +178,7 @@ export const CROP_CATALOG: CropDefinition[] = [
     name: "Măng Cụt",
     seedCostGold: 330,
     harvestGold: 760,
-    growthMs: 84 * 60 * 60 * 1000, // 84h00m
+    growthMs: 168 * REAL_MS_PER_FARM_HOUR,
     harvestXp: 190,
     requiredRank: { familyId: "dai_tuong", tier: null },
   },
@@ -186,8 +189,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "chicken",
     name: "Gà",
     purchaseGold: 0,
-    eggIntervalMs: 5 * 60 * 60 * 1000, // 05h00m
-    lifespanMs: 200 * 60 * 60 * 1000,
+    eggIntervalMs: 10 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 400 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "chicken_egg",
     eggSellGold: 9,
     eggSellXp: 1.5,
@@ -197,8 +200,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "duck",
     name: "Vịt",
     purchaseGold: 6,
-    eggIntervalMs: 6 * 60 * 60 * 1000, // 06h00m
-    lifespanMs: 212 * 60 * 60 * 1000,
+    eggIntervalMs: 12 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 424 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "duck_egg",
     eggSellGold: 15,
     eggSellXp: 2.5,
@@ -208,8 +211,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "quail",
     name: "Chim Cút",
     purchaseGold: 9,
-    eggIntervalMs: 7.5 * 60 * 60 * 1000, // 07h30m
-    lifespanMs: 224 * 60 * 60 * 1000,
+    eggIntervalMs: 15 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 448 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "quail_egg",
     eggSellGold: 21,
     eggSellXp: 3.5,
@@ -219,8 +222,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "goose",
     name: "Ngỗng",
     purchaseGold: 14,
-    eggIntervalMs: 9 * 60 * 60 * 1000, // 09h00m
-    lifespanMs: 236 * 60 * 60 * 1000,
+    eggIntervalMs: 18 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 472 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "goose_egg",
     eggSellGold: 45,
     eggSellXp: 7.5,
@@ -230,8 +233,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "muscovy_duck",
     name: "Ngan",
     purchaseGold: 20,
-    eggIntervalMs: 10.5 * 60 * 60 * 1000, // 10h30m
-    lifespanMs: 248 * 60 * 60 * 1000,
+    eggIntervalMs: 21 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 496 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "muscovy_duck_egg",
     eggSellGold: 63,
     eggSellXp: 10.5,
@@ -241,8 +244,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "turkey",
     name: "Gà Tây",
     purchaseGold: 34,
-    eggIntervalMs: 12 * 60 * 60 * 1000, // 12h00m
-    lifespanMs: 260 * 60 * 60 * 1000,
+    eggIntervalMs: 24 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 520 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "turkey_egg",
     eggSellGold: 87,
     eggSellXp: 14.5,
@@ -252,8 +255,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "guinea_fowl",
     name: "Gà Sao",
     purchaseGold: 46,
-    eggIntervalMs: 14 * 60 * 60 * 1000, // 14h00m
-    lifespanMs: 272 * 60 * 60 * 1000,
+    eggIntervalMs: 28 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 544 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "guinea_fowl_egg",
     eggSellGold: 108,
     eggSellXp: 18,
@@ -263,8 +266,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "pheasant",
     name: "Chim Trĩ",
     purchaseGold: 60,
-    eggIntervalMs: 16.5 * 60 * 60 * 1000, // 16h30m
-    lifespanMs: 284 * 60 * 60 * 1000,
+    eggIntervalMs: 33 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 568 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "pheasant_egg",
     eggSellGold: 129,
     eggSellXp: 21.5,
@@ -274,8 +277,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "peafowl",
     name: "Công",
     purchaseGold: 72,
-    eggIntervalMs: 18 * 60 * 60 * 1000, // 18h00m
-    lifespanMs: 296 * 60 * 60 * 1000,
+    eggIntervalMs: 36 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 592 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "peafowl_egg",
     eggSellGold: 165,
     eggSellXp: 27.5,
@@ -285,8 +288,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     id: "ostrich",
     name: "Đà Điểu",
     purchaseGold: 90,
-    eggIntervalMs: 21 * 60 * 60 * 1000, // 21h00m
-    lifespanMs: 308 * 60 * 60 * 1000,
+    eggIntervalMs: 42 * REAL_MS_PER_FARM_HOUR,
+    lifespanMs: 616 * REAL_MS_PER_FARM_HOUR,
     eggTypeId: "ostrich_egg",
     eggSellGold: 189,
     eggSellXp: 31.5,

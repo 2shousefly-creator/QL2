@@ -115,7 +115,7 @@ export function FarmWorldCanvas({
       else setAttempt(1);
     }
 
-    let lastSpacing = 0;
+    let lastStepX = 0, lastStepY = 0;
     let handle: ReturnType<typeof mountHomestead>;
     try {
       handle = mountHomestead(container, fullProps, latestPropsRef.current.reducedMotion, {
@@ -147,13 +147,19 @@ export function FarmWorldCanvas({
 
           const layer = plotChipsLayerRef.current;
           if (!layer) return;
-          // Pan moves one composited layer. Only zoom changes the distance between labels.
-          layer.style.transform = `translate3d(${garden.x}px, ${garden.y}px, 0)`;
-          if (spacingX !== lastSpacing) {
-            lastSpacing = spacingX;
-            layer.style.setProperty('--step-x', Math.max(25, spacingX) + 'px');
-            layer.style.setProperty('--step-y', Math.max(21, spacingY) + 'px');
-            layer.toggleAttribute('data-dense', spacingX < 50);
+          // Keep the timer layer independent of the canvas transform. Quantize
+          // the grid to screen pixels so the digits do not shimmer during a pinch.
+          const stepX = Math.max(28, Math.round(spacingX));
+          const stepY = Math.max(22, Math.round(spacingY));
+          const x = Math.round(garden.x) + (stepX % 2) * 0.5;
+          const y = Math.round(garden.y) + (stepY % 2) * 0.5;
+          layer.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+          if (stepX !== lastStepX || stepY !== lastStepY) {
+            lastStepX = stepX;
+            lastStepY = stepY;
+            layer.style.setProperty('--step-x', stepX + 'px');
+            layer.style.setProperty('--step-y', stepY + 'px');
+            layer.toggleAttribute('data-dense', stepX < 54);
           }
         },
         onFarmer(farmer) {
@@ -344,7 +350,8 @@ export function FarmWorldCanvas({
                     data-tone={p.status}
                     className="farm-plot-chip"
                     style={{
-                      transform: `translate(calc(${p.index % 4 - 1.5} * var(--step-x) - 50%), calc(${2.5 - Math.floor(p.index / 4)} * var(--step-y) - 100% + var(--stagger, 0px)))`,
+                      left: `calc(${p.index % 4 - 1.5} * var(--step-x))`,
+                      top: `calc(${2.5 - Math.floor(p.index / 4)} * var(--step-y) + var(--stagger, 0px))`,
                     }}
                   >
                     {p.timer}
@@ -369,11 +376,11 @@ export function FarmWorldCanvas({
               disabled={blocked}
               onClick={model.openWeather}
               className="farm-pill-btn farm-weather-pill"
-              aria-label={`Giờ Tăng Gia ${time}, tốc độ gấp đôi · ${s.seasonLabel} · ${s.weatherLabel}`}
+              aria-label={`Giờ Tăng Gia ${time} · ${s.seasonLabel} · ${s.weatherLabel}`}
             >
               <WeatherIcon size={21} className="shrink-0" />
               <span className="farm-clock">
-                <time dateTime={time}>{time}<b>×2</b></time>
+                <time dateTime={time}>{time}</time>
                 <small>
                   {s.seasonLabel} · {s.weatherLabel}
                 </small>

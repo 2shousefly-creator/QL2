@@ -145,6 +145,28 @@
 }
 .farm-finder > div button { background: none; border: none; padding: 0 3px; }
 .farm-finder output { font-size: 11px; white-space: nowrap; color: #65543d; }
+.farm-base-times {
+  margin: 4px 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #e4efdb;
+  color: #204b36;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.farm-base-times > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.farm-base-times dd {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-left: auto;
+}
 .farm-shop-note { color: #65543d; font-size: 12px; }
 .farm-no-results { padding: 24px 10px; display: grid; gap: 10px; justify-items: center; text-align: center; }
 .farm-market.modal-design .app-overlay__body {

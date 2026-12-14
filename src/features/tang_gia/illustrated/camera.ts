@@ -2,6 +2,7 @@ import { clamp, type XY } from './brush';
 import { H, W } from './plan';
 
 type Frame = XY & { zoom: number };
+const overscan = 1.25;
 export class MapCamera {
   width = 1;
   height = 1;
@@ -11,6 +12,10 @@ export class MapCamera {
   top = 0;
   right = 0;
   bottom = 0;
+  private drawnX = 0;
+  private drawnY = 0;
+  private drawnScale = 0;
+  private refreshAt = 0;
   private previous?: Frame;
   private ready = false;
   private get fit() {
@@ -35,6 +40,7 @@ export class MapCamera {
   resize(w: number, h: number) {
     this.width = w;
     this.height = h;
+    this.refreshAt = 0;
     if (!this.ready) {
       this.ready = true;
       this.goal.x = this.width / this.base < W * 0.81 ? 327 : W / 2;
@@ -104,21 +110,50 @@ export class MapCamera {
       this.view[k] = instant || Math.abs(delta) < epsilon ? this.goal[k] : this.view[k] + delta * r;
     }
     this.limit(this.view);
-    const halfW = this.width / (2 * this.scale), halfH = this.height / (2 * this.scale);
+  }
+
+  // A moving view draws a little beyond the viewport using the same canvas.
+  // Between scene paints, move that image in the compositor at display cadence.
+  // The screen-space HUD, picking and input always use the live camera instead.
+  preparePaint(canvas: HTMLCanvasElement, ms: number, reuseMs: number, force: boolean) {
+    const scale = this.scale;
+    if (reuseMs && !force && ms + 0.75 < this.refreshAt) {
+      const ratio = scale / this.drawnScale;
+      const dx = (this.drawnX - this.view.x) * scale;
+      const dy = (this.drawnY - this.view.y) * scale;
+      // Never expose a blank edge on a fast flick, or magnify an old frame too far.
+      const margin = (ratio - 1) / 2;
+      if (ratio <= 1.5 && Math.abs(dx) + 1 < this.width * margin && Math.abs(dy) + 1 < this.height * margin) {
+        canvas.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${ratio})`;
+        return false;
+      }
+    }
+    this.drawnX = this.view.x;
+    this.drawnY = this.view.y;
+    this.drawnScale = reuseMs ? scale / overscan : scale;
+    if (reuseMs) {
+      this.refreshAt = ms + reuseMs;
+      canvas.style.transform = `translate3d(0,0,0) scale(${overscan})`;
+    } else {
+      this.refreshAt = 0;
+      if (canvas.style.transform) canvas.style.removeProperty('transform');
+    }
+    const halfW = this.width / (2 * this.drawnScale), halfH = this.height / (2 * this.drawnScale);
     this.left = this.view.x - halfW;
     this.right = this.view.x + halfW;
     this.top = this.view.y - halfH;
     this.bottom = this.view.y + halfH;
+    return true;
   }
   apply(c: CanvasRenderingContext2D) {
     c.translate(this.width / 2, this.height / 2);
-    c.scale(this.scale, this.scale);
+    c.scale(this.drawnScale, this.drawnScale);
     c.translate(-this.view.x, -this.view.y);
   }
 }
 
 export function gestures(
-  canvas: HTMLCanvasElement,
+  viewport: HTMLElement,
   camera: MapCamera,
   input: {
     enabled(): boolean;
@@ -129,17 +164,26 @@ export function gestures(
   },
 ) {
   const pointers = new Map<number, XY>();
-  // All events target the canvas, including captured pointers outside the viewport.
-  const pos = (e: PointerEvent | WheelEvent) => ({ x: e.offsetX, y: e.offsetY });
+  // Read layout at the start of a gesture, not after every HUD write.
+  // The viewport stays stationary while its child bitmap is composited.
+  let bounds: DOMRect | undefined;
+  let wheelAt = -Infinity;
+  const pos = (e: PointerEvent | WheelEvent, refresh = false) => {
+    if (!bounds || refresh) bounds = viewport.getBoundingClientRect();
+    return {
+      x: (e.clientX - bounds.left) * camera.width / (bounds.width || camera.width),
+      y: (e.clientY - bounds.top) * camera.height / (bounds.height || camera.height),
+    };
+  };
   let drag = 0,
     pinch = false,
     stroke: number | undefined,
     stroked = false;
   function down(e: PointerEvent) {
     if (!input.enabled() || e.button !== 0) return;
-    const p = pos(e);
+    const p = pos(e, !pointers.size);
     pointers.set(e.pointerId, p);
-    canvas.setPointerCapture(e.pointerId);
+    viewport.setPointerCapture(e.pointerId);
     if (pointers.size === 1) {
       drag = 0;
       pinch = false;
@@ -184,25 +228,27 @@ export function gestures(
     // Trackpads send many fractional deltas. Keep one wheel notch near 15%.
     const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? camera.height : 1;
     const sensitivity = e.ctrlKey ? 0.008 : 0.0014;
-    camera.zoom(Math.exp(clamp(-e.deltaY * unit * sensitivity, -0.2, 0.2)), pos(e));
+    const center = pos(e, e.timeStamp - wheelAt > 150);
+    wheelAt = e.timeStamp;
+    camera.zoom(Math.exp(clamp(-e.deltaY * unit * sensitivity, -0.2, 0.2)), center);
   }
-  canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('lostpointercapture', end);
-  canvas.addEventListener('wheel', wheel, { passive: false });
+  viewport.addEventListener('pointerdown', down);
+  viewport.addEventListener('pointermove', move);
+  viewport.addEventListener('pointerup', end);
+  viewport.addEventListener('pointercancel', end);
+  viewport.addEventListener('lostpointercapture', end);
+  viewport.addEventListener('wheel', wheel, { passive: false });
   return {
     get active() {
-      return !!pointers.size;
+      return pointers.size > 0 && (pinch || (drag > 6 && stroke === undefined));
     },
     dispose() {
-      canvas.removeEventListener('pointerdown', down);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('pointerup', end);
-      canvas.removeEventListener('pointercancel', end);
-      canvas.removeEventListener('lostpointercapture', end);
-      canvas.removeEventListener('wheel', wheel);
+      viewport.removeEventListener('pointerdown', down);
+      viewport.removeEventListener('pointermove', move);
+      viewport.removeEventListener('pointerup', end);
+      viewport.removeEventListener('pointercancel', end);
+      viewport.removeEventListener('lostpointercapture', end);
+      viewport.removeEventListener('wheel', wheel);
     },
   };
 }
