@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { CROP_CATALOG, FERTILIZER_CATALOG } from "../farmCatalog";
 import { CropId, FertilizerTypeId, FarmInventory } from "../farmTypes";
 import { Sprout, X, Store, ShoppingBag, ArrowLeft, Sparkles, Check } from "lucide-react";
-import { getCropAsset } from "../tangGiaAssetManifest";
+import { Stamp } from "../illustrated/Stamp";
 import { AppModal, ModalButton, OverlayBody, OverlayFooter, OverlayHeader } from "../../../components/overlay/AppOverlay";
 
 interface PlantSeedModalProps {
@@ -176,12 +176,7 @@ export const PlantSeedModal: React.FC<PlantSeedModalProps> = ({
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                            <img loading="lazy" decoding="async" fetchPriority="low"
-                              src={getCropAsset(crop.id, "seed")}
-                              alt=""
-                              aria-hidden="true"
-                              className="h-9 w-9 object-contain"
-                            />
+                            <Stamp className="h-9 w-9 object-contain" subject={{kind:'crop', id:crop.id, seed:true}} />
                           </div>
                           <div className="min-w-0">
                             <h4 className="font-semibold text-xs text-[var(--modal-text)] truncate">
@@ -219,12 +214,7 @@ export const PlantSeedModal: React.FC<PlantSeedModalProps> = ({
           <OverlayBody>
             <div className="p-3 bg-slate-850 border border-slate-750 rounded-2xl flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <img decoding="async"
-                  src={getCropAsset(selectedCrop.id, "seed")}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-10 w-10 object-contain"
-                />
+                <Stamp className="h-10 w-10 object-contain" subject={{kind:'crop', id:selectedCrop.id, seed:true}} />
                 <div>
                   <h4 className="font-semibold text-sm text-[var(--modal-text)]">{selectedCrop.name}</h4>
                   <p className="text-xs text-[var(--modal-success)] font-semibold">
@@ -277,12 +267,7 @@ export const PlantSeedModal: React.FC<PlantSeedModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <img decoding="async"
-                    src={getCropAsset(selectedCrop.id, "seed")}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-7 w-7 object-contain"
-                  />
+                  <Stamp className="h-7 w-7 object-contain" subject={{kind:'crop', id:selectedCrop.id, seed:true}} />
                   <div>
                     <div className="font-bold text-xs">Không dùng phân bón</div>
                     <div className="text-xs text-[var(--modal-muted)]">Gieo hạt với thời gian và sản lượng chuẩn</div>

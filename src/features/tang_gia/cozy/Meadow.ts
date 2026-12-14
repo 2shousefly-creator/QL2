@@ -1,5 +1,3 @@
-import * as T from 'three';
-import { Kit, group, petRig, heroRig, release } from './figures';
 import {
   beside,
   distance,
@@ -28,11 +26,35 @@ import {
 import { soundManager } from '../../../game/audio';
 
 const rand = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
-const v = (p: Point, y = 0) => new T.Vector3(p.x, y, p.z);
+type Farmhand = { visible: boolean; position: Point };
+// Ground position plus elevation for hops, flight and toy arcs.
+class Place {
+  constructor(
+    public x = 0,
+    public y = 0,
+    public z = 0,
+  ) {}
+  copy(a: Place) {
+    this.x = a.x;
+    this.y = a.y;
+    this.z = a.z;
+    return this;
+  }
+  clone() {
+    return new Place(this.x, this.y, this.z);
+  }
+  lerp(a: Place, k: number) {
+    this.x += (a.x - this.x) * k;
+    this.y += (a.y - this.y) * k;
+    this.z += (a.z - this.z) * k;
+    return this;
+  }
+}
+const v = (p: Point, y = 0) => new Place(p.x, y, p.z);
+const prop = () => ({ visible: false, position: new Place(), angle: 0 });
 const lerpAngle = (a: number, b: number, k: number) =>
   a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
-type Rig = ReturnType<typeof petRig> | ReturnType<typeof heroRig>;
-class Walker {
+export class Walker {
   path: Point[] = [];
   state = 'idle';
   rest = 0;
@@ -41,17 +63,12 @@ class Walker {
   nextPlan = 0;
   actionTime = 0;
   heading = 0;
-  signature = '';
-  constructor(
-    public rig: Rig,
-    p: Point,
-    parent: T.Group,
-  ) {
-    this.rig.root.position.copy(v(p));
-    parent.add(this.rig.root);
-  }
-  get at() {
-    return this.rig.root.position;
+  at: Place;
+  angle = 0;
+  pose = 'idle';
+  happy = false;
+  constructor(p: Point) {
+    this.at = v(p);
   }
   go(target: Point, state = 'idle', rest = 3) {
     this.path = route(this.at, target);
@@ -78,11 +95,11 @@ class Walker {
     this.speed = speed;
     if (u === 1) this.path.shift();
   }
-  render(dt: number, t: number, pose: string, joy = false) {
-    const root = this.rig.root;
-    root.rotation.y = lerpAngle(root.rotation.y, this.heading, dt * 12);
-    root.position.y += (this.lift - root.position.y) * Math.min(1, dt * 9);
-    this.rig.pose(t, this.speed, pose, joy);
+  render(dt: number, pose: string, joy = false) {
+    this.angle = lerpAngle(this.angle, this.heading, dt * 12);
+    this.at.y += (this.lift - this.at.y) * Math.min(1, dt * 9);
+    this.pose = pose;
+    this.happy = joy;
   }
 }
 type Activity = {
@@ -114,9 +131,7 @@ const petLabels: Record<string, string> = {
   follow: 'Đi theo chủ',
 };
 export class Meadow {
-  readonly root = new T.Group();
-  readonly kit = new Kit();
-  owner: Walker;
+  owner = new Walker(spot(0, -1.35));
   pets = new Map<number, Walker>();
   private command = 0;
   private session?: Activity;
@@ -125,8 +140,10 @@ export class Meadow {
   private tickAt = 0;
   private manual = false;
   private seen = new Set<string>();
-  private props = new Map<string, T.Group>();
-  private heart: T.Group;
+  readonly props = new Map(
+    ['ball', 'disc', 'yarn', 'rope', 'wand', 'carrot', 'leaf', 'tunnel', 'feed'].map((k) => [k, prop()] as const),
+  );
+  readonly heart = prop();
   private heartAt = -10;
   private wasRain = false;
   private lastMode = '';
@@ -134,46 +151,6 @@ export class Meadow {
   private hello?: number;
   get playing() {
     return !!this.session;
-  }
-  constructor(port: CompanionPort) {
-    const k = this.kit;
-    this.owner = new Walker(heroRig(k, port.life.look, port.rank, false), spot(0, -1.35), this.root);
-    const toy = (id: string) => {
-      const g = group(this.root);
-      g.visible = false;
-      this.props.set(id, g);
-      return g;
-    };
-    const ball = toy('ball');
-    k.oval(ball, 0xe55132, 0, 0, 0, 0.129, 0.129, 0.129);
-    k.shape(ball, 'ring', 0xffce4c, 0, 0, 0, 0.125, 0.125, 0.125);
-    k.shape(toy('disc'), 'tube', 0xff963c, 0, 0, 0, 0.198, 0.048, 0.198);
-    const yarn = toy('yarn');
-    k.oval(yarn, 0xcb82f2, 0, 0, 0, 0.15, 0.15, 0.15);
-    for (let i = 0; i < 5; i++) k.shape(yarn, 'ring', 0xe9b2fa, 0, 0, 0, 0.148, 0.148, 0.148).rotation.y = i * 0.5;
-    const rope = toy('rope');
-    k.shape(rope, 'tube', 0xb5783f, 0, 0, 0, 0.039, 0.72, 0.039).rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) k.oval(rope, 0xefcc75, 0, 0, s * 0.31, 0.083, 0.066, 0.066);
-    const wand = toy('wand');
-    k.box(wand, 0x98612f, 0, 0, 0, 0.028, 0.028, 0.75);
-    k.oval(wand, 0xec7597, 0, -0.062, 0.357, 0.048, 0.14, 0.081);
-    const carrot = toy('carrot');
-    k.shape(carrot, 'cone', 0xef781c, 0, 0, 0, 0.079, 0.259, 0.079).rotation.z = 1.66;
-    k.oval(carrot, 0x66b43c, 0.147, 0.067, 0, 0.056, 0.112, 0.048);
-    const tube = toy('tunnel');
-    for (let i = 0; i < 6; i++)
-      k.shape(tube, 'ring', i % 2 ? 0x80bea4 : 0xfcce65, 0, 0.225, i * 0.071 - 0.2, 0.26, 0.26, 0.36);
-    k.oval(toy('leaf'), 0x7cc741, 0, 0, 0, 0.119, 0.011, 0.223);
-    const dish = toy('feed');
-    k.shape(dish, 'tube', 0xe46a44, 0, 0, 0, 0.16, 0.097, 0.16);
-    k.oval(dish, 0xcf8e53, 0, 0.054, 0, 0.134, 0.059, 0.133);
-    this.heart = group(this.root);
-    for (const s of [-1, 1])
-      k.oval(this.heart, 0xff526b, s * 0.041, 0, 0, 0.061, 0.104, 0.046).rotation.z = -s * 0.62;
-  }
-  dispose() {
-    release(this.root);
-    this.kit.dispose();
   }
   private remember(port: CompanionPort, id: number, key: Memory) {
     const hash = id + '-' + key;
@@ -183,51 +160,17 @@ export class Meadow {
     port.apply({ type: 'memory', id, key });
     port.status('♥ ' + p.name + ' · ' + memories[key]);
   }
-  private refresh(port: CompanionPort, rain: boolean, season: string) {
-    const { life, rank } = port,
-      wet = rain && life.look.autoRain;
-    const signature = JSON.stringify([life.look, rank, wet]);
-    if (this.owner.signature !== signature) {
-      const old = this.owner.rig.root;
-      this.owner.rig = heroRig(this.kit, life.look, rank, wet);
-      this.owner.rig.root.position.copy(old.position);
-      this.owner.rig.root.rotation.copy(old.rotation);
-      release(old);
-      this.root.add(this.owner.rig.root);
-      this.owner.signature = signature;
-      this.owner.rig.root.userData.friend = -1;
-    }
-    const outside = outdoor(life);
-    for (const [id, p] of this.pets) {
+  private refresh(port: CompanionPort) {
+    const outside = outdoor(port.life);
+    for (const id of this.pets.keys()) {
       if (!outside.some((p) => p.id === id)) {
-        release(p.rig.root);
         this.pets.delete(id);
         if (this.session?.id === id) this.session = undefined;
       }
     }
     outside.forEach((p, i) => {
-      const signature = [p.accessory, p.mode, season].join('/');
-      const existing = this.pets.get(p.id);
-      if (existing?.signature === signature) return;
-      const pet = new Walker(
-        petRig(this.kit, p.id, p.accessory, season),
-        existing?.at ?? beside(porch, i),
-        this.root,
-      );
-      if (existing) release(existing.rig.root);
-      pet.rig.root.userData.friend = p.id;
-      pet.signature = signature;
-      this.pets.set(p.id, pet);
+      if (!this.pets.has(p.id)) this.pets.set(p.id, new Walker(beside(porch, i)));
     });
-  }
-  hit(ray: T.Raycaster) {
-    const hits = ray.intersectObjects(this.root.children, true);
-    for (const hit of hits) {
-      let o: T.Object3D | null = hit.object;
-      while (o && o.userData.friend === undefined) o = o.parent;
-      if (o) return { id: o.userData.friend as number, distance: hit.distance };
-    }
-    return null;
   }
   move(p: Point) {
     this.session = undefined;
@@ -236,8 +179,8 @@ export class Meadow {
     else if (distance(p, pavilion) < 1.4) this.owner.go(pavilion, 'tea', 24);
     else if (Math.abs(p.x - hammock.x) < 1.45 && Math.abs(p.z - hammock.z) < 0.78) {
       this.owner.go(spot(hammock.x, -9.45), 'nap', 35);
-    } else if (distance(p, pond) < 1.08) {
-      this.owner.go(spot(pond.x, -9.45), 'gaze', 18);
+    } else if (Math.abs(p.x - pond.x) < 1.18 && Math.abs(p.z - pond.z) < 2.4) {
+      this.owner.go(spot(pond.x, pond.z + 2.8), 'gaze', 18);
     } else this.owner.go(p, 'idle', 0);
   }
   private begin(port: CompanionPort) {
@@ -304,8 +247,8 @@ export class Meadow {
     if (object) {
       object.visible = true;
       const yaw = h.heading;
-      object.rotation.y = yaw;
-      object.position.copy(h.at).addScaledVector(v(a.at).sub(v(h.at)), 0.58);
+      object.angle = yaw;
+      object.position.copy(h.at).lerp(a.at, 0.58);
       object.position.y = tool === 'feed' ? 0.065 : 0.42;
       if (tool === 'wand') {
         object.position.x += Math.sin(t * 5) * 0.18;
@@ -335,7 +278,7 @@ export class Meadow {
           const f = Math.min(1, u / 0.78);
           object.position.copy(v(h.at, 0.99)).lerp(v(s.target, 0.145), f);
           object.position.y += Math.sin(f * Math.PI) * 1.46;
-          object.rotation.y = t * 8;
+          object.angle = t * 8;
         } else {
           h.state = 'idle';
           if (s.phase === 'act') {
@@ -360,11 +303,11 @@ export class Meadow {
       }
     }
     if (tool === 'cuddle' || tool === 'perch') {
-      const pos = tool === 'perch' ? new T.Vector3(0.25, 1.1, 0.02) : new T.Vector3(0, 0.72, 0.345);
-      pos.applyAxisAngle(new T.Vector3(0, 1, 0), h.rig.root.rotation.y).add(h.at);
+      const pos =
+        tool === 'perch' ? new Place(h.at.x + 0.27, 1.08, h.at.z + 0.035) : new Place(h.at.x, 0.62, h.at.z + 0.13);
       a.at.lerp(pos, Math.min(1, dt * 6));
       a.lift = pos.y;
-      a.heading = h.rig.root.rotation.y;
+      a.heading = h.angle;
       a.state = 'stroke';
       h.state = 'cuddle';
     }
@@ -376,7 +319,7 @@ export class Meadow {
       a.go(beside(h.at), 'watch', 2);
     }
   }
-  private person(port: CompanionPort, farmer: T.Group, rain: boolean, hour: number, dt: number, yaw: number) {
+  private person(port: CompanionPort, farmer: Farmhand, rain: boolean, hour: number, dt: number, yaw: number) {
     const h = this.owner;
     this.manual = port.mode === 'walk';
     h.lift = 0;
@@ -443,7 +386,7 @@ export class Meadow {
     port: CompanionPort,
     p: Pet,
     i: number,
-    farmer: T.Group,
+    farmer: Farmhand,
     rain: boolean,
     hour: number,
     dt: number,
@@ -518,7 +461,7 @@ export class Meadow {
       }
       if (a.state === 'swim') {
         a.at.x += (pond.x + 0.44 * Math.sin(time) - a.at.x) * dt * 3;
-        a.at.z += (pond.z + 0.33 * Math.cos(time) - a.at.z) * dt * 3;
+        a.at.z += (pond.z + 0.86 * Math.cos(time) - a.at.z) * dt * 3;
         a.lift = 0.038;
         a.heading = time + 1.57;
       }
@@ -539,9 +482,8 @@ export class Meadow {
   }
   update(
     port: CompanionPort,
-    farmer: T.Group,
+    farmer: Farmhand,
     rain: boolean,
-    season: string,
     hour: number,
     dt: number,
     yaw: number,
@@ -549,7 +491,7 @@ export class Meadow {
   ) {
     this.clock += dt;
     if (this.clock >= this.tickAt || (port.command?.nonce && port.command.nonce !== this.command)) {
-      this.refresh(port, rain, season);
+      this.refresh(port);
       this.tickAt = this.clock + 0.16;
     }
     if (this.lastMode !== port.mode) {
@@ -566,7 +508,7 @@ export class Meadow {
     if (this.session) this.interact(port, dt, t);
     else this.person(port, farmer, rain, hour, dt, yaw);
     const h = this.owner;
-    h.render(dt, t, h.speed ? 'move' : h.state);
+    h.render(dt, h.speed ? 'move' : h.state);
     let i = 0;
     for (const p of outdoor(port.life)) {
       const a = this.pets.get(p.id);
@@ -576,7 +518,6 @@ export class Meadow {
       const greeting = this.hello === p.id && !h.speed && distance(h.at, a.at) < 1.2;
       a.render(
         dt,
-        t + p.id * 0.73,
         a.speed ? 'move' : a.state,
         active || greeting || a.state === 'greet' || (bond(p) === 4 && distance(a.at, h.at) < 1.4),
       );
@@ -586,7 +527,7 @@ export class Meadow {
     this.heart.visible = age < 1.6 && !reduced;
     if (this.heart.visible) {
       this.heart.position.y = 1 + age * 0.35;
-      this.heart.rotation.y = yaw;
+      this.heart.angle = yaw;
     }
     this.wasRain = rain;
   }

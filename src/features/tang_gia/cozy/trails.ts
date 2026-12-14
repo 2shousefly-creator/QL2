@@ -4,7 +4,7 @@ export type Point = { x: number; z: number };
 export const spot = (x: number, z: number) => ({ x, z });
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export const porch = spot(-0.675, -9.45),
-  pond = spot(-4.05, -10.8),
+  pond = gridToWorld(9.35, 11.55),
   pavilion = spot(4.725, -9.45);
 export const seat = spot(2.025, -10.125),
   hammock = spot(-7.425, -10.125);
@@ -27,13 +27,13 @@ function valid(u: number, v: number) {
   if (
     distance(p, gridToWorld(9, 5)) < 0.99 ||
     distance(p, gridToWorld(9, 7)) < 0.58 ||
-    distance(p, gridToWorld(8.6, 11.4)) < 0.82 ||
+    (u >= 8.6 && u <= 10 && v >= 10.5 && v <= 13.2) ||
     distance(p, gridToWorld(16, 6)) < 0.94
   )
     return false;
   if (u >= 9.5 && u <= 15.5 && v >= 0.5 && v <= 3.5) return false;
   if (p.x > -1.91 && p.x < 0.49 && p.z < -9.74) return false;
-  if (distance(p, pond) < 1.09) return false;
+  if (v > 10 && Math.abs(p.x - pond.x) < 1.16 && Math.abs(p.z - pond.z) < 2.36) return false;
   if (p.z < -9.9 && Math.abs(p.x - hammock.x) < 1.68) return false;
   return true;
 }

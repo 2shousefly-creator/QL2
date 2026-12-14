@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import * as T from 'three';
+import { paper, glint, gold } from '../illustrated/brush';
 import {
   PawPrint,
   X,
@@ -10,11 +10,6 @@ import {
   Home,
   Shirt,
   Eye,
-  Dog,
-  Cat,
-  Rabbit,
-  Bird,
-  Turtle,
   ChevronLeft,
   ChevronRight,
   CirclePlay,
@@ -44,7 +39,9 @@ import {
   type Tool,
   type Camera,
 } from './companions';
-import { Kit, heroRig, petRig, release } from './figures';
+import { person, companion } from '../illustrated/characters';
+import { Stamp } from '../illustrated/Stamp';
+import { seasons } from '../illustrated/orchard';
 import { soundManager } from '../../../game/audio';
 import { FARM_RELEASE } from '../farmReleaseNotes';
 import './courtyard.css';
@@ -57,7 +54,6 @@ export const YardContext = createContext<{
   title: string;
 }>({ rank: 0, title: '', name: '', apply: () => {} });
 const fallback = restoreLife();
-const glyphs = { dog: Dog, cat: Cat, rabbit: Rabbit, bird: Bird, turtle: Turtle };
 export function useCourtyard(blocked: boolean, clear: () => void, sound: boolean) {
   const { life = fallback, apply, rank, name } = useContext(YardContext);
   const [mode, setMode] = useState<Camera>('farm'),
@@ -207,74 +203,90 @@ function Portrait({
   const look = JSON.stringify(life.look);
   useEffect(() => {
     const el = ref.current!;
-    let renderer: T.WebGLRenderer;
-    try {
-      renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-    } catch {
-      return;
-    }
-    const kit = new Kit(),
-      scene = new T.Scene(),
-      camera = new T.PerspectiveCamera(32, 1, 0.04, 10);
-    const rig = hero ? heroRig(kit, life.look, rank, false) : petRig(kit, selected, gear, season);
-    const light = new T.DirectionalLight(0xffedca, 2.45);
-    light.position.set(2, 4, 3);
-    scene.add(rig.root, light, new T.HemisphereLight(0xfff9f2, 0xffc89e, 1.96));
-    const size = new T.Box3().setFromObject(rig.root),
-      center = size.getCenter(new T.Vector3());
-    const radius = size.getSize(new T.Vector3()).length() * 0.5;
-    camera.position.set(0, center.y + 0.7 * radius, radius * 3.39);
-    camera.lookAt(0, center.y, 0);
-    const canvas = renderer.domElement;
+    const b = paper(1, 1),
+      c = b.c,
+      canvas = c.canvas;
     el.appendChild(canvas);
-    renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio || 1));
+    let width = 1,
+      height = 1,
+      last = -100,
+      frame = 0,
+      dir = 0,
+      start: number | null = null,
+      angle = 0;
     const resize = () => {
-      camera.aspect = el.clientWidth / Math.max(1, el.clientHeight);
-      camera.updateProjectionMatrix();
-      renderer.setSize(el.clientWidth, el.clientHeight, false);
+      width = el.clientWidth || 1;
+      height = el.clientHeight || 1;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(el);
-    let x: number | null = null,
-      yaw = -0.38,
-      frame = 0,
-      last = -100;
     canvas.onpointerdown = (e) => {
-      x = e.clientX;
+      start = e.clientX;
       canvas.setPointerCapture(e.pointerId);
     };
     canvas.onpointermove = (e) => {
-      if (x !== null) {
-        yaw += (e.clientX - x) * 0.021;
-        x = e.clientX;
-      }
+      if (start === null) return;
+      dir += (e.clientX - start) * 0.026;
+      start = e.clientX;
     };
-    canvas.onpointerup = canvas.onpointercancel = () => {
-      x = null;
+    canvas.onpointercancel = canvas.onpointerup = () => {
+      start = null;
     };
     const draw = (ms: number) => {
       frame = requestAnimationFrame(draw);
-      if (ms - last < 33 || document.hidden) return;
+      if (document.hidden || ms - last < 32) return;
       last = ms;
-      rig.root.rotation.y = yaw;
-      rig.pose(reduced ? 0 : ms * 0.001, 0, 'idle', true);
-      renderer.render(scene, camera);
+      angle += reduced ? dir - angle : (dir - angle) * 0.43;
+      const t = reduced ? 0 : ms / 1000;
+      const palette = seasons[season as keyof typeof seasons] ?? seasons.spring;
+      b.box(0, 0, width, height, 0, b.wash(0, height, '#8acddf', '#ffedbf', palette.grass));
+      b.oval(width * 0.72, height * 0.25, height * 0.135, height * 0.135, '#fff9d8');
+      for (let j = 0; j < 6; j++)
+        b.oval(
+          (j * width) / 5,
+          height * 0.81,
+          width * 0.31,
+          height * (0.27 + 0.07 * Math.sin(j)),
+          j % 2 ? palette.patch : palette.mid,
+        );
+      b.oval(width / 2, height, width * 0.81, height * 0.33, palette.grass);
+      for (let i = 0; i < 38; i++) {
+        const x = (i * 137) % width,
+          y = height * (0.75 + (i % 11) * 0.024);
+        if (Math.abs(x - width / 2) < height * 0.29) continue;
+        b.leaf(x, y, 5, 9, Math.sin(i), palette.mid, false);
+        if (i % 3 === 0) b.flower(x, y - 6, 3.4, i % 2 ? glint : gold);
+      }
+      const scale = Math.min(height / (hero ? 87 : 63), width / (hero ? 95 : 82));
+      b.at(
+        width / 2,
+        height * 0.88,
+        () => {
+          const m = { angle, pose: 'idle', speed: 0, happy: true };
+          b.shade(0, 0, 19, 4);
+          if (hero) person(b, life.look, rank, false, t, m);
+          else companion(b, selected, gear, season, t, m);
+        },
+        scale,
+      );
     };
     draw(0);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
-      release(rig.root);
-      kit.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
       canvas.remove();
     };
   }, [rank, selected, gear, hero, look, season, reduced]);
   return (
-    <div className="ql-portrait" ref={ref} aria-label="Vuốt ngang để xoay mô hình">
-      <span>↔ Xoay 360°</span>
+    <div className="ql-portrait" ref={ref} aria-label="Vuốt ngang để đổi hướng nhìn">
+      <span>↔ Đổi hướng</span>
     </div>
   );
 }
@@ -482,7 +494,7 @@ export function YardUI({
                       [
                         ['farm', 'Quản lý'],
                         ['walk', 'Đi dạo'],
-                        ['orbit', 'Tự do'],
+                        ['orbit', 'Xem bản đồ'],
                         ['cinema', 'Ngắm cảnh'],
                       ] as [Camera, string][]
                     ).map(([m, t]) => (
@@ -494,8 +506,8 @@ export function YardUI({
                   <p>Khi đi dạo, chạm ghế để đọc sách, chòi để uống trà, võng để nghỉ hoặc ao để ngắm cảnh.</p>
                   <p>Chạm vào thú cưng để chơi cùng. Khi theo dõi, vuốt lên bạn nhỏ để âu yếm.</p>
                   <p>
-                    Chụm để thu phóng. Xoay hai ngón hoặc kéo chuột phải để đổi góc. Chạm đúp đất trống để đặt lại.
-                    Khi đi dạo, chạm đất, dùng cần điều khiển hoặc các phím WASD và mũi tên.
+                    Kéo để xem bản đồ. Chụm hai ngón hoặc lăn chuột để thu phóng. Chạm đúp đất trống để xem toàn
+                    cảnh. Khi đi dạo, chạm đất, dùng cần điều khiển hoặc các phím WASD và mũi tên.
                   </p>
                   <div className="ql-options">
                     <button onClick={() => open('look')}>
@@ -538,8 +550,7 @@ export function YardUI({
                   </p>
                   <div className="ql-gallery">
                     {breeds.map((b, i) => {
-                      const Icon = glyphs[b.kind],
-                        owned = life.pets.find((q) => q.id === i);
+                      const owned = life.pets.find((q) => q.id === i);
                       return (
                         <button
                           key={i}
@@ -548,7 +559,10 @@ export function YardUI({
                             list(false);
                           }}
                         >
-                          <Icon />
+                          <Stamp
+                            className="h-14 w-14"
+                            subject={{ kind: 'pet', id: i, gear: owned?.accessory ?? 0, season }}
+                          />
                           <b>{owned?.name ?? b.title}</b>
                           <span>
                             {owned

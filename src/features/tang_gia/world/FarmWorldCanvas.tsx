@@ -1,5 +1,5 @@
-import { YardUI,useCourtyard } from '../cozy/Courtyard';
-import { PawPrint, Camera, Shirt } from 'lucide-react';
+import { YardUI, useCourtyard } from '../cozy/Courtyard';
+import { PawPrint, Camera, Shirt, Map as MapIcon } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { QUALITY_CONFIG } from '../weatherEngine';
 import type { FarmWorldControls, FarmWorldProps } from './FarmWorldScene';
-import { mountFarmThreeScene, type FarmThreeSceneHandle } from '../three/FarmThreeScene';
+import { mountHomestead, type SceneHandle } from '../illustrated/scene';
 import './farm-world.css';
 
 class WorldBoundary extends React.Component<
@@ -64,7 +64,7 @@ export function FarmWorldCanvas({
   reducedMotion: boolean;
 }) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const sceneRef = useRef<FarmThreeSceneHandle | null>(null);
+  const sceneRef = useRef<SceneHandle | null>(null);
   const controlRef = useRef<FarmWorldControls | null>(null);
   const troughFloatRef = useRef<HTMLButtonElement | null>(null);
   const farmerFloatRef = useRef<HTMLDivElement | null>(null);
@@ -77,18 +77,25 @@ export function FarmWorldCanvas({
   const [showPlotInfo, setShowPlotInfo] = useState(true);
   const [following, setFollowing] = useState(false);
 
-  const yard=useCourtyard(!!model.blocked,()=>{model.clearSelection();setMenuOpen(false);controlRef.current?.follow(false)},model.soundEnabled!==false);
-  const {port}=yard;
-  const explore=port.hidden||port.mode!=='farm'||!!port.panel||!!port.placing;
+  const yard = useCourtyard(
+    !!model.blocked,
+    () => {
+      model.clearSelection();
+      setMenuOpen(false);
+      controlRef.current?.follow(false);
+    },
+    model.soundEnabled !== false,
+  );
+  const { port } = yard;
+  const explore = port.hidden || port.mode !== 'farm' || !!port.panel || !!port.placing;
   const latestPropsRef = useRef({ model, reducedMotion, showPlotInfo });
   latestPropsRef.current = { model, reducedMotion, showPlotInfo };
 
   const s = model.snapshot;
   const blocked = model.blocked;
-  const selectedPlot =
-    model.selectedPlot === null ? null : s.plots[model.selectedPlot] ?? null;
+  const selectedPlot = model.selectedPlot === null ? null : (s.plots[model.selectedPlot] ?? null);
   const selectedAnimal = model.selectedAnimal
-    ? s.animals.find((a) => a.id === model.selectedAnimal) ?? null
+    ? (s.animals.find((a) => a.id === model.selectedAnimal) ?? null)
     : null;
 
   useEffect(() => {
@@ -98,79 +105,79 @@ export function FarmWorldCanvas({
 
     const fullProps: FarmWorldProps & { courtyard: typeof port } = {
       ...latestPropsRef.current.model,
-      courtyard:port,
+      courtyard: port,
       showPlotInfo: latestPropsRef.current.showPlotInfo,
       publish: () => {},
     };
 
-    let handle: ReturnType<typeof mountFarmThreeScene>;
+    let handle: ReturnType<typeof mountHomestead>;
     try {
-      handle = mountFarmThreeScene(container, fullProps, latestPropsRef.current.reducedMotion, {
-      onReady(controls, isFollowing, zoomPct) {
-        controlRef.current = controls;
-        setFollowing((prev) => (prev === isFollowing ? prev : isFollowing));
-        if (zoomTextRef.current) {
-          zoomTextRef.current.textContent = `${zoomPct}%`;
-        }
-      },
-      onZoomPercent(zoomPct) {
-        if (zoomTextRef.current) {
-          zoomTextRef.current.textContent = `${zoomPct}%`;
-        }
-      },
-      onProjections(proj) {
-        const tEl = troughFloatRef.current;
-        if (tEl) {
-          if (proj.trough.visible) {
-            tEl.style.opacity = '1';
-            tEl.style.pointerEvents = 'auto';
-            tEl.style.transform = `translate3d(${Math.round(proj.trough.x)}px, ${Math.round(proj.trough.y)}px, 0) translate(-50%, -100%)`;
-          } else {
-            tEl.style.opacity = '0';
-            tEl.style.pointerEvents = 'none';
+      handle = mountHomestead(container, fullProps, latestPropsRef.current.reducedMotion, {
+        onReady(controls, isFollowing, zoomPct) {
+          controlRef.current = controls;
+          setFollowing((prev) => (prev === isFollowing ? prev : isFollowing));
+          if (zoomTextRef.current) {
+            zoomTextRef.current.textContent = `${zoomPct}%`;
           }
-        }
-
-        const fEl = farmerFloatRef.current;
-        if (fEl) {
-          if (proj.farmer.visible && proj.farmer.label) {
-            fEl.style.opacity = '1';
-            fEl.style.transform = `translate3d(${Math.round(proj.farmer.x)}px, ${Math.round(proj.farmer.y)}px, 0) translate(-50%, -100%)`;
-            const span = fEl.firstElementChild as HTMLElement | null;
-            if (span && span.textContent !== proj.farmer.label) {
-              span.textContent = proj.farmer.label;
+        },
+        onZoomPercent(zoomPct) {
+          if (zoomTextRef.current) {
+            zoomTextRef.current.textContent = `${zoomPct}%`;
+          }
+        },
+        onProjections(proj) {
+          const tEl = troughFloatRef.current;
+          if (tEl) {
+            if (proj.trough.visible) {
+              tEl.style.opacity = '1';
+              tEl.style.pointerEvents = 'auto';
+              tEl.style.transform = `translate3d(${Math.round(proj.trough.x)}px, ${Math.round(proj.trough.y)}px, 0) translate(-50%, -100%)`;
+            } else {
+              tEl.style.opacity = '0';
+              tEl.style.pointerEvents = 'none';
             }
-          } else {
-            fEl.style.opacity = '0';
           }
-        }
 
-        const layer = plotChipsLayerRef.current;
-        if (layer) {
-          if (!latestPropsRef.current.showPlotInfo) {
-            layer.style.display = 'none';
-          } else {
-            layer.style.display = 'block';
-            const chipMap = new Map(proj.plots.map((c) => [c.index, c]));
-            for (const child of Array.from(layer.children) as HTMLElement[]) {
-              const idx = Number(child.dataset.plotIdx);
-              const chip = chipMap.get(idx);
-              if (chip && chip.visible) {
-                child.style.opacity = '1';
-                child.style.transform = `translate3d(${Math.round(chip.x)}px, ${Math.round(chip.y)}px, 0) translate(-50%, -100%)`;
-              } else {
-                child.style.opacity = '0';
+          const fEl = farmerFloatRef.current;
+          if (fEl) {
+            if (proj.farmer.visible && proj.farmer.label) {
+              fEl.style.opacity = '1';
+              fEl.style.transform = `translate3d(${Math.round(proj.farmer.x)}px, ${Math.round(proj.farmer.y)}px, 0) translate(-50%, -100%)`;
+              const span = fEl.firstElementChild as HTMLElement | null;
+              if (span && span.textContent !== proj.farmer.label) {
+                span.textContent = proj.farmer.label;
+              }
+            } else {
+              fEl.style.opacity = '0';
+            }
+          }
+
+          const layer = plotChipsLayerRef.current;
+          if (layer) {
+            if (!latestPropsRef.current.showPlotInfo) {
+              layer.style.display = 'none';
+            } else {
+              layer.style.display = 'block';
+              const chipMap = new Map(proj.plots.map((c) => [c.index, c]));
+              for (const child of Array.from(layer.children) as HTMLElement[]) {
+                const idx = Number(child.dataset.plotIdx);
+                const chip = chipMap.get(idx);
+                if (chip && chip.visible) {
+                  child.style.opacity = '1';
+                  child.style.transform = `translate3d(${Math.round(chip.x)}px, ${Math.round(chip.y)}px, 0) translate(-50%, -100%)`;
+                } else {
+                  child.style.opacity = '0';
+                }
               }
             }
           }
-        }
-      },
-      onError() {
-        setFailed(true);
-      },
+        },
+        onError() {
+          setFailed(true);
+        },
       });
     } catch (error) {
-      console.error('Không thể khởi tạo Tăng Gia 3D', error);
+      console.error('Không thể khởi tạo Tăng Gia 2D', error);
       container.replaceChildren();
       setFailed(true);
       return;
@@ -188,13 +195,13 @@ export function FarmWorldCanvas({
     sceneRef.current?.updateProps(
       {
         ...model,
-        courtyard:port,
+        courtyard: port,
         showPlotInfo,
         publish: () => {},
       },
-      reducedMotion
+      reducedMotion,
     );
-  }, [model, reducedMotion, showPlotInfo,port]);
+  }, [model, reducedMotion, showPlotInfo, port]);
 
   const WeatherIcon =
     s.weather === 'rain'
@@ -243,14 +250,14 @@ export function FarmWorldCanvas({
 
   const fallback = (
     <div className="farm-world-recovery">
-      <p>Đồ họa 3D tạm gián đoạn — dữ liệu trang trại vẫn an toàn.</p>
+      <p>Đồ họa 2D tạm gián đoạn — dữ liệu trang trại vẫn an toàn.</p>
       <button
         onClick={() => {
           setFailed(false);
           setAttempt((x) => x + 1);
         }}
       >
-        Mở lại cảnh 3D
+        Mở lại cảnh 2D
       </button>
       <div className="farm-world-fallback">
         {s.plots.map((p) => (
@@ -262,18 +269,21 @@ export function FarmWorldCanvas({
     </div>
   );
 
-  const feedColor =
-    s.feed <= 20 ? '#ef4444' : s.feed <= 50 ? '#f59e0b' : '#4ade80';
+  const feedColor = s.feed <= 20 ? '#ef4444' : s.feed <= 50 ? '#f59e0b' : '#4ade80';
 
   return (
     <div
-      className="farm-world-shell farm-world-shell--portrait" data-explore={explore&&!failed} data-quiet={port.hidden&&!failed}
+      className="farm-world-shell farm-world-shell--portrait"
+      data-season={s.season}
+      data-phase={s.phase}
+      data-explore={explore && !failed}
+      data-quiet={port.hidden && !failed}
       onClick={(e) => {
         e.stopPropagation();
         if (menuOpen) setMenuOpen(false);
       }}
     >
-      {/* 1. Full-height Interactive 3D Viewport */}
+      {/* 1. Full-height Interactive 2D Viewport */}
       <div
         className="farm-world-viewport"
         onKeyDown={(e) => {
@@ -287,7 +297,7 @@ export function FarmWorldCanvas({
           fallback
         ) : (
           <WorldBoundary key={attempt} fallback={fallback} onFailure={() => setFailed(true)}>
-            <div ref={viewportRef} className="farm-three-mount" />
+            <div ref={viewportRef} className="farm-map-mount" />
           </WorldBoundary>
         )}
 
@@ -320,12 +330,7 @@ export function FarmWorldCanvas({
 
         {/* World-Space Floating Farmer Chore Chip */}
         {!failed && (
-          <div
-            ref={farmerFloatRef}
-            className="farm-farmer-float"
-            style={{ opacity: 0 }}
-            aria-hidden="true"
-          >
+          <div ref={farmerFloatRef} className="farm-farmer-float" style={{ opacity: 0 }} aria-hidden="true">
             <span>...</span>
           </div>
         )}
@@ -341,21 +346,9 @@ export function FarmWorldCanvas({
                 model.selectedPlot === p.index;
               if (!show) return null;
               const badgeTone =
-                p.status === 'ready'
-                  ? 'ready'
-                  : p.pest
-                    ? 'pest'
-                    : p.thirsty
-                      ? 'water'
-                      : 'selected';
+                p.status === 'ready' ? 'ready' : p.pest ? 'pest' : p.thirsty ? 'water' : 'selected';
               const badgeText =
-                p.status === 'ready'
-                  ? 'Thu'
-                  : p.pest
-                    ? 'Sâu'
-                    : p.thirsty
-                      ? 'Khô'
-                      : p.timer || `#${p.index + 1}`;
+                p.status === 'ready' ? 'Thu' : p.pest ? 'Sâu' : p.thirsty ? 'Khô' : p.timer || `#${p.index + 1}`;
               return (
                 <div
                   key={p.index}
@@ -378,7 +371,6 @@ export function FarmWorldCanvas({
               <Coins className="w-4 h-4 text-amber-300 shrink-0" />
               <strong>{s.gold}</strong>
             </div>
-
           </div>
 
           <div className="farm-top-right">
@@ -390,7 +382,9 @@ export function FarmWorldCanvas({
               aria-label={`${s.seasonLabel} · ${s.weatherLabel}`}
             >
               <WeatherIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>{s.weatherLabel}</span>
+              <span>
+                {s.seasonLabel} · {s.weatherLabel}
+              </span>
             </button>
 
             <div className="relative">
@@ -410,11 +404,7 @@ export function FarmWorldCanvas({
               </button>
 
               {menuOpen && (
-                <div
-                  className="farm-more-popover"
-                  onClick={(e) => e.stopPropagation()}
-                  role="menu"
-                >
+                <div className="farm-more-popover" onClick={(e) => e.stopPropagation()} role="menu">
                   {model.openLogistics && (
                     <button
                       type="button"
@@ -425,9 +415,7 @@ export function FarmWorldCanvas({
                     >
                       <ClipboardCheckIcon />
                       <span>Đơn Hàng</span>
-                      {s.logisticsReadyCount > 0 && (
-                        <em className="farm-pop-badge">{s.logisticsReadyCount}</em>
-                      )}
+                      {s.logisticsReadyCount > 0 && <em className="farm-pop-badge">{s.logisticsReadyCount}</em>}
                     </button>
                   )}
                   {model.openUpgrades && (
@@ -457,10 +445,7 @@ export function FarmWorldCanvas({
                       <span>Sổ Tay</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowPlotInfo((v) => !v)}
-                  >
+                  <button type="button" onClick={() => setShowPlotInfo((v) => !v)}>
                     {showPlotInfo ? (
                       <Eye className="w-4 h-4 text-amber-300" />
                     ) : (
@@ -512,10 +497,37 @@ export function FarmWorldCanvas({
             onClick={() => focus('pen')}
           >
             <Bird className="w-3.5 h-3.5" />
-            <span>Chuồng</span>{s.feed<=20&&s.animals.length>0&&<span aria-label="Ít thức ăn" style={{color:'#ff9b7f'}}>!</span>}
+            <span>Chuồng</span>
+            {s.feed <= 20 && s.animals.length > 0 && (
+              <span aria-label="Ít thức ăn" style={{ color: '#ff9b7f' }}>
+                !
+              </span>
+            )}
           </button>
-          <button type="button" disabled={blocked} onClick={()=>port.open('pets')}><PawPrint size={15}/>Thú cưng</button>
-          <button type="button" aria-label="Góc nhìn và đồ họa" disabled={blocked} onClick={()=>port.open('view')}><Camera size={16}/></button>
+          <button
+            type="button"
+            aria-label="Toàn cảnh nông trại"
+            title="Toàn cảnh"
+            disabled={blocked}
+            onClick={() => {
+              model.clearSelection();
+              focus('center');
+            }}
+          >
+            <MapIcon size={16} />
+          </button>
+          <button type="button" disabled={blocked || failed} onClick={() => port.open('pets')}>
+            <PawPrint size={15} />
+            Thú cưng
+          </button>
+          <button
+            type="button"
+            aria-label="Góc nhìn và đồ họa"
+            disabled={blocked || failed}
+            onClick={() => port.open('view')}
+          >
+            <Camera size={16} />
+          </button>
           {s.worker?.status === 'employed' && (
             <button
               type="button"
@@ -524,7 +536,10 @@ export function FarmWorldCanvas({
               onClick={() => {
                 const next = !following;
                 controlRef.current?.follow(next);
-                if (next) {controlRef.current?.focus('worker');controlRef.current?.follow(true)}
+                if (next) {
+                  controlRef.current?.focus('worker');
+                  controlRef.current?.follow(true);
+                }
               }}
               title="Theo dõi nông dân"
             >
@@ -536,13 +551,28 @@ export function FarmWorldCanvas({
         {/* Desktop-only subtle zoom controls (hidden on touch/mobile portrait where pinch zoom works) */}
         {!failed && (
           <div className="farm-desktop-zoom" aria-label="Thu phóng">
-            <button type="button" disabled={blocked} onClick={() => controlRef.current?.zoom(0.84)} aria-label="Thu nhỏ">
+            <button
+              type="button"
+              disabled={blocked}
+              onClick={() => controlRef.current?.zoom(0.84)}
+              aria-label="Thu nhỏ"
+            >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <button ref={zoomTextRef} type="button" disabled={blocked} onClick={() => controlRef.current?.resetZoom()}>
+            <button
+              ref={zoomTextRef}
+              type="button"
+              disabled={blocked}
+              onClick={() => controlRef.current?.resetZoom()}
+            >
               100%
             </button>
-            <button type="button" disabled={blocked} onClick={() => controlRef.current?.zoom(1.18)} aria-label="Phóng to">
+            <button
+              type="button"
+              disabled={blocked}
+              onClick={() => controlRef.current?.zoom(1.18)}
+              aria-label="Phóng to"
+            >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -617,9 +647,7 @@ export function FarmWorldCanvas({
               <div className="farm-selection-card__head">
                 <div className="farm-selection-card__title">
                   <strong className="truncate">
-                    {selectedPlot
-                      ? `Ô #${selectedPlot.index + 1} · ${selectedPlot.title}`
-                      : selectedAnimal?.title}
+                    {selectedPlot ? `Ô #${selectedPlot.index + 1} · ${selectedPlot.title}` : selectedAnimal?.title}
                   </strong>
                   {selectedPlot?.quality && (
                     <span className="farm-quality-badge" data-quality={selectedPlot.quality}>
@@ -688,7 +716,9 @@ export function FarmWorldCanvas({
               {selectedAnimal && !selectedAnimal.dead && (
                 <div className="farm-sel-meters">
                   <div>
-                    <span>Sống còn {Math.round(selectedAnimal.lifeRatio * 100)}% ({selectedAnimal.lifeRemaining})</span>
+                    <span>
+                      Sống còn {Math.round(selectedAnimal.lifeRatio * 100)}% ({selectedAnimal.lifeRemaining})
+                    </span>
                     <div>
                       <i
                         style={{
@@ -740,13 +770,11 @@ export function FarmWorldCanvas({
                     <Bug className="w-4 h-4" /> Diệt sâu
                   </button>
                 )}
-                {selectedPlot?.status === 'growing' &&
-                  !selectedPlot.fertilizer &&
-                  model.openFertilizeModal && (
-                    <button type="button" disabled={blocked} onClick={model.openFertilizeModal}>
-                      <FlaskConical className="w-4 h-4" /> Bón phân
-                    </button>
-                  )}
+                {selectedPlot?.status === 'growing' && !selectedPlot.fertilizer && model.openFertilizeModal && (
+                  <button type="button" disabled={blocked} onClick={model.openFertilizeModal}>
+                    <FlaskConical className="w-4 h-4" /> Bón phân
+                  </button>
+                )}
                 {selectedPlot?.status === 'growing' && model.quickClearPlot && (
                   <button type="button" disabled={blocked} onClick={model.quickClearPlot}>
                     <Shovel className="w-4 h-4" /> Nhổ
@@ -781,8 +809,9 @@ export function FarmWorldCanvas({
           {s.eggs > 0 && <em className="farm-dock-badge">{s.eggs}</em>}
         </button>
 
-        <button type="button" disabled={blocked} onClick={()=>port.open('look')}>
-          <Shirt size={20}/><span>Nhân vật</span>
+        <button type="button" disabled={blocked || failed} onClick={() => port.open('look')}>
+          <Shirt size={20} />
+          <span>Nhân vật</span>
         </button>
 
         <button type="button" disabled={blocked} onClick={model.openEmployee}>
@@ -792,7 +821,15 @@ export function FarmWorldCanvas({
         </button>
       </footer>
 
-      {!failed&&!blocked&&<YardUI yard={yard} reduced={reducedMotion} season={s.season} xp={s.xp} label={id=>sceneRef.current?.petLabel(id)??'Đang chơi'}/>}
+      {!failed && !blocked && (
+        <YardUI
+          yard={yard}
+          reduced={reducedMotion}
+          season={s.season}
+          xp={s.xp}
+          label={(id) => sceneRef.current?.petLabel(id) ?? 'Đang chơi'}
+        />
+      )}
       {semantics}
     </div>
   );
@@ -800,7 +837,13 @@ export function FarmWorldCanvas({
 
 function ClipboardCheckIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      viewBox="0 0 24 24"
+      className="w-4 h-4 text-amber-300 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <rect x="8" y="2" width="8" height="4" rx="1" />
       <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
       <path d="m9 14 2 2 4-4" />

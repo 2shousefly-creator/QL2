@@ -59,10 +59,10 @@ export const hairStyles = ['Tóc ngắn', 'Mái lệch', 'Buộc đuôi', 'Tóc 
 export const skinColors = [0xffc397, 0xe9a06d, 0xb66b43, 0x8e513b];
 export const qualityNames = ['Tiết kiệm pin', 'Mượt', 'Cân bằng', 'Cao'];
 export const levels = [
-  { fps: 24, dpr: 0.84, shadow: 0, grass: 0.3, fx: 0.25 },
-  { fps: 30, dpr: 1, shadow: 512, grass: 0.5, fx: 0.5 },
-  { fps: 45, dpr: 1.25, shadow: 1024, grass: 0.75, fx: 0.75 },
-  { fps: 60, dpr: 1.65, shadow: 2048, grass: 1, fx: 1 },
+  { fps: 24, dpr: 1.25, fx: 0.25 },
+  { fps: 30, dpr: 1.6, fx: 0.5 },
+  { fps: 45, dpr: 2.25, fx: 0.75 },
+  { fps: 60, dpr: 3, fx: 1 },
 ];
 export type Pet = {
   id: number;

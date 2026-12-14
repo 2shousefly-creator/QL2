@@ -1279,7 +1279,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
       {farmModal?.type === "release" && <AppModal theme="farm" archetype="transaction" onClose={closeFarmModal} closeOnBackdrop labelledBy="farm-release-title"><OverlayHeader><h2 id="farm-release-title">{FARM_RELEASE.title}</h2></OverlayHeader><OverlayBody><ul className="space-y-3 list-disc pl-5">{FARM_RELEASE.items.map(item => <li key={item}>{item}</li>)}</ul></OverlayBody><OverlayFooter><ModalButton onClick={closeFarmModal}>Đã hiểu</ModalButton></OverlayFooter></AppModal>}
       {farmModal?.type === "employee" && <EmployeeManagement state={gameState} rank={currentRank} now={now} onClose={closeFarmModal} onLocate={follow => { closeFarmModal(); setWorkerCamera({ nonce: Date.now(), follow }); }} onConfirm={assignment => { updateFarm((farm, draft) => confirmFarmAssignment(farm, getCurrentRank(draft.progression.currentRankIndex), assignment, Math.max(Date.now(), draft.time.lastSettledAt))); closeFarmModal(); }} />}
 
-      {/* --- MAIN 3D / 2D SCENE --- */}
+      {/* --- FARM MAP --- */}
       {mobileActive ? (<YardContext.Provider value={{
         life:farmState.life,rank:currentRank.rankIndex,title:currentRank.displayName,name:gameState.player.displayName,
         apply:change=>onUpdateGameState(draft=>{

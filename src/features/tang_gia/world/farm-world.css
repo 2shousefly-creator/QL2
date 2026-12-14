@@ -32,7 +32,7 @@
   -webkit-user-select: none;
 }
 
-.farm-three-mount {
+.farm-map-mount {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -52,7 +52,9 @@
   background: transparent;
   box-shadow: none;
   color: #fef3c7;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.96),
+    0 0 4px rgba(0, 0, 0, 0.85);
   will-change: transform;
   transition: opacity 0.15s ease;
 }
@@ -119,7 +121,9 @@
   line-height: 1.1;
   white-space: nowrap;
   box-shadow: none;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.96),
+    0 0 4px rgba(0, 0, 0, 0.85);
 }
 
 /* World-space Plot Status Labels — frameless & -35% text */
@@ -145,7 +149,9 @@
   white-space: nowrap;
   will-change: transform;
   box-shadow: none;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.88);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.96),
+    0 0 4px rgba(0, 0, 0, 0.88);
 }
 
 .farm-plot-chip[data-tone='ready'] {
@@ -696,4 +702,243 @@
   width: 18px;
   height: 18px;
   flex-shrink: 0;
+}
+
+/* Illustrated field guide. Keep the map visible between compact controls. */
+.farm-world-shell[data-season] {
+  --farm-leaf: #286451;
+  --farm-ink: #503628;
+  --farm-paper: linear-gradient(180deg, #fff8dc, #ffe1a6);
+  --farm-rim: #75442a;
+  --farm-cast: inset 0 1px 0 #fff8e7, 0 2px 0 #693d2a, 0 4px 7px #60422540;
+  border: 2px solid var(--farm-rim);
+  border-radius: 18px;
+  min-height: 0;
+  isolation: isolate;
+}
+.farm-world-shell[data-season='autumn'] {
+  --farm-leaf: #985328;
+}
+.farm-world-shell[data-season='winter'] {
+  --farm-leaf: #306376;
+}
+.farm-world-shell[data-phase='night'] {
+  --farm-paper: linear-gradient(#fff1c6, #f5ca83);
+  --farm-leaf: #254e60;
+  --farm-rim: #523829;
+}
+.farm-world-shell .farm-map-mount canvas {
+  image-rendering: auto;
+  cursor: grab;
+}
+.farm-world-shell .farm-map-mount canvas:active {
+  cursor: grabbing;
+}
+.farm-world-shell[data-season] .farm-world-viewport {
+  min-height: 0;
+}
+.farm-world-shell[data-season]
+  :is(
+    .farm-wallet-pill,
+    .farm-pill-btn,
+    .farm-zone-switch,
+    .farm-desktop-zoom,
+    .farm-more-popover,
+    .farm-batch-strip,
+    .farm-pen-quickbar
+  ) {
+  background: var(--farm-paper);
+  color: var(--farm-ink);
+  border: 1.6px solid var(--farm-rim);
+  box-shadow: var(--farm-cast);
+  backdrop-filter: none;
+}
+.farm-world-shell .farm-wallet-row,
+.farm-world-shell .farm-more-popover button,
+.farm-world-shell .farm-desktop-zoom button,
+.farm-world-shell .farm-zone-switch button {
+  color: var(--farm-ink);
+}
+.farm-world-shell .farm-wallet-row svg {
+  color: #b77021;
+  fill: #ffc239;
+}
+.farm-world-shell .farm-weather-pill svg {
+  color: #9f5623;
+  fill: #ffcf55;
+}
+.farm-world-shell .farm-wallet-pill {
+  min-height: 36px;
+  justify-content: center;
+  max-width: 38%;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.farm-world-shell .farm-wallet-row strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.farm-world-shell .farm-top-hud {
+  top: 9px;
+}
+.farm-world-shell .farm-top-hud .farm-weather-pill {
+  font-size: 10.5px;
+  max-width: 49vw;
+}
+.farm-world-shell .farm-pill-btn {
+  min-height: 36px;
+}
+.farm-world-shell .farm-zone-switch {
+  top: 53px;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.farm-world-shell .farm-zone-switch button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.farm-world-shell .farm-zone-switch button[data-active='true'] {
+  color: #fff8d4;
+  background: var(--farm-leaf);
+  box-shadow: inset 0 2px 0 #0002;
+}
+.farm-world-shell .farm-more-popover button:hover {
+  background: #dfa44655;
+}
+.farm-world-shell .farm-more-popover button svg {
+  color: var(--farm-leaf);
+}
+.farm-world-shell .farm-thumb-dock {
+  padding: 7px;
+  gap: 6px;
+  border-top: 2px solid #64371e;
+  background: repeating-linear-gradient(0deg, #844720 0px, #a05c31 4px, #945027 9px, #b5713c 11px);
+}
+.farm-world-shell .farm-thumb-dock button {
+  background: var(--farm-paper);
+  border: 1.6px solid var(--farm-ink);
+  color: var(--farm-ink);
+  font-size: 11px;
+  box-shadow: var(--farm-cast);
+}
+.farm-world-shell .farm-thumb-dock button svg {
+  color: var(--farm-leaf);
+  fill: #aecc9666;
+}
+.farm-world-shell .farm-thumb-dock button:nth-child(1) svg {
+  color: #a8392c;
+  fill: #ffc493;
+}
+.farm-world-shell .farm-thumb-dock button:nth-child(2) svg {
+  color: #96531d;
+  fill: #ffc360;
+}
+.farm-world-shell .farm-thumb-dock button:nth-child(4) svg {
+  color: #375865;
+  fill: #98d0cd;
+}
+.farm-world-shell .farm-thumb-dock button:active,
+.farm-world-shell .farm-pill-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.farm-world-shell .farm-selection-card,
+.farm-world-shell .ql-sheet {
+  border: 2px solid #784627;
+  background: linear-gradient(145deg, #2a604e, #183e37 77%);
+  box-shadow:
+    inset 0 0 0 2px #f1c679,
+    0 6px 14px #38261650;
+}
+.farm-world-shell .ql-sheet {
+  border-radius: 22px 22px 0 0;
+}
+.farm-world-shell .ql-title {
+  margin: 3px 3px 0;
+  border-radius: 17px 17px 0 0;
+  background: var(--farm-paper);
+  color: var(--farm-ink);
+}
+.farm-world-shell .ql-title > svg {
+  color: #ad572a;
+}
+.farm-world-shell .ql-title button {
+  color: var(--farm-ink);
+  background: #fffcda94;
+  border-color: #ba8052;
+}
+.farm-world-shell .ql-stage {
+  overflow: hidden;
+  border: 2px solid #d7b478;
+}
+.farm-world-shell .ql-stage canvas,
+.farm-market-art {
+  image-rendering: auto;
+}
+.farm-world-shell .ql-pad,
+.farm-world-shell .ql-glass {
+  border: 2px solid #e0b573;
+}
+.farm-world-shell .farm-desktop-zoom {
+  bottom: auto;
+  top: 54px;
+  right: 9px;
+}
+.farm-world-shell[data-explore='true'] .farm-desktop-zoom {
+  display: none;
+}
+.farm-world-shell .farm-selection-card {
+  max-height: min(46dvh, 265px);
+  overflow: auto;
+  touch-action: pan-y;
+}
+.farm-world-shell .farm-pen-quickbar,
+.farm-world-shell .farm-batch-strip {
+  touch-action: pan-x;
+}
+.farm-world-shell .farm-pen-quickbar button,
+.farm-world-shell .farm-batch-strip button {
+  border-color: #946130;
+}
+.farm-world-shell .farm-plot-chip {
+  box-shadow: 0 2px 0 #50362540;
+}
+.farm-world-shell .farm-plot-chips-layer {
+  pointer-events: none;
+}
+@media (max-width: 395px) {
+  .farm-world-shell[data-season] .farm-zone-switch button {
+    font-size: 10.5px;
+    padding: 0 5px;
+    gap: 2px;
+  }
+  .farm-world-shell .farm-thumb-dock {
+    padding: 5px 4px;
+    gap: 4px;
+  }
+  .farm-world-shell .farm-thumb-dock button {
+    font-size: 10px;
+  }
+  .farm-world-shell .farm-top-hud .farm-weather-pill {
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+}
+@media (max-height: 540px) and (min-width: 600px) {
+  .farm-world-shell .farm-zone-switch {
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 46%;
+  }
+  .farm-world-shell .farm-thumb-dock button {
+    min-height: 36px;
+    flex-direction: row;
+    gap: 6px;
+  }
+  .farm-world-shell .farm-top-hud .farm-weather-pill {
+    max-width: 19vw;
+  }
 }
