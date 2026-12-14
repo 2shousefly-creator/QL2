@@ -1,9 +1,10 @@
 export const FARM_RELEASE = {
-  id: '2026-12-farm-clock',
-  title: 'Nhịp sống Tăng Gia',
+  id: '2026-12-farm-clock-2x',
+  title: 'Một ngày Tăng Gia trong 12 giờ thực',
   items: [
-    'Đồng hồ ở góc phải chạy theo giờ trong game (UTC+7). Chạm vào đồng hồ để xem thời tiết.',
-    'Mỗi luống hiện số đếm ngược đến khi chín. Dưới một phút, luống chỉ hiện giây. Khi số về 00, bạn có thể thu hoạch.',
+    'Đồng hồ Tăng Gia chạy nhanh gấp đôi giờ thực. Trời sáng lúc 06:00 và tối lúc 18:00.',
+    'Các thời lượng trong vườn, chuồng, Kho và Cửa hàng đều tính bằng giờ Tăng Gia. Bạn vẫn chờ như trước, kể cả với cây đã gieo và con đang nuôi.',
+    'Mỗi luống hiện đếm ngược đến khi chín. Cỡ chữ giữ nguyên khi thu phóng. Dưới một phút, luống chỉ hiện giây. Khi số về 00, bạn có thể thu hoạch.',
     'Chạm vào máng ăn trong chuồng để xem tuổi thọ từng con và hạn cho ăn. Chạm vào một con để xem thời gian đến quả trứng kế tiếp.',
     'Tìm vật phẩm theo tên trong Kho và Cửa hàng. Bật Mua được để xem các món vừa túi tiền và phù hợp với quân hàm.',
     'Mở Nông dân để xem việc đang làm, kỳ lương và lịch sử thu chi.',

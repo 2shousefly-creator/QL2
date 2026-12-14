@@ -1,3 +1,4 @@
+import { farmDuration } from "../farmClock";
 import { MarketNav, EmptySearch, searchKey } from './MarketNav';
 import { normalizeCropReward } from "../farmEconomy";
 import { FarmMarketArt } from './FarmMarketArt';
@@ -203,7 +204,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                 Kho Tăng Gia
               </h3>
               <p className="modal-copy">
-                {kinds} loại đang có · {totalEggs.toLocaleString('vi-VN')} trứng
+                {kinds} loại · {totalEggs.toLocaleString('vi-VN')} trứng · Giờ Tăng Gia ×2
               </p>
             </div>
           </div>
@@ -281,6 +282,9 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                                 🪙{sellGold.toLocaleString("vi-VN")} Vàng/hạt
                               </span>{" "}
                               <span className="text-xs text-[var(--modal-muted)]">(70% giá gốc)</span>
+                            </div>
+                            <div className="text-xs text-[var(--modal-muted)]">
+                              Sinh trưởng cơ bản · <strong>{farmDuration(crop.growthMs)}</strong>
                             </div>
                             <div className="text-xs text-[var(--modal-muted)]">
                               Thu hoạch: <span className="text-[var(--modal-success)] font-bold">🪙{normalizeCropReward(crop.harvestGold, crop.harvestXp, { productivity: rewardScale, inputGold: crop.seedCostGold }).gold.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span> |{" "}
@@ -479,6 +483,9 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                                 🪙{sellGold.toLocaleString("vi-VN")} Vàng/con
                               </span>{" "}
                               <span className="text-xs text-[var(--modal-muted)]">(70% giá gốc)</span>
+                            </div>
+                            <div className="text-xs text-[var(--modal-muted)]">
+                              Tuổi thọ <strong>{farmDuration(animal.lifespanMs)}</strong> · Đẻ mỗi <strong>{farmDuration(animal.eggIntervalMs)}</strong>
                             </div>
                             <div className="text-xs text-[var(--modal-muted)]">
                               Trứng: <span className="text-[var(--modal-success)] font-bold">🪙{animal.eggSellGold}</span> |{" "}

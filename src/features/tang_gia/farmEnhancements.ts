@@ -1,4 +1,5 @@
 import type { RankStep } from "../../game/types";
+import { UTC7_OFFSET_MS } from "./farmClock";
 import { ANIMAL_CATALOG } from "./farmCatalog";
 import { deterministicRandom } from "./deterministicRandom";
 import {
@@ -32,10 +33,14 @@ export const DAILY_LOGISTICS_BONUS = {
   fertilizerCount: 1,
 } as const;
 
-const VIETNAM_OFFSET_MS = 7 * 3600 * 1000;
+// The order key still changes once per local calendar day (48 farm hours).
+export function timeToNextOrdersMs(now: number): number {
+  const day = 86_400_000;
+  return day - ((now + UTC7_OFFSET_MS) % day);
+}
 
 export function getVietnamDateKey(now: number = Date.now()): string {
-  const shifted = new Date(now + VIETNAM_OFFSET_MS);
+  const shifted = new Date(now + UTC7_OFFSET_MS);
   const year = shifted.getUTCFullYear();
   const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
   const day = String(shifted.getUTCDate()).padStart(2, "0");
@@ -235,7 +240,7 @@ export function rerollLogisticsOrder(
   if (state.rerollsUsed >= MAX_DAILY_ORDER_REROLLS) {
     return {
       success: false,
-      message: "Bạn đã dùng hết lượt đổi nhiệm vụ miễn phí hôm nay.",
+      message: "Bạn đã dùng hết lượt đổi nhiệm vụ miễn phí kỳ này.",
     };
   }
   const slotIndex = state.orders.findIndex((order) => order.id === orderId);
@@ -333,7 +338,7 @@ export function claimLogisticsDailyBonus(
   if (state.bonusClaimed) {
     return {
       success: false,
-      message: "Thưởng tổng kết 3/3 hôm nay đã được nhận!",
+      message: "Thưởng tổng kết 3/3 kỳ này đã được nhận!",
       goldEarned: 0,
       xpEarned: 0,
     };
@@ -341,7 +346,7 @@ export function claimLogisticsDailyBonus(
   if (!state.orders.every((order) => order.claimed)) {
     return {
       success: false,
-      message: "Hãy hoàn thành và nhận cả 3 đơn trong ngày trước!",
+      message: "Hãy hoàn thành và nhận cả 3 đơn kỳ này trước!",
       goldEarned: 0,
       xpEarned: 0,
     };

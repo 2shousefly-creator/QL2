@@ -1,3 +1,4 @@
+import { farmDuration } from "../farmClock";
 import { roundFarmXp, normalizeCropReward } from "../farmEconomy";
 import React, { useState } from "react";
 import { CROP_CATALOG, FERTILIZER_CATALOG } from "../farmCatalog";
@@ -184,6 +185,9 @@ export const PlantSeedModal: React.FC<PlantSeedModalProps> = ({
                             </h4>
                             <div className="text-xs text-[var(--modal-muted)] mt-0.5 space-y-0.5">
                               <div>
+                                Sinh trưởng cơ bản · {farmDuration(crop.growthMs)} Tăng Gia
+                              </div>
+                              <div>
                                 Thu hoạch: <span className="text-[var(--modal-success)] font-bold">🪙{normalizeCropReward(crop.harvestGold, crop.harvestXp, { productivity: rewardScale, inputGold: crop.seedCostGold }).gold.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
                               </div>
                               <div>
@@ -219,6 +223,9 @@ export const PlantSeedModal: React.FC<PlantSeedModalProps> = ({
                   <h4 className="font-semibold text-sm text-[var(--modal-text)]">{selectedCrop.name}</h4>
                   <p className="text-xs text-[var(--modal-success)] font-semibold">
                     Còn {inventory.seeds[selectedCrop.id]} hạt giống
+                  </p>
+                  <p className="text-xs text-[var(--modal-info)]">
+                    Sinh trưởng · {farmDuration(selectedCrop.growthMs * (1 - (selectedFertilizer?.growthTimeReductionPct ?? 0)))} Tăng Gia
                   </p>
                 </div>
               </div>

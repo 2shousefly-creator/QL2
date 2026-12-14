@@ -115,6 +115,7 @@ export function FarmWorldCanvas({
       else setAttempt(1);
     }
 
+    let lastSpacing = 0;
     let handle: ReturnType<typeof mountHomestead>;
     try {
       handle = mountHomestead(container, fullProps, latestPropsRef.current.reducedMotion, {
@@ -131,43 +132,42 @@ export function FarmWorldCanvas({
             zoomTextRef.current.textContent = `${zoomPct}%`;
           }
         },
-        onProjections(proj) {
+        onMap(trough, garden, spacingX, spacingY) {
           const tEl = troughFloatRef.current;
           if (tEl) {
-            if (proj.trough.visible) {
+            if (trough.visible) {
               tEl.style.opacity = '1';
               tEl.style.pointerEvents = 'auto';
-              tEl.style.transform = `translate3d(${Math.round(proj.trough.x)}px, ${Math.round(proj.trough.y)}px, 0) translate(-50%, -100%)`;
+              tEl.style.transform = `translate3d(${Math.round(trough.x)}px, ${Math.round(trough.y)}px, 0) translate(-50%, -100%)`;
             } else {
               tEl.style.opacity = '0';
               tEl.style.pointerEvents = 'none';
             }
           }
 
+          const layer = plotChipsLayerRef.current;
+          if (!layer) return;
+          // Pan moves one composited layer. Only zoom changes the distance between labels.
+          layer.style.transform = `translate3d(${garden.x}px, ${garden.y}px, 0)`;
+          if (spacingX !== lastSpacing) {
+            lastSpacing = spacingX;
+            layer.style.setProperty('--step-x', Math.max(25, spacingX) + 'px');
+            layer.style.setProperty('--step-y', Math.max(21, spacingY) + 'px');
+            layer.toggleAttribute('data-dense', spacingX < 50);
+          }
+        },
+        onFarmer(farmer) {
           const fEl = farmerFloatRef.current;
           if (fEl) {
-            if (proj.farmer.visible && proj.farmer.label) {
+            if (farmer.visible && farmer.label) {
               fEl.style.opacity = '1';
-              fEl.style.transform = `translate3d(${Math.round(proj.farmer.x)}px, ${Math.round(proj.farmer.y)}px, 0) translate(-50%, -100%)`;
+              fEl.style.transform = `translate3d(${Math.round(farmer.x)}px, ${Math.round(farmer.y)}px, 0) translate(-50%, -100%)`;
               const span = fEl.firstElementChild as HTMLElement | null;
-              if (span && span.textContent !== proj.farmer.label) {
-                span.textContent = proj.farmer.label;
+              if (span && span.textContent !== farmer.label) {
+                span.textContent = farmer.label;
               }
             } else {
               fEl.style.opacity = '0';
-            }
-          }
-
-          const layer = plotChipsLayerRef.current;
-          if (layer) {
-            layer.style.fontSize = Math.min(13, proj.plotWidth / 5.1).toFixed(2) + 'px';
-            const chipMap = new Map(proj.plots.map((c) => [c.index, c]));
-            for (const child of Array.from(layer.children) as HTMLElement[]) {
-              const chip = chipMap.get(Number(child.dataset.plotIdx));
-              if (chip?.visible) {
-                child.style.opacity = '1';
-                child.style.transform = `translate3d(${Math.round(chip.x)}px, ${Math.round(chip.y)}px, 0) translate(-50%, -100%)`;
-              } else child.style.opacity = '0';
             }
           }
         },
@@ -340,9 +340,12 @@ export function FarmWorldCanvas({
                   <span
                     key={p.index}
                     data-plot-idx={p.index}
+                    data-odd={p.index % 2 === 1}
                     data-tone={p.status}
                     className="farm-plot-chip"
-                    style={{ opacity: 0 }}
+                    style={{
+                      transform: `translate(calc(${p.index % 4 - 1.5} * var(--step-x) - 50%), calc(${2.5 - Math.floor(p.index / 4)} * var(--step-y) - 100% + var(--stagger, 0px)))`,
+                    }}
                   >
                     {p.timer}
                   </span>
@@ -366,11 +369,11 @@ export function FarmWorldCanvas({
               disabled={blocked}
               onClick={model.openWeather}
               className="farm-pill-btn farm-weather-pill"
-              aria-label={`Giờ Tăng Gia ${time} · ${s.seasonLabel} · ${s.weatherLabel}`}
+              aria-label={`Giờ Tăng Gia ${time}, tốc độ gấp đôi · ${s.seasonLabel} · ${s.weatherLabel}`}
             >
               <WeatherIcon size={21} className="shrink-0" />
               <span className="farm-clock">
-                <time dateTime={time}>{time}</time>
+                <time dateTime={time}>{time}<b>×2</b></time>
                 <small>
                   {s.seasonLabel} · {s.weatherLabel}
                 </small>

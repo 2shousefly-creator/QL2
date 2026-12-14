@@ -24,9 +24,9 @@ export class SpriteSheet {
   private cells = new Map<string, number>();
   private direct = false;
 
-  begin(compact: boolean, pixelsPerUnit: number) {
-    // At close zoom draw the identical pose as paths to keep edges sharp.
-    this.direct = compact || pixelsPerUnit > 2.1;
+  begin(compact: boolean, pixelsPerUnit: number, navigating: boolean) {
+    // Reuse the sheet throughout a gesture. Restore vector detail on close-ups at rest.
+    this.direct = compact || (!navigating && pixelsPerUnit > 2.1);
   }
 
   private draw(b: Brush, pose: string, cycles: number, frames: number, paint: Painter) {

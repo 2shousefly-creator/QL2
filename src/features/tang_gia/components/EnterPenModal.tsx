@@ -1,3 +1,4 @@
+import { farmDuration } from "../farmClock";
 import React from "react";
 import { RankStep } from "../../../game/types";
 import { RANK_STEPS } from "../../../game/rankBuilder";
@@ -179,6 +180,9 @@ export const EnterPenModal: React.FC<EnterPenModalProps> = ({
                           {animal.name}
                         </h4>
                         <div className="text-xs text-[var(--modal-muted)] mt-0.5 space-y-0.5">
+                          <div>
+                            Tuổi thọ {farmDuration(animal.lifespanMs)} · Đẻ mỗi {farmDuration(animal.eggIntervalMs)} Tăng Gia
+                          </div>
                           <div>
                             Bán trứng: <span className="text-[var(--modal-success)] font-bold">🪙{animal.eggSellGold.toLocaleString("vi-VN")}</span>
                           </div>

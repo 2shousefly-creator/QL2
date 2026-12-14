@@ -1,3 +1,4 @@
+import { farmHour } from '../farmClock';
 import type { FarmWorldControls, FarmWorldProps } from '../world/FarmWorldScene';
 import type { FarmTask } from '../farmWorkerTypes';
 import { workerPositionAt, getFarmerIdlePose } from '../farmWorldLayout';
@@ -22,12 +23,8 @@ type Hooks = {
   compact: boolean;
   onReady(c: FarmWorldControls, following: boolean, zoom: number): void;
   onZoomPercent(pct: number): void;
-  onProjections(p: {
-    trough: Anchor;
-    farmer: Anchor & { label: string };
-    plotWidth: number;
-    plots: (Anchor & { index: number })[];
-  }): void;
+  onMap(trough: Anchor, garden: XY, spacingX: number, spacingY: number): void;
+  onFarmer(farmer: Anchor & { label: string }): void;
   onError(): void;
 };
 type Pick = { kind: 'person' | 'pet' | 'worker' | 'hen'; id: string; point: XY; w: number; h: number };
@@ -49,6 +46,12 @@ const raised = (w: Walker) => {
   return { x, y: y - w.at.y * 34 };
 };
 const hit = (p: XY, q: XY, w: number, h: number) => Math.abs(p.x - q.x) < w && Math.abs(p.y - q.y) < h;
+const gardenCenter = {
+  x: (beds[0].x + beds[beds.length - 1].x) / 2,
+  y: (beds[0].y + beds[beds.length - 1].y) / 2 + 29,
+};
+const columnStep = beds[1].x - beds[0].x;
+const rowStep = beds[0].y - beds[4].y;
 const zones = { garden: { x: 308, y: 511 }, pen: { x: 951, y: 607 } };
 export type SceneHandle = ReturnType<typeof mountHomestead>;
 
@@ -78,8 +81,7 @@ class Backdrop {
   private layer?: Brush;
   private margin?: CanvasPattern | null;
   private river?: CanvasPattern | null;
-  paint(b: Brush, season: SceneProps['snapshot']['season'], scale: number, camera: MapCamera) {
-    const ratio = this.compact ? 1 : scale < 1.2 ? 1.25 : scale < 2.1 ? 2 : 2.6;
+  paint(b: Brush, season: SceneProps['snapshot']['season'], ratio: number, camera: MapCamera) {
     const key = season + ratio;
     const rebuilt = this.key !== key;
     if (rebuilt) {
@@ -100,12 +102,10 @@ class Backdrop {
       this.key = key;
     }
     const c = b.c;
-    const topLeft = camera.local({ x: 0, y: 0 });
-    const bottomRight = camera.local({ x: camera.width, y: camera.height });
-    const left = Math.floor(topLeft.x),
-      top = Math.floor(topLeft.y);
-    const right = Math.ceil(bottomRight.x),
-      bottom = Math.ceil(bottomRight.y);
+    const left = Math.floor(camera.left),
+      top = Math.floor(camera.top);
+    const right = Math.ceil(camera.right),
+      bottom = Math.ceil(camera.bottom);
     // Keep the pattern fill inside the viewport, even at maximum zoom.
     if (left < 0 || right > W || top < 0 || bottom > H) {
       c.fillStyle = this.margin ?? seasons[season].patch;
@@ -127,7 +127,11 @@ class Backdrop {
         b.line(550, H - 2, 550, bottom, path, 42);
       }
     }
-    c.drawImage(this.layer!.c.canvas, 0, 0, W, H);
+    const x = Math.max(0, left), y = Math.max(0, top);
+    const w = Math.min(W, right) - x, h = Math.min(H, bottom) - y;
+    if (w > 0 && h > 0) {
+      c.drawImage(this.layer!.c.canvas, x * ratio, y * ratio, w * ratio, h * ratio, x, y, w, h);
+    }
     return rebuilt;
   }
   clear() {
@@ -173,7 +177,9 @@ export function mountHomestead(
     viewTime = 0,
     clock = 0,
     last = 0,
-    frame = 0;
+    frame = 0,
+    lastInterval = 0,
+    terrainScale = 1;
   let workerPoint: XY = { x: 875, y: 268 },
     workerAngle = 0,
     workerVisible = false,
@@ -198,7 +204,10 @@ export function mountHomestead(
     const w = Math.max(1, container.clientWidth),
       h = Math.max(1, container.clientHeight);
     camera.resize(w, h);
-    const max = hooks.compact ? 1.25 : levels[props.courtyard.life.quality].dpr;
+    const quality = props.courtyard.life.quality;
+    const max = hooks.compact ? 1.25 : levels[quality].dpr;
+    // Keep terrain and soil surfaces stable across every pan and pinch.
+    terrainScale = hooks.compact ? 1 : [1.25, 1.5, 2, 2.5][quality];
     density = Math.min(window.devicePixelRatio || 1, max, Math.sqrt(6000000 / (w * h)));
     const width = Math.round(w * density),
       height = Math.round(h * density);
@@ -400,18 +409,30 @@ export function mountHomestead(
     const pt = camera.screen(p);
     return { ...pt, visible: show && pt.x > 0 && pt.x < camera.width && pt.y > 0 && pt.y < camera.height };
   }
+  let mapX = NaN, mapY = NaN, mapScale = NaN, mapWidth = 0, mapHeight = 0;
+  let farmerX = NaN, farmerY = NaN, farmerText = '';
   function project() {
-    const plots = props.snapshot.plots.flatMap((p) => {
-      if (!p.cropId || !beds[p.index]) return [];
-      const pt = beds[p.index];
-      return [{ ...anchor({ x: pt.x, y: pt.y + 29 }), index: p.index }];
-    });
-    hooks.onProjections({
-      plots,
-      plotWidth: 100 * camera.scale,
-      trough: anchor({ x: trough.x, y: trough.y - 43 }),
-      farmer: { ...anchor({ x: workerPoint.x, y: workerPoint.y - 66 }, workerVisible), label: workerLabel },
-    });
+    const { x, y } = camera.view;
+    const { scale, width, height } = camera;
+    const changed = x !== mapX || y !== mapY || scale !== mapScale || width !== mapWidth || height !== mapHeight;
+    if (changed) {
+      mapX = x;
+      mapY = y;
+      mapScale = scale;
+      mapWidth = width;
+      mapHeight = height;
+      hooks.onMap(
+        anchor({ x: trough.x, y: trough.y - 43 }),
+        camera.screen(gardenCenter), scale * columnStep, scale * rowStep,
+      );
+    }
+    const label = workerVisible ? workerLabel : '';
+    if (label !== farmerText || (workerVisible && (changed || workerPoint.x !== farmerX || workerPoint.y !== farmerY))) {
+      farmerX = workerPoint.x;
+      farmerY = workerPoint.y;
+      farmerText = label;
+      hooks.onFarmer({ ...anchor({ x: farmerX, y: farmerY - 66 }, workerVisible), label });
+    }
   }
   function render(now: number, dt: number, slow: boolean) {
     const port = props.courtyard,
@@ -420,7 +441,7 @@ export function mountHomestead(
       rain = s.weather === 'rain';
     if (!slow) clock += dt;
     const t = reduced ? 0 : clock,
-      hour = (now / 3600000 + 7) % 24;
+      hour = farmHour(s.now);
     const worker = s.worker;
     workerVisible = worker?.status === 'employed';
     const farmhand = { position: ground(workerPoint), visible: workerVisible };
@@ -441,17 +462,17 @@ export function mountHomestead(
       workerLabel = action ? labels[action.task] : (idle?.label ?? 'Nông dân');
     }
     if (!slow) meadow.update(port, farmhand, rain, hour, dt, 0, reduced);
+    const navigating = gesture.active || camera.settling;
     view(dt);
     syncLighting(s.now);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.setTransform(density, 0, 0, density, 0, 0);
-    c.fillStyle = seasons[s.season].grass;
-    c.fillRect(0, 0, camera.width, camera.height);
+    c.imageSmoothingQuality = navigating ? 'low' : 'high';
     camera.apply(c);
-    if (back.paint(b, s.season, density * camera.scale, camera)) surfaceChanged = true;
-    sprites.begin(hooks.compact, density * camera.scale);
-    daily(b, s, t, !reduced);
+    if (back.paint(b, s.season, terrainScale, camera)) surfaceChanged = true;
+    sprites.begin(hooks.compact, density * camera.scale, navigating);
+    daily(b, s, t, !reduced, camera);
     picks = [];
     const stack: { y: number; paint: () => void }[] = [];
     const add = (y: number, paint: () => void) => stack.push({ y, paint });
@@ -460,19 +481,11 @@ export function mountHomestead(
     const first = s.plots.find((p) => p.status === 'locked');
     for (const p of s.plots) {
       const pt = beds[p.index];
-      if (!pt) continue;
-      const screen = camera.screen(pt);
-      if (
-        screen.x < -64 * camera.scale ||
-        screen.x > camera.width + 64 * camera.scale ||
-        screen.y < -45 * camera.scale ||
-        screen.y > camera.height + 75 * camera.scale
-      )
-        continue;
+      if (!pt || !camera.intersects(pt.x, pt.y - 15, 64, 60)) continue;
       if (hooks.compact) {
         b.at(pt.x, pt.y, () => bed(b, p, s.season, p === first));
       } else {
-        const { sheet, scale } = garden.prepare(p, s.season, p === first, density * camera.scale);
+        const { sheet, scale } = garden.prepare(p, s.season, p === first, terrainScale);
         c.drawImage(sheet.c.canvas, 0, 0, 120 * scale, 76 * scale, pt.x - 60, pt.y - 36, 120, 76);
       }
       add(pt.y + 11, () =>
@@ -485,10 +498,7 @@ export function mountHomestead(
       );
     }
     for (const f of birds.update(s.animals, t, dt, rain, s.feed, reduced || slow)) {
-      const screen = camera.screen(f);
-      const pad = 70 * camera.scale;
-      if (screen.x < -pad || screen.x > camera.width + pad || screen.y < -pad || screen.y > camera.height + pad)
-        continue;
+      if (!camera.intersects(f.x, f.y, 70)) continue;
       picks.push({
         point: { x: f.x, y: f.y - 14 * f.size },
         w: f.size * 23,
@@ -502,7 +512,7 @@ export function mountHomestead(
         ),
       );
     }
-    if (workerVisible) {
+    if (workerVisible && camera.intersects(workerPoint.x, workerPoint.y, 80)) {
       picks.push({
         point: { x: workerPoint.x, y: workerPoint.y - 30 },
         w: 22,
@@ -534,7 +544,7 @@ export function mountHomestead(
       at = groundOf(hero);
     if (hero.pose === 'tea' || hero.pose === 'read' || hero.pose === 'sit') at.y -= 12;
     picks.push({ point: { x: at.x, y: at.y - 29 }, w: 22, h: 34, kind: 'person', id: 'owner' });
-    add(at.y, () =>
+    if (camera.intersects(at.x, at.y, 85)) add(at.y, () =>
       b.at(at.x, at.y, () => {
         b.shade(0, 1, 19, 6);
         sprites.actor(b, port.life.look, port.rank, rain, t, hero);
@@ -545,6 +555,7 @@ export function mountHomestead(
       if (!w || p.mode === 'home') continue;
       const pos = raised(w),
         foot = groundOf(w);
+      if (!camera.intersects(pos.x, pos.y, 80)) continue;
       picks.push({ kind: 'pet', id: String(p.id), point: { x: pos.x, y: pos.y - 15 }, w: 20, h: 21 });
       add(foot.y + w.at.y * 32, () => {
         if (w.at.y < 0.6) b.shade(foot.x, foot.y, 16, 5);
@@ -559,9 +570,11 @@ export function mountHomestead(
     }
     stack.sort((a, b) => a.y - b.y);
     for (const part of stack) part.paint();
-    fence(b, pen.left, pen.bottom, pen.right, 9, false, s.season === 'winter');
+    if (camera.intersects((pen.left + pen.right) / 2, pen.bottom - 16, (pen.right - pen.left) / 2 + 10, 24)) {
+      fence(b, pen.left, pen.bottom, pen.right, 9, false, s.season === 'winter');
+    }
     night += ((s.phase === 'night' ? 1 : 0) - night) * (reduced ? 1 : 1 - Math.exp(-2 * dt));
-    weather(b, s, t, night, fx, !reduced);
+    weather(b, s, t, night, fx, !reduced, camera);
     if (meadow.heart.visible) {
       const q = mapPoint(meadow.heart.position);
       b.at(q.x, q.y - meadow.heart.position.y * 43, () => toy(b, 'heart', 0, t));
@@ -600,9 +613,14 @@ export function mountHomestead(
     }
     const port = props.courtyard;
     const slow = !!props.blocked || (!!port.panel && port.panel !== 'quick');
-    const interval = 1000 / (slow ? 10 : hooks.compact ? 24 : levels[port.life.quality].fps);
-    if (frame && ms - frame < interval) return;
-    frame = ms - ((ms - frame) % interval);
+    const fps = hooks.compact ? 24 : levels[port.life.quality].fps;
+    const navigating = gesture.active || camera.settling;
+    const interval = 1000 / (slow ? 10 : navigating && fps >= 30 ? 60 : fps);
+    // A slightly early rAF at 60 Hz must not accidentally cost a whole frame.
+    if (interval !== lastInterval) frame = 0;
+    lastInterval = interval;
+    if (ms + 0.75 < frame) return;
+    frame = (frame && ms - frame < interval ? frame : ms) + interval;
     const dt = clamp((ms - last) / 1000, 0.001, 0.1);
     last = ms;
     try {

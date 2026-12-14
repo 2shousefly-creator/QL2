@@ -13,13 +13,10 @@ import { createFullAutoFarmAssignment, farmWorkerDailyWage } from '../farmWorker
 import { ANIMAL_CATALOG, CROP_CATALOG, FEED_CATALOG, FERTILIZER_CATALOG } from '../farmCatalog';
 import { rankAtLeast, getAnimalCapacity } from '../farmEngine';
 import { isXpBarFull } from '../../../game/xpProgression';
-import { farmCountdown } from '../farmClock';
+import { farmCountdown, farmDuration, farmTimestamp } from '../farmClock';
 import { Stamp } from '../illustrated/Stamp';
 import { X, MapPin, Footprints, ClipboardList, BookOpen } from 'lucide-react';
 import './farm-market.css';
-
-const localDate = (at: number) =>
-  new Date(at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
 
 export function EmployeeManagement({
   state,
@@ -132,7 +129,7 @@ export function EmployeeManagement({
                 <strong>{number(farm.gold)} vàng</strong>
               </div>
               <div>
-                <span>Lương mỗi ngày</span>
+                <span>Lương mỗi {farmDuration(FARM_DAY_MS)} Tăng Gia</span>
                 <strong>{number(daily)} vàng</strong>
               </div>
             </div>
@@ -140,7 +137,7 @@ export function EmployeeManagement({
               <>
                 <p>
                   Kỳ lương tới sau <strong>{farmCountdown(worker.nextPayrollAt - now)}</strong> ·{' '}
-                  {localDate(worker.nextPayrollAt)}
+                  {farmTimestamp(worker.nextPayrollAt, now)}
                 </p>
                 <progress
                   aria-label="Tiến độ kỳ lương"
@@ -162,11 +159,11 @@ export function EmployeeManagement({
                 </div>
               </>
             ) : (
-              <p>Kỳ lương đầu tiên đến hạn 24 giờ sau khi thuê. Bạn chưa cần trả ngay.</p>
+              <p>Bạn trả lương lần đầu sau {farmDuration(FARM_DAY_MS)} Tăng Gia kể từ lúc thuê.</p>
             )}
             {worker.status === 'departed' && (
               <p className="text-rose-300">
-                Đã nghỉ lúc {localDate(worker.departedAt!)} do thiếu {worker.unpaidGold} vàng. Không truy thu khi
+                Đã nghỉ · {farmTimestamp(worker.departedAt!, now)} do thiếu {worker.unpaidGold} vàng. Không truy thu khi
                 tuyển lại.
               </p>
             )}
@@ -269,7 +266,7 @@ export function EmployeeManagement({
                 <summary className="min-h-11 cursor-pointer">Lịch sử thu chi gần nhất</summary>
                 {[...worker.log].reverse().map((entry, i) => (
                   <p className="py-1 border-b border-slate-700" key={`${entry.at}-${i}`}>
-                    {localDate(entry.at)} · {entry.message}
+                    {farmTimestamp(entry.at, now)} · {entry.message}
                   </p>
                 ))}
               </details>
@@ -286,7 +283,7 @@ export function EmployeeManagement({
             disabled={!eligible}
             onClick={() => onConfirm(createFullAutoFarmAssignment(reserve))}
           >
-            {worker.status === 'employed' ? 'Lưu cài đặt' : `Thuê Nông Dân (${daily} vàng/ngày)`}
+            {worker.status === 'employed' ? 'Lưu cài đặt' : `Thuê Nông Dân (${daily} vàng/${farmDuration(FARM_DAY_MS)})`}
           </ModalButton>
         )}
       </OverlayFooter>

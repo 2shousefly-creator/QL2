@@ -256,8 +256,7 @@ export function bedMarks(b: Brush, p: MobilePlot, selected: boolean, t: number) 
 // Animated plants live in the shared sprite sheet, only the static soil is cached per plot.
 export class GardenArt {
   private entries = new Map<number, { sheet: Brush; scale: number; soil: string }>();
-  prepare(p: MobilePlot, s: SeasonType, next: boolean, pixels: number) {
-    const scale = pixels > 2 ? 3 : pixels > 1 ? 2 : 1.25;
+  prepare(p: MobilePlot, s: SeasonType, next: boolean, scale: number) {
     let e = this.entries.get(p.index);
     if (!e || e.scale !== scale) {
       if (e) e.sheet.c.canvas.width = 0;

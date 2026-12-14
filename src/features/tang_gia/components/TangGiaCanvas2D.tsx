@@ -1,3 +1,4 @@
+import { farmCountdown } from "../farmClock";
 import { useDeferredPixiLayer } from "../../../components/core-visual/pixi/useDeferredPixiLayer";
 import { getJourneyChapterForRank } from "../../../game/etaEngine";
 import { getStageTheme } from "../../../game/stageThemes";
@@ -212,26 +213,6 @@ export const TangGiaCanvas2D: React.FC<TangGiaCanvas2DProps> = ({
     const definition = ANIMAL_CATALOG.find(entry => entry.id === species)!;
     return [{ id: animal.instanceId, species, dead: isAnimalDead(animal), scale: getAnimalVisualScale(animal, definition, now), eggReady: !isAnimalDead(animal) && animal.nextEggAt <= now, cycle: animal.cycleStartedAt ?? animal.addedAt }];
   });
-  // Helper to format countdown timer
-  const formatCountdown = (ms: number | null | undefined): string => {
-    if (ms === null || ms === undefined || !Number.isFinite(ms)) {
-      return "Đang tính...";
-    }
-    if (ms <= 0) return "0s";
-    const totalSec = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSec / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-
-    if (hours > 0) {
-      return `${hours}h:${mins.toString().padStart(2, "0")}m`;
-    }
-    if (mins > 0) {
-      return `${mins}m:${secs.toString().padStart(2, "0")}s`;
-    }
-    return `${secs}s`;
-  };
-
   // Grid row mapping for 3x3 plots:
   // Top row: Plots 7, 8, 9 (indices 6, 7, 8)
   // Mid row: Plots 4, 5, 6 (indices 3, 4, 5)
@@ -605,7 +586,7 @@ export const TangGiaCanvas2D: React.FC<TangGiaCanvas2DProps> = ({
                             >
                               {getSoilMoistureBand(plot.soilMoisture) === "barren"
                                 ? "Ngừng sinh trưởng"
-                                : formatCountdown(remainingMs)}
+                                : farmCountdown(remainingMs)}
                             </span>
                           )}
                           {worldReady && worldPlots.some(p => p.index === plotIndex) ? <div className="h-11 w-11 sm:h-12 sm:w-12" aria-hidden="true" /> : <CropGrowthVisual

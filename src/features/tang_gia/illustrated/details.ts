@@ -1,3 +1,5 @@
+import type { MapCamera } from './camera';
+import { farmHour } from '../farmClock';
 import { Brush, cream, ink, glint, jade, red, gold, TAU, clamp } from './brush';
 import { lamps, lights, W, H, pondCenter, trough, beds } from './plan';
 import { harvest } from './produce';
@@ -58,12 +60,12 @@ export function toy(b: Brush, id: string, angle: number, t: number) {
 // so daytime (including very small positive tails of the curve) has no overlay.
 export function twilightOpacity(now: number) {
   if (!Number.isFinite(now)) return 0;
-  const hour = (now / 3600000 + 7) % 24;
+  const hour = farmHour(now);
   const strength = Math.exp(-Math.pow((hour - 17.6) / 0.93, 2)) + Math.exp(-Math.pow((hour - 6.1) / 0.84, 2));
   return Math.round(clamp(strength, 0, 1) * 66) / 255;
 }
 
-export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: number, fx: number, motion: boolean) {
+export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: number, fx: number, motion: boolean, camera: MapCamera) {
   const rain = s.weather === 'rain',
     winter = s.season === 'winter';
   const c = b.c;
@@ -86,10 +88,12 @@ export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: numbe
     c.globalAlpha = clamp(night, 0, 1);
     c.globalCompositeOperation = 'screen';
     for (const [x, y] of lights) {
+      if (!camera.intersects(x, y, 60)) continue;
       b.halo(x, y, 58, ['#ffbb5de3', '#ff994f55', '#ff9a3300']);
       b.box(x - 5, y - 5, 10, 11, 2, '#ffd46d');
     }
     for (const [x, y] of lamps) {
+      if (!camera.intersects(x, y - 22, 100)) continue;
       const radius = 95 + Math.cos(x + t * 3) * 2;
       b.halo(x, y - 10, radius, ['#ffbd5096', '#fca63351', '#ffcc5500'], 0.65);
       b.halo(x, y - 58, 48, ['#ffeb7fc3', '#ffbe4b5a', '#ffbb3300']);
@@ -101,27 +105,47 @@ export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: numbe
   // Ambient motion remains in map space so panning never moves a raindrop relative to the ground.
   if (rain || winter) {
     const snow = winter && !rain;
+    // All visible drops share a single stroke (or fill for snow).
+    c.beginPath();
     for (let i = 0; i < (snow ? 255 : 495) * fx; i++) {
       const x = (i * 179.94 + W - ((t * (snow ? 13 : 118)) % W) + Math.sin(i + t) * 6 + 21) % W;
       const y = (i * 79.34 + t * (snow ? 27 + (i % 14) : 430 + (i % 65))) % H;
-      if (snow) b.oval(x, y, 1 + (i % 3) * 0.51, 1 + (i % 3) * 0.51, '#ffffffc4');
-      else b.line(x, y, x - 3, y + 11, '#d5efffa3', 1.4);
-    }
-    if (rain)
-      for (let j = 0; j < 74 * fx; j++) {
-        const k = (t * 1.75 + j * 0.47) % 1;
-        b.oval((j * 217) % W, (j * 137) % H, k * 6, k * 2.6, null, 'rgba(230,252,255,' + (1 - k) * 0.57 + ')', 1);
+      if (!camera.intersects(x, y, 12)) continue;
+      if (snow) {
+        const radius = 1 + (i % 3) * 0.51;
+        c.moveTo(x + radius, y);
+        c.arc(x, y, radius, 0, TAU);
+      } else {
+        c.moveTo(x, y);
+        c.lineTo(x - 3, y + 11);
       }
+    }
+    if (snow) {
+      c.fillStyle = '#ffffffc4';
+      c.fill();
+    } else {
+      c.strokeStyle = '#d5efffa3';
+      c.lineWidth = 1.4;
+      c.stroke();
+      for (let j = 0; j < 74 * fx; j++) {
+        const x = (j * 217) % W, y = (j * 137) % H;
+        if (!camera.intersects(x, y, 7)) continue;
+        const k = (t * 1.75 + j * 0.47) % 1;
+        b.oval(x, y, k * 6, k * 2.6, null, 'rgba(230,252,255,' + (1 - k) * 0.57 + ')', 1);
+      }
+    }
   } else if (night > 0.3) {
     for (let i = 0; i < 38 * fx; i++) {
       const x = ((i * 183) % W) + Math.sin(t + i) * 13,
         y = 232 + ((i * 59) % 574) + 12 * Math.cos(t * 0.7 + i);
+      if (!camera.intersects(x, y, 10)) continue;
       b.halo(x, y, 6 + 4 * Math.cos(t * 2 + i), ['#fffba7', '#faff7200']);
     }
   } else
     for (let i = 0; i < 48 * fx; i++) {
       const x = (i * 61 + t * 22 + 15 * Math.sin(t + i)) % W,
         y = (i * 138 + t * 19) % H;
+      if (!camera.intersects(x, y, 9)) continue;
       if (s.season === 'summer') {
         if (i % 6 === 0)
           for (const side of [-1, 1])
@@ -129,9 +153,10 @@ export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: numbe
       } else b.oval(x, y, 3.4, 1.75, s.season === 'spring' ? '#ffd8d8' : '#eb782a', undefined, 1, i + t * 2);
     }
 }
-export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolean) {
+export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolean, camera: MapCamera) {
   const { x, y } = pondCenter;
-  if (motion) {
+  const showPond = camera.intersects(x, y, 85, 50);
+  if (motion && showPond) {
     for (let i = 0; i < 15; i++) {
       const px = x + Math.sin(t * 0.4 + i * 3) * 69,
         py = y + Math.cos(i * 5.44) * 34;
@@ -154,6 +179,8 @@ export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolea
           Math.atan2(-22 * Math.sin(a), 53 * Math.cos(a)),
         );
       }
+  }
+  if (motion && camera.intersects(242, 0, 35, 50)) {
     for (let j = 0; j < 6; j++) {
       const k = (t * 0.31 + j / 6) % 1;
       b.oval(
@@ -165,7 +192,7 @@ export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolea
       );
     }
   }
-  if (s.season !== 'winter') {
+  if (showPond && s.season !== 'winter') {
     // The two wild mallards belong to the pond, outside the livestock paddock.
     for (let i = 0; i < 2; i++) {
       const phase = t * 0.37 + i * Math.PI;
@@ -188,7 +215,7 @@ export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolea
     }
   }
   const feed = clamp(s.feed / 100, 0, 1);
-  if (feed > 0) {
+  if (feed > 0 && camera.intersects(trough.x, trough.y - 31, 38, 10)) {
     b.oval(trough.x, trough.y - 31, 34 * Math.sqrt(feed), 5, gold);
     for (let i = 0; i < feed * 15; i++)
       b.oval(

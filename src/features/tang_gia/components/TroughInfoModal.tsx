@@ -1,8 +1,9 @@
-import { farmCountdown } from "../farmClock";
+import { farmCountdown, farmDuration, farmHours } from "../farmClock";
 import React from "react";
 import { ANIMAL_CATALOG, FEED_CATALOG } from "../farmCatalog";
 import { PenAnimalState } from "../farmTypes";
 import {
+  PEN_STARVATION_DURATION_MS,
   getNormalTroughDurationMs,
   getAnimalLifeRemainingMs,
   isAnimalDead,
@@ -46,7 +47,7 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
   const deadAnimalCount = penAnimals.length - livingAnimalCount;
   const animalCount = Math.min(5, Math.max(1, livingAnimalCount));
   const hoursAtCapacity = (count: number) =>
-    (getNormalTroughDurationMs(count) * durationMultiplier / 3_600_000).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+    farmHours(getNormalTroughDurationMs(count) * durationMultiplier).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
   const remainingFeedMs =
     livingAnimalCount > 0 && currentBuff > 0 && Number.isFinite(penFeedEmptyAt)
       ? Math.max(0, penFeedEmptyAt! - now)
@@ -81,7 +82,7 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
                 Thông Tin Máng Ăn
               </h3>
               <p className="modal-copy mt-0.5">
-                Trạng thái hoạt động và cơ chế vận hành của Máng Ăn gia cầm.
+                Thức ăn và tuổi thọ theo giờ Tăng Gia ×2
               </p>
             </div>
           </div>
@@ -238,7 +239,7 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
               NGUY HIỂM KHI HẾT THỨC ĂN
             </h4>
             <p>
-              Khi Máng Ăn về 0%, thanh Máng chuyển sang màu đỏ và bắt đầu đếm ngược 12 giờ. Nếu không nạp thêm thức ăn trước khi hết thời gian, toàn bộ Vật Nuôi còn sống trong chuồng sẽ chết. Nạp thức ăn kịp thời sẽ hủy trạng thái nguy hiểm.
+              Khi Máng Ăn về 0%, thanh Máng chuyển sang màu đỏ và bắt đầu đếm ngược {farmDuration(PEN_STARVATION_DURATION_MS)} Tăng Gia. Nếu không nạp thêm thức ăn trước khi hết thời gian, toàn bộ Vật Nuôi còn sống trong chuồng sẽ chết. Nạp thức ăn kịp thời sẽ hủy trạng thái nguy hiểm.
             </p>
           </div>
 

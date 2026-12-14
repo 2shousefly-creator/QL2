@@ -1,3 +1,4 @@
+import { farmDuration } from './farmClock';
 import type { GameState, RankStep } from '../../game/types';
 import { ANIMAL_CATALOG, CROP_CATALOG, EGG_INFO_MAP, FEED_CATALOG, FERTILIZER_CATALOG } from './farmCatalog';
 import { buyFarmSupply, addAnimalToPen, applyFertilizerToGrowingCrop, dismissAnimal, feedPenBuff, getAnimalCapacity, getFarmSupplyBudget, getItemOriginalPrice, harvestPlot, hasCropFertilizer, plantSeedWithFertilizer, rankAtLeast, sellEggs, treatPestOnSelectedPlot, waterSelectedPlot } from './farmEngine';
@@ -85,11 +86,11 @@ export function confirmFarmAssignment(farm: FarmSaveState, rank: RankStep, assig
     w.status = 'employed'; w.employmentId = `${Math.floor(at)}:${w.sequence + 1}`; w.hiredAt = at;
     w.nextPayrollAt = at + FARM_DAY_MS; w.wageUpdatedAt = at; w.wageUnits = 0;
     w.lastSettledAt = at; w.action = null; w.stroll = undefined; w.position = FARM_ANCHORS.rest; w.departedAt = null; w.unpaidGold = 0;
-    appendWorkerLog(w, { at, kind: 'hired', gold: 0, message: `Đã tuyển nông dân tự động · ${FARM_DAILY_WAGE} vàng/ngày. Lương đầu tiên đến hạn sau 24 giờ.` });
+    appendWorkerLog(w, { at, kind: 'hired', gold: 0, message: `Đã tuyển nông dân tự động · ${FARM_DAILY_WAGE} vàng mỗi ${farmDuration(FARM_DAY_MS)} Tăng Gia. Trả lương vào cuối kỳ.` });
   } else accrueFarmWages(w, at);
   const reserve = Number.isFinite(assignment?.restock?.reserve) ? Math.max(0, Math.floor(assignment.restock.reserve)) : FARM_DAILY_WAGE;
   w.assignment = normalizeAssignment(createFullAutoFarmAssignment(reserve)); w.revision++;
-  appendWorkerLog(w, { at, kind: 'assignment', gold: 0, message: `Đã kích hoạt nông dân tự động toàn diện · ${FARM_DAILY_WAGE} vàng/24h.` });
+  appendWorkerLog(w, { at, kind: 'assignment', gold: 0, message: `Đã kích hoạt nông dân tự động toàn diện · ${FARM_DAILY_WAGE} vàng mỗi ${farmDuration(FARM_DAY_MS)} Tăng Gia.` });
   return { success: true, message: 'Đã kích hoạt nông dân tự động.' };
 }
 

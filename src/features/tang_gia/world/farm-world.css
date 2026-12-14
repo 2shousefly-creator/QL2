@@ -135,13 +135,22 @@
     0 0 4px rgba(0, 0, 0, 0.85);
 }
 
-/* Countdown text scales with the projected bed, including at overview zoom. */
+/* Only the grid spacing follows the camera. Keep the glyphs in screen pixels. */
 .farm-plot-chips-layer {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform: translateY(-200vh);
+  will-change: transform;
+  font-size: 10px;
   pointer-events: none;
   z-index: 2;
 }
+
+.farm-plot-chips-layer[data-dense] { --stagger: -5.25px; }
+.farm-plot-chips-layer[data-dense] [data-odd='true'] { --stagger: 5.25px; }
 
 .farm-plot-chip {
   position: absolute;
@@ -155,10 +164,10 @@
   white-space: nowrap;
   -webkit-text-size-adjust: none;
   paint-order: stroke fill;
-  text-shadow: 0 0.08em 0.15em #371e13, 0 0 0.22em #371e13;
+  text-shadow: 0 0.08em 0.15em rgba(55,30,19,.35), 0 0 0.22em rgba(55,30,19,.35);
 }
 @supports (paint-order: stroke fill) {
-  .farm-plot-chip { -webkit-text-stroke: 0.21em #402717; }
+  .farm-plot-chip { -webkit-text-stroke: 0.105em #402717; }
 }
 .farm-plot-chip[data-tone='ready'] {
   color: #ffea81;
@@ -907,6 +916,16 @@
   font: 800 17px/1.1 system-ui,sans-serif;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
+}
+.farm-clock time b {
+  margin-left: 4px;
+  font-size: 10px;
+  color: #ffdfa1;
+  vertical-align: 2px;
+}
+@media (max-width: 375px) {
+  .farm-clock time { font-size: 15px; letter-spacing: 0; }
+  .farm-world-shell[data-season] .farm-weather-pill { padding-inline: 6px; gap: 4px; }
 }
 .farm-clock small {
   font-size: 10px;

@@ -1,7 +1,8 @@
+import { farmCountdown } from "../farmClock";
 import { Bird, CheckCircle2, ClipboardCheck, Coins, Droplets, RefreshCw, Sparkles, Wheat, X } from "lucide-react";
 import { AppModal, ModalButton, OverlayBody, OverlayFooter, OverlayHeader } from "../../../components/overlay/AppOverlay";
 import { FEED_CATALOG, FERTILIZER_CATALOG } from "../farmCatalog";
-import { DAILY_LOGISTICS_BONUS, MAX_DAILY_ORDER_REROLLS, ensureLogisticsOrders } from "../farmEnhancements";
+import { DAILY_LOGISTICS_BONUS, MAX_DAILY_ORDER_REROLLS, ensureLogisticsOrders, timeToNextOrdersMs } from "../farmEnhancements";
 import type { FarmLogisticsOrder, FarmSaveState } from "../farmTypes";
 
 interface FarmLogisticsModalProps {
@@ -63,7 +64,7 @@ export function FarmLogisticsModal({
               Đơn Hàng Hậu Cần
             </h2>
             <p className="text-xs text-emerald-100/80">
-              Ngày {logistics.dateKey} · Đổi đơn còn: <strong>{remainingRerolls}</strong>
+              Giờ Tăng Gia ×2 · Đơn mới sau {farmCountdown(timeToNextOrdersMs(now))} · Lượt đổi còn lại <strong>{remainingRerolls}</strong>
             </p>
           </div>
         </div>

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimalTypeId, PenAnimalState } from "../farmTypes";
-import { ANIMAL_CATALOG, formatEggCountdown } from "../farmCatalog";
+import { farmCountdown } from "../farmClock";
+import { ANIMAL_CATALOG } from "../farmCatalog";
 import {
-  formatAnimalEggCountdown,
   getAnimalAgeMovementMultiplier,
   getAnimalFacingForDelta,
   getAnimalLifeBarTone,
@@ -926,14 +926,14 @@ export const LivestockPen2D: React.FC<LivestockPen2DProps> = ({
               <div className="flex items-center justify-between text-[9px] text-slate-300 mt-1 font-medium px-0.5">
                 {isDangerMode ? (
                   <span className="w-full text-center font-black text-red-300">
-                    Máng trống · Nguy hiểm · còn {formatEggCountdown(dangerRemainingMs)}
+                    Máng trống · Nguy hiểm · còn {farmCountdown(dangerRemainingMs)}
                   </span>
                 ) : penFeedBuffValue > 0 ? (
                   <span className="text-amber-300 font-bold">
                     ⏳ Dự kiến hết thức ăn:{" "}
                     {livingAnimalCount > 0
                       ? Number.isFinite(penFeedEmptyAt)
-                        ? formatEggCountdown(remainingFeedMs)
+                        ? farmCountdown(remainingFeedMs)
                         : "Được bảo lưu khi không còn vật nuôi"
                       : "Chưa có vật nuôi sống"}
                   </span>
@@ -993,7 +993,7 @@ export const LivestockPen2D: React.FC<LivestockPen2DProps> = ({
             if (!penAnimal || !animalDef) return null;
             const dead = isAnimalDead(penAnimal);
             const remainingMs = Math.max(0, penAnimal.nextEggAt - now);
-            const eggCountdownStr = formatAnimalEggCountdown(remainingMs);
+            const eggCountdownStr = farmCountdown(remainingMs);
             const lifeRemainingRatio = getAnimalLifeRemainingRatio(
               penAnimal,
               animalDef,

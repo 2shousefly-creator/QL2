@@ -1,3 +1,4 @@
+import { farmDuration } from "../farmClock";
 import { MarketNav, EmptySearch, searchKey } from './MarketNav';
 import { normalizeCropReward } from "../farmEconomy";
 import { FarmMarketArt } from './FarmMarketArt';
@@ -45,18 +46,6 @@ interface FarmStoreModalProps {
   onBuyFeed: (feedId: FeedTypeId, quantity?: number) => void;
   onBuyFertilizer: (fertilizerId: FertilizerTypeId, quantity?: number) => void;
 }
-
-const formatTimeVN = (ms: number): string => {
-  const totalMinutes = Math.floor(ms / 60000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  const hStr = String(hours).padStart(2, "0");
-  const mStr = String(minutes).padStart(2, "0");
-  return `${hStr}h${mStr}m`;
-};
-
-const formatLifespanHours = (ms: number): string =>
-  `${Math.max(0, Math.round(ms / (60 * 60 * 1000))).toLocaleString("vi-VN")} giờ`;
 
 const formatPrice = (goldCost: number): string => {
   if (goldCost === 0) return "Miễn phí";
@@ -285,7 +274,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
         <OverlayBody key={activeTab}>
           {!count && <EmptySearch reset={() => { setQuery(''); setAffordable(false); }} />}
           {count > 0 && (activeTab === "crop" || activeTab === "animal") && (
-            <p className="farm-shop-note">Thu nhập cơ bản theo quy mô vườn. Phẩm chất, thời tiết và nâng cấp có thể tăng phần thưởng.</p>
+            <p className="farm-shop-note">Giờ Tăng Gia ×2. Thời gian cơ bản có thể thay đổi theo điều kiện nuôi trồng. Phần thưởng tùy quy mô vườn và phẩm chất.</p>
           )}
             {/* TAB 1: CROPS */}
             {activeTab === "crop" &&
@@ -331,7 +320,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                             Thu: <span className="font-semibold text-[var(--modal-success)]">🪙{normalizeCropReward(crop.harvestGold, crop.harvestXp, { productivity: rewardScale, inputGold: crop.seedCostGold }).gold.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
                           </div>
                           <div className="truncate">
-                            Lớn sau <span className="font-mono font-medium text-[var(--modal-info)]">{formatTimeVN(crop.growthMs)}</span>
+                            Sinh trưởng cơ bản · <span className="font-mono font-medium text-[var(--modal-info)]">{farmDuration(crop.growthMs)}</span>
                           </div>
                           <div className="truncate">
                             XP: <span className="font-semibold text-[var(--modal-reward)]">⚡+{(crop.harvestXp * rewardScale).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
@@ -497,10 +486,10 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                             Giá: <span className="font-bold text-[var(--modal-reward)]">{formatPrice(animal.purchaseGold)}</span>
                           </div>
                           <div className="truncate">
-                            Đẻ trứng: <span className="font-mono font-medium text-[var(--modal-info)]">{formatTimeVN(animal.eggIntervalMs)}</span>
+                            Đẻ mỗi <span className="font-mono font-medium text-[var(--modal-info)]">{farmDuration(animal.eggIntervalMs)}</span>
                           </div>
                           <div data-animal-lifespan="hours" className="truncate">
-                            Tuổi thọ: <span className="font-semibold text-[var(--modal-danger)]">{formatLifespanHours(animal.lifespanMs)}</span>
+                            Tuổi thọ · <span className="font-semibold text-[var(--modal-danger)]">{farmDuration(animal.lifespanMs)}</span>
                           </div>
                           <div className="truncate">
                             Giá trứng: <span className="font-semibold text-[var(--modal-success)]">🪙{animal.eggSellGold.toLocaleString("vi-VN")}</span>

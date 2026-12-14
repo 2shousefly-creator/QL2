@@ -1,8 +1,9 @@
+import { farmClock, farmCountdown } from "../farmClock";
 import React from "react";
 import { Clock, Sparkles, X } from "lucide-react";
 import {
   CanonicalWeatherSlot,
-  getSoilMoistureRatePerHour,
+  moisturePerFarmHour,
   getWeatherMoistureDescription,
   getWeatherPresentation,
   SEASON_METADATA,
@@ -24,8 +25,7 @@ export const WeatherModal: React.FC<WeatherModalProps> = ({
 
   const season = SEASON_METADATA[currentSlot.season];
   const weather = getWeatherPresentation(currentSlot.weather, currentSlot.season);
-  const remainingMinutes = Math.max(0, Math.floor(currentSlot.remainingMs / 60_000));
-  const moistureRate = getSoilMoistureRatePerHour(
+  const moistureRate = moisturePerFarmHour(
     currentSlot.season,
     currentSlot.phase,
     currentSlot.weather
@@ -40,7 +40,7 @@ export const WeatherModal: React.FC<WeatherModalProps> = ({
         <OverlayHeader className="flex items-start justify-between">
           <div>
             <h2 id="weather-modal-title" className="modal-title">Mùa & Thời Tiết</h2>
-            <p className="modal-copy">Chu kỳ chung theo UTC+7</p>
+            <p className="modal-copy">Giờ Tăng Gia ×2 · {farmClock(currentSlot.endMs - currentSlot.remainingMs)}</p>
           </div>
           <ModalButton variant="icon"
             onClick={onClose}
@@ -66,9 +66,9 @@ export const WeatherModal: React.FC<WeatherModalProps> = ({
             )}
           </div>
           <div className="flex items-center justify-between border-t border-slate-700/60 pt-2 text-xs text-[var(--modal-muted)]">
-            <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Slot còn lại</span>
+            <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Đổi thời tiết sau</span>
             <span className="font-mono font-bold text-[var(--modal-reward)]">
-              {Math.floor(remainingMinutes / 60)}h {String(remainingMinutes % 60).padStart(2, "0")}m
+              {farmCountdown(currentSlot.remainingMs)}
             </span>
           </div>
         </div>
@@ -77,13 +77,13 @@ export const WeatherModal: React.FC<WeatherModalProps> = ({
           <div className="font-semibold text-[var(--modal-reward)]">Tác động hiện tại</div>
           <p>{weather.fullDesc}</p>
           <p className="font-semibold text-[var(--modal-info)]">
-            Tốc độ độ ẩm: {moistureRate > 0 ? "+" : ""}{moistureRate}/giờ
+            Độ ẩm đất: {moistureRate > 0 ? "+" : ""}{moistureRate}/giờ
           </p>
         </div>
 
         <div className="flex items-start gap-2 rounded-2xl border border-amber-600/30 bg-amber-950/30 p-3 text-xs text-[var(--modal-reward)]">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--modal-reward)]" />
-          <span>Mỗi mùa dài 7 ngày thực. Weather đổi theo slot 6 giờ và tiếp tục chạy khi offline.</span>
+          <span>Ngày bắt đầu lúc 06:00, đêm lúc 18:00. Mỗi 12 giờ Tăng Gia bằng 6 giờ thực. Mỗi mùa kéo dài 14 ngày Tăng Gia, kể cả khi bạn rời game.</span>
         </div>
         </OverlayBody>
     </AppModal>

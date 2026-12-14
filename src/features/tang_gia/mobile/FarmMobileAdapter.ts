@@ -9,7 +9,7 @@ import {
   getRankNameForDisplay,
   getAnimalCapacity,
   getCropGrowthProgress,
-  getCurrentCropRemainingDurationMs,
+  getProjectedCropCompletionAt,
   hasCropFertilizer,
 } from '../farmEngine';
 import { roundFarmXp, normalizeCropReward } from '../farmEconomy';
@@ -25,16 +25,23 @@ import { getAnimalVisualScale, getAnimalLifeRemainingMs, getAnimalLifeRemainingR
 import { getCropVisualStage } from '../farmVisualTheme';
 import { getSoilMoistureBand, getSoilMoisturePresentation } from '../soilMoistureEngine';
 import { getPestPresentation } from '../pestEngine';
-import { getSoilMoistureRatePerHour, getWeatherMoistureDescription, getWeatherPresentation, SEASON_METADATA } from '../weatherEngine';
+import { moisturePerFarmHour, getWeatherMoistureDescription, getWeatherPresentation, SEASON_METADATA } from '../weatherEngine';
 import type { CanonicalWeatherSlot } from '../weatherEngine';
 import { getFarmPlayerXpPercentage } from '../components/FarmXpProgressBar';
 import type { FarmMobileSnapshot, MobilePlot } from './mobileTypes';
 
-export function mobileCountdown(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || !Number.isFinite(ms)) return 'Chưa rõ';
-  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}p` : m > 0 ? `${m}p ${sec}s` : `${sec}s`;
+export const mobileCountdown = farmCountdown;
+const format = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format;
+
+// Forecast once per saved farm revision. Display ticks only subtract the current
+// instant. Watering, fertilizing, upgrades and worker changes invalidate the forecast.
+export function forecastHarvest(farm: FarmSaveState) {
+  const loss = getSoilMoistureLossMultiplier(farm);
+  return farm.plots.map(plot => {
+    if (plot.status !== 'growing') return null;
+    const at = Math.max(farm.lastSettledAt, plot.growthLastUpdatedAt, plot.soilMoistureUpdatedAt, plot.pestUpdatedAt);
+    return getProjectedCropCompletionAt(plot, at, farm.weatherSeed, loss);
+  });
 }
 
 /** Takes the owner's existing projection. No second settlement, timer or save. */
@@ -44,13 +51,12 @@ export function adaptFarmMobile(
   view: FarmPresentationState,
   rank: RankStep,
   weather: CanonicalWeatherSlot,
-  now: number
+  now: number,
+  harvestAt = forecastHarvest(farm),
 ): FarmMobileSnapshot {
   const deadline = getStarvationDeadlineAt(view.penStarvationStartedAt);
-  const moistureLossScale = getSoilMoistureLossMultiplier(farm);
   const whGoldMult = getWarehouseGoldMultiplier(farm);
   const whXpMult = getWarehouseXpMultiplier(farm);
-  const format = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
   let dryPlots = 0;
   let pestPlots = 0;
@@ -63,6 +69,7 @@ export function adaptFarmMobile(
     const moisture = plot.status === 'locked' ? 0 : plot.soilMoisture;
     const band = getSoilMoistureBand(moisture);
     const progress = getCropGrowthProgress(plot);
+    const completion = harvestAt[index];
     const crop = cropId ? CROP_CATALOG.find((c) => c.id === cropId) : undefined;
     const unlock = plot.status === 'locked' ? FARM_PLOT_UNLOCKS.find((entry) => entry.plotIndex === index) : null;
     const baseGrowingReward =
@@ -152,7 +159,7 @@ export function adaptFarmMobile(
         plot.status === 'ready'
           ? '00'
           : plot.status === 'growing'
-            ? farmCountdown(getCurrentCropRemainingDurationMs(plot, now, farm.weatherSeed, moistureLossScale))
+            ? farmCountdown(completion == null ? null : completion - now)
             : '',
       moisture,
       moistureLabel: getSoilMoisturePresentation(moisture).label,
@@ -179,7 +186,7 @@ export function adaptFarmMobile(
     gold: farm.gold.toLocaleString('vi-VN'),
     xp: getFarmPlayerXpPercentage(game),
     weatherLabel: `${getWeatherPresentation(weather.weather, weather.season).name} · ${weather.phase === 'night' ? 'Đêm' : 'Ngày'}`,
-    weatherDescription: `${SEASON_METADATA[weather.season].name}. ${getWeatherMoistureDescription(weather.season, weather.phase, weather.weather)}\n${getWeatherPresentation(weather.weather, weather.season).fullDesc}\nĐộ ẩm: ${getSoilMoistureRatePerHour(weather.season, weather.phase, weather.weather)}/giờ\nSlot còn: ${mobileCountdown(weather.remainingMs)}. Chu kỳ UTC+7.`,
+    weatherDescription: `${SEASON_METADATA[weather.season].name}. ${getWeatherMoistureDescription(weather.season, weather.phase, weather.weather)}\n${getWeatherPresentation(weather.weather, weather.season).fullDesc}\nĐộ ẩm: ${moisturePerFarmHour(weather.season, weather.phase, weather.weather)}/giờ\nĐổi thời tiết sau ${mobileCountdown(weather.remainingMs)}. Giờ Tăng Gia ×2.`,
     weather: weather.weather,
     season: weather.season,
     seasonLabel: SEASON_METADATA[weather.season].name,

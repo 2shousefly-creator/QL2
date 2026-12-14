@@ -1,3 +1,4 @@
+import { farmClock } from "../farmClock";
 import React from "react";
 import {
   CanonicalWeatherSlot,
@@ -33,7 +34,7 @@ export const WeatherHUD: React.FC<WeatherHUDProps> = ({
       title="Nhấn để xem chi tiết Mùa và Thời Tiết"
     >
       <span className="text-[10px] font-black leading-tight text-slate-100">
-        {season.icon} {season.name}
+        {farmClock(currentSlot.endMs - currentSlot.remainingMs)} ×2 · {season.icon} {season.name}
       </span>
       <span className="text-[9px] font-bold leading-tight text-slate-200">
         {isDay ? "☀️ Ban ngày" : "🌙 Ban đêm"}

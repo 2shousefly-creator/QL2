@@ -1,3 +1,4 @@
+import { FARM_TICK_MS } from "./farmClock";
 import { YardContext } from './cozy/Courtyard';
 import { changeLife } from './cozy/companions';
 import "./components/farm-modals.css";
@@ -83,7 +84,7 @@ import { CheckCircle2, Droplets, Egg, Package, Sparkles, Sprout, Store, Trash2, 
 import { MIN_PLANTING_SOIL_MOISTURE } from "./soilMoistureEngine";
 import { canTreatPest } from "./pestEngine";
 import FarmMobilePresentation, { type FarmPresentationActions } from "./mobile/FarmMobilePresentation";
-import { adaptFarmMobile } from "./mobile/FarmMobileAdapter";
+import { adaptFarmMobile, forecastHarvest } from "./mobile/FarmMobileAdapter";
 import { FARM_MOBILE_REQUESTED } from "./mobile/mobileGate";
 
 interface TangGiaScreenProps {
@@ -141,9 +142,11 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
   const [clockTick, setNow] = useState(Date.now);
 
   // Farm save state fallback
-  const farmState: FarmSaveState = gameState.farm
-    ? { ...gameState.farm }
-    : createDefaultFarmState();
+  const farmState = React.useMemo<FarmSaveState>(
+    () => gameState.farm ? { ...gameState.farm } : createDefaultFarmState(),
+    [gameState.farm]
+  );
+  const harvestAt = React.useMemo(() => forecastHarvest(farmState), [farmState]);
 
   // A purchase, feeding or watering action can settle between two display ticks.
   const now = Math.max(clockTick, farmState.lastSettledAt || 0);
@@ -176,7 +179,10 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
     now,
     farmState.weatherSeed ?? 133742
   );
-  const presentationState = getFarmPresentationState(farmState, now);
+  const presentationState = React.useMemo(
+    () => getFarmPresentationState(farmState, now),
+    [farmState, now]
+  );
   const plantingPlot = farmModal?.type === "plant"
     ? farmState.plots[farmModal.plotIndex]
     : null;
@@ -261,7 +267,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
     });
   };
 
-  // The 1-second ticker is presentation-only. Persistence happens at boundaries.
+  // The farm clock ticker is presentation-only. Persistence happens at boundaries.
   useEffect(() => {
     const settleAtBoundary = (currentNow: number) => {
       onUpdateGameState((draft) => {
@@ -294,16 +300,15 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
     const tick = () => {
       const wallTime = Date.now();
       setNow(wallTime);
-      timer = setTimeout(tick, 1000 - (wallTime % 1000));
+      timer = setTimeout(tick, FARM_TICK_MS - (wallTime % FARM_TICK_MS));
     };
-    tick();
+    if (!document.hidden) tick();
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState !== "visible") return;
-      const currentNow = Date.now();
       clearTimeout(timer);
+      if (document.hidden) return;
       tick();
-      settleAtBoundary(currentNow);
+      settleAtBoundary(Date.now());
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -1312,7 +1317,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
         workerCamera={workerCamera}
         onClearSelection={handleClearSelection}
         bridge={{
-          snapshot: adaptFarmMobile(gameState, farmState, presentationState, currentRank, currentWeatherSlot, now),
+          snapshot: adaptFarmMobile(gameState, farmState, presentationState, currentRank, currentWeatherSlot, now, harvestAt),
           modal: farmModal, openModal: openFarmModal,
           selectedPlot: selectedPlotIndex, selectedAnimal: selectedAnimalId,
           selectPlot: index => {

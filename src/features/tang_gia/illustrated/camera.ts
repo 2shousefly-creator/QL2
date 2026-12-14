@@ -7,6 +7,10 @@ export class MapCamera {
   height = 1;
   view: Frame = { x: W / 2, y: H / 2, zoom: 1 };
   goal = { ...this.view };
+  left = 0;
+  top = 0;
+  right = 0;
+  bottom = 0;
   private previous?: Frame;
   private ready = false;
   private get fit() {
@@ -18,6 +22,12 @@ export class MapCamera {
   }
   get scale() {
     return this.view.zoom * this.base;
+  }
+  get settling() {
+    return this.view.zoom !== this.goal.zoom || this.view.x !== this.goal.x || this.view.y !== this.goal.y;
+  }
+  intersects(x: number, y: number, rx: number, ry = rx) {
+    return x + rx >= this.left && x - rx <= this.right && y + ry >= this.top && y - ry <= this.bottom;
   }
   get percent() {
     return Math.round(this.view.zoom * 100);
@@ -52,8 +62,10 @@ export class MapCamera {
     f.y = clamp(f.y, my, H - my);
   }
   pan(dx: number, dy: number) {
-    this.goal.x -= dx / this.scale;
-    this.goal.y -= dy / this.scale;
+    // Several pointer updates can arrive before the next animation frame.
+    const scale = this.base * this.goal.zoom;
+    this.goal.x -= dx / scale;
+    this.goal.y -= dy / scale;
     this.limit(this.goal);
   }
   zoom(ratio: number, p?: XY) {
@@ -86,8 +98,17 @@ export class MapCamera {
   tick(dt: number, instant: boolean) {
     this.limit(this.goal);
     const r = instant ? 1 : 1 - Math.exp(-dt * 10);
-    for (const k of ['x', 'y', 'zoom'] as const) this.view[k] += (this.goal[k] - this.view[k]) * r;
+    for (const k of ['x', 'y', 'zoom'] as const) {
+      const delta = this.goal[k] - this.view[k];
+      const epsilon = k === 'zoom' ? 0.00005 : 0.05 / this.scale;
+      this.view[k] = instant || Math.abs(delta) < epsilon ? this.goal[k] : this.view[k] + delta * r;
+    }
     this.limit(this.view);
+    const halfW = this.width / (2 * this.scale), halfH = this.height / (2 * this.scale);
+    this.left = this.view.x - halfW;
+    this.right = this.view.x + halfW;
+    this.top = this.view.y - halfH;
+    this.bottom = this.view.y + halfH;
   }
   apply(c: CanvasRenderingContext2D) {
     c.translate(this.width / 2, this.height / 2);
@@ -108,10 +129,8 @@ export function gestures(
   },
 ) {
   const pointers = new Map<number, XY>();
-  const pos = (e: PointerEvent | WheelEvent) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  };
+  // All events target the canvas, including captured pointers outside the viewport.
+  const pos = (e: PointerEvent | WheelEvent) => ({ x: e.offsetX, y: e.offsetY });
   let drag = 0,
     pinch = false,
     stroke: number | undefined,
@@ -139,12 +158,12 @@ export function gestures(
     if (pointers.size === 2) {
       const q = [...pointers.values()].find((p) => p !== b)!;
       const d = Math.hypot(q.x - a.x, q.y - a.y);
+      if (input.drag()) camera.pan(dx * 0.5, dy * 0.5);
       if (d > 8)
         camera.zoom(clamp(Math.hypot(q.x - b.x, q.y - b.y) / d, 0.8, 1.25), {
           x: (q.x + b.x) / 2,
           y: (q.y + b.y) / 2,
         });
-      if (input.drag()) camera.pan(dx * 0.5, dy * 0.5);
     } else if (!pinch) {
       drag += Math.hypot(dx, dy);
       if (drag <= 6) return;
@@ -162,7 +181,10 @@ export function gestures(
   function wheel(e: WheelEvent) {
     if (!input.enabled()) return;
     e.preventDefault();
-    camera.zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, pos(e));
+    // Trackpads send many fractional deltas. Keep one wheel notch near 15%.
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? camera.height : 1;
+    const sensitivity = e.ctrlKey ? 0.008 : 0.0014;
+    camera.zoom(Math.exp(clamp(-e.deltaY * unit * sensitivity, -0.2, 0.2)), pos(e));
   }
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);

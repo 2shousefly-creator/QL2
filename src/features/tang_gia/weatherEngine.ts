@@ -14,9 +14,12 @@ import type {
 
 export type { DayNightPhase, SeasonType, WeatherType } from "./farmTypes";
 
-export const UTC7_OFFSET_MS = 7 * 60 * 60 * 1000;
-export const WEATHER_SLOT_DURATION_MS = 6 * 60 * 60 * 1000;
-export const SEASON_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+import { farmHour, FARM_TIME_RATE, REAL_MS_PER_FARM_HOUR, UTC7_OFFSET_MS } from "./farmClock";
+export { UTC7_OFFSET_MS };
+
+// Slot indexes remain stable for saved seeds, including across offline play.
+export const WEATHER_SLOT_DURATION_MS = 12 * REAL_MS_PER_FARM_HOUR;
+export const SEASON_DURATION_MS = 14 * 24 * REAL_MS_PER_FARM_HOUR;
 export const BASE_SOIL_MOISTURE_LOSS_PER_HOUR = 2;
 
 /**
@@ -91,7 +94,7 @@ export const WEATHER_METADATA: Record<
   rain: {
     name: "Mưa",
     icon: "🌧️",
-    fullDesc: "Mưa tăng độ ẩm đất 50 điểm mỗi giờ và vẫn duy trì thưởng Vàng theo mức tiếp xúc.",
+    fullDesc: "Mưa giúp đất ẩm hơn và tăng thưởng vàng theo thời gian cây được tưới mưa.",
     tagClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
     bgClass: "from-sky-500/10 to-blue-500/5",
   },
@@ -117,9 +120,8 @@ export function getSeasonAt(timestamp: number): SeasonType {
 }
 
 export function getDayNightPhase(timestamp: number): DayNightPhase {
-  const slotIndex = Math.floor((timestamp + UTC7_OFFSET_MS) / WEATHER_SLOT_DURATION_MS);
-  const slotMod = ((slotIndex % 4) + 4) % 4;
-  return slotMod === 1 || slotMod === 3 ? "day" : "night";
+  const hour = farmHour(timestamp);
+  return hour >= 6 && hour < 18 ? "day" : "night";
 }
 
 export function getSeasonWeatherProbabilities(
@@ -151,8 +153,7 @@ export function getWeatherForSlot(
 ): WeatherType {
   const slotStart = slotIndex * WEATHER_SLOT_DURATION_MS - UTC7_OFFSET_MS;
   const season = explicitSeason ?? getSeasonAt(slotStart);
-  const slotMod = ((slotIndex % 4) + 4) % 4;
-  const phase: DayNightPhase = slotMod === 1 || slotMod === 3 ? "day" : "night";
+  const phase = getDayNightPhase(slotStart);
   const random = getSlotRandom(seed, slotIndex);
 
   if (phase === "day") {
@@ -221,12 +222,18 @@ export function getSoilMoistureRatePerHour(
   return -BASE_SOIL_MOISTURE_LOSS_PER_HOUR * multiplier;
 }
 
+// The simulation integrates over wall hours. Its UI reports the same change
+// per farm hour, including the rainfall gain.
+export function moisturePerFarmHour(season: SeasonType, phase: DayNightPhase, weather: WeatherType) {
+  return getSoilMoistureRatePerHour(season, phase, weather) / FARM_TIME_RATE;
+}
+
 export function getWeatherMoistureDescription(
   season: SeasonType,
   phase: DayNightPhase,
   weather: WeatherType
 ): string {
-  if (weather === "rain") return "Độ ẩm đất +50/giờ";
+  if (weather === "rain") return `Độ ẩm đất +${moisturePerFarmHour(season, phase, weather)}/giờ Tăng Gia`;
   const rate = getSoilMoistureRatePerHour(season, phase, weather);
   const changePct = Math.round((Math.abs(rate) / BASE_SOIL_MOISTURE_LOSS_PER_HOUR - 1) * 100);
   if (changePct === 0) return "Độ ẩm giảm ở tốc độ bình thường";
