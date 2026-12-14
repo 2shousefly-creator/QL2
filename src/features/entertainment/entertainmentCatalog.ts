@@ -2,6 +2,15 @@ import { EntertainmentGameMeta } from "./types";
 
 export const ENTERTAINMENT_GAMES: readonly EntertainmentGameMeta[] = [
   {
+    id: "kien_thiet",
+    title: "Kiến Thiết Doanh Trại",
+    subtitle: "Xây cao · Phá kỷ lục",
+    description: "Căn chuẩn từng nhịp thả, xây nên công trình cao nhất doanh trại và chinh phục những chuỗi Perfect.",
+    status: "available",
+    badge: "Mới",
+    icon: "crane",
+  },
+  {
     id: "thanh_tri",
     title: "Thành Trì Cuối Cùng",
     subtitle: "Thủ thành vô tận · V2.0.1",

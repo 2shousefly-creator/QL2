@@ -12,6 +12,7 @@ import { CommandHeader } from "../../components/military/MilitaryUI";
 const BauCuaScreen = lazy(() => import("./bau_cua/BauCuaScreen").then(m => ({ default: m.BauCuaScreen })));
 const BigSmallScreen = lazy(() => import("./big_small/BigSmallScreen").then(m => ({ default: m.BigSmallScreen })));
 const KhongKichScreen = lazy(() => import("./khong_kich/KhongKichScreen").then(m => ({ default: m.KhongKichScreen })));
+const KienThietScreen = lazy(() => import("./kien_thiet/KienThietScreen"));
 const ThanhTriScreen = lazy(() => import("./thanh_tri/ThanhTriScreen").then(m => ({ default: m.ThanhTriScreen })));
 
 interface EntertainmentHubScreenProps {
@@ -33,7 +34,7 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
   const [activeGame, setActiveGame] = useState<EntertainmentGameId | null>(null);
 
   useEffect(() => {
-    onGameActiveChange?.(activeGame === "khong_kich" || activeGame === "thanh_tri");
+    onGameActiveChange?.(activeGame === "khong_kich" || activeGame === "thanh_tri" || activeGame === "kien_thiet");
     return () => onGameActiveChange?.(false);
   }, [activeGame, onGameActiveChange]);
 
@@ -58,6 +59,15 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
   };
 
   // If a specific minigame is active, render that minigame's screen
+  if (activeGame === "kien_thiet") {
+    return (
+      <UiSkinProvider skin="legacy">
+        <Suspense fallback={<div role="status" className="p-6 text-slate-200">Đang tải doanh trại… <button onClick={() => setActiveGame(null)}>Quay lại</button></div>}>
+          <KienThietScreen reducedMotion={gameState.settings.reducedMotion} soundEnabled={gameState.settings.soundEnabled} onBack={() => setActiveGame(null)} />
+        </Suspense>
+      </UiSkinProvider>
+    );
+  }
   if (activeGame === "thanh_tri") {
     return <UiSkinProvider skin="legacy"><Suspense fallback={<div role="status" className="p-6 text-slate-200">Đang tải thành trì… <button onClick={() => setActiveGame(null)}>Quay lại</button></div>}><ThanhTriScreen reducedMotion={gameState.settings.reducedMotion} onBack={() => setActiveGame(null)} /></Suspense></UiSkinProvider>;
   }
@@ -130,7 +140,7 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
       </div>
 
       {/* Available Games Grid / List */}
-      <div className="space-y-3">
+      <div className="space-y-3 pb-[calc(5rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
             Danh Sách Trò Chơi
@@ -154,10 +164,10 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="theme-badge w-12 h-12 rounded-2xl border flex items-center justify-center text-2xl shadow-md transition-transform select-none shrink-0">
-                      {game.id === "thanh_tri" ? <Castle aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" /> : game.id === "khong_kich" ? <Plane aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" /> : game.id === "bau_cua" ? <Fish aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" /> : <Dices aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" />}
+                      {game.id === "kien_thiet" ? <img src="/games/kien-thiet.svg" alt="" className="w-full h-full rounded-xl" /> : game.id === "thanh_tri" ? <Castle aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" /> : game.id === "khong_kich" ? <Plane aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" /> : game.id === "bau_cua" ? <Fish aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" /> : <Dices aria-hidden="true" strokeWidth={1.8} className="w-8 h-8" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <h4 className="theme-card-title text-base font-extrabold text-slate-100 transition-colors">
                           {game.title}
                         </h4>
@@ -167,6 +177,7 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
                           </span>
                         )}
                       </div>
+                      {game.id === "kien_thiet" && <p className="text-[10px] font-bold text-amber-300">{game.subtitle}</p>}
                       <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-slate-500">{game.description}</p>
                     </div>
                   </div>
@@ -178,6 +189,7 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
                       soundManager.playClick();
                       openGame(game.id);
                     }}
+                    style={{ minHeight: 44 }}
                     className="military-button military-button--primary theme-button-primary theme-focus shrink-0 focus:outline-none"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />

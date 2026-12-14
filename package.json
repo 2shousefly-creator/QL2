@@ -16,6 +16,7 @@
     "lint": "tsc --noEmit",
     "test:gomoku": "tsx --test scripts/gomoku/core.test.ts scripts/gomoku/runtime.test.ts",
     "bench:gomoku": "tsx scripts/gomoku/benchmark.ts",
+    "test:kien-thiet": "tsx --test src/features/entertainment/kien_thiet/game.test.ts",
     "test:air-combat": "tsx src/features/entertainment/khong_kich/airCombatEngine.test.ts && tsx src/features/entertainment/khong_kich/airCombatRuntime.test.ts && tsx src/features/entertainment/khong_kich/airCombatStorage.test.ts",
     "test:quality": "tsx src/features/tang_gia/qualityReward.test.ts",
     "test:pen-timeline": "tsx src/features/tang_gia/penTimeline.test.ts",
