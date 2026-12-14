@@ -1,3 +1,4 @@
+import { mirrorFacets,paintWeather } from './airCombatWeather';
 import { aircraftBuffBrightness } from './airCombatBuffArt';
 import { FLIGHT_ART, flightBodyFrame, missileSmokeFrame } from './airCombatFlightArt';
 import { drawEnemyTrackingHud,drawAircraftTrackingHud,drawCinderTotals,drawAircraftDamageLabels } from './airCombatCanvasHud';
@@ -7,9 +8,9 @@ import { paintBalanceGuides, paintAircraftDamageSmoke } from './airCombatBalance
 import { phantomLaserBounds, PHANTOM_LASER_VISUAL_WIDTH } from './airCombatPhantom';
 import { paintGeneratedMechanisms } from './airCombatGeneratedMechanisms';
 import { generatedFrameId, generatedEffectId, generatedEnemyId, paintGeneratedCanvas } from './airCombatGeneratedArt';
-import { TERRA_ART, TERRA_SOURCES, TERRA_FRAMES, paintTerra } from './airCombatTerraArt';
-import { SYLVA_ART, SYLVA_SOURCES, SYLVA_FRAMES, SYLVA_ICON_CELLS, paintSylva, paintSylvaSeeds, SYLVA_SPRITE_BUDGET } from './airCombatSylvaArt';
-import { ARGENT_ART, ARGENT_FRAMES, argentPose, argentShake, paintArgent, ARGENT_SPRITE_BUDGET } from './airCombatArgentArt';
+import { TERRA_ART, TERRA_FRAMES, paintTerra } from './airCombatTerraArt';
+import { SYLVA_ART, SYLVA_FRAMES, paintSylva, paintSylvaSeeds, SYLVA_SPRITE_BUDGET } from './airCombatSylvaArt';
+import { ARGENT_ART, ARGENT_FRAMES, argentShake, paintArgent, ARGENT_SPRITE_BUDGET } from './airCombatArgentArt';
 import { RIPTIDE_ART, RIPTIDE_FRAMES, paintRiptide } from './airCombatRiptideArt';
 import { BIGBANG_ART, BIGBANG_FRAMES, paintBigBang } from './airCombatBigBangArt';
 import { CINDER_STACK_FONT_SIZE } from './airCombatFeedback';
@@ -17,8 +18,8 @@ import { CINDER_ART, CINDER_RASTER_SOURCES, CINDER_FRAMES, paintCinder } from '.
 import soloArenaUrl from "../../../assets/khong-kich/solo/solo-duel-arena.png";
 import { MIRROR_TRANSFORM, mirrorPoint } from "./airCombatMirrorTransform";
 import { paintMirage } from "./airCombatMirageVisuals";
-import { STAGE4_ART_URLS, mirageEnemyFrame } from "./airCombatStage4Art";
-import { STAGE3_ART_URLS, STAGE3_VFX_ART, stormEnemyFrame, stormbreakerSkyTile } from "./airCombatStage3Art";
+import { STAGE4_ART_URLS } from "./airCombatStage4Art";
+import { STAGE3_ART_URLS, STAGE3_VFX_ART, stormbreakerSkyTile } from "./airCombatStage3Art";
 import { paintStormbreaker, type StormbreakerPresentation } from "./airCombatStormbreakerVisuals";
 import { ULTIMATE_ART, ULTIMATE_FRAMES, paintUltimates, ultimateBody, ultimateProjectileVisual } from "./airCombatUltimateArt";
 import { paintRankSkills, rankProjectileVisual, RANKED_ART, RANKED_VFX_FRAMES } from "./airCombatRankArt";
@@ -31,17 +32,15 @@ import sharedVfxUrl from "../../../assets/khong-kich/v2/vfx-atlas.png";
 import { ASTRA_ART, ASTRA_VFX_FRAMES, paintAstra } from "./airCombatAstraArt";
 import { magneticShake } from "./airCombatMagnetic";
 import { magneticFlight, stormTile } from "./airCombatMagneticSky";
-import { STAGE2_ART_URLS, STAGE2_ENEMY_ART, STAGE2_VFX_ART, TEMPEST_WEAKPOINT_ART } from "./airCombatStage2Art";
+import { STAGE2_ART_URLS, STAGE2_VFX_ART } from "./airCombatStage2Art";
 import type { AtlasFrame } from "./pixi/airCombatPixiTypes";
 import { paintMagnetic, guardianSlots } from "./airCombatMagnetic";
 import { paintTacticalCores, paintEnemyForegroundMarks, paintElitePatternWarning, type TacticalPainter } from "./airCombatTacticalVisuals";
 import { enemyAllegiance } from "./airCombatRuntime";
-import aircraftAtlasUrl from "../../../assets/khong-kich/v2/aircraft-atlas.png";
 import phantomBeamUrl from "../../../assets/khong-kich/26.25.0/compat/v2-phantom-firing-beam.png";
 import basicAmmoAtlasUrl from "../../../assets/khong-kich/26.25.0/compat/v2-player-basic-ammo-atlas.png";
 import { PLAYER_ARTWORK, getPlayerAirframe, getPlayerExhaust } from "./airCombatArtwork";
 import { paintAircraftExhaust } from './airCombatExhaustArt';
-import fortressAtlasUrl from "../../../assets/khong-kich/v2/fortress-clouds-atlas.png";
 import { hasCore } from "./airCombatCoreEffects";
 import { PLAYER_AIRFRAME_SIZE, PLAYER_HITBOX_PROFILES, ENEMY_HITBOX_PROFILES, type AircraftHitboxProfile } from "./airCombatHitboxes";
 import { BOSS_VISUAL_WIDTH_SCALE, BOSS_VISUAL_ASPECT } from "./airCombatHudLayout";
@@ -61,14 +60,8 @@ import { HealthBarPresentation, DamageLabelPool, activeShieldAmount, type Damage
 
 // Canvas uses the same local neutral art and transforms as Pixi. When image
 // decoding is unavailable, authored capsule silhouettes remain a vector fallback.
-let aircraftImage:HTMLImageElement|undefined,fortressImage:HTMLImageElement|undefined;
 let phantomBeamImage: HTMLImageElement | undefined;
 let basicAmmoImage: HTMLImageElement | undefined;
-function airframeImage(fortress:boolean) {
-  let img=fortress?fortressImage:aircraftImage;
-  if(!img){img=new Image();img.src=fortress?fortressAtlasUrl:aircraftAtlasUrl;if(fortress)fortressImage=img;else aircraftImage=img;}
-  return img.complete&&img.naturalWidth>0?img:null;
-}
 const magneticImages = new Map<string, HTMLImageElement>();
 function magneticImage(url: string) {
   let image = magneticImages.get(url);
@@ -83,10 +76,28 @@ async function loadCanvasTextures(urls:string[]) {
   }));
 }
 export const loadSoloCanvasAssets=()=>loadCanvasTextures([soloArenaUrl]);
-export const loadAstraCanvasAssets=()=>loadCanvasTextures([FLIGHT_ART,...Object.values(SKILL_RADIANCE_SOURCES),...Object.values(TERRA_ART),...Object.values(SYLVA_ART),...Object.values(ARGENT_ART),...Object.values(RIPTIDE_ART),BIGBANG_ART,...Object.values(CINDER_ART),ULTIMATE_ART,RANKED_ART.vfx,RANKED_ART.projectiles,EQUIPMENT_ART.icons,EQUIPMENT_ART.vfx,ASTRA_ART.aircraft,ASTRA_ART.effects,ASTRA_ART.combatVfx,sharedVfxUrl]);
-export const loadMirageCanvasAssets=()=>loadCanvasTextures([...Object.values(STAGE4_ART_URLS),aircraftAtlasUrl,ASTRA_ART.aircraft]);
-export const loadStormbreakerCanvasAssets=()=>loadCanvasTextures(Object.values(STAGE3_ART_URLS));
-export const loadMagneticCanvasAssets=()=>loadCanvasTextures([STAGE2_ART_URLS.enemy,STAGE2_ART_URLS.vfx,STAGE2_ART_URLS.storm,STAGE2_ART_URLS.elite]);
+export const loadAstraCanvasAssets=()=>loadCanvasTextures([FLIGHT_ART,...Object.values(SKILL_RADIANCE_SOURCES),
+ TERRA_ART.armor,TERRA_ART.cannon,TERRA_ART.clamp,TERRA_ART.ultimate,SYLVA_ART.acid,SYLVA_ART.life,SYLVA_ART.death,SYLVA_ART.deathNew,
+ ARGENT_ART.vfx,RIPTIDE_ART.vfx,BIGBANG_ART,CINDER_ART.vfx,CINDER_ART.projectiles,CINDER_ART.feedback,CINDER_ART.guardianVfx,
+ CINDER_ART.fuel,CINDER_ART.fuelFlow,CINDER_ART.fuelSmoke,CINDER_ART.beamRaster,ULTIMATE_ART,RANKED_ART.vfx,RANKED_ART.projectiles,
+ EQUIPMENT_ART.icons,RIPTIDE_ART.icons,EQUIPMENT_ART.vfx,ASTRA_ART.effects,ASTRA_ART.combatVfx,sharedVfxUrl,STAGE2_ART_URLS.elite,STAGE2_ART_URLS.vfx]);
+export const loadMirageCanvasAssets=()=>loadCanvasTextures([STAGE4_ART_URLS.vfx,STAGE4_ART_URLS.bossSkills,STAGE4_ART_URLS.sky]);
+export const loadStormbreakerCanvasAssets=()=>loadCanvasTextures([STAGE3_ART_URLS.vfx,STAGE3_ART_URLS.sky]);
+export const loadMagneticCanvasAssets=()=>loadCanvasTextures([STAGE2_ART_URLS.storm]);
+// Only effects, icons and projectiles use the compatibility catalog. All bodies
+// resolve from the same encounter pages as Pixi.
+const canvasFrames: Partial<Record<AtlasFrame['atlas'], string>> = {
+  ...SKILL_RADIANCE_SOURCES, flightVfx: FLIGHT_ART, vfx: sharedVfxUrl,
+  terraArmor: TERRA_ART.armor, terraCannon: TERRA_ART.cannon, terraClamp: TERRA_ART.clamp, terraUltimate: TERRA_ART.ultimate,
+  sylvaAcid: SYLVA_ART.acid, sylvaLife: SYLVA_ART.life, sylvaDeath: SYLVA_ART.death, sylvaDeathNew: SYLVA_ART.deathNew,
+  argentVfx: ARGENT_ART.vfx, riptideIcons: RIPTIDE_ART.icons, riptideVfx: RIPTIDE_ART.vfx,
+  guardianVfx: CINDER_ART.guardianVfx, bigBangVfx: BIGBANG_ART, cinderFeedback: CINDER_ART.feedback,
+  cinderVfx: CINDER_ART.vfx, cinderProjectiles: CINDER_ART.projectiles,
+  stage4BossSkills: STAGE4_ART_URLS.bossSkills, stage4Vfx: STAGE4_ART_URLS.vfx, stage3Vfx: STAGE3_ART_URLS.vfx,
+  stage2Elite: STAGE2_ART_URLS.elite, stage2Vfx: STAGE2_ART_URLS.vfx,
+  ultimateVfx: ULTIMATE_ART, rankedVfx: RANKED_ART.vfx, rankedProjectiles: RANKED_ART.projectiles,
+  equipmentIcons: EQUIPMENT_ART.icons, equipmentVfx: EQUIPMENT_ART.vfx, astraVfx: ASTRA_ART.combatVfx, astraEffects: ASTRA_ART.effects,
+};
 const mirageTintCache = new Map<string,HTMLCanvasElement>();
 function drawMagneticFrame(ctx: CanvasRenderingContext2D, frame: AtlasFrame, x: number, y: number,
   width: number, height: number, rotation = 0, alpha = 1, tint = 0xffffff, anchorX = .5) {
@@ -99,7 +110,8 @@ function drawMagneticFrame(ctx: CanvasRenderingContext2D, frame: AtlasFrame, x: 
   }
   const generated=generatedFrameId(frame);
   if(generated&&paintGeneratedCanvas(ctx,generated,x,y,width,height,rotation,alpha,anchorX,tint))return;
-  const image = magneticImage(frame.atlas === 'flightVfx' ? FLIGHT_ART : frame.atlas in SKILL_RADIANCE_SOURCES ? SKILL_RADIANCE_SOURCES[frame.atlas as keyof typeof SKILL_RADIANCE_SOURCES] : frame.atlas in TERRA_SOURCES ? TERRA_SOURCES[frame.atlas as keyof typeof TERRA_SOURCES] : frame.atlas in SYLVA_SOURCES ? SYLVA_SOURCES[frame.atlas as keyof typeof SYLVA_SOURCES] : frame.atlas === 'argentAircraft' ? ARGENT_ART.aircraft : frame.atlas === 'argentIcons' ? ARGENT_ART.icons : frame.atlas === 'argentVfx' ? ARGENT_ART.vfx : frame.atlas === 'argentPortrait' ? ARGENT_ART.portrait : frame.atlas === 'riptideAircraft' ? RIPTIDE_ART.aircraft : frame.atlas === 'riptideIcons' ? RIPTIDE_ART.icons : frame.atlas === 'riptideVfx' ? RIPTIDE_ART.vfx : frame.atlas === "guardianVfx" ? CINDER_ART.guardianVfx : frame.atlas === "bigBangVfx" ? BIGBANG_ART : frame.atlas === "cinderFeedback" ? CINDER_ART.feedback : frame.atlas === "cinderAircraft" ? CINDER_ART.aircraft : frame.atlas === "cinderVfx" ? CINDER_ART.vfx : frame.atlas === "cinderProjectiles" ? CINDER_ART.projectiles : frame.atlas === "aircraft" ? aircraftAtlasUrl : frame.atlas === "astraAircraft" ? ASTRA_ART.aircraft : frame.atlas === "stage4Enemy" ? STAGE4_ART_URLS.enemy : frame.atlas === "stage4Boss" ? STAGE4_ART_URLS.boss : frame.atlas === "stage4BossSkills" ? STAGE4_ART_URLS.bossSkills : frame.atlas === "stage4Vfx" ? STAGE4_ART_URLS.vfx : frame.atlas === "stage3Enemy" ? STAGE3_ART_URLS.enemy : frame.atlas === "stage3Boss" ? STAGE3_ART_URLS.boss : frame.atlas === "stage3Vfx" ? STAGE3_ART_URLS.vfx : frame.atlas === "stage3Emissive" ? STAGE3_ART_URLS.emissive : frame.atlas === "ultimateVfx" ? ULTIMATE_ART : frame.atlas === "rankedVfx" ? RANKED_ART.vfx : frame.atlas === "rankedProjectiles" ? RANKED_ART.projectiles : frame.atlas === "equipmentIcons" ? EQUIPMENT_ART.icons : frame.atlas === "equipmentVfx" ? EQUIPMENT_ART.vfx : frame.atlas === "astraVfx" ? ASTRA_ART.combatVfx : frame.atlas === "vfx" ? sharedVfxUrl : frame.atlas === "astraEffects" ? ASTRA_ART.effects : frame.atlas === "stage2Elite" ? STAGE2_ART_URLS.elite : frame.atlas === "stage2Enemy" ? STAGE2_ART_URLS.enemy : STAGE2_ART_URLS.vfx);
+  const url = canvasFrames[frame.atlas];
+  const image = url && magneticImage(url);
   if (!image) return;
   const [sx,sy,sw,sh] = frame.rect;
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x,y); ctx.rotate(rotation);
@@ -124,7 +136,6 @@ function traceProfile(ctx:CanvasRenderingContext2D,p:AircraftHitboxProfile,size:
   ctx.beginPath();
   for(const s of p.shapes){const a=Math.atan2(s.by-s.ay,s.bx-s.ax),r=s.r*size,ax=s.ax*size,ay=s.ay*size,bx=s.bx*size,by=s.by*size;ctx.moveTo(ax+Math.cos(a-Math.PI/2)*r,ay+Math.sin(a-Math.PI/2)*r);ctx.lineTo(bx+Math.cos(a-Math.PI/2)*r,by+Math.sin(a-Math.PI/2)*r);ctx.arc(bx,by,r,a-Math.PI/2,a+Math.PI/2);ctx.lineTo(ax+Math.cos(a+Math.PI/2)*r,ay+Math.sin(a+Math.PI/2)*r);ctx.arc(ax,ay,r,a+Math.PI/2,a+Math.PI*1.5);ctx.closePath();}
 }
-const enemyArtCells:Partial<Record<EnemyType,readonly[number,number]>>={scout:[3,1],fighter:[3,2],attacker:[0,3],kamikaze:[1,3],bomber:[2,3],elite:[3,3],sniper:[3,2],jammer:[3,1],acid_bomber:[2,3],radar_hunter:[3,3]};
 
 const ammoPaths = new Map<AmmoVisualKey, { body: Path2D; detail: Path2D; glow?: Path2D; accents?: Path2D }>();
 function drawAmmoLocal(ctx:CanvasRenderingContext2D,key:AmmoVisualKey) {
@@ -240,12 +251,8 @@ function drawAircraft(
   aircraftId: AircraftId,
   x: number,
   y: number,
-  color: string,
-  accent: string,
-  alpha = 1,
-  scale = 1,
-  argentFrame?: AtlasFrame,
-  terraEmpowered=false
+  alpha: number,
+  scale: number
 ): void {
   const size=PLAYER_AIRFRAME_SIZE[aircraftId]/.82,art=PLAYER_ARTWORK[aircraftId].neutral;
   paintGeneratedCanvas(ctx,aircraftId,x,y,size*scale*art.scaleX,size*scale,0,alpha,art.anchorX);
@@ -262,36 +269,6 @@ function drawHeavyBomb(
   const bombY = targetY - availableDrop * progress;
   const scale = 1 + (1 - progress) * 0.35;
   paintGeneratedCanvas(ctx,'heavy_bomb',x,bombY,30*scale,46*scale,Math.sin(elapsed*8)*.035);
-}
-
-function drawEnemyGlyph(
-  ctx: CanvasRenderingContext2D,
-  type: EnemyType,
-  x: number,
-  y: number,
-  radius: number
-): void {
-  const config = ENEMY_CONFIGS[type];
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.shadowColor = config.color;
-  ctx.shadowBlur = type === "boss" || isElite(type) ? 16 : 8;
-  ctx.fillStyle = config.color;
-  ctx.strokeStyle = "rgba(255,255,255,.78)";
-  ctx.lineWidth = type === "boss" ? 2 : 1;
-  const fortress=type==="boss"||type==="iron_fortress",img=airframeImage(fortress),size=radius*(type==="boss"?BOSS_VISUAL_WIDTH_SCALE:2.8);
-  ctx.rotate(Math.PI);
-  if(img){
-    const cell=enemyArtCells[type]??[0,0],x=type==="iron_fortress"?.56:fortress?0:cell[0]/4,y=fortress?0:cell[1]/4,w=type==="boss"?.56:type==="iron_fortress"?.44:.25,h=fortress?.51:.25;
-    const height=size*(type==="boss"?BOSS_VISUAL_ASPECT:type==="iron_fortress"?.51/.44:1);
-    ctx.drawImage(img,x*img.naturalWidth,y*img.naturalHeight,w*img.naturalWidth,h*img.naturalHeight,-size/2,-height/2,size,height);
-  }else{traceProfile(ctx,ENEMY_HITBOX_PROFILES[type],size);ctx.fill();ctx.stroke();}
-  ctx.shadowBlur = 0;
-  if (type === "boss" || isElite(type)) {
-    ctx.fillStyle = "#fff7ed";
-    ctx.fillRect(-radius * 0.28, -2, radius * 0.56, 4);
-  }
-  ctx.restore();
 }
 
 const mirrorPresentations = new WeakMap<CombatWorld, { accents: CanvasCombatAccents; bars: HealthBarPresentation; labels: DamageLabelPool; time: number }>();
@@ -325,6 +302,18 @@ export function drawLegacyWorld(
     ctx.fillStyle="#06111e";ctx.fillRect(0,0,width,height);
     const image=magneticImage(STAGE4_ART_URLS.sky);
     if(image)for(let i=0;i<2;i++){const tile=stormbreakerSkyTile(world.elapsed*(reducedMotion?.25:.7),false,i);ctx.save();ctx.translate(tile.x,tile.y);ctx.scale(1,tile.flipped?-1:1);ctx.drawImage(image,-204,-351,408,702);ctx.restore();}
+    if (image && !reducedMotion) {
+      ctx.save(); ctx.beginPath();
+      for (const points of mirrorFacets) {
+        ctx.moveTo(points[0],points[1]);
+        for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
+        ctx.closePath();
+      }
+      ctx.clip(); ctx.globalAlpha=.48;
+      ctx.translate(180+Math.sin(world.elapsed*.34)*9,320+Math.sin(world.elapsed*.16)*33);
+      ctx.transform(-1,0,.023*Math.cos(world.elapsed*.26),1,0,0);
+      ctx.drawImage(image,-208,-364,416,728); ctx.restore();
+    }
     ctx.fillStyle="rgba(6,17,30,.14)";ctx.fillRect(0,0,width,height);
   } else if(world.stormbreaker){
     ctx.fillStyle="#080f18";ctx.fillRect(0,0,width,height);
@@ -354,6 +343,11 @@ export function drawLegacyWorld(
       ctx.fillStyle = "rgba(3,8,25,.22)"; ctx.fillRect(0,0,width,height);
     }
   } else drawTerrain(ctx, world, reducedMotion);
+  paintWeather(world,(i,x,y,w,h,r,a,color)=>{
+    ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.scale(w/2,h/2);
+    const g=ctx.createRadialGradient(0,0,0,0,0,1),c='#'+color.toString(16).padStart(6,'0');
+    g.addColorStop(0,c);g.addColorStop(1,c+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  },reducedMotion);
 
   ctx.fillStyle = "rgba(2,6,23,.98)";
   ctx.fillRect(0, 0, width, hudHeight);
@@ -483,8 +477,12 @@ export function drawLegacyWorld(
   }
 
   for (const decoy of world.decoys) {
-    const alpha = 0.42 + Math.sin(world.elapsed * 12 + decoy.id) * 0.2;
-    if(decoy.clone)drawAircraft(ctx, aircraftId, decoy.x, decoy.y, aircraft.color, aircraft.accent, alpha, 0.55);
+    if (decoy.clone) {
+      const pose = PLAYER_ARTWORK[aircraftId].neutral;
+      paintGeneratedCanvas(ctx,aircraftId,decoy.x,decoy.y,48*pose.scaleX,48,0,.48,pose.anchorX,0xc4b5fd);
+      ctx.save(); ctx.strokeStyle = 'rgba(196,181,253,.4)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(decoy.x,decoy.y,24,0,Math.PI*2); ctx.stroke(); ctx.restore();
+    }
     else paintGeneratedCanvas(ctx,'decoy',decoy.x,decoy.y,decoy.active?23:13,decoy.active?23:13,0,Math.min(1,decoy.remaining/.35));
   }
   ctx.globalAlpha = 1;
@@ -582,7 +580,7 @@ export function drawLegacyWorld(
     }
     ctx.save();ctx.translate(enemy.x,enemy.y);
     ctx.rotate(enemyAirframeRotation(enemy)-Math.PI);
-    const width=enemy.radius*(enemy.type==='boss'&&!world.magnetic&&!world.stormbreaker&&!world.mirage?BOSS_VISUAL_WIDTH_SCALE:enemy.type==='boss'?3.2:2.8);
+    const width=enemy.radius*(enemy.type==='boss'&&!world.magnetic&&!world.stormbreaker&&!world.mirage?BOSS_VISUAL_WIDTH_SCALE:enemy.type==='boss'&&!world.magnetic?3.2:2.8);
     const height=width*(enemy.type==='boss'&&!world.magnetic&&!world.stormbreaker&&!world.mirage?BOSS_VISUAL_ASPECT:1);
     const exposed=world.magnetic&&enemy.type==='boss'&&!guardianSlots(world,enemy.id).some(Boolean);
     paintGeneratedCanvas(ctx,exposed?'tempest_weakpoint':generatedEnemyId(enemy.type,world),0,0,width,height,Math.PI,1,.5,enemyAllegiance(world,enemy)==='friendly_hacked'?0x67e8f9:0xffffff);
@@ -657,7 +655,7 @@ export function drawLegacyWorld(
     for (let i = 1; i <= 3; i++) {
       const t = i / 4;
       drawAircraft(ctx, aircraftId, world.dashStartX + (world.playerX - world.dashStartX) * t,
-        world.dashStartY + (world.playerY - world.dashStartY) * t, "#a78bfa", "#ede9fe", .12 + t * .12, .82);
+        world.dashStartY + (world.playerY - world.dashStartY) * t, .12 + t * .12, .82 * playerAirframeScale(world.aircraft));
     }
   }
   const sustained = (world.aircraft.activeEffects.afterburner || 0) > 0 || (world.aircraft.activeEffects.sweeping_cannon || 0) > 0;
@@ -700,7 +698,7 @@ export function drawLegacyWorld(
   },reducedMotion);
   paintBigBang(world,(_id,key,x,y,width,height,alpha,additive)=>{ctx.save();ctx.globalCompositeOperation=additive?"lighter":"source-over";drawMagneticFrame(ctx,BIGBANG_FRAMES[key],x,y,width,height,0,alpha);ctx.restore();},reducedMotion);
   ctx.save();ctx.beginPath();ctx.rect(GAMEPLAY_SAFE_RECT.left,GAMEPLAY_SAFE_RECT.top,GAMEPLAY_SAFE_RECT.width,GAMEPLAY_SAFE_RECT.height);ctx.clip();
-  paintGeneratedMechanisms(world,(_id,asset,x,y,width,height,alpha)=>paintGeneratedCanvas(ctx,asset,x,y,width,height,0,alpha),reducedMotion);
+  paintGeneratedMechanisms(world,(_id,asset,x,y,width,height,alpha,_charge,rotation)=>paintGeneratedCanvas(ctx,asset,x,y,width,height,rotation,alpha),reducedMotion);
   paintArgent(world,(_id,key,x,y,width,height,rotation,alpha,additive)=>{ctx.save();ctx.globalCompositeOperation=additive?'lighter':'source-over';drawMagneticFrame(ctx,ARGENT_FRAMES[key],x,y,width,height,rotation,alpha);ctx.restore();},reducedMotion);
   ctx.restore();
   paintTerra(world,(_id,key,x,y,width,height,rotation,alpha,additive)=>{ctx.save();ctx.globalCompositeOperation=additive?'lighter':'source-over';drawMagneticFrame(ctx,TERRA_FRAMES[key],x,y,width,height,rotation,alpha);ctx.restore();},reducedMotion);
@@ -720,23 +718,23 @@ export function drawLegacyWorld(
     line:(x,y,endX,endY,alpha)=>{ctx.save();ctx.strokeStyle='#ffaaaa';ctx.globalAlpha=alpha;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);ctx.stroke();ctx.restore();}
   });
   const invisible = (world.aircraft.activeEffects.invisibility || 0) > 0 || equipmentUntargetable(world.aircraft);
-  for(const ghost of releaseState(world.aircraft).ghosts){
+  if(!reducedMotion)for(const ghost of releaseState(world.aircraft).ghosts){
     ctx.save();ctx.translate(ghost.x,ghost.y);ctx.rotate(ghost.angle);
-    drawAircraft(ctx,aircraftId,0,0,aircraft.color,"#a5f3fc",.38*Math.min(1,(ghost.until-world.elapsed)*3),.82*playerAirframeScale(world.aircraft));ctx.restore();
+    drawAircraft(ctx,aircraftId,0,0,.38*Math.min(1,(ghost.until-world.elapsed)*3),.82*playerAirframeScale(world.aircraft));ctx.restore();
   }
   if (!world.destruction && world.aircraft.currentHp > 0) {
-    const hitBlink = world.playerInvulnerability > 0 && Math.floor(world.elapsed * 16) % 2 === 0;
-    const airframe=getPlayerAirframe(world);
+    const hitBlink = !reducedMotion && world.playerInvulnerability > 0 && Math.floor(world.elapsed * 16) % 2 === 0;
+    const airframe=getPlayerAirframe(world,reducedMotion);
     for(const mount of getPlayerExhaust(world,reducedMotion))
       paintAircraftExhaust(ctx,aircraftId,mount.frame,mount.x,mount.y,mount.width,mount.height,mount.rotation,invisible?.1:1);
     ctx.save();ctx.filter=`brightness(${aircraftBuffBrightness(world)*100}%)`;
     paintGeneratedCanvas(ctx,aircraftId,airframe.x,airframe.y,airframe.width,airframe.height,
-      airframe.rotation,invisible?.1:hitBlink?.25:1,airframe.anchorX);
+      airframe.rotation,invisible?.1:hitBlink?.25:1,airframe.anchorX,world.hiveHost?0xb3fafc:combatOnly&&!hiveActor?0xffccd9:0xffffff);
     ctx.restore();
 
 
   }
-  paintMirage(world,(frame,x,y,width,height,rotation,alpha,tint,anchorX)=>drawMagneticFrame(ctx,frame,x,y,width,height,rotation,alpha,tint,anchorX),reducedMotion);
+  paintMirage(world,(frame,x,y,width,height,rotation,alpha,tint,anchorX)=>drawMagneticFrame(ctx,frame,x,y,width,height,rotation,alpha,tint,anchorX),reducedMotion,presentationTime);
   paintStormbreaker(world,{...tacticalPainter,
     sprite:(_id,key,x,y,width,height,rotation=0,alpha=1,additive=false)=>{ctx.save();ctx.globalCompositeOperation=additive?"lighter":"source-over";drawMagneticFrame(ctx,STAGE3_VFX_ART[key],x,y,width,height,rotation,alpha);ctx.restore();},
     frame:(_id,frame,x,y,size,rotation,alpha)=>{ctx.save();ctx.globalCompositeOperation="lighter";drawMagneticFrame(ctx,frame,x,y,size,size,rotation,alpha);ctx.restore();}

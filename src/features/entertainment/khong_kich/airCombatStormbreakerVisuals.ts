@@ -1,3 +1,4 @@
+import { eventBurst, burstDuration } from './airCombatBursts';
 import { GAMEPLAY_SAFE_RECT as RECT } from "./airCombatConfig";
 import { enemyAirframeRotation } from "./airCombatHitboxes";
 import { STAGE3_EMISSIVE_ART, type StormbreakerVfxKey } from "./airCombatStage3Art";
@@ -15,14 +16,15 @@ export class StormbreakerPresentation {
     }
     for (const event of w.visualEvents) if (event.id > this.lastEvent) {
       this.lastEvent = event.id;
-      if (!w.stormbreaker || event.kind !== "explosion") continue;
+      if (!w.stormbreaker || event.kind !== "explosion" || !event.magneticDeath) continue;
+      const tier = eventBurst(event);
       if (this.deaths.length >= 32) this.deaths.shift();
       this.deaths.push({ id: event.id, x: event.x, y: event.y, size: event.size * 1.4,
-        key: event.boss ? "stormBossExplosion" : event.size >= 69 ? "stormMediumExplosion" : "stormSmallExplosion",
-        age: 0, duration: event.boss ? 1.2 : .7 });
+        key: tier === 'boss' ? "stormBossExplosion" : tier === 'elite' || tier === 'heavy' ? "stormMediumExplosion" : "stormSmallExplosion",
+        age: 0, duration: tier === 'boss' ? .84 : burstDuration[tier] });
     }
   }
-  clear() { this.deaths.length = 0; }
+  clear() { this.deaths.length = 0; this.lastEvent = 0; }
 }
 export interface StormbreakerPainter extends TacticalPainter {
   sprite(id: string, key: StormbreakerVfxKey, x: number, y: number, width: number, height: number, rotation?: number, alpha?: number, additive?: boolean): void;
@@ -31,9 +33,9 @@ export interface StormbreakerPainter extends TacticalPainter {
 /** A single read-only painter owns both backends. Warning shapes are the collision records. */
 export function paintStormbreaker(w: CombatWorld, p: StormbreakerPainter, reducedMotion: boolean, presentation?: StormbreakerPresentation) {
   for (const death of presentation?.deaths ?? []) {
-    const alpha = Math.min(1, (1 - death.age / death.duration) * 2);
+    const alpha = Math.min(1, (1 - death.age / death.duration) * 2) * (reducedMotion ? .55 : .86);
     p.sprite(`death:${death.id}`, death.key, death.x, death.y, death.size, death.size, 0, alpha);
-    p.sprite(`death-ring:${death.id}`, "stormShockRing", death.x, death.y, death.size * (1 + death.age), death.size * (1 + death.age), 0, alpha * .5, true);
+    if (!reducedMotion) p.sprite(`death-ring:${death.id}`, "stormShockRing", death.x, death.y, death.size * (1 + death.age), death.size * (1 + death.age), 0, alpha * .5, true);
   }
   const s = w.stormbreaker; if (!s || w.ended) return;
   const now = w.elapsed;

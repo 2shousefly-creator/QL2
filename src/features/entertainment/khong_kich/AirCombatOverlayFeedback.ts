@@ -93,6 +93,10 @@ export class AirCombatOverlayFeedback {
       if (bossHp) {
         bossHp.style.width = bar.hpRatio * 100 + "%";
         const frame=bossHp.closest<HTMLElement>(".air-boss-hud");
+        if(frame){
+          frame.style.setProperty('--entry',String(reducedMotion?0:Math.max(0,1-boss.age/.8)));
+          frame.style.setProperty('--phase-light',world.stage.accent);
+        }
         if(frame)frame.dataset.aegisActive=String(boss.hp/boss.maxHp>=.15 && boss.aegisUntil>world.aircraft.coreState.time);
       }
       if (bossChip) bossChip.style.width = bar.chipRatio * 100 + "%";
@@ -135,6 +139,7 @@ export class AirCombatOverlayFeedback {
    if(this.receipt!.queue.length)this.showReceipt(now);
    else if(this.pendingCombat){this.host.dataset.notice='combat';this.root.render(this.pendingCombat);this.pendingCombat=undefined;this.arm(now+COMBAT_NOTICE_DURATION_MS);}
   }
+  this.host.dataset.reducedMotion=String(reducedMotion);
   this.host.style.visibility=this.hidden?'hidden':'visible';
   if(this.expiresAt)this.node.style.opacity=String(reducedMotion?1:Math.min(1,(this.expiresAt-now)/300));
  }

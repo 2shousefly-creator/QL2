@@ -1,3 +1,4 @@
+import { AirframeAccents } from './AirframeAccents';
 import { aircraftBuffBrightness, AIRCRAFT_BUFF_BRIGHTNESS } from '../airCombatBuffArt';
 import { combatResolution, observeCombatResolution } from '../airCombatResolution';
 import { DamageTextLayout } from "../airCombatDamageLayout";
@@ -5,23 +6,22 @@ import { paintBalanceGuides, paintAircraftDamageSmoke } from '../airCombatBalanc
 import { phantomLaserBounds, PHANTOM_LASER_VISUAL_WIDTH } from '../airCombatPhantom';
 import { terraHud } from '../airCombatTerraRuntime';
 import { pressureBarText } from '../airCombatFeedback';
+import { burstDuration, burstKey, eventBurst, hasStageBurst } from '../airCombatBursts';
 import { paintGeneratedMechanisms } from '../airCombatGeneratedMechanisms';
 import { combatGraphicsQuality } from '../airCombatGraphics';
 import { generatedFrame, generatedEnemyId } from '../airCombatGeneratedArt';
 import { GeneratedRigPool, setGeneratedRigPose } from './GeneratedRigPool';
-import { TERRA_FRAMES, paintTerra, TERRA_SPRITE_BUDGET } from '../airCombatTerraArt';
+import { paintTerra, TERRA_SPRITE_BUDGET } from '../airCombatTerraArt';
 import { sylvaGrayHealth } from '../airCombatSylvaRuntime';
-import { SYLVA_ART, SYLVA_SOURCES, SYLVA_FRAMES, SYLVA_ICON_CELLS, paintSylva, paintSylvaSeeds, SYLVA_SPRITE_BUDGET } from '../airCombatSylvaArt';
-import { ARGENT_ART, ARGENT_FRAMES, argentPose, argentShake, paintArgent, ARGENT_SPRITE_BUDGET } from '../airCombatArgentArt';
+import { paintSylva, paintSylvaSeeds, SYLVA_SPRITE_BUDGET } from '../airCombatSylvaArt';
+import { argentShake, paintArgent, ARGENT_SPRITE_BUDGET } from '../airCombatArgentArt';
 import { paintRiptide, RIPTIDE_SPRITE_BUDGET } from '../airCombatRiptideArt';
 import { CINDER_STACK_FONT_SIZE } from '../airCombatFeedback';
 import { paintBigBang } from '../airCombatBigBangArt';
 import { paintCinder } from '../airCombatCinderArt';
 import { MIRROR_TRANSFORM, mirrorPoint } from "../airCombatMirrorTransform";
 import { paintMirage } from "../airCombatMirageVisuals";
-import { mirageEnemyFrame } from "../airCombatStage4Art";
 import { paintStormbreaker, StormbreakerPresentation } from "../airCombatStormbreakerVisuals";
-import { stormEnemyFrame } from "../airCombatStage3Art";
 import { ultimateProjectileVisual } from "../airCombatUltimateArt";
 import { rankProjectileVisual } from "../airCombatRankArt";
 import { skillRank } from "../airCombatSkillRanks";
@@ -31,7 +31,6 @@ import { releaseState, playerAirframeScale } from "../airCombatReleaseState";
 import { enemyAirframeRotation } from "../airCombatHitboxes";
 import { paintAstra } from "../airCombatAstraArt";
 import { magneticShake } from "../airCombatMagnetic";
-import { STAGE2_ENEMY_ART, TEMPEST_WEAKPOINT_ART } from "../airCombatStage2Art";
 import { paintMagnetic, guardianSlots } from "../airCombatMagnetic";
 import { getPlayerAirframe, getPlayerExhaust } from "../airCombatArtwork";
 import { exhaustTextureId } from '../airCombatExhaustArt';
@@ -51,7 +50,7 @@ import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Text } fro
 import { AIR_COMBAT_WORLD, GAMEPLAY_SAFE_RECT } from "../airCombatConfig";
 import { getEffectiveAircraftStats, getSkillRuntimeValues } from "../airCombatEngine";
 import type { CombatWorld } from "../airCombatRuntime";
-import { AIRCRAFT_VISUALS, ENEMY_VISUALS, loadAirCombatAssets, type AirCombatAssets } from "./AirCombatPixiAssets";
+import { AIRCRAFT_VISUALS, loadAirCombatAssets, type AirCombatAssets } from "./AirCombatPixiAssets";
 import { AirCombatSpritePool } from "./AirCombatSpritePool";
 import { AirCombatSky } from "./AirCombatSky";
 import { AirCombatVfx } from "./AirCombatVfx";
@@ -132,6 +131,9 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
   private engines: AirCombatSpritePool;
   private mechanisms = new AirCombatSpritePool(this.actors,8);
   private player = new Sprite();
+  private accents=new AirframeAccents();
+  private bossShadow=new Sprite();
+  private bossLight=new Sprite();
   private playerRig = new GeneratedRigPool(this.actors,1);
   private playerExhaustLayer = new Container();
   private playerExhaust = Array.from({length:2},()=>new Sprite());
@@ -225,8 +227,12 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     this.warnings = new AirCombatSpritePool(this.effects, 40);
     this.engines = new AirCombatSpritePool(this.effects, AIR_COMBAT_WORLD.maxEnemies + 4);
     this.vfx = new AirCombatVfx(this.globalVfx, assets);
-    // Below both the generated mesh hull and its flat fallback: the nozzle hides the flame root.
-    this.actors.addChildAt(this.playerExhaustLayer,0);
+    // Below both the articulated hull and its flat fallback: the nozzle hides the flame root.
+    this.bossShadow.texture=assets.bursts[98];this.bossShadow.anchor.set(.5);this.bossShadow.tint=0x040a18;
+    this.bossLight.texture=assets.bursts[98];this.bossLight.anchor.set(.5);this.bossLight.blendMode='add';
+    this.actors.addChildAt(this.bossShadow,0);this.actors.addChildAt(this.bossLight,1);
+    this.actors.addChildAt(this.playerExhaustLayer,2);
+    this.actors.addChild(this.accents);
     for(const sprite of this.playerExhaust)this.playerExhaustLayer.addChild(sprite);
     this.laser.texture = assets.phantomBeam; this.laser.blendMode = "add";
     this.charge.texture = assets.effect("charge");
@@ -249,6 +255,8 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     reducedMotion=reducedMotion||combatGraphicsQuality()==='low';
     if (world !== this.renderedWorld) {
       this.renderedWorld = world; this.lastEvent = 0; this.lastProjectile = 0;
+      this.vfx.clear(); this.stormbreakerPresentation.clear();
+      this.magneticEndAge = this.dashTail = 0;
       this.healthBars.clear(); this.flashUntil.clear(); this.shake = this.recoil = 0;
     }
     this.clock += delta;
@@ -258,7 +266,7 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     this.recoil *= Math.exp(-delta * 24);
     this.shake = Math.max(this.shake * Math.exp(-delta * 12), magneticShake(world));
     this.sky?.update(delta, world, reducedMotion);
-    this.vfx.update(delta);
+    this.vfx.update(delta,reducedMotion);
     this.smokeClock += delta;
     const damageSmoke = this.smokeClock > (reducedMotion ? 0.4 : 0.15);
     if (damageSmoke) this.smokeClock = 0;
@@ -332,21 +340,24 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
         this.vfx.spawn("muzzle", event.x, event.y, 12, .08, 0xfff3c9);
         if (!reducedMotion) this.vfx.spawn("sparks", event.x, event.y, 22, .22);
       } else if (event.kind === "explosion") {
-        if(event.killTier)this.enemies.shatterAt(event.x,event.y,this.clock,reducedMotion);
+        if(event.destroyedId!==undefined)this.enemies.shatter(event.destroyedId,this.clock,reducedMotion);
         if(event.killTier)this.shake=Math.max(this.shake,event.killTier==="boss"?5:event.killTier==="elite"?2.8:1.2);
-        if (event.magneticDeath) continue;
-        this.vfx.spawn(event.boss ? "bossExplosion" : event.size > 65 ? "largeExplosion" : event.size > 40 ? "mediumExplosion" : "smallExplosion", event.x, event.y, event.size * 1.5, event.boss ? 1.1 : 0.5);
+        if (hasStageBurst(event)) continue;
+        const tier=eventBurst(event),boss=tier==='boss',high=combatGraphicsQuality()==='high'&&!reducedMotion;
+        this.vfx.spawn(burstKey[tier],event.x,event.y,event.size*(boss?1.7:1.45),
+          boss?(reducedMotion?.18:world.ended?.49:burstDuration.boss):burstDuration[tier],0xffffff,0,boss&&!reducedMotion?.35:0);
+        if(reducedMotion||tier==='normal'&&!high)continue;
         this.vfx.spawn("charge", event.x, event.y, Math.min(90, event.size), .12, 0xffedbc);
         this.vfx.spawn("shockwave", event.x, event.y, event.size * 1.7, .42, 0xffc78e);
-        if (!reducedMotion) this.vfx.spawn("sparks", event.x, event.y, event.size * 1.3, .5, 0xffd08c);
+        if (high) this.vfx.spawn("sparks", event.x, event.y, event.size * 1.3, .5, 0xffd08c);
         if (event.boss) {
           if (!reducedMotion) {
-            for (let i = 0; i < 5; i++) {
-              this.vfx.spawn("largeExplosion", event.x + (i % 3 - 1) * 38, event.y + (i % 2 ? 20 : -20), 65, 0.5, 0xffffff, 0, i * 0.12);
+            for (let i = 0; i < (high?5:3); i++) {
+              this.vfx.spawn("mediumExplosion", event.x + (i % 3 - 1) * 38, event.y + (i % 2 ? 20 : -20), 65, .34, 0xffffff, 0, .07+i*.063);
             }
           }
         }
-        if (!reducedMotion) this.vfx.spawn("smoke", event.x, event.y, event.size, 0.85, 0xffffff, 18);
+        if (high) this.vfx.spawn("smoke", event.x, event.y, event.size, 0.85, 0xffffff, 18);
       } else if (event.kind === "ultimate_effect" && (event.ultimateEffect === "ultimateTitanMuzzle" || event.ultimateEffect === "ultimateTitanImpact")) {
         // Oanh Tạc keeps its dedicated atlas VFX, but firing/impact no longer shakes the camera.
         continue;
@@ -458,9 +469,10 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     paintMirage(world,(frame,x,y,width,height,rotation,alpha,tint=0xffffff,anchorX=.5)=>{
       const sprite=this.mirageSprites.get(mirageId++,this.assets.texture(frame));if(!sprite)return;
       sprite.anchor.set(anchorX,.5);sprite.position.set(x,y);sprite.width=width;sprite.height=height;sprite.rotation=rotation;sprite.alpha=alpha;sprite.tint=tint;sprite.blendMode="normal";
-    },reducedMotion);
+    },reducedMotion,world.elapsed + this.magneticEndAge);
     this.mirageSprites.end();
     for(let i=labelCount;i<this.enemyStatusLabels.length;i++)this.enemyStatusLabels[i].visible=false;
+    this.bossShadow.visible=this.bossLight.visible=false;
     this.enemies.begin(this.clock,reducedMotion);
     this.engines.begin(this.clock,reducedMotion);
     for (const enemy of world.enemies) {
@@ -473,7 +485,7 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
       if (!sprite) continue;
       sprite.position.set(enemy.x, enemy.y);
       sprite.visible = enemy.hp > 0;
-      setGeneratedRigPose(sprite,{charge:enemy.dashCharge>0||enemy.mirage?.barrage||enemy.magnetic?.clampWarned?1:enemy.stormbreaker?Math.min(1,enemy.stormbreaker.charge/100):enemy.bossAttack?.majorAttack?Math.min(1,enemy.bossAttack.majorAge/.5):Math.max(0,1-enemy.fireCooldown/.35),recoil:enemy.fireCooldown>.7?.25:0,phase:enemy.type==='boss'?world.bossPhase:1,hit:this.flashUntil.has(enemy.id)?1:0});
+      setGeneratedRigPose(sprite,{charge:enemy.dashCharge>0||enemy.mirage?.barrage||enemy.magnetic?.clampWarned?1:enemy.stormbreaker?Math.min(1,enemy.stormbreaker.charge/(enemy.type==='capacitor_prime'?8:5)):enemy.bossAttack?.majorAttack?Math.min(1,enemy.bossAttack.majorAge/.5):Math.max(0,1-enemy.fireCooldown/.35),recoil:enemy.fireCooldown>.7?.25:0,entrance:Math.min(1,enemy.age/.8),damage:1-enemy.hp/enemy.maxHp,elite:isElite(enemy.type),phase:enemy.type==='boss'?world.bossPhase:1,hit:this.flashUntil.has(enemy.id)?1:0});
       sprite.width = enemy.radius * ((world.stormbreaker || world.mirage) ? enemy.type === "boss" ? 3.2 : 2.8 : enemy.type === "boss" && !magnetic ? BOSS_VISUAL_WIDTH_SCALE : 2.8);
       sprite.height = sprite.width * (magnetic || world.stormbreaker || world.mirage ? 1 : enemy.type === "boss" ? BOSS_VISUAL_ASPECT : sprite.texture.height / sprite.texture.width);
       sprite.rotation = enemyAirframeRotation(enemy);
@@ -500,6 +512,17 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
           this.telegraphs.circle(wing,enemy.y+18,8+(1-(attack.crossfireTimer??0)/.33)*8).stroke({color:0xffd49a,width:2,alpha:.85});
           this.telegraphs.moveTo(edge,enemy.y+20).lineTo(edge,GAMEPLAY_SAFE_RECT.bottom).stroke({color:0x67e8f9,width:1.5,alpha:.65});
         }
+      }
+      if(enemy.type==='boss'&&enemy.hp>0){
+        const stage=world.stageId,entry=reducedMotion?0:Math.max(0,1-enemy.age/.8);
+        this.bossShadow.visible=this.bossLight.visible=!reducedMotion;
+        this.bossShadow.position.set(enemy.x+5,enemy.y+10);this.bossShadow.width=sprite.width*1.46;this.bossShadow.height=sprite.height*1.3;
+        this.bossShadow.alpha=.67;
+        this.bossLight.position.set(enemy.x,enemy.y);this.bossLight.width=sprite.width*1.6;this.bossLight.height=sprite.height*1.45;
+        this.bossLight.tint=stage===1?0xff7045:stage===2?0xb177fc:stage===3?0x6dafff:0xed88ff;
+        this.bossLight.alpha=.085+entry*.32+world.bossPhase*.019;
+        if(stage!==1&&!reducedMotion&&damageSmoke&&enemy.hp<enemy.maxHp*.56)
+          this.vfx.spawn('damageSmoke',enemy.x+enemy.radius*.47,enemy.y,enemy.radius*.88,.5,0xb9bdd3,-21);
       }
       if (enemy.type === "boss" && !magnetic && !world.stormbreaker && !world.mirage) {
         const entrance = reducedMotion ? 1 : Math.min(1, enemy.age / 0.8);
@@ -642,7 +665,7 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
       this.telegraphs.rect(world.droneX-17,world.droneY+20,34,3).fill(0x201830);
       this.telegraphs.rect(world.droneX-17,world.droneY+20,34*Math.max(0,world.droneHp/(world.droneMaxHp||1)),3).fill(0xc4b5fd);
     }
-    for(const ghost of releaseState(world.aircraft).ghosts){
+    if(!reducedMotion)for(const ghost of releaseState(world.aircraft).ghosts){
       const sprite=this.companions.get(ghost.id,this.assets.texture(visual.neutral));if(!sprite)continue;
       sprite.position.set(ghost.x,ghost.y);sprite.rotation=ghost.angle;sprite.width=sprite.height=visual.size*playerAirframeScale(world.aircraft);
       sprite.anchor.x=visual.artwork.neutral.anchorX;sprite.width*=visual.artwork.neutral.scaleX;
@@ -726,23 +749,24 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     this.player.visible = alive;
     const invisible = (world.aircraft.activeEffects.invisibility || 0) > 0 || equipmentUntargetable(world.aircraft);
     this.player.texture = this.assets.texture(visual.neutral);
-    const airframe=getPlayerAirframe(world);
+    const airframe=getPlayerAirframe(world,reducedMotion);
     this.player.rotation = airframe.rotation;
     this.player.position.set(airframe.x, airframe.y);
     this.player.width = airframe.width; this.player.height = airframe.height;
     this.player.anchor.set(airframe.anchorX,airframe.anchorY);
     this.player.alpha = invisible ? 0.1 : 1;
-    this.player.tint = world.playerInvulnerability > 0 ? 0xffb1b1 : 0xffffff;
+    this.player.tint = world.playerInvulnerability > 0 ? 0xffb1b1 : world.hiveHost?0xb3fafc:this.sceneParent&&!this.hiveActor?0xffccd9:0xffffff;
     this.player.filters=aircraftBuffBrightness(world)>1?this.buffFilters:null;
     this.player.renderable=true;this.playerRig.begin(this.clock,reducedMotion);
-    setGeneratedRigPose(this.player,{charge:world.laserCharge>0?1:0,recoil:Math.min(1,this.recoil/1.4),hit:world.playerInvulnerability>0?.5:0});
+    setGeneratedRigPose(this.player,{bank:airframe.bank,charge:world.laserCharge>0?1:0,recoil:Math.min(1,this.recoil/1.4),hit:world.playerInvulnerability>0?.5:0});
+    this.accents.paint(world,airframe,reducedMotion,!!this.sceneParent&&!this.hiveActor,alive&&!invisible);
     this.playerRig.draw(-1,this.player,this.clock,reducedMotion);this.playerRig.end();
     this.mechanisms.begin(this.clock,reducedMotion);
-    paintGeneratedMechanisms(world,(id,asset,x,y,width,height,alpha,charge)=>{
+    paintGeneratedMechanisms(world,(id,asset,x,y,width,height,alpha,charge,rotation)=>{
       const texture=this.assets.generated(asset);if(!texture)return;
       const sprite=this.mechanisms.get(id,texture);if(!sprite)return;
       sprite.position.set(x,y);sprite.width=width;sprite.height=height;sprite.alpha=alpha;
-      setGeneratedRigPose(sprite,{charge,recoil:Math.min(1,this.recoil/1.4)});
+      sprite.rotation=rotation;setGeneratedRigPose(sprite,{charge,recoil:Math.min(1,this.recoil/1.4)});
     },reducedMotion);this.mechanisms.end();
     const exhaust=getPlayerExhaust(world,reducedMotion);
     for(let i=0;i<this.playerExhaust.length;i++){
@@ -772,6 +796,13 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
         ghost.width = ghost.height = visual.size*playerAirframeScale(world.aircraft); ghost.tint = 0xc4b5fd; ghost.alpha = .28 * t * this.dashTail / .24;
         ghost.anchor.x = visual.artwork.neutral.anchorX;
         ghost.width *= visual.artwork.neutral.scaleX;
+      }
+    }
+    if(alive&&!invisible&&!reducedMotion&&!world.hiveHost&&!world.hive&&world.aircraft.aircraftId==='phantom'&&Math.abs(airframe.bank)>.12&&this.dashTail<=0){
+      const ghost=this.afterimages.get(0,this.player.texture);
+      if(ghost){
+        ghost.position.set(airframe.x-airframe.bank*7,airframe.y+2);ghost.rotation=airframe.rotation;
+        ghost.width=airframe.width;ghost.height=airframe.height;ghost.tint=0xc1a0ff;ghost.alpha=.23*Math.abs(airframe.bank);
       }
     }
     this.afterimages.end();

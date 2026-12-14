@@ -1,3 +1,4 @@
+import { burstKeys, burstIndex, type Burst } from '../airCombatBursts';
 import { combatGraphicsQuality } from '../airCombatGraphics';
 import { paintSkillRadiance, SKILL_RADIANCE_BUDGET } from '../airCombatSkillRadiance';
 import { paintUltimates, ultimateBody } from "../airCombatUltimateArt";
@@ -9,7 +10,7 @@ import type { AirCombatAssets, VisualKey } from "./AirCombatPixiAssets";
 import { AIR_COMBAT_WORLD } from "../airCombatConfig";
 import { healingCrossPlacement, lightningPath } from "../airCombatProcVisuals";
 
-interface Effect { key?:VisualKey; startX?:number; startY?:number; targetX?:number; targetY?:number; sprite: Sprite; age: number; duration: number; size: number; drift: number; smoke: boolean; aspect: number; important: boolean; opacity: number }
+interface Effect { burst?:Burst; key?:VisualKey; startX?:number; startY?:number; targetX?:number; targetY?:number; sprite: Sprite; age: number; duration: number; size: number; drift: number; smoke: boolean; aspect: number; important: boolean; opacity: number }
 export class AirCombatVfx {
   private active: Effect[] = [];
   private free: Effect[] = [];
@@ -53,11 +54,12 @@ export class AirCombatVfx {
     if (this.active.length >= 80) {
       if (!important) return;
       let index = this.active.findIndex(effect => !effect.important);
+      if(index<0 && (key==='bossExplosion'||key==='largeExplosion'))index=this.active.findIndex(e=>e.burst!=='boss'&&e.burst!=='elite');
       if(index<0 && (primaryImpact || key==="smallExplosion" && duration<=.18)) {
         // A new direct contact always gets its primary flash, even when every
         // slot is occupied by important effects; recycle the oldest burst.
         index=this.active.findIndex(effect=>effect.key==="smallExplosion" && effect.duration<=.18);
-        if(index<0)index=0;
+        if(index<0)index=this.active.findIndex(e=>e.burst!=='boss');
       }
       if (index < 0) return;
       const replaced = this.active.splice(index, 1)[0];
@@ -65,20 +67,20 @@ export class AirCombatVfx {
     }
     const effect = this.free.pop() || { sprite: new Sprite(), age: 0, duration: 0, size: 0, drift: 0, smoke: false, aspect: 1, important: false, opacity: 1 };
     const smoke = key === "smoke" || key === "damageSmoke";
-    Object.assign(effect, { age: -delay, duration, size, drift, smoke, aspect, important, opacity, key, targetX:undefined,targetY:undefined,startX:x,startY:y });
+    const burst=key==='smallExplosion'&&duration<=.18?'contact':burstKeys[key];
+    Object.assign(effect, { burst, age: -delay, duration, size, drift, smoke, aspect, important, opacity, key, targetX:undefined,targetY:undefined,startX:x,startY:y });
     const sprite = effect.sprite;
-    sprite.texture = this.assets.effect(key);
+    sprite.texture = burst ? this.assets.bursts[burstIndex(burst,0)] : this.assets.effect(key);
     sprite.anchor.set(.5); sprite.position.set(x, y); sprite.rotation = rotation;
     sprite.tint = tint; sprite.alpha = (smoke ? .5 : 1) * opacity; sprite.visible = delay === 0;
-    sprite.blendMode = smoke ? "normal" : "add";
+    sprite.blendMode = smoke || burst && burst!=="contact" ? "normal" : "add";
     sprite.width = size; sprite.height = size * aspect;
     this.root.addChild(sprite); this.active.push(effect);
   }
   impact(x:number,y:number,size:number,tint:number,reducedMotion:boolean) {
     // Always admit the short primary flash; optional layers never evict it.
-    this.spawn("charge",x,y,size*.8,.12,0xfff4e8,0,0,0,1,1,true);
-    if(this.active.length<80)this.spawn("smallExplosion",x,y,size*1.35,.18,tint);
-    if(!reducedMotion && this.active.length<78) {
+    this.spawn("smallExplosion",x,y,size*1.55,.12,tint,0,0,0,1,1,true);
+    if(!reducedMotion && combatGraphicsQuality()==='high' && this.active.length<78) {
       this.spawn("sparks",x,y,size*1.25,.16,tint);
       this.spawn("shockwave",x,y,size*.95,.14,tint,0,0,0,1,.45);
     }
@@ -98,7 +100,9 @@ export class AirCombatVfx {
   private reserveProc(count: number) {
     while (this.active.length + count > 80) {
       const index = this.active.findIndex(effect => !effect.important);
-      const removed = this.active.splice(index < 0 ? 0 : index, 1)[0];
+      const victim=index<0?this.active.findIndex(e=>e.burst!=='boss'):index;
+      if(victim<0)return;
+      const removed = this.active.splice(victim, 1)[0];
       removed.sprite.visible = false; this.free.push(removed);
     }
   }
@@ -128,20 +132,17 @@ export class AirCombatVfx {
       this.spawn("healingCross", x + placement.x, y + placement.y, placement.size, .7, 0xffffff, placement.drift);
     }
   }
-  update(delta: number) {
+  update(delta: number, reduced=false) {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const effect = this.active[i];
       effect.age += delta;
       if (effect.age < 0) continue;
       effect.sprite.visible = true;
       const t = Math.min(1, effect.age / effect.duration);
-      if(effect.key?.endsWith("Explosion")) {
-        const frames:VisualKey[]=effect.key==="bossExplosion"?["charge","largeExplosion","bossExplosion","fire"]:["muzzle","smallExplosion","mediumExplosion","fire"];
-        effect.sprite.texture=this.assets.effect(frames[Math.min(3,Math.floor(t*4))]);
-      }
+      if(effect.burst)effect.sprite.texture=this.assets.bursts[burstIndex(effect.burst,t,reduced)];
       if(effect.targetX!==undefined && effect.targetY!==undefined){const ease=t*t;effect.sprite.x=effect.startX!+(effect.targetX-effect.startX!)*ease;effect.sprite.y=effect.startY!+(effect.targetY-effect.startY!)*ease;}
-      effect.sprite.alpha = (effect.smoke ? Math.min(1, t * 8) * (1 - t) * .65 : (1 - t) ** 1.4) * effect.opacity;
-      const scale = effect.aspect !== 1 || effect.key === "laser" || effect.key === "healingCross" ? 1 : effect.smoke ? .35 + t * 1.5 : .6 + Math.sqrt(t) * .65;
+      effect.sprite.alpha = (effect.burst ? (reduced?.72:1)*Math.min(1,(1-t)*6) : effect.smoke ? Math.min(1, t * 8) * (1 - t) * .65 : (1 - t) ** 1.4) * effect.opacity;
+      const scale = effect.burst || effect.aspect !== 1 || effect.key === "laser" || effect.key === "healingCross" ? 1 : effect.smoke ? .35 + t * 1.5 : .6 + Math.sqrt(t) * .65;
       effect.sprite.width = effect.size * scale;
       effect.sprite.height = effect.size * effect.aspect * scale;
       effect.sprite.y += effect.drift * delta;
@@ -149,6 +150,13 @@ export class AirCombatVfx {
         effect.sprite.visible = false; this.active.splice(i, 1); this.free.push(effect);
       }
     }
+  }
+  clear() {
+    for (const effect of this.active) {
+      effect.sprite.visible = false;
+      this.free.push(effect);
+    }
+    this.active.length = 0;
   }
   destroy() {
     this.ranked.destroy();this.ultimates.destroy();this.radiance.destroy();

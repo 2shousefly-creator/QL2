@@ -63,7 +63,7 @@ export function ReleaseNoteEntityIcon({ icon }: { icon: ReleaseIconRef }) {
   if(icon.kind==='skill')return <SkillIcon id={icon.id} className="air-release-entity-icon" />;
   if(icon.kind==='boss'||icon.kind==='enemy') {
     const stage=Number(icon.id.replace('boss_stage',''));
-    const id=stage>=1&&stage<=4?GENERATED_BOSSES[stage-1]:icon.id==='boss'?'leviathan':icon.id;
+    const id=stage>=1&&stage<=6?GENERATED_BOSSES[stage-1]:icon.id==='boss'?'leviathan':icon.id;
     if(GENERATED_ART.items[id])return <GeneratedThumbnail id={id} className="air-release-entity-icon" />;
   }
 

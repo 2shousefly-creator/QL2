@@ -40,6 +40,8 @@ export class AirCombatStatusProgress {
    Math.max(0,Math.min(1,(timer.remaining-(liveHawk?0:elapsed))/timer.total));
   if(border.phase===phase&&border.ratio===ratio)return;
   const cooldown=phase==='cooldown',length=cooldown?1-ratio:ratio;
+  const timeLeft = timer && phase === 'active' ? timer.remaining - (liveHawk ? 0 : elapsed) : Infinity;
+  border.node.style.opacity = String(Math.min(1, .4 + Math.max(0,timeLeft) * 3));
   border.node.setAttribute('stroke-dasharray',`${length} 1`);
   border.node.setAttribute('stroke-dashoffset',String(phase==='active'?-(1-ratio):0));
   if(border.phase!==phase){

@@ -1,3 +1,4 @@
+import { burstCell, burstKeys, burstIndex, burstUrl } from '../airCombatBursts';
 import { generatedFrame, generatedFrameId, generatedEffectId } from '../airCombatGeneratedArt';
 import { SKILL_RADIANCE_SOURCES } from '../airCombatSkillRadiance';
 import { loadGeneratedTextures } from './GeneratedArtTextures';
@@ -29,25 +30,27 @@ import ammoUrl from "../../../../assets/khong-kich/26.25.0/compat/v2-hardcore-am
 import { AMMO_VISUALS } from "../airCombatAmmo";
 import type { AmmoVisualKey } from "../airCombatAmmo";
 import { Assets, Rectangle, Texture } from "pixi.js";
-import aircraftUrl from "../../../../assets/khong-kich/v2/aircraft-atlas.png";
 import fortressUrl from "../../../../assets/khong-kich/v2/fortress-clouds-atlas.png";
 import vfxUrl from "../../../../assets/khong-kich/v2/vfx-atlas.png";
 import type { AircraftId } from "../airCombatTypes";
 import type { AircraftVisualDefinition, AtlasFrame } from "./airCombatPixiTypes";
 
 const cell = (atlas: AtlasFrame["atlas"], x: number, y: number): AtlasFrame => ({ atlas, rect: [x / 4, y / 4, 0.25, 0.25] });
+function aircraftVisual(id: AircraftId, tint: number): AircraftVisualDefinition {
+  const body = generatedFrame(id);
+  return { neutral: body, left: body, right: body, size: PLAYER_STANDARD_AIRFRAME_SIZE, artwork: PLAYER_ARTWORK[id], tint };
+}
 export const AIRCRAFT_VISUALS: Record<AircraftId, AircraftVisualDefinition> = {
-  terra:{neutral:TERRA_FRAMES.terra_body,left:TERRA_FRAMES.terra_body,right:TERRA_FRAMES.terra_body,size:PLAYER_STANDARD_AIRFRAME_SIZE,artwork:PLAYER_ARTWORK.terra,tint:0xf4b544},
-  sylva:{neutral:SYLVA_FRAMES.sylva_body,left:SYLVA_FRAMES.sylva_body,right:SYLVA_FRAMES.sylva_body,size:PLAYER_STANDARD_AIRFRAME_SIZE,artwork:PLAYER_ARTWORK.sylva,tint:0xbdfb67},
-  argent:{neutral:ARGENT_FRAMES.argent_body,left:ARGENT_FRAMES.argent_left,right:ARGENT_FRAMES.argent_right,size:PLAYER_STANDARD_AIRFRAME_SIZE,artwork:PLAYER_ARTWORK.argent,tint:0xe8c878},
-  riptide:{neutral:RIPTIDE_FRAMES.riptide_body,left:RIPTIDE_FRAMES.riptide_body,right:RIPTIDE_FRAMES.riptide_body,size:PLAYER_STANDARD_AIRFRAME_SIZE,artwork:PLAYER_ARTWORK.riptide,tint:0x63e3d6},
-  cinder:{neutral:{atlas:'cinderAircraft',rect:[0,0,1/3,1]},left:{atlas:'cinderAircraft',rect:[1/3,0,1/3,1]},right:{atlas:'cinderAircraft',rect:[2/3,0,1/3,1]},size:PLAYER_STANDARD_AIRFRAME_SIZE,artwork:PLAYER_ARTWORK.cinder,tint:0xff6418},
-  astra:{neutral:{atlas:"astraAircraft",rect:[0,0,1/3,1]},left:{atlas:"astraAircraft",rect:[1/3,0,1/3,1]},right:{atlas:"astraAircraft",rect:[2/3,0,1/3,1]},size:PLAYER_STANDARD_AIRFRAME_SIZE,artwork:PLAYER_ARTWORK.astra,tint:0xffa64d},
-  black_eagle: { neutral: cell("aircraft", 0, 0), left: cell("aircraft", 1, 0), right: cell("aircraft", 2, 0), size: PLAYER_STANDARD_AIRFRAME_SIZE, artwork: PLAYER_ARTWORK.black_eagle, tint: 0x67e8f9 },
-  breaker: { neutral: cell("aircraft", 0, 1), left: cell("aircraft", 1, 1), right: cell("aircraft", 2, 1), size: PLAYER_STANDARD_AIRFRAME_SIZE, artwork: PLAYER_ARTWORK.breaker, tint: 0xfbbf24 },
-  phantom: { neutral: cell("aircraft", 0, 2), left: cell("aircraft", 1, 2), right: cell("aircraft", 2, 2), size: PLAYER_STANDARD_AIRFRAME_SIZE, artwork: PLAYER_ARTWORK.phantom, tint: 0xc4b5fd },
+  black_eagle: aircraftVisual('black_eagle', 0x67e8f9),
+  breaker: aircraftVisual('breaker', 0xfbbf24),
+  phantom: aircraftVisual('phantom', 0xc4b5fd),
+  astra: aircraftVisual('astra', 0xffa64d),
+  cinder: aircraftVisual('cinder', 0xff6418),
+  riptide: aircraftVisual('riptide', 0x63e3d6),
+  argent: aircraftVisual('argent', 0xe8c878),
+  sylva: aircraftVisual('sylva', 0xbdfb67),
+  terra: aircraftVisual('terra', 0xf4b544),
 };
-for (const [id, visual] of Object.entries(AIRCRAFT_VISUALS)) { visual.neutral=generatedFrame(id);visual.left=visual.neutral;visual.right=visual.neutral; }
 export { ENEMY_VISUALS } from "../airCombatEnemyArt";
 const ammoFrames = Object.fromEntries(Object.entries(AMMO_VISUALS).map(([key,v]) => [key,key.endsWith("_basic_ammo")?{atlas:"basicAmmo",rect:[v.cell[0]/3,0,1/3,1/2]}:cell("ammo",v.cell[0],v.cell[1])])) as Record<AmmoVisualKey,AtlasFrame>;
 export const VFX_VISUALS = {
@@ -80,30 +83,35 @@ export type VisualKey = keyof typeof VFX_VISUALS;
 /** Each renderer owns its frame views. Assets owns cached shared source textures. */
 export async function loadAirCombatAssets(world?:CombatWorld) {
   const generated = await loadGeneratedTextures(world);
+  const sheet=await Assets.load<Texture>(burstUrl);
+  const bursts=Array.from({length:100},(_,i)=>new Texture({source:sheet.source,frame:new Rectangle(...burstCell(i))}));
   const flightVfx=await Assets.load<Texture>(FLIGHT_ART);
-  const [aircraft, fortress, vfx, ammo, bigbang, engineFlame, basicAmmo, phantomBeam, healingCross, stage2Enemy, stage2Vfx, magneticStorm, stage2Elite] = await Promise.all([
-    Assets.load<Texture>(aircraftUrl), Assets.load<Texture>(fortressUrl), Assets.load<Texture>(vfxUrl), Assets.load<Texture>(ammoUrl), Assets.load<Texture>(bigbangUrl), Assets.load<Texture>(flameUrl), Assets.load<Texture>(basicAmmoUrl),
-    Assets.load<Texture>(phantomBeamUrl),
-    Assets.load<Texture>(healingCrossUrl),
-    Assets.load<Texture>(STAGE2_ART_URLS.enemy), Assets.load<Texture>(STAGE2_ART_URLS.vfx), Assets.load<Texture>(STAGE2_ART_URLS.storm), Assets.load<Texture>(STAGE2_ART_URLS.elite),
+  const load=(url:string)=>Assets.load<Texture>(url);
+  // A renderer is created for one encounter. Solo and the mirrored owner share the same assets.
+  const scene=(stage:number,url:string)=>!world||world.stageId===stage?load(url):undefined;
+  const [fortress,vfx,ammo,bigbang,engineFlame,basicAmmo,phantomBeam,healingCross,stage2Vfx,stage2Elite,
+    magneticStorm,soloArena,stormbreakerSky,mirageSky,stage3Vfx,stage4Vfx,stage4BossSkills]=await Promise.all([
+    load(fortressUrl),load(vfxUrl),load(ammoUrl),load(bigbangUrl),load(flameUrl),load(basicAmmoUrl),
+    load(phantomBeamUrl),load(healingCrossUrl),load(STAGE2_ART_URLS.vfx),load(STAGE2_ART_URLS.elite),
+    scene(2,STAGE2_ART_URLS.storm),scene(0,soloArenaUrl),scene(3,STAGE3_ART_URLS.sky),scene(4,STAGE4_ART_URLS.sky),
+    scene(3,STAGE3_ART_URLS.vfx),scene(4,STAGE4_ART_URLS.vfx),scene(4,STAGE4_ART_URLS.bossSkills)
   ]);
-  const [astraAircraft,astraEffects,astraVfx]=await Promise.all([Assets.load<Texture>(ASTRA_ART.aircraft),Assets.load<Texture>(ASTRA_ART.effects),Assets.load<Texture>(ASTRA_ART.combatVfx)]);
-  const [equipmentIcons,equipmentVfx]=await Promise.all([Assets.load<Texture>(EQUIPMENT_ART.icons),Assets.load<Texture>(EQUIPMENT_ART.vfx)]);
-  const [rankedVfx,rankedProjectiles]=await Promise.all([Assets.load<Texture>(RANKED_ART.vfx),Assets.load<Texture>(RANKED_ART.projectiles)]);
-  const soloArena=await Assets.load<Texture>(soloArenaUrl);
-  const ultimateVfx=await Assets.load<Texture>(ULTIMATE_ART);
-  const [stage3Enemy,stage3Boss,stage3Vfx,stormbreakerSky,stage3Emissive] = await Promise.all([Assets.load<Texture>(STAGE3_ART_URLS.enemy),Assets.load<Texture>(STAGE3_ART_URLS.boss),Assets.load<Texture>(STAGE3_ART_URLS.vfx),Assets.load<Texture>(STAGE3_ART_URLS.sky),Assets.load<Texture>(STAGE3_ART_URLS.emissive)]);
-  const [stage4Enemy,stage4Boss,stage4Vfx,mirageSky,stage4BossSkills] = await Promise.all([Assets.load<Texture>(STAGE4_ART_URLS.enemy),Assets.load<Texture>(STAGE4_ART_URLS.boss),Assets.load<Texture>(STAGE4_ART_URLS.vfx),Assets.load<Texture>(STAGE4_ART_URLS.sky),Assets.load<Texture>(STAGE4_ART_URLS.bossSkills)]);
-  const [cinderAircraft,cinderVfx,cinderProjectiles,cinderIcons,cinderFeedback]=await Promise.all([CINDER_ART.aircraft,CINDER_ART.vfx,CINDER_ART.projectiles,CINDER_ART.icons,CINDER_ART.feedback].map(url=>Assets.load<Texture>(url)));
-  const bigBangVfx=await Assets.load<Texture>(BIGBANG_ART);
-  const guardianVfx=await Assets.load<Texture>(CINDER_ART.guardianVfx);
-  const [riptideAircraft,riptideIcons,riptideVfx]=await Promise.all([RIPTIDE_ART.aircraft,RIPTIDE_ART.icons,RIPTIDE_ART.vfx].map(url=>Assets.load<Texture>(url)));
-  const [argentAircraft,argentIcons,argentVfx,argentPortrait]=await Promise.all([ARGENT_ART.aircraft,ARGENT_ART.icons,ARGENT_ART.vfx,ARGENT_ART.portrait].map(url=>Assets.load<Texture>(url)));
-  const [sylvaAircraft,sylvaPortrait,sylvaIcons,sylvaAcid,sylvaLife,sylvaDeath,sylvaDeathNew]=await Promise.all(Object.values(SYLVA_SOURCES).map(url=>Assets.load<Texture>(url)));
-  const terraSources=Object.fromEntries(await Promise.all(Object.entries(TERRA_SOURCES).map(async([key,url])=>[key,await Assets.load<Texture>(url)])));
+  const [equipmentIcons,riptideIcons,astraEffects,astraVfx,equipmentVfx,rankedVfx,rankedProjectiles,ultimateVfx,
+    cinderVfx,cinderProjectiles,cinderFeedback,bigBangVfx,guardianVfx,riptideVfx,argentVfx,
+    sylvaAcid,sylvaLife,sylvaDeath,sylvaDeathNew]=await Promise.all([
+    EQUIPMENT_ART.icons,RIPTIDE_ART.icons,ASTRA_ART.effects,ASTRA_ART.combatVfx,EQUIPMENT_ART.vfx,RANKED_ART.vfx,RANKED_ART.projectiles,ULTIMATE_ART,
+    CINDER_ART.vfx,CINDER_ART.projectiles,CINDER_ART.feedback,BIGBANG_ART,CINDER_ART.guardianVfx,
+    RIPTIDE_ART.vfx,ARGENT_ART.vfx,SYLVA_SOURCES.sylvaAcid,SYLVA_SOURCES.sylvaLife,SYLVA_SOURCES.sylvaDeath,SYLVA_SOURCES.sylvaDeathNew
+  ].map(load));
+  const terraSources=Object.fromEntries(await Promise.all(Object.entries(TERRA_SOURCES)
+    .filter(([key])=>!['terraAircraft','terraEmissive','terraPortrait','terraIcons'].includes(key))
+    .map(async([key,url])=>[key,await load(url)])));
   const radianceSources=Object.fromEntries(await Promise.all(Object.entries(SKILL_RADIANCE_SOURCES).map(async([key,url])=>[key,await Assets.load<Texture>(url)])));
   const [cinderFuel,cinderFuelFlow,cinderFuelSmoke,cinderBeam]=await Promise.all([CINDER_ART.fuel,CINDER_ART.fuelFlow,CINDER_ART.fuelSmoke,CINDER_ART.beamRaster].map(url=>Assets.load<Texture>(url)));
-  const sources = {cinderBeam,cinderFuel,cinderFuelFlow,cinderFuelSmoke,...terraSources,sylvaAircraft,sylvaPortrait,sylvaIcons,sylvaAcid,sylvaLife,sylvaDeath,sylvaDeathNew,argentAircraft,argentIcons,argentVfx,argentPortrait, riptideAircraft,riptideIcons,riptideVfx, guardianVfx,bigBangVfx,cinderFeedback,cinderAircraft,cinderVfx,cinderProjectiles,cinderIcons, stage4Enemy,stage4Boss,stage4Vfx,stage4BossSkills, stage3Enemy,stage3Boss,stage3Vfx,stage3Emissive, ultimateVfx,rankedVfx,rankedProjectiles, equipmentIcons,equipmentVfx,astraVfx,astraAircraft,astraEffects,aircraft, fortress, vfx, ammo, basicAmmo, healingCross, stage2Enemy, stage2Vfx, stage2Elite };
+  const sources = {equipmentIcons,riptideIcons,cinderBeam,cinderFuel,cinderFuelFlow,cinderFuelSmoke,...terraSources,sylvaAcid,sylvaLife,
+    sylvaDeath,sylvaDeathNew,argentVfx,riptideVfx,guardianVfx,bigBangVfx,cinderFeedback,cinderVfx,cinderProjectiles,
+    stage4Vfx,stage4BossSkills,stage3Vfx,ultimateVfx,rankedVfx,rankedProjectiles,equipmentVfx,astraVfx,
+    astraEffects,fortress,vfx,ammo,basicAmmo,healingCross,stage2Vfx,stage2Elite};
   const frames = new Map<AtlasFrame, Texture>();
   const texture = (definition: AtlasFrame) => {
     const id=generatedFrameId(definition),replacement=id&&generated.texture(id);
@@ -121,7 +129,7 @@ export async function loadAirCombatAssets(world?:CombatWorld) {
   };
   // Bake the 1.5x luminance once per projectile frame; no per-sprite WebGL filters.
   const brightFrames=new Map<Texture,Texture>();
-  const effect=(key:VisualKey)=>flightBodyFrame(key)?texture(flightBodyFrame(key)):generated.texture(generatedEffectId(key))??(key==='bigbang_missile'?bigbang:texture(VFX_VISUALS[key]));
+  const effect=(key:VisualKey)=>burstKeys[key]?bursts[burstIndex(burstKeys[key],.22)]:flightBodyFrame(key)?texture(flightBodyFrame(key)):generated.texture(generatedEffectId(key))??(key==='bigbang_missile'?bigbang:texture(VFX_VISUALS[key]));
   const projectile=(key:VisualKey)=>{
     const original=effect(key),cached=brightFrames.get(original);if(cached)return cached;
     const f=original.frame,canvas=document.createElement('canvas');canvas.width=Math.ceil(f.width);canvas.height=Math.ceil(f.height);
@@ -129,6 +137,6 @@ export async function loadAirCombatAssets(world?:CombatWorld) {
     ctx.filter='brightness(150%)';ctx.drawImage(original.source.resource as CanvasImageSource,f.x,f.y,f.width,f.height,0,0,canvas.width,canvas.height);
     const result=Texture.from(canvas);brightFrames.set(original,result);return result;
   };
-  return { projectile, texture, soloArena, mirageSky, magneticStorm, stormbreakerSky, engineFlame:generated.texture('shared_flame')??engineFlame, phantomBeam, generated:(id:string)=>generated.texture(id), effect, destroy: () => { brightFrames.forEach(t=>t.destroy(true));brightFrames.clear(); frames.forEach(t => t.destroy(false)); frames.clear(); generated.destroy(); } };
+  return { bursts, projectile, texture, soloArena, mirageSky, magneticStorm, stormbreakerSky, engineFlame:generated.texture('shared_flame')??engineFlame, phantomBeam, generated:(id:string)=>generated.texture(id), effect, destroy: () => { for(const tile of bursts)tile.destroy(false);brightFrames.forEach(t=>t.destroy(true));brightFrames.clear(); frames.forEach(t => t.destroy(false)); frames.clear(); generated.destroy(); } };
 }
 export type AirCombatAssets = Awaited<ReturnType<typeof loadAirCombatAssets>>;

@@ -1,6 +1,7 @@
 import type { CombatWorld } from "./airCombatRuntime";
 import type { AtlasFrame } from "./pixi/airCombatPixiTypes";
-import { STAGE4_VFX_ART as FX, STAGE4_ENEMY_ART, PARALLAX_BOSS_ART, MIRAGE_HELPER_ART, STAGE4_EXPLOSION_FRAMES, STAGE4_ENEMY_EXPLOSION_SCALE, parallaxSkillFrame } from "./airCombatStage4Art";
+import { generatedFrame, generatedEnemyId } from './airCombatGeneratedArt';
+import { STAGE4_VFX_ART as FX, STAGE4_EXPLOSION_FRAMES, STAGE4_ENEMY_EXPLOSION_SCALE, parallaxSkillFrame } from "./airCombatStage4Art";
 
 export type MiragePainter = (frame: AtlasFrame, x: number, y: number, width: number, height: number,
   rotation: number, alpha: number, tint?: number, anchorX?: number) => void;
@@ -11,7 +12,7 @@ function paintNativeExplosion(draw: MiragePainter, x: number, y: number, size: n
   draw(frame, x, y, diameter, diameter, rotation, (1 - t) * .95);
 }
 /** Both production renderers use the same raster-only visual description. */
-export function paintMirage(w: CombatWorld, draw: MiragePainter, reduced: boolean) {
+export function paintMirage(w: CombatWorld, draw: MiragePainter, reduced: boolean, presentationTime = w.elapsed) {
   const s = w.mirage; if (!s) return;
   for (const a of s.hazards) {
     const active = w.elapsed >= a.hitAt, key = active ? a.active : a.warning;
@@ -62,16 +63,17 @@ export function paintMirage(w: CombatWorld, draw: MiragePainter, reduced: boolea
     if ((e.skillLockedUntil ?? 0) > w.elapsed) draw(FX.skillLock, e.x, e.y, e.radius * 3, e.radius * 3, 0, .45);
   }
   for (const p of s.projections) {
-    const frame = p.visualType === "helper" ? MIRAGE_HELPER_ART : p.visualType === "boss" ? PARALLAX_BOSS_ART[Math.max(0, w.bossPhase - 1)] : STAGE4_ENEMY_ART[p.visualType as keyof typeof STAGE4_ENEMY_ART];
-    if (!frame) continue;
+    const frame = generatedFrame(p.visualType === 'helper' ? 'mirage_helper' : generatedEnemyId(p.visualType, w));
     const jitter = reduced ? 0 : Math.sin((w.elapsed - p.born) * 12 + p.id) * 1.2;
-    draw(frame, p.x + jitter, p.y, p.size, p.size, 0, .48, 0xd064c9);
+    draw(frame, p.x + jitter, p.y, p.size, p.size, Math.PI, .48, 0xd064c9);
     draw(FX.fakeCorePulse, p.x, p.y, 20, 20, 0, .9);
   }
   for (const p of s.ghosts) draw(FX.ghostNeedle, p.x, p.y, 10, 21, p.rotation, .8);
   for (const p of w.projectiles) if (p.mirageVisual) draw(FX[p.mirageVisual], p.x, p.y, p.radius * 4, p.radius * 7, Math.atan2(p.vy, p.vx) + Math.PI / 2, .95);
   for (const v of s.visuals) {
-    const t = Math.max(0, Math.min(1, (w.elapsed - v.at) / v.duration));
+    const age = (v.key === 'bossDeath' ? presentationTime : w.elapsed) - v.at;
+    if (age < 0 || age >= v.duration) continue;
+    const t = age / v.duration;
     if (v.key === "bossCharge" || v.key === "bossNova")
       draw(parallaxSkillFrame(v.key === "bossCharge" ? "charge" : "nova", t, reduced),
         v.x, v.y, v.size * 1.6, v.size * 1.6, v.rotation, (reduced ? .6 : .95) * (1 - t * .65));

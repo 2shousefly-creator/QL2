@@ -925,3 +925,29 @@
 .air-combat-side-tabs .air-inspection-tab-portrait{width:24px;height:24px;flex-shrink:0}
 .air-combat-side-tabs button small{display:block;font-size:9px;font-weight:500;opacity:.8}
 .air-hive-ally-dps{position:absolute;left:calc(100% + 1cqw);top:2.1cqw;white-space:nowrap;font-size:2.35cqw;line-height:1.3;color:#d7e7ef;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 3px #000;pointer-events:none}
+
+/* Clock-driven cast feedback stays inside the existing button and HP strip. */
+.air-ranked-skill [data-skill-id][data-ready=true] {
+  border-color:color-mix(in srgb,var(--pilot-light,#b9f6ff) 68%,transparent);
+  box-shadow:inset 0 0 8px color-mix(in srgb,var(--pilot-light,#9aebff) 29%,transparent);
+}
+.air-ranked-skill [data-skill-id]::after {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:21;
+  opacity:var(--ignition,0); box-shadow:inset 0 0 12px 2px var(--pilot-light,#c4efff);
+}
+.air-boss-hud[data-boss-phase] > div:first-child {
+  text-shadow:0 0 calc(9px * var(--entry,0)) var(--phase-light,#ff897d);
+}
+.air-boss-hud[data-boss-phase] {
+  box-shadow:inset 0 -1px var(--phase-light,#ff897d),inset 0 0 calc(15px * var(--entry,0)) #ffffff21;
+}
+.air-ranked-skill .air-skill-up-vfx,.air-ranked-skill .air-skill-up-vfx::after { animation-duration:.8s }
+@media(prefers-reduced-motion:no-preference) {
+  [data-notice=acquisition][data-reduced-motion=false] .air-receipt-row:is([data-tier=diamond],[data-tier=gold]) {
+    animation:air-core-receipt-light .7s ease-out both; pointer-events:none;
+  }
+}
+@keyframes air-core-receipt-light {
+  0% { box-shadow:inset 3px 0 currentColor; background:#fff3 }
+  100% { box-shadow:inset 0 0 transparent; background:transparent }
+}

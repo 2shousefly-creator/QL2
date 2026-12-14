@@ -1,0 +1,188 @@
+{
+  "version": "26.33.0",
+  "releaseDate": "14/12/2026",
+  "title": "Diện mạo mới cho Không Kích",
+  "displayTitle": "KHÔNG KÍCH 26.33.0 — DIỆN MẠO MỚI CHO KHÔNG KÍCH",
+  "summary": "Chín chiến cơ, sáu đội quân và sáu Boss có diện mạo mới. Mỗi chiến trường có thêm chuyển động riêng, từ cực quang trong Bão Từ đến những đốm sáng giữa tán rừng.",
+  "sections": [
+    {
+      "id": "hangar",
+      "title": "Chín chiến cơ",
+      "icon": {
+        "kind": "aircraft",
+        "id": "black_eagle"
+      },
+      "intro": [],
+      "entries": [
+        {
+          "id": "roster",
+          "icon": {
+            "kind": "aircraft",
+            "id": "riptide"
+          },
+          "title": "Từ màn chọn đến trận đấu",
+          "rationale": "Bạn có thể nhận ra từng chiếc qua dáng cánh, buồng lái và đuôi động cơ.",
+          "changes": [
+            {
+              "text": "Viper có cánh xẻ chữ V, Titan mang hai vai giáp rộng và Phantom có cánh dơi liền khối.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Astra có vành quỹ đạo ở vai, Cinder có cánh lửa và Riptide có dáng cá đuối.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Argent có lớp cánh bạc xếp phiến, Sylva có gân lá và Terra có mai khoáng với các khe sáng màu vàng.",
+              "format": "bullet",
+              "changeType": "change"
+            }
+          ]
+        },
+        {
+          "id": "flight",
+          "icon": {
+            "kind": "aircraft",
+            "id": "phantom"
+          },
+          "title": "Nghiêng cánh khi đổi hướng",
+          "rationale": "Độ nghiêng thay đổi theo chuyển động ngang và trở về cân bằng khi dừng.",
+          "changes": [
+            {
+              "text": "Vệt động cơ bám theo từng thân máy bay. Mỗi chiến cơ giữ bộ lửa đuôi riêng gồm 16 khung hình.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Ảnh đại diện, hai phía Solo, đối thủ gương và đồng minh cùng sử dụng thiết kế mới.",
+              "format": "bullet",
+              "changeType": "change"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "opponents",
+      "title": "Sáu chiến trường",
+      "icon": {
+        "kind": "boss",
+        "id": "boss_stage1"
+      },
+      "intro": [],
+      "entries": [
+        {
+          "id": "machines",
+          "icon": {
+            "kind": "enemy",
+            "id": "prism_manta"
+          },
+          "title": "Từ Phòng Tuyến Leviathan đến Tâm Bão Lôi Điện",
+          "rationale": "Mỗi họ địch có dáng thân và vật liệu riêng.",
+          "changes": [
+            {
+              "text": "Pháo đài Leviathan và phi đội giáp bạc bay giữa các lớp mây có bóng đổ.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Vòng từ của Tempest Crown, vệ tinh và mìn nổi bật dưới cực quang của Bão Từ.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "STORMBREAKER Ω và các nút dẫn điện có lõi sáng giữa mưa xiên và mây giông.",
+              "format": "bullet",
+              "changeType": "change"
+            }
+          ]
+        },
+        {
+          "id": "living",
+          "icon": {
+            "kind": "boss",
+            "id": "nyxara"
+          },
+          "title": "Gương, tổ máy và rừng đêm",
+          "rationale": "Các đơn vị hỗ trợ, tàu mẹ, Elite và Boss có hình mới cùng chủ đề với từng màn.",
+          "changes": [
+            {
+              "text": "PARALLAX ZERO có các lớp giáp gương. Ảnh chiếu giữ tín hiệu phân biệt thật và giả.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "HIVE TYRANT Ω cùng hai tàu mẹ có các khoang máy chuyển động giữa hơi nước và tia lửa.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "NYXARA Ω có cánh và tơ phát sáng. Nhịp cánh thay đổi theo từng động tác ra chiêu.",
+              "format": "bullet",
+              "changeType": "change"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presentation",
+      "title": "Phản hồi trong trận",
+      "icon": {
+        "kind": "vfx",
+        "id": "explosion"
+      },
+      "intro": [],
+      "entries": [
+        {
+          "id": "impact",
+          "icon": {
+            "kind": "boss",
+            "id": "boss_stage3"
+          },
+          "title": "Va chạm và hạ gục",
+          "rationale": "Mức độ va chạm được thể hiện qua nhịp chớp sáng, mảnh vỡ và khói.",
+          "changes": [
+            {
+              "text": "Chạm nhẹ, hạ địch thường, hạng nặng, Elite và Boss có chuỗi hình riêng. Các màn đặc biệt giữ hiệu ứng theo chủ đề.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Ánh sáng, vết hư hại và chuyển động giáp Boss bám theo thời điểm xuất hiện, máu và giai đoạn chiến đấu.",
+              "format": "bullet",
+              "changeType": "change"
+            }
+          ]
+        },
+        {
+          "id": "feedback",
+          "icon": {
+            "kind": "aircraft",
+            "id": "astra"
+          },
+          "title": "Kỹ năng, Core và tùy chọn đồ họa",
+          "rationale": "Viền nút và thời gian còn lại giúp bạn theo dõi kỹ năng ngay trên thanh điều khiển.",
+          "changes": [
+            {
+              "text": "Thêm tín hiệu ngắn khi nhận Core hiếm hoặc nâng cấp kỹ năng.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Ảnh thu nhỏ được tách khỏi ảnh dùng trong trận. Các mức đồ họa điều chỉnh số khung hiệu ứng và chi tiết nền. Giảm chuyển động hạn chế dư ảnh và độ nghiêng.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Giữ nguyên điều khiển, vùng va chạm, chỉ số, tiến trình và phần thưởng.",
+              "format": "bullet",
+              "changeType": "change"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

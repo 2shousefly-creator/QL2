@@ -39,7 +39,7 @@ export const STAGE4_VFX_ART = {
   mirrorRushTrail: fx(28), echoReplayTrail: fx(29), falseFutureMarkerReal: fx(30), falseFutureMarkerFake: fx(31),
   parallaxGridReal: fx(32), parallaxGridFake: fx(33), bossFracture: fx(34), bossCoreExpose: fx(35),
   zeroTruthAura: fx(36), bossDeath: fx(37), stun: fx(38), skillLock: fx(39), resourceJam: fx(40),
-  shieldPanel: fx(41), smoke: fx(42), exhaust: fx(43), impact: fx(44), explosion: fx(45), distortion: fx(46), lockOrb: fx(47),
+  shieldPanel: { ...fx(41), generated: 'shieldPanel' }, smoke: fx(42), exhaust: fx(43), impact: fx(44), explosion: fx(45), distortion: fx(46), lockOrb: fx(47),
 };
 export type MirageVisualKey = keyof typeof STAGE4_VFX_ART;
 

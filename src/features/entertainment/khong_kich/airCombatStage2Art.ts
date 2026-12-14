@@ -29,7 +29,7 @@ export const STAGE2_VFX_ART = {
   acidDrop: { atlas: "stage2Elite", rect: [32/640, 1/2, 64/640, 1/2] } as AtlasFrame,
   acidSplash: { atlas: "stage2Elite", rect: [1/5, 1/2, 1/5, 1/2] } as AtlasFrame,
   needleBolt: fx(0,0), arcBolt: fx(1,0), prismOrb: fx(2,0), prismShard: fx(3,0), returningDisc: fx(4,0),
-  magneticMine: fx(0,1), nodeCapsule: fx(1,1), microSpark: fx(2,1), crownBolt: fx(3,1), satelliteOrb: fx(4,1),
+  magneticMine: { ...fx(0,1), generated: 'magneticMine' }, nodeCapsule: fx(1,1), microSpark: fx(2,1), crownBolt: fx(3,1), satelliteOrb: fx(4,1),
   smallMuzzle: fx(0,2), eliteMuzzle: fx(1,2), electricImpact: fx(2,2), plasmaImpact: fx(3,2), mineArming: fx(4,2),
   mineShockwave: fx(0,3), droneSpawn: fx(1,3), shieldFlare: fx(2,3), beamCharge: fx(3,3), magneticBeam: fx(4,3),
   gridBeam: fx(0,4), pulseRing: fx(1,4), smallBurst: fx(2,4), bossBurst: fx(3,4), bladeSlash: fx(4,4),

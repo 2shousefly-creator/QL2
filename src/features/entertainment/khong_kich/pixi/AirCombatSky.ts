@@ -1,3 +1,5 @@
+import { combatGraphicsQuality } from '../airCombatGraphics';
+import { mirrorFacets,paintWeather,type WeatherBrush } from '../airCombatWeather';
 import { stormbreakerSkyTile } from "../airCombatStage3Art";
 import { magneticFlight, stormTile } from "../airCombatMagneticSky";
 import { Container, Graphics, Sprite } from "pixi.js";
@@ -38,7 +40,17 @@ export class AirCombatSky {
   private terrain = Array.from({ length: 3 }, () => ({ root: new Container(), ground: new Graphics(), landmarks: new Graphics(), revision: -1 }));
   private clouds: { sprite: Sprite; speed: number; alpha: number; haze: boolean }[] = [];
   private wind = new Graphics();
-  constructor(assets: AirCombatAssets) {
+  private reflection?:Container;
+  private weather=new Container();
+  private streaks:Sprite[]=[];
+  private used=0;
+  private brush:WeatherBrush=(cell,x,y,w,h,r,alpha,color)=>{
+    let s=this.streaks[this.used++];
+    if(!s){s=new Sprite();s.anchor.set(.5);this.weather.addChild(s);this.streaks.push(s);}
+    s.visible=true;s.texture=this.assets.bursts[cell];s.position.set(x,y);s.width=w;s.height=h;
+    s.rotation=r;s.alpha=alpha;s.tint=color;
+  };
+  constructor(private assets: AirCombatAssets) {
     this.root.addChild(new Graphics().rect(0, 0, 360, 640).fill(0x3b5547));
     this.mirage = new Sprite(assets.mirageSky); this.mirageNext = new Sprite(assets.mirageSky);
     for(const sprite of [this.mirage,this.mirageNext]){sprite.anchor.set(.5);sprite.width=408;sprite.height=702;sprite.visible=false;}
@@ -58,6 +70,15 @@ export class AirCombatSky {
     this.atmosphere.tint = 0x244c69;
     this.atmosphere.alpha = .24;
     this.root.addChild(this.atmosphere, this.storm, this.stormNext, this.stormShade, this.stormbreaker, this.stormbreakerNext, this.mirage, this.mirageNext, this.mirageShade);
+    if (assets.mirageSky) {
+      const glass = new Graphics(), sky = new Sprite(assets.mirageSky);
+      for (const points of mirrorFacets) glass.poly(points).fill(0xffffff);
+      this.reflection = new Container();
+      sky.anchor.set(.5); sky.width=416; sky.height=728; sky.scale.x*=-1;
+      sky.alpha=.57; sky.tint=0xddaefa; sky.mask=glass;
+      this.reflection.addChild(sky,glass);
+      this.root.addChild(this.reflection);
+    }
     for (let layer = 0; layer < 3; layer++) {
       for (let i = 0; i < 4; i++) {
         const sprite = new Sprite(assets.effect(i % 2 ? "haze" : "cloud"));
@@ -75,15 +96,24 @@ export class AirCombatSky {
       const x = (i * 73) % 360, y = (i * 131) % 780 - 100;
       this.wind.moveTo(x, y).lineTo(x - 2, y + 18).stroke({ color: 0xd4e7f4, width: 0.6, alpha: 0.055 });
     }
-    this.root.addChild(this.wind, this.stormWind);
+    this.root.addChild(this.wind, this.stormWind,this.weather);
     this.solo=new Sprite(assets.soloArena);
     this.solo.anchor.set(.5);this.solo.position.set(180,320);
-    const scale=Math.max(360/assets.soloArena.width,640/assets.soloArena.height);this.solo.scale.set(scale);
+    if(assets.soloArena)this.solo.scale.set(Math.max(360/assets.soloArena.width,640/assets.soloArena.height));
     this.solo.visible=false;this.root.addChild(this.solo);
   }
   update(delta: number, world: CombatWorld, reducedMotion: boolean) {
     this.solo.visible=!!world.duel;
     if(world.duel){for(const child of this.root.children)child.visible=child===this.solo;return;}
+    if(this.reflection){
+      this.reflection.visible=!!world.mirage&&!reducedMotion&&combatGraphicsQuality()!=='low';
+      const sky=this.reflection.children[0];
+      sky.position.set(180+Math.sin(world.elapsed*.34)*9,320+Math.sin(world.elapsed*.16)*33);
+      sky.skew.x=Math.cos(world.elapsed*.26)*.023;
+    }
+    this.weather.visible=true;
+    this.used=0;paintWeather(world,this.brush,reducedMotion);
+    for(let i=this.used;i<this.streaks.length;i++)this.streaks[i].visible=false;
     this.mirageShade.visible=this.mirage.visible=this.mirageNext.visible=!!world.mirage;
     if(world.mirage){
       this.storm.visible=this.stormNext.visible=this.stormWind.visible=this.stormShade.visible=this.wind.visible=this.atmosphere.visible=this.stormbreaker.visible=this.stormbreakerNext.visible=false;
@@ -101,7 +131,8 @@ export class AirCombatSky {
       for(const cloud of this.clouds) cloud.sprite.visible=false;
       return;
     }
-    for(const cloud of this.clouds) cloud.sprite.visible=true;
+    const quality=combatGraphicsQuality(),clouds=quality==='low'?4:quality==='medium'?8:12;
+    for(let i=0;i<this.clouds.length;i++)this.clouds[i].sprite.visible=i<clouds;
     const magnetic = !!world.magnetic;
     this.storm.visible = magnetic; this.stormNext.visible = magnetic; this.stormWind.visible = magnetic; this.stormShade.visible = magnetic;
     this.atmosphere.visible = !magnetic;

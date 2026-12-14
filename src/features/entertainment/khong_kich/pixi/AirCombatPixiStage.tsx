@@ -18,7 +18,7 @@ export const AirCombatPixiStage = React.forwardRef<HTMLDivElement, React.HTMLAtt
 export async function createLegacyPresentation(host: HTMLDivElement, stageId = 1, world?:CombatWorld): Promise<AirCombatPresentation> {
   if(isSquadStage(stageId ?? 0)&&world)return (await import('./HivePresentation')).createHivePresentation(host,world,false);
   const { drawLegacyWorld, loadSoloCanvasAssets, loadMirageCanvasAssets, loadStormbreakerCanvasAssets, loadMagneticCanvasAssets, loadAstraCanvasAssets } = await import("../AirCombatLegacyRenderer");
-  await Promise.all([loadGeneratedCanvas(world),loadAstraCanvasAssets(),...(stageId===0?[loadSoloCanvasAssets(),loadMirageCanvasAssets()]:[]),...(stageId===2?[loadMagneticCanvasAssets()]:stageId===3?[loadStormbreakerCanvasAssets()]:stageId===4?[loadMirageCanvasAssets()]:[])]);
+  await Promise.all([loadGeneratedCanvas(world),loadAstraCanvasAssets(),...(stageId===0?[loadSoloCanvasAssets()]:[]),...(stageId===2?[loadMagneticCanvasAssets()]:stageId===3?[loadStormbreakerCanvasAssets()]:stageId===4?[loadMirageCanvasAssets()]:[])]);
   let magneticEndAge = 0;
   let renderedWorld: CombatWorld | undefined;
   const canvas = document.createElement("canvas");
@@ -35,7 +35,7 @@ export async function createLegacyPresentation(host: HTMLDivElement, stageId = 1
     render(world, delta, reducedMotion) {
       if (document.hidden) return;
       reducedMotion=reducedMotion||combatGraphicsQuality()==='low';
-      if (renderedWorld !== world) { renderedWorld = world; healthBars.clear(); magneticEndAge = 0; }
+      if (renderedWorld !== world) { renderedWorld = world; healthBars.clear(); stormbreakerPresentation.clear(); magneticEndAge = 0; }
       context.setTransform(canvas.width / 360, 0, 0, canvas.height / 640, 0, 0);
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';

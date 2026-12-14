@@ -1,6 +1,6 @@
 import { Assets, Rectangle, Texture } from 'pixi.js';
 import { AIRCRAFT_EXHAUST_URLS, AIRCRAFT_EXHAUST_FRAMES, exhaustOwners, exhaustTextureId } from '../airCombatExhaustArt';
-import { GENERATED_ART, generatedBundles, type GeneratedSubject } from '../airCombatGeneratedArt';
+import { GENERATED_ART, requiredPages, generatedBundles, type GeneratedSubject } from '../airCombatGeneratedArt';
 import type { CombatWorld } from '../airCombatRuntime';
 import { CLEAN_SKILL_ART } from '../airCombatSkillVfxFrames';
 
@@ -10,7 +10,7 @@ export const generatedTextureRig=new WeakMap<Texture,RigTexture>();
 export async function loadGeneratedTextures(world?:CombatWorld) {
   const bundles=generatedBundles(world);
   const pages=new Map<string,Texture>();
-  await Promise.all(Object.entries(GENERATED_ART.pages).filter(([,p])=>bundles.has(p.bundle)).map(async([key,p])=>{
+  await Promise.all(requiredPages(bundles).map(async([key,p])=>{
     pages.set(key,await Assets.load<Texture>(p.url));
   }));
   const subjects=new Map<string,RigTexture>();
@@ -42,7 +42,7 @@ export async function loadGeneratedTextures(world?:CombatWorld) {
     if(layers.core)generatedTextureRig.set(layers.flat,rig);
   }
   return {
-    texture:(id:string)=>cleanTextures.get(id)??subjects.get(id)?.layers.flat,
+    texture:(id?:string)=>!id?undefined:id.endsWith(':light')?subjects.get(id.slice(0,-6))?.layers.light:cleanTextures.get(id)??subjects.get(id)?.layers.flat,
     destroy:()=>{for(const rig of subjects.values())for(const t of Object.values(rig.layers))t.destroy(false);for(const t of cleanTextures.values())t.destroy(false);cleanTextures.clear();cleanSources.clear();subjects.clear();pages.clear();},
   };
 }

@@ -1,116 +1,121 @@
-import { Container, MeshPlane, NoiseFilter, Rectangle, Sprite } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite } from 'pixi.js';
 import { generatedTextureRig, type RigTexture } from './GeneratedArtTextures';
 import { combatGraphicsQuality } from '../airCombatGraphics';
 
-export interface RigPose { charge?:number; recoil?:number; phase?:number; hit?:number; progress?:number }
+export interface RigPose {
+ charge?:number; recoil?:number; phase?:number; hit?:number; progress?:number;
+ damage?:number; elite?:boolean; bank?:number; entrance?:number;
+}
 const poses=new WeakMap<Sprite,RigPose>();
 export const setGeneratedRigPose=(sprite:Sprite,pose:RigPose)=>poses.set(sprite,pose);
-interface Part { mesh:MeshPlane; rest:Float32Array; side:number }
-interface Rig { root:Container; parts:Part[]; light:Sprite; art:RigTexture; material?:NoiseFilter }
+const rest:RigPose={};
+interface Joint { part:Sprite; side:number; pivot:number }
+interface Rig { root:Container; parts:Joint[]; light:Sprite; art:RigTexture; scars?:Graphics; reflection?:Sprite }
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
-// Authored smooth attack/settle keyframe envelope. Time is supplied by the renderer.
-const keyframe=(t:number)=>t<.16?t/.16:t<.48?1-(t-.16)*.28:t<.78?.91-(t-.48)*2.7:(1-t)*.46;
+const isCrown=(id:string)=>id==='tempest_crown'||id==='tempest_weakpoint';
 
-/** A pool belongs to one renderer/owner and never reads or mutates combat RNG or damage. */
+/** Local coordinates only. The renderer owns world position, reflection, heading and clock. */
 export class GeneratedRigPool {
-  private root=new Container();
-  private live=new Map<number,Rig>();
-  private free:Rig[]=[];
-  private seen=new Set<number>();
-  private breaking:{rig:Rig;at:number;alpha:number;origins:{x:number;y:number}[]}[]=[];
-  private now=0;
-  private reduced=true;
-  constructor(parent:Container,private limit=96){parent.addChild(this.root);}
-  begin(now=0,reduced=true){this.now=now;this.reduced=reduced;this.seen.clear();}
-  shatter(id:number,now:number,reduced:boolean){
-    const rig=this.live.get(id);if(!rig||reduced)return;
-    this.live.delete(id);this.breaking.push({rig,at:now,alpha:rig.root.alpha,origins:rig.parts.map(p=>({x:p.mesh.x,y:p.mesh.y}))});
+ private root=new Container();
+ private live=new Map<number,Rig>();
+ private free:Rig[]=[];
+ private seen=new Set<number>();
+ private breaking:{rig:Rig;at:number;alpha:number}[]=[];
+ private now=0;
+ constructor(parent:Container,private limit=96){parent.addChild(this.root);}
+ begin(now=0,_reduced=true){this.now=now;this.seen.clear();}
+ shatter(id:number,now:number,reduced:boolean){
+  const rig=this.live.get(id);if(!rig||reduced)return;
+  this.live.delete(id);
+  this.breaking.push({rig,at:now,alpha:rig.root.alpha});
+ }
+ private create(art:RigTexture):Rig {
+  const root=new Container(),n=art.subject.size,boss=art.subject.kind==='bosses';
+  root.boundsArea=new Rectangle(-n*.65,-n*.65,n*1.3,n*1.3);
+  let reflection:Sprite|undefined,scars:Graphics|undefined;
+  if(art.subject.id==='parallax_zero'){
+   reflection=new Sprite(art.layers.flat);reflection.anchor.set(.5);reflection.tint=0xae68de;
+   root.addChild(reflection);
   }
-  private create(art:RigTexture):Rig {
-    const root=new Container(),n=art.subject.size;
-    root.boundsArea=new Rectangle(-n*.6,-n*.6,n*1.2,n*1.2);
-    const parts=['core','port','starboard'].map((name,i)=>{
-      const mesh=new MeshPlane({texture:art.layers[name],verticesX:9,verticesY:5});
-      mesh.autoResize=false;mesh.position.set(-n/2,-n/2);
-      root.addChild(mesh);
-      return {mesh,rest:new Float32Array(mesh.geometry.getAttribute('aPosition').buffer.data),side:i===0?0:i===1?-1:1};
-    });
-    const light=new Sprite(art.layers.light);light.anchor.set(.5);light.blendMode='add';root.addChild(light);
-    // A bounded boss-only material shader, never a full-screen postprocess.
-    const material=art.subject.kind==='bosses'?new NoiseFilter({noise:.055,seed:.5}):undefined;
-    this.root.addChild(root);return{root,parts,light,art,material};
+  const parts=['port','starboard','core'].map((name,i)=>{
+   const part=new Sprite(art.layers[name]),side=i===0?-1:i===1?1:0;
+   const pivot=side*n*(isCrown(art.subject.id)?0:.11);
+   part.anchor.set(.5+pivot/n,.5);root.addChild(part);
+   return {part,side,pivot};
+  });
+  const light=new Sprite(art.layers.light);light.anchor.set(.5);light.blendMode='add';root.addChild(light);
+  if(boss){
+   scars=new Graphics();
+   scars.moveTo(-n*.22,-8).lineTo(-n*.15,9).lineTo(-n*.17,26).lineTo(-n*.095,49)
+    .moveTo(n*.22,-36).lineTo(n*.14,-12).lineTo(n*.18,-2).lineTo(n*.11,13).stroke({width:6,color:0x211424});
+   scars.moveTo(-n*.22,-8).lineTo(-n*.15,9).lineTo(-n*.17,26).lineTo(-n*.095,49).stroke({width:2,color:0xffad58});
+   root.addChild(scars);
   }
-  draw(id:number,sprite:Sprite,now:number,reduced:boolean):boolean {
-    const art=generatedTextureRig.get(sprite.texture);
-    if(!art||!sprite.visible||sprite.alpha<=0)return false;
-    const important=art.subject.kind==='bosses'||art.subject.kind==='aircraft';
-    // Tiny projectiles/hits stay in their original sprite pool. Silhouettes are never culled.
-    if(!important&&(Math.max(Math.abs(sprite.width),Math.abs(sprite.height))<28||combatGraphicsQuality()==='low'))return false;
-    let rig=this.live.get(id);
-    if(rig&&rig.art!==art){rig.root.visible=false;this.free.push(rig);this.live.delete(id);rig=undefined;}
-    if(!rig){
-      if(this.live.size>=this.limit&&!important)return false;
-      const index=this.free.findIndex(r=>r.art===art);
-      rig=index>=0?this.free.splice(index,1)[0]:this.create(art);this.live.set(id,rig);
-    }
-    this.seen.add(id);
-    const n=art.subject.size,pose=poses.get(sprite)??{},quality=combatGraphicsQuality();
-    const animated=!reduced&&quality!=='low';
-    const fluid=art.subject.mode==='fluid';
-    const charge=clamp(pose.charge??0),recoil=clamp(pose.recoil??0),phase=pose.phase??1;
-    const crown=art.subject.id==='tempest_crown',omega=art.subject.id==='stormbreaker_omega',parallax=art.subject.id==='parallax_zero';
-    const clock=now+(Math.abs(id)%17)*.13;
-    const cycle=keyframe((clock*(fluid?.75:.42))%1);
-    const strength=animated?(fluid?.026:important?.010:.007):0;
-    rig.root.visible=true;rig.root.position.copyFrom(sprite.position);rig.root.rotation=sprite.rotation;
-    rig.root.blendMode=sprite.blendMode;
-    rig.root.filters=sprite.filters;
-    rig.root.scale.set(sprite.width/n,sprite.height/n);rig.root.alpha=sprite.alpha;rig.root.tint=sprite.tint;
-    // Fixed authored dimensions and anchors: animation bounds never control scale.
-    const offset=(.5-sprite.anchor.x)*n;
-    for(const part of rig.parts){
-      part.mesh.x=-n/2+offset;part.mesh.y=-n/2+(.5-sprite.anchor.y)*n;
-      const {buffer}=part.mesh.geometry.getAttribute('aPosition');const points=buffer.data;
-      for(let i=0;i<points.length;i+=2){
-        const x=part.rest[i],y=part.rest[i+1],u=x/n,v=y/n;
-        // Each joint line is stationary. Only the material beyond it bends/deploys.
-        // Keep the whole central mesh band (including engine sockets) stationary.
-        // Grid columns at .25/.75 bound it, so interpolation cannot move a nozzle.
-        const joint=art.subject.kind==='aircraft'?.25:.375;
-        const wing=part.side<0?clamp((joint-u)/joint):part.side>0?clamp((u-(1-joint))/joint):0;
-        const center=part.side===0?Math.sin(clamp((u-.375)/.25)*Math.PI):0;
-        const along=Math.sin(v*Math.PI);
-        const deployment=charge*(omega?.026:parallax?.033:crown?.024:.016);
-        points[i]=x+part.side*wing*n*(strength*cycle+deployment)*along;
-        points[i+1]=y+wing*n*(fluid?Math.sin(clock*3+v*6)*strength:recoil*.025)*along;
-        if(fluid&&part.side===0)points[i]+=center*n*strength*Math.sin(clock*2.7+v*6)*along;
-        // The player's center chassis remains stable. Cannon recoil belongs to side mechanisms.
-        if(art.subject.kind==='bosses')points[i+1]+=center*n*.005*charge*along;
-        if(animated&&crown)points[i+1]+=wing*n*.016*Math.sin(clock*1.7+part.side+v*3)*along;
-        if(animated&&parallax)points[i+1]+=wing*n*.012*Math.sin(clock*2.3+part.side*phase)*along;
-      }
-      buffer.update();
-    }
-    rig.light.position.set(offset,(.5-sprite.anchor.y)*n);
-    rig.light.alpha=quality==='low'?.10:reduced?.16:Math.min(.46,.15+charge*.18+(pose.hit??0)*.12+(phase-1)*.025+Math.sin(clock*3)*.045);
-    rig.light.visible=true;
-    if(rig.material){
-      rig.material.seed=(clock*.07)%1;rig.material.noise=.035+charge*.04;
-      rig.light.filters=animated&&quality==='high'?[rig.material]:null;
-    }
-    sprite.renderable=false;
-    return true;
+  this.root.addChild(root);return {root,parts,light,art,scars,reflection};
+ }
+ draw(id:number,sprite:Sprite,now:number,reduced:boolean):boolean {
+  const art=generatedTextureRig.get(sprite.texture);
+  if(!art||!sprite.visible||sprite.alpha<=0)return false;
+  const {size:n,kind,id:key}=art.subject,quality=combatGraphicsQuality();
+  const hero=kind==='aircraft',boss=kind==='bosses',important=boss||hero;
+  if(!important&&(Math.max(sprite.width,sprite.height)<28||quality==='low'))return false;
+  let rig=this.live.get(id);
+  if(rig&&rig.art!==art){rig.root.visible=false;this.free.push(rig);this.live.delete(id);rig=undefined;}
+  if(!rig){
+   if(this.live.size>=this.limit&&!important)return false;
+   const index=this.free.findIndex(r=>r.art===art);
+   rig=index>=0?this.free.splice(index,1)[0]:this.create(art);this.live.set(id,rig);
   }
-  end(){
-    for(let i=this.breaking.length-1;i>=0;i--){
-      const entry=this.breaking[i],t=Math.max(0,(this.now-entry.at)/.65),rig=entry.rig;
-      rig.root.alpha=entry.alpha*Math.max(0,1-t);rig.light.alpha=Math.max(0,.8-t*2);
-      for(let p=0;p<rig.parts.length;p++){const part=rig.parts[p],origin=entry.origins[p];part.mesh.x=origin.x+part.side*rig.art.subject.size*t*.14;part.mesh.y=origin.y+rig.art.subject.size*t*(part.side===0?.04:.07);}
-      if(t>=1){rig.root.visible=false;this.free.push(rig);this.breaking.splice(i,1);}
-    }
-    for(const [id,rig] of this.live)if(!this.seen.has(id)){rig.root.visible=false;this.live.delete(id);this.free.push(rig);}
-    // Different effect identities can reuse numeric IDs; keep the dormant cache bounded.
-    while(this.free.length>this.limit){const old=this.free.shift()!;old.material?.destroy();old.root.destroy({children:true});}
+  this.seen.add(id);
+  const pose=poses.get(sprite)??rest,animated=!reduced&&quality!=='low';
+  const charge=clamp(pose.charge??0),phase=pose.phase??1,bank=pose.bank??0,damage=pose.damage??0;
+  const crown=isCrown(key),omega=key==='stormbreaker_omega',parallax=key==='parallax_zero';
+  const clock=now+(Math.abs(id)%17)*.13;
+  const rate=key==='terra'?1.45:pose.elite?3.8:art.subject.mode==='fluid'?5:2.7;
+  const beat=animated?Math.sin(clock*rate):0;
+  const {root,light,reflection,scars}=rig;
+  root.visible=true;root.position.copyFrom(sprite.position);root.rotation=sprite.rotation;
+  root.blendMode=sprite.blendMode;root.filters=sprite.filters;
+  root.scale.set(sprite.width/n,sprite.height/n);root.alpha=sprite.alpha;root.tint=sprite.tint;
+  const x=(.5-sprite.anchor.x)*n,y=(.5-sprite.anchor.y)*n;
+  for(const {part,side,pivot} of rig.parts){
+   const wing=side!==0;
+   const deployment=animated&&wing?(charge*.009+(phase-1)*.0018):0;
+   const amplitude=hero?key==='sylva'?.049:key==='riptide'?.04:.012:pose.elite?.055:omega?.047:.023;
+   part.position.set(x+pivot+side*n*deployment,y+(wing&&animated?(pose.recoil??0)*n*.014:0));
+   part.rotation=side*(crown?.108*beat:amplitude*beat+deployment+bank*side*.044);
+   part.scale.set(1-(wing?Math.max(0,bank*side)*.094:0),1);
+   part.tint=wing&&bank*side>.12?0xcdd6ed:0xffffff;
+   part.alpha=1;
+   if(animated&&parallax&&wing)part.y+=side*beat*n*.016;
   }
-  destroy(){for(const rig of [...this.live.values(),...this.free,...this.breaking.map(e=>e.rig)])rig.material?.destroy();this.root.destroy({children:true});this.live.clear();this.free.length=0;this.breaking.length=0;}
+  if(reflection){reflection.x=beat*n*.037;reflection.alpha=animated?.24:0;}
+  if(scars)scars.alpha=clamp((damage-.21)*1.45);
+  light.position.set(x,y);light.scale.set(1);
+  light.alpha=!animated?.11:Math.min(.65,.18+charge*.18+(pose.hit??0)*.12+(phase-1)*.036+beat*(key==='terra'?.14:.07)+(1-(pose.entrance??1))*.22);
+  sprite.renderable=false;return true;
+ }
+ end(){
+  for(let i=this.breaking.length-1;i>=0;i--){
+   const entry=this.breaking[i],{rig}=entry,{id,size,kind}=rig.art.subject;
+   const boss=kind==='bosses',crown=isCrown(id),omega=id==='stormbreaker_omega',parallax=id==='parallax_zero';
+   const t=clamp((this.now-entry.at)/(boss?.82:.38)),split=clamp((t-(boss?.24:0))*(boss?1.5:1));
+   rig.root.alpha=entry.alpha*clamp((1-t)*2.4);
+   if(rig.reflection)rig.reflection.alpha=clamp(1-5*t)*.52;
+   if(rig.scars)rig.scars.alpha=1-t;
+   rig.light.alpha=omega?1-t:clamp(1.15-t*1.55);
+   rig.light.scale.set(omega?1-t*.88:1);
+   for(const {part,side,pivot} of rig.parts){
+    part.x=pivot+side*size*split*(crown?.31:omega?.11:.2);
+    part.y=size*(side===0?-.06:side===1?.14:-.17)*split*split;
+    part.rotation=side*split*(crown?(side===1?1.53:.85):parallax?1.05:.53);
+    part.alpha=side?clamp((1-t)*1.63):clamp((.88-t)*3);
+    if(!side&&id==='leviathan')part.tint=0xff8952;
+   }
+   if(t>=1){rig.root.visible=false;this.free.push(rig);this.breaking.splice(i,1);}
+  }
+  for(const [id,rig] of this.live)if(!this.seen.has(id)){rig.root.visible=false;this.live.delete(id);this.free.push(rig);}
+  while(this.free.length>this.limit)this.free.shift()!.root.destroy({children:true});
+ }
+ destroy(){this.root.destroy({children:true});this.live.clear();this.free.length=0;this.breaking.length=0;}
 }

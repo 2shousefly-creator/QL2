@@ -1,3 +1,5 @@
+import { SquadDebris } from '../airCombatSquadArt';
+import { combatGraphicsQuality } from '../airCombatGraphics';
 import { FOREST_ART } from '../airCombatForestArt';
 import { combatResolution, observeCombatResolution, resizeCombatCanvas } from '../airCombatResolution';
 import { createHiveHud } from '../airCombatHiveHud';
@@ -23,6 +25,7 @@ function quietBackground(image:HTMLImageElement){
 const cssColor=(color:number)=>'#'+color.toString(16).padStart(6,'0');
 
 export async function createHivePresentation(host:HTMLDivElement,world:CombatWorld,webgl=true):Promise<AirCombatPresentation>{
+ const debris=new SquadDebris();
  const urls=hiveArtUrls(world.stageId),backgroundUrl=world.stageId===6?FOREST_ART.background:HIVE_ART.backgroundUrl;
  if(!webgl){
   const {drawLegacyWorld,loadAstraCanvasAssets}=await import('../AirCombatLegacyRenderer');
@@ -36,10 +39,16 @@ export async function createHivePresentation(host:HTMLDivElement,world:CombatWor
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Không thể tải đồ họa Màn 5');host.appendChild(canvas);
   const stopResolution=observeCombatResolution(host,ratio=>resizeCombatCanvas(canvas,ratio));
   const painter:HivePainter={
-   sprite(f,x,y,w,h,r=0,alpha=1,additive=false,flipY=false){
+   sprite(f,x,y,w,h,r=0,alpha=1,additive=false,flipY=false,tint=0xffffff){
     if(w<=0||h<=0||alpha<=0||y+h<0||y-h>640||x+w<0||x-w>360)return;
     const image=f.url===backgroundUrl?background:images.get(f.url);if(!image)return;
     const [sx,sy,sw,sh]=f.rect;ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.globalCompositeOperation=additive?'lighter':'source-over';
+    if(tint!==0xffffff){
+     // Canvas atmospherics use a soft color gradient without recoloring shared images.
+     ctx.scale(w/2,h/2);const grad=ctx.createRadialGradient(0,0,0,0,0,1);
+     grad.addColorStop(0,cssColor(tint));grad.addColorStop(1,cssColor(tint)+'00');
+     ctx.fillStyle=grad;ctx.fillRect(-1,-1,2,2);ctx.restore();return;
+    }
     if(flipY)ctx.scale(1,-1);
     ctx.drawImage(image,sx*image.width,sy*image.height,sw*image.width,sh*image.height,-w/2,-h/2,w,h);ctx.restore();
    },
@@ -50,7 +59,8 @@ export async function createHivePresentation(host:HTMLDivElement,world:CombatWor
   const views=new Map<CombatWorld,{accents:InstanceType<typeof CanvasCombatAccents>;bars:InstanceType<typeof HealthBarPresentation>}>(),hud=createHiveHud(host);
   return {
    render(w,dt,reduced){
-    if(document.hidden)return;ctx.setTransform(canvas.width/360,0,0,canvas.height/640,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,360,640);ctx.save();const shake=hiveExplosionShake(w,reduced);ctx.translate(shake.x,shake.y);paintHive(w,painter,reduced);
+    reduced=reduced||combatGraphicsQuality()==='low';
+    if(document.hidden)return;ctx.setTransform(canvas.width/360,0,0,canvas.height/640,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,360,640);ctx.save();const shake=hiveExplosionShake(w,reduced);ctx.translate(shake.x,shake.y);paintHive(w,painter,reduced);debris.draw(w,painter,dt,reduced);
     const actors=hiveActors(w);
     for(const actor of actors){
      let view=views.get(actor);if(!view){view={accents:new CanvasCombatAccents(),bars:new HealthBarPresentation()};views.set(actor,view);}
@@ -86,10 +96,10 @@ export async function createHivePresentation(host:HTMLDivElement,world:CombatWor
  const makePainter=(layer:Container,geometryOnTop=false)=>{
   const geometry=new Graphics(),sprites:Sprite[]=[];layer.addChild(geometry);let used=0;
   const painter:HivePainter={
-   sprite(f,x,y,w,h,r=0,alpha=1,additive=false,flipY=false){
+   sprite(f,x,y,w,h,r=0,alpha=1,additive=false,flipY=false,tint=0xffffff){
     if(w<=0||h<=0||alpha<=0||y+h<0||y-h>640||x+w<0||x-w>360)return;
     let sprite=sprites[used++];if(!sprite){sprite=new Sprite();sprite.anchor.set(.5);sprites.push(sprite);layer.addChild(sprite);}
-    sprite.visible=true;sprite.texture=texture(f);sprite.position.set(x,y);sprite.width=w;sprite.height=h;sprite.rotation=r;sprite.alpha=Math.max(0,Math.min(1,alpha));sprite.blendMode=additive?'add':'normal';
+    sprite.visible=true;sprite.tint=tint;sprite.texture=texture(f);sprite.position.set(x,y);sprite.width=w;sprite.height=h;sprite.rotation=r;sprite.alpha=Math.max(0,Math.min(1,alpha));sprite.blendMode=additive?'add':'normal';
     sprite.scale.y=Math.abs(sprite.scale.y)*(flipY?-1:1);
    },
    circle(x,y,r,color,alpha,fill=false,width=1.5){if(r<=0)return;geometry.circle(x,y,r);if(fill)geometry.fill({color,alpha});else geometry.stroke({color,alpha,width});},
@@ -104,9 +114,10 @@ export async function createHivePresentation(host:HTMLDivElement,world:CombatWor
  let lost=false;const onLost=(event:Event)=>{event.preventDefault();lost=true;};app.canvas.addEventListener('webglcontextlost',onLost);
  return {
   render(w,dt,reduced){
+    reduced=reduced||combatGraphicsQuality()==='low';
    if(lost)throw new Error('Không Kích WebGL context lost');if(document.hidden)return;
    const shake=hiveExplosionShake(w,reduced);camera.position.set(shake.x,shake.y);
-   scene.begin();paintHive(w,scene.painter,reduced);scene.end();
+   scene.begin();paintHive(w,scene.painter,reduced);debris.draw(w,scene.painter,dt,reduced);scene.end();
    const actors=hiveActors(w);
    for(const actor of actors){let view=views.get(actor);if(!view){view=AirCombatPixiRenderer.attachHiveActor(app,assets,aircraft);views.set(actor,view);}view.render(actor,dt,reduced);}
    for(const [actor,view] of views)if(!actors.includes(actor)){view.destroy();views.delete(actor);}

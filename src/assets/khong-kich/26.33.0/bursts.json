@@ -1,0 +1,22 @@
+{
+  "contact": {
+    "first": 0,
+    "count": 8
+  },
+  "normal": {
+    "first": 8,
+    "count": 14
+  },
+  "heavy": {
+    "first": 22,
+    "count": 20
+  },
+  "elite": {
+    "first": 42,
+    "count": 24
+  },
+  "boss": {
+    "first": 66,
+    "count": 32
+  }
+}

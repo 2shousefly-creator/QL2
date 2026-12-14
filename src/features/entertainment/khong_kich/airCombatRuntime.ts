@@ -690,6 +690,9 @@ interface RuntimePools {
 interface VisualEventBase {
     basicImpact?: boolean;
     tint?: string;
+    /** Presentation identity only, captured before the pooled enemy is recycled. */
+    destroyedType?: EnemyType;
+    destroyedId?: number;
     killTier?: "normal" | "elite" | "boss";
     ultimateEffect?:UltimateVisualKey;
     rankEffect?: RankEffect;
@@ -4035,7 +4038,12 @@ function destroyEnemy(world: CombatWorld, enemyIndex: number): void {
             for (let i = 0; i < 4; i++) magneticFx(world, "bossBurst", enemy.x + (i % 2 ? 30 : -30), enemy.y + (i < 2 ? -25 : 25), 80, .65, 0, .12 + i * .16);
         }
     }
-    emitVisual(world, { kind: "explosion", x: enemy.x, y: enemy.y, size: enemy.radius * 3, boss: target.boss, killTier: target.boss ? "boss" : target.elite ? "elite" : "normal", magneticDeath: !!world.magnetic || !!world.stormbreaker || !!world.mirage });
+    emitVisual(world, {
+        kind: "explosion", x: enemy.x, y: enemy.y, size: enemy.radius * 3,
+        destroyedType: enemy.type, destroyedId: enemy.id,
+        boss: target.boss, killTier: target.boss ? "boss" : target.elite ? "elite" : "normal",
+        magneticDeath: !!world.magnetic || !!world.stormbreaker || !!world.mirage,
+    });
     if (!enemy.rewardless) {
         world.score += config.score * getComboMultiplier(world.comboKills);
         world.comboKills++; world.comboTimer = 4;

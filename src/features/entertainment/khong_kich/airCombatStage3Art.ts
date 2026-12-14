@@ -25,7 +25,7 @@ export const STAGE3_ENEMY_ART = {
   omega_storm_node: ship(14),
   storm_conductor: ship(15),
 };
-export const STAGE3_EMISSIVE_ART = Object.fromEntries(Object.keys(STAGE3_ENEMY_ART).map((key,i)=>[key,{atlas:"stage3Emissive",rect:[i%4/4,Math.floor(i/4)/4,1/4,1/4]}])) as Record<keyof typeof STAGE3_ENEMY_ART,AtlasFrame>;
+export const STAGE3_EMISSIVE_ART = Object.fromEntries(Object.keys(STAGE3_ENEMY_ART).map((key,i)=>[key,{generated:key+":light",atlas:"stage3Emissive",rect:[i%4/4,Math.floor(i/4)/4,1/4,1/4]}])) as Record<keyof typeof STAGE3_ENEMY_ART,AtlasFrame>;
 export const STORMBREAKER_BOSS_ART: readonly AtlasFrame[] = [0,1,2,3].map(i=>({atlas:"stage3Boss",rect:[i%2/2,Math.floor(i/2)/2,1/2,1/2]}));
 export const stormEnemyFrame = (e: EnemyEntity, phase: number): AtlasFrame => e.type === "boss" ? STORMBREAKER_BOSS_ART[Math.max(0,Math.min(3,phase-1))] : STAGE3_ENEMY_ART[e.type as keyof typeof STAGE3_ENEMY_ART];
 const fx = (i: number): AtlasFrame => ({atlas:"stage3Vfx",rect:[i%8/8,Math.floor(i/8)/6,1/8,1/6]});

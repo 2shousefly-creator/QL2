@@ -11,11 +11,7 @@ export class AirCombatSpritePool {
   private reduced=true;
   constructor(private parent: Container, private limit: number) { this.rigs=new GeneratedRigPool(parent,Math.min(limit,96)); }
   begin(time=0,reduced=true) { this.time=time;this.reduced=reduced;this.seen.clear();this.rigs.begin(time,reduced); }
-  shatterAt(x:number,y:number,time:number,reduced:boolean) {
-    let selected:number|undefined,nearest=40;
-    for(const [id,sprite] of this.live){const distance=Math.hypot(sprite.x-x,sprite.y-y);if(distance<nearest){nearest=distance;selected=id;}}
-    if(selected!==undefined)this.rigs.shatter(selected,time,reduced);
-  }
+  shatter(id:number,time:number,reduced:boolean) { this.rigs.shatter(id,time,reduced); }
   get(id: number, texture: Texture): Sprite | null {
     let sprite = this.live.get(id);
     if (!sprite) {

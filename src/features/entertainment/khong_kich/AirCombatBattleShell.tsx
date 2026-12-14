@@ -153,6 +153,7 @@ export const AirCombatBattleShell: React.FC<AirCombatBattleProps> = ({
 }) => {
   const statusStripRef = useRef<StatusStripHandle>(null);
   const respawnNoticeRef = useRef<HTMLDivElement>(null);
+  const ignitionRef=useRef<{world:CombatWorld;last:number;casts:Partial<Record<SkillId,number>>}|null>(null);
   const durationNodes = useRef<Partial<Record<SkillId, HTMLSpanElement | null>>>({});
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [rendererState, setRendererState] = useState<"loading" | "pixi" | "legacy" | "failed">("loading");
@@ -460,9 +461,22 @@ export const AirCombatBattleShell: React.FC<AirCombatBattleProps> = ({
             if(respawnNotice.textContent!==message)respawnNotice.textContent=message;
           }
         }
+        if(ignitionRef.current?.world!==world)ignitionRef.current={world,last:0,casts:{}};
+        const visual=ignitionRef.current;
+        for(const event of world.visualEvents)if(event.id>visual.last){
+          visual.last=event.id;
+          if(event.kind==='skill_ignition'&&event.skillId)visual.casts[event.skillId]=event.at??world.elapsed;
+        }
         for (const id of skillIds) {
           const node = durationNodes.current[id], timer = getActiveSkillDuration(world, id);
-          if (node) { node.hidden = !timer; node.style.setProperty("--skill-duration", String(timer ? timer.progress ?? 1 : 0)); }
+          if(node){
+            const age=world.elapsed-(visual.casts[id]??-Infinity);
+            const progress=Math.max(0,Math.min(1,timer?.progress??1));
+            node.hidden=!timer;
+            node.style.setProperty('--skill-duration',String(progress));
+            node.style.opacity=String(timer&&timer.remaining!==null?Math.min(1,.28+timer.remaining*4):1);
+            node.parentElement?.style.setProperty('--ignition',String(reducedMotion?0:Math.max(0,1-age/.38)));
+          }
         }
         try { presentation.render(world, visualDelta, reducedMotion); }
         catch {
@@ -791,6 +805,7 @@ export const AirCombatBattleShell: React.FC<AirCombatBattleProps> = ({
               key={skillId}
               type="button"
               data-skill-id={skillId}
+              data-ready={availability.available&&!active&&!locked}
               data-combat-tooltip-trigger="skill"
               data-primary-skill={expansionState(worldRef.current.aircraft).primarySkill === skillId}
               data-skill-cost={values.cost}
@@ -804,7 +819,7 @@ export const AirCombatBattleShell: React.FC<AirCombatBattleProps> = ({
               onPointerCancel={(event) => finishSkillPress(event, true)}
               onLostPointerCapture={(event) => finishSkillPress(event, true)}
               onContextMenu={(event) => event.preventDefault()}
-              style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none", touchAction: "none" }}
+              style={{ "--pilot-light":aircraft.accent, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none", touchAction: "none" } as React.CSSProperties}
               className={`relative flex w-full h-full min-h-11 touch-none select-none flex-col items-center justify-center overflow-hidden rounded-none border text-center shadow-lg backdrop-blur transition-transform active:scale-95 ${active ? "border-emerald-200 bg-emerald-500/30 text-emerald-50 shadow-emerald-500/20" : unavailable ? "border-slate-700 bg-black/80 text-slate-500" : "border-cyan-200/70 bg-gradient-to-br from-cyan-950/95 to-indigo-950/95 text-cyan-50 shadow-cyan-500/15"}`}
             >
               <span className={`absolute left-1 top-1 z-20 rounded px-1 text-[11px] font-black ${hud.stats.resourceKind === "mana" ? "bg-sky-950/90 text-sky-200" : "bg-violet-950/90 text-violet-200"}`}>{skillId === "escort_drone" ? `${Number(values.upkeepPerSecond.toFixed(1))}/s` : free ? 0 : Math.round(values.cost)}</span>
@@ -814,7 +829,7 @@ export const AirCombatBattleShell: React.FC<AirCombatBattleProps> = ({
               <SkillUpgradeIcon skillId={skillId} rank={Math.max(1,rank)} className="combat-skill-icon relative z-10" />
               </span>
               <span className="air-rank-nodes" aria-label={`Cấp ${rank}/${SKILL_RANKS[skillId].length}`}>{SKILL_RANKS[skillId].map(row=><i key={`${row.rank}:${rank}`} data-earned={row.rank<=rank} data-next={allocatable&&row.rank===rank+1} data-new={row.rank===rank&&state.coreState.time-(state.skillUpAt[skillId]??-Infinity)<2}/>)}</span>
-              {rank>0&&<span key={`up:${rank}`} className="air-skill-up-vfx" aria-hidden="true"/>}
+              {rank>0&&!reducedMotion&&state.coreState.time-(state.skillUpAt[skillId]??-Infinity)<.85&&<span key={`up:${rank}`} className="air-skill-up-vfx" aria-hidden="true"/>}
               {locked&&<span className="air-skill-lock" aria-hidden="true">🔒</span>}
               {blockingCooldown&&<span className="air-skill-block-overlay" aria-label={`Hồi chiêu ${formatCooldownSeconds(cooldown)}`}>
                 <span className="air-skill-cooldown-mask" style={{"--skill-cooldown-progress":availability.cooldownProgress} as React.CSSProperties}/>
