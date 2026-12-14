@@ -7,6 +7,7 @@ import type {
 } from "./farmTypes";
 import { DEFAULT_FARM_WEATHER_SEED } from "./farmMigration";
 import { projectPenState, settlePlotState } from "./farmEngine";
+import { getSoilMoistureLossMultiplier } from "./farmUpgrades";
 import { getLivingAnimalCount } from "./animalLifecycle";
 
 export const HARVEST_REWARD_FLOAT_DURATION_MS = 2_000;
@@ -41,15 +42,6 @@ export interface FarmAttentionState {
   shouldShowNavigationBadge: boolean;
 }
 
-function derivePlotPresentation(
-  plot: FarmPlotState,
-  plotIndex: number,
-  weatherSeed: number,
-  now: number
-): FarmPlotState {
-  return settlePlotState(plot, plotIndex, now, weatherSeed);
-}
-
 /**
  * Pure, ephemeral view of wall-clock progress. It never mutates or persists Farm.
  */
@@ -59,10 +51,11 @@ export function getFarmPresentationState(
 ): FarmPresentationState {
   const weatherSeed = farm.weatherSeed ?? DEFAULT_FARM_WEATHER_SEED;
   const pen = projectPenState(farm, now);
+  const moistureLoss = getSoilMoistureLossMultiplier(farm);
 
   return {
     plots: farm.plots.map((plot, plotIndex) =>
-      derivePlotPresentation(plot, plotIndex, weatherSeed, now)
+      settlePlotState(plot, plotIndex, now, weatherSeed, moistureLoss)
     ),
     penAnimals: pen.penAnimals,
     penFeedBuffValue: pen.penFeedBuffValue,

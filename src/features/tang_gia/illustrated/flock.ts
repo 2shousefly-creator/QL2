@@ -1,3 +1,4 @@
+import { trough } from './plan';
 import { Brush, glint, ink, cream, red, jade, gold, TAU, dice, mix, clamp, type XY } from './brush';
 import type { AnimalTypeId } from '../farmTypes';
 import type { MobileAnimal } from '../mobile/mobileTypes';
@@ -64,8 +65,9 @@ export class Flock {
         f.dest = rain
           ? { x: 903 + r() * 227, y: 607 + r() * 50 }
           : feed > 0 && r() < 0.21
-            ? { x: 820 + r() * 44, y: 603 + r() * 60 }
+            ? { x: trough.x - 34 + r() * 68, y: trough.y + 22 + r() * 11 }
             : { x: 821 + r() * 322, y: 581 + r() * 171 };
+        if (Math.abs(f.dest.x - trough.x) < 58) f.dest.y = Math.max(f.dest.y, trough.y + 22);
         if (f.dest.x > 1015) f.dest.y = clamp(f.dest.y, 633, 703);
         f.next = t + 5 + r() * 5;
       }
@@ -93,132 +95,113 @@ export class Flock {
         }
       }
       f.x = clamp(f.x, 816, 1150);
-      f.y = clamp(f.y, f.x > 1018 ? 622 : 565, f.x > 1021 ? 713 : 762);
+      const atTrough = Math.abs(f.x - trough.x) < 58;
+      f.y = clamp(f.y, atTrough ? trough.y + 20 : f.x > 1018 ? 622 : 565, f.x > 1021 ? 713 : 762);
+      if (atTrough && !f.walking && f.y < trough.y + 37 && feed > 0) {
+        f.dir = f.x < trough.x ? 1 : -1;
+        f.peck = true;
+      }
     }
     return this.flock.values();
   }
 }
-export function fowl(
-  b: Brush,
-  f: Pick<Bird, 'dir' | 'peck' | 'walking' | 'seed' | 'size'> & {
-    animal: Pick<MobileAnimal, 'species'> & Partial<MobileAnimal>;
-  },
-  time: number,
-  selected: boolean,
-  bounce: number,
-) {
-  const a = f.animal,
-    k = a.species,
-    t = time + f.seed;
+export type BirdAction = 'idle' | 'walk' | 'peck' | 'dead';
+export function fowl(b: Brush, k: AnimalTypeId, action: BirdAction, t: number) {
+  const walking = action === 'walk';
   const [body, head] = feathers[k],
     duck = k === 'duck' || k === 'muscovy_duck' || k === 'goose';
   const long = k === 'ostrich' || k === 'goose',
-    stride = f.walking ? Math.sin(t * 10) : 0;
+    stride = walking ? Math.sin(t) : 0;
   const step = long ? 7 : 4;
-  const peck = f.peck ? (1 + Math.sin(t * 9)) * 0.5 : 0;
-  b.shade(0, 1, 19 * f.size, 6 * f.size);
-  if (selected) b.oval(0, 0, 24 * f.size, 9 * f.size, null, '#fff5a5', 2.5);
+  const peck = action === 'peck' ? Math.pow(0.5 - Math.cos(t) * 0.5, 2) : 0;
+  const breath = walking ? 0 : Math.sin(t) * 0.85;
+  const flutter = walking
+    ? 0.14 * Math.sin(t * 2)
+    : action === 'peck'
+      ? -0.24 * peck
+      : 0.35 * Math.pow(Math.max(0, Math.cos(t)), 6) * Math.sin(t * 4);
+  if (action === 'dead') {
+    b.box(-13, -26, 26, 26, 7, '#afa599', ink);
+    b.path('M-5 -19L5 -9M5 -19L-5 -9', null, '#67534f', 3);
+    b.flower(10, -3, 5, cream);
+    return;
+  }
+  for (const s of [-1, 1]) {
+    const x = s * 4 + s * step * stride;
+    const y = -1 - (walking ? Math.max(0, s * Math.cos(t)) * (long ? 5 : 3.5) : 0);
+    b.line(s * 4, -11, x, y, '#984f29', 2.5);
+    b.line(x - 1, y, x + 4, y + 0.4, '#f5a338', 3);
+  }
   b.at(
     0,
-    -bounce * 9,
+    -(long ? 17 : 13) - Math.abs(stride) * 2 + breath + peck * 2,
     () => {
-      if (a.dead) {
-        b.box(-13, -26, 26, 26, 7, '#afa599', ink);
-        b.path('M-5 -19L5 -9M5 -19L-5 -9', null, '#67534f', 3);
-        b.flower(10, -3, 5, cream);
-        return;
-      }
-      for (const s of [-1, 1]) {
-        const x = s * 4 + s * step * stride;
-        b.line(s * 4, -11, x, -1, '#984f29', 2.5);
-        b.line(x - 1, -1, x + 4, -1, '#f5a338', 3);
-      }
+      if (k === 'peafowl' || k === 'turkey') {
+        for (let i = -3; i <= 3; i++)
+          b.at(
+            -9,
+            0,
+            () => {
+              b.oval(0, -15, 5.4, 15, k === 'turkey' ? '#994832' : '#3f9768', ink, 1.2);
+              b.oval(0, -24, 3, 4, gold);
+              b.oval(0, -24, 1.8, 2.6, k === 'peafowl' ? '#255696' : '#8c4e2b');
+            },
+            1,
+            1,
+            i * 0.37 - 0.68 + Math.sin(t + i * 0.23) * 0.075,
+          );
+      } else
+        b.path(k === 'pheasant' ? 'M-8 5L-40 -5L-10 -5Z' : 'M-7 4L-21 -11L-13 -8L-11 -13L-3 -4Z', body, ink, 1.6);
+      b.oval(0, 0, 15, duck ? 9 : 11, b.wash(-10, 21, mix(body, glint, 0.4), body, mix(body, ink, 0.2)), ink, 1.9);
       b.at(
+        -1,
         0,
-        -(long ? 17 : 13) - Math.abs(stride) * 2,
         () => {
-          if (k === 'peafowl' || k === 'turkey') {
-            for (let i = -3; i <= 3; i++)
-              b.at(
-                -9,
-                0,
-                () => {
-                  b.oval(0, -15, 5.4, 15, k === 'turkey' ? '#994832' : '#3f9768', ink, 1.2);
-                  b.oval(0, -24, 3, 4, gold);
-                  b.oval(0, -24, 1.8, 2.6, k === 'peafowl' ? '#255696' : '#8c4e2b');
-                },
-                1,
-                1,
-                i * 0.37 - 0.68,
-              );
-          } else
-            b.path(
-              k === 'pheasant' ? 'M-8 5L-40 -5L-10 -5Z' : 'M-7 4L-21 -11L-13 -8L-11 -13L-3 -4Z',
-              body,
-              ink,
-              1.6,
-            );
-          b.oval(
-            0,
-            0,
-            15,
-            duck ? 9 : 11,
-            b.wash(-10, 21, mix(body, glint, 0.4), body, mix(body, ink, 0.2)),
-            ink,
-            1.9,
-          );
-          b.at(
-            -1,
-            0,
-            () => {
-              b.path('M-12 -3Q-6 -8 3 -4 Q8 1 2 5Q-5 9 -12 -3Z', mix(body, head, 0.44), mix(body, ink, 0.48), 1.3);
-              if (k === 'guinea_fowl' || k === 'quail')
-                for (let j = 0; j < 4; j++) b.oval(j * 3 - 7, j % 2 ? 2 : -2, 1, 1.2, cream);
-            },
-            1,
-            1,
-            bounce * Math.sin(t * 18),
-          );
-          b.at(
-            10,
-            -4,
-            () => {
-              const h = long ? -16 : -4;
-              if (long) {
-                b.line(0, 4, 1, h, ink, 8);
-                b.line(0, 4, 1, h, head, 5);
-              }
-              b.at(1, h, () => {
-                b.oval(0, 0, 8, 8, head, ink, 1.7);
-                if (k === 'muscovy_duck' || k === 'turkey') b.oval(3, 0, 5, 6, red);
-                if (k === 'chicken' || k === 'turkey' || k === 'pheasant') {
-                  for (const j of [-1, 0, 1]) b.oval(j * 3, -8, 2.7, j ? 3 : 4.5, red, '#933827', 0.75);
-                  b.oval(4, 6, 2.4, 3.5, red);
-                }
-                if (k === 'peafowl' || k === 'guinea_fowl')
-                  for (let i = -1; i <= 1; i++) {
-                    b.line(0, -6, i * 4, -12, ink, 1.1);
-                    b.oval(i * 4, -12, 1.7, 1.7, jade);
-                  }
-                b.path(duck ? 'M6 0L16 1Q18 6 6 5Z' : 'M6 -1L14 2L6 5Z', gold, '#864127', 1.35);
-                b.oval(2, -1, 2.5, 2.9, glint);
-                b.oval(3, -1, 1.65, 2.15, '#352028');
-                b.oval(3, -2, 0.6, 0.6, glint);
-              });
-            },
-            1,
-            1,
-            peck * 1.91,
-          );
+          b.path('M-12 -3Q-6 -8 3 -4 Q8 1 2 5Q-5 9 -12 -3Z', mix(body, head, 0.44), mix(body, ink, 0.48), 1.3);
+          if (k === 'guinea_fowl' || k === 'quail')
+            for (let j = 0; j < 4; j++) b.oval(j * 3 - 7, j % 2 ? 2 : -2, 1, 1.2, cream);
         },
         1,
         1,
-        peck * 0.47 + 0.08 * stride,
+        flutter,
+      );
+      b.at(
+        10 + stride * 1.4,
+        -4 + 1.1 * Math.sin(t - 0.6),
+        () => {
+          const h = long ? -16 : -4;
+          if (long) {
+            b.line(0, 4, 1, h, ink, 8);
+            b.line(0, 4, 1, h, head, 5);
+          }
+          b.at(1, h, () => {
+            b.oval(0, 0, 8, 8, head, ink, 1.7);
+            if (k === 'muscovy_duck' || k === 'turkey') b.oval(3, 0, 5, 6, red);
+            if (k === 'chicken' || k === 'turkey' || k === 'pheasant') {
+              for (const j of [-1, 0, 1]) b.oval(j * 3, -8, 2.7, j ? 3 : 4.5, red, '#933827', 0.75);
+              b.oval(4, 6, 2.4, 3.5, red);
+            }
+            if (k === 'peafowl' || k === 'guinea_fowl')
+              for (let i = -1; i <= 1; i++) {
+                b.line(0, -6, i * 4, -12, ink, 1.1);
+                b.oval(i * 4, -12, 1.7, 1.7, jade);
+              }
+            b.path(duck ? 'M6 0L16 1Q18 6 6 5Z' : 'M6 -1L14 2L6 5Z', gold, '#864127', 1.35);
+            if (!walking && t > 5.7 && t < 6.15) b.line(1, -1, 5, -1, ink, 1.5);
+            else {
+              b.oval(2, -1, 2.5, 2.9, glint);
+              b.oval(3, -1, 1.65, 2.15, '#352028');
+              b.oval(3, -2, 0.6, 0.6, glint);
+            }
+          });
+        },
+        1,
+        1,
+        peck * (long ? 1.48 : 1.85) + 0.09 * Math.sin(t - 0.8),
       );
     },
-    f.dir * f.size,
-    f.size,
+    1,
+    1,
+    peck * 0.47 + 0.08 * stride,
   );
-  if (a.weak && !a.dead) b.text(0, -38, '!', 14, cream, '#b14e38');
-  if (a.storedEggs && !a.dead) b.oval(-15, 1, 4, 5.2, glint, '#aa774c', 1.2);
 }

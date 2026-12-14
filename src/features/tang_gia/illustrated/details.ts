@@ -187,10 +187,21 @@ export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolea
       );
     }
   }
-  b.oval(trough.x, trough.y - 5, 32 * clamp(s.feed / 100, 0, 1), 5, gold);
+  const feed = clamp(s.feed / 100, 0, 1);
+  if (feed > 0) {
+    b.oval(trough.x, trough.y - 31, 34 * Math.sqrt(feed), 5, gold);
+    for (let i = 0; i < feed * 15; i++)
+      b.oval(
+        trough.x + Math.sin(i * 2.4) * 29 * Math.sqrt(feed),
+        trough.y - 32 + Math.cos(i) * 3,
+        2,
+        1.1,
+        i % 2 ? glint : '#be7225',
+      );
+  }
   for (const [x, y, key] of [
     [632, 472, 'well'],
-    [740, 568, 'trough'],
+    [trough.x, trough.y - 15, 'trough'],
     [821, 388, 'warehouse'],
     [875, 248, 'boots'],
   ] as const) {

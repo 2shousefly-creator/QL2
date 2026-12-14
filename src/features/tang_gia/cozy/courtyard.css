@@ -46,11 +46,10 @@
     .farm-zone-switch,
     .farm-bottom-context,
     .farm-trough-float,
-    .farm-farmer-float,
-    .farm-plot-chips-layer
+    .farm-farmer-float
   ),
 .farm-world-shell[data-explore='true'] .farm-thumb-dock,
-.farm-world-shell[data-quiet='true'] .farm-desktop-zoom {
+.farm-world-shell[data-quiet='true'] :is(.farm-desktop-zoom, .farm-plot-chips-layer) {
   display: none;
 }
 [data-farm-mobile='true']:has(.farm-world-shell[data-quiet='true']) :is([data-app-navigation], [data-app-hud]) {

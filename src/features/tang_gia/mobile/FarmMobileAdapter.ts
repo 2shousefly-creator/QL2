@@ -1,6 +1,7 @@
 import type { GameState, RankStep } from '../../../game/types';
 import type { FarmSaveState } from '../farmTypes';
 import type { FarmPresentationState } from '../farmPresentation';
+import { farmCountdown } from '../farmClock';
 import { formatFeedPercentage } from '../farmPresentation';
 import { ANIMAL_CATALOG, CROP_CATALOG, FERTILIZER_CATALOG, FARM_PLOT_UNLOCKS } from '../farmCatalog';
 import {
@@ -20,7 +21,7 @@ import {
   getWarehouseGoldMultiplier,
   getWarehouseXpMultiplier,
 } from '../farmEnhancements';
-import { getAnimalVisualScale, getAnimalLifeRemainingRatio, getPenDangerRatio, getStarvationDeadlineAt, isAnimalDead } from '../animalLifecycle';
+import { getAnimalVisualScale, getAnimalLifeRemainingMs, getAnimalLifeRemainingRatio, getPenDangerRatio, getStarvationDeadlineAt, isAnimalDead } from '../animalLifecycle';
 import { getCropVisualStage } from '../farmVisualTheme';
 import { getSoilMoistureBand, getSoilMoisturePresentation } from '../soilMoistureEngine';
 import { getPestPresentation } from '../pestEngine';
@@ -34,15 +35,6 @@ export function mobileCountdown(ms: number | null | undefined): string {
   const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}p` : m > 0 ? `${m}p ${sec}s` : `${sec}s`;
-}
-
-/** Compact live plot timer; duration still comes exclusively from the crop projection. */
-function plotCountdown(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || !Number.isFinite(ms)) return 'Tạm dừng';
-  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  if (d > 0) return `${d}ng ${h}g`; if (h > 0) return `${h}g ${m}p`; if (m > 0) return `${m}p ${sec}s`;
-  return `${sec}s`;
 }
 
 /** Takes the owner's existing projection. No second settlement, timer or save. */
@@ -66,7 +58,7 @@ export function adaptFarmMobile(
   let readyPlots = 0;
   let unfertilizedGrowing = 0;
 
-  const plots: MobilePlot[] = farm.plots.map((plot, index) => {
+  const plots: MobilePlot[] = view.plots.map((plot, index) => {
     const cropId = plot.status === 'growing' || plot.status === 'ready' ? plot.cropId : null;
     const moisture = plot.status === 'locked' ? 0 : plot.soilMoisture;
     const band = getSoilMoistureBand(moisture);
@@ -158,9 +150,9 @@ export function adaptFarmMobile(
       title: cropId ? CROP_CATALOG.find((c) => c.id === cropId)!.name : `Ô đất ${index + 1}`,
       timer:
         plot.status === 'ready'
-          ? 'Thu hoạch'
+          ? '00'
           : plot.status === 'growing'
-            ? plotCountdown(getCurrentCropRemainingDurationMs(plot, now, farm.weatherSeed, moistureLossScale))
+            ? farmCountdown(getCurrentCropRemainingDurationMs(plot, now, farm.weatherSeed, moistureLossScale))
             : '',
       moisture,
       moistureLabel: getSoilMoisturePresentation(moisture).label,
@@ -196,27 +188,31 @@ export function adaptFarmMobile(
     animals: view.penAnimals.map((animal) => {
       const definition = ANIMAL_CATALOG.find((a) => a.id === animal.animalTypeId)!;
       const dead = isAnimalDead(animal);
+      // Starvation can pre-empt old age. Keep the reversible deadline separate
+      // from the natural lifespan and do not label a projected death as an egg.
+      const weak = !dead && view.penFeedBuffValue <= 0 && deadline !== null;
+      const end = weak ? Math.min(animal.lifeEndsAt, deadline) : animal.lifeEndsAt;
       return {
         id: animal.instanceId,
         species: animal.animalTypeId,
         title: definition.name,
         dead,
         storedEggs: farm.inventory.eggs[definition.eggTypeId] || 0,
-        weak: !dead && view.penFeedBuffValue <= 0 && deadline !== null,
+        weak,
         scale: getAnimalVisualScale(animal, definition, now),
-        lifeRatio: getAnimalLifeRemainingRatio(animal, now),
-        lifeRemaining: dead ? 'Đã chết' : mobileCountdown(animal.lifeEndsAt - now),
-        timer: dead ? 'Đã chết' : plotCountdown(animal.nextEggAt - now),
+        lifeRatio: getAnimalLifeRemainingRatio(animal, definition, now),
+        lifeRemaining: dead ? 'Đã chết' : farmCountdown(getAnimalLifeRemainingMs(animal, now)),
+        timer: dead ? 'Đã chết' : animal.nextEggAt >= end ? '—' : farmCountdown(animal.nextEggAt - now),
       };
     }),
     feed: view.penFeedBuffValue,
     feedLabel: formatFeedPercentage(view.penFeedBuffValue),
     feedRemaining: view.penAnimals.some((animal) => !isAnimalDead(animal))
-      ? mobileCountdown(view.penFeedEmptyAt == null ? null : view.penFeedEmptyAt - now)
+      ? farmCountdown(view.penFeedEmptyAt == null ? null : view.penFeedEmptyAt - now)
       : 'Chưa có vật nuôi',
     feedBonus: view.activeFeedSpeedBonus,
-    dangerRemaining: deadline === null ? null : mobileCountdown(deadline - now),
-    dangerRatio: getPenDangerRatio(view.penStarvationStartedAt, deadline, now),
+    dangerRemaining: deadline === null ? null : farmCountdown(deadline - now),
+    dangerRatio: getPenDangerRatio(view.penStarvationStartedAt, now),
     capacity: getAnimalCapacity(rank),
     // Eggs are already stored; never infer a new collect action from nextEggAt.
     eggs: Object.values(farm.inventory.eggs).reduce((sum, count) => sum + (count || 0), 0),

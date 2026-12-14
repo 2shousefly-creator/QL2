@@ -1,4 +1,4 @@
-/* Feature-owned portals: sleek mobile-first Tăng Gia modals with 35% smaller typography. */
+/* Shared metrics for the farm's full-screen and nested dialogs. */
 @keyframes farmModalPop {
   from {
     opacity: 0;
@@ -15,14 +15,14 @@
   --modal-pad-x: 10px;
   --modal-pad-y: 8px;
   --modal-section-gap: 6px;
-  --modal-title-size: 10.5px;
-  --modal-body-size: 8.5px;
-  --modal-meta-size: 7.8px;
-  --modal-button-height: 36px;
+  --modal-title-size: 17px;
+  --modal-body-size: 13px;
+  --modal-meta-size: 12px;
+  --modal-button-height: 40px;
   --modal-icon-box-size: 32px;
   --modal-radius-lg: 14px;
   font-family: var(--font-ui);
-  font-size: 8.5px;
+  font-size: 13px;
   line-height: 1.42;
 }
 
@@ -40,33 +40,20 @@
   letter-spacing: normal;
 }
 
-/* 35% Typography Reduction across all Tăng Gia modals */
 .app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__header :is(h2, h3, .modal-title) {
-  font-size: 10.5px !important;
-  line-height: 1.3;
+  font-size: var(--modal-title-size);
+  line-height: 1.25;
 }
-.app-overlay.modal-design[data-modal-theme="farm"] h4 {
-  font-size: 9.2px !important;
-  line-height: 1.35;
+.app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__body :is(.text-xs, [class*="text-[11px]"], [class*="text-[10px]"], [class*="text-[9px]"]) {
+  font-size: var(--modal-meta-size);
+  line-height: 1.42;
 }
-.app-overlay.modal-design[data-modal-theme="farm"] :is(.modal-copy, .modal-meta, p, li, summary) {
-  font-size: 8px !important;
-  line-height: 1.4;
+.app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__body h4 {
+  font-size: 14px;
+  font-weight: 800;
 }
-.app-overlay.modal-design[data-modal-theme="farm"] .text-2xl { font-size: 15.6px !important; line-height: 1.2; }
-.app-overlay.modal-design[data-modal-theme="farm"] .text-xl { font-size: 13px !important; line-height: 1.25; }
-.app-overlay.modal-design[data-modal-theme="farm"] .text-lg { font-size: 11.7px !important; line-height: 1.3; }
-.app-overlay.modal-design[data-modal-theme="farm"] .text-base { font-size: 10.4px !important; line-height: 1.35; }
-.app-overlay.modal-design[data-modal-theme="farm"] .text-sm { font-size: 9.1px !important; line-height: 1.4; }
-.app-overlay.modal-design[data-modal-theme="farm"] .text-xs { font-size: 7.8px !important; line-height: 1.4; }
-.app-overlay.modal-design[data-modal-theme="farm"] [class*="text-[11px]"] { font-size: 7.2px !important; }
-.app-overlay.modal-design[data-modal-theme="farm"] [class*="text-[10px]"] { font-size: 6.8px !important; }
-.app-overlay.modal-design[data-modal-theme="farm"] [class*="text-[9px]"] { font-size: 6.5px !important; }
-.app-overlay.modal-design[data-modal-theme="farm"] button {
-  font-size: 8.5px !important;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] label {
-  font-size: 8.5px !important;
+.app-overlay.modal-design[data-modal-theme="farm"][data-reduced-motion] > .app-overlay__panel {
+  animation: none;
 }
 
 /* Polished UI/UX Spacing & Scrollbar */
@@ -102,8 +89,8 @@
   gap: 7px;
 }
 .app-overlay.modal-design[data-modal-theme="farm"] :is(input, select) {
-  font-size: 10.5px !important;
-  min-height: 36px;
+  font-size: 16px;
+  min-height: 38px;
 }
 .app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__footer {
   flex-wrap: wrap;
@@ -114,105 +101,6 @@
   white-space: normal;
   padding: 6px 10px;
 }
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-tabs {
-  gap: 4px;
-  padding: 5px;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-tabs > button {
-  min-height: 42px;
-  border-radius: 8px;
-  padding: 3px 2px;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-tabs .farm-market-art {
-  width: 20px;
-  height: 20px;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-card {
-  padding: 7px;
-  gap: 5px 7px;
-  border-radius: 10px;
-  grid-template-columns: 42px minmax(0, 1fr);
-  box-shadow: none;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-card > div:first-child > div:has(> .farm-market-art) {
-  width: 42px;
-  height: 48px;
-  border-radius: 9px;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-card .farm-market-art {
-  width: 38px;
-  height: 38px;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-card h4 {
-  font-size: 9px !important;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .farm-market-card > button {
-  padding: 5px 8px;
-  min-height: 34px;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__header :is(.modal-status-icon, div:has(> .farm-market-art)) {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  flex-shrink: 0;
-}
-.app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__header .farm-market-art {
-  width: 28px;
-  height: 28px;
-}
-
-.farm-employee-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--modal-divider);
-  flex-shrink: 0;
-}
-.farm-employee-tabs button {
-  min-height: 36px;
-  min-width: 0;
-  border: 1px solid var(--modal-border);
-  border-radius: 8px;
-  padding: 3px;
-  font-size: 7.8px !important;
-  color: var(--modal-muted);
-}
-.farm-employee-tabs button[aria-pressed="true"] {
-  background: #37624a;
-  color: #fff2c9;
-  border-color: #9bb77c;
-}
-.farm-employee fieldset {
-  min-width: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--modal-divider);
-}
-.farm-employee legend {
-  padding-right: 6px;
-  font-size: 8.5px !important;
-  font-weight: 800;
-}
-.farm-wage-summary {
-  min-height: 36px;
-  padding-block: 7px;
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 8.5px !important;
-}
-.farm-employee label {
-  font-size: 8.5px !important;
-}
-.farm-employee input[type="checkbox"],
-.farm-employee input[type="radio"] {
-  min-height: 16px !important;
-}
-.farm-employee-tabs button:focus-visible,
-.farm-wage-summary:focus-visible {
-  outline: 2px solid #e7cd82;
-  outline-offset: 2px;
-}
-
 @media (max-width: 380px) {
   .app-overlay.modal-design[data-modal-theme="farm"] {
     --modal-pad-x: 8px;
@@ -220,7 +108,20 @@
   .app-overlay.modal-design[data-modal-theme="farm"] .app-overlay__body {
     padding-inline: 8px;
   }
-  .farm-employee-tabs {
-    padding-inline: 8px;
-  }
+}
+
+.farm-lifetimes summary {
+  padding-block: 6px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.farm-lifetimes > div {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 7px;
+  border-top: 1px solid var(--modal-divider);
+}
+.farm-lifetimes strong {
+  color: var(--modal-reward);
+  font-variant-numeric: tabular-nums;
 }

@@ -1,7 +1,11 @@
+import { farmCountdown } from "../farmClock";
 import React from "react";
-import { FEED_CATALOG } from "../farmCatalog";
+import { ANIMAL_CATALOG, FEED_CATALOG } from "../farmCatalog";
 import { PenAnimalState } from "../farmTypes";
 import {
+  getNormalTroughDurationMs,
+  getAnimalLifeRemainingMs,
+  isAnimalDead,
   getLivingAnimalCount,
   getPenDangerRatio,
   getStarvationDeadlineAt,
@@ -16,6 +20,7 @@ interface TroughInfoModalProps {
   onFeed?: () => void;
   penAnimals: PenAnimalState[];
   penFeedBuffValue: number;
+  durationMultiplier?: number;
   penFeedEmptyAt?: number | null;
   activeFeedSpeedBonus?: number;
   penStarvationStartedAt?: number | null;
@@ -28,6 +33,7 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
   onFeed,
   penAnimals,
   penFeedBuffValue = 0,
+  durationMultiplier = 1,
   penFeedEmptyAt = null,
   activeFeedSpeedBonus = 0,
   penStarvationStartedAt = null,
@@ -39,7 +45,8 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
   const livingAnimalCount = getLivingAnimalCount(penAnimals);
   const deadAnimalCount = penAnimals.length - livingAnimalCount;
   const animalCount = Math.min(5, Math.max(1, livingAnimalCount));
-  // 1 animal -> 12h, 2 -> 11h, 3 -> 10h, 4 -> 9h, 5 -> 8h
+  const hoursAtCapacity = (count: number) =>
+    (getNormalTroughDurationMs(count) * durationMultiplier / 3_600_000).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
   const remainingFeedMs =
     livingAnimalCount > 0 && currentBuff > 0 && Number.isFinite(penFeedEmptyAt)
       ? Math.max(0, penFeedEmptyAt! - now)
@@ -54,17 +61,6 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
   const troughProgressPercent = isDangerMode
     ? dangerRatio * 100
     : currentBuff;
-
-  const formatRemainingHours = (ms: number) => {
-    if (ms <= 0) return "0 phút";
-    const totalMinutes = Math.floor(ms / 60000);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    if (hours > 0) {
-      return `${hours} giờ ${minutes > 0 ? `${minutes} phút` : ""}`.trim();
-    }
-    return `${minutes} phút`;
-  };
 
   const activeSpeed = currentBuff > 0 ? activeFeedSpeedBonus : 0;
 
@@ -163,17 +159,17 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[var(--modal-muted)] flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-[var(--modal-reward)]" />
-                  {isDangerMode ? "Thời gian nguy hiểm còn lại:" : "Thời gian thức ăn còn lại:"}
+                  {isDangerMode ? "Hạn cho ăn" : "Thức ăn còn đủ trong"}
                 </span>
                 <span className="font-bold text-[var(--modal-reward)] font-mono">
                   {livingAnimalCount > 0
                     ? isDangerMode
-                      ? formatRemainingHours(dangerRemainingMs)
+                      ? farmCountdown(dangerRemainingMs)
                       : currentBuff > 0
                       ? Number.isFinite(penFeedEmptyAt)
-                        ? formatRemainingHours(remainingFeedMs)
+                        ? farmCountdown(remainingFeedMs)
                         : "Được bảo lưu sau khi vật nuôi chết"
-                      : "0 phút (Hết thức ăn)"
+                      : "Hết thức ăn"
                     : "Chưa có vật nuôi sống"}
                 </span>
               </div>
@@ -186,6 +182,25 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
             </div>
           </div>
 
+          {penAnimals.length > 0 && (
+            <details className="modal-section farm-lifetimes" open>
+              <summary>Tuổi thọ còn lại · {livingAnimalCount} con đang nuôi</summary>
+              {isDangerMode && (
+                <p>Hết hạn cho ăn, vật nuôi sẽ chết dù còn tuổi thọ. Nạp thức ăn để hủy cảnh báo.</p>
+              )}
+              {penAnimals.map((animal, index) => {
+                const definition = ANIMAL_CATALOG.find(item => item.id === animal.animalTypeId);
+                const dead = isAnimalDead(animal);
+                return (
+                  <div key={animal.instanceId}>
+                    <span>{index + 1}. {definition?.name ?? "Vật nuôi"}</span>
+                    <strong>{dead ? "Đã chết" : farmCountdown(getAnimalLifeRemainingMs(animal, now))}</strong>
+                  </div>
+                );
+              })}
+            </details>
+          )}
+
           {/* SECTION 2: CƠ CHẾ TIÊU HAO THEO SỐ VẬT NUÔI */}
           <div className="modal-section space-y-2">
             <h4 className="text-xs font-bold text-[var(--modal-text)] flex items-center gap-1.5">
@@ -196,29 +211,23 @@ export const TroughInfoModal: React.FC<TroughInfoModalProps> = ({
               Dung tích tối đa của Máng Ăn là <strong>100%</strong>. Càng nuôi nhiều vật nuôi trong chuồng, Máng Ăn tiêu hao càng nhanh:
             </p>
             <div className="grid grid-cols-5 gap-1 pt-1 text-center">
-              {[
-                { count: 1, hours: 12 },
-                { count: 2, hours: 11 },
-                { count: 3, hours: 10 },
-                { count: 4, hours: 9 },
-                { count: 5, hours: 8 },
-              ].map((item) => (
+              {[1, 2, 3, 4, 5].map((count) => (
                 <div
-                  key={item.count}
+                  key={count}
                   className={`p-1.5 rounded-xl border text-xs ${
-                    livingAnimalCount === item.count
+                    livingAnimalCount > 0 && animalCount === count
                       ? "bg-amber-500/20 border-amber-500/50 text-[var(--modal-reward)] font-bold"
                       : "modal-section text-[var(--modal-muted)]"
                   }`}
                 >
-                  <div className="font-semibold">{item.count} con</div>
-                  <div className="text-xs font-mono text-[var(--modal-text)]">{item.hours}h</div>
+                  <div className="font-semibold">{count === 5 ? "5+" : count} con</div>
+                  <div className="text-xs font-mono text-[var(--modal-text)]">{hoursAtCapacity(count)}h</div>
                 </div>
               ))}
             </div>
             {livingAnimalCount > 0 && (
               <p className="text-[10.5px] text-[var(--modal-success)] pt-1">
-                👉 Hiện chuồng có <strong>{livingAnimalCount} con còn sống</strong>: 100% thức ăn sẽ tiêu hao hết trong <strong>{13 - animalCount} giờ</strong>. Vật Nuôi chết vẫn chiếm ô nhưng không tiêu hao thức ăn.
+                👉 Hiện chuồng có <strong>{livingAnimalCount} con còn sống</strong>: máng đầy đủ dùng trong <strong>{hoursAtCapacity(animalCount)} giờ</strong> nếu số lượng này giữ nguyên. Vật Nuôi chết vẫn chiếm ô nhưng không tiêu hao thức ăn.
               </p>
             )}
           </div>

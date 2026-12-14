@@ -1,3 +1,4 @@
+import { MarketNav, EmptySearch, searchKey } from './MarketNav';
 import { normalizeCropReward } from "../farmEconomy";
 import { FarmMarketArt } from './FarmMarketArt';
 import { animalArt, cropArt, itemArt, propArt } from '../mobile/FarmArtRegistry';
@@ -96,6 +97,8 @@ export const KhoModal: React.FC<KhoModalProps> = ({
   onSellAllEggs,
   onOpenStore,
 }) => {
+  const [query, setQuery] = useState('');
+  const term = searchKey(query);
   const [activeTab, setActiveTab] = useState<KhoTabType>(initialTab);
   const [sellModalData, setSellModalData] = useState<PendingSellState | null>(null);
   const [sellQuantity, setSellQuantity] = useState<number>(1);
@@ -104,6 +107,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+      setQuery('');
       setSellModalData(null);
       setSellQuantity(1);
       sellQuantityPristineRef.current = true;
@@ -137,6 +141,17 @@ export const KhoModal: React.FC<KhoModalProps> = ({
     (id) => (inventory.eggs?.[id] || 0) > 0
   );
 
+  const matches = (name: string) => searchKey(name).includes(term);
+  const filtered = {
+    crop: ownedCrops.filter(item => matches(item.name)),
+    fertilizer: ownedFertilizers.filter(item => matches(item.name)),
+    animal: ownedAnimals.filter(item => matches(item.name)),
+    feed: ownedFeed.filter(item => matches(item.name)),
+    egg: ownedEggs.filter(id => matches(EGG_INFO_MAP[id].name)),
+  };
+  const kinds = ownedCrops.length + ownedFertilizers.length + ownedAnimals.length + ownedFeed.length + ownedEggs.length;
+  const count = filtered[activeTab].length;
+  const noMatch = !!term && !count;
   const openSellModal = (item: PendingSellState) => {
     setSellModalData(item);
     setSellQuantity(1);
@@ -171,7 +186,8 @@ export const KhoModal: React.FC<KhoModalProps> = ({
   return (
     <>
       <AppModal theme="farm" archetype="transaction"
-        overlayClassName={mobileVisual ? "farm-market" : undefined}
+        inheritCommandArt={false}
+        overlayClassName="farm-market"
         onClose={onClose}
         closeOnBackdrop
         labelledBy="farm-inventory-title"
@@ -187,7 +203,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                 Kho Tăng Gia
               </h3>
               <p className="modal-copy">
-                Quản lý vật phẩm nông trại & bán thu hồi Vàng
+                {kinds} loại đang có · {totalEggs.toLocaleString('vi-VN')} trứng
               </p>
             </div>
           </div>
@@ -199,90 +215,10 @@ export const KhoModal: React.FC<KhoModalProps> = ({
             <X className="w-4 h-4" />
           </ModalButton>
         </OverlayHeader>
-        <p className="px-4 py-2 text-xs text-slate-400">Phần thưởng mỗi ô được cân theo quy mô khu vườn. Phẩm chất, thời tiết và vật tư đã dùng còn ảnh hưởng đến thưởng.</p>
+        <MarketNav tab={activeTab} select={setActiveTab} query={query} search={setQuery} count={count} />
+        <OverlayBody key={activeTab}>
+          {noMatch ? <EmptySearch reset={() => setQuery('')} /> : <>
 
-        {/* 5 Tabs in exact required order: Cây Trồng | Phân Bón | Vật Nuôi | Thức Ăn | Trứng */}
-        <div className="farm-market-tabs grid grid-cols-5 gap-1 p-2 bg-slate-900/95 border-b border-slate-800/60 text-xs sm:text-xs">
-          <button
-            aria-pressed={activeTab === "crop"}
-              onClick={() => setActiveTab("crop")}
-            className={`modal-control app-overlay-button py-2 px-1 rounded-xl font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 ${
-              activeTab === "crop"
-                ? "modal-control bg-amber-500 text-slate-950 shadow-md font-semibold"
-                : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800/60"
-            }`}
-          >
-            <FarmMarketArt enabled={mobileVisual} art={cropArt("carrot", "seed_item")}><span>🌱</span></FarmMarketArt>
-            <span className="truncate">Cây Trồng</span>
-          </button>
-
-          <button
-            aria-pressed={activeTab === "fertilizer"}
-              onClick={() => setActiveTab("fertilizer")}
-            className={`modal-control app-overlay-button py-2 px-1 rounded-xl font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 ${
-              activeTab === "fertilizer"
-                ? "modal-control bg-amber-500 text-slate-950 shadow-md font-semibold"
-                : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800/60"
-            }`}
-          >
-            <FarmMarketArt enabled={mobileVisual} art={itemArt("fertilizer_growth_normal")}><span>✨</span></FarmMarketArt>
-            <span className="truncate">Phân Bón</span>
-          </button>
-
-          <button
-            aria-pressed={activeTab === "animal"}
-              onClick={() => setActiveTab("animal")}
-            className={`modal-control app-overlay-button py-2 px-1 rounded-xl font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 ${
-              activeTab === "animal"
-                ? "modal-control bg-amber-500 text-slate-950 shadow-md font-semibold"
-                : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800/60"
-            }`}
-          >
-            <FarmMarketArt enabled={mobileVisual} art={animalArt("chicken")}><span>🐥</span></FarmMarketArt>
-            <span className="truncate">Vật Nuôi</span>
-          </button>
-
-          <button
-            aria-pressed={activeTab === "feed"}
-              onClick={() => setActiveTab("feed")}
-            className={`modal-control app-overlay-button py-2 px-1 rounded-xl font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 ${
-              activeTab === "feed"
-                ? "modal-control bg-amber-500 text-slate-950 shadow-md font-semibold"
-                : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800/60"
-            }`}
-          >
-            <FarmMarketArt enabled={mobileVisual} art={itemArt("feed_normal")}><span>🌾</span></FarmMarketArt>
-            <span className="truncate">Thức Ăn</span>
-          </button>
-
-          <button
-            aria-pressed={activeTab === "egg"}
-              onClick={() => setActiveTab("egg")}
-            className={`modal-control app-overlay-button py-2 px-1 rounded-xl font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 relative ${
-              activeTab === "egg"
-                ? "modal-control bg-amber-500 text-slate-950 shadow-md font-semibold"
-                : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800/60"
-            }`}
-          >
-            <FarmMarketArt enabled={mobileVisual} art={itemArt("chicken_egg")}><span>🥚</span></FarmMarketArt>
-            <span className="truncate">Trứng</span>
-            {totalEggs > 0 && (
-              <span
-                className={`ml-0.5 px-1 py-0.2 rounded-full text-xs font-semibold ${
-                  activeTab === "egg"
-                    ? "bg-slate-950 text-[var(--modal-reward)]"
-                    : "bg-rose-500 text-[var(--modal-text)] animate-pulse"
-                }`}
-              >
-                {totalEggs}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Tab Content Body */}
-        <OverlayBody>
-          {/* TAB 1: CÂY TRỒNG (Seeds) */}
           {activeTab === "crop" && (
             <>
               {ownedCrops.length === 0 ? (
@@ -311,7 +247,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                   )}
                 </div>
               ) : (
-                ownedCrops.map((crop) => {
+                filtered.crop.map((crop) => {
                   const count = inventory.seeds?.[crop.id] || 0;
                   const sellGold = getItemSellPrice("seeds", crop.id);
 
@@ -335,7 +271,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                               {crop.name}
                             </h4>
                             <span className="text-xs font-semibold text-[var(--modal-success)] bg-emerald-500/15 border border-emerald-500/20 px-1.5 py-0.5 rounded-md shrink-0">
-                              Sở hữu: {count}
+                              Có {count}
                             </span>
                           </div>
                           <div className="text-xs text-[var(--modal-text)] space-y-0.5">
@@ -412,7 +348,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                   )}
                 </div>
               ) : (
-                ownedFertilizers.map((fert) => {
+                filtered.fertilizer.map((fert) => {
                   const count = inventory.fertilizer?.[fert.id] || 0;
                   const sellGold = getItemSellPrice("fertilizer", fert.id);
 
@@ -436,7 +372,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                               {fert.name}
                             </h4>
                             <span className="text-xs font-semibold text-[var(--modal-success)] bg-emerald-500/15 border border-emerald-500/20 px-1.5 py-0.5 rounded-md shrink-0">
-                              Sở hữu: {count}
+                              Có {count}
                             </span>
                           </div>
                           <div className="text-xs text-[var(--modal-text)] space-y-0.5">
@@ -514,7 +450,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                   )}
                 </div>
               ) : (
-                ownedAnimals.map((animal) => {
+                filtered.animal.map((animal) => {
                   const count = inventory.animals?.[animal.id] || 0;
                   const sellGold = getItemSellPrice("animals", animal.id);
 
@@ -533,7 +469,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                               {animal.name}
                             </h4>
                             <span className="text-xs font-semibold text-[var(--modal-reward)] bg-amber-500/15 border border-amber-500/20 px-1.5 py-0.5 rounded-md shrink-0">
-                              Sở hữu: {count} con
+                              Có {count} con
                             </span>
                           </div>
                           <div className="text-xs text-[var(--modal-text)] space-y-0.5">
@@ -603,7 +539,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                   )}
                 </div>
               ) : (
-                ownedFeed.map((feed) => {
+                filtered.feed.map((feed) => {
                   const count = inventory.feed?.[feed.id] || 0;
                   const sellGold = getItemSellPrice("feed", feed.id);
 
@@ -627,7 +563,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                               {feed.name}
                             </h4>
                             <span className="text-xs font-semibold text-[var(--modal-success)] bg-emerald-500/15 border border-emerald-500/20 px-1.5 py-0.5 rounded-md shrink-0">
-                              Sở hữu: {count}
+                              Có {count}
                             </span>
                           </div>
                           <div className="text-xs text-[var(--modal-text)] space-y-0.5">
@@ -697,7 +633,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                   <div className="p-3 bg-slate-850/80 border border-slate-800/60 rounded-2xl flex items-center justify-between">
                     <div>
                       <div className="text-xs text-[var(--modal-muted)] font-medium">
-                        Tổng sản lượng trứng lưu kho:
+                        {term ? "Tổng kho trước khi lọc" : "Tổng số trứng trong kho"}
                       </div>
                       <div className="text-sm font-semibold text-[var(--modal-reward)]">
                         {totalEggs} quả trứng
@@ -706,7 +642,7 @@ export const KhoModal: React.FC<KhoModalProps> = ({
                   </div>
 
                   {/* Egg list - display only, without individual action buttons */}
-                  {ownedEggs.map((typeId) => {
+                  {filtered.egg.map((typeId) => {
                     const info = EGG_INFO_MAP[typeId];
                     const count = inventory.eggs?.[typeId] || 0;
                     const storedSlots = eggQualityInventory?.[typeId];
@@ -812,10 +748,11 @@ export const KhoModal: React.FC<KhoModalProps> = ({
               )}
             </>
           )}
+        </>}
         </OverlayBody>
 
         {/* Modal Footer - Single primary "Bán Tất Cả Trứng" button at bottom */}
-        {activeTab === "egg" && totalEggs > 0 && (
+        {activeTab === "egg" && !term && totalEggs > 0 && (
           <OverlayFooter>
             <ModalButton variant="primary"
               onClick={() => {
@@ -833,7 +770,8 @@ export const KhoModal: React.FC<KhoModalProps> = ({
     {/* QUANTITY SELL CONFIRMATION (owned by Inventory) */}
     {sellModalData && (
       <AppModal size="compact" theme="farm" archetype="transaction"
-        overlayClassName={mobileVisual ? "farm-market" : undefined}
+        inheritCommandArt={false}
+        overlayClassName="farm-market"
         layer="nested"
         onClose={() => setSellModalData(null)}
         closeOnBackdrop

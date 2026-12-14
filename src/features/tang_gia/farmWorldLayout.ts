@@ -1,7 +1,7 @@
 import type { FarmPoint, FarmWorkerState } from './farmWorkerTypes';
 import { FARM_WALK_SPEED } from './farmWorkerConfig';
 export const FARM_WORLD = { width: 1800, height: 1120 };
-export const FARM_ANCHORS = { rest: { x: 12, y: 0 }, store: { x: 14, y: 4 }, warehouse: { x: 10, y: 4 }, market: { x: 16, y: 6 }, trough: { x: 10, y: 8 }, pen: { x: 12, y: 10 } };
+export const FARM_ANCHORS = { rest: { x: 12, y: 0 }, store: { x: 14, y: 4 }, warehouse: { x: 10, y: 4 }, market: { x: 16, y: 6 }, trough: { x: 12, y: 8 }, pen: { x: 12, y: 10 } };
 export const FARM_PEN = { left: 10.5, right: 17.5, top: 6.5, bottom: 13.5, barn: { x: 16, y: 8 }, westGateY: 10, southGateX: 14 };
 const inPen = (p: FarmPoint) => p.x > FARM_PEN.left && p.x < FARM_PEN.right && p.y > FARM_PEN.top && p.y < FARM_PEN.bottom;
 export function farmCanStep(a: FarmPoint, b: FarmPoint): boolean {

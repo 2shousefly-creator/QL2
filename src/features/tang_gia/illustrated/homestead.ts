@@ -1,5 +1,5 @@
 import { Brush, ink, glint, red, jade, cream, gold, mix, dice } from './brush';
-import { lamps, pen } from './plan';
+import { lamps, pen, trough } from './plan';
 import { foliage } from './orchard';
 import type { SeasonType } from '../farmTypes';
 const slate = '#325866',
@@ -280,7 +280,7 @@ export function village(b: Brush, s: SeasonType) {
   fence(b, pen.left, pen.top, 620, 2, true, snow);
   fence(b, pen.left, 691, pen.bottom, 2, true, snow);
   fence(b, pen.right, pen.top, pen.bottom, 6, true, snow);
-  b.at(740, 590, () => {
+  b.at(trough.x, trough.y, () => {
     b.shade(0, 0, 40, 6);
     b.plank(-30, -17, 9, 18);
     b.plank(21, -17, 9, 18);

@@ -16,17 +16,18 @@ export function isAnimalDead(animal: PenAnimalState): boolean {
   return Number.isFinite(animal.deathAt) && animal.deathAt !== null;
 }
 
+/** Natural lifespan, independent of the pen's reversible starvation deadline. */
+export function getAnimalLifeRemainingMs(animal: PenAnimalState, now: number): number {
+  if (isAnimalDead(animal) || !Number.isFinite(animal.lifeEndsAt)) return 0;
+  return Math.max(0, animal.lifeEndsAt - now);
+}
+
 export function getAnimalLifeRemainingRatio(
   animal: PenAnimalState,
   animalDefinition: AnimalDefinition,
   now: number
 ): number {
-  if (isAnimalDead(animal)) return 0;
-  const lifespanMs = Math.max(1, animalDefinition.lifespanMs);
-  const lifeEndsAt = Number.isFinite(animal.lifeEndsAt)
-    ? animal.lifeEndsAt
-    : now;
-  return clamp01(Math.max(0, lifeEndsAt - now) / lifespanMs);
+  return clamp01(getAnimalLifeRemainingMs(animal, now) / Math.max(1, animalDefinition.lifespanMs));
 }
 
 export function getAnimalAgeProgress(

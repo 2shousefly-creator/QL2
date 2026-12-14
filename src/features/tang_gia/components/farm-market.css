@@ -1,27 +1,27 @@
-/* Feature-local mobile shop and inventory skin — crisp compact cards with 35% smaller typography. */
+/* Market and staff panels share the map's parchment, jade and brass palette. */
 .app-overlay.modal-design.farm-market {
-  --modal-surface: #fffbef;
-  --modal-surface-soft: #f0f8d7;
-  --modal-text: #29462c;
-  --modal-muted: #58753d;
   --modal-border: #d8be7d;
   --modal-divider: #e6d8af;
-  --modal-success: #29814a;
   --modal-danger: #b54232;
   --modal-warning: #936023;
-  --modal-reward: #98601b;
-  --modal-info: #247b8e;
   --modal-pad-x: 10px;
   --modal-pad-y: 9px;
   --modal-radius-lg: 20px;
   --modal-button-radius: 11px;
   --modal-backdrop: #172d29b8;
   --modal-shadow: 0 18px 50px #132d2659;
-  --theme-primary: #2ca657;
-  --theme-primary-hover: #257534;
-  --theme-on-primary: #fffce5;
-  --theme-border-strong: #267338;
+  --theme-primary: #22614e;
+  --theme-primary-hover: #18493c;
+  --theme-on-primary: #fff9e3;
+  --theme-border-strong: #18493c;
   --theme-accent: #b9831b;
+  --modal-text: #3e3024;
+  --modal-muted: #685a45;
+  --modal-reward: #864816;
+  --modal-info: #26617a;
+  --modal-success: #205f47;
+  --modal-surface: #fffaec;
+  --modal-surface-soft: #f8edd0;
   color-scheme: light;
 }
 .farm-market.modal-design > .app-overlay__panel {
@@ -32,19 +32,17 @@
   --modal-text: #fffce7;
   --modal-muted: #ecf2c5;
   --modal-reward: #ffdf79;
-  background: repeating-linear-gradient(100deg, #ffffff0d 0 24px, transparent 24px 48px), linear-gradient(110deg, #249653, #79c84f);
+  background: radial-gradient(ellipse at top right, #386f53, transparent 75%), linear-gradient(120deg,#194439,#22604c);
+  color: var(--modal-text);
+  gap: 10px;
   border-bottom: 3px solid #d4aa57;
   padding: 10px 10px;
 }
-.farm-market .app-overlay__header .modal-title {
-  font-size: 11.7px !important;
-  letter-spacing: -0.1px;
-}
-.farm-market .app-overlay__header .modal-copy {
-  font-size: 7.8px !important;
-}
+.farm-market .app-overlay__header .modal-copy { color: #f6efc8; font-size: 12px; }
 .farm-market .app-overlay__header .modal-button--icon {
-  background: #245f34;
+  background: #ffffff14;
+  min-width: 38px;
+  min-height: 38px;
   border: 1px solid #a3cb73;
   color: #fff;
 }
@@ -71,46 +69,84 @@
   width: 36px;
   height: 36px;
 }
-.farm-market .farm-market-tabs {
+.farm-market :is(.farm-market-tabs, .farm-employee-tabs) {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   flex-shrink: 0;
-  padding: 6px;
-  overflow: visible;
-  background: #f3f8db;
-  border-bottom: 1px solid #dace9b;
+  padding: 7px 9px;
+  background: #f8ebcb;
+  border-bottom: 1px solid #dec89a;
 }
-.farm-market .farm-market-tabs--four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.farm-market .farm-market-tabs > button {
+.farm-market .farm-market-tabs--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.farm-market :is(.farm-market-tabs, .farm-employee-tabs) button {
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  min-height: 46px;
-  padding: 4px 2px;
+  min-height: 48px;
+  padding: 4px 1px;
   border: 1px solid #d6bf8e;
-  background: linear-gradient(#fffdf0, #f5e6bd);
-  color: #405b35;
+  background: linear-gradient(#fffdf0, #fff4d9);
+  color: #564026;
   border-radius: 11px;
-  font-size: 7.5px !important;
+  font-size: clamp(10px, 2.95vw, 12px);
+  font-weight: 750;
   line-height: 1.2;
 }
-.farm-market .farm-market-tabs .farm-market-art {
-  width: 22px;
-  height: 22px;
+.farm-market .farm-market-tabs .farm-market-art { width: 26px; height: 26px; }
+.farm-market :is(.farm-market-tabs, .farm-employee-tabs, .farm-finder) > button[aria-pressed="true"] {
+  background: linear-gradient(#30705c, #205242);
+  color: #fff6ce;
+  border-color: #174331;
+  box-shadow: inset 0 -2px #0002, 0 2px 3px #61733621;
 }
-.farm-market .farm-market-tabs > button[aria-pressed="true"] {
-  background: linear-gradient(#eaffc5, #c5e89a);
-  color: #245d2d;
-  border-color: #64b442;
-  box-shadow: inset 0 -2.5px #90d459, 0 2px 4px #61733612;
+.farm-finder, .farm-finder > div, .farm-finder button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.farm-market .farm-market-tabs > button:hover {
-  background: #eaffcc;
+.farm-finder {
+  flex: none;
+  padding: 6px 10px;
+  background: #fffaec;
+  border-bottom: 1px solid #efddb7;
 }
+.farm-finder > div {
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #d4bd8e;
+  padding: 0 9px;
+  color: #69543e;
+}
+.farm-finder svg { flex: none; }
+.farm-finder input[type="search"] {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  color: #473427;
+  background: none;
+}
+.farm-finder input::-webkit-search-cancel-button { display: none; }
+.farm-finder button, .farm-no-results button {
+  min-height: 38px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid #d9be84;
+  color: #614318;
+  background: #fff4d3;
+  font-weight: 750;
+  font-size: 12px;
+}
+.farm-finder > div button { background: none; border: none; padding: 0 3px; }
+.farm-finder output { font-size: 11px; white-space: nowrap; color: #65543d; }
+.farm-shop-note { color: #65543d; font-size: 12px; }
+.farm-no-results { padding: 24px 10px; display: grid; gap: 10px; justify-items: center; text-align: center; }
 .farm-market.modal-design .app-overlay__body {
   background: #fffbef;
   gap: 8px;
@@ -129,8 +165,9 @@
   column-gap: 8px;
   row-gap: 6px;
   padding: 9px;
-  background: radial-gradient(ellipse at 0 0, #f0fad8, transparent 65%), #fffef8;
-  border: 1px solid #dce9ab;
+  flex: none;
+  background: linear-gradient(135deg,#fffef8,#fff9e9);
+  border: 1px solid #e4ce9e;
   border-radius: 14px;
   box-shadow: 0 2px 0 #b7cd7530;
   overflow: visible;
@@ -150,29 +187,25 @@
 .farm-market .farm-market-card > div:first-child > div:last-child { grid-column: 2; min-width: 0; }
 .farm-market .farm-market-card > div:first-child > div:last-child > div:first-child { flex-wrap: wrap; gap: 3px 6px; }
 .farm-market .farm-market-card h4 {
-  font-size: 9.1px !important;
   white-space: normal;
   line-height: 1.3;
 }
-.farm-market .farm-market-card .grid-cols-2 { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.farm-market .farm-market-card .col-span-2 { grid-column: auto; }
 .farm-market .farm-market-card .truncate { white-space: normal; overflow: visible; }
 .farm-market .farm-market-card > button {
   grid-column: 2;
   justify-self: stretch;
-  min-height: 36px;
+  min-height: 40px;
   padding: 6px 10px;
-  border: 1px solid #297536;
+  border: 1px solid #22503e;
   border-radius: 10px;
-  background: #2da654;
+  background: linear-gradient(#31775e,#22604c);
   color: #fffce9;
-  box-shadow: inset 0 1px #92bf6c, 0 2px 0 #266834;
-  font-size: 8.5px !important;
+  box-shadow: inset 0 1px #689e7b, 0 2px 0 #194837;
 }
 .farm-market .farm-market-card > button:disabled {
   background: #e9e6d5;
   border-color: #cbc8b1;
-  color: #797b68;
+  color: #605e4f;
   box-shadow: none;
   opacity: 1;
 }
@@ -180,9 +213,9 @@
 .farm-market .farm-market-owned {
   padding: 1.5px 6px;
   border-radius: 6px;
+  font-size: 11px;
   background: #edf2d1;
-  color: #587435;
-  font-size: 7.2px !important;
+  color: #425d2b;
 }
 .farm-market.modal-design .farm-market-eggs {
   background: #fffef5;
@@ -221,7 +254,6 @@
   border: 2px solid #c2ce8a;
   color: #315b2f;
   border-radius: 11px;
-  font-size: 15px !important;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -235,14 +267,44 @@
 .farm-market :is(button, input):focus-visible { outline: 2px solid #a47721; outline-offset: 2px; }
 .farm-market :is(.modal-button, .farm-market-card > button):not(:disabled):active { box-shadow: inset 0 2px 3px #49682e35; }
 
+.farm-market .farm-market-card .grid-cols-2 {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 3px 8px;
+}
+.farm-market .farm-market-card .col-span-2 { grid-column: 1/-1; }
+.farm-market .farm-market-card > button { font-size: 13px; font-weight: 800; }
+.farm-market .farm-market-card:has(button:disabled) { opacity: 1; background: #f8f3e7; }
+.farm-market .app-overlay__body :is(.modal-button, .modal-control) { min-height: 40px; }
+.farm-market .modal-button--primary { background: #22614e; color: #fff9e0; border-color: #164839; }
+.farm-market .modal-button--secondary { background: #fff3cf; color: #51341d; border-color: #d5af74; }
+.farm-market [class*="text-rose-"], .farm-market [class*="text-red-"] { color: #972f28; }
+.farm-market .farm-employee-tabs { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.farm-market .farm-employee-tabs button { min-height: 40px; flex-direction: row; gap: 7px; font-size: 13px; }
+.farm-staff :is(fieldset, section, details) {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid #e3ca98;
+  background: #fffefa;
+  padding: 11px;
+  font-size: 13px;
+}
+.farm-staff :is(legend, summary, h3) { color: #1d5746; font-weight: 850; }
+.farm-staff .farm-payroll { display: grid; gap: 7px; background: linear-gradient(140deg, #fff2d1, #fffdf1); }
+.farm-payroll progress { width: 100%; height: 8px; accent-color: #2a725b; }
+.farm-ledger, .farm-locate { display: grid; gap: 7px; grid-template-columns: 1fr 1fr; }
+.farm-ledger > div { display: grid; font-size: 12px; color: #78522b; }
+.farm-ledger strong { font-size: 15px; color: #55331e; }
+.farm-staff .farm-supplies > div { background: #f2f2dc; border-radius: 10px; }
+.farm-staff .farm-supplies strong { color: #1f5b44; }
+.farm-staff .farm-employee input { width: 100%; padding: 8px; }
+.farm-staff .farm-employee p { overflow-wrap: anywhere; }
+.farm-staff .farm-employee [class*="text-amber-"] { color: #874311; }
 @media (max-width: 359px) {
   .farm-market .farm-market-tabs { gap: 3px; padding-inline: 5px; }
-  .farm-market .farm-market-tabs > button { font-size: 6.8px !important; }
-  .farm-market.modal-design .farm-market-card {
-    grid-template-columns: 46px minmax(0, 1fr);
-    padding: 8px;
-    column-gap: 7px;
-  }
-  .farm-market .farm-market-card > div:first-child > div:has(> .farm-market-art) { width: 46px; height: 52px; }
-  .farm-market .farm-market-card .farm-market-art { width: 44px; height: 44px; }
+  .farm-finder output { display: none; }
+}
+@media (max-height: 555px) {
+  .farm-market .farm-market-tabs .farm-market-art { display: none; }
+  .farm-market .farm-market-tabs button { min-height: 34px; }
+  .farm-market .farm-market-tabs, .farm-finder { padding-block: 3px; }
 }

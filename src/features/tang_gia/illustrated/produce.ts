@@ -160,7 +160,7 @@ export function bed(b: Brush, p: MobilePlot, s: SeasonType, next: boolean) {
   }
 }
 const trees: CropId[] = ['banana', 'orange', 'mango', 'apple', 'pear', 'avocado', 'durian', 'mangosteen'];
-export function plants(b: Brush, p: MobilePlot) {
+export function plants(b: Brush, p: MobilePlot, phase = 0, rain = false) {
   const id = p.cropId;
   if (!id) return;
   const mature = p.status === 'ready',
@@ -176,10 +176,22 @@ export function plants(b: Brush, p: MobilePlot) {
       b.shade(x, y, high ? 13 : 9, 4);
       if (k < 0.035) {
         b.oval(x, y - 2, 3, 2, '#f2d694', ink, 1);
+        if (k > 0.006) {
+          const tip = 2 + (6 * k) / 0.035;
+          const flutter = 0.15 * Math.sin(phase - i * 0.5 + j);
+          for (const side of [-1, 1])
+            b.leaf(x, y - 3, 5, tip, side * 0.62 + flutter, side > 0 ? '#82c849' : '#b5e765');
+        }
         continue;
       }
+      // Wind travels through the rows. Roots stay planted while the leaf tips
+      // and fruit follow the stem with different phase lags.
+      const beat = phase - 0.44 * i + 0.63 * j + (p.index % 3) * 0.16;
+      const gust = Math.sin(beat) + 0.28 * Math.sin(beat * 2 - 0.6);
+      const bend = gust * (rain ? 0.145 : 0.082) * (tree ? 0.64 : 1);
+      const ripple = 0.13 * Math.sin(beat - 0.84);
       const size =
-        (0.19 + 0.81 * Math.sqrt(Math.min(1, k * 1.45))) * (1 + 0.045 * Math.sin(p.index + i * 6.9 + j));
+        (0.19 + 0.81 * Math.sqrt(Math.min(1, k * 1.45))) * (1 + 0.045 * Math.sin((p.index % 3) + i * 6.9 + j));
       b.at(
         x,
         y,
@@ -187,12 +199,20 @@ export function plants(b: Brush, p: MobilePlot) {
           if (tree) {
             b.path('M-4 0L-2 -11L-9 -20L-2 -17L2 -28L4 -16L10 -19L3 -9L4 0Z', '#a56435', ink, 1.6);
             b.oval(0, -25, 16, 14, '#38823e', greens, 1.7);
-            b.oval(-5, -31, 11, 9, '#87c445');
-            b.oval(5, -29, 9, 8, '#6db43b');
+            b.oval(-5 + ripple * 8, -31, 11, 9, '#87c445');
+            b.oval(5, -29 + ripple * 7, 9, 8, '#6db43b');
+            b.leaf(2, -36, 7, 11, 0.64 + ripple, '#a8d857');
           } else if (high) {
             b.line(0, 0, 0, -33, greens, 3);
             for (let a = 0; a < 4; a++)
-              b.leaf(0, -a * 7, 12, 19, (a % 2 ? 1 : -1) * 0.83, a % 2 ? '#83c035' : '#409345');
+              b.leaf(
+                0,
+                -a * 7,
+                12,
+                19,
+                (a % 2 ? 1 : -1) * 0.83 + 0.16 * Math.sin(beat - a * 0.67),
+                a % 2 ? '#83c035' : '#409345',
+              );
           } else
             for (let a = -1; a <= 1; a++)
               b.leaf(
@@ -200,18 +220,20 @@ export function plants(b: Brush, p: MobilePlot) {
                 -3,
                 11,
                 15 + Math.cos(a * 2) * 4,
-                a * 0.99,
+                a * 0.99 + 0.18 * Math.sin(beat + a * 0.92),
                 a === -1 ? '#a4d93d' : a === 1 ? '#4fa63f' : '#74c638',
               );
           if (k >= 0.5) {
             const r = clamp((k - 0.46) * 2.1, 0.13, 1) * (high ? 0.77 : 0.86);
             if (tree) {
-              b.at(-6, -29, () => harvest(b, id), r * 0.85);
-              b.at(6, -20, () => harvest(b, id), r * 0.79);
-            } else b.at(0, high ? -19 : -6, () => harvest(b, id), r, r, (i % 2 ? 1 : -1) * 0.14);
+              b.at(-6 + ripple * 6, -29, () => harvest(b, id), r * 0.85, r * 0.85, -ripple);
+              b.at(6, -20 + ripple * 6, () => harvest(b, id), r * 0.79, r * 0.79, ripple);
+            } else b.at(0, high ? -19 : -6, () => harvest(b, id), r, r, (i % 2 ? 1 : -1) * 0.14 + ripple * 0.45);
           } else if (k > 0.34) b.flower(3, high ? -29 : -14, 3, cream);
         },
         size,
+        size,
+        bend,
       );
     }
 }
@@ -229,44 +251,26 @@ export function bedMarks(b: Brush, p: MobilePlot, selected: boolean, t: number) 
     b.box(-51, -31, 102, 62, 11, null, f, selected ? 3.2 : 2.2);
     if (ready) b.star(31, -20, 6 + 2 * Math.sin(t * 3 + p.index), glint);
   }
-  if (p.fertilizer) {
-    b.leaf(39, 22, 10, 16, 0.64, '#bdee53');
-    b.leaf(39, 22, 8, 11, -0.5, '#84bf3a');
-  }
-  if (p.pest) {
-    b.oval(-35, -19, 6, 8, '#604568', cream, 1.3);
-    b.line(-39, -20, -31, -20, gold, 2);
-    for (const i of [-1, 1]) b.line(-35 + i * 2, -25, -35 + i * 5, -29, ink, 1.4);
-  }
-  if (p.thirsty)
-    b.at(-37, 15, () => b.path('M0 -11C-2 -6 -8 0 -6 4Q0 12 6 4C8 0 2 -6 0 -11Z', '#4abaf6', cream, 1.7));
 }
 
-// Keep the soil and foliage separate, so growth never repaints the terrain.
-// Each plot owns one small surface; finished harvests cannot grow an unbounded cache.
+// Animated plants live in the shared sprite sheet, only the static soil is cached per plot.
 export class GardenArt {
-  private entries = new Map<number, { sheet: Brush; scale: number; soil: string; crop: string }>();
+  private entries = new Map<number, { sheet: Brush; scale: number; soil: string }>();
   prepare(p: MobilePlot, s: SeasonType, next: boolean, pixels: number) {
     const scale = pixels > 2 ? 3 : pixels > 1 ? 2 : 1.25;
     let e = this.entries.get(p.index);
     if (!e || e.scale !== scale) {
       if (e) e.sheet.c.canvas.width = 0;
-      const sheet = paper(120 * scale, 180 * scale);
+      const sheet = paper(120 * scale, 76 * scale);
       sheet.c.scale(scale, scale);
-      e = { sheet, scale, soil: '', crop: '' };
+      e = { sheet, scale, soil: '' };
       this.entries.set(p.index, e);
     }
     const soil = [s, p.status, next, Math.round(p.moisture)].join('|');
-    const crop = [p.status, p.cropId, Math.floor((p.growth ?? 0) * 180)].join('|');
     if (e.soil !== soil) {
       e.sheet.c.clearRect(0, 0, 120, 76);
       e.sheet.at(60, 36, () => bed(e!.sheet, p, s, next));
       e.soil = soil;
-    }
-    if (e.crop !== crop) {
-      e.sheet.c.clearRect(0, 76, 120, 104);
-      if (p.cropId) e.sheet.at(60, 148, () => plants(e!.sheet, p));
-      e.crop = crop;
     }
     return e;
   }

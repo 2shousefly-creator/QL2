@@ -1,17 +1,35 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { Brush, cream, jade, red, glint, gold, ink } from './brush';
-import { companion } from './characters';
+import type { Look } from '../cozy/companions';
+import { companion, person, workerLook } from './characters';
 import { fowl } from './flock';
 import { harvest } from './produce';
 import type { AnimalTypeId, CropId } from '../farmTypes';
 
 type Subject =
+  | { kind: 'portrait'; look?: Look; rank?: number }
   | { kind: 'pet'; id: number; gear: number; season: string }
   | { kind: 'crop'; id: CropId; seed: boolean }
   | { kind: 'animal'; id: AnimalTypeId }
   | { kind: 'item'; id: string };
 function miniature(b: Brush, s: Subject) {
-  if (s.kind === 'pet') {
+  if (s.kind === 'portrait') {
+    b.at(
+      0,
+      30,
+      () =>
+        person(
+          b,
+          s.look ?? workerLook,
+          s.rank ?? 0,
+          false,
+          0,
+          { angle: 0.05, pose: 'idle', happy: true, speed: 0 },
+          !s.look,
+        ),
+      0.78,
+    );
+  } else if (s.kind === 'pet') {
     b.at(
       0,
       20,
@@ -19,13 +37,7 @@ function miniature(b: Brush, s: Subject) {
       0.94,
     );
   } else if (s.kind === 'animal') {
-    b.at(
-      0,
-      15,
-      () =>
-        fowl(b, { animal: { species: s.id }, dir: 1, peck: false, walking: false, size: 1, seed: 0 }, 0, false, 0),
-      1.05,
-    );
+    b.at(0, 15, () => fowl(b, s.id, 'idle', 0), 1.05);
   } else if (s.kind === 'crop') {
     if (s.seed) {
       b.box(-16, -21, 32, 42, 4, cream, ink, 2);

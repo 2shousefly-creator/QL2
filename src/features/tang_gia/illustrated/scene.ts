@@ -10,9 +10,10 @@ import { beds, farmObjects, pen, trough, mapPoint, ground, W, H } from './plan';
 import { land, outskirts, riverside, seasons } from './orchard';
 import { village, fence } from './homestead';
 import { MapCamera, gestures } from './camera';
-import { GardenArt, bed, plants, bedMarks } from './produce';
-import { Flock, fowl } from './flock';
-import { person, companion, workerLook } from './characters';
+import { SpriteSheet } from './SpriteSheet';
+import { GardenArt, bed, bedMarks } from './produce';
+import { Flock } from './flock';
+import { workerLook } from './characters';
 import { weather, daily, toy, effect, twilightOpacity } from './details';
 
 type SceneProps = FarmWorldProps & { courtyard: CompanionPort };
@@ -24,6 +25,7 @@ type Hooks = {
   onProjections(p: {
     trough: Anchor;
     farmer: Anchor & { label: string };
+    plotWidth: number;
     plots: (Anchor & { index: number })[];
   }): void;
   onError(): void;
@@ -148,6 +150,7 @@ export function mountHomestead(
   const camera = new MapCamera(),
     meadow = new Meadow(),
     birds = new Flock(),
+    sprites = new SpriteSheet(),
     back = new Backdrop(hooks.compact),
     garden = new GardenArt();
   const b = paper(1, 1, { alpha: false, willReadFrequently: hooks.compact }),
@@ -275,6 +278,11 @@ export function mountHomestead(
         port.action(port.placing, port.callEveryone ? -1 : port.selected, near(ground(p)));
         return;
       }
+      const house = farmObjects.find(([, x, y, w, h]) => hit(p, { x, y: y - h / 2 }, w / 2, h / 2));
+      if (port.mode === 'farm' && house?.[0] === 'trough') {
+        props.openTrough();
+        return;
+      }
       const target = pick(p);
       if (target?.kind === 'pet') {
         port.open('quick', Number(target.id));
@@ -284,7 +292,6 @@ export function mountHomestead(
         port.open('look');
         return;
       }
-      const house = farmObjects.find(([, x, y, w, h]) => hit(p, { x, y: y - h / 2 }, w / 2, h / 2));
       if (house?.[0] === 'pets') {
         port.open('pets');
         return;
@@ -328,9 +335,6 @@ export function mountHomestead(
             return;
           case 'store':
             props.openStore();
-            return;
-          case 'trough':
-            props.openTrough();
             return;
           case 'upgrades':
             props.openUpgrades?.();
@@ -397,21 +401,15 @@ export function mountHomestead(
     return { ...pt, visible: show && pt.x > 0 && pt.x < camera.width && pt.y > 0 && pt.y < camera.height };
   }
   function project() {
-    const show = props.showPlotInfo !== false && props.courtyard.mode === 'farm';
     const plots = props.snapshot.plots.flatMap((p) => {
-      if (
-        !show ||
-        p.status === 'locked' ||
-        (!p.pest && !p.thirsty && p.status !== 'ready' && props.selectedPlot !== p.index)
-      )
-        return [];
-      if (camera.scale < 0.5 && props.selectedPlot !== p.index) return [];
+      if (!p.cropId || !beds[p.index]) return [];
       const pt = beds[p.index];
-      return [{ ...anchor({ x: pt.x, y: pt.y - 19 }), index: p.index }];
+      return [{ ...anchor({ x: pt.x, y: pt.y + 29 }), index: p.index }];
     });
     hooks.onProjections({
       plots,
-      trough: anchor({ x: trough.x, y: trough.y - 20 }),
+      plotWidth: 100 * camera.scale,
+      trough: anchor({ x: trough.x, y: trough.y - 43 }),
       farmer: { ...anchor({ x: workerPoint.x, y: workerPoint.y - 66 }, workerVisible), label: workerLabel },
     });
   }
@@ -439,7 +437,7 @@ export function mountHomestead(
         workerAngle = Math.atan2(next.x - workerPoint.x, next.y - workerPoint.y);
       else if (!moving) workerAngle = 0;
       workerPoint = next;
-      job = moving ? 'move' : (action?.task ?? (idle?.kind === 'rest_breeze' ? 'sit' : 'plant'));
+      job = moving ? 'move' : (action?.task ?? (idle?.kind === 'rest_breeze' ? 'sit' : 'idle'));
       workerLabel = action ? labels[action.task] : (idle?.label ?? 'Nông dân');
     }
     if (!slow) meadow.update(port, farmhand, rain, hour, dt, 0, reduced);
@@ -452,6 +450,7 @@ export function mountHomestead(
     c.fillRect(0, 0, camera.width, camera.height);
     camera.apply(c);
     if (back.paint(b, s.season, density * camera.scale, camera)) surfaceChanged = true;
+    sprites.begin(hooks.compact, density * camera.scale);
     daily(b, s, t, !reduced);
     picks = [];
     const stack: { y: number; paint: () => void }[] = [];
@@ -471,34 +470,25 @@ export function mountHomestead(
       )
         continue;
       if (hooks.compact) {
-        // Draw directly on the map instead of allocating a backing canvas per plot.
         b.at(pt.x, pt.y, () => bed(b, p, s.season, p === first));
-        add(pt.y + 11, () =>
-          b.at(pt.x, pt.y, () => {
-            if (p.cropId) plants(b, p);
-            bedMarks(b, p, p.index === props.selectedPlot, t);
-          }),
-        );
-        continue;
+      } else {
+        const { sheet, scale } = garden.prepare(p, s.season, p === first, density * camera.scale);
+        c.drawImage(sheet.c.canvas, 0, 0, 120 * scale, 76 * scale, pt.x - 60, pt.y - 36, 120, 76);
       }
-      const { sheet, scale } = garden.prepare(p, s.season, p === first, density * camera.scale);
-      c.drawImage(sheet.c.canvas, 0, 0, 120 * scale, 76 * scale, pt.x - 60, pt.y - 36, 120, 76);
       add(pt.y + 11, () =>
         b.at(pt.x, pt.y, () => {
-          if (p.cropId)
-            b.at(
-              0,
-              0,
-              () => c.drawImage(sheet.c.canvas, 0, 76 * scale, 120 * scale, 104 * scale, -60, -72, 120, 104),
-              1,
-              1 + bounce('b' + p.index) * 0.11,
-              0.021 * Math.sin(t * 2 + pt.x * 0.017) * (rain ? 2 : 1),
-            );
+          if (p.cropId) {
+            b.at(0, 0, () => sprites.crops(b, p, t, rain), 1, 1 + bounce('b' + p.index) * 0.11);
+          }
           bedMarks(b, p, p.index === props.selectedPlot, t);
         }),
       );
     }
     for (const f of birds.update(s.animals, t, dt, rain, s.feed, reduced || slow)) {
+      const screen = camera.screen(f);
+      const pad = 70 * camera.scale;
+      if (screen.x < -pad || screen.x > camera.width + pad || screen.y < -pad || screen.y > camera.height + pad)
+        continue;
       picks.push({
         point: { x: f.x, y: f.y - 14 * f.size },
         w: f.size * 23,
@@ -507,7 +497,9 @@ export function mountHomestead(
         id: f.animal.id,
       });
       add(f.y, () =>
-        b.at(f.x, f.y, () => fowl(b, f, t, props.selectedAnimal === f.animal.id, bounce('h' + f.animal.id))),
+        b.at(f.x, f.y, () =>
+          sprites.bird(b, f, t, props.selectedAnimal === f.animal.id, bounce('h' + f.animal.id)),
+        ),
       );
     }
     if (workerVisible) {
@@ -521,7 +513,7 @@ export function mountHomestead(
       add(workerPoint.y, () =>
         b.at(workerPoint.x, workerPoint.y, () => {
           b.shade(0, 0, 19, 6);
-          person(
+          sprites.actor(
             b,
             workerLook,
             0,
@@ -545,7 +537,7 @@ export function mountHomestead(
     add(at.y, () =>
       b.at(at.x, at.y, () => {
         b.shade(0, 1, 19, 6);
-        person(b, port.life.look, port.rank, rain, t, hero);
+        sprites.actor(b, port.life.look, port.rank, rain, t, hero);
       }),
     );
     for (const p of port.life.pets) {
@@ -556,7 +548,7 @@ export function mountHomestead(
       picks.push({ kind: 'pet', id: String(p.id), point: { x: pos.x, y: pos.y - 15 }, w: 20, h: 21 });
       add(foot.y + w.at.y * 32, () => {
         if (w.at.y < 0.6) b.shade(foot.x, foot.y, 16, 5);
-        b.at(pos.x, pos.y, () => companion(b, p.id, p.accessory, s.season, t + p.id * 0.43, w));
+        b.at(pos.x, pos.y, () => sprites.pet(b, p.id, p.accessory, s.season, t, w));
         if (w.pose === 'nap') b.text(pos.x + 13, pos.y - 35 + Math.sin(t) * 2, 'z', 11, glint, '#53708b');
       });
     }
@@ -585,6 +577,7 @@ export function mountHomestead(
     if (document.hidden || disposed) return;
     back.clear();
     garden.dispose();
+    sprites.dispose();
     surfaceChanged = true;
     frame = 0;
     resize();
@@ -643,6 +636,7 @@ export function mountHomestead(
       gesture.dispose();
       back.clear();
       garden.dispose();
+      sprites.dispose();
       canvas.width = 0;
       canvas.remove();
     },

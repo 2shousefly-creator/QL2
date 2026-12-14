@@ -48,7 +48,7 @@
   opacity: clamp(0, var(--farm-twilight, 0), 0.26);
 }
 
-/* World-space Floating Trough Feed Overlay (% + progress bar) — frameless & -35% text */
+/* World-space Floating Trough Feed Overlay (% + progress bar) — frameless */
 .farm-trough-float {
   position: absolute;
   left: 0;
@@ -79,7 +79,7 @@
   align-items: center;
   justify-content: center;
   gap: 2.5px;
-  font-size: 7.2px;
+  font-size: 10.5px;
   font-weight: 900;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
@@ -107,7 +107,7 @@
   transition: width 0.25s ease;
 }
 
-/* World-space Farmer Chore Label — frameless & -35% text */
+/* World-space Farmer Chore Label — frameless */
 .farm-farmer-float {
   position: absolute;
   left: 0;
@@ -125,7 +125,7 @@
   border: none;
   background: transparent;
   color: #fef08a;
-  font-size: 6.5px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1.1;
   white-space: nowrap;
@@ -135,7 +135,7 @@
     0 0 4px rgba(0, 0, 0, 0.85);
 }
 
-/* World-space Plot Status Labels — frameless & -35% text */
+/* Countdown text scales with the projected bed, including at overview zoom. */
 .farm-plot-chips-layer {
   position: absolute;
   inset: 0;
@@ -147,44 +147,21 @@
   position: absolute;
   left: 0;
   top: 0;
-  padding: 0;
-  border-radius: 0;
-  font-size: 6.2px;
-  font-weight: 900;
-  line-height: 1.05;
-  color: #f8fafc;
-  background: transparent;
-  border: none;
+  line-height: 1.1;
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: white;
   white-space: nowrap;
-  will-change: transform;
-  box-shadow: none;
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.96),
-    0 0 4px rgba(0, 0, 0, 0.88);
+  -webkit-text-size-adjust: none;
+  paint-order: stroke fill;
+  text-shadow: 0 0.08em 0.15em #371e13, 0 0 0.22em #371e13;
 }
-
+@supports (paint-order: stroke fill) {
+  .farm-plot-chip { -webkit-text-stroke: 0.21em #402717; }
+}
 .farm-plot-chip[data-tone='ready'] {
-  background: transparent;
-  border: none;
-  color: #fde047;
-}
-
-.farm-plot-chip[data-tone='pest'] {
-  background: transparent;
-  border: none;
-  color: #fca5a5;
-}
-
-.farm-plot-chip[data-tone='water'] {
-  background: transparent;
-  border: none;
-  color: #7dd3fc;
-}
-
-.farm-plot-chip[data-tone='selected'] {
-  background: transparent;
-  border: none;
-  color: #86efac;
+  color: #ffea81;
 }
 
 /* Top Floating Portrait HUD */
@@ -716,10 +693,10 @@
 /* Illustrated field guide. Keep the map visible between compact controls. */
 .farm-world-shell[data-season] {
   --farm-leaf: #286451;
-  --farm-ink: #503628;
-  --farm-paper: linear-gradient(180deg, #fff8dc, #ffe1a6);
-  --farm-rim: #75442a;
-  --farm-cast: inset 0 1px 0 #fff8e7, 0 2px 0 #693d2a, 0 4px 7px #60422540;
+  --farm-ink: #3d3023;
+  --farm-paper: linear-gradient(180deg, #fffdf3, #ffedc8);
+  --farm-rim: #855332;
+  --farm-cast: inset 0 1px #fff, 0 2px #754626, 0 4px 9px #3e291945;
   border: 2px solid var(--farm-rim);
   border-radius: 18px;
   min-height: 0;
@@ -799,7 +776,7 @@
   min-height: 36px;
 }
 .farm-world-shell .farm-zone-switch {
-  top: 53px;
+  top: 62px;
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -819,35 +796,24 @@
 .farm-world-shell .farm-more-popover button svg {
   color: var(--farm-leaf);
 }
-.farm-world-shell .farm-thumb-dock {
-  padding: 7px;
+.farm-world-shell[data-season] .farm-thumb-dock {
+  padding: 7px 8px 9px;
   gap: 6px;
-  border-top: 2px solid #64371e;
-  background: repeating-linear-gradient(0deg, #844720 0px, #a05c31 4px, #945027 9px, #b5713c 11px);
+  border-top: 2px solid #e6b269;
+  background: linear-gradient(#275a49,#143c35);
 }
-.farm-world-shell .farm-thumb-dock button {
+.farm-world-shell[data-season] .farm-thumb-dock button {
   background: var(--farm-paper);
-  border: 1.6px solid var(--farm-ink);
+  border: 1px solid #eed49a;
+  border-radius: 13px;
   color: var(--farm-ink);
-  font-size: 11px;
-  box-shadow: var(--farm-cast);
+  font-size: clamp(11px, 2.8vw, 13px);
+  box-shadow: inset 0 1px #fff, 0 2px #b28046, 0 3px 5px #1231268f;
+  min-height: 51px;
+  white-space: nowrap;
+  font-weight: 800;
 }
-.farm-world-shell .farm-thumb-dock button svg {
-  color: var(--farm-leaf);
-  fill: #aecc9666;
-}
-.farm-world-shell .farm-thumb-dock button:nth-child(1) svg {
-  color: #a8392c;
-  fill: #ffc493;
-}
-.farm-world-shell .farm-thumb-dock button:nth-child(2) svg {
-  color: #96531d;
-  fill: #ffc360;
-}
-.farm-world-shell .farm-thumb-dock button:nth-child(4) svg {
-  color: #375865;
-  fill: #98d0cd;
-}
+.farm-dock-icon { width: 29px; height: 29px; margin-block: -2px; }
 .farm-world-shell .farm-thumb-dock button:active,
 .farm-world-shell .farm-pill-btn:active {
   transform: translateY(2px);
@@ -892,7 +858,7 @@
 }
 .farm-world-shell .farm-desktop-zoom {
   bottom: auto;
-  top: 54px;
+  top: 62px;
   right: 9px;
 }
 .farm-world-shell[data-explore='true'] .farm-desktop-zoom {
@@ -911,43 +877,115 @@
 .farm-world-shell .farm-batch-strip button {
   border-color: #946130;
 }
-.farm-world-shell .farm-plot-chip {
-  box-shadow: 0 2px 0 #50362540;
+.farm-world-shell[data-season] .farm-top-right {
+  position: relative;
+  flex-direction: row-reverse;
+  min-width: 0;
 }
-.farm-world-shell .farm-plot-chips-layer {
-  pointer-events: none;
+.farm-world-shell[data-season] .farm-weather-pill {
+  display: flex;
+  justify-content: flex-start;
+  padding: 4px 10px;
+  gap: 8px;
+  min-height: 45px;
+  max-width: min(176px, 46vw);
+  color: #fffae7;
+  background: linear-gradient(145deg, #276450, #153e39);
+  border-color: #e9bd7a;
+  box-shadow: inset 0 1px #ffffff38, 0 2px #744521, 0 3px 7px #3d2a1d44;
 }
-@media (max-width: 395px) {
-  .farm-world-shell[data-season] .farm-zone-switch button {
-    font-size: 10.5px;
-    padding: 0 5px;
-    gap: 2px;
-  }
-  .farm-world-shell .farm-thumb-dock {
-    padding: 5px 4px;
-    gap: 4px;
-  }
-  .farm-world-shell .farm-thumb-dock button {
-    font-size: 10px;
-  }
-  .farm-world-shell .farm-top-hud .farm-weather-pill {
-    padding-inline: 6px;
-    font-size: 10px;
-  }
+.farm-world-shell[data-phase='night'] .farm-weather-pill {
+  background: linear-gradient(145deg, #30496d, #1e2948);
+}
+.farm-world-shell .farm-clock {
+  display: grid;
+  text-align: left;
+  min-width: 0;
+  line-height: 1.15;
+}
+.farm-clock time {
+  font: 800 17px/1.1 system-ui,sans-serif;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.farm-clock small {
+  font-size: 10px;
+  color: #ffdfa1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.farm-world-shell .farm-weather-pill svg { color: #ffecac; fill: #eda746; }
+.farm-world-shell .farm-more-btn { min-width: 41px; min-height: 41px; }
+.farm-world-shell .farm-more-popover { width: min(225px, 82vw); }
+.farm-world-shell .farm-more-popover button { min-height: 40px; font-size: 13px; }
+.farm-world-shell .farm-wallet-pill { min-height: 41px; align-self: center; }
+.farm-world-shell .farm-zone-switch { border-radius: 17px; touch-action: pan-x; }
+.farm-world-shell .farm-zone-switch button {
+  justify-content: center;
+  min-height: 38px;
+  min-width: 37px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+.farm-world-shell .farm-zone-switch button[data-active='true'] {
+  background: #23614d;
+  color: #fffaea;
+  box-shadow: inset 0 -2px #18392766;
+}
+.farm-ready-count {
+  color: #573509;
+  background: #ffda76;
+  padding: 2px 4px;
+  border-radius: 7px;
+  font-size: 10px;
+}
+.farm-world-shell .farm-selection-card__timer,
+.farm-world-shell .farm-sel-meters > div {
+  color: #fff5d9;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.farm-world-shell .farm-sel-meters strong { color: #ffe099; }
+.farm-world-shell .farm-sel-close { width: 36px; height: 36px; }
+.farm-world-shell :is(.farm-selection-actions,.farm-batch-strip,.farm-pen-quickbar) button {
+  min-height: 40px;
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+.farm-world-shell button:focus-visible { outline: 3px solid #fdbc49; outline-offset: -3px; }
+@media (max-width: 425px) {
+  .farm-world-shell .farm-zone-switch button { font-size: 11px; padding-inline: 5px; gap: 3px; }
+  .farm-world-shell[data-season] .farm-thumb-dock { padding-inline: 5px; gap: 5px; }
+  .farm-world-shell[data-season] .farm-thumb-dock button { padding-inline: 1px; }
+  .farm-world-shell[data-season] .farm-weather-pill { padding-inline: 7px; gap: 5px; }
 }
 @media (max-height: 540px) and (min-width: 600px) {
   .farm-world-shell .farm-zone-switch {
-    top: 6px;
-    left: 50%;
+    top: 8px;
+    left: 44%;
     transform: translateX(-50%);
-    max-width: 46%;
+    max-width: 41%;
   }
-  .farm-world-shell .farm-thumb-dock button {
+  .farm-world-shell[data-season] .farm-thumb-dock button {
     min-height: 36px;
     flex-direction: row;
     gap: 6px;
   }
-  .farm-world-shell .farm-top-hud .farm-weather-pill {
-    max-width: 19vw;
+  .farm-world-shell .farm-wallet-pill { max-width: 20%; }
+}
+
+@media (max-width: 520px) and (min-height: 570px) {
+  .farm-world-shell .farm-pen-quickbar,
+  .farm-world-shell .farm-batch-strip:has(button:nth-child(3)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    padding: 5px;
   }
+  .farm-world-shell :is(.farm-batch-strip, .farm-pen-quickbar) button {
+    justify-content: center;
+    font-size: clamp(10px, 3vw, 12px);
+    padding-inline: 6px;
+  }
+  .farm-batch-strip button:nth-child(3):last-child { grid-column: 1/-1; }
 }

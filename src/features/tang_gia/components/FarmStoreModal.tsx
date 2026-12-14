@@ -1,3 +1,4 @@
+import { MarketNav, EmptySearch, searchKey } from './MarketNav';
 import { normalizeCropReward } from "../farmEconomy";
 import { FarmMarketArt } from './FarmMarketArt';
 import { animalArt, cropArt, itemArt, propArt } from '../mobile/FarmArtRegistry';
@@ -102,7 +103,10 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
   onBuyFeed,
   onBuyFertilizer,
 }) => {
+  const [query, setQuery] = useState('');
+  const term = searchKey(query);
   const [activeTab, setActiveTab] = useState<"crop" | "fertilizer" | "animal" | "feed">(initialTab);
+  const [affordable, setAffordable] = useState(false);
   const [buyModalData, setBuyModalData] = useState<PendingBuyState | null>(null);
   const [buyQuantity, setBuyQuantity] = useState<number>(1);
   const buyQuantityPristineRef = useRef(true);
@@ -115,6 +119,8 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+      setQuery('');
+      setAffordable(false);
       setBuyModalData(null);
       setBuyQuantity(1);
       buyQuantityPristineRef.current = true;
@@ -177,7 +183,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
             : "text-[var(--modal-muted)]"
         }`}
       >
-        Sở hữu: {ownedCount}
+        Có {ownedCount}
       </span>
     );
   };
@@ -225,18 +231,27 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
 
   if (!isOpen) return null;
 
+  const matches = (name: string, price: number, rank: Parameters<typeof rankAtLeast>[1]) =>
+    searchKey(name).includes(term) && (!affordable || (gold >= price && rankAtLeast(currentRank, rank)));
+  const groups = {
+    crop: CROP_CATALOG.filter(x => matches(x.name, x.seedCostGold, x.requiredRank)),
+    fertilizer: FERTILIZER_CATALOG.filter(x => matches(x.name, x.purchaseGold, x.requiredRank)),
+    animal: ANIMAL_CATALOG.filter(x => matches(x.name, x.purchaseGold, x.requiredRank)),
+    feed: FEED_CATALOG.filter(x => matches(x.name, x.costGold, x.requiredRank)),
+  };
+  const count = groups[activeTab].length;
   const totalBuyCost = buyModalData ? buyQuantity * buyModalData.unitCostGold : 0;
   const canAffordBuy = gold >= totalBuyCost;
 
   return (
     <>
       <AppModal theme="farm" archetype="transaction"
-        overlayClassName={mobileVisual ? "farm-market" : undefined}
+        inheritCommandArt={false}
+        overlayClassName="farm-market"
         onClose={onClose}
         closeOnBackdrop
         labelledBy="farm-store-title"
       >
-          {/* Modal Header (Sticky / Fixed at top of modal) */}
           <OverlayHeader className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-base sm:text-lg shrink-0">
@@ -244,10 +259,10 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
               </div>
               <div>
                 <h3 id="farm-store-title" className="modal-title">
-                  Cửa Hàng Tăng Gia
+                  Cửa hàng
                 </h3>
                 <p className="modal-copy flex items-center gap-1 mt-0.5">
-                  Ví Vàng:{" "}
+                  Ví Tăng Gia ·{" "}
                   <span className="font-bold text-[var(--modal-reward)] font-mono">
                     🪙{gold.toLocaleString("vi-VN")}
                   </span>
@@ -263,65 +278,18 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
               <X className="w-4 h-4" />
             </ModalButton>
           </OverlayHeader>
-        <p className="px-4 py-2 text-xs text-slate-400">Phần thưởng mỗi ô được cân theo quy mô khu vườn. Phẩm chất, thời tiết và vật tư đã dùng còn ảnh hưởng đến thưởng.</p>
 
-          {/* 4 Tabs (Sticky under Header, horizontal scroll on narrow mobile) */}
-          <div className="farm-market-tabs farm-market-tabs--four flex sm:grid sm:grid-cols-4 gap-1 p-1.5 bg-slate-900 border-b border-slate-800 text-xs overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
-            <button
-              aria-pressed={activeTab === "crop"}
-              onClick={() => setActiveTab("crop")}
-              className={`modal-control app-overlay-button flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1 shrink-0 ${
-                activeTab === "crop"
-                  ? "modal-control bg-amber-500 text-slate-950 shadow-sm"
-                  : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800"
-              }`}
-            >
-              <FarmMarketArt enabled={mobileVisual} art={cropArt("carrot", "seed_item")}><span>🌱</span></FarmMarketArt><span>Cây Trồng</span>
-            </button>
-
-            <button
-              aria-pressed={activeTab === "fertilizer"}
-              onClick={() => setActiveTab("fertilizer")}
-              className={`modal-control app-overlay-button flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1 shrink-0 ${
-                activeTab === "fertilizer"
-                  ? "modal-control bg-amber-500 text-slate-950 shadow-sm"
-                  : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800"
-              }`}
-            >
-              <FarmMarketArt enabled={mobileVisual} art={itemArt("fertilizer_growth_normal")}><span>✨</span></FarmMarketArt><span>Phân Bón</span>
-            </button>
-
-            <button
-              aria-pressed={activeTab === "animal"}
-              onClick={() => setActiveTab("animal")}
-              className={`modal-control app-overlay-button flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1 shrink-0 ${
-                activeTab === "animal"
-                  ? "modal-control bg-amber-500 text-slate-950 shadow-sm"
-                  : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800"
-              }`}
-            >
-              <FarmMarketArt enabled={mobileVisual} art={animalArt("chicken")}><span>🐥</span></FarmMarketArt><span>Vật Nuôi</span>
-            </button>
-
-            <button
-              aria-pressed={activeTab === "feed"}
-              onClick={() => setActiveTab("feed")}
-              className={`modal-control app-overlay-button flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1 shrink-0 ${
-                activeTab === "feed"
-                  ? "modal-control bg-amber-500 text-slate-950 shadow-sm"
-                  : "modal-control text-[var(--modal-muted)] hover:text-[var(--modal-text)] hover:bg-slate-800"
-              }`}
-            >
-              <FarmMarketArt enabled={mobileVisual} art={itemArt("feed_normal")}><span>🌾</span></FarmMarketArt><span>Thức Ăn</span>
-            </button>
-          </div>
-
-          {/* Tab Content List (Scrollable Area) */}
-          <OverlayBody>
-            {(activeTab === "crop" || activeTab === "animal") && <p className="mb-3 text-xs text-slate-300">EXP thu hoạch và bán trứng đã giảm 50%. Mức hiển thị là EXP cơ bản trước thưởng phẩm chất và nhà kho.</p>}
+        <MarketNav tab={activeTab} select={id => { if (id !== "egg") setActiveTab(id); }}
+          query={query} search={setQuery} count={count} affordable={affordable}
+          toggleAffordable={() => setAffordable(value => !value)} />
+        <OverlayBody key={activeTab}>
+          {!count && <EmptySearch reset={() => { setQuery(''); setAffordable(false); }} />}
+          {count > 0 && (activeTab === "crop" || activeTab === "animal") && (
+            <p className="farm-shop-note">Thu nhập cơ bản theo quy mô vườn. Phẩm chất, thời tiết và nâng cấp có thể tăng phần thưởng.</p>
+          )}
             {/* TAB 1: CROPS */}
             {activeTab === "crop" &&
-              CROP_CATALOG.map((crop) => {
+              groups.crop.map((crop) => {
                 const hasRank = rankAtLeast(currentRank, crop.requiredRank);
                 const hasGold = gold >= crop.seedCostGold;
                 const canBuy = hasRank && hasGold;
@@ -363,7 +331,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
                             Thu: <span className="font-semibold text-[var(--modal-success)]">🪙{normalizeCropReward(crop.harvestGold, crop.harvestXp, { productivity: rewardScale, inputGold: crop.seedCostGold }).gold.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
                           </div>
                           <div className="truncate">
-                            TG: <span className="font-mono font-medium text-[var(--modal-info)]">{formatTimeVN(crop.growthMs)}</span>
+                            Lớn sau <span className="font-mono font-medium text-[var(--modal-info)]">{formatTimeVN(crop.growthMs)}</span>
                           </div>
                           <div className="truncate">
                             XP: <span className="font-semibold text-[var(--modal-reward)]">⚡+{(crop.harvestXp * rewardScale).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</span>
@@ -407,7 +375,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
 
             {/* TAB 2: FERTILIZER */}
             {activeTab === "fertilizer" &&
-              FERTILIZER_CATALOG.map((fert) => {
+              groups.fertilizer.map((fert) => {
                 const hasRank = rankAtLeast(currentRank, fert.requiredRank);
                 const hasGold = gold >= fert.purchaseGold;
                 const canBuy = hasRank && hasGold;
@@ -489,7 +457,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
 
             {/* TAB 3: ANIMALS */}
             {activeTab === "animal" &&
-              ANIMAL_CATALOG.map((animal) => {
+              groups.animal.map((animal) => {
                 const hasRank = rankAtLeast(currentRank, animal.requiredRank);
                 const hasGold = gold >= animal.purchaseGold;
                 const canBuy = hasRank && hasGold;
@@ -572,7 +540,7 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
 
             {/* TAB 4: FEED */}
             {activeTab === "feed" &&
-              FEED_CATALOG.map((feed) => {
+              groups.feed.map((feed) => {
                 const hasRank = rankAtLeast(currentRank, feed.requiredRank);
                 const hasGold = gold >= feed.costGold;
                 const canBuy = hasRank && hasGold;
@@ -658,7 +626,8 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
       {/* QUANTITY BUY CONFIRMATION (owned by Store) */}
       {buyModalData && (
         <AppModal size="compact" theme="farm" archetype="transaction"
-        overlayClassName={mobileVisual ? "farm-market" : undefined}
+        inheritCommandArt={false}
+        overlayClassName="farm-market"
           layer="nested"
           onClose={() => setBuyModalData(null)}
           closeOnBackdrop

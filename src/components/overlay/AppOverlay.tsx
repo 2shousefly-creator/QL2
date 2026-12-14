@@ -331,6 +331,8 @@ export type AppDialogProps = {
   labelledBy?: string;
   describedBy?: string;
   overlayClassName?: string;
+  /** Feature-owned panels can supply their own skin and keep shared focus and motion handling. */
+  inheritCommandArt?: boolean;
   panelClassName?: string;
   panelProps?: Omit<HTMLAttributes<HTMLElement>, "children" | "className">;
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -353,6 +355,7 @@ function AppDialog({
   labelledBy,
   describedBy,
   overlayClassName,
+  inheritCommandArt = true,
   panelClassName,
   panelProps,
   initialFocusRef,
@@ -394,7 +397,8 @@ function AppDialog({
           aria-label={ariaLabel}
           aria-labelledby={labelledBy}
           aria-describedby={describedBy}
-          className={joinClasses(panelClassName, commandMenu && "command-art-dialog", commandMenu?.kind === "logistics" && "command-art-logistics")}
+          data-ui-protected={inheritCommandArt ? undefined : "true"}
+          className={joinClasses(panelClassName, inheritCommandArt && commandMenu && "command-art-dialog", inheritCommandArt && commandMenu?.kind === "logistics" && "command-art-logistics")}
           {...panelProps}
         >
           {children}

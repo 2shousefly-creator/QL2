@@ -55,7 +55,10 @@ export function person(b: Brush, look: Look, rank: number, rain: boolean, t: num
         ? '#358787'
         : ['#527447', '#35855e', '#fff4d4', '#df8454', '#ffbc32', '#588bc0'][outfit],
     pants = outfit === 0 ? '#394e35' : '#385075';
-  const stride = walk ? Math.sin(t * (speed > 2.5 ? 15 : 10)) : 0;
+  // One full turn of t is a seamless clip, whatever speed the actor is using.
+  const stride = walk ? Math.sin(t) : 0;
+  const reach = bend ? (1 - Math.cos(t)) * 0.5 : 0;
+  const breath = walk ? 0 : Math.sin(t) * (rest ? 0.48 : 0.95);
   const faceBack = back && !sit && !rest && !bend;
   const top = rest ? -16 : sit ? -21 : bend ? -22 : -28;
   b.at(
@@ -63,13 +66,15 @@ export function person(b: Brush, look: Look, rank: number, rain: boolean, t: num
     rest ? -16 : 0,
     () => {
       for (const s of [-1, 1]) {
-        const x = 5 * s + stride * s * 2.7,
-          y = top + (sit ? 12 : 25) + stride * s * 4;
+        const swing = s * stride;
+        const lift = walk ? Math.max(0, Math.cos(t) * s) : 0;
+        const x = 5 * s + side * swing * 5.6,
+          y = top + (sit ? 12 : bend ? 20 : 25) + Math.cos(angle) * swing * 2.8 - lift * 4.5;
         b.box(x - 4, top + 8, 8, Math.max(5, y - top - 7), 3, outfit === 2 ? skin : pants, ink, 1.6);
         b.box(x - 5 + side * 1.5, y - 3, 10, 6, 2.6, '#773f2a', ink, 1.7);
         b.line(x - 2, y - 2, x + 2, y - 2, '#ce9165', 1.2);
       }
-      b.at(0, top - Math.abs(stride) * 2 + 0.58 * Math.sin(t * 2.8), () => {
+      b.at(stride * 1.1 + reach * 1.8, top - Math.abs(stride) * 2.1 + breath + reach * 3.3, () => {
         b.path(
           'M-12 13L-10 -4Q-6 -10 0 -8Q10 -8 11 -3L12 13Q3 17 -12 13Z',
           b.wash(-6, 21, mix(shirt, glint, 0.19), shirt, mix(shirt, ink, 0.26)),
@@ -104,16 +109,16 @@ export function person(b: Brush, look: Look, rank: number, rain: boolean, t: num
             1,
             1,
             raised
-              ? s * (-2.42 + 0.24 * Math.sin(t * 6))
+              ? s * (-2.42 + 0.34 * Math.sin(t * 2))
               : bend
-                ? s * (0.45 + 0.4 * Math.sin(t * 5))
+                ? s * (0.72 - 0.56 * reach) - 0.17 * Math.sin(t)
                 : sit || pose === 'cuddle'
                   ? s * 0.92
-                  : stride * 0.6 * s - s * 0.16,
+                  : stride * 0.7 * s - s * (0.16 + breath * 0.06),
           );
         }
-        const hx = side * 3,
-          hy = bend ? -11 : -17;
+        const hx = side * 3 + reach * 1.6,
+          hy = bend ? -14 + reach * 3 : -17 + breath * 0.48;
         b.at(
           hx,
           hy,
@@ -142,7 +147,7 @@ export function person(b: Brush, look: Look, rank: number, rain: boolean, t: num
             );
             if (!faceBack) {
               b.at(side * 4, 0, () => {
-                eyes(b, 6, 2, look.face === 1 ? 3.2 : 2.65, rest || t % 4.8 > 4.65);
+                eyes(b, 6, 2, look.face === 1 ? 3.2 : 2.65, rest || (!walk && t > 5.73 && t < 6.09));
                 b.path(look.face === 2 ? 'M-2 8H2' : 'M-2 7Q0 10 2 7', null, '#833e32', 1.45);
                 if (look.face === 2) for (const s of [-1, 1]) b.line(s * 4, -2, s * 8, -3, hair, 1.4);
               });
@@ -160,7 +165,7 @@ export function person(b: Brush, look: Look, rank: number, rain: boolean, t: num
           },
           1,
           1,
-          rest ? -0.22 : stride * 0.048,
+          rest ? -0.22 : -stride * 0.055 + reach * 0.1 + breath * 0.035,
         );
         if (pose === 'read') b.path('M0 4L-11 1V11L0 14L11 11V1Z', cream, cocoa, 1.7);
         if (pose === 'tea') {
@@ -168,13 +173,44 @@ export function person(b: Brush, look: Look, rank: number, rain: boolean, t: num
           b.oval(0, 5, 6, 2, '#87b04c', cream, 1);
         }
         if (pose === 'water') {
-          b.box(7, 5, 13, 11, 3, '#4eb1b1', ink, 1.5);
-          b.line(20, 10, 29, 5, jade, 4);
-          for (let j = 0; j < 3; j++) b.oval(30 + j * 3, 9 + ((t * 24 + j * 4) % 13), 1, 2, '#9ae5fc');
+          b.at(
+            13,
+            8,
+            () => {
+              b.oval(-7, -1, 5, 5, null, jade, 2);
+              b.box(-6, -5, 13, 11, 3, '#4eb1b1', ink, 1.5);
+              b.line(7, 0, 16, -5, jade, 4);
+            },
+            1,
+            1,
+            reach * 0.64,
+          );
+          for (let j = 0; j < 4 && reach > 0.35; j++) {
+            const drop = ((t / (Math.PI * 2)) * 2 + j / 4) % 1;
+            b.oval(29 + drop * 6, 8 + drop * drop * 14, 1.2, 2.2, '#9ae5fc', '#48708a', 0.55);
+          }
+        }
+        if (pose === 'feed' || pose === 'plant' || pose === 'fertilize') {
+          b.oval(-7, 10, 8, 5, '#ad6438', ink, 1.4);
+          b.oval(-7, 8, 7, 2.5, gold, ink, 1);
+          for (let j = 0; j < 5; j++) {
+            const grain = (t / (Math.PI * 2) + j * 0.06) % 1;
+            if (grain > 0.62) continue;
+            b.oval(
+              8 + grain * (17 + 4 * j),
+              9 - 5 * Math.sin(grain * 6) + grain * 15,
+              1.7,
+              1.2,
+              pose === 'plant' ? '#b6df5e' : gold,
+              ink,
+              0.6,
+            );
+          }
         }
         if (pose === 'harvest' || pose === 'sell_eggs') {
-          b.box(6, 5, 17, 10, 3, gold, ink, 1.6);
-          for (let j = 0; j < 3; j++) b.oval(9 + j * 5, 5, 3, 4, pose === 'harvest' ? red : cream, ink, 0.8);
+          b.box(6, 5 + reach * 4, 17, 10, 3, gold, ink, 1.6);
+          for (let j = 0; j < 3; j++)
+            b.oval(9 + j * 5, 5 + reach * 4, 3, 4, pose === 'harvest' ? red : cream, ink, 0.8);
         }
       });
     },
@@ -198,11 +234,13 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
     move = m.speed > 0;
   const side = Math.sin(m.angle),
     back = Math.cos(m.angle) < -0.68,
-    step = move ? Math.sin(t * 13) : 0;
+    step = move ? Math.sin(t) : 0;
+  const hop = move && bunny ? Math.max(0, Math.sin(t)) * 8 : Math.abs(step) * 2;
+  const breathing = move ? 0 : Math.sin(t) * (nap ? 0.48 : 0.86);
   const size = [0.9, 0.83, 1, 0.97, 0.86, 0.88, 0.85, 0.92, 0.76, 0.81, 0.72, 0.72][id];
   b.at(
     0,
-    -13 * size - (move ? Math.abs(step) * (bunny ? 7 : 2) : 0),
+    -13 * size - hop + breathing,
     () => {
       if (!bird && !turtle) {
         b.at(
@@ -219,7 +257,7 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
           },
           1,
           1,
-          Math.sin(t * (happy ? 15 : 4)) * (happy ? 0.68 : 0.23),
+          Math.sin(t * (happy ? 3 : 1) - 0.3) * (happy ? 0.68 : 0.23),
         );
       }
       const body = b.wash(-10, 21, mix(f, glint, 0.32), f, mix(f, ink, 0.25));
@@ -228,7 +266,7 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
           if (bird && a === -1) continue;
           b.oval(
             s * (8 + a * 2) + step * a * s * 3,
-            (nap ? 7 : 10) + step * s * a * 2,
+            (nap ? 7 : 10) - (move ? Math.max(0, Math.cos(t) * s * a) * 3.6 : breathing),
             4,
             3.8,
             bird ? gold : a > 0 ? cream : f,
@@ -248,7 +286,7 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
             () => b.oval(3 * s, 3, 6, 10, '#39a798', ink, 1.5),
             1,
             1,
-            s * (move ? 1 + Math.sin(t * 22) * 0.68 : 0.38),
+            s * (move ? 1 + Math.sin(t * 2) * 0.68 : 0.38),
           );
       } else {
         b.oval(4, 3, 8, 6, cream);
@@ -263,10 +301,10 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
         b.box(-8, -2, 22, 7, 3, gear === 1 ? jade : gear === 6 ? gold : red, ink, 1.4);
       if (gear === 8 || gear === 9) b.oval(4, 6, 3, gear === 8 ? 2.6 : 3.5, gold, ink, 1.2);
       if (gear === 2) b.path('M-8 1L-17 7L-15 1L-21 -1L-9 -3Z', red, ink, 1.3);
-      const dip = ['sniff', 'feed', 'drink', 'groom'].includes(m.pose) ? 8 + Math.sin(t * 6) * 2 : 0;
+      const dip = ['sniff', 'feed', 'drink', 'groom'].includes(m.pose) ? 8 + Math.sin(t * 2) * 2 : 0;
       b.at(
         turtle ? 14 : Math.abs(side) * 9,
-        turtle ? 2 : (nap ? -2 : -11) + dip + Math.sin(t * 3) * 0.52,
+        turtle ? 2 : (nap ? -2 : -11) + dip + Math.sin(t - 0.7) * 0.7,
         () => {
           for (const s of [-1, 1]) {
             if (turtle || bird) break;
@@ -285,7 +323,7 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
               },
               1,
               1,
-              s * ((floppy ? 2.72 : bunny ? 0.24 : 0.45) + Math.sin(t * 4 + s) * 0.07),
+              s * ((floppy ? 2.72 : bunny ? 0.24 : 0.45) + Math.sin(t - 0.86 + s * 0.4) * (move ? 0.18 : 0.09)),
             );
           }
           b.oval(0, 0, 14, 12.6, b.wash(-12, 27, mix(f, glint, 0.27), f, mix(f, ink, 0.06)), ink, 1.85);
@@ -300,7 +338,7 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
           if (!back || nap)
             b.at(3 * Math.abs(side), 0, () => {
               if (!bird && !turtle) b.oval(0, 5.6, 7.3, 4.9, cream);
-              eyes(b, turtle ? 5 : 6, 0.2, 2.35, nap || m.pose === 'stroke' || t % 5.1 > 4.93);
+              eyes(b, turtle ? 5 : 6, 0.2, 2.35, nap || m.pose === 'stroke' || (!move && t > 5.74 && t < 6.1));
               if (bird) b.path('M-4 3Q0 0 5 3L0 10Z', gold, ink, 1.1);
               else {
                 if (!turtle) b.oval(0, 4, dog ? 2.8 : 1.9, dog ? 2 : 1.4, dog ? eye : '#d05552');
@@ -332,12 +370,12 @@ export function companion(b: Brush, id: number, gear: number, season: string, t:
         },
         turtle ? 0.69 : 1,
         turtle ? 0.69 : 1,
-        happy ? 0.1 * Math.sin(t * 4) : 0.02 * Math.sin(t),
+        happy ? 0.12 * Math.sin(t * 2) : 0.035 * Math.sin(t),
       );
-      if (m.pose === 'groom') b.oval(8, -4 + Math.sin(t * 6) * 3, 4, 5, cream, ink, 1.2);
+      if (m.pose === 'groom') b.oval(8, -4 + Math.sin(t * 2) * 3, 4, 5, cream, ink, 1.2);
     },
     side < -0.15 ? -size : size,
     size,
-    m.pose === 'roll' ? t * 3 : 0,
+    m.pose === 'roll' ? t : 0,
   );
 }

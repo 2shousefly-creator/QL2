@@ -1,5 +1,6 @@
 import { YardUI, useCourtyard } from '../cozy/Courtyard';
-import { PawPrint, Camera, Shirt, Map as MapIcon } from 'lucide-react';
+import { Stamp } from '../illustrated/Stamp';
+import { PawPrint, Camera, Map as MapIcon } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
@@ -11,8 +12,6 @@ import {
   Coins,
   Droplets,
   Egg,
-  Eye,
-  EyeOff,
   FlaskConical,
   Info,
   Lock,
@@ -22,19 +21,18 @@ import {
   RefreshCw,
   Shovel,
   Sprout,
-  Store,
   Sun,
   UserRound,
   Utensils,
   Volume2,
   VolumeX,
-  Warehouse,
   Wheat,
   Wind,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { farmClock } from '../farmClock';
 import { QUALITY_CONFIG } from '../weatherEngine';
 import type { FarmWorldControls, FarmWorldProps } from './FarmWorldScene';
 import { mountHomestead, type SceneHandle } from '../illustrated/scene';
@@ -74,7 +72,6 @@ export function FarmWorldCanvas({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [showPlotInfo, setShowPlotInfo] = useState(true);
   const [following, setFollowing] = useState(false);
 
   const yard = useCourtyard(
@@ -88,10 +85,11 @@ export function FarmWorldCanvas({
   );
   const { port } = yard;
   const explore = port.hidden || port.mode !== 'farm' || !!port.panel || !!port.placing;
-  const latestPropsRef = useRef({ model, reducedMotion, showPlotInfo });
-  latestPropsRef.current = { model, reducedMotion, showPlotInfo };
+  const latestPropsRef = useRef({ model, reducedMotion });
+  latestPropsRef.current = { model, reducedMotion };
 
   const s = model.snapshot;
+  const time = farmClock(s.now);
   const blocked = model.blocked;
   const selectedPlot = model.selectedPlot === null ? null : (s.plots[model.selectedPlot] ?? null);
   const selectedAnimal = model.selectedAnimal
@@ -106,7 +104,6 @@ export function FarmWorldCanvas({
     const fullProps: FarmWorldProps & { courtyard: typeof port } = {
       ...latestPropsRef.current.model,
       courtyard: port,
-      showPlotInfo: latestPropsRef.current.showPlotInfo,
       publish: () => {},
     };
 
@@ -163,21 +160,14 @@ export function FarmWorldCanvas({
 
           const layer = plotChipsLayerRef.current;
           if (layer) {
-            if (!latestPropsRef.current.showPlotInfo) {
-              layer.style.display = 'none';
-            } else {
-              layer.style.display = 'block';
-              const chipMap = new Map(proj.plots.map((c) => [c.index, c]));
-              for (const child of Array.from(layer.children) as HTMLElement[]) {
-                const idx = Number(child.dataset.plotIdx);
-                const chip = chipMap.get(idx);
-                if (chip && chip.visible) {
-                  child.style.opacity = '1';
-                  child.style.transform = `translate3d(${Math.round(chip.x)}px, ${Math.round(chip.y)}px, 0) translate(-50%, -100%)`;
-                } else {
-                  child.style.opacity = '0';
-                }
-              }
+            layer.style.fontSize = Math.min(13, proj.plotWidth / 5.1).toFixed(2) + 'px';
+            const chipMap = new Map(proj.plots.map((c) => [c.index, c]));
+            for (const child of Array.from(layer.children) as HTMLElement[]) {
+              const chip = chipMap.get(Number(child.dataset.plotIdx));
+              if (chip?.visible) {
+                child.style.opacity = '1';
+                child.style.transform = `translate3d(${Math.round(chip.x)}px, ${Math.round(chip.y)}px, 0) translate(-50%, -100%)`;
+              } else child.style.opacity = '0';
             }
           }
         },
@@ -203,12 +193,11 @@ export function FarmWorldCanvas({
       {
         ...model,
         courtyard: port,
-        showPlotInfo,
         publish: () => {},
       },
       reducedMotion,
     );
-  }, [model, reducedMotion, showPlotInfo, port]);
+  }, [model, reducedMotion, port]);
 
   const WeatherIcon =
     s.weather === 'rain'
@@ -241,7 +230,7 @@ export function FarmWorldCanvas({
     <div className="sr-only" aria-label="Đối tượng nông trại">
       {s.plots.map((p) => (
         <button key={p.index} disabled={blocked} onClick={() => model.selectPlot(p.index)}>
-          {p.index + 1}. {p.title}
+          {p.index + 1}. {p.title} {p.timer}
         </button>
       ))}
       {s.animals.map((a) => (
@@ -269,7 +258,7 @@ export function FarmWorldCanvas({
       <div className="farm-world-fallback">
         {s.plots.map((p) => (
           <button key={p.index} disabled={blocked} onClick={() => model.selectPlot(p.index)}>
-            Ô #{p.index + 1}: {p.title}
+            Ô #{p.index + 1}: {p.title} {p.timer}
           </button>
         ))}
       </div>
@@ -281,6 +270,7 @@ export function FarmWorldCanvas({
   return (
     <div
       className="farm-world-shell farm-world-shell--portrait"
+      data-ui-protected="true"
       data-season={s.season}
       data-phase={s.phase}
       data-explore={explore && !failed}
@@ -342,32 +332,22 @@ export function FarmWorldCanvas({
           </div>
         )}
 
-        {/* World-Space Plot Status Badges (only urgent/ready plots to keep screen clean) */}
         {!failed && (
           <div ref={plotChipsLayerRef} className="farm-plot-chips-layer" aria-hidden="true">
-            {s.plots.map((p) => {
-              const show =
-                p.status === 'ready' ||
-                p.pest ||
-                (p.status === 'growing' && p.thirsty) ||
-                model.selectedPlot === p.index;
-              if (!show) return null;
-              const badgeTone =
-                p.status === 'ready' ? 'ready' : p.pest ? 'pest' : p.thirsty ? 'water' : 'selected';
-              const badgeText =
-                p.status === 'ready' ? 'Thu' : p.pest ? 'Sâu' : p.thirsty ? 'Khô' : p.timer || `#${p.index + 1}`;
-              return (
-                <div
-                  key={p.index}
-                  data-plot-idx={p.index}
-                  data-tone={badgeTone}
-                  className="farm-plot-chip"
-                  style={{ opacity: 0 }}
-                >
-                  {badgeText}
-                </div>
-              );
-            })}
+            {s.plots.map(
+              (p) =>
+                p.cropId && (
+                  <span
+                    key={p.index}
+                    data-plot-idx={p.index}
+                    data-tone={p.status}
+                    className="farm-plot-chip"
+                    style={{ opacity: 0 }}
+                  >
+                    {p.timer}
+                  </span>
+                ),
+            )}
           </div>
         )}
 
@@ -386,15 +366,17 @@ export function FarmWorldCanvas({
               disabled={blocked}
               onClick={model.openWeather}
               className="farm-pill-btn farm-weather-pill"
-              aria-label={`${s.seasonLabel} · ${s.weatherLabel}`}
+              aria-label={`Giờ Tăng Gia ${time} · ${s.seasonLabel} · ${s.weatherLabel}`}
             >
-              <WeatherIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>
-                {s.seasonLabel} · {s.weatherLabel}
+              <WeatherIcon size={21} className="shrink-0" />
+              <span className="farm-clock">
+                <time dateTime={time}>{time}</time>
+                <small>
+                  {s.seasonLabel} · {s.weatherLabel}
+                </small>
               </span>
             </button>
-
-            <div className="relative">
+            <div className="farm-menu-anchor">
               <button
                 type="button"
                 disabled={blocked}
@@ -452,14 +434,6 @@ export function FarmWorldCanvas({
                       <span>Sổ Tay</span>
                     </button>
                   )}
-                  <button type="button" onClick={() => setShowPlotInfo((v) => !v)}>
-                    {showPlotInfo ? (
-                      <Eye className="w-4 h-4 text-amber-300" />
-                    ) : (
-                      <EyeOff className="w-4 h-4 text-slate-400" />
-                    )}
-                    <span>{showPlotInfo ? 'Ẩn nhãn ô đất' : 'Hiện nhãn ô đất'}</span>
-                  </button>
                   {model.onToggleSound && (
                     <button type="button" onClick={model.onToggleSound}>
                       {model.soundEnabled === false ? (
@@ -496,6 +470,11 @@ export function FarmWorldCanvas({
           >
             <Sprout className="w-3.5 h-3.5" />
             <span>Vườn</span>
+            {s.batchCounts.readyPlots > 0 && (
+              <b className="farm-ready-count" aria-label={`${s.batchCounts.readyPlots} cây chín`}>
+                {s.batchCounts.readyPlots}
+              </b>
+            )}
           </button>
           <button
             type="button"
@@ -549,6 +528,8 @@ export function FarmWorldCanvas({
                 }
               }}
               title="Theo dõi nông dân"
+              aria-label="Theo dõi nông dân"
+              aria-pressed={following}
             >
               <UserRound className="w-3.5 h-3.5" />
             </button>
@@ -650,7 +631,7 @@ export function FarmWorldCanvas({
           )}
 
           {!failed && (selectedPlot || selectedAnimal) && (
-            <aside className="farm-selection-card" aria-live="polite">
+            <aside className="farm-selection-card" aria-label="Thông tin đang chọn">
               <div className="farm-selection-card__head">
                 <div className="farm-selection-card__title">
                   <strong className="truncate">
@@ -662,9 +643,15 @@ export function FarmWorldCanvas({
                     </span>
                   )}
                   <span className="farm-selection-card__timer">
-                    {selectedPlot?.timer ||
-                      selectedAnimal?.timer ||
-                      (selectedPlot?.status === 'empty' ? 'Ô trống' : '')}
+                    {selectedAnimal
+                      ? selectedAnimal.dead
+                        ? 'Đã chết'
+                        : selectedAnimal.timer === '—'
+                          ? 'Chưa có trứng'
+                          : `Trứng · ${selectedAnimal.timer}`
+                      : selectedPlot?.status === 'ready'
+                        ? 'Đã chín'
+                        : selectedPlot?.timer || (selectedPlot?.status === 'empty' ? 'Ô trống' : '')}
                   </span>
                 </div>
                 <button
@@ -678,63 +665,31 @@ export function FarmWorldCanvas({
                 </button>
               </div>
 
-              {selectedPlot && selectedPlot.status !== 'locked' && (
-                <div className="farm-sel-meters">
-                  <div>
-                    <span>Ẩm {Math.round(selectedPlot.moisture)}%</span>
-                    <div>
-                      <i
-                        style={{
-                          width: `${Math.max(0, Math.min(100, selectedPlot.moisture))}%`,
-                          background: selectedPlot.thirsty ? '#f59e0b' : '#38bdf8',
-                        }}
-                      />
-                    </div>
-                  </div>
-                  {selectedPlot.status === 'growing' && (
-                    <>
-                      <div>
-                        <span>Lớn {Math.round((selectedPlot.growth ?? 0) * 100)}%</span>
-                        <div>
-                          <i
-                            style={{
-                              width: `${Math.round((selectedPlot.growth ?? 0) * 100)}%`,
-                              background: '#4ade80',
-                            }}
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <span>Sâu {Math.round(selectedPlot.pestPressure ?? 0)}%</span>
-                        <div>
-                          <i
-                            style={{
-                              width: `${Math.round(selectedPlot.pestPressure ?? 0)}%`,
-                              background: selectedPlot.pest ? '#ef4444' : '#a3e635',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
               {selectedAnimal && !selectedAnimal.dead && (
                 <div className="farm-sel-meters">
                   <div>
                     <span>
-                      Sống còn {Math.round(selectedAnimal.lifeRatio * 100)}% ({selectedAnimal.lifeRemaining})
+                      Tuổi thọ còn <strong>{selectedAnimal.lifeRemaining}</strong>
                     </span>
                     <div>
                       <i
                         style={{
-                          width: `${Math.round(selectedAnimal.lifeRatio * 100)}%`,
+                          width: `${selectedAnimal.lifeRatio * 100}%`,
                           background: selectedAnimal.weak ? '#f59e0b' : '#34d399',
                         }}
                       />
                     </div>
                   </div>
+                  {selectedAnimal.weak && s.dangerRemaining && (
+                    <div>
+                      <span>
+                        Hạn cho ăn <strong>{s.dangerRemaining}</strong>
+                      </span>
+                      <div>
+                        <i style={{ width: `${s.dangerRatio * 100}%`, background: '#ff9969' }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -806,23 +761,26 @@ export function FarmWorldCanvas({
       {/* Clean 4-Button Portrait Thumb Dock */}
       <footer className="farm-thumb-dock" aria-label="Thanh tác vụ chính">
         <button type="button" disabled={blocked} onClick={model.openStore}>
-          <Store className="w-5 h-5 text-amber-300" />
+          <Stamp className="farm-dock-icon" subject={{ kind: 'item', id: 'store' }} />
           <span>Cửa hàng</span>
         </button>
 
         <button type="button" disabled={blocked} onClick={model.openWarehouse}>
-          <Warehouse className="w-5 h-5 text-sky-300" />
+          <Stamp className="farm-dock-icon" subject={{ kind: 'item', id: 'basket' }} />
           <span>Kho</span>
           {s.eggs > 0 && <em className="farm-dock-badge">{s.eggs}</em>}
         </button>
 
         <button type="button" disabled={blocked || failed} onClick={() => port.open('look')}>
-          <Shirt size={20} />
+          <Stamp
+            className="farm-dock-icon"
+            subject={{ kind: 'portrait', look: port.life.look, rank: port.rank }}
+          />
           <span>Nhân vật</span>
         </button>
 
         <button type="button" disabled={blocked} onClick={model.openEmployee}>
-          <UserRound className="w-5 h-5 text-amber-200" />
+          <Stamp className="farm-dock-icon" subject={{ kind: 'portrait' }} />
           <span>Nông dân</span>
           {s.worker?.status === 'employed' && <span className="farm-worker-dot" aria-hidden="true" />}
         </button>

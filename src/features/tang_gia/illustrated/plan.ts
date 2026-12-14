@@ -1,4 +1,4 @@
-import { plotWorldPoint } from '../farmWorldLayout';
+import { FARM_ANCHORS, plotWorldPoint } from '../farmWorldLayout';
 import { gridToWorld, TILE_SIZE } from '../three/FarmThreeCoords';
 import type { Point } from '../cozy/trails';
 import type { XY } from './brush';
@@ -38,7 +38,7 @@ export const lights = [
   [866, 242],
   [1093, 536],
 ];
-export const trough = grid(10, 8),
+export const trough = grid(FARM_ANCHORS.trough.x, FARM_ANCHORS.trough.y),
   coop = grid(16, 8),
   pen = { left: 794, right: 1172, top: 539, bottom: 777 };
 export const pondCenter = grid(9.35, 11.55);
@@ -51,6 +51,6 @@ export const farmObjects = [
   ['store', 990, 397, 158, 107],
   ['upgrades', 632, 488, 83, 83],
   ['eggs', 1091, 521, 84, 67],
-  ['trough', 740, 590, 82, 56],
+  ['trough', trough.x, trough.y, 82, 48],
   ['pen', 1091, 602, 121, 104],
 ] as const;

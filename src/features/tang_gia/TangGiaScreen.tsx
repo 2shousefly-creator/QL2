@@ -3,6 +3,7 @@ import { changeLife } from './cozy/companions';
 import "./components/farm-modals.css";
 import { FARM_RELEASE } from "./farmReleaseNotes";
 import { soundManager } from "../../game/audio";
+import { getTroughDurationMultiplier } from "./farmUpgrades";
 import { EmployeeManagement } from "./components/EmployeeManagement";
 import { confirmFarmAssignment } from "./farmWorkerEngine";
 import { getFarmProductivity } from "./farmEconomy";
@@ -137,12 +138,15 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
   const [workerCamera, setWorkerCamera] = useState<{ nonce: number; follow: boolean } | null>(null);
 
   // Active timestamp
-  const [now, setNow] = useState(Date.now());
+  const [clockTick, setNow] = useState(Date.now);
 
   // Farm save state fallback
   const farmState: FarmSaveState = gameState.farm
     ? { ...gameState.farm }
     : createDefaultFarmState();
+
+  // A purchase, feeding or watering action can settle between two display ticks.
+  const now = Math.max(clockTick, farmState.lastSettledAt || 0);
 
   // Selection states & context mode
   const [contextMode, setContextMode] = useState<"none" | "garden" | "pen">(
@@ -286,20 +290,25 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
     };
 
     settleAtBoundary(Date.now());
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const wallTime = Date.now();
+      setNow(wallTime);
+      timer = setTimeout(tick, 1000 - (wallTime % 1000));
+    };
+    tick();
 
     const handleVisibilityChange = () => {
       if (document.visibilityState !== "visible") return;
       const currentNow = Date.now();
-      setNow(currentNow);
+      clearTimeout(timer);
+      tick();
       settleAtBoundary(currentNow);
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      clearInterval(timer);
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
@@ -487,6 +496,12 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
   };
 
   const handleGardenTap = () => {
+    if (mobileActive) {
+      setContextMode("garden");
+      setSelectedPlotIndex(null);
+      setSelectedAnimalId(null);
+      return;
+    }
     if (selectedAnimalId !== null) {
       setContextMode("none");
       setSelectedPlotIndex(null);
@@ -913,6 +928,12 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
 
   // --- PEN ACTIONS ---
   const handlePenTap = () => {
+    if (mobileActive) {
+      setContextMode("pen");
+      setSelectedPlotIndex(null);
+      setSelectedAnimalId(null);
+      return;
+    }
     if (selectedAnimalId !== null) {
       setContextMode("none");
       setSelectedPlotIndex(null);
@@ -1140,7 +1161,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
       return;
     }
 
-    const animal = farmState.penAnimals.find(
+    const animal = presentationState.penAnimals.find(
       (a) => a.instanceId === selectedAnimalId
     );
     const animalDef = ANIMAL_CATALOG.find(
@@ -1733,6 +1754,7 @@ export const TangGiaScreen: React.FC<TangGiaScreenProps> = ({
       {farmModal?.type === "trough" && (
         <TroughInfoModal
           isOpen={true}
+          durationMultiplier={getTroughDurationMultiplier(farmState)}
           onClose={closeFarmModal}
           onFeed={mobileActive ? () => openFarmModal({ type: "feed" }) : undefined}
           penAnimals={presentationState.penAnimals}
