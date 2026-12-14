@@ -39,6 +39,15 @@
   height: 100%;
 }
 
+.farm-map-mount[data-twilight]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#fd8b43, #ffca7b, #a96a81);
+  opacity: clamp(0, var(--farm-twilight, 0), 0.26);
+}
+
 /* World-space Floating Trough Feed Overlay (% + progress bar) — frameless & -35% text */
 .farm-trough-float {
   position: absolute;

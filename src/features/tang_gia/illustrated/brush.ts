@@ -147,11 +147,11 @@ export class Brush {
   }
 }
 export type XY = { x: number; y: number };
-export function paper(w: number, h: number) {
+export function paper(w: number, h: number, options?: CanvasRenderingContext2DSettings) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(w);
   canvas.height = Math.ceil(h);
-  const c = canvas.getContext('2d');
+  const c = canvas.getContext('2d', options);
   if (!c) throw Error('Canvas 2D unavailable');
   return new Brush(c);
 }

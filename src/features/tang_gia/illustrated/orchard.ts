@@ -191,7 +191,8 @@ export function land(b: Brush, s: SeasonType) {
   const p = seasons[s],
     rng = dice(641),
     winter = s === 'winter';
-  b.box(-W, -H, W * 3, H * 3, 0, p.grass);
+  b.c.fillStyle = p.grass;
+  b.c.fillRect(0, 0, W, H);
   for (let i = 0; i < 470; i++) {
     const x = rng() * W,
       y = rng() * H,

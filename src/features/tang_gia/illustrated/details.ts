@@ -54,21 +54,37 @@ export function toy(b: Brush, id: string, angle: number, t: number) {
       b.path('M0 7C-19 -5 -5 -15 0 -7C7 -16 18 -5 0 7Z', '#fb6274', glint, 1.6);
   }
 }
+// Keep the warm wash out of the map bitmap. Quantize to normal 8-bit opacity,
+// so daytime (including very small positive tails of the curve) has no overlay.
+export function twilightOpacity(now: number) {
+  if (!Number.isFinite(now)) return 0;
+  const hour = (now / 3600000 + 7) % 24;
+  const strength = Math.exp(-Math.pow((hour - 17.6) / 0.93, 2)) + Math.exp(-Math.pow((hour - 6.1) / 0.84, 2));
+  return Math.round(clamp(strength, 0, 1) * 66) / 255;
+}
+
 export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: number, fx: number, motion: boolean) {
   const rain = s.weather === 'rain',
     winter = s.season === 'winter';
-  const hour = (s.now / 3600000 + 7) % 24;
-  const sunset = Math.exp(-Math.pow((hour - 17.6) / 0.93, 2)) + Math.exp(-Math.pow((hour - 6.1) / 0.84, 2));
-  b.c.save();
-  b.c.globalAlpha = sunset * 0.26;
-  b.box(-W, -H, 3 * W, 3 * H, 0, b.wash(0, H, '#fd8b43', '#ffca7b', '#a96a81'));
-  b.c.restore();
-  if (rain) b.box(-W, -H, 3 * W, 3 * H, 0, '#35557442');
+  const c = b.c;
+  if (rain || night > 0.01) {
+    // Tint only the physical viewport, independent of the zoom or map bounds.
+    c.save();
+    c.resetTransform();
+    if (rain) {
+      c.fillStyle = 'rgba(53,85,116,0.26)';
+      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    }
+    if (night > 0.01) {
+      c.fillStyle = 'rgba(19,34,63,' + 0.77 * clamp(night, 0, 1) + ')';
+      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    }
+    c.restore();
+  }
   if (night > 0.01) {
-    b.c.save();
-    b.c.globalAlpha = night;
-    b.box(-W, -H, 3 * W, 3 * H, 0, '#13223fc4');
-    b.c.globalCompositeOperation = 'screen';
+    c.save();
+    c.globalAlpha = clamp(night, 0, 1);
+    c.globalCompositeOperation = 'screen';
     for (const [x, y] of lights) {
       b.halo(x, y, 58, ['#ffbb5de3', '#ff994f55', '#ff9a3300']);
       b.box(x - 5, y - 5, 10, 11, 2, '#ffd46d');

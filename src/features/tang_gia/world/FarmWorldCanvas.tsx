@@ -110,9 +110,18 @@ export function FarmWorldCanvas({
       publish: () => {},
     };
 
+    // One automatic retry with a fresh, smaller canvas. Never persist a graphics
+    // downgrade to the player's save or loop on a device without Canvas support.
+    const compact = attempt > 0;
+    function recover() {
+      if (compact) setFailed(true);
+      else setAttempt(1);
+    }
+
     let handle: ReturnType<typeof mountHomestead>;
     try {
       handle = mountHomestead(container, fullProps, latestPropsRef.current.reducedMotion, {
+        compact,
         onReady(controls, isFollowing, zoomPct) {
           controlRef.current = controls;
           setFollowing((prev) => (prev === isFollowing ? prev : isFollowing));
@@ -172,14 +181,12 @@ export function FarmWorldCanvas({
             }
           }
         },
-        onError() {
-          setFailed(true);
-        },
+        onError: recover,
       });
     } catch (error) {
       console.error('Không thể khởi tạo Tăng Gia 2D', error);
       container.replaceChildren();
-      setFailed(true);
+      recover();
       return;
     }
 
@@ -254,7 +261,7 @@ export function FarmWorldCanvas({
       <button
         onClick={() => {
           setFailed(false);
-          setAttempt((x) => x + 1);
+          setAttempt(0);
         }}
       >
         Mở lại cảnh 2D

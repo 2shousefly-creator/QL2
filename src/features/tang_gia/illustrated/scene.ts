@@ -10,14 +10,15 @@ import { beds, farmObjects, pen, trough, mapPoint, ground, W, H } from './plan';
 import { land, outskirts, riverside, seasons } from './orchard';
 import { village, fence } from './homestead';
 import { MapCamera, gestures } from './camera';
-import { GardenArt, bedMarks } from './produce';
+import { GardenArt, bed, plants, bedMarks } from './produce';
 import { Flock, fowl } from './flock';
 import { person, companion, workerLook } from './characters';
-import { weather, daily, toy, effect } from './details';
+import { weather, daily, toy, effect, twilightOpacity } from './details';
 
 type SceneProps = FarmWorldProps & { courtyard: CompanionPort };
 type Anchor = XY & { visible: boolean };
 type Hooks = {
+  compact: boolean;
   onReady(c: FarmWorldControls, following: boolean, zoom: number): void;
   onZoomPercent(pct: number): void;
   onProjections(p: {
@@ -49,47 +50,83 @@ const hit = (p: XY, q: XY, w: number, h: number) => Math.abs(p.x - q.x) < w && M
 const zones = { garden: { x: 308, y: 511 }, pen: { x: 951, y: 607 } };
 export type SceneHandle = ReturnType<typeof mountHomestead>;
 
+// Detect a lost base image even when a few leaves are still animating on top.
+// Only sample after a surface change. Never read pixels on the regular frame path.
+function blankSurface(c: CanvasRenderingContext2D) {
+  const { width, height } = c.canvas;
+  if (width < 64 || height < 64) return false;
+  try {
+    const row = c.getImageData(0, Math.floor(height / 2), width, 1).data;
+    let white = 0;
+    for (let i = 0; i < row.length; i += 4) {
+      if (row[i] >= 250 && row[i + 1] >= 250 && row[i + 2] >= 250 && row[i + 3] >= 250) white++;
+    }
+    return white > width * 0.97;
+  } catch {
+    // Browsers can block canvas reads while still painting normally.
+    return false;
+  }
+}
+
 // The scenery is redrawn only when the season or resolution tier changes.
 // Actors, status effects and growth use independent paths at the current device scale.
 class Backdrop {
+  constructor(private compact: boolean) {}
   private key = '';
   private layer?: Brush;
   private margin?: CanvasPattern | null;
   private river?: CanvasPattern | null;
-  paint(b: Brush, season: SceneProps['snapshot']['season'], scale: number) {
-    const ratio = scale < 1.2 ? 1.25 : scale < 2.1 ? 2 : 2.6;
+  paint(b: Brush, season: SceneProps['snapshot']['season'], scale: number, camera: MapCamera) {
+    const ratio = this.compact ? 1 : scale < 1.2 ? 1.25 : scale < 2.1 ? 2 : 2.6;
     const key = season + ratio;
-    if (this.key !== key) {
+    const rebuilt = this.key !== key;
+    if (rebuilt) {
       this.clear();
-      const outer = paper(480, 304),
-        water = paper(480, 169);
-      outskirts(outer, season);
-      riverside(water, season);
-      this.river = b.c.createPattern(water.c.canvas, 'repeat-x');
-      this.margin = b.c.createPattern(outer.c.canvas, 'repeat');
-      const layer = paper(W * ratio, H * ratio);
+      if (!this.compact) {
+        const outer = paper(480, 304),
+          water = paper(480, 169);
+        outskirts(outer, season);
+        riverside(water, season);
+        this.river = b.c.createPattern(water.c.canvas, 'repeat-x');
+        this.margin = b.c.createPattern(outer.c.canvas, 'repeat');
+      }
+      const layer = paper(W * ratio, H * ratio, { alpha: false, willReadFrequently: this.compact });
+      this.layer = layer;
       layer.c.scale(ratio, ratio);
       land(layer, season);
       village(layer, season);
-      this.layer = layer;
       this.key = key;
     }
     const c = b.c;
-    c.fillStyle = this.margin ?? seasons[season].patch;
-    c.fillRect(-W * 2, -H * 3, W * 5, H * 7);
-    if (this.river) {
-      c.save();
-      c.translate(0, -184);
-      c.fillStyle = this.river;
-      c.fillRect(-2 * W, 0, 5 * W, 169);
-      c.restore();
+    const topLeft = camera.local({ x: 0, y: 0 });
+    const bottomRight = camera.local({ x: camera.width, y: camera.height });
+    const left = Math.floor(topLeft.x),
+      top = Math.floor(topLeft.y);
+    const right = Math.ceil(bottomRight.x),
+      bottom = Math.ceil(bottomRight.y);
+    // Keep the pattern fill inside the viewport, even at maximum zoom.
+    if (left < 0 || right > W || top < 0 || bottom > H) {
+      c.fillStyle = this.margin ?? seasons[season].patch;
+      c.fillRect(left, top, right - left, bottom - top);
+      if (this.river && top < -15) {
+        c.save();
+        c.translate(0, -184);
+        c.fillStyle = this.river;
+        c.fillRect(left, 0, right - left, 169);
+        c.restore();
+      }
+      const path = seasons[season].path;
+      if (left < 0 || right > W) {
+        b.line(left, 292, right, 292, '#b98958', 46);
+        b.line(left, 292, right, 292, path, 42);
+      }
+      if (bottom > H) {
+        b.line(550, H - 2, 550, bottom, '#b98958', 46);
+        b.line(550, H - 2, 550, bottom, path, 42);
+      }
     }
-    const path = seasons[season].path;
-    b.line(-W * 2, 292, W * 3, 292, '#b98958', 46);
-    b.line(-W * 2, 292, W * 3, 292, path, 42);
-    b.line(550, H - 2, 550, H * 4, '#b98958', 46);
-    b.line(550, H - 2, 550, H * 4, path, 42);
     c.drawImage(this.layer!.c.canvas, 0, 0, W, H);
+    return rebuilt;
   }
   clear() {
     if (this.layer) {
@@ -111,9 +148,9 @@ export function mountHomestead(
   const camera = new MapCamera(),
     meadow = new Meadow(),
     birds = new Flock(),
-    back = new Backdrop(),
+    back = new Backdrop(hooks.compact),
     garden = new GardenArt();
-  const b = paper(1, 1),
+  const b = paper(1, 1, { alpha: false, willReadFrequently: hooks.compact }),
     c = b.c,
     canvas = c.canvas;
   canvas.style.cssText =
@@ -144,17 +181,28 @@ export function mountHomestead(
     pulse = '',
     pulseAt = -2;
   let night = initial.snapshot.phase === 'night' ? 1 : 0;
+  let surfaceChanged = true,
+    twilight = -1;
+  function syncLighting(now: number) {
+    const opacity = hooks.compact ? 0 : twilightOpacity(now);
+    if (opacity === twilight) return;
+    twilight = opacity;
+    container.toggleAttribute('data-twilight', opacity > 0);
+    if (opacity > 0) container.style.setProperty('--farm-twilight', String(opacity));
+    else container.style.removeProperty('--farm-twilight');
+  }
   function resize() {
     const w = Math.max(1, container.clientWidth),
       h = Math.max(1, container.clientHeight);
     camera.resize(w, h);
-    const max = levels[props.courtyard.life.quality].dpr;
+    const max = hooks.compact ? 1.25 : levels[props.courtyard.life.quality].dpr;
     density = Math.min(window.devicePixelRatio || 1, max, Math.sqrt(6000000 / (w * h)));
     const width = Math.round(w * density),
       height = Math.round(h * density);
     if (width === canvas.width && height === canvas.height) return;
-    canvas.width = width;
-    canvas.height = height;
+    surfaceChanged = true;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.imageSmoothingEnabled = true;
@@ -396,11 +444,14 @@ export function mountHomestead(
     }
     if (!slow) meadow.update(port, farmhand, rain, hour, dt, 0, reduced);
     view(dt);
+    syncLighting(s.now);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
     c.setTransform(density, 0, 0, density, 0, 0);
     c.fillStyle = seasons[s.season].grass;
     c.fillRect(0, 0, camera.width, camera.height);
     camera.apply(c);
-    back.paint(b, s.season, density * camera.scale);
+    if (back.paint(b, s.season, density * camera.scale, camera)) surfaceChanged = true;
     daily(b, s, t, !reduced);
     picks = [];
     const stack: { y: number; paint: () => void }[] = [];
@@ -419,6 +470,17 @@ export function mountHomestead(
         screen.y > camera.height + 75 * camera.scale
       )
         continue;
+      if (hooks.compact) {
+        // Draw directly on the map instead of allocating a backing canvas per plot.
+        b.at(pt.x, pt.y, () => bed(b, p, s.season, p === first));
+        add(pt.y + 11, () =>
+          b.at(pt.x, pt.y, () => {
+            if (p.cropId) plants(b, p);
+            bedMarks(b, p, p.index === props.selectedPlot, t);
+          }),
+        );
+        continue;
+      }
       const { sheet, scale } = garden.prepare(p, s.season, p === first, density * camera.scale);
       c.drawImage(sheet.c.canvas, 0, 0, 120 * scale, 76 * scale, pt.x - 60, pt.y - 36, 120, 76);
       add(pt.y + 11, () =>
@@ -513,8 +575,28 @@ export function mountHomestead(
       b.at(q.x, q.y - meadow.heart.position.y * 43, () => toy(b, 'heart', 0, t));
     }
     if (!reduced) for (const event of props.events) effect(b, event, now);
+    if (surfaceChanged && !document.hidden) {
+      surfaceChanged = false;
+      if (blankSurface(c)) throw new Error('Khung hình Tăng Gia mất lớp bản đồ');
+    }
     project();
   }
+  function resume() {
+    if (document.hidden || disposed) return;
+    back.clear();
+    garden.dispose();
+    surfaceChanged = true;
+    frame = 0;
+    resize();
+  }
+  function lost() {
+    if (disposed) return;
+    cancelAnimationFrame(raf);
+    hooks.onError();
+  }
+  canvas.addEventListener('contextlost', lost);
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pageshow', resume);
   function tick(ms: number) {
     if (disposed) return;
     raf = requestAnimationFrame(tick);
@@ -525,7 +607,7 @@ export function mountHomestead(
     }
     const port = props.courtyard;
     const slow = !!props.blocked || (!!port.panel && port.panel !== 'quick');
-    const interval = 1000 / (slow ? 10 : levels[port.life.quality].fps);
+    const interval = 1000 / (slow ? 10 : hooks.compact ? 24 : levels[port.life.quality].fps);
     if (frame && ms - frame < interval) return;
     frame = ms - ((ms - frame) % interval);
     const dt = clamp((ms - last) / 1000, 0.001, 0.1);
@@ -552,6 +634,11 @@ export function mountHomestead(
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(raf);
+      canvas.removeEventListener('contextlost', lost);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+      container.removeAttribute('data-twilight');
+      container.style.removeProperty('--farm-twilight');
       observer.disconnect();
       gesture.dispose();
       back.clear();
