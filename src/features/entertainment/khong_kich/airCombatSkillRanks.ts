@@ -293,7 +293,7 @@ export function allocateSkillPoint(s: AircraftCombatState, id: SkillId): boolean
  s.skillRanks[id]=skillRank(s,id)+1; s.skillPoints--; s.skillUpAt[id]=s.coreState.time;
  return true;
 }
-export const ultimateCastDisabled = (s: AircraftCombatState, id: SkillId) => isUltimate(id) && s.selectedCores.includes("core_097");
+export const ultimateCastDisabled = (s: AircraftCombatState, id: SkillId) => isUltimate(id) && (s.selectedCores.includes("core_097") || s.selectedCores.includes("core_362"));
 /** Effective numeric values, shared by combat, resource charging and presentation. */
 export function rankValues(s:AircraftCombatState,id:SkillId) {
  const r=Math.max(1,skillRank(s,id));

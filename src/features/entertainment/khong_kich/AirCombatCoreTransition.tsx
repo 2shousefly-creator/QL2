@@ -2,9 +2,10 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import type { CoreCard } from "./airCombatTypes";
 import { CombatUiIcon } from "./CombatUiIcon";
 import { CoreSystemTag } from "./CoreSystemTag";
+import { isActiveCoreId } from "./airCombatCoreCatalog";
 import { CoreDescription } from "./CoreDescription";
 
-function CompactDescription({text}:{text:string}) {
+function CompactDescription({text,verbatim}:{text:string;verbatim:boolean}) {
   const box=useRef<HTMLSpanElement>(null);
   const [lines,setLines]=useState(2);
   useLayoutEffect(()=>{
@@ -13,7 +14,7 @@ function CompactDescription({text}:{text:string}) {
     resize();const observer=new ResizeObserver(resize);observer.observe(node);
     return ()=>observer.disconnect();
   },[text]);
-  return <span ref={box} className="air-upgrade-description"><span className="air-core-clamped" style={{WebkitLineClamp:lines}}><CoreDescription text={text}/></span></span>;
+  return <span ref={box} className="air-upgrade-description"><span className="air-core-clamped" style={{WebkitLineClamp:lines}}><CoreDescription text={text} verbatim={verbatim}/></span></span>;
 }
 
 /** Optional presentation for other combat games; aircraft defaults remain unchanged. */
@@ -24,7 +25,7 @@ function CoreFace({card,detail=false,title=false,presentation}:{card:CoreCard;de
     <span className="air-upgrade-copy">
       {detail?<h3 id={title?"air-core-detail-title":undefined}>{presentation?.owner}{card.name}</h3>:<strong className="combat-core-name">{presentation?.owner}{card.name}</strong>}
       {presentation?.tag ?? <CoreSystemTag system={card.system} tier={card.tier}/>}
-      {detail?<span className="air-core-detail-description"><CoreDescription text={card.description} statLines/></span>:<CompactDescription text={card.description}/>}
+      {detail?<span className="air-core-detail-description"><CoreDescription text={card.description} statLines verbatim={isActiveCoreId(card.id)}/></span>:<CompactDescription text={card.description} verbatim={isActiveCoreId(card.id)}/>}
     </span>
   </>;
 }

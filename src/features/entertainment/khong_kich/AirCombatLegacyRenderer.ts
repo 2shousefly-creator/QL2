@@ -51,6 +51,8 @@ import type { AmmoVisualKey } from "./airCombatAmmo";
 import { SONIC_RING_THICKNESS } from "./airCombatBoss";
 import { getTerrainWorld, TERRAIN_HEIGHT, type TerrainShape } from "./airCombatTerrain";
 import { CanvasCombatAccents } from "./CanvasCombatAccents";
+import { POOL72_ART } from "./airCombatPool72Art";
+import { paintPool72, paintPool72Marks } from "./airCombatPool72Visuals";
 import { isElite } from "./airCombatWaves";
 import { AIR_COMBAT_WORLD, AIRCRAFT_CONFIGS, ENEMY_CONFIGS, GAMEPLAY_SAFE_RECT } from "./airCombatConfig";
 import type { CombatWorld } from "./airCombatRuntime";
@@ -76,7 +78,7 @@ async function loadCanvasTextures(urls:string[]) {
   }));
 }
 export const loadSoloCanvasAssets=()=>loadCanvasTextures([soloArenaUrl]);
-export const loadAstraCanvasAssets=()=>loadCanvasTextures([FLIGHT_ART,...Object.values(SKILL_RADIANCE_SOURCES),
+export const loadAstraCanvasAssets=()=>loadCanvasTextures([FLIGHT_ART,...Object.values(SKILL_RADIANCE_SOURCES),...Object.values(POOL72_ART),
  TERRA_ART.armor,TERRA_ART.cannon,TERRA_ART.clamp,TERRA_ART.ultimate,SYLVA_ART.acid,SYLVA_ART.life,SYLVA_ART.death,SYLVA_ART.deathNew,
  ARGENT_ART.vfx,RIPTIDE_ART.vfx,BIGBANG_ART,CINDER_ART.vfx,CINDER_ART.projectiles,CINDER_ART.feedback,CINDER_ART.guardianVfx,
  CINDER_ART.fuel,CINDER_ART.fuelFlow,CINDER_ART.fuelSmoke,CINDER_ART.beamRaster,ULTIMATE_ART,RANKED_ART.vfx,RANKED_ART.projectiles,
@@ -87,7 +89,7 @@ export const loadMagneticCanvasAssets=()=>loadCanvasTextures([STAGE2_ART_URLS.st
 // Only effects, icons and projectiles use the compatibility catalog. All bodies
 // resolve from the same encounter pages as Pixi.
 const canvasFrames: Partial<Record<AtlasFrame['atlas'], string>> = {
-  ...SKILL_RADIANCE_SOURCES, flightVfx: FLIGHT_ART, vfx: sharedVfxUrl,
+  ...SKILL_RADIANCE_SOURCES, ...POOL72_ART, flightVfx: FLIGHT_ART, vfx: sharedVfxUrl,
   terraArmor: TERRA_ART.armor, terraCannon: TERRA_ART.cannon, terraClamp: TERRA_ART.clamp, terraUltimate: TERRA_ART.ultimate,
   sylvaAcid: SYLVA_ART.acid, sylvaLife: SYLVA_ART.life, sylvaDeath: SYLVA_ART.death, sylvaDeathNew: SYLVA_ART.deathNew,
   argentVfx: ARGENT_ART.vfx, riptideIcons: RIPTIDE_ART.icons, riptideVfx: RIPTIDE_ART.vfx,
@@ -398,6 +400,11 @@ export function drawLegacyWorld(
     line:(ax,ay,bx,by,color,alpha,width)=>{ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=`#${color.toString(16).padStart(6,"0")}`;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();ctx.restore();}
   };
   paintTacticalCores(world,tacticalPainter,reducedMotion);
+  paintPool72(world,tacticalPainter,(_slot,frame,x,y,w,h,angle,alpha,add,tint,anchor)=>{
+    ctx.save(); ctx.globalCompositeOperation=add?"lighter":"source-over";
+    drawMagneticFrame(ctx,frame,x,y,w,h,angle,alpha,tint,anchor);
+    ctx.restore();
+  },reducedMotion);
   for (const warning of world.warnings) {
     if(paintElitePatternWarning(warning,tacticalPainter))continue;
     if(warning.allegiance==="friendly_hacked"){
@@ -743,6 +750,7 @@ export function drawLegacyWorld(
     sprite: (_id,key,x,y,w,h,rotation=0,alpha=1) => drawMagneticFrame(ctx, STAGE2_VFX_ART[key], x,y,w,h,rotation,alpha)
   }, reducedMotion, presentationTime);
   paintEnemyForegroundMarks(world,tacticalPainter);
+  paintPool72Marks(world,tacticalPainter,reducedMotion);
   accents.draw(ctx, world, reducedMotion);
   if (!combatOnly || hiveActor) accents.drawDestruction((event, age) => {
     const layers = [[2,1,.75,1.4],[1,3,.18,.65],[3,3,.65,2.1],[0,2,.5,1],[1,2,1.2,1.1]];

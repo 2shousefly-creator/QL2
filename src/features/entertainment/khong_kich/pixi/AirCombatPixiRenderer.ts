@@ -52,6 +52,7 @@ import { getEffectiveAircraftStats, getSkillRuntimeValues } from "../airCombatEn
 import type { CombatWorld } from "../airCombatRuntime";
 import { AIRCRAFT_VISUALS, loadAirCombatAssets, type AirCombatAssets } from "./AirCombatPixiAssets";
 import { AirCombatSpritePool } from "./AirCombatSpritePool";
+import { paintPool72, paintPool72Marks, POOL72_SPRITE_BUDGET } from "../airCombatPool72Visuals";
 import { AirCombatSky } from "./AirCombatSky";
 import { AirCombatVfx } from "./AirCombatVfx";
 import { AirCombatDamageText } from "./AirCombatDamageText";
@@ -70,6 +71,8 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
   private actors = new Container();
   private effects = new Container();
   private smokeLayer = new Container();
+  // Dedicated slots behind actors and hostile projectiles; no competition with combat contacts.
+  private pool72Sprites = new AirCombatSpritePool(this.smokeLayer, POOL72_SPRITE_BUDGET);
   private missileExhaust = new Graphics();
   private paintMissileSegment:MissileExhaustPainter=(ax,ay,cx,cy,bx,by,width,alpha,tint)=>{
     this.missileExhaust.moveTo(ax,ay).quadraticCurveTo(cx,cy,bx,by).stroke({width,color:tint,alpha,cap:"round",join:"round"});
@@ -275,7 +278,7 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     for (const event of world.visualEvents) {
       if (event.id <= this.lastEvent) continue;
       this.lastEvent = event.id;
-      if(event.kind==='skill_ignition')continue; // Shared raster painter owns cast ignition.
+      if(event.kind==='skill_ignition'||event.kind==='pool_core')continue; // Shared painters own these effects.
       if (world.destruction && (event.attachedToPlayer || event.kind === "player_heal")) continue;
       if (event.kind === "aircraft_destroyed") {
         if (!this.sceneParent || this.hiveActor) {
@@ -391,15 +394,26 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
         if(label.text!==text)label.text=text;
         label.style.fill=color;label.style.fontSize=size;label.position.set(x,y);label.visible=true;labelCount++;
       },
-      circle:(x,y,r,color,alpha,fill)=>{this.telegraphs.circle(x,y,r);if(fill)this.telegraphs.fill({color,alpha});else this.telegraphs.stroke({color,alpha,width:2});},
+      circle:(x,y,r,color,alpha,fill,width=2)=>{this.telegraphs.circle(x,y,r);if(fill)this.telegraphs.fill({color,alpha});else this.telegraphs.stroke({color,alpha,width});},
       line:(ax,ay,bx,by,color,alpha,width)=>{this.telegraphs.moveTo(ax,ay).lineTo(bx,by).stroke({color,alpha,width});}
     };
     paintTacticalCores(world,tacticalPainter,reducedMotion);
+    this.pool72Sprites.begin(this.clock,reducedMotion);
+    paintPool72(world,tacticalPainter,(slot,frame,x,y,w,h,angle,alpha,add,tint,anchor)=>{
+      const sprite=this.pool72Sprites.get(slot,this.assets.texture(frame));
+      if(!sprite)return;
+      sprite.anchor.x=anchor; sprite.position.set(x,y);
+      sprite.width=w; sprite.height=h; sprite.rotation=angle;
+      sprite.alpha=alpha; sprite.tint=tint; sprite.blendMode=add?"add":"normal";
+    },reducedMotion);
+    this.pool72Sprites.end();
     this.enemyForegroundMarks.clear();
-    paintEnemyForegroundMarks(world,{
+    const foreground:TacticalPainter={
       circle:(x,y,r,color,alpha,fill,width=2)=>{const g=this.enemyForegroundMarks.circle(x,y,r);if(fill)g.fill({color,alpha});else g.stroke({color,alpha,width});},
       line:(ax,ay,bx,by,color,alpha,width)=>{this.enemyForegroundMarks.moveTo(ax,ay).lineTo(bx,by).stroke({color,alpha,width});},
-    });
+    };
+    paintEnemyForegroundMarks(world,foreground);
+    paintPool72Marks(world,foreground,reducedMotion);
     if (world.ended) this.magneticEndAge += delta;
     this.magneticSprites.begin(this.clock,reducedMotion);
     this.magneticWarnings.clear();
@@ -915,6 +929,7 @@ export class AirCombatPixiRenderer implements AirCombatPresentation {
     this.healthBars.clear();
     if (!this.sceneParent) this.app.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.magneticSprites.destroy();
+    this.pool72Sprites.destroy();
     this.mirageSprites.destroy();
     this.stormbreakerSprites.destroy();
     this.stormbreakerPresentation.clear();

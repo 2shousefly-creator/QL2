@@ -9,7 +9,7 @@ import { getEffectiveAircraftStats } from "./airCombatAircraft";
 import { AnimatePresence, motion } from "motion/react";
 import { airTooltipMotion } from "./AirCombatMotion";
 import React, { forwardRef, useCallback, useLayoutEffect, useImperativeHandle, useRef, useState } from "react";
-import { Flame, FlaskConical, Shield, ShieldMinus, Zap, Lock, BatteryWarning, HeartOff, Crosshair, Radar } from "lucide-react";
+import { Flame, FlaskConical, Shield, ShieldMinus, Zap, Lock, BatteryWarning, BatteryCharging, HeartOff, Crosshair, Radar } from "lucide-react";
 import { CoreDescription } from "./CoreDescription";
 import { CombatUiIcon } from "./CombatUiIcon";
 import { AirCombatStatusProgress } from './airCombatStatusProgress';
@@ -19,7 +19,7 @@ import { getStatusPresentations, type StatusPresentation } from "./airCombatPres
 import { rollingDps, type CombatWorld } from "./airCombatRuntime";
 
 export interface StatusStripHandle { update(world: CombatWorld): void; renderProgress(world: CombatWorld): void; close(): void }
-const genericIcons = { burn: Flame, acid: FlaskConical, armor: ShieldMinus, shield: Shield, stun: Zap, skill_lock:Lock, resource_jam:BatteryWarning, regen_off:HeartOff, mark:Crosshair, radar:Radar };
+const genericIcons = { supply_charge:BatteryCharging, supply_rays:Zap, burn: Flame, acid: FlaskConical, armor: ShieldMinus, shield: Shield, stun: Zap, skill_lock:Lock, resource_jam:BatteryWarning, regen_off:HeartOff, mark:Crosshair, radar:Radar };
 const timeLabel = (value: number) => Number.isFinite(value) ? `${Math.max(0, value).toFixed(1).replace(".", ",")}s` : "Đang hiệu lực";
 const showTimer = (status: StatusPresentation) => !!status.timer && status.timer.phase !== 'indefinite';
 // Clockwise path starts at twelve. Active removes its head clockwise; cooldown
@@ -157,10 +157,9 @@ export const AirCombatStatusStrip = React.memo(forwardRef<StatusStripHandle, { t
     </div>
     <AnimatePresence>{active && <motion.aside key="status" {...airTooltipMotion} className="air-status-tooltip" data-combat-tooltip-panel="status" role="status">
       <div className="air-tooltip-heading"><strong>{active.name}</strong><span data-status-time>{active.timeLabel ?? timeLabel(active.remaining)}</span></div>
-      <p data-status-description><CoreDescription text={active.description} /></p>
+      <p data-status-description><CoreDescription text={active.description} verbatim={active.icon.kind==="core" || active.source==="Lõi"} /></p>
       <strong className="air-status-reward" data-status-reward hidden={!active.rewardMessage}>{active.rewardMessage}</strong>
       <small data-status-source>Nguồn: {active.source}{active.badgeText ? ` · ${active.badgeText}` : ""}</small>
     </motion.aside>}</AnimatePresence>
   </div>;
 }));
-

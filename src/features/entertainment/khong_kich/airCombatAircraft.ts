@@ -8,6 +8,8 @@ import { aircraftTargetability } from "./airCombatTargetability";
 import { settleCoreCooldowns, reduceRunningSkillCooldown } from "./airCombatCooldowns";
 import { getHealingReceivedMultiplier, getRecoveryReceivedMultiplier } from "./airCombatRecovery";
 import { resolveFireRate, resolveSkillCooldown } from "./airCombatStatResolvers";
+import {poolDefenseHealing} from "./airCombatPool72Defense";
+import {pool72SkillStats,pool72SkillValues,pool72ResetDeferred} from "./airCombatPool72Skills";
 import { EQUIPMENT_POWER as P } from "./airCombatEquipmentBalance";
 import { AFTERBURNER_FIRE_RATE_BONUSES, skillRank, rankValues, isUltimate, ultimateCastDisabled, COMBAT_LEVEL_CAP, CORE_MILESTONES } from "./airCombatSkillRanks";
 import { applyEquipmentStats } from "./airCombatEquipmentStats";
@@ -108,7 +110,10 @@ export function getEffectiveAircraftStats(state: AircraftCombatState, includeTem
     }
     if (includeTemporary && (c.timers.tacticalData || 0) > c.time) stats.criticalChance += (c.stacks.tacticalData || 0) * V.dataCrit;
     if(includeTemporary && (c.timers.sylvaArmor??0)>c.time)stats.armor*=1.3;
-    stats.fireRate = resolveFireRate(stats, hasCore(state,229));
+    pool72SkillStats(state,stats,includeTemporary);
+    if(hasCore(state,307))stats.totalFireRateMultiplier*=1.30;
+    if(hasCore(state,354))stats.totalFireRateMultiplier*=1.45;
+    stats.fireRate = resolveFireRate(stats, hasCore(state,229),hasCore(state,354)?18:undefined);
     applyFireRateLock(state, stats);
     if(includeTemporary && (c.timers.sylvaFireSlow??0)>c.time){stats.totalFireRateMultiplier*=.75;stats.fireRate*=.75;}
     if(hasCore(state,53))stats.criticalDamageMultiplier+=P[8].synergy*equipmentScale(state,8);
@@ -205,6 +210,7 @@ export function getSkillRuntimeValues(state: AircraftCombatState, skillId: Skill
     v.upkeepPerSecond*=costMultiplier;
     if(specialized)v.cooldown*=.75;
     if(expansionState(state).primarySkill===skillId)v.cooldown*=.75;
+    pool72SkillValues(state,skillId,v);
     return v;
 }
 export function canBorrowSkill(state: AircraftCombatState, skillId: SkillId): boolean {
@@ -245,6 +251,7 @@ export function startDeferredSkillCooldown(state:AircraftCombatState,skillId:Ski
     const factor=state.coreState.deferredCooldowns[skillId];
     if(factor===undefined)return;
     state.cooldowns[skillId]=cooldownSnapshot??resolveSkillCooldown(getSkillRuntimeValues(state,skillId).cooldown, getEffectiveAircraftStats(state).skillHaste, factor);
+    if(pool72ResetDeferred(state,skillId))state.cooldowns[skillId]=0;
     state.coreState.skillCooldownDurations[skillId]=state.cooldowns[skillId];
     recordCooldownTelemetry(state,skillId,factor);
     delete state.coreState.deferredCooldowns[skillId];
@@ -350,6 +357,7 @@ export function healAircraft(state: AircraftCombatState, amount: number, allowOv
     const survival = state.aircraftId==='riptide' && skillRank(state,'riptide_wellspring')>=5 && state.currentHp < maxHp*.15;
     const healing = Math.min(Math.max(0,receiptCap),Math.max(0, amount) * getHealingReceivedMultiplier(state,maxHp) * (originSkill && hasCore(state,202) && expansionState(state).primarySkill===originSkill ? 1.25 : 1));
     const effective = Math.min(healing, Math.max(0, maxHp - state.currentHp));
+    poolDefenseHealing(state,healing,effective);
     if(survival && effective>0)state.coreState.timers.riptideSurvivalCue=state.coreState.time+.3;
     state.currentHp = Math.min(maxHp, state.currentHp + effective);
     state.coreState.healingTotal += effective;

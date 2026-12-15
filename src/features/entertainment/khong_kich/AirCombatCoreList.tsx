@@ -1,10 +1,9 @@
-import { hiveCoreDescription } from './airCombatHiveTooltips';
 import { AirCombatSideTabs, type CombatInspectionTab, type CombatInspectionSide } from "./AirCombatSideTabs";
 import { CoreSystemTag } from "./CoreSystemTag";
 import { AirCombatModal as AppModal } from "./AirCombatMotion";
 import React, { useLayoutEffect, useState } from "react";
 import { ModalButton, OverlayBody, OverlayFooter, OverlayHeader } from "../../../components/overlay/AppOverlay";
-import { CORE_DEFINITIONS, CORE_TIER_LABELS, SKILL_CONFIGS } from "./airCombatConfig";
+import { CORE_DEFINITIONS, CORE_TIER_LABELS } from "./airCombatConfig";
 
 import { CombatUiIcon } from "./CombatUiIcon";
 import { getCoreTelemetryPresentation } from "./airCombatPresentation";
@@ -28,6 +27,7 @@ function CoreListContent({ state, onClose, tabs, side }: { state: AircraftCombat
   useLayoutEffect(() => { setSelectedId(undefined); }, [state]);
   const visible=owned;
   const selected=visible.find(c=>c.id===selectedId)??visible[0];
+  const metrics = selected ? getCoreTelemetryPresentation(state, selected.id) : [];
   const converted=new Map(state.coreState.acquisitions.flatMap(event=>event.kind==="core"?[[event.coreId,Boolean(event.conversionSourceCoreId)] as const]:[]));
   const title=(core:typeof owned[number])=>`${converted.get(core.id)?"Đã Chuyển Đổi: ":""}${core.name}`;
   return <AppModal archetype="info" layer="exclusive-dialog" layout="viewport-safe" onClose={onClose} labelledBy="air-core-list-title">
@@ -57,14 +57,11 @@ function CoreListContent({ state, onClose, tabs, side }: { state: AircraftCombat
             <div><h3 className="font-semibold">{title(selected)}</h3>
               <p className="text-xs text-slate-200">{CORE_TIER_LABELS[selected.tiers[0]]}</p><CoreSystemTag system={selected.system} tier={selected.tiers[0]} /></div>
           </div>
-          <p className="mt-2 text-sm leading-relaxed"><CoreDescription text={hiveCoreDescription(state,selected.id,selected.description)} />{selected.availability&&<small className="block mt-2"><CoreDescription text={selected.availability}/></small>}</p>
-          {selected.skillId && <p className="mt-2 text-xs font-semibold">Kỹ năng {selected.skillSlot} · {SKILL_CONFIGS[selected.skillId].name}</p>}
-          {selected.skillId && <p className="mt-1 text-xs text-violet-200">Hồi chiêu còn {(state.cooldowns[selected.skillId] || 0).toFixed(1).replace(".", ",")}s · Duy trì còn {(state.activeEffects[selected.skillId] || 0).toFixed(1).replace(".", ",")}s{selected.skillId === "escort_drone" && state.droneActive ? " · HawkEye đang hoạt động" : ""}</p>}
-          {selected.id!=="core_210"&&<section className="mt-3 border-t border-white/15 pt-3" aria-label="Thống kê lõi">
+          <p className="mt-2 text-sm leading-relaxed"><CoreDescription text={selected.description} verbatim />{selected.availability&&<small className="block mt-2"><CoreDescription text={selected.availability}/></small>}</p>
+          {metrics.length > 0 && <section className="mt-3 border-t border-white/15 pt-3" aria-label="Thống kê lõi">
             <h4 className="text-xs font-bold text-amber-200">THỐNG KÊ LÕI</h4>
-            <ul className="mt-2 space-y-1 text-xs">{getCoreTelemetryPresentation(state,selected.id).map((line,index)=><li key={index}><CoreDescription text={line}/></li>)}</ul>
+            <ul className="mt-2 space-y-1 text-xs">{metrics.map((line,index)=><li key={index}><CoreDescription text={line}/></li>)}</ul>
           </section>}
-          {selected.id === "core_097" && <p className="mt-2 text-xs text-amber-200">Khóa dùng chủ động Ultimate; giữ nguyên cấp, nội tại và quyền đầu tư điểm. Ba kỹ năng thường +30% sát thương, -25% hồi chiêu cơ bản, -20% chi phí.</p>}
           {state.coreState.consumed.has(selected.id) && <p className="mt-2 text-xs text-amber-200">Đã sử dụng trong lượt này</p>}
         </> : <p className="text-sm text-[var(--modal-muted)]">Chưa có lõi. Lõi đầu tiên xuất hiện sau khoảng 2 giây bắt đầu chiến đấu ở cấp 1.</p>}
       </section>

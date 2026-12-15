@@ -1,0 +1,94 @@
+{
+  "version": "26.34.0",
+  "releaseDate": "15/12/2026",
+  "title": "72 lõi nâng cấp mới",
+  "displayTitle": "KHÔNG KÍCH 26.34.0: 72 LÕI NÂNG CẤP",
+  "summary": "Bộ 72 lõi thay luồng lõi cũ. Ba lõi Chuyển Đổi giữ nguyên; hiệu ứng trong trận được cập nhật cùng cơ chế.",
+  "sections": [
+    {
+      "id": "pool72",
+      "title": "72 lõi nâng cấp",
+      "icon": {
+        "kind": "core",
+        "id": "core_356"
+      },
+      "intro": [],
+      "entries": [
+        {
+          "id": "pool",
+          "title": "Thay danh sách lõi cũ",
+          "rationale": "Mỗi lõi cho một lựa chọn rõ ràng để xây lối chơi theo từng trận.",
+          "icon": {
+            "kind": "core",
+            "id": "core_353"
+          },
+          "changes": [
+            {
+              "text": "Các lượt chọn dùng bộ 72 lõi mới; lõi cũ không còn xuất hiện trong pool.",
+              "format": "bullet",
+              "changeType": "change"
+            },
+            {
+              "text": "Giữ nguyên ba lõi Chuyển Đổi và cách rút thưởng của chúng.",
+              "format": "bullet",
+              "changeType": "unchanged"
+            }
+          ]
+        },
+        {
+          "id": "laser",
+          "title": "Lệnh Thanh Trừng",
+          "rationale": "Đổi đạn thường thành một tia thẳng, xuyên qua địch theo thứ tự trên đường bắn.",
+          "icon": {
+            "kind": "core",
+            "id": "core_356"
+          },
+          "changes": [
+            {
+              "text": "Tia gây sát thương theo nhịp bắn hiện tại, có thể chí mạng và vẫn tính một loạt bắn để kích hoạt đạn phụ.",
+              "format": "bullet",
+              "changeType": "new"
+            },
+            {
+              "text": "Mỗi địch tiếp theo nhận 85% sát thương của địch trước, tính trước Giáp và lá chắn.",
+              "format": "bullet",
+              "changeType": "note"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vfx",
+      "title": "Hiệu ứng trong trận",
+      "icon": {
+        "kind": "vfx",
+        "id": "laser"
+      },
+      "intro": [],
+      "entries": [
+        {
+          "id": "feedback",
+          "title": "Nhìn rõ lúc lõi phát huy",
+          "rationale": "Tách tín hiệu của tia, khiên, bản sao, dịch chuyển và thẻ chuyển đổi.",
+          "icon": {
+            "kind": "core",
+            "id": "core_368"
+          },
+          "changes": [
+            {
+              "text": "Thêm hình riêng cho tia Lệnh Thanh Trừng, cổng mép màn, vòng hút, Cự Thần, hồi sinh và sao phản kích.",
+              "format": "bullet",
+              "changeType": "new"
+            },
+            {
+              "text": "Hiệu ứng phản hồi bám theo thao tác và diễn biến thật trong trận, không đổi điều khiển vuốt.",
+              "format": "bullet",
+              "changeType": "note"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

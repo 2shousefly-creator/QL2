@@ -16,6 +16,7 @@ import { activeEquipmentFamilies, startEquipmentCooldown, equipmentState, canGra
 import { equipmentGeminiMode } from "./airCombatEquipmentStats";
 import { recordCoreMetric } from "./airCombatTelemetry";
 
+import {poolDefensePickup,poolPickupRange} from './airCombatPool72Defense';
 export const EQUIPMENT_PICKUP_RADIUS = 42;
 export interface EquipmentHooks {
   damage: (w:CombatWorld,e:EnemyEntity,raw:number,family:number)=>number;
@@ -225,7 +226,7 @@ export function tickEquipment(w:CombatWorld,dt:number,h:EquipmentHooks) {
   for(let i=q.meteors.length-1;i>=0;i--){const m=q.meteors[i];if(t<m.at)continue;q.meteors.splice(i,1);const c=cs.find(c=>c.f===24);if(!c)continue;
     const targets=nearby(c,m.x,m.y,80);for(const e of targets){damage(c,e,power(c)*P[24].damage*m.scale);const slow=mark(s,e,24);slow.until=t+2;slow.stacks=m.scale;metric(c,"slows");}if(targets.length)resource(c,getEffectiveAircraftStats(s).maxResource*P[24].resource*m.scale);equipmentFx(w,24,m.x,m.y,160,.9);}
   if(q.orb){const orb=q.orb,c=cs.find(c=>c.f===23);if(orb.until<=t||!c)q.orb=undefined;
-    else if(Math.hypot(w.playerX-orb.x,w.playerY-orb.y)<=EQUIPMENT_PICKUP_RADIUS){if(orb.shield){shield(c,hp(c)*P[23].shield*orb.scale,5);metric(c,"shieldOrbs");}else{heal(c,hp(c)*P[23].heal*orb.scale);metric(c,"lifeOrbs");}equipmentEffect(s,23).bonusUntil=t+4;equipmentFx(w,23,orb.x,orb.y,70,.7);q.orb=undefined;}}
+    else if(Math.hypot(w.playerX-orb.x,w.playerY-orb.y)<=poolPickupRange(s,EQUIPMENT_PICKUP_RADIUS)){if(orb.shield){shield(c,hp(c)*P[23].shield*orb.scale,5);metric(c,"shieldOrbs");}else{const amount=hp(c)*P[23].heal*orb.scale;poolDefensePickup(w,amount);heal(c,amount);metric(c,"lifeOrbs");}equipmentEffect(s,23).bonusUntil=t+4;equipmentFx(w,23,orb.x,orb.y,70,.7);q.orb=undefined;}}
   for(let i=isSquadStage(w.stageId ?? 0)?-1:q.loot.length-1;i>=0;i--){
     const l=q.loot[i];l.age+=dt;
     if(l.collection){
@@ -234,7 +235,7 @@ export function tickEquipment(w:CombatWorld,dt:number,h:EquipmentHooks) {
       if(progress===1){grantEquipmentReward(s,l.definitionId,l.collection.source,l);q.loot.splice(i,1);}
     }else{
       l.y+=22*dt;
-      if(l.y>=GAMEPLAY_SAFE_RECT.bottom||Math.hypot(l.x-w.playerX,l.y-w.playerY)<=EQUIPMENT_PICKUP_RADIUS)l.collection={age:0,x:l.x,y:l.y,source:l.y>=GAMEPLAY_SAFE_RECT.bottom?"auto-pickup":"pickup"};
+      if(l.y>=GAMEPLAY_SAFE_RECT.bottom||Math.hypot(l.x-w.playerX,l.y-w.playerY)<=poolPickupRange(s,EQUIPMENT_PICKUP_RADIUS))l.collection={age:0,x:l.x,y:l.y,source:l.y>=GAMEPLAY_SAFE_RECT.bottom?"auto-pickup":"pickup"};
     }
   }
   q.visuals=q.visuals.filter(v=>w.elapsed<v.start+v.duration);

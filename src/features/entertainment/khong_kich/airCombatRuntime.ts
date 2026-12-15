@@ -1,4 +1,8 @@
 import type { ForestEnemyState, ForestAmmo } from './airCombatForest';
+import { pool72Has, pool72RawRow, type Pool72Fx, type Pool72IO } from "./airCombatPool72Common";
+import { poolOffenseBegin,poolOffenseShot,poolOffenseVolley,poolOffenseOf,poolOffenseAdjustRaw,poolOffenseExecute,poolOffenseArmor,poolOffenseHit,poolOffenseKill,poolOffenseBurn,poolOffenseCast,poolOffenseTick,poolOffenseRemoved,poolOffenseMove,poolOffenseDroneRate,poolOffenseDroneTarget,poolOffenseDistance,type PoolOffenseInput,type PoolOffenseVolley } from "./airCombatPool72Offense";
+import { poolDefenseBeforeIncoming,poolDefenseAfterShields,poolDefenseAfterIncoming,poolDefenseInvulnerable,poolDefenseTick,poolDefenseSkill,poolDefenseKill,poolDefenseLeech,poolDefenseBasicMultiplier,poolDefenseDischarge,poolBulletHitbox,poolBulletTimeScale,poolDefenseWrap,poolDefenseAcquire,poolOrdinaryBullet } from "./airCombatPool72Defense";
+import { pool72EchoReady,pool72TryEcho,pool72AfterCast,pool72SkillShot,pool72SkillDamage,pool72SalvoHit,pool72SkillsTick,pool72Decoy,poolSkillDecoy,pool72SkillIncoming,pool72CancelSkills,pool72ShotEnd } from "./airCombatPool72Skills";
 import { isSquadStage } from './airCombatForestCatalog';
 import { hiveCoreDescription } from "./airCombatHiveTooltips";
 import { createHive, hiveActors, hiveRoot, hiveRespawnSeconds, initializeHiveEnemy, updateHiveEnemy, updateHiveHazards, hiveMotherDeath, hiveXp, hiveFx, hiveArmorExposed, hiveShieldAbsorb, collectHiveLoot, manageHiveBuild, thinkHiveAlly, type HiveState, type HiveEnemy, type HiveHooks } from "./airCombatHive";
@@ -335,7 +339,7 @@ export function tickDuelActor(actor: CombatWorld, dt: number): void {
     tickAircraftState(actor.aircraft, dt, true);
     tickReleaseCores(actor, dt); tickEquipment(actor, dt, equipmentHooks);
     syncEffectiveMaxHp(actor.aircraft); tickExpansion(actor, dt, expansionHooks);
-    tickCoreTelemetry(actor.aircraft, dt); updateTacticalCores(actor, dt);
+    tickCoreTelemetry(actor.aircraft, dt); updateTacticalCores(actor, dt); tickPool72(actor,dt);
     if(actor.hiveHost)updateBounty(actor);
     actor.playerInvulnerability = Math.max(0, actor.playerInvulnerability - dt);
     dispatchCoreEvent("tick", coreContext(actor, { dt }));
@@ -350,7 +354,7 @@ export function tickDuelActor(actor: CombatWorld, dt: number): void {
     if (droneCombatActive(actor) && actor.droneFireCooldown <= 0) {
         fireDrone(actor);
         const ratio = getSkillRuntimeValues(actor.aircraft, "escort_drone").damageMultiplier;
-        actor.droneFireCooldown = 1 / (getEffectiveAircraftStats(actor.aircraft, true, undefined, true).fireRate * ratio);
+        actor.droneFireCooldown = 1 / (getEffectiveAircraftStats(actor.aircraft, true, undefined, true).fireRate * ratio * poolOffenseDroneRate(actor));
     }
     updateProjectiles(actor, dt); interceptAircraftDefenses(actor); interceptMissiles(actor); captureAstraProjectiles(actor, astraHooks);
     updateProjectileCollisions(actor); settleMissileSalvos(actor); resolveDeathsAndEffects(actor);
@@ -510,7 +514,7 @@ function interceptAircraftDefenses(attacker:CombatWorld):void {
         const p=shots[index],view=views[index];
         if(!retained.has(view)||view.lifetime<=0){
             const own=attacker.projectiles.indexOf(p);if(own>=0)recycleProjectile(attacker,own);mapping.delete(p.id);
-        }else p.mirrorSlow=rankProjectileSpeed(defender,view,rankHooks)*slowExpansionProjectile(defender,view);
+        }else p.mirrorSlow=rankProjectileSpeed(defender,view,rankHooks)*slowExpansionProjectile(defender,view)*poolBulletTimeScale(defender,view);
     }
     if(defender.mirrorContext)defender.projectiles=defender.projectiles.filter(p=>!p.mirrorBorrowed);
 }
@@ -710,6 +714,10 @@ interface VisualEventBase {
     magneticDeath?: boolean;
     fromX?: number;
     fromY?: number;
+    toX?: number;
+    toY?: number;
+    ttl?: number;
+    poolFx?: Pool72Fx;
 }
 export interface DamageNumberEvent extends VisualEventBase {
     kind: "damage_number";
@@ -726,7 +734,7 @@ export type CombatVisualEvent = DamageNumberEvent | (VisualEventBase & {
     amount: number;
     healSource: HealSource;
 }) | (VisualEventBase & {
-    kind: "skill_ignition" | "aircraft_destroyed" | "ultimate_effect" | "rank_effect" | "astra_lance_impact" | "astra_starfall_impact" | "bullet_impact" | "hit" | "explosion" | "bomb" | "player_hit" | "absorb" | "lightning" | "drone_hit" | "missile_impact" | "flare_burst" | "emp_pulse" | "shield_ripple";
+    kind: "pool_core" | "skill_ignition" | "aircraft_destroyed" | "ultimate_effect" | "rank_effect" | "astra_lance_impact" | "astra_starfall_impact" | "bullet_impact" | "hit" | "explosion" | "bomb" | "player_hit" | "absorb" | "lightning" | "drone_hit" | "missile_impact" | "flare_burst" | "emp_pulse" | "shield_ripple";
 });
 type NewVisualEvent = CombatVisualEvent extends infer E ? E extends CombatVisualEvent ? Omit<E, "id"> : never : never;
 function emitVisual(world: CombatWorld, event: NewVisualEvent): void {
@@ -1147,6 +1155,7 @@ function awardProjectileGraze(world: CombatWorld): void {
 }
 function recycleProjectile(world: CombatWorld, index: number): void {
     const [projectile] = world.projectiles.splice(index, 1);
+    if(projectile&&!projectile.mirrorBorrowed&&!world.hiveBorrowed?.has(projectile))pool72ShotEnd(world,projectile);
     if(projectile?.mirrorBorrowed || (projectile && world.hiveBorrowed?.has(projectile)))return;
     if(projectile)clearMissilePose(projectile);
     if(!world.aftermath && !world.destruction && projectile?.astraLance && !projectile.procFree && projectile.skillId==="stellar_lance")endAircraftSkill(world.aircraft,"stellar_lance");
@@ -1333,6 +1342,7 @@ function addProjectile(world: CombatWorld, values: Partial<ProjectileEntity> & P
     projectile.hitIds.length = 0;
     if(projectile.allegiance==="friendly_hacked")projectile.color="#67e8f9";
     world.projectiles.push(projectile);
+    pool72SkillShot(world,projectile);
     const ultimateEffect:UltimateVisualKey|undefined=values.skillId==="missile_swarm"?"ultimateViperLaunch":values.skillId==="sweeping_cannon"?"ultimateTitanMuzzle":undefined;
     if(ultimateEffect)emitVisual(world,{kind:"ultimate_effect",ultimateEffect,x:values.x,y:values.y,size:values.skillId==="sweeping_cannon"?(skillRank(world.aircraft,"sweeping_cannon")>=2?29:23):29});
     return projectile;
@@ -1362,7 +1372,8 @@ function playerProjectileColor(aircraftId: AircraftId, empowered: boolean): stri
     return empowered ? "#bae6fd" : "#22d3ee";
 }
 function fireBasic(world: CombatWorld, firedAt = world.elapsed): boolean {
-    if(world.projectiles.filter(p=>p.owner!=="enemy").length>=AIR_COMBAT_WORLD.maxPlayerProjectiles)return false;
+    const beam=pool72Has(world,56)&&(world.aircraft.activeEffects.sweeping_cannon??0)<=0;
+    if(!beam&&world.projectiles.filter(p=>p.owner!=="enemy").length>=AIR_COMBAT_WORLD.maxPlayerProjectiles)return false;
     const state = world.aircraft, stats = getEffectiveAircraftStats(state);
     state.basicShotsFired++;
     const reappearance = (state.coreState.timers.reappearanceBuff || 0) > state.coreState.time;
@@ -1370,6 +1381,8 @@ function fireBasic(world: CombatWorld, firedAt = world.elapsed): boolean {
     const primaryShot = { resolved: false, aimEmpowered: !!releaseState(state).aimReady, argentGenesisEligible: !argentArrayActive(world,firedAt) };
     let mainSpawned = false;
     const bulletSpeed = playerBasicProjectileSpeed(state);
+    const poolIo=pool72IO(world,stats);
+    const poolVolley=poolOffenseBegin(poolIo,firedAt,bulletSpeed);
     const context = coreContext(world);
     dispatchCoreEvent("basic", context);
     const syncShot=hasCore(state,1)&&!!state.coreState.stacks.syncReady;
@@ -1400,7 +1413,7 @@ function fireBasic(world: CombatWorld, firedAt = world.elapsed): boolean {
             coreRicochet: ricochet, bounceRemaining: afterburner ? 2 : 0, bounceMultiplier: afterburner ? (skillRank(state, "afterburner") >= 4) ? V.bounceFirst : B.bounceFirst : .60,
             color: playerProjectileColor(state.aircraftId, multiplier > 1.1) });
         if(spawned){
-            if(!extra)mainSpawned=true;
+            if(!extra){mainSpawned=true;poolOffenseShot(poolIo,poolVolley,spawned);}
             if(!extra)echoTwinShot(world,spawned,rankHooks);
             if(isPrimary && hasCore(state,210)) {
                 spawned.mainBasicMiss=true;spawned.aimCorrectionUntil=world.elapsed+.6;
@@ -1413,13 +1426,32 @@ function fireBasic(world: CombatWorld, firedAt = world.elapsed): boolean {
             if(afterburner)recordCoreMetric(state,23,"shots",1);
         }
     };
-    multipliers.forEach((multiplier, i) => spawn(multiplier, i - (multipliers.length - 1) / 2));
+    if(beam){
+        const io=pool72IO(world,stats), x=world.playerX, y=world.playerY-17*playerAirframeScale(state), end=GAMEPLAY_SAFE_RECT.top;
+        if(y>end){
+            const critical=world.random()<stats.criticalChance;
+            const hits=io.targets().flatMap(enemy=>{
+                const c=segmentVsAircraft(x,y,x,end,6,getEnemyHitbox(enemy),createHitResult());
+                return c.hit?[{enemy,...c}]:[];
+            }).sort((a,b)=>a.t-b.t||a.enemy.id-b.enemy.id);
+            io.emit("purge-beam",x,y,12,x,end,.14);
+            for(const [i,h] of hits.entries()){
+                if(h.enemy.hp<=0)continue;
+                const raw=stats.firepower*.9*.85**i*context.rawMultiplier*poolVolley.scale;
+                const receipt={hp:0,total:0};
+                applyDamageToEnemy(world,h.enemy,raw,"#eccdff","basic",undefined,undefined,h,"beam",true,true,356,1,[],undefined,primaryShot,false,undefined,undefined,receipt,1,false,false,{critical,volley:poolVolley,distance:Math.abs(y-h.y)});
+                if(receipt.total>0)io.emit("purge-contact",h.x,h.y,Math.max(6,16*.85**i),undefined,undefined,.12);
+            }
+        }
+        mainSpawned=true;
+    }else multipliers.forEach((multiplier, i) => spawn(multiplier, i - (multipliers.length - 1) / 2));
     if(mainSpawned&&primaryShot.aimEmpowered){const r=releaseState(state);r.aimShots=Math.max(0,(r.aimShots??3)-1);r.aimReady=r.aimShots>0;}
     if (mainSpawned) recordCoreMetric(state,229,"shots",1);
     if (mainSpawned) {sylvaMuzzle(world);if(state.aircraftId==='terra')terraFx(world,'muzzle',world.playerX,world.playerY-20,25,.13);}
     if (mainSpawned) argentPrimaryFired(world,primaryShot,argentHooks,firedAt);
     if (context.extraShot)
         spawn(context.extraShot, 1, true);
+    if(mainSpawned)poolOffenseVolley(poolIo,poolVolley);
     addHeat(world,.06,"heatBasic");
     return mainSpawned;
 }
@@ -1439,7 +1471,7 @@ function tickBasicFire(world:CombatWorld,dt:number):void {
     }
 }
 function fireDrone(world: CombatWorld): void {
-    const target = preferredDuelDecoy(world) ?? world.enemies.find(e => e.id === world.droneTargetId && isHostileToPlayer(world,e) && canTargetEnemy(world,e)) ?? nearestEnemy(world, world.droneX, world.droneY, [], true);
+    const target = poolOffenseDroneTarget(world) ?? preferredDuelDecoy(world) ?? world.enemies.find(e => e.id === world.droneTargetId && isHostileToPlayer(world,e) && canTargetEnemy(world,e)) ?? nearestEnemy(world, world.droneX, world.droneY, [], true);
     if (!target)
         return;
     world.droneTargetId = "world" in target ? null : target.id;
@@ -1448,6 +1480,7 @@ function fireDrone(world: CombatWorld): void {
     addProjectile(world, { owner: "drone", source: "skill", skillId: "escort_drone", x: world.droneX, y: world.droneY,
         vx: Math.cos(angle) * playerBasicProjectileSpeed(world.aircraft), vy: Math.sin(angle) * playerBasicProjectileSpeed(world.aircraft), rawDamage: stats.firepower * ratio, radius: HAWKEYE_PROJECTILE_RADIUS, color: "#d8b4fe" });
 }
+const POOL72_DECOY_ID = -9025;
 function chooseEnemyTarget(world: CombatWorld, homing: boolean, attacker?:EnemyEntity): number | null {
     if(attacker && enemyAllegiance(world,attacker)==="friendly_hacked"){
         const target=nearestEnemy(world,attacker.x,attacker.y,[attacker.id],true);attacker.hackedTargetId=target?.id;
@@ -1456,6 +1489,7 @@ function chooseEnemyTarget(world: CombatWorld, homing: boolean, attacker?:EnemyE
     }
     const ally=world.enemies.find(e=>e.hp>0 && enemyAllegiance(world,e)==="friendly_hacked" && e.id!==attacker?.id);
     if(ally)return ally.id;
+    if(!homing&&pool72Decoy(world,attacker))return POOL72_DECOY_ID;
 
     if (world.decoys.some(d => d.active) && (homing || !canAcquirePlayerTarget(world.aircraft) || world.random() < 0.68)) {
         const active = world.decoys.filter(d => d.active);
@@ -1468,6 +1502,7 @@ function targetPosition(world: CombatWorld, targetId: number | null): {
     x: number;
     y: number;
 } | null {
+    if(targetId===POOL72_DECOY_ID)return poolSkillDecoy(world)??null;
     if (targetId === PLAYER_TARGET_ID)
         return canAcquirePlayerTarget(world.aircraft) ? { x: world.playerX, y: world.playerY } : null;
     const unit=world.enemies.find(e=>e.id===targetId && e.hp>0);
@@ -1945,6 +1980,7 @@ function updateDecoySalvo(world: CombatWorld, dt: number): void {
     }
 }
 function stopAllSkills(world: CombatWorld, preserveControl = false): void {
+    pool72CancelSkills(world);
     world.bigBang=undefined;
     world.aircraft.coreState.stacks.cancellingSkills=1;
     cancelTerra(world); cancelSylva(world); cancelArgent(world); cancelRiptide(world);
@@ -1985,6 +2021,9 @@ export function getWorldSkillAvailability(world: CombatWorld, skillId: SkillId) 
     if(skillId==="gravity_anchor"&&world.rankRuntime?.anchor&&skillRank(world.aircraft,skillId)>=5)manual="detonate";
     if(skillId==="orbit_reversal"&&world.astra?.orbit)manual="toggle";
     const availability=getSkillAvailability(world.aircraft,skillId,manual);
+    const state=world.aircraft;
+    if(!manual&&!world.aftermath&&!world.destruction&&!world.ended&&!world.pauseReasons.size&&!world.pendingCoreSelections&&!world.currentCoreChoices&&(!world.duel||world.duel.combatEnabled)&&state.currentHp>0&&!overheated(state)&&!playerSkillLocked(state)&&pool72EchoReady(state,skillId))
+        return {...availability,available:true,reason:undefined,cost:0,free:true,cooldown:0,cooldownProgress:0};
     if(skillId==="heavy_bomb"&&world.bigBang&&!world.bigBang.resolved)return {...availability,available:false,reason:"invalid" as const};
     if(skillId==='argent_blade_recall'&&argentWaiting(world)===0)return {...availability,available:false,reason:'invalid' as const};
     if(!terraAllowed(world,skillId,terraHooks))return {...availability,available:false,reason:'invalid' as const};
@@ -2005,6 +2044,7 @@ export function castWorldSkill(world: CombatWorld, skillId: SkillId): SkillCastR
     if(skillId==='riptide_waterform'&&riptideRecastReady(world)){endRiptideWaterform(world,riptideHooks);return {cast:true,resourceSpent:0,toggledOff:true};}
     if(skillId==="gravity_anchor"&&world.rankRuntime?.anchor&&skillRank(world.aircraft,skillId)>=5){collapseAnchor(world,rankHooks,false);return {cast:true,resourceSpent:0,toggledOff:true};}
     if(skillId==="orbit_reversal"&&world.astra?.orbit){releaseOrbit(world,astraHooks,true);return {cast:true,resourceSpent:0,toggledOff:true};}
+    if(pool72EchoReady(world.aircraft,skillId)&&!availability.manualAction&&pool72TryEcho(pool72IO(world),skillId))return {cast:true,resourceSpent:0};
     if (skillId === "predator_lock" && !preferredDuelDecoy(world) && !nearestEnemy(world, world.playerX, world.playerY, [], true)) return { cast: false, reason: "invalid", resourceSpent: 0 };
     const result = castSkill(world.aircraft, skillId);
     if(!result.cast&&result.reason==="resource"&&skillId==="stellar_lance")astraMetric(world,"lance.insufficientMana");
@@ -2019,6 +2059,9 @@ export function castWorldSkill(world: CombatWorld, skillId: SkillId): SkillCastR
     if (observer) observeMirrorCast(observer.ai, skillId, world.elapsed);
     const values = getSkillRuntimeValues(world.aircraft, skillId);
     const expansionCast=castExpansion(world, skillId, result.resourceSpent, expansionHooks);
+    const poolIo=pool72IO(world);
+    pool72AfterCast(poolIo,skillId,result.resourceSpent,expansionCast);
+    if(!isUltimate(skillId)){poolOffenseCast(poolIo);poolDefenseSkill(poolIo,result.resourceSpent);}
     if(isTerraSkill(skillId))beginTerraSkill(world,skillId,terraHooks);
     equipmentOnCast(world,equipmentHooks,skillId);
     beginRankSkill(world,skillId,rankHooks);
@@ -2150,7 +2193,7 @@ export function movePlayerByDelta(world: CombatWorld, dx: number, dy: number): v
         // Only player contacts: do not repeat weapon damage or advance enemy AI.
         for (let index = world.projectiles.length - 1; index >= 0; index--) {
             const p = world.projectiles[index];
-            if (p.projectileKind !== "bullet" && p.missileState !== "powered") continue;
+            if (p.lifetime<=0||poolBulletTimeScale(world,p)===0||(p.projectileKind !== "bullet" && p.missileState !== "powered")) continue;
             const absorbedBy = isHostileBallisticProjectile(p) ? world.decoys.find(d => d.active && circleHit(p.x,p.y,p.radius,d.x,d.y,d.radius)) : undefined;
             if (absorbedBy) {
                 onDecoyAbsorb(world, absorbedBy);
@@ -2158,7 +2201,7 @@ export function movePlayerByDelta(world: CombatWorld, dx: number, dy: number): v
                 recycleProjectile(world, index);
                 continue;
             }
-            if (p.owner === "enemy" && !(world.duel && p.mirrorBorrowed) && p.allegiance!=="friendly_hacked" && segmentVsAircraft(p.x,p.y,p.x,p.y,p.radius,getPlayerHitbox(world),projectileContact).hit) {
+            if (p.owner === "enemy" && !(world.duel && p.mirrorBorrowed) && p.allegiance!=="friendly_hacked" && segmentVsAircraft(p.x,p.y,p.x,p.y,p.radius,poolBulletHitbox(world,p),projectileContact).hit) {
                 if(p.projectileKind==="boss_missile")emitVisual(world,{kind:"missile_impact",x:p.x,y:p.y,size:42,missileFamily:"boss"});
                 if (p.mirageVisual && !p.mirrorBorrowed) mirageFx(world, "explosion", p.x, p.y, 24, .4);
                 p.playerContact=true;
@@ -2175,6 +2218,7 @@ export function movePlayerByDelta(world: CombatWorld, dx: number, dy: number): v
         if (world.mirage) resolveMirageContacts(world, stormbreakerHooks);
         updateEnemyPlayerCollisions(world);
     }
+    if(pool72Has(world,68)&&world.aircraft.currentHp>0)poolDefenseWrap(pool72IO(world),startX+dx);
     if (world.aircraft.currentHp <= 0 && !world.duel) latchAircraftDestruction(world);
     enterCountdownIfClear(world);
 }
@@ -3167,7 +3211,7 @@ function updateEnemies(world: CombatWorld, dt: number): void {
     }
     for (let i = world.enemies.length-1; i >= 0; i--) if (world.enemies[i].deathHandled && world.enemies[i].hp <= 0) recycleEnemy(world, i);
     resolveDeathsAndEffects(world);
-    for(const enemy of world.enemies){if(enemy.stormbreaker||enemy.mirage||enemy.aircraftTarget)continue;const start=equipmentPositions.get(enemy.id),factor=Math.min(start?.sylvaDash?1:sylvaMovement(world,enemy),argentMovement(world,enemy),riptideMovement(world,enemy),cinderMovement(world,enemy)*equipmentSlow(world.aircraft,enemy)*rankEnemyMovement(world,enemy));if(start&&factor<1){enemy.x=start.x+(enemy.x-start.x)*factor;enemy.y=start.y+(enemy.y-start.y)*factor;}}
+    for(const enemy of world.enemies){if(enemy.stormbreaker||enemy.mirage||enemy.aircraftTarget)continue;const start=equipmentPositions.get(enemy.id),factor=Math.min(poolOffenseMove(world,enemy),start?.sylvaDash?1:sylvaMovement(world,enemy),argentMovement(world,enemy),riptideMovement(world,enemy),cinderMovement(world,enemy)*equipmentSlow(world.aircraft,enemy)*rankEnemyMovement(world,enemy));if(start&&factor<1){enemy.x=start.x+(enemy.x-start.x)*factor;enemy.y=start.y+(enemy.y-start.y)*factor;}}
 
 }
 function segmentDistance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
@@ -3396,6 +3440,35 @@ export function healPlayerWithFeedback(world: CombatWorld, amount: number, sourc
     recordCoreMetric(world.aircraft, coreRow, "healed", effective);
     emitPlayerHealing(world, effective, source, continuous);
     return effective;
+}
+function tickPool72(world:CombatWorld,dt:number):void {
+    const io=pool72IO(world);
+    poolOffenseTick(io,dt);poolDefenseTick(io,dt);pool72SkillsTick(io,dt);
+}
+function pool72IO(world: CombatWorld, stats = getEffectiveAircraftStats(world.aircraft)): Pool72IO {
+    const e = world.aircraft;
+    return { world, stats, now:e.coreState.time, has:row=>pool72Has(world,row),
+        targets:()=>world.enemies.filter(t=>t.hp>0&&isHostileToPlayer(world,t)&&canTargetEnemy(world,t)),
+        damage:(target,raw,row)=>applyDamageToEnemy(world,target,raw,"#b2c8ff","core",undefined,undefined,undefined,"area_hazard",false,true,pool72RawRow(row),1,[],undefined,undefined,true),
+        heal:(raw,row)=>healPlayerWithFeedback(world,raw,"core",row===14||row===42||row===70,pool72RawRow(row)),
+        shield:(key,raw,duration,row)=>{
+            if(raw<=0)return;
+            const prev=e.coreState.shields[key]?.amount??0;
+            const shield=createAbsorbShield(e,key,raw,duration);
+            shield.coreRow=pool72RawRow(row);
+            recordCoreMetric(e,shield.coreRow,"shieldCreated",Math.max(0,shield.amount-prev));
+        },
+        spawn:p=>addProjectile(world,p),
+        emit:(poolFx,x,y,size=18,toX,toY,ttl)=>emitVisual(world,{kind:"pool_core",poolFx,x,y,size,toX,toY,ttl}),
+        removeProjectile:(p,row)=>{
+            const owner=world.projectiles.includes(p)?world:hiveRoot(world);
+            const i=owner.projectiles.indexOf(p);
+            if(i<0||p.playerContact||p.lifetime<=0)return false;
+            if(row!==63)poolOffenseRemoved(pool72IO(world),p);
+            p.playerContact=true;p.lifetime=0;p.rawDamage=0;
+            return true;
+        }
+    };
 }
 function coreContext(world: CombatWorld, extra: Partial<CoreContext> = {}): CoreContext {
     const ctx: CoreContext = { state: world.aircraft, stats: getEffectiveAircraftStats(world.aircraft), rawMultiplier: 1,
@@ -3705,6 +3778,7 @@ const expansionHooks: ExpansionHooks = {
         if(projectile)recordCoreMetric(w.aircraft,row,"launched",1);
     },
 };
+const poolDischargedVolleys=new WeakSet<PoolOffenseVolley>();
 const volleyWeaponComponents=new WeakMap<Map<number,number>,Map<number,number>>();
 function applyDamageToEnemy(...args:Parameters<typeof applyDamageToEnemyInternal>):number {
  const [w,e]=args,previous=e.hiveMarkOwner??hiveRoot(w);
@@ -3712,7 +3786,7 @@ function applyDamageToEnemy(...args:Parameters<typeof applyDamageToEnemyInternal
  activateHiveMarks(w);
  try{return applyDamageToEnemyInternal(...args);}finally{activateHiveMarks(previous);}
 }
-function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawDamage: number, color = "#fde68a", source: DamageSource = "weapon", skillId?: SkillId, volleyHits?: Map<number, number>, contact?:{x:number;y:number;zone?:AirframeHitZone}, delivery:DamageDelivery=contact?"direct_projectile":"area_hazard", chargeAntimatter=true, directPlayer=true, telemetryCore?: number, penetrationScale=1, shotBonuses:readonly [number,number][] = [], cast?: ExpansionCast, primaryShot?: { resolved: boolean; afterwashHits?:Set<number>; argentGenesisEligible?:boolean; aimEmpowered?:boolean }, procFree=false, echoScale?:number, intrinsic?:IntrinsicDamage, receipt?:{hp:number;total:number}, weaponFraction?:number, sylvaBasic=false, sylvaBonus=false): number {
+function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawDamage: number, color = "#fde68a", source: DamageSource = "weapon", skillId?: SkillId, volleyHits?: Map<number, number>, contact?:{x:number;y:number;zone?:AirframeHitZone}, delivery:DamageDelivery=contact?"direct_projectile":"area_hazard", chargeAntimatter=true, directPlayer=true, telemetryCore?: number, penetrationScale=1, shotBonuses:readonly [number,number][] = [], cast?: ExpansionCast, primaryShot?: { resolved: boolean; afterwashHits?:Set<number>; argentGenesisEligible?:boolean; aimEmpowered?:boolean }, procFree=false, echoScale?:number, intrinsic?:IntrinsicDamage, receipt?:{hp:number;total:number}, weaponFraction?:number, sylvaBasic=false, sylvaBonus=false, poolHit?:{critical?:boolean;volley?:PoolOffenseVolley;distance?:number}): number {
     if (world.aftermath || world.destruction) return 0;
     if (!isHostileToPlayer(world,enemy) || rawDamage <= 0 || world.bossDefeated)
         return 0;
@@ -3732,6 +3806,16 @@ function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawD
     const gunPhase=primary&&(marks.gunPhase??0)>time;
     const criticalLock=directPlayer&&(marks.criticalLock??0)>time;
     cast ??= skillId ? expansionState(state).casts[skillId] : undefined;
+    const poolSkillDirect=skillHit&&!basic&&source==="skill"&&skillId!=="escort_drone"&&!intrinsic?.passive;
+    const poolDirect=directPlayer&&(!procFree||(poolSkillDirect&&!!intrinsic&&!intrinsic.reflection))&&(basic||poolSkillDirect);
+    const poolInput:PoolOffenseInput={raw:rawDamage,basic:basic&&poolDirect,skill:poolSkillDirect&&poolDirect,regular:!!skillId&&!isUltimate(skillId),volley:poolHit?.volley,distance:poolHit?.distance,cast};
+    const poolIo=pool72IO(world,stats);
+    if(poolDirect){
+        rawDamage=poolOffenseAdjustRaw(poolIo,enemy,{...poolInput,raw:rawDamage});
+        if(basic)rawDamage*=poolDefenseBasicMultiplier(world);
+        rawDamage*=pool72SkillDamage(poolIo,enemy,rawDamage,basic,poolSkillDirect,skillId,cast,poolDirect);
+        poolInput.raw=rawDamage;
+    }
     let expansionMultiplier = directPlayer ? expansionOutgoing(state, basic, skillHit&&source!=="burn", primary||echoScale!==undefined) : heatMultiplier(state);
     let hitMultiplier = 1, recoilDamage = 0;
     if (skillHit && !procFree) {
@@ -3753,7 +3837,7 @@ function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawD
     const opening=!procFree && primary && hasCore(state,117) && (tacticalState(world).openingHits.get(enemy.id) ?? -Infinity) <= time;
     if(opening)tacticalState(world).openingHits.set(enemy.id, time+25);
     const guaranteed=primary&&hasCore(state,87)&&(target.elite||target.boss)&&(state.coreState.stacks.eliteCritHits??0)>=5;
-    let effectiveStats = opening || guaranteed ? {...stats,criticalChance:1} : canCrit ? stats : { ...stats, criticalChance: 0 };
+    let effectiveStats = poolHit?.critical !== undefined ? {...stats,criticalChance:poolHit.critical ? 1 : 0} : opening || guaranteed ? {...stats,criticalChance:1} : canCrit ? stats : { ...stats, criticalChance: 0 };
     const skillEffects = world.skillCores.enemyEffects.get(enemy.id);
     if((marks.controlWeakness??0)>time)expansionMultiplier*=1.25;
     if(skillHit&&hasCore(state,182)&&(cast?.resourceRatio??0)>.6)expansionMultiplier*=1.10;
@@ -3819,7 +3903,10 @@ function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawD
     }
     damage = Math.max(0, damage - absorbed / shieldFactor);
     if (directPlayer && absorbed > 0 && enemy.shield <= 0 && hasCore(state,180)) {marks.shieldBroken = time + 6;recordCoreMetric(state,180,"shieldBreaks",1);}
-    const potential=damage,hpBefore=enemy.hp;
+    const hpBefore=enemy.hp;
+    const overkill=Math.max(0,damage-hpBefore);
+    if(poolDirect&&damage>0&&!enemy.aircraftTarget&&enemy.shield<=0&&canTargetEnemy(world,enemy)&&poolOffenseExecute(poolIo,enemy,poolInput))damage=Math.max(damage,hpBefore);
+    const potential=damage;
     damage = Math.min(enemy.hp, damage);
     if(hasCore(state,121) && chargeAntimatter && !procFree){
         const gain=(target.elite||target.boss?damage*.02:Math.max(0,potential-hpBefore)*.42);
@@ -3830,6 +3917,7 @@ function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawD
         damage = received.damage; absorbed += received.absorbed;
         if(basic&&hasCore(state,180)&&absorbed>0&&!hasAbsorbShield(enemy.aircraftTarget.world.aircraft)){marks.shieldBroken=time+6;recordCoreMetric(state,180,"shieldBreaks",1);}
     } else { enemy.hp = Math.max(0, enemy.hp - damage); if(isSquadStage(world.stageId ?? 0)&&damage>0)enemy.hiveKiller=world; }
+    const poolKilledByHit=poolDirect&&hpBefore>0&&damage>=hpBefore&&enemy.hp<=0&&!enemy.aircraftTarget;
     if(sylvaBasic && damage+absorbed>0)sylvaAcidHit(world,enemy,sylvaHooks);
     if(basic&&state.aircraftId==='terra'&&damage+absorbed>0)terraFx(world,'impact',enemy.x,enemy.y,26,.22);
     sylvaDealt(world,enemy,damage,damage+absorbed,skillId,sylvaHooks,sylvaBonus);
@@ -3985,6 +4073,21 @@ function applyDamageToEnemyInternal(world: CombatWorld, enemy: EnemyEntity, rawD
     },cinderHooks);
     if(!intrinsic && primary && !procFree && damage+absorbed>0 && primaryShot)
       riptideAfterwash(world,enemy,rawDamage*multiplier*hitMultiplier,primaryShot,contact?.x??enemy.x,contact?.y??enemy.y,riptideHooks);
+    if(damage+absorbed>0&&enemy.hp>0&&(source==="burn"||intrinsic?.source==="cinder_burn"))poolOffenseBurn(poolIo,enemy);
+    if(poolDirect&&damage+absorbed>0){
+        const accepted=poolOffenseHit(poolIo,enemy,poolInput,hpBefore,damage);
+        if(accepted&&poolInput.volley)pool72SalvoHit(poolIo,enemy,poolInput.volley);
+        if(damage>0)poolDefenseLeech(poolIo,damage);
+        if(poolKilledByHit){
+            poolOffenseKill(poolIo,enemy,poolInput,overkill);
+            poolDefenseKill(poolIo,enemy);
+        }
+        if(basic&&poolInput.volley?.proc&&!poolDischargedVolleys.has(poolInput.volley)){
+            poolDischargedVolleys.add(poolInput.volley);
+            const bonus=poolDefenseDischarge(poolIo);
+            if(bonus>0&&enemy.hp>0)poolIo.damage(enemy,bonus,40);
+        }
+    }
     observeBossDamage(world,enemy,damage);
     if(!procFree)accumulateDeathMark(world,enemy,damage+absorbed);
     return damage;
@@ -4155,7 +4258,7 @@ function hitPlayer(world: CombatWorld, rawDamage: number, kind: "projectile" | "
     const defenseArmor = attack.trueDamage || attack.armorResolved ? 0 : stats.armor;
     // Tempest beams own a 0.20s tick schedule. Ordinary contact grace must not
     // turn that into 0.62s DPS; independently granted invulnerability still wins.
-    if(equipmentUntargetable(state))return { damage: 0, absorbed: 0 };
+    if(equipmentUntargetable(state)||poolDefenseInvulnerable(world))return { damage: 0, absorbed: 0 };
     const scheduledBeam = world.stageId === 2 && attack.sourceEnemyType === "boss" && attack.delivery === "beam";
     const contactGrace = world.playerInvulnerability <= Math.max(0,world.playerDamageGraceUntil-world.elapsed)+1e-8;
     if (attack.allegiance==="friendly_hacked" || world.ended || (world.playerInvulnerability > 0 && (!(scheduledBeam || attack.aircraftDelivery) || !contactGrace)) || state.currentHp <= 0 || rawDamage <= 0 || world.waveState !== "combat")
@@ -4227,6 +4330,9 @@ function hitPlayer(world: CombatWorld, rawDamage: number, kind: "projectile" | "
     const mitigationWithoutTitan=multiplier/shieldMultiplier;
     const armorPrevented=attack.trueDamage?0:(attack.armorPrevented??Math.max(0,rawDamage*zoneMultiplier-calculateDamage(rawDamage*zoneMultiplier,defenseArmor)))*mitigationWithoutTitan;
     const titanPrevented=!attack.trueDamage&&state.aircraftId==="breaker"?calculateDamage(rawDamage*zoneMultiplier,defenseArmor)*mitigationWithoutTitan*(1-shieldMultiplier):0;
+    const poolDefenseIo=pool72IO(world,stats);
+    damage=poolDefenseBeforeIncoming(poolDefenseIo,damage*pool72SkillIncoming(state));
+    let poolLargeShieldBroken=false;
     const incomingBudget=damage;
     const incomingShields=Object.values(c.shields).filter(sh=>sh.until>c.time);
     for(const shield of incomingShields)prepareAbsorbShield(state,shield);
@@ -4270,16 +4376,20 @@ function hitPlayer(world: CombatWorld, rawDamage: number, kind: "projectile" | "
         if(key==="terraSeismic"&&amount>0)terraFx(world,shield.amount>0?"shieldHit":"shieldEnd",world.playerX,world.playerY,78,.35);
         if(key.startsWith("equipment:"))equipmentMetric(state,Number(key.slice(10)),"shieldAbsorbed",amount);
         if (shield.amount <= 0) {
+          if(key!=="pool65"&&amount>0&&(shield.capacity??0)>=stats.maxHp*.08)poolLargeShieldBroken=true;
           finishAbsorbShield(state, shield);
         }
         recordCoreMetric(state, shield.coreRow ?? ({reactive:76,skill:81,reserve:99,overheal:104} as Record<string,number>)[key], "shieldAbsorbed", amount);
         if(Number.isFinite(shield.until))recordCoreMetric(state,200,"shieldAbsorbed",amount);
         if(shield.returned)recordCoreMetric(state,204,"shieldAbsorbed",amount);
     }
+    const poolTerraBefore=pool72Has(world,65)?terraHud(world):undefined;
     const terraAbsorbed=terraAbsorb(world,damage,attack.sourceEnemyId,!!attack.reflection);damage-=terraAbsorbed;absorbed+=terraAbsorbed;temporaryAbsorbed+=terraAbsorbed;
+    if(terraAbsorbed>0&&poolTerraBefore&&poolTerraBefore.initialReserve>=stats.maxHp*.08&&(terraHud(world)?.reserve??0)<=0)poolLargeShieldBroken=true;
     if(hasCore(state,204)&&!attack.reflection){const prevented=armorPrevented+titanPrevented+temporaryAbsorbed;c.stacks.armorMeter=(c.stacks.armorMeter??0)+prevented;recordCoreMetric(state,204,"prevented",prevented);const threshold=stats.maxHp*.25;if(c.stacks.armorMeter>=threshold){c.stacks.armorMeter-=threshold;recordCoreMetric(state,204,"procs",1);expansionHooks.area(world,world.playerX,world.playerY,150,stats.firepower*2.5,204);const gained=Math.min(stats.maxResource-state.currentResource,stats.maxResource*.05);state.currentResource+=gained;recordCoreMetric(state,204,"resource",gained);}}
     settleExpansionShields(world, expansionHooks);
     if(!attack.trueDamage)damage = deferExpansionDamage(world, damage,attack.sourceEnemyId,!!attack.reflection);
+    damage=poolDefenseAfterShields(poolDefenseIo,damage);
     if(hasCore(state,205)){
         const withoutBudget=incomingBudget/1.25,withoutShield=Math.min(shieldCapacity,withoutBudget);
         const withoutHp=Math.max(0,withoutBudget-withoutShield)*(hasCore(state,197)?.65:1);
@@ -4299,6 +4409,7 @@ function hitPlayer(world: CombatWorld, rawDamage: number, kind: "projectile" | "
       if(hazardGuard&&coreCooldownReady(state,"hazardGuard")){const sh=createAbsorbShield(state,"hazardGuard",stats.maxHp*.05,3);sh.coreRow=110;deferCoreCooldown(state,"hazardGuard");recordCoreMetric(state,110,"shieldCreated",sh.amount);}
     }
     if (damage <= 0) {
+        if(!attack.reflection)poolDefenseAfterIncoming(poolDefenseIo,0,absorbed,poolLargeShieldBroken);
         if(absorbed>0&&!attack.reflection)dispatchCoreEvent("damageTaken",coreContext(world,{damage:0}));
         terraIncomingHp(world,0,!!attack.reflection);
         if(damageOwner?.duel)damageOwner.duel.damageDealt += absorbed;
@@ -4342,6 +4453,7 @@ function hitPlayer(world: CombatWorld, rawDamage: number, kind: "projectile" | "
         world.playerInvulnerability = AIR_COMBAT_WORLD.playerInvulnerabilitySeconds;
         world.playerDamageGraceUntil = world.elapsed + AIR_COMBAT_WORLD.playerInvulnerabilitySeconds;
     }
+    if(!attack.reflection||state.currentHp<=0)poolDefenseAfterIncoming(poolDefenseIo,damage,absorbed,poolLargeShieldBroken);
     if(!contact && !(state.aircraftId==="breaker" && (state.activeEffects.armor_shield??0)>0)) addParticles(world, contact?.x??world.playerX, contact?.y??world.playerY, "#fb7185", 13);
     if (state.currentHp <= 0 && !world.duel) latchAircraftDestruction(world);
     world.duel?.onResolution?.(survived ? Math.max(0,hpBeforeResolution-1) : damage);
@@ -4369,6 +4481,7 @@ function updateProjectileCollisions(world: CombatWorld): void {
         const p = world.projectiles[i];
         if (!p || world.ended || (world.duel && !world.duel.combatEnabled))
             break;
+        if(p.lifetime<=0||poolBulletTimeScale(world,p)===0)continue;
         if (p.projectileKind !== "bullet" && p.missileState !== "powered" && !p.bigBang)
             continue;
         const touches = (x: number, y: number, radius: number) => p.bigBang && p.missileState!=="powered" ? circleHit(p.x,p.y,p.radius,x,y,radius) : segmentDistance(x, y, p.previousX, p.previousY, p.x, p.y) <= p.radius + radius;
@@ -4395,9 +4508,9 @@ function updateProjectileCollisions(world: CombatWorld): void {
                 continue;
             }
             if(world.hiveHost)continue;
-            if(world.hive){const ally=world.hive.allies.find(a=>!a.respawn&&a.world.aircraft.currentHp>0&&segmentVsAircraft(p.previousX,p.previousY,p.x,p.y,p.radius,getPlayerHitbox(a.world),projectileContact).hit);if(ally){hitPlayer(ally.world,p.rawDamage,"projectile",p,projectileContact);recycleProjectile(world,i);continue;}}
+            if(world.hive){const ally=world.hive.allies.find(a=>!a.respawn&&a.world.aircraft.currentHp>0&&segmentVsAircraft(p.previousX,p.previousY,p.x,p.y,p.radius,poolBulletHitbox(a.world,p),projectileContact).hit);if(ally){hitPlayer(ally.world,p.rawDamage,"projectile",p,projectileContact);recycleProjectile(world,i);continue;}}
             if(p.mirrorBorrowed)continue;
-            if (world.aircraft.currentHp>0 && !world.hiveRespawn && !equipmentUntargetable(world.aircraft) && segmentVsAircraft(p.previousX,p.previousY,p.x,p.y,p.radius,getPlayerHitbox(world),projectileContact).hit) {
+            if (world.aircraft.currentHp>0 && !world.hiveRespawn && !equipmentUntargetable(world.aircraft) && segmentVsAircraft(p.previousX,p.previousY,p.x,p.y,p.radius,poolBulletHitbox(world,p),projectileContact).hit) {
                 if(p.projectileKind==="boss_missile")emitVisual(world,{kind:"missile_impact",x:p.x,y:p.y,size:42,missileFamily:"boss"});
                 if (p.mirageVisual && !p.mirrorBorrowed) mirageFx(world, "explosion", p.x, p.y, 24, .4);
                 p.playerContact=true;
@@ -4440,7 +4553,7 @@ function updateProjectileCollisions(world: CombatWorld): void {
             const bonuses:[number,number][]|undefined=deathLance?[...(p.telemetryBonuses??[]),[159,1-1/1.4]]:p.telemetryBonuses;
             if(deathLance)recordCoreMetric(world.aircraft,159,"procs",1);
             if(p.telemetryCore===106){if(p.volleyTargets?.has(enemy.id))continue;p.volleyTargets?.add(enemy.id);}
-            const dealt=p.allegiance==="friendly_hacked"?damageEnemyAttack(world,enemy,p.rawDamage,p,contact):applyDamageToEnemy(world, enemy, raw, p.color, p.source, p.skillId, p.volleyHits, contact, "direct_projectile", true, true, p.telemetryCore, p.stabilizedPierce&&!p.corePierce?p.rawDamage/Math.max(Number.EPSILON,p.initialDamage):1, bonuses, p.expansionCast, p.primaryShot, p.procFree, p.echoScale, undefined, undefined, p.weaponFraction===undefined?undefined:p.weaponFraction/(aim?1.2:1), !!p.sylvaAcidRound);
+            const dealt=p.allegiance==="friendly_hacked"?damageEnemyAttack(world,enemy,p.rawDamage,p,contact):applyDamageToEnemy(world, enemy, raw, p.color, p.source, p.skillId, p.volleyHits, contact, "direct_projectile", true, true, p.telemetryCore, p.stabilizedPierce&&!p.corePierce?p.rawDamage/Math.max(Number.EPSILON,p.initialDamage):1, bonuses, p.expansionCast, p.primaryShot, p.procFree, p.echoScale, undefined, undefined, p.weaponFraction===undefined?undefined:p.weaponFraction/(aim?1.2:1), !!p.sylvaAcidRound,false,{volley:poolOffenseOf(p),distance:poolOffenseDistance(p,contact)});
             if(p.salvoId&&(dealt>0||enemy.shield<shieldBefore)){
                 const salvo=world.skillCores.salvos.find(s=>s.id===p.salvoId);if(salvo)salvo.data=Math.min(V.dataLimit,salvo.data+1);
             }
@@ -4464,7 +4577,7 @@ function updateProjectileCollisions(world: CombatWorld): void {
                 p.penetrationRemaining--;
                 const coreFractions=p.corePierce?[.7,.5,.3]:[.7,.5,.3];
                 const fractions=p.corePierce?coreFractions:p.stabilizedPierce?[.75,.45,...coreFractions]:coreFractions;
-                const fraction = p.twinSide!==undefined ? .6 : fractions[p.hitIds.length-1] ?? coreFractions[2];
+                const fraction = p.hitIds.length===1&&poolOffenseOf(p)?.pierce ? .70 : p.twinSide!==undefined ? .6 : fractions[p.hitIds.length-1] ?? coreFractions[2];
                 p.rawDamage = p.initialDamage * fraction;
             }
             else {
@@ -4761,14 +4874,15 @@ function updateProjectiles(world: CombatWorld, dt: number): void {
     for (let i = world.projectiles.length - 1; i >= 0; i--) {
         const p = world.projectiles[i];
         if(p.mirrorBorrowed || (world.hiveHost && p.owner==='enemy'))continue;
-        let coreSlow=slowExpansionProjectile(world,p);
+        let coreSlow=slowExpansionProjectile(world,p)*poolBulletTimeScale(world,p);
         if(world.hive&&p.owner==='enemy')for(const ally of world.hive.allies){
-            if(!ally.respawn&&ally.world.aircraft.currentHp>0)coreSlow=Math.min(coreSlow,slowExpansionProjectile(ally.world,p));
+            if(!ally.respawn&&ally.world.aircraft.currentHp>0)coreSlow=Math.min(coreSlow,slowExpansionProjectile(ally.world,p)*poolBulletTimeScale(ally.world,p));
         }
         const motionDt = Math.min(dt,p.firedAt===undefined?dt:Math.max(0,world.elapsed-p.firedAt)) * (p.mirrorSlow ?? 1) * coreSlow * rankProjectileSpeed(world,p,rankHooks);
         if (p.lifetime <= 0) { recycleProjectile(world, i); continue; }
         p.previousX = p.x;
         p.previousY = p.y;
+        if(coreSlow===0||p.mirrorSlow===0)continue;
         updateStormbreakerProjectile(world, p, stormbreakerHooks);
         if (updateMirageProjectile(world,p,dt,motionDt)) { if(p.lifetime<=0)recycleProjectile(world,i); continue; }
         if (p.lifetime <= 0) { recycleProjectile(world, i); continue; }
@@ -5080,7 +5194,7 @@ export function updateCombatWorld(world: CombatWorld, deltaSeconds: number): voi
     tickCoreTelemetry(world.aircraft,dt);
     if (world.ended || world.destruction) return;
     updateBounty(world);
-    updateTacticalCores(world,dt);
+    updateTacticalCores(world,dt); tickPool72(world,dt);
     if(hasCore(world.aircraft,118)){const entry=world.aircraft.coreState.telemetry.core_118??={};entry.peakBonus=Math.max(entry.peakBonus??0,crowdDamageBonus(world)*100);}
     updateEncounter(world, dt);
     settleControlOverride(world);
@@ -5122,7 +5236,7 @@ export function updateCombatWorld(world: CombatWorld, deltaSeconds: number): voi
     if (droneCombatActive(world) && world.droneFireCooldown <= 0) {
         fireDrone(world);
         const state = world.aircraft, stats = getEffectiveAircraftStats(state,true,undefined,true), ratio = getSkillRuntimeValues(state, "escort_drone").damageMultiplier;
-        world.droneFireCooldown = 1 / (stats.fireRate * ratio);
+        world.droneFireCooldown = 1 / (stats.fireRate * ratio * poolOffenseDroneRate(world));
     }
     updateProjectiles(world, dt);
     interceptAircraftDefenses(world);
@@ -5193,7 +5307,7 @@ export function selectCore(world: CombatWorld, card: CoreCard): boolean {
     if (!world.currentCoreChoices?.some(c => c.id === card.id && c.tier === card.tier))
         return false;
     if(world.coreSelectionEvent)closeCoreSelection(world.aircraft,world.coreSelectionEvent,world.currentCoreChoices.findIndex(c=>c.id===card.id));
-    if (!applyCore(world.aircraft, card, world.random, id => dispatchCoreEvent("acquire", coreContext(world), id), ids=>removeWorldCores(world,ids)))
+    if (!applyCore(world.aircraft, card, world.random, id => {dispatchCoreEvent("acquire", coreContext(world), id); const io=pool72IO(world);poolDefenseAcquire(io);if(id==="core_050"||id==="core_051"||id==="core_052")io.emit("conversion",world.playerX,world.playerY,44,undefined,undefined,.52);else{const row=Number(id.slice(5))-300;const fx=([16,26,34,54,62,71].includes(row)?"muzzle":[19,38].includes(row)?"shield":[10,11,20,35].includes(row)?"resource":[28,57,59].includes(row)?"afterimage":undefined);if(fx)io.emit(fx,world.playerX,world.playerY,22,undefined,undefined,.3);}}, ids=>removeWorldCores(world,ids)))
         return false;
     if(world.hiveRespawn)world.aircraft.currentHp=0;
     world.coreSelectionCount++;
@@ -5349,7 +5463,7 @@ function interceptMissiles(world:CombatWorld):void {
             // Relative swept segment tests simultaneous intersection, not an eraser radius.
             const distance=segmentDistance(0,0,missile.previousX-hostile.previousX,missile.previousY-hostile.previousY,missile.x-hostile.x,missile.y-hostile.y);
             if(distance>missile.radius+hostile.radius)continue;
-            removed.add(hostile.id);recordCoreMetric(world.aircraft,129,"blocked",1);missile.interceptCount=(missile.interceptCount || 0)+1;
+            removed.add(hostile.id);if(pool72Has(world,66)&&poolOrdinaryBullet(hostile))poolOffenseRemoved(pool72IO(world),hostile);recordCoreMetric(world.aircraft,129,"blocked",1);missile.interceptCount=(missile.interceptCount || 0)+1;
             emitVisual(world,{kind:"ultimate_effect",ultimateEffect:"ultimateViperIntercept",x:hostile.x,y:hostile.y,size:25});
             if(missile.interceptCount>=V.interceptLimit)break;
         }
@@ -5662,7 +5776,7 @@ function settleBountyKill(world:CombatWorld,enemy:EnemyEntity) {
     finishBounty(world);
 }
 
-const astraHooks:AstraHooks={impact:(w,x,y,radius,_doom)=>emitVisual(w,{kind:"astra_starfall_impact",skillId:"starfall",x,y,size:radius*2}),projectile:addProjectile,hostile:isHostileToPlayer,remove:recycleProjectile,
+const astraHooks:AstraHooks={impact:(w,x,y,radius,_doom)=>emitVisual(w,{kind:"astra_starfall_impact",skillId:"starfall",x,y,size:radius*2}),projectile:addProjectile,hostile:isHostileToPlayer,remove:(w,i)=>{const p=w.projectiles[i];if(p&&pool72Has(w,66)&&poolOrdinaryBullet(p))poolOffenseRemoved(pool72IO(w),p);recycleProjectile(w,i);},
     damage:(w,e,raw,skill,burn,cast,beam)=>applyDamageToEnemy(w,e,raw,"#ff943f",burn?"burn":"skill",skill,undefined,undefined,beam?"beam":"explosive_aoe",true,true,undefined,1,[],cast)};
 
 /** Equipment procs share enemy mitigation, shields, overkill, boss feedback and DPS,
@@ -5705,7 +5819,7 @@ const equipmentHooks:EquipmentHooks={damage:resolveEquipmentDamage,heal:(w,n)=>w
 function resolvedEnemyArmor(w:CombatWorld,e:EnemyEntity,penetration=0,state=w.aircraft,armorEntity=e):number {
  const t=w.elapsed,fx=w.skillCores.enemyEffects.get(e.id);
  const reduction=argentArmorMultiplier(w,e)*((fx?.armorUntil??0)>t?.75:1)*(!e.aircraftTarget&&(e.armorBrokenUntil??0)>t?.7:1)*((e.burnArmorUntil??0)>t?.7:1)*(e.weakUntil>t?.92:1)*((e.weakDebuffUntil??0)>t?.85:1)*rankArmorMultiplier(w,e);
- return sylvaArmor(w,e,equipmentArmor(state,armorEntity)*Math.max(.5,reduction))*(1-Math.min(1,Math.max(0,penetration)));
+ return sylvaArmor(w,e,poolOffenseArmor(pool72IO(w),e,equipmentArmor(state,armorEntity))*Math.max(.5,reduction))*(1-Math.min(1,Math.max(0,penetration)));
 }
 const rankHooks:RankRuntimeHooks={hostile:isHostileToPlayer,elite:e=>isElite(e.type),priority:w=>nearestEnemy(w,w.playerX,w.playerY,[],true),projectile:addProjectile,
  damage:(w,e,raw,id,procFree=false)=>applyDamageToEnemy(w,e,raw,"#fde68a","skill",id,undefined,undefined,"area_hazard",true,true,undefined,1,[],expansionState(w.aircraft).casts[id],undefined,procFree),

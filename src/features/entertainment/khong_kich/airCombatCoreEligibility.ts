@@ -1,98 +1,137 @@
-import { expansionState } from "./airCombatExpansion";
-import { isUltimate } from "./airCombatSkillRanks";
+import { CORE_DEFINITIONS, isActiveCoreId } from "./airCombatCoreCatalog";
 import { isSoloCoreEligible } from "./airCombatDuelCorePolicy";
-import type { AircraftCombatState, CoreDefinition } from "./airCombatTypes";
-import { equipmentRewardsLocked } from "./airCombatEquipmentState";
-import { CORE_DEFINITIONS } from "./airCombatCoreCatalog";
-/** Shared by initial choices, rerolls, conversions and Pandora. Ownership is checked by callers. */
-export function isCoreEligible(s:AircraftCombatState,c:CoreDefinition) {
-  const retired=new Set([3,4,6,9,10,12,15,16,18,56,189,191,193,213,215,69,71,108,116,170,174,175,177,181,194,195,77,80,82,83,102,115,168,171,172,173,176,185,199,204,207,211].map(n=>`core_${String(n).padStart(3,"0")}`));
-  const level=s.duel?.selectionLevel??s.pendingMilestones[0]??s.level;
-  if(s.duel && (!isSoloCoreEligible(c) || (s.duel.allowedCoreIds && !s.duel.allowedCoreIds.has(c.id))))return false;
-  if(c.skillId || retired.has(c.id))return false;
-  if(c.id==="core_097" && expansionState(s).primarySkill && isUltimate(expansionState(s).primarySkill!))return false;
-  if(["core_211","core_212","core_214","core_149","core_227"].includes(c.id)&&level>=15)return false;
-  if(["core_046","core_047","core_048"].includes(c.id)&&level!==1&&level!==7)return false;
-  if(["core_216","core_218"].includes(c.id)&&level<7)return false;
-  if(c.id==="core_217"&&level!==1&&level!==7)return false;
-  return (!c.aircraftIds||c.aircraftIds.includes(s.aircraftId)) &&
-    !(equipmentRewardsLocked(s)&&["core_223","core_224","core_225","core_226","core_227"].includes(c.id));
-}
+import { EQUIPMENT_POWER } from "./airCombatEquipmentBalance";
+import { equipmentScale, type CoreConversionSource } from "./airCombatEquipmentState";
+import type { AircraftCombatState, CoreDefinition, CoreTier } from "./airCombatTypes";
 
-const CONVERSIONS = new Set(["core_050", "core_051", "core_052"]);
-const EQUIPMENT_REWARDS = new Set(["core_223", "core_224", "core_225", "core_226", "core_227"]);
 const EMPTY: ReadonlySet<string> = new Set();
+const SHIELD_PROVIDERS = new Set(["core_312", "core_336", "core_343", "core_347", "core_349"]);
+const PROJECTILE_AIRCRAFT = new Set(["astra", "black_eagle", "sylva", "argent", "riptide"]);
 
-export function pandoraConvertibleCoreIds(state: AircraftCombatState): string[] {
-  return state.selectedCores.filter(id => id !== "core_216" && !CONVERSIONS.has(id) && !CORE_DEFINITIONS.find(c => c.id === id)?.skillId);
+// Symmetric exclusions. Cards shown together are alternatives, not co-owned cores.
+const conflicts = new Map<string, Set<string>>();
+function exclude(id: string, ...others: string[]) {
+  for (const other of others) {
+    for (const [a, b] of [[id, other], [other, id]]) {
+      const values = conflicts.get(a) ?? new Set<string>();
+      values.add(b);
+      conflicts.set(a, values);
+    }
+  }
+}
+exclude("core_356", "core_302", "core_305", "core_306", "core_323", "core_326", "core_353", "core_355");
+exclude("core_353", "core_326", "core_355");
+exclude("core_355", "core_326");
+exclude("core_362", "core_305", "core_333", "core_361");
+exclude("core_363", "core_343");
+exclude("core_371", "core_316");
+
+function canCreateShield(state: AircraftCombatState, minimum: number) {
+  // Titan's damage reduction is not a breakable absorb shield.
+  if (state.aircraftId === "cinder" || state.aircraftId === "terra" || state.selectedCores.some(id => SHIELD_PROVIDERS.has(id))) return true;
+  const amplification = state.selectedCores.includes("core_338") ? 1.35 : 1;
+  return ([4, 17, 23, 25, 29] as const).some(family => {
+    const scale = equipmentScale(state, family);
+    return scale > 0 && EQUIPMENT_POWER[family].shield * scale * amplification >= minimum;
+  });
 }
 
-/** Reservations are future encounters, not ownership; never relax the run-wide filter. */
+/** Applies to normal, Solo, copies, rerolls and every random conversion. */
+export function isCoreEligible(state: AircraftCombatState, core: CoreDefinition): boolean {
+  if (!isActiveCoreId(core.id) || core.skillId || (core.aircraftIds && !core.aircraftIds.includes(state.aircraftId))) return false;
+  if (state.duel && (!isSoloCoreEligible(core) || (state.duel.allowedCoreIds && !state.duel.allowedCoreIds.has(core.id)))) return false;
+  if (state.selectedCores.some(id => conflicts.get(core.id)?.has(id))) return false;
+  switch (core.id) {
+    // Only Pháo Quét supplies three originals. Side shots, echoes and escorts do not count.
+    case "core_305": return state.aircraftId === "breaker";
+    case "core_339":
+    case "core_340": return canCreateShield(state, 0);
+    case "core_365": return canCreateShield(state, .08);
+    case "core_351": return PROJECTILE_AIRCRAFT.has(state.aircraftId);
+    default: return true;
+  }
+}
+
+type Request = { source: CoreConversionSource; tier?: CoreTier };
+type Grant = { core: CoreDefinition; conversionSourceCoreId?: CoreConversionSource };
+function requests(id: string): Request[] {
+  switch (id) {
+    case "core_050": return [{ source: id, tier: "gold" }];
+    case "core_051": return [{ source: id, tier: "diamond" }];
+    case "core_052": return [{ source: id }, { source: id }];
+    default: return [];
+  }
+}
+
+const chaosWeights = { silver: .20, gold: .30, diamond: .50 };
+function draw(pool: CoreDefinition[], request: Request, random: () => number): CoreDefinition {
+  let choices = pool;
+  if (!request.tier) {
+    const tiers = (["silver", "gold", "diamond"] as const).filter(t => pool.some(c => c.tiers[0] === t));
+    let roll = random() * tiers.reduce((sum, tier) => sum + chaosWeights[tier], 0);
+    const tier = tiers.find(t => (roll -= chaosWeights[t]) < 0) ?? tiers[tiers.length - 1];
+    choices = pool.filter(c => c.tiers[0] === tier);
+  }
+  return choices[Math.max(0, Math.min(choices.length - 1, Math.floor(random() * choices.length)))];
+}
+
+/**
+ * Probe and draw from the exact same complete transactions. Resolve both Chaos
+ * slots before nested conversions. No mutation, callbacks or RNG during probes.
+ * Each of the three converters can occur only once, so depth is at most four.
+ */
+export function planCoreAcquisition(
+  state: AircraftCombatState, first: CoreDefinition, reserved: ReadonlySet<string> = EMPTY, random?: () => number,
+): Grant[] | null {
+  if (!isCoreEligible(state, first) || state.selectedCores.includes(first.id)) return null;
+  const pending = requests(first.id);
+  const initial = [{ core: first }];
+  if (!pending.length) return initial;
+  const pool = CORE_DEFINITIONS.filter(c => c.id !== first.id && !reserved.has(c.id) &&
+    !state.selectedCores.includes(c.id) && !state.coreState.encounteredCoreIds.has(c.id) && isCoreEligible(state, c));
+
+  function search(chosen: Grant[], todo: Request[], rng?: () => number): Grant[] | null {
+    if (!todo.length) return chosen;
+    const [next, ...rest] = todo;
+    const viable: CoreDefinition[] = [];
+    const take = (core: CoreDefinition, stream?: () => number) =>
+      search([...chosen, { core, conversionSourceCoreId: next.source }], [...rest, ...requests(core.id)], stream);
+    for (const core of pool) {
+      if (next.tier && next.tier !== core.tiers[0]) continue;
+      if (chosen.some(g => g.core.id === core.id || conflicts.get(core.id)?.has(g.core.id))) continue;
+      const complete = take(core);
+      if (!complete) continue;
+      if (!rng) return complete;
+      viable.push(core);
+    }
+    return rng && viable.length ? take(draw(viable, next, rng), rng) : null;
+  }
+  const plan = search(initial, pending, random);
+  if (!plan) return null;
+  // Preserve the acquisition log / callback order: owner, its rewards, next sibling.
+  const ordered: Grant[] = [];
+  function append(grant: Grant) {
+    ordered.push(grant);
+    for (const reward of plan!) if (reward.conversionSourceCoreId === grant.core.id) append(reward);
+  }
+  append(plan[0]);
+  return ordered;
+}
+
+export function hasCoreRewardCapacity(state: AircraftCombatState, core: CoreDefinition, reserved: ReadonlySet<string> = EMPTY): boolean {
+  return planCoreAcquisition(state, core, reserved) !== null;
+}
+
 export function isCoreOfferable(state: AircraftCombatState, core: CoreDefinition, reserved: ReadonlySet<string> = EMPTY): boolean {
-  return isCoreEligible(state, core) && !state.selectedCores.includes(core.id) &&
-    !state.coreState.encounteredCoreIds.has(core.id) && !reserved.has(core.id) &&
-    !(reserved.has("core_228") && EQUIPMENT_REWARDS.has(core.id)) &&
-    hasCoreRewardCapacity(state, core, reserved);
+  return !reserved.has(core.id) && !state.coreState.encounteredCoreIds.has(core.id) && hasCoreRewardCapacity(state, core, reserved);
 }
 
 export function randomGrantCandidates(state: AircraftCombatState, tier?: string, reserved: ReadonlySet<string> = EMPTY): CoreDefinition[] {
-  return CORE_DEFINITIONS.filter(c => (!tier || c.tiers[0] === tier) &&
-    !(c.id === "core_228" && [...reserved].some(id => EQUIPMENT_REWARDS.has(id))) && isCoreOfferable(state, c, reserved));
+  return CORE_DEFINITIONS.filter(c => (!tier || c.tiers[0] === tier) && isCoreOfferable(state, c, reserved));
 }
 
-export function getPandoraReplacementCandidates(state: AircraftCombatState, reserved: ReadonlySet<string> = EMPTY): CoreDefinition[] {
-  return randomGrantCandidates(state, "diamond", new Set([...reserved, "core_216"]));
-}
-
-/** Core228 and equipment rewards cannot occupy the same conversion batch. */
-export function compatibleRewardCount(pool: readonly CoreDefinition[]): number {
-  return Math.max(pool.filter(c => c.id !== "core_228").length, pool.filter(c => !EQUIPMENT_REWARDS.has(c.id)).length);
-}
-
-export function canOfferPandora(state: AircraftCombatState, reserved: ReadonlySet<string> = EMPTY): boolean {
-  return planPandoraReplacements(state, reserved) !== null;
-}
-
-/** One complete-batch planner for both the safety gate and the actual conversion. */
-export function planPandoraReplacements(state: AircraftCombatState, reserved: ReadonlySet<string> = EMPTY, random?: () => number): CoreDefinition[] | null {
-  const count=pandoraConvertibleCoreIds(state).length;
-  if(count===0)return [];
-  const available=getPandoraReplacementCandidates(state,reserved);
-  if(compatibleRewardCount(available)<count)return null;
-  const search=(batch:CoreDefinition[],pool:CoreDefinition[]):CoreDefinition[]|null=>{
-    if(batch.length===count)return batch;
-    if(compatibleRewardCount(pool)<count-batch.length)return null;
-    const offset=random?Math.min(pool.length-1,Math.max(0,Math.floor(random()*pool.length))):0;
-    const ordered=[...pool.slice(offset),...pool.slice(0,offset)];
-    for(let i=0;i<ordered.length;i++){
-      const core=ordered[i],next=[...batch,core],excluded=new Set([...reserved,...next.map(c=>c.id)]);
-      if(!next.every(c=>hasCoreRewardCapacity(state,c,excluded)))continue;
-      const remaining=ordered.slice(i+1).filter(c=>
-        !(core.id==="core_228"&&EQUIPMENT_REWARDS.has(c.id))&&!(EQUIPMENT_REWARDS.has(core.id)&&c.id==="core_228"));
-      const result=search(next,remaining);if(result)return result;
-    }
-    return null;
-  };
-  return search([],available);
-}
-
-/** Also used for displayed cards: deliberately does not reject the card's own encounter. */
-export function hasCoreRewardCapacity(state: AircraftCombatState, core: CoreDefinition, reserved: ReadonlySet<string> = EMPTY): boolean {
-  if (!CONVERSIONS.has(core.id) && core.id !== "core_216") return true;
-  // Each recursive conversion excludes itself, so nested rewards are finite.
-  const excluded = new Set([...reserved, core.id]);
-  if (core.id === "core_216") return canOfferPandora(state, excluded);
-  const tier = core.id === "core_050" ? "gold" : core.id === "core_051" ? "diamond" : undefined;
-  const candidates=randomGrantCandidates(state,tier,excluded);
-  if(core.id!=="core_052")return candidates.length>0;
-  const ordinary=candidates.filter(c=>!CONVERSIONS.has(c.id)&&c.id!=="core_216");
-  if(compatibleRewardCount(ordinary)>=2)return true;
-  return candidates.some((first,i)=>candidates.slice(i+1).some(second=>
-    compatibleRewardCount([first,second])===2&&canCommitCoreOffers(state,[first,second],excluded)));
-}
-
-/** Showing another card must not spend the last reward of an already displayed conversion. */
+/** Other cards on the screen spend encounters, but only one will be acquired. */
 export function canCommitCoreOffers(state: AircraftCombatState, cards: readonly CoreDefinition[], excluded: ReadonlySet<string> = EMPTY): boolean {
-  const reserved = new Set([...excluded,...cards.map(c => c.id)]);
+  const reserved = new Set([...excluded, ...cards.map(c => c.id)]);
   return cards.every(c => hasCoreRewardCapacity(state, c, reserved));
 }

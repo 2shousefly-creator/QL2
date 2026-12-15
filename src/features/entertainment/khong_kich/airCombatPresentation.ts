@@ -18,17 +18,14 @@ import { astraOrbitProtectionActive } from "./airCombatAstra";
 import { equipmentStatuses } from "./airCombatEquipmentPresentation";
 import type { EquipmentRewardId } from "./airCombatEquipmentState";
 import { canSkillsCrit, getTempestJewelledCritDamageBonus } from "./airCombatEquipmentStats";
-import { expansionStatuses } from "./airCombatExpansionStatus";
-import { releaseTelemetry } from "./airCombatReleaseTelemetry";
-import { expansionState } from "./airCombatExpansion";
-import { BOUNTY_REWARDS, CORE_METRICS, CORE_METRIC_LABELS } from "./airCombatTelemetry";
-import { FLAT_CORE_STATS } from "./airCombatCoreEffects";
+import { CORE_METRIC_LABELS, type CoreMetric } from "./airCombatTelemetry";
+import { isActiveCoreId } from "./airCombatCoreCatalog";
 import { SKILL_BASE_VALUES as B, SKILL_CORE_VALUES as V } from "./airCombatSkillCores";
-import { getEffectiveAircraftStats, getSkillRuntimeValues, getCore208Contribution } from "./airCombatAircraft";
+import { getEffectiveAircraftStats, getSkillRuntimeValues } from "./airCombatAircraft";
 import { AIRCRAFT_CONFIGS, SKILL_CONFIGS, getCoreDefinition } from "./airCombatConfig";
-import { coreId, coreStackLabel, hasCore, negativeStatusDuration } from "./airCombatCoreEffects";
+import { hasCore, negativeStatusDuration } from "./airCombatCoreEffects";
 import type { AircraftCombatState, CoreId, SkillId, PassiveId } from "./airCombatTypes";
-import { crowdDamageBonus, isHostileToPlayer, type CombatWorld } from "./airCombatRuntime";
+import type { CombatWorld } from "./airCombatRuntime";
 
 export function formatCooldownSeconds(value: number): string {
   const rounded = Math.round(value * 10) / 10;
@@ -59,24 +56,23 @@ function hawkEyeTimeLabel(remaining: number | null) {
 }
 export function getSkillTooltipModel(state: AircraftCombatState, id: SkillId) {
  const config=SKILL_CONFIGS[id],v=getSkillRuntimeValues(state,id),rank=skillRank(state,id),rows=SKILL_RANKS[id];
- const free=hasCore(state,84)&&(state.coreState.skillCasts+1)%3===0;
  const stats=getEffectiveAircraftStats(state);
- const castMultiplier=state.coreState.deferredCooldowns[id]??(free?1.1:1);
+ const castMultiplier=state.coreState.deferredCooldowns[id]??1;
  const cooldown=resolveSkillCooldown(v.cooldown,stats.skillHaste,castMultiplier);
  const resource=AIRCRAFT_CONFIGS[state.aircraftId].resourceKind==="mana"?"Mana":"Điện";
  const detailRows=[isUltimate(id)?"Kỹ Năng Tối Thượng":"Kỹ Năng Cơ Bản",
-  `Yêu cầu Tài Nguyên: ${number(id==="escort_drone"?v.cost:free?0:v.cost)} ${resource}`,
+  `Yêu cầu Tài Nguyên: ${number(v.cost)} ${resource}`,
   "Giá trị quy đổi theo chỉ số hiện tại, trước chí mạng, Giáp mục tiêu và các hệ số sát thương theo tình huống."];
  if(id==='argent_blade_recall'&&rank>=5){
   const cast=argentRecallSnapshot(state),crit=cast?.critSnapshot??stats.criticalChance,multiplier=cast?.critMultiplier??(1+.75*crit);
   detailRows.push((cast?'Lượt thu hiện tại':'Dự kiến khi kích hoạt')+': tỷ lệ chí mạng '+number(crit*100)+'%; tăng '+number((multiplier-1)*100)+'% sát thương mỗi Phiến; '+number(v.damageMultiplier*multiplier*100)+'% Hỏa lực ('+number(stats.firepower*v.damageMultiplier*multiplier)+' sát thương trước giảm trừ).');
  }
  const coreRows:string[]=[];
- if(ultimateCastDisabled(state,id))coreRows.push("Tập Trung Chuyên Môn: khóa dùng chủ động Kỹ Năng Tối Thượng; cấp và nội tại vẫn giữ nguyên.");
- if(hasCore(state,97)&&!isUltimate(id))coreRows.push("Tập Trung Chuyên Môn: +35% Sát Thương Kỹ Năng; chi phí đã giảm 20%, hồi chiêu cơ bản đã giảm 25%.");
+ if(ultimateCastDisabled(state,id))coreRows.push("Phong Ấn Chiêu Cuối: không thể dùng chiêu cuối. Cấp kỹ năng và nội tại vẫn được giữ nguyên.");
+ if(hasCore(state,362)&&!isUltimate(id))coreRows.push("Phong Ấn Chiêu Cuối: kỹ năng thường gây thêm 45% sát thương trực tiếp, tiêu hao ít hơn 25% tài nguyên và giảm 30% hồi chiêu cơ bản.");
  if(canSkillsCrit(state))coreRows.push("Kỹ năng có thể chí mạng.");
- if(hasCore(state,190))coreRows.push("Nén Năng Lượng: +25% Sát Thương Kỹ Năng; chi phí đã gồm +10%.");
- if(expansionState(state).primarySkill===id)coreRows.push("Học Thuyết Một Mũi Nhọn: +25% sát thương và sức mạnh hồi máu/lá chắn do kỹ năng tạo; chi phí và hồi chiêu cơ bản đã giảm 25%.");
+ if(hasCore(state,334)&&!isUltimate(id))coreRows.push("Buồng Đốt Quá Tải: kỹ năng thường gây thêm 40% sát thương trực tiếp và tiêu hao thêm 25% tài nguyên.");
+ if(hasCore(state,335)&&!isUltimate(id))coreRows.push("Bộ Nén Thời Gian: giảm 22% hồi chiêu cơ bản của kỹ năng thường.");
  const rankRows=rows.map(row=>({...row,displayDescription:resolveTooltipValues(row.upgradeDescription,
   {stats,currentHp:state.currentHp,skillCost:v.cost})}));
  return {title:config.name,description:rank?effectiveSkillDescription(state,id):"Chưa học kỹ năng. Có thể giữ Điểm Kỹ Năng để đầu tư sau.",detailRows,coreRows,rank,rankRows,
@@ -143,7 +139,7 @@ export interface StatusPresentation {
   id: string;
   group: "buff" | "debuff";
   name: string;
-  icon: {kind:"forest";id:string} | { kind: "equipment" | "item"; id: EquipmentRewardId } | { kind: "skill"; id: SkillId | PassiveId } | { kind: "core"; id: CoreId } | { kind: "status"; id: "acid" | "burn" | "stun" | "armor" | "shield" | "skill_lock" | "resource_jam" | "regen_off" | "mark" | "radar" };
+  icon: {kind:"forest";id:string} | { kind: "equipment" | "item"; id: EquipmentRewardId } | { kind: "skill"; id: SkillId | PassiveId } | { kind: "core"; id: CoreId } | { kind: "status"; id: "acid" | "burn" | "stun" | "armor" | "shield" | "skill_lock" | "resource_jam" | "regen_off" | "mark" | "radar" | "supply_charge" | "supply_rays" };
   description: string;
   source: string;
   stacks: number;
@@ -161,76 +157,68 @@ export interface StatusPresentation {
   rewardMessage?: string;
 }
 
+// Skill ranks outlived the old core catalog. Keep their status metadata on the
+// skill itself; no dependency on retired core IDs or their presentation strings.
 const TIMED_STATUSES = [
-  { key: "tacticalRate", row: 71, duration: 6 },
-  { key: "reactor", row: 78, duration: 6 },
-  { key: "decoyCounter", row: 21, duration: 5 },
-  { key: "shieldArmor", row: 30, duration: 6 },
-  { key: "hawkRage", row: 44, duration: 3 },
-  { key: "whiteHole", row: 155, duration: 5 },
+  { key: "decoyCounter", skill: "decoy", duration: 5 },
+  { key: "shieldArmor", skill: "armor_shield", duration: 6 },
+  { key: "hawkRage", skill: "escort_drone", duration: 3 },
+  { key: "whiteHole", skill: "orbit_reversal", duration: 5 },
 ] as const;
 
-// Read canonical runtime timers only. Core 106 deliberately has no entry.
-const CORE_COOLDOWN_PRESENTATIONS: readonly {row:number;timer:string;duration:number;shield?:string;active?:string;activeDuration?:number;charge?:string}[] = [
-  {row:61,timer:"reactiveArmorCd",duration:8,active:"reactiveArmor",activeDuration:5},
-  {row:76,timer:"reactiveShieldCd",duration:12,shield:"reactive"},
-  {row:81,timer:"skillShieldCd",duration:8,shield:"skill"},
-  {row:83,timer:"counterCd",duration:15,active:"counterActive",activeDuration:5},
-  {row:149,timer:"bountyCooldown",duration:20,active:"bountyMark",activeDuration:5},
-  {row:99,timer:"reserveShieldCd",duration:15,shield:"reserve"},
-  {row:200,timer:"recycleShieldCd",duration:6,shield:"recycled"},
-];
-const seconds = (value:number) => `${Math.max(0,value).toFixed(1).replace(".",",")}s`;
-function coreCooldownStatuses(world:CombatWorld):StatusPresentation[] {
-  const s=world.aircraft,c=s.coreState,result:StatusPresentation[]=[];
-  const add=(row:number,detail:string,values:Partial<StatusPresentation>)=>{
-    const core=getCoreDefinition(coreId(row));
-    result.push({id:core.id,group:"buff",name:core.name,icon:{kind:"core",id:core.id},
-      description:`${core.description} ${detail}`,source:"Lõi",stacks:1,remaining:Infinity,duration:Infinity,priority:55,...values});
-  };
-  for(const entry of CORE_COOLDOWN_PRESENTATIONS){
-    if(!hasCore(s,entry.row))continue;
-    const cooldown=Math.max(0,(c.timers[entry.timer]??0)-c.time);
-    const active=entry.active?Math.max(0,(c.timers[entry.active]??0)-c.time):0;
-    const shield=entry.shield?c.shields[entry.shield]:undefined;
-    const shieldActive=Boolean(shield&&shield.amount>0&&shield.until>c.time);
-    const charges=entry.charge?(c.stacks[entry.charge]??0):0;
-    if(!cooldown&&!active&&!shieldActive&&!charges)continue;
-    const label=active?`Đang hoạt động: ${seconds(active)}`:shieldActive?"Khiên đang hoạt động (lượng khiên ở biểu tượng Lá chắn)":charges?`Còn ${charges} phát bắn cường hóa`:"";
-    const recovery=active||shieldActive?"Hồi nội tại bắt đầu sau hiệu ứng":cooldown?`Hồi nội tại: ${seconds(cooldown)}`:"Nội tại đã sẵn sàng";
-    add(entry.row,`${label}${label?". ":""}${recovery}.`,{
-      remaining:active||(shieldActive?shield!.until-c.time:cooldown)||Infinity,duration:active?(entry.activeDuration??active):shieldActive?(shield!.duration??4):entry.duration,
-      timerKind:active||shieldActive?"active":cooldown?"cooldown":undefined,showNumericTimer:Boolean(active||shieldActive||cooldown),
-      badgeText:charges?String(charges):undefined,badgeKind:charges?"charge":undefined,
-      timeLabel:active?label:recovery,priority:active||shieldActive||charges?80:55,
-    });
-  }
-  if(hasCore(s,109)){
-    const left=Math.max(0,(c.timers["wing:left_wing"]??0)-c.time),right=Math.max(0,(c.timers["wing:right_wing"]??0)-c.time);
-    const pending=[left,right].filter(value=>value>0),remaining=pending.length?Math.min(...pending):Infinity;
-    add(109,`Cánh trái: ${left?seconds(left):"Sẵn sàng"}. Cánh phải: ${right?seconds(right):"Sẵn sàng"}.`,{
-      badgeText:`${2-pending.length}/2`,badgeKind:"charge",remaining,duration:8,
-      timerKind:pending.length?"cooldown":undefined,showNumericTimer:Boolean(pending.length),
-      timeLabel:pending.length?`Cánh hồi gần nhất: ${seconds(remaining)}`:"Hai cánh sẵn sàng",priority:pending.length?55:45,
-    });
-  }
-  if(hasCore(s,113)){
-    const cooldown=Math.max(0,(c.timers.futureDebt??0)-c.time),pending=Boolean(c.stacks.borrowPending);
-    const label=pending?"Chờ kỹ năng kết thúc để trả nợ":cooldown?`Hồi nội tại: ${seconds(cooldown)}`:"Sẵn sàng · có thể vay kỹ năng đang hồi";
-    add(113,label,{remaining:!pending&&cooldown?cooldown:Infinity,duration:18,
-      showNumericTimer:!pending&&cooldown>0,timerKind:!pending&&cooldown?"cooldown":undefined,
-      timeLabel:label,priority:pending?80:cooldown?55:45});
-  }
-  if(hasCore(s,120)){
-    const t=world.tactical,active=Boolean(t?.hackMode&&t.hackEnd>world.elapsed);
-    const boss=t?.hackMode==="boss_stun",cooldown=Math.max(0,(c.timers.controlOverride??0)-c.time);
-    const remaining=active?t!.hackEnd-world.elapsed:cooldown||Infinity;
-    const count=(t?.hackTargets??[]).filter(id=>world.enemies.some(e=>e.id===id&&e.hp>0)).length;
-    const label=active?`${boss?"Boss đang bị choáng":"Đang chiếm quyền"}: ${seconds(remaining)}`:cooldown?`Hồi chiêu: ${seconds(cooldown)}`:"Sẵn sàng";
-    add(120,`${label}. Khi đợt đã xuất hiện hết địch và chỉ còn mục tiêu bị hack, hiệu ứng kết thúc sớm để tiếp tục dọn đợt.`,{
-      remaining,duration:active?(boss?2:t?.hackMode==="elite"?9:12):13,timerKind:active?"active":cooldown?"cooldown":undefined,
-      showNumericTimer:active||cooldown>0,badgeText:active&&!boss?`×${count}`:undefined,badgeKind:active&&!boss?"charge":undefined,
-      timeLabel:label,priority:active?85:cooldown?70:45,
+// Only show the active window, or its actual remaining cooldown. Every timer
+// comes from gameplay; rendering and opening an inventory never advance a proc.
+const CORE_COOLDOWNS: Readonly<Record<number, number>> = {
+  5: 2.5, 9: 5, 10: 7, 11: 14, 13: 9, 14: 7, 17: 1, 18: 4, 24: 2.5,
+  27: 3, 29: 4, 32: 5, 36: 6, 39: 6, 40: 5, 41: 10, 43: 60, 45: 3, 46: 6,
+  48: 9, 50: 7, 51: 10, 60: 18, 61: 22, 65: 24, 66: 5, 67: 14, 68: 10,
+  69: 12, 70: 4, 73: 7,
+};
+const CORE_WINDOWS: Readonly<Record<number, [key: string, duration: number, charges?: string]>> = {
+  8: ["poolFollowUpUntil", 4, "poolFollowUp"],
+  33: ["poolSalvoUntil", 7, "poolSalvos"],
+  40: ["pool40Charge", 4],
+  49: ["poolSupplyUntil", 2],
+  59: ["poolEscortRapidUntil", 5],
+  60: ["poolEchoUntil", 3],
+  65: ["pool65Active", 6],
+  73: ["pool73Charge", 5],
+};
+const SUPPLY_RESULTS = [
+  { icon: "supply_charge", label: "Hồi 25% tài nguyên tối đa", badge: "25%" },
+  { icon: "shield", label: "Nhận lá chắn bằng 12% HP tối đa", badge: "12%" },
+  { icon: "supply_rays", label: "Phóng 3 tia", badge: "×3" },
+] as const;
+
+function coreCooldownStatuses(world: CombatWorld): StatusPresentation[] {
+  const s = world.aircraft, { timers, stacks, time, shields } = s.coreState;
+  const result: StatusPresentation[] = [];
+  for (const id of s.selectedCores) {
+    if (!isActiveCoreId(id)) continue;
+    const row = Number(id.slice(5)) - 300;
+    const window = CORE_WINDOWS[row];
+    let active = window ? (timers[window[0]] ?? 0) - time : 0;
+    if (row === 14) active = stacks.pool14Remaining ?? 0;
+    const charges = window?.[2] ? stacks[window[2]] ?? 0 : undefined;
+    // Cosmetic throttles share the timer store but are not gameplay cooldowns.
+    let cooldown = CORE_COOLDOWNS[row] ? Math.max(timers["poolReady" + row] ?? 0, timers["pool" + row] ?? 0) - time : 0;
+    if (row === 12 && !(shields.pool12?.amount > 0 && shields.pool12.until > time)) cooldown = 5 - (stacks.pool12 ?? 0);
+    const progress = row === 15 ? (stacks.pool15 ?? 0) / 5
+      : row === 70 ? (stacks.pool70 ?? 0) / Math.max(1, getEffectiveAircraftStats(s).maxHp * .08) : 0;
+    if (active <= 0 && cooldown <= 0 && progress <= 0) continue;
+    const core = getCoreDefinition(id);
+    const reward = row === 49 && active > 0 ? SUPPLY_RESULTS[stacks.poolSupplyResult - 1] : undefined;
+    const counter = row === 15 ? `${stacks.pool15}/5` : row === 70 ? `${Math.min(100, Math.floor(progress * 100))}%` : undefined;
+    const badgeText = reward?.badge ?? (active > 0 && charges !== undefined && charges > 0 ? String(charges) : counter);
+    const remaining = active > 0 ? active : cooldown > 0 ? cooldown : Infinity;
+    const duration = active > 0 ? window?.[1] ?? 2 : row === 12 ? 5 : CORE_COOLDOWNS[row] ?? remaining;
+    result.push({
+      id, group: "buff", name: core.name, icon: reward ? { kind: "status", id: reward.icon } : { kind: "core", id },
+      description: core.description, source: "Lõi", stacks: charges ?? 1, badgeText, rewardMessage: reward?.label,
+      badgeKind: counter ? "progress" : badgeText ? "charge" : undefined, remaining, duration,
+      timerKind: active > 0 ? "active" : "cooldown", showNumericTimer: Number.isFinite(remaining),
+      timeLabel: active <= 0 && cooldown > 0 ? "Hồi chiêu: " + formatCooldownSeconds(cooldown) : undefined,
+      priority: reward ? 135 : active > 0 ? 98 : 48,
     });
   }
   return result;
@@ -278,7 +266,7 @@ export function getStatusPresentations(world: CombatWorld): StatusPresentation[]
    if(slow&&riptideMovement(rival,target)<1)for(const [id,value] of slow.sources)if(value.until>rival.elapsed)result.push({id:'riptide:slow:'+id,group:'debuff',name:'Dòng nước làm chậm',description:'Giảm '+Math.round((1-value.multiplier)*100)+'% tốc độ di chuyển; áp dụng slow mạnh nhất, không cộng dồn.',icon:{kind:'skill',id},source:'Riptide đối phương',stacks:1,remaining:value.until-rival.elapsed,duration:value.duration,priority:100});
    if(riptideSuppressed(rival,target))result.push({id:'riptide:pressure',group:'debuff',name:'Áp Chế Thủy Lực',description:'Gây ít hơn 25% sát thương lên Riptide sở hữu Hội Thủy khi còn trong bán kính 170.',icon:{kind:'skill',id:'riptide_confluence'},source:'Riptide đối phương',stacks:1,remaining:riptideState(rival).confluence!.until-rival.elapsed,duration:riptideState(rival).confluence!.until-riptideState(rival).confluence!.at,priority:100});
   }
-  result.push(...coreCooldownStatuses(world), ...skillCoreStatuses(world), ...expansionStatuses(world), ...equipmentStatuses(world));
+  result.push(...coreCooldownStatuses(world), ...skillRankStatuses(world), ...equipmentStatuses(world));
   if (world.duel) {
     const addDuelStatus = (id: string, name: string, description: string, icon: StatusPresentation["icon"], remaining = Infinity, group: "buff" | "debuff" = "debuff", total = Infinity) => {
       result.push({ id, name, description, icon, group, source: "SOLO", stacks: 1, remaining, duration: total, priority: 115 });
@@ -297,11 +285,6 @@ export function getStatusPresentations(world: CombatWorld): StatusPresentation[]
       if (laserArmor > opponent.elapsed) addDuelStatus("duel:laser-armor", "Giáp bị suy yếu", "Giảm Giáp do Focus Laser của đối thủ.", { kind: "status", id: "armor" }, laserArmor - opponent.elapsed, "debuff", V.laserArmorDuration);
     }
   }
-  if(hasCore(s,208)){
-    const core=getCoreDefinition("core_208");
-    result.push({id:core.id,group:"buff",name:core.name,icon:{kind:"core",id:core.id},description:`${core.description} ${core208LiveLabel(s)}`,source:"Lõi",stacks:1,remaining:Infinity,duration:Infinity,priority:45});
-  }
-  const maxHp = getEffectiveAircraftStats(s).maxHp;
   for (const id of AIRCRAFT_CONFIGS[s.aircraftId].skillIds) {
     const timer = getActiveSkillDuration(world, id);
     if (timer) {
@@ -314,72 +297,15 @@ export function getStatusPresentations(world: CombatWorld): StatusPresentation[]
   for (const entry of TIMED_STATUSES) {
     const remaining = (c.timers[entry.key] || 0) - c.time;
     if (remaining <= 0) continue;
-    const core = getCoreDefinition(coreId(entry.row));
-    const skill=core.skillId,model=skill?getSkillTooltipModel(s,skill):undefined;
-    result.push({ id: entry.key, group: "buff", name: model?.title??core.name, icon: skill?{kind:"skill",id:skill}:{ kind: "core", id: core.id }, description:model?.description??core.description,
-      source: skill?"Kỹ năng":"Lõi", stacks: 1, remaining, duration: entry.duration, priority: 80 });
-  }
-  for(const row of [107,114,116,118,121])if(hasCore(s,row)){
-    const core=getCoreDefinition(coreId(row)),remaining=[114,116].includes(row)?(c.timers.sameTarget??0)-c.time:Infinity;
-    if([114,116].includes(row)&&remaining<=0)continue;
-    const detail=row===121?`Phản Vật Chất: ${Math.round(c.stacks.antimatter??0)} sát thương / 450% Hỏa Lực`:row===107?`Graze: ${c.stacks.graze??0}/4`:[114,116].includes(row)?coreStackLabel(s,core.id)??core.description:core.description;
-    let badgeText: string | undefined, badgeKind: StatusPresentation["badgeKind"];
-    if (row === 107) { badgeText = `${c.stacks.graze ?? 0}/4`; badgeKind = "progress"; }
-    if ([114,116].includes(row)) { badgeText = `${Math.min(4,Math.floor((c.stacks.sameTargetHits??0)/4))}/4`; badgeKind = "charge"; }
-    if (row === 118) { badgeText = `+${Math.round(crowdDamageBonus(world) * 100)}%`; badgeKind = "bonus"; }
-    if (row === 121) { badgeText = `${Math.round(c.stacks.antimatter ?? 0)}`; badgeKind = "percent"; }
-    result.push({id:core.id,group:"buff",name:core.name,icon:{kind:"core",id:core.id},
-      description:row===118?`${core.description} Hiện tại: +${number(crowdDamageBonus(world) * 100)}% mọi sát thương.`:detail===core.description?detail:`${core.description} ${detail}`,
-      source:"Lõi",stacks:1,badgeText,badgeKind,remaining,duration:[114,116].includes(row)?3:Infinity,priority:[114,116].includes(row)?80:45});
-  }
-  for (const row of [112]) if (hasCore(s, row)) {
-    const live = (world.tactical?.grids ?? []).filter(g => g.until > world.elapsed &&
-        world.enemies.some(e => e.id === g.a && isHostileToPlayer(world, e)) &&
-        world.enemies.some(e => e.id === g.b && isHostileToPlayer(world, e)));
-    if (!live.length) continue;
-    const core = getCoreDefinition(coreId(row));
-    result.push({ id: core.id, group: "buff", name: core.name, icon: { kind: "core", id: core.id },
-      description: `${core.description} Đang tồn tại: ${live.length}.`, source: "Lõi", stacks: live.length,
-      badgeText: `×${live.length}`, badgeKind: "stack", remaining: Math.min(...live.map(v => v.until)) - world.elapsed,
-      duration: 3, priority: 80 });
-  }
-  const conditional = [
-    { row: 49, on: c.time - c.lastMove >= 2 },
-    { row: 60, on: c.time - c.lastDamage >= 3 || (c.timers.stableBarrelGrace??0)>c.time },
-    { row: 62, on: s.status.regenDisabledUntil<=c.time && s.currentHp < maxHp * .22 },
-    { row: 63, on: s.currentHp < maxHp * .35 },
-    { row: 75, on: (c.stacks.slaying || 0) > 0, stacks: c.stacks.slaying },
-    { row: 82, on: c.time - c.lastDamage >= 4 },
-    { row: 92, on: s.status.regenDisabledUntil<=c.time },
-    { row: 100, on: true },
-  ];
-  for (const entry of conditional) if (entry.on && hasCore(s, entry.row)) {
-    const core = getCoreDefinition(coreId(entry.row));
-    result.push({ id: core.id, group: "buff", name: core.name, icon: { kind: "core", id: core.id },
-      description: [core.description, coreStackLabel(s, core.id)].filter(Boolean).join(" "),
-      source: "Lõi · hiệu ứng có điều kiện", stacks: entry.stacks || 1,
-      badgeText: entry.row === 75 ? `×${entry.stacks}` : entry.row===82?"+1":undefined,
-      badgeKind: entry.row === 75 ? "stack" : entry.row===82?"bonus":undefined,
-      remaining: Infinity, duration: Infinity, priority: 80 });
-  }
-  if (hasCore(s, 66) && c.time - c.lastKill <= 3 && (c.stacks.combo || 0) > 0) {
-    const core = getCoreDefinition(coreId(66));
-    result.push({ id: "combo", group: "buff", name: core.name, icon: { kind: "core", id: core.id }, description: core.description,
-      source: "Lõi", stacks: c.stacks.combo, badgeText: `×${c.stacks.combo}`, badgeKind: "stack",
-      remaining: 3 - (c.time - c.lastKill), duration: 3, priority: 80 });
-  }
-  const overheal=c.shields.overheal;
-  if(hasCore(s,104) && overheal && overheal.amount>0 && overheal.until>c.time){
-    const core=getCoreDefinition(coreId(104));
-    result.push({id:core.id,group:"buff",name:core.name,icon:{kind:"core",id:core.id},
-      description:`${core.description} Khiên hiện tại: ${amount(overheal.amount)} / ${amount(maxHp*.15)}`,
-      source:"Lõi",stacks:1,badgeText:String(Math.round(overheal.amount)),badgeKind:"shield",remaining:overheal.until-c.time,duration:6,timerKind:"active",showNumericTimer:true,priority:105});
+    const model = getSkillTooltipModel(s, entry.skill);
+    result.push({ id: entry.key, group: "buff", name: model.title, icon: {kind:"skill",id:entry.skill},
+      description:model.description, source:"Kỹ năng", stacks: 1, remaining, duration: entry.duration, priority: 80 });
   }
   const shields = Object.entries(c.shields).filter(([key])=>key!=="overheal").filter(([, v]) => v.amount > 0 && v.until > c.time);
   if (shields.length) {
     const first = shields.reduce((a, b) => a[1].until < b[1].until ? a : b);
     result.push({ id: "shield", group: "buff", name: "Lá chắn", icon: { kind: "status", id: "shield" },
-      description: `Lá chắn còn ${Math.round(shields.reduce((n, [, v]) => n + v.amount, 0))} Máu hấp thụ.${hasCore(s,200) ? ` Lá Chắn Sinh Năng: dung lượng +50%; các lớp hiện tại đã hấp thụ ${amount(shields.reduce((n,[,v])=>n+(v.absorbed??0),0))} sát thương. Khi từng lớp kết thúc, phát nổ bằng 160% lượng lớp đó đã hấp thụ trong bán kính 120px.` : ""}`, source: "Lõi",
+      description: `Lá chắn còn hấp thụ được ${amount(shields.reduce((n, [, v]) => n + v.amount, 0))} sát thương.`, source: "Lá chắn",
       stacks: 1, remaining: first[1].until - c.time, duration: first[1].duration ?? (first[0] === "reserve" ? 4 : 3), priority: 95 });
   }
   const acid = (c.timers.acidArmor || 0) - c.time;
@@ -403,7 +329,7 @@ export function getStatusPresentations(world: CombatWorld): StatusPresentation[]
   }
   const status=s.status;
   const timed = [
-    ["stunnedUntil","Choáng","stun",hasCore(s,203)?"Không thể di chuyển; Ý Chí Bất Khuất vẫn cho bắn thường và dùng kỹ năng.":"Không thể di chuyển, dùng kỹ năng hoặc bắn thường."],
+    ["stunnedUntil","Choáng","stun","Không thể di chuyển, dùng kỹ năng hoặc bắn thường."],
     ["skillLockedUntil","Khóa kỹ năng","skill_lock","Tạm khóa kỹ năng; vẫn di chuyển và bắn thường."],
     ["resourceJammedUntil","Nhiễu tài nguyên","resource_jam","Giảm hồi tài nguyên; giữ nguyên tài nguyên đang có."],
     ["armorBrokenUntil","Vỡ giáp","armor","-35% Giáp."],
@@ -423,106 +349,44 @@ export function getStatusPresentations(world: CombatWorld): StatusPresentation[]
   } as StatusPresentation)).sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
 }
 
-function skillCoreStatuses(world:CombatWorld):StatusPresentation[] {
+function skillRankStatuses(world:CombatWorld):StatusPresentation[] {
   const s=world.aircraft,c=s.coreState,r=world.skillCores,result:StatusPresentation[]=[];
-  const add=(row:number,values:Partial<StatusPresentation>)=>{
-    const core=getCoreDefinition(coreId(row));
-    const id=core.skillId!;const model=getSkillTooltipModel(s,id);
+  const add=(row:number,id:SkillId,values:Partial<StatusPresentation>)=>{
+    const model=getSkillTooltipModel(s,id);
     result.push({id:`skill-rank:${row}`,group:"buff",name:model.title,icon:{kind:"skill",id},description:model.description,source:"Kỹ năng",
       stacks:1,remaining:Infinity,duration:Infinity,priority:85,showNumericTimer:false,...values});
   };
-  if(astraOrbitProtectionActive(world))add(153,{badgeText:"−35%",badgeKind:"percent",timeLabel:world.astra?.orbit?"Bảo hộ · bắt giữ Tinh Đạn":"Bảo hộ · hội tụ và bắn trả"});
+  if(astraOrbitProtectionActive(world))add(153,"orbit_reversal",{badgeText:"−35%",badgeKind:"percent",timeLabel:world.astra?.orbit?"Bảo hộ · bắt giữ Tinh Đạn":"Bảo hộ · hội tụ và bắn trả"});
   const activeDecoys=world.decoys.some(d=>!d.clone&&d.active&&d.remaining>0);
   const cover=(c.timers.thermalCover||0)-c.time;
-  if((skillRank(s, "decoy") >= 4)&&(activeDecoys||cover>0))add(124,{remaining:activeDecoys?Infinity:cover,duration:V.thermalTail,badgeText:`−${V.thermalReduction*100}%`,badgeKind:"percent",showNumericTimer:!activeDecoys,timeLabel:activeDecoys?"Duy trì bởi mồi đang hoạt động":undefined});
-  if((skillRank(s, "decoy") >= 3))for(const [id,cast] of r.decoyCasts)add(122,{id:`core_122:${id}`,badgeText:`${number(cast.restored/getEffectiveAircraftStats(s).maxResource*100)}%`,badgeKind:"progress",progress:cast.restored/(getEffectiveAircraftStats(s).maxResource*V.decoyRefundCap),timeLabel:`Hồi Mana / giới hạn ${V.decoyRefundCap*100}% mỗi lần dùng`});
-  if((skillRank(s, "armor_shield") >= 4)&&(s.activeEffects.armor_shield||0)>0)add(132,{remaining:s.activeEffects.armor_shield!,duration:getSkillRuntimeValues(s,"armor_shield").duration,
+  if((skillRank(s, "decoy") >= 4)&&(activeDecoys||cover>0))add(124,"decoy",{remaining:activeDecoys?Infinity:cover,duration:V.thermalTail,badgeText:`−${V.thermalReduction*100}%`,badgeKind:"percent",showNumericTimer:!activeDecoys,timeLabel:activeDecoys?"Duy trì bởi mồi đang hoạt động":undefined});
+  if((skillRank(s, "decoy") >= 3))for(const [id,cast] of r.decoyCasts)add(122,"decoy",{id:`core_122:${id}`,badgeText:`${number(cast.restored/getEffectiveAircraftStats(s).maxResource*100)}%`,badgeKind:"progress",progress:cast.restored/(getEffectiveAircraftStats(s).maxResource*V.decoyRefundCap),timeLabel:`Hồi Mana / giới hạn ${V.decoyRefundCap*100}% mỗi lần dùng`});
+  if((skillRank(s, "armor_shield") >= 4)&&(s.activeEffects.armor_shield||0)>0)add(132,"armor_shield",{remaining:s.activeEffects.armor_shield!,duration:getSkillRuntimeValues(s,"armor_shield").duration,
     badgeText:`${number((c.stacks.shieldRefund||0)/getEffectiveAircraftStats(s).maxResource*100)}%`,badgeKind:"progress",showNumericTimer:true});
   if((skillRank(s, "missile_swarm") >= 3)){
-    for(const salvo of r.salvos)add(130,{id:`core_130:${salvo.id}`,badgeText:`${salvo.data}/${V.dataLimit}`,badgeKind:"stack",progress:salvo.data/V.dataLimit,timeLabel:"Salvo đang bay",description:`${getSkillTooltipModel(s,"missile_swarm").description} Còn ${salvo.pending+salvo.live.size} tên lửa chưa kết thúc.`});
+    for(const salvo of r.salvos)add(130,"missile_swarm",{id:`core_130:${salvo.id}`,badgeText:`${salvo.data}/${V.dataLimit}`,badgeKind:"stack",progress:salvo.data/V.dataLimit,timeLabel:"Salvo đang bay",description:`${getSkillTooltipModel(s,"missile_swarm").description} Còn ${salvo.pending+salvo.live.size} tên lửa chưa kết thúc.`});
     const remaining=(c.timers.tacticalData||0)-c.time;
-    if(remaining>0)add(130,{remaining,duration:V.dataDuration,badgeText:`+${number(hasCore(s,95)?0:(c.stacks.tacticalData||0)*V.dataCrit*100)}%`,badgeKind:"percent",showNumericTimer:true,description:getSkillTooltipModel(s,"missile_swarm").description+(hasCore(s,95)?" Nghịch Lý Bạo Kích đang khóa tỷ lệ chí mạng ở 25%.":"")});
+    if(remaining>0)add(130,"missile_swarm",{remaining,duration:V.dataDuration,badgeText:`+${number((c.stacks.tacticalData||0)*V.dataCrit*100)}%`,badgeKind:"percent",showNumericTimer:true,description:getSkillTooltipModel(s,"missile_swarm").description});
   }
   const reappearance=(c.timers.reappearanceBuff||0)-c.time;
-  if((skillRank(s, "invisibility") >= 5)&&reappearance>0)add(142,{remaining:reappearance,duration:V.reappearanceDuration,showNumericTimer:true,timeLabel:"Cửa sổ bắn cường hóa"});
+  if((skillRank(s, "invisibility") >= 5)&&reappearance>0)add(142,"invisibility",{remaining:reappearance,duration:V.reappearanceDuration,showNumericTimer:true,timeLabel:"Cửa sổ bắn cường hóa"});
   const linger=world.decoys.filter(d=>d.clonePhase==="linger").reduce((n,d)=>Math.max(n,d.remaining),0);
-  if((skillRank(s, "invisibility") >= 4)&&linger>0)add(141,{remaining:linger,duration:V.cloneLinger,showNumericTimer:true});
+  if((skillRank(s, "invisibility") >= 4)&&linger>0)add(141,"invisibility",{remaining:linger,duration:V.cloneLinger,showNumericTimer:true});
   return result;
 }
 
 /** Snapshot for the paused core inventory; no timers or React combat-frame updates. */
-export function getCoreTelemetryPresentation(state:AircraftCombatState,id:CoreId):string[] {
-  const row=Number(id.slice(5)),c=state.coreState,stats=getEffectiveAircraftStats(state);
-  if(row===210)return [];
-  if(row===227){const chest=state.coreState.release?.waitingChest;return chest?.claimed?[`Đã nhận phần thưởng: ${chest.rewardLabel}`]:[chest?.cancelled?"Đã hủy bởi Cái Giá Phải Trả":`Còn ${number(chest?.remaining??500)} giây chiến đấu`];}
-  if(row===228)return ["Đã nhận 2 Trang Bị Huyền Thoại thuộc 2 family khác nhau. Mọi nguồn nhận Trang Bị đã khóa tới hết run."];
-  if(row>=223){const t=c.telemetry?.[id]??{};return row===224?[`Trang bị rơi thêm: ${t.extraDrops??0}`,`Quái thường: ${t.normalDrops??0} · Tinh Anh: ${t.eliteDrops??0}`]:[`Trang Bị/Vật Phẩm đã nhận: ${t.itemsReceived??0}`];}
-  const values=c.telemetry?.[id]??{},lines:string[]=[];
-  if(row===160)return [`Tia Sao Băng đã bắn: ${values.procs??0}`,`Mục tiêu trúng lần đầu mỗi tia: ${values.hits??0}`,`Sát thương tia thực tế: ${amount(values.damage??0)}`];
-  const resource=stats.resourceKind==="mana"?"Mana":"Điện";
-  const labels:Record<number,Record<string,string>>={
-    100:{firepowerTime:"Thời gian +20 Hỏa Lực (giây)",armorTime:"Thời gian +20 Giáp (giây)",regenTime:"Thời gian +8 Hỏa Lực / +8 Giáp (giây)"},
-    179:{peak:"Cộng dồn cao nhất",consumed:"Lần chí mạng xóa Sai Số"},
-    183:{peak:"Giáp cộng thêm cao nhất",armorTime:"Thời gian +20 Giáp (giây)",shieldTime:"Thời gian +40 Giáp (giây)"},
-    191:{firepowerTime:"Thời gian Pha Kỹ Năng (giây)",fireRateTime:"Thời gian Pha Bắn Thường (giây)"},
-    197:{accumulated:"Sát thương đã trì hoãn",peak:"Nợ sát thương cao nhất"},
-    198:{granted:"Vệ tinh đã tạo",shots:"Phát bắn khi hết hạn"},200:{shieldCreated:"Dung lượng khiên cộng thêm"},
-    209:{cooldown:"Giây Hồi Chiêu tăng thêm do mất Điểm Hồi Kỹ Năng"},
-    212:{converted:"Token dư chuyển thành dự trữ"},213:{blocked:"Lượt xuất hiện đã chặn"},
-    214:{picks:"Lần chọn ô thứ 4–5"},215:{picks:"Lần chọn ô bảo đảm"},
-    216:{converted:"Lõi đã chuyển đổi",rewards:"Lõi Kim Cương đã nhận"},
-  };
-  for(const metric of CORE_METRICS[row]??[]){
-    const label=labels[row]?.[metric]??(metric==="resource"?`${resource} thực tế đã hồi`:CORE_METRIC_LABELS[metric]);
-    lines.push(`${label}: ${number(values[metric]??0)}${metric==="cooldown"?" giây":""}`);
+export function getCoreTelemetryPresentation(state: AircraftCombatState, id: CoreId): string[] {
+  if (!isActiveCoreId(id)) return [];
+  // A new core can emit different metrics depending on the build. Display only
+  // observed values; a large ID must not fall through to legacy equipment counts.
+  const values = state.coreState.telemetry?.[id] ?? {};
+  const lines: string[] = [];
+  for (const metric of Object.keys(values) as CoreMetric[]) {
+    const value = values[metric];
+    const label = CORE_METRIC_LABELS[metric];
+    if (!label || !value || !Number.isFinite(value)) continue;
+    lines.push(`${label}: ${number(value)}${metric === "cooldown" ? " giây" : ""}`);
   }
-  const flat=FLAT_CORE_STATS[id];
-  if(flat){
-    const names:Partial<Record<keyof typeof stats,string>>={firepower:"Hỏa Lực",armor:"Giáp",bonusFireRatePct:"Tốc Độ Bắn Cộng Thêm",maxHp:"Máu Tối Đa",hpRegen:"Hồi Máu mỗi giây",skillHaste:"Điểm Hồi Kỹ Năng",criticalChance:"Tỷ Lệ Chí Mạng",criticalDamageMultiplier:"Sát Thương Chí Mạng"};
-    const percent=["bonusFireRatePct","criticalChance","criticalDamageMultiplier"].includes(flat.key);
-    lines.push(`Chỉ số từ lõi: +${number(flat.amount*(percent?100:1))}${percent?"%":""} ${names[flat.key]}`);
-  }
-  const active=(key:string)=>(c.timers[key]??0)>c.time;
-  const bonus=(value:number,label:string)=>lines.push(`Đang cung cấp: +${number(value)} ${label}`);
-  if(row>=46&&row<=48)bonus(c.stacks[id]??0,row===46?"Hỏa Lực":row===47?"Giáp":"Máu Tối Đa");
-  if(row===54)bonus(((c.stacks.fireRateConversion??1)-1)*100,"% Basic Damage từ chuyển đổi Tốc Độ Bắn");
-  if(row===96)bonus(90,"Điểm Hồi Kỹ Năng");
-  if(row===105)bonus(30,"% Tỷ Lệ Chí Mạng");
-  if(row===91)bonus(Math.min(.8,.1+Math.max(0,1-state.currentHp/stats.maxHp)*.7)*100,"% mọi sát thương");
-  if(row===49){const on=c.time-c.lastMove>=2;bonus(on?40:0,"% Hỏa Lực");bonus(on?60:0,"% Giáp");}
-  if(row===61)bonus(active("reactiveArmor")?65:15,"Giáp");
-  if(row===63){const on=state.currentHp<stats.maxHp*.35;bonus(on?65:15,"Hỏa Lực");bonus(on?45:10,"Giáp");}
-  if(row===66)lines.push(`Cộng dồn: ${c.time-c.lastKill<=6?c.stacks.combo??0:0} / 5`);
-  if(row===71)bonus(active("tacticalRate")?36:0,"% Tốc Độ Bắn Cộng Thêm");
-  if(row===75){lines.push(`Cộng dồn: ${c.stacks.slaying??0} / 5`);bonus((c.stacks.slaying??0)*8,"% Hỏa Lực");}
-  if(row===78)bonus(active("reactor")?50:20,"% Hồi Tài Nguyên");
-  if(row===82)bonus(c.time-c.lastDamage>=4?72:0,"% Tốc Độ Bắn Cộng Thêm");
-  if(row===56)lines.push("Đang cung cấp: +3% Tỷ Lệ Chí Mạng; +22% Sát Thương Chí Mạng (trước giới hạn).");
-  if(row===111)lines.push("Tốc độ đạn thường: 1440 px/s.");
-  if(row===149)BOUNTY_REWARDS.forEach((reward,index)=>{const count=c.stacks[`bountyReward:${index}`]??0;if(count)lines.push(`+${number(count*reward.amount*("percent" in reward?100:1))}${"percent" in reward?"%":""} ${reward.label} (${count} lần)`);});
-  if(row===85)lines.push("Đang cung cấp: +100 Hỏa Lực; −50 Giáp.");
-  if(row===86)lines.push("Đang cung cấp: +120% Hồi Tài Nguyên; −50% Tài Nguyên Tối Đa.");
-  if(row===74)lines.push("Đang cung cấp: +15% Tỷ Lệ Chí Mạng; giảm 0,4s hồi chiêu ba Skill cơ bản/đòn chí mạng.");
-  if(row===87)lines.push("Đang cung cấp: +30% Tỷ Lệ Chí Mạng; +60% Sát Thương Chí Mạng.");
-  if(row===94)lines.push("Đang cung cấp: +50% Hỏa Lực; +30% Tỷ Lệ Chí Mạng; −35% Máu Tối Đa.");
-  if(row===95)lines.push("25% Tỷ Lệ Chí Mạng; +120% Sát Thương Chí Mạng.");
-  if(row===97)lines.push("Khóa chủ động Kỹ Năng Tối Thượng; 3 kỹ năng thường +35% sát thương, -25% hồi chiêu cơ bản, -20% chi phí.");
-  if(row===100){bonus(state.currentHp>stats.maxHp*.7?55:state.currentHp<stats.maxHp*.3?15:35,"Hỏa Lực");bonus(state.currentHp<stats.maxHp*.3?55:state.currentHp>stats.maxHp*.7?10:35,"Giáp");}
-  const key=({76:"reactive",81:"skill",99:"reserve",104:"overheal"} as Record<number,string>)[row];
-  if(key){const shield=c.shields[key];const amount=shield&&shield.until>c.time?shield.amount:0;lines.push(`Khiên hiện tại: ${Math.round(amount).toLocaleString("vi-VN")}${row===104?` / ${Math.round(stats.maxHp*.20).toLocaleString("vi-VN")}`:""}`);}
-  if(row===121)lines.push(`Kho hiện tại: ${number(c.stacks.antimatter??0)} sát thương / 450% Hỏa Lực`);
-  if(row===126)bonus(active("activeCooling")?V.coolingMana*100:0,"% Mana Tối Đa hồi dần trong 5s");
-  if(row===130){const stacks=active("tacticalData")?c.stacks.tacticalData??0:0;lines.push(`Dữ Liệu đang dùng: ${stacks} / ${V.dataLimit}`);bonus(hasCore(state,95)?0:stacks*V.dataCrit*100,"% Tỷ Lệ Chí Mạng");}
-  if(row===208&&hasCore(state,208))lines.push(core208LiveLabel(state));
-  lines.push(...releaseTelemetry(state,row));
-  const status=coreStackLabel(state,id);
-  if(status&&!lines.includes(status))lines.push(status);
-  if(!lines.length)lines.push("Đang trang bị. Hiệu ứng áp dụng theo mô tả lõi.");
-  return lines.map(line=>line.replace(/([\d,]+) %/g,"$1%"));
-}
-
-function core208LiveLabel(state:AircraftCombatState):string {
-  const contribution=getCore208Contribution(state);
-  const format=(value:number)=>value.toLocaleString("vi-VN",{maximumFractionDigits:1});
-  return `Hiện nhận từ Lõi: +${format(contribution.hpRegen)} Hồi Máu/s · +${format(contribution.resourceRegen)} Hồi Tài Nguyên/s`;
+  return lines;
 }

@@ -1,6 +1,7 @@
 import { burstCell, burstKeys, burstIndex, burstUrl } from '../airCombatBursts';
 import { generatedFrame, generatedFrameId, generatedEffectId } from '../airCombatGeneratedArt';
 import { SKILL_RADIANCE_SOURCES } from '../airCombatSkillRadiance';
+import { POOL72_ART } from '../airCombatPool72Art';
 import { loadGeneratedTextures } from './GeneratedArtTextures';
 import { FLIGHT_ART, flightBodyFrame } from '../airCombatFlightArt';
 import type { CombatWorld } from '../airCombatRuntime';
@@ -106,7 +107,7 @@ export async function loadAirCombatAssets(world?:CombatWorld) {
   const terraSources=Object.fromEntries(await Promise.all(Object.entries(TERRA_SOURCES)
     .filter(([key])=>!['terraAircraft','terraEmissive','terraPortrait','terraIcons'].includes(key))
     .map(async([key,url])=>[key,await load(url)])));
-  const radianceSources=Object.fromEntries(await Promise.all(Object.entries(SKILL_RADIANCE_SOURCES).map(async([key,url])=>[key,await Assets.load<Texture>(url)])));
+  const overlaySources=Object.fromEntries(await Promise.all(Object.entries({...SKILL_RADIANCE_SOURCES,...POOL72_ART}).map(async([key,url])=>[key,await load(url)])));
   const [cinderFuel,cinderFuelFlow,cinderFuelSmoke,cinderBeam]=await Promise.all([CINDER_ART.fuel,CINDER_ART.fuelFlow,CINDER_ART.fuelSmoke,CINDER_ART.beamRaster].map(url=>Assets.load<Texture>(url)));
   const sources = {equipmentIcons,riptideIcons,cinderBeam,cinderFuel,cinderFuelFlow,cinderFuelSmoke,...terraSources,sylvaAcid,sylvaLife,
     sylvaDeath,sylvaDeathNew,argentVfx,riptideVfx,guardianVfx,bigBangVfx,cinderFeedback,cinderVfx,cinderProjectiles,
@@ -118,7 +119,7 @@ export async function loadAirCombatAssets(world?:CombatWorld) {
     if(replacement)return replacement;
     const cached = frames.get(definition);
     if (cached) return cached;
-    const source = definition.atlas==='flightVfx'?flightVfx:radianceSources[definition.atlas]??sources[definition.atlas as keyof typeof sources];
+    const source = definition.atlas==='flightVfx'?flightVfx:overlaySources[definition.atlas]??sources[definition.atlas as keyof typeof sources];
     if (!source || source.width < 16 || source.height < 16) throw new Error("Missing Không Kích production atlas");
     const [x, y, w, h] = definition.rect;
     const left = Math.round(x * source.width), top = Math.round(y * source.height);

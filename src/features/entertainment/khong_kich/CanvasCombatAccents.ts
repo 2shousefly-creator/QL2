@@ -23,6 +23,7 @@ export class CanvasCombatAccents {
     }
     for (const event of world.visualEvents) if (event.id > this.lastEvent) {
       this.lastEvent = event.id;
+      if (event.kind === "pool_core") continue; // Shared painter owns these; never evict a hit or boss effect.
       if (event.kind === "aircraft_destroyed") {
         if (world.mirrorContext) continue;
         this.killShake = Math.max(this.killShake,6);

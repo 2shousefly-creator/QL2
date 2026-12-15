@@ -40,7 +40,13 @@ export function combatTextTokens(text:string): {text:string;semantic?:Semantic;n
 }
 // Only a complete package of numeric stat clauses gets line breaks. Decimal commas
 // and commas in prose remain untouched; the catalog stays canonical.
-export function CoreDescription({text, statLines = false}:{text:string; statLines?:boolean}) {
+export function CoreDescription({text, statLines = false, verbatim = false}:{text:string; statLines?:boolean; verbatim?:boolean}) {
+  // Authored core prose is already localized. Highlight the original spans, without
+  // converting "tài nguyên" to a regeneration stat or dropping punctuation/newlines.
+  if (verbatim) return <span style={{whiteSpace:"pre-line"}}>{combatTextTokens(text).map((token, i) => {
+    if (token.semantic) return <strong key={i} style={{color:COMBAT_STAT_SEMANTICS[token.semantic].color}}>{token.text}</strong>;
+    return token.number ? <strong key={i} style={{color:"#fde047"}}>{token.text}</strong> : token.text;
+  })}</span>;
   if (statLines) {
     const clauses = text.trim().replace(/[.]$/, "").split(/[,;]\s+|\s+và\s+/u);
     const direct = new RegExp(`^(?:${value})${units}\\s+(?:${stat})$`, "iu");

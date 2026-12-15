@@ -1,3 +1,4 @@
+import { poolPickupRange } from './airCombatPool72Defense';
 import type { ForestHazard } from './airCombatForest';
 import type { StatusPayload } from './airCombatStatus';
 import { isSquadStage, isSquadMother } from './airCombatForestCatalog';
@@ -259,7 +260,7 @@ export function updateHiveHazards(w:CombatWorld,dt:number,hooks:HiveHooks){
 export function collectHiveLoot(w:CombatWorld,dt:number){
  if(!w.hive)return;const q=equipmentState(w.aircraft),actors=hiveActors(w);
  for(let i=q.loot.length-1;i>=0;i--){const l=q.loot[i];l.age+=dt;l.y=Math.min(R.bottom-18,l.y+12*dt);
-  const picker=actors.find(a=>a.aircraft.currentHp>0&&!equipmentRewardsLocked(a.aircraft)&&Math.hypot(l.x-a.playerX,l.y-a.playerY)<=42);
+  const picker=actors.find(a=>a.aircraft.currentHp>0&&!equipmentRewardsLocked(a.aircraft)&&Math.hypot(l.x-a.playerX,l.y-a.playerY)<=poolPickupRange(a.aircraft,42));
   if(!picker)continue;
   q.loot.splice(i,1);for(const a of actors)if(!equipmentRewardsLocked(a.aircraft))grantEquipmentReward(a.aircraft,l.definitionId,'hive-shared-drop',l);
  }
