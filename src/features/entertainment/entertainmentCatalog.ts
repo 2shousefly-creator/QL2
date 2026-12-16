@@ -2,6 +2,15 @@ import { EntertainmentGameMeta } from "./types";
 
 export const ENTERTAINMENT_GAMES: readonly EntertainmentGameMeta[] = [
   {
+    id: "tran_ai",
+    title: "Chiến Dịch Trấn Ải",
+    subtitle: "Lập đội · Vượt ải · Đấu trùm",
+    description: "Dẫn bốn tướng qua bốn vùng đất. Đọc đòn trùm, giữ chiêu và chọn đúng lúc phản công.",
+    status: "available",
+    badge: "Mới",
+    icon: "tran-ai",
+  },
+  {
     id: "kien_thiet",
     title: "Kiến Thiết Doanh Trại",
     subtitle: "Xây cao · Phá kỷ lục",
