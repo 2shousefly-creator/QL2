@@ -293,6 +293,11 @@
   color: #122c36;
   background: #fff6d7;
 }
+.kt-hint.kt-alert {
+  color: #fff4d5;
+  background: #882912;
+  border: 2px solid #ffb872;
+}
 .kt-notice {
   position: absolute;
   bottom: 11%;

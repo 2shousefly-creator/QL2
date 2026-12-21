@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { achievements, type Profile } from './storage';
-import { rules } from './config';
+import { deckSizes, rules } from './config';
 import type { Tower } from './engine';
 
 export const format = (n: number) => n.toLocaleString('vi-VN');
@@ -102,7 +102,13 @@ export function HUD({ g, pause }: { g: Tower; pause: () => void }) {
         {s.boost ? '×2 · ' + s.boost + ' lượt' : s.energy + '%'}
       </div>
       <div className="kt-base">
-        {s.attempts < 3 && (
+        {g.collapsed ? (
+          <div className="kt-hint kt-alert" role="status">Sập từ tầng {g.balance.index}</div>
+        ) : g.unstable ? (
+          <div className="kt-hint kt-alert" role="status">
+            {g.balance.direction < 0 ? 'Nghiêng trái · Căn sang phải →' : '← Căn sang trái · Nghiêng phải'}
+          </div>
+        ) : s.attempts < 3 && (
           <div className="kt-hint">
             <ChevronUp size={17} />
             Chạm để thả tầng
@@ -119,7 +125,7 @@ export function HUD({ g, pause }: { g: Tower; pause: () => void }) {
           </span>
         </div>
       </div>
-      {(hit?.activated || milestone || hit?.record) && (
+      {!g.unstable && !g.collapsed && (hit?.activated || milestone || hit?.record) && (
         <div key={s.attempts} className="kt-notice">
           {hit?.activated
             ? 'Nhịp Xây Dựng ×2'
@@ -139,6 +145,16 @@ export function Guide() {
       <p>
         Chạm vùng chơi hoặc nhấn <b>Space</b> để thả. Thả sớm một chút vì tầng nhà còn trôi theo đà.
       </p>
+      <p>
+        Mỗi nhóm {deckSizes.length} tầng có {deckSizes.length} kích thước theo thứ tự ngẫu nhiên.
+        Tầng càng rộng và cao càng nặng. Trượt thì bạn được thử lại cùng kích thước.
+      </p>
+      <p>
+        <b>Giữ thăng bằng</b> · Nếu tâm tầng mới ra ngoài mặt đỡ, bạn mất một mạng.
+        Khi thấy mép đỏ, hãy căn nhẹ về phía đối diện. Nếu trọng tâm các tầng trên vượt mép
+        tiếp xúc ở bất kỳ tầng nào bên dưới, tháp đổ và ván chơi kết thúc.
+      </p>
+      <p>Độ lệch tâm và phần chồng lên nhau tính theo chiều rộng của tầng hẹp hơn.</p>
       <div className="kt-grades">
         <b>Perfect</b>
         <span>Lệch ≤ {rules.perfect * 100}%</span>
@@ -150,7 +166,7 @@ export function Guide() {
         <span>Chồng ≥ {rules.goodOverlap * 100}%</span>
         <strong>+{rules.points.Good}</strong>
         <b>Chênh vênh</b>
-        <span>Chồng ≥ {rules.dangerOverlap * 100}%</span>
+        <span>Chồng &lt; {rules.goodOverlap * 100}%</span>
         <strong>+{rules.points.Dangerous}</strong>
       </div>
       <p>
@@ -233,7 +249,13 @@ export function Result({
   }, [s, reduced]);
   return (
     <>
-      <h2>Kết thúc ván</h2>
+      <h2>{g.collapsed ? 'Công trình đã đổ' : 'Kết thúc ván'}</h2>
+      {g.collapsed && (
+        <p>
+          Trọng tâm vượt mép {g.balance.direction < 0 ? 'trái' : 'phải'} ở chân tầng {g.balance.index}.
+          Bạn đã xây vững {s.floors} tầng trước khi tháp đổ.
+        </p>
+      )}
       {broke && (
         <div className="kt-broke">
           <Trophy />

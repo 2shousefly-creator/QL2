@@ -1,6 +1,19 @@
+export type DeckSize = { width: number; height: number };
+
+// Logical canvas units. Keep even the widest deck inside the crane's full swing.
+export const deckSizes: readonly DeckSize[] = [
+  { width: 112, height: 52 },
+  { width: 124, height: 66 },
+  { width: 144, height: 62 },
+  { width: 156, height: 56 },
+  { width: 162, height: 70 },
+];
+
 export const rules = {
   width: 144,
   height: 62,
+  foundationWidth: 162,
+  collapseTime: 1.65,
   gravity: 2550,
   carry: 0.135,
   dropDistance: 300,

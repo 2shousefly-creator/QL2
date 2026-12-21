@@ -1,12 +1,17 @@
-import { clamp, difficulty, rules as r } from './config';
+import { clamp, deckSizes, difficulty, rules as r, type DeckSize } from './config';
+import { balanceOf, contact, type Layer } from './structure';
 
 export type Grade = keyof typeof r.points;
-export function classify(offset: number, boosted = false): Grade {
+export function classify(offset: number, boosted = false, lower = r.width, upper = r.width): Grade {
   const distance = Math.abs(offset);
-  if (distance <= r.width * (boosted ? r.boostPerfect : r.perfect)) return 'Perfect';
-  if (distance <= r.width * r.great) return 'Great';
-  if (distance <= r.width * (1 - r.goodOverlap)) return 'Good';
-  return distance <= r.width * (1 - r.dangerOverlap) ? 'Dangerous' : 'Miss';
+  const span = Math.min(lower, upper);
+  if (distance <= span * (boosted ? r.boostPerfect : r.perfect)) return 'Perfect';
+  if (distance <= span * r.great) return 'Great';
+  const { overlap } = contact(lower, upper, offset);
+  // Allow for rounding when two edges meet exactly at a grade threshold.
+  const ratio = overlap / span + Number.EPSILON;
+  if (ratio >= r.goodOverlap) return 'Good';
+  return ratio >= r.dangerOverlap ? 'Dangerous' : 'Miss';
 }
 
 export function newStats() {
@@ -59,16 +64,22 @@ export type Impact = {
   dx: number;
   record: boolean;
   kind: number;
+  size: DeckSize;
 };
-export type Layer = { x: number; kind: number };
-export type Phase = 'swing' | 'fall' | 'settle' | 'over';
+export type Phase = 'swing' | 'fall' | 'settle' | 'collapse' | 'over';
 
 // The top deck defines the local origin. The camera follows it after contact,
 // so even a long run drifting in one direction remains playable.
 export class Tower {
   stats = newStats();
   phase: Phase = 'swing';
-  layers: Layer[] = [{ x: 0, kind: -1 }];
+  readonly stack: Layer[] = [
+    { x: 0, kind: -1, width: r.foundationWidth, height: r.height, elevation: 0 },
+  ];
+  layers = this.stack.slice();
+  balance = balanceOf(this.stack);
+  private pool: DeckSize[] = [];
+  size = this.drawSize();
   level = difficulty(0);
   age = 0;
   angle = -Math.PI / 2;
@@ -81,14 +92,39 @@ export class Tower {
   private remainder = 0;
   private startY = 0;
   private beat = 0;
+  private drawSize() {
+    if (!this.pool.length) this.pool = [...deckSizes];
+    const index = Math.floor(Math.random() * this.pool.length);
+    return this.pool.splice(index, 1)[0];
+  }
+  get roof() {
+    return this.stack[this.stack.length - 1];
+  }
   get top() {
-    return this.layers[this.layers.length - 1].x;
+    return this.roof.x;
+  }
+  get collapsed() {
+    return this.balance.risk >= 1;
+  }
+  get unstable() {
+    return this.balance.risk >= 0.7 && !this.collapsed;
   }
   get kind() {
     return this.stats.boost ? 7 : this.stats.floors % 8;
   }
+  get pivotHeight() {
+    const joint = this.stack[this.balance.index - 1];
+    return joint ? this.roof.elevation - joint.elevation : 0;
+  }
+  get tilt() {
+    if (!this.pivotHeight) return 0;
+    const lean = this.balance.direction * this.balance.risk ** 3;
+    const motion = 5 * lean + (this.imbalance * 5 + lean * 6) * Math.sin(this.stats.seconds * 3.6);
+    return clamp(Math.atan2(motion, this.pivotHeight), -0.14, 0.14);
+  }
   get sway() {
-    return this.imbalance * Math.sin(this.stats.seconds * 3.6) * 5;
+    const tilt = this.tilt;
+    return (this.top - this.balance.edge) * (Math.cos(tilt) - 1) + this.pivotHeight * Math.sin(tilt);
   }
   get progress() {
     if (this.phase !== 'settle') return 1;
@@ -115,6 +151,8 @@ export class Tower {
         this.x += this.vx * r.step;
         this.y = this.startY + 0.5 * r.gravity * this.age ** 2;
         if (this.y >= r.dropDistance) hit = this.land();
+      } else if (this.phase === 'collapse') {
+        if (this.age >= r.collapseTime) this.phase = 'over';
       } else if (this.age >= (this.impact?.grade === 'Miss' ? r.missDelay : r.settle)) {
         this.phase = this.stats.lives ? 'swing' : 'over';
         this.age = 0;
@@ -137,30 +175,51 @@ export class Tower {
   }
   private land() {
     const dx = this.x - this.sway;
-    const grade = classify(dx, this.stats.boost > 0);
+    const size = this.size;
+    const lower = this.roof;
+    let grade = classify(dx, this.stats.boost > 0, lower.width, size.width);
     const kind = this.kind;
+    const shift = grade === 'Perfect' ? 0 : dx;
+    // A deck whose own centre misses its support tips off by itself.
+    if (Math.abs(shift) >= lower.width / 2) grade = 'Miss';
+    if (grade !== 'Miss') {
+      this.stack.push({
+        ...size,
+        kind,
+        x: lower.x + shift,
+        elevation: lower.elevation + size.height,
+      });
+      this.balance = balanceOf(this.stack);
+      // Keep the entire load path, even when the base is out of view.
+      this.layers = this.stack.slice(-12);
+      if (this.collapsed) {
+        // The last block never settled, so it earns no points or records.
+        grade = 'Miss';
+      }
+    }
     const points = scoreDrop(this.stats, grade);
+    if (this.collapsed) this.stats.lives = 0;
     this.impact = {
       grade,
       points,
       kind,
+      size,
       activated: this.stats.boost === r.boostDrops,
-      dx: grade === 'Miss' || grade === 'Perfect' ? 0 : dx,
+      dx: grade === 'Miss' ? 0 : shift,
       record: false,
     };
     this.impactTime = this.stats.seconds;
     if (grade !== 'Miss') {
-      this.layers.push({ x: this.top + this.impact.dx, kind });
-      if (this.layers.length > 12) this.layers.shift();
+      this.size = this.drawSize();
       this.imbalance = clamp(
         this.imbalance * (grade === 'Perfect' ? 0.32 : grade === 'Great' ? 0.6 : 0.9) +
-          this.impact.dx / r.width,
+          shift / lower.width,
         -1,
         1,
       );
       this.level = difficulty(this.stats.floors);
     }
-    this.phase = 'settle';
+    this.phase = this.collapsed ? 'collapse' : 'settle';
     this.age = 0;
     return this.impact;
   }

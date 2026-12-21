@@ -48,7 +48,7 @@ export class Crane {
   beam = sprite(420, 42, truss);
   winch = sprite(92, 48, trolley);
   hook = sprite(32, 44, pulley);
-  draw(c: Ctx, y: number, x: number, deckTop: number, t: number, extension: number, attached: boolean) {
+  draw(c: Ctx, y: number, x: number, deckTop: number, t: number, extension: number, attached: boolean, width = 144) {
     const cx = 200 + x * 0.36,
       cy = y + 31;
     const hx = cx + (200 + x - cx) * extension,
@@ -58,9 +58,10 @@ export class Crane {
       line(c, ink, 3, cx + 8 * s, cy, hx + 8 * s, hy);
       line(c, '#95a4a3', 0.9, cx + 8 * s - 1, cy, hx + 8 * s - 1, hy);
       if (attached) {
-        line(c, ink, 3, hx, hy + 26, hx + 56 * s, deckTop + 1);
-        line(c, '#dde1ce', 0.85, hx, hy + 25, hx + 56 * s, deckTop);
-        box(c, hx + 56 * s - 5, deckTop - 4, 10, 5, yellow, 1.5, 1);
+        const anchor = hx + (width / 2 - 16) * s;
+        line(c, ink, 3, hx, hy + 26, anchor, deckTop + 1);
+        line(c, '#dde1ce', 0.85, hx, hy + 25, anchor, deckTop);
+        box(c, anchor - 5, deckTop - 4, 10, 5, yellow, 1.5, 1);
       }
     }
     c.drawImage(this.winch, cx - 46, y - 13, 92, 48);
