@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { CircleHelp, LogOut, Play, RotateCcw, Vibrate, VibrateOff, Volume2, VolumeX } from 'lucide-react';
 import { ExclusiveFullscreenOverlay } from '../../../components/overlay/AppOverlay';
 import { Tower } from './engine';
@@ -19,6 +19,7 @@ export default function KienThietScreen({ reducedMotion, soundEnabled, onBack }:
   const current = useRef(profile),
     before = useRef(profile);
   const [g, setGame] = useState(() => new Tower());
+  const [, refreshHud] = useReducer((revision: number) => revision + 1, 0);
   const [audio] = useState(() => new TowerAudio());
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Scene | null>(null);
@@ -97,6 +98,9 @@ export default function KienThietScreen({ reducedMotion, soundEnabled, onBack }:
       previous = now;
       if (playing) {
         scene.budget(dt);
+        const oldWind = g.windLevel;
+        const oldAlert = g.unstable ? g.balance.direction : 0;
+        const wasCollapsed = g.collapsed;
         const hit = g.advance(dt);
         if (hit) {
           const p = current.current;
@@ -107,6 +111,11 @@ export default function KienThietScreen({ reducedMotion, soundEnabled, onBack }:
             (old.bestFloor > 0 && p.bestFloor === old.bestFloor && next.bestFloor > old.bestFloor);
           audio.hit(hit, g.stats.combo, p.vibration);
           update({ ...next, tutorial: next.tutorial || g.stats.attempts >= 3 });
+        } else if (!wasCollapsed && g.collapsed) {
+          audio.play('Miss');
+          refreshHud();
+        } else if (oldWind !== g.windLevel || oldAlert !== (g.unstable ? g.balance.direction : 0)) {
+          refreshHud();
         }
         if (g.phase === 'over') {
           audio.play('over');

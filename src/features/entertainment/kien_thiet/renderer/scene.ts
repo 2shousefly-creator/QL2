@@ -72,7 +72,8 @@ export class Scene {
     const c = this.c;
     const { index, edge, direction } = g.balance;
     const support = g.stack[index - 1];
-    const previous = g.stack[g.stack.length - 2];
+    // A gust may tip the last settled roof, with no new block on top.
+    const previous = g.stack[g.stats.floors];
     const height = previous.elevation - support.elevation;
     const pullback = reduced ? 1 : clamp(g.age / 0.42);
     const scale = 1 - pullback * (1 - Math.min(1, (this.h * 0.48) / (height + g.roof.height)));
@@ -109,17 +110,29 @@ export class Scene {
     const { impact, progress } = g;
     const since = s.seconds - g.impactTime;
     const missed = impact?.grade === 'Miss';
-    const lift = missed ? 0 : 1 - progress;
+    const lift = missed || g.collapsed ? 0 : 1 - progress;
     const f = s.floors - lift;
-    const elevation = g.roof.elevation - g.roof.height * (g.collapsed ? 1 : lift);
+    const elevation = g.stack[s.floors].elevation - g.roof.height * lift;
     const target = Math.max(h * 0.64, h - 165 - elevation);
     const scroll = target - (h - 165 - elevation);
-    const pan = g.top - (impact?.dx || 0) * lift;
+    const pan = g.stack[s.floors].x - (impact?.dx || 0) * lift;
     const shake = reduced ? 0 : Math.sin(since * 71) * Math.exp(-since * 13) * (missed ? 6 : 3.8);
-    this.landscape.draw(c, h, f, scroll, t, Math.sin(pan / 100) * 90, false);
+    this.landscape.draw(c, h, f, scroll, t, Math.sin(pan / 100) * 90, false, reduced ? 0 : g.windTravel);
     if (g.collapsed) {
       this.collapse(g, reduced, target);
       return;
+    }
+    if (!reduced && Math.abs(g.wind) > 0.12) {
+      const speed = Math.abs(g.wind);
+      c.save();
+      c.globalAlpha = speed * 0.65;
+      for (let i = 0; i < 6; i++) {
+        const x = (g.windTravel * (1 + 0.08 * i) + i * 149) % 540;
+        const start = (x + 540) % 540 - 70;
+        const y = 165 + (i * 83) % (h * 0.42);
+        line(c, '#ffffff', 1.8, start, y, start + g.wind * 60, y);
+      }
+      c.restore();
     }
     c.save();
     c.translate(shake * 0.6, shake);
@@ -138,10 +151,19 @@ export class Scene {
     if (f < 5) oval(c, 200 - pan, landing + g.roof.elevation + 57, 105, 12, '#19373b55');
     const first = g.layers.length - 1;
     c.save();
+    let shearing = false;
     let tilting = false;
     for (let i = 0; i <= first; i++) {
       const level = g.layers[i],
         depth = first - i;
+      if (!shearing && level.elevation) {
+        // Anchor the wind displacement at the foundation. At the roof it
+        // matches the offset used for hit detection, even during a tilt.
+        const baseY = landing + g.roof.elevation;
+        const slope = g.windSway / (baseY - topY);
+        c.transform(1, 0, -slope, 1, slope * baseY, 0);
+        shearing = true;
+      }
       if (!tilting && joint && level.elevation > joint.elevation) {
         c.translate(pivotX, pivotY);
         c.rotate(tilt);
@@ -152,7 +174,8 @@ export class Scene {
       const x = 200 + level.x - pan + (level.elevation ? jolt * Math.max(0, 1 - depth * 0.23) : 0);
       const bounce =
         reduced || missed || depth ? 0 : -Math.abs(Math.sin(since * 20)) * 9 * Math.exp(-since * 8);
-      this.deck(x, landing + g.roof.elevation - level.elevation + bounce, level.kind, s.boost > 0, level);
+      const y = landing + g.roof.elevation - level.elevation + bounce;
+      this.deck(x, y, level.kind, s.boost > 0, level);
     }
     c.restore();
     if (g.phase === 'swing' || g.phase === 'fall') {

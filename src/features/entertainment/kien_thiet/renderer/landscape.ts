@@ -185,7 +185,7 @@ export class Landscape {
   cloud = sprite(188, 85, cloud);
   hills = sprite(480, 300, ridges);
   base = sprite(480, 460, camp);
-  draw(c: Ctx, h: number, f: number, scroll: number, t: number, pan: number, menu: boolean) {
+  draw(c: Ctx, h: number, f: number, scroll: number, t: number, pan: number, menu: boolean, windTravel = 0) {
     const palette = sky(f);
     box(c, 0, 0, 400, h, ramp(c, 0, h, ...palette));
     const night = clamp((f - 63) / 19);
@@ -226,7 +226,8 @@ export class Landscape {
       const k = ((i * 73) % 41) / 41,
         w = 83 + k * 158;
       c.globalAlpha = (0.42 + 0.47 * k) * (1 - night * 0.83) * (i < 6 ? 1 : clamp((f - 17) / 13));
-      const x = ((i * 247 + 66 + t * (4 + 8 * k)) % 685) - 250;
+      const drift = t * (4 + 8 * k) + windTravel * (0.16 + k * 0.12);
+      const x = ((i * 247 + 66 + drift) % 685 + 685) % 685 - 250;
       const y = ((i * 167 + h * 0.23 + Math.min(f, 50) * (4 + k * 4)) % (h + 175)) - 116;
       c.drawImage(this.cloud, x - pan * 0.13, y, w, w * 0.452);
     }

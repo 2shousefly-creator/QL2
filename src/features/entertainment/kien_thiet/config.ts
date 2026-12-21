@@ -14,6 +14,10 @@ export const rules = {
   height: 62,
   foundationWidth: 162,
   collapseTime: 1.65,
+  windHeightScale: 18, // Standard floors to reach about 63% of maximum exposure.
+  windForceRatio: 0.055, // Peak side force relative to a standard deck's weight.
+  maxWindShift: 26, // Limit the overturning load on very tall, well-centred towers.
+  maxWindSway: 22,
   gravity: 2550,
   carry: 0.135,
   dropDistance: 300,

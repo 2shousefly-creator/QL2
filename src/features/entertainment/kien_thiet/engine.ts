@@ -1,5 +1,5 @@
 import { clamp, deckSizes, difficulty, rules as r, type DeckSize } from './config';
-import { balanceOf, contact, type Layer } from './structure';
+import { balanceOf, contact, deckMass, exposure, jointLoads, type Layer } from './structure';
 
 export type Grade = keyof typeof r.points;
 export function classify(offset: number, boosted = false, lower = r.width, upper = r.width): Grade {
@@ -77,7 +77,14 @@ export class Tower {
     { x: 0, kind: -1, width: r.foundationWidth, height: r.height, elevation: 0 },
   ];
   layers = this.stack.slice();
-  balance = balanceOf(this.stack);
+  private loads = jointLoads(this.stack);
+  private roofExposure = 0;
+  private pressure = 0;
+  private driftSpeed = 0;
+  wind = 0;
+  windSway = 0;
+  windTravel = 0;
+  balance = balanceOf(this.loads, this.pressure);
   private pool: DeckSize[] = [];
   size = this.drawSize();
   level = difficulty(0);
@@ -109,6 +116,9 @@ export class Tower {
   get unstable() {
     return this.balance.risk >= 0.7 && !this.collapsed;
   }
+  get windLevel() {
+    return Math.round(this.wind * 5);
+  }
   get kind() {
     return this.stats.boost ? 7 : this.stats.floors % 8;
   }
@@ -124,7 +134,7 @@ export class Tower {
   }
   get sway() {
     const tilt = this.tilt;
-    return (this.top - this.balance.edge) * (Math.cos(tilt) - 1) + this.pivotHeight * Math.sin(tilt);
+    return this.windSway + (this.top - this.balance.edge) * (Math.cos(tilt) - 1) + this.pivotHeight * Math.sin(tilt);
   }
   get progress() {
     if (this.phase !== 'settle') return 1;
@@ -146,6 +156,16 @@ export class Tower {
       this.remainder -= r.step;
       this.stats.seconds += r.step;
       this.age += r.step;
+      if (this.phase !== 'collapse' && this.stats.lives > 0 && this.loads.length) {
+        this.updateWind();
+        if (this.collapsed) {
+          // A gust can end a run between drops. No extra attempt or checkpoint.
+          this.stats.lives = 0;
+          this.phase = 'collapse';
+          this.age = 0;
+          continue;
+        }
+      }
       if (this.phase === 'swing') this.swing();
       else if (this.phase === 'fall') {
         this.x += this.vx * r.step;
@@ -161,6 +181,20 @@ export class Tower {
       }
     }
     return hit;
+  }
+  private updateWind() {
+    const t = this.stats.seconds;
+    // Smooth reversals with shorter gusts, driven by the fixed simulation clock.
+    const gust = Math.sin(0.76 * t + 0.55 * Math.sin(0.61 * t)) * (0.83 + 0.17 * Math.sin(1.97 * t));
+    this.wind = gust * this.roofExposure;
+    this.windTravel += this.wind * 230 * r.step;
+    // Each joint already includes the local exposure of every floor above it.
+    this.pressure = gust * Math.abs(gust);
+    this.balance = balanceOf(this.loads, this.pressure);
+    const target = r.maxWindSway * this.wind * Math.abs(this.wind);
+    const acceleration = (target - this.windSway) * 18 - this.driftSpeed * 5;
+    this.driftSpeed += acceleration * r.step;
+    this.windSway += this.driftSpeed * r.step;
   }
   private swing() {
     const { amplitude, modulation, speed } = this.level;
@@ -189,7 +223,9 @@ export class Tower {
         x: lower.x + shift,
         elevation: lower.elevation + size.height,
       });
-      this.balance = balanceOf(this.stack);
+      this.loads = jointLoads(this.stack);
+      this.roofExposure = exposure(this.roof.elevation);
+      this.balance = balanceOf(this.loads, this.pressure);
       // Keep the entire load path, even when the base is out of view.
       this.layers = this.stack.slice(-12);
       if (this.collapsed) {
@@ -213,7 +249,7 @@ export class Tower {
       this.size = this.drawSize();
       this.imbalance = clamp(
         this.imbalance * (grade === 'Perfect' ? 0.32 : grade === 'Great' ? 0.6 : 0.9) +
-          shift / lower.width,
+          shift * deckMass(size) / lower.width,
         -1,
         1,
       );

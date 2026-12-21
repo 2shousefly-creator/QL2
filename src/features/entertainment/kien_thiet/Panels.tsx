@@ -69,6 +69,9 @@ export function HUD({ g, pause }: { g: Tower; pause: () => void }) {
   const s = g.stats,
     hit = g.impact;
   const milestone = hit?.points && rules.milestones.includes(s.floors);
+  const wind = g.windLevel;
+  const strength = Math.abs(wind);
+  const windLabel = wind ? `Gió sang ${wind < 0 ? 'trái' : 'phải'}, mức ${strength} trên 5` : 'Gió lặng';
   return (
     <div className={'kt-hud' + (s.boost ? ' kt-boost' : '')}>
       <div className="kt-top">
@@ -119,6 +122,15 @@ export function HUD({ g, pause }: { g: Tower; pause: () => void }) {
             <Layers3 />
             {g.level.rank}
           </span>
+          <span className="kt-wind" role="img" aria-label={windLabel} title={windLabel}>
+            <b>Gió</b>
+            {wind === 0 ? '–' : wind < 0 ? '←' : '→'}
+            <i>
+              {[1, 2, 3, 4, 5].map(level => (
+                <i key={level} style={{ height: level * 18 + '%' }} data-lit={level <= strength} />
+              ))}
+            </i>
+          </span>
           <span className={s.combo ? 'kt-lit' : ''}>
             <Star fill="currentColor" />
             Combo ×{s.combo}
@@ -147,12 +159,17 @@ export function Guide() {
       </p>
       <p>
         Mỗi nhóm {deckSizes.length} tầng có {deckSizes.length} kích thước theo thứ tự ngẫu nhiên.
-        Tầng càng rộng và cao càng nặng. Trượt thì bạn được thử lại cùng kích thước.
+        Tầng lớn nặng hơn nên khi đặt lệch sẽ kéo trọng tâm về phía đó nhiều hơn tầng nhỏ.
+        Trượt thì bạn được thử lại cùng kích thước.
+      </p>
+      <p>
+        <b>Gió</b> · Tháp càng cao, gió càng mạnh. Mũi tên chỉ hướng gió, năm vạch cho biết sức gió.
+        Canh theo chuyển động của mái. Gió giật có thể làm tháp mất thăng bằng ngay cả khi đang chờ thả.
       </p>
       <p>
         <b>Giữ thăng bằng</b> · Nếu tâm tầng mới ra ngoài mặt đỡ, bạn mất một mạng.
-        Khi thấy mép đỏ, hãy căn nhẹ về phía đối diện. Nếu trọng tâm các tầng trên vượt mép
-        tiếp xúc ở bất kỳ tầng nào bên dưới, tháp đổ và ván chơi kết thúc.
+        Khi thấy mép đỏ, hãy căn nhẹ về phía đối diện. Tháp đổ khi sức nặng và gió làm các tầng
+        phía trên lật qua mép đỡ bên dưới.
       </p>
       <p>Độ lệch tâm và phần chồng lên nhau tính theo chiều rộng của tầng hẹp hơn.</p>
       <div className="kt-grades">
@@ -252,7 +269,8 @@ export function Result({
       <h2>{g.collapsed ? 'Công trình đã đổ' : 'Kết thúc ván'}</h2>
       {g.collapsed && (
         <p>
-          Trọng tâm vượt mép {g.balance.direction < 0 ? 'trái' : 'phải'} ở chân tầng {g.balance.index}.
+          {g.balance.windDriven ? 'Gió làm tháp lật qua mép' : 'Trọng tâm vượt mép'}{' '}
+          {g.balance.direction < 0 ? 'trái' : 'phải'} ở chân tầng {g.balance.index}.{' '}
           Bạn đã xây vững {s.floors} tầng trước khi tháp đổ.
         </p>
       )}
