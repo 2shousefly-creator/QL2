@@ -467,38 +467,6 @@
   animation: fastShimmer 2s infinite linear;
 }
 
-@keyframes answerFlash {
-  0% {
-    background-color: rgba(5, 150, 105, 1); /* solid emerald-600 */
-    border-color: rgba(110, 231, 183, 1); /* emerald-300 */
-    opacity: 1;
-  }
-  6.25% {
-    background-color: rgba(16, 185, 129, 0.25); /* dimmed emerald fill */
-    border-color: rgba(16, 185, 129, 0.5);
-    opacity: 0.8;
-  }
-  12.5% {
-    background-color: rgba(5, 150, 105, 1); /* solid emerald-600 */
-    border-color: rgba(110, 231, 183, 1); /* emerald-300 */
-    opacity: 1;
-  }
-  18.75% {
-    background-color: rgba(16, 185, 129, 0.25); /* dimmed emerald fill */
-    border-color: rgba(16, 185, 129, 0.5);
-    opacity: 0.8;
-  }
-  25%, 100% {
-    background-color: rgba(5, 150, 105, 1); /* solid emerald-600 */
-    border-color: rgba(110, 231, 183, 1); /* emerald-300 */
-    opacity: 1;
-  }
-}
-
-.animate-answer-flash {
-  animation: answerFlash 3s ease-in-out forwards;
-}
-
 /* Custom scrollbar for dark gaming HUD */
 ::-webkit-scrollbar {
   width: 6px;

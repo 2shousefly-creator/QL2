@@ -821,6 +821,7 @@ export default function App() {
         <PromotionChallenge
           key={challengeMode}
           currentRank={currentRank}
+          reducedMotion={gameState.settings.reducedMotion}
           playerId={gameState.player.id}
           nextRank={RANK_STEPS[gameState.progression.currentRankIndex + 1] ?? currentRank}
           practice={challengeMode === "practice"}
