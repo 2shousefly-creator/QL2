@@ -1,7 +1,7 @@
 import { ArchiveScene } from "../profile/pixi/ArchiveScene";
 import "../../styles/core-records.css";
 import React, { useState } from "react";
-import { ChevronRight, Award } from "lucide-react";
+import { ChevronRight, Award, BookOpenCheck } from "lucide-react";
 import { RANK_FAMILIES } from "../../game/rankFamilies";
 import { RANK_STEPS } from "../../game/rankBuilder";
 import { RankBadge } from "../../components/RankBadge";
@@ -12,10 +12,11 @@ import { CommandHeader } from "../../components/military/MilitaryUI";
 
 type RanksScreenProps = {
   state: GameState;
+  onPractice: () => void;
   onDetailSheetToggle?: (isOpen: boolean) => void;
 };
 
-export const RanksScreen: React.FC<RanksScreenProps> = ({ state, onDetailSheetToggle }) => {
+export const RanksScreen: React.FC<RanksScreenProps> = ({ state, onDetailSheetToggle, onPractice }) => {
   const currentRankIndex = state.progression.currentRankIndex;
   const [selectedStep, setSelectedStep] = useState<RankStep | null>(null);
 
@@ -34,6 +35,15 @@ export const RanksScreen: React.FC<RanksScreenProps> = ({ state, onDetailSheetTo
         )}
       />
 
+      <button type="button" onClick={onPractice}
+        className="tactical-card theme-focus w-full flex gap-3 items-center rounded-xl p-4 text-left border border-amber-500/40">
+        <BookOpenCheck className="shrink-0 text-amber-400" size={26} />
+        <span className="flex-1">
+          <strong className="block">Thi thử sát hạch</strong>
+          <span className="text-xs opacity-80">10 câu · 90 giây · Không tính vào thành tích thăng hàm</span>
+        </span>
+        <ChevronRight size={16} />
+      </button>
       <div className="space-y-2">
         {RANK_STEPS.map(step => {
           const current = currentRankIndex === step.rankIndex;

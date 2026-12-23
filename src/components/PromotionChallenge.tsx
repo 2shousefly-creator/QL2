@@ -3,11 +3,19 @@ import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Award, CheckCircle2, Clock, X, XCircle } from "lucide-react";
 import { RankStep } from "../game/types";
 import { RankPresentation } from "./RankPresentation";
-import { generateExamQuestions, formatCategoryName, ShuffledExamQuestion } from "../game/questionCatalog";
+import { EXAM_SIZE as totalQuestions, PASS_MARK as passRequirement, generateExamQuestions, type ShuffledExamQuestion } from "../game/questionCatalog";
 import { soundManager } from "../game/audio";
 import { AppModal, ConfirmationDialog, ExclusiveFullscreenOverlay, ModalActions, ModalButton, OverlayBody, OverlayFooter, OverlayHeader, ResultHero } from "./overlay/AppOverlay";
 
+import { rememberExam, recentExamIds } from "../storage/examHistory";
+
+const earlyFailThreshold = totalQuestions - passRequirement + 1;
+const durationMs = gameConfig.majorPromotionChallengeMs;
+const levelNames = { easy: "Dễ", medium: "Trung bình", hard: "Khó" };
+
 type PromotionChallengeProps = {
+  playerId: string;
+  practice: boolean;
   currentRank: RankStep;
   nextRank: RankStep;
   onComplete: (
@@ -26,188 +34,138 @@ type PromotionChallengeProps = {
 
 export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
   currentRank,
+  playerId,
+  practice,
   nextRank,
   onComplete,
   onCancel,
 }) => {
-  const totalQuestions = 10;
-  const durationSeconds = gameConfig.majorPromotionChallengeMs / 1000;
-  const passRequirement = 8;
-  const earlyFailThreshold = 3;
-
-  // Questions state
   const [questions, setQuestions] = useState<ShuffledExamQuestion[]>([]);
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
-  const [isLocked, setIsLocked] = useState<boolean>(false);
-
-  // Score tracking
-  const [answersHistory, setAnswersHistory] = useState<
-    Array<{ selectedIndex: number | null; correctIndex: number; isCorrect: boolean }>
-  >([]);
-
-  // Time tracking
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(durationSeconds);
-  const startTimeRef = useRef<number>(Date.now());
-
-  // Result popup state ("pass" | "fail" | null)
+  const [answers, setAnswers] = useState<number[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [outcome, setOutcome] = useState<"pass" | "fail" | null>(null);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [remainingMs, setRemainingMs] = useState<number>(durationMs);
+  const remainingSeconds = Math.ceil(remainingMs / 1000);
+  const timeLeft = useRef<number>(durationMs);
+  const runningSince = useRef<number | null>(null);
+  const ended = useRef(false);
+  const initialized = useRef(false);
+  const hasHandledExitRef = useRef(false);
+  const currentQ = questions[currentIndex];
+  const selectedAnswer = answers[currentIndex];
+  const isLocked = selectedAnswer !== undefined;
+  const correctCount = answers.filter((a, i) => a === questions[i].correctIndex).length;
+  const wrongCount = answers.length - correctCount;
+  const earlyFail = !practice && wrongCount >= earlyFailThreshold;
+  const isLast = earlyFail || answers.length === totalQuestions;
+  const optionLabels = ["A", "B", "C", "D"];
 
-  // Exit Confirmation Dialog state
-  const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
-  const hasHandledExitRef = useRef<boolean>(false);
-
-  // Initialize exam questions session
-  useEffect(() => {
-    const qList = generateExamQuestions(totalQuestions);
-    setQuestions(qList);
-    startTimeRef.current = Date.now();
+  const start = () => {
+    const list = generateExamQuestions(nextRank.rankIndex, recentExamIds(playerId));
+    rememberExam(playerId, list.map(q => q.originalId));
+    setQuestions(list);
+    setCurrentIndex(0);
+    setAnswers([]);
+    timeLeft.current = durationMs;
+    setRemainingMs(durationMs);
+    ended.current = false;
+    setOutcome(null);
     soundManager.playChallengeStart();
     soundManager.triggerHaptic("medium");
-  }, [totalQuestions]);
+  };
 
-  // Global Countdown Timer
   useEffect(() => {
-    if (outcome !== null || questions.length === 0 || isLocked || showExitConfirm) return;
+    if (initialized.current) return;
+    initialized.current = true;
+    start();
+  }, []);
 
-    const timer = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleTimeExpired();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [outcome, questions, currentIndex, isLocked, showExitConfirm]);
-
-  // Handle Timer Expiry
-  const handleTimeExpired = () => {
-    if (outcome !== null) return;
-
-    // Evaluate all remaining unanswered questions as wrong
-    let currentCorrectCount = answersHistory.filter((a) => a.isCorrect).length;
-    let currentWrongCount = answersHistory.filter((a) => !a.isCorrect).length;
-
-    // Unanswered count
-    const unansweredCount = totalQuestions - answersHistory.length;
-    currentWrongCount += unansweredCount;
-
-    const finalPassed = currentCorrectCount >= passRequirement && currentWrongCount < earlyFailThreshold;
-    setOutcome(finalPassed ? "pass" : "fail");
-
-    if (finalPassed) {
-      soundManager.playSuccess();
-      soundManager.triggerHaptic("heavy");
-    } else {
-      soundManager.playChallengeReset();
-      soundManager.triggerHaptic("heavy");
-    }
+  const finish = () => {
+    if (ended.current) return;
+    ended.current = true;
+    const passed = correctCount >= passRequirement;
+    setOutcome(passed ? "pass" : "fail");
+    if (passed) soundManager.playSuccess();
+    else soundManager.playChallengeReset();
+    soundManager.triggerHaptic("heavy");
   };
 
-  // Handle Answer Selection
-  const handleSelectOption = (optionIndex: number) => {
-    if (isLocked || outcome !== null || !questions[currentIndex]) return;
+  const readTime = () => Math.max(0, timeLeft.current -
+    (runningSince.current === null ? 0 : performance.now() - runningSince.current));
 
+  // Count active thinking time only, preserving fractions across questions.
+  useEffect(() => {
+    if (!currentQ || outcome || showExitConfirm || isLocked) return;
+    runningSince.current = performance.now();
+    const timer = window.setInterval(() => {
+      const ms = readTime();
+      setRemainingMs(Math.ceil(ms / 1000) * 1000);
+      if (!ms) finish();
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+      timeLeft.current = readTime();
+      runningSince.current = null;
+    };
+  }, [currentQ, outcome, showExitConfirm, isLocked]);
+
+  const handleSelectOption = (index: number) => {
+    if (isLocked || ended.current || showExitConfirm) return;
+    const ms = readTime();
+    timeLeft.current = ms;
+    runningSince.current = null;
+    setRemainingMs(ms);
+    if (!ms) return finish();
     soundManager.playClick();
-    setSelectedAnswer(optionIndex);
-    setIsLocked(true);
-
-    const currentQ = questions[currentIndex];
-    const isCorrect = optionIndex === currentQ.correctIndex;
-
-    if (isCorrect) {
-      soundManager.triggerHaptic("light");
-    } else {
-      soundManager.triggerHaptic("medium");
-    }
-
-    const newHistory = [
-      ...answersHistory,
-      { selectedIndex: optionIndex, correctIndex: currentQ.correctIndex, isCorrect },
-    ];
-    setAnswersHistory(newHistory);
-
-    const correctCount = newHistory.filter((a) => a.isCorrect).length;
-    const wrongCount = newHistory.filter((a) => !a.isCorrect).length;
-
-    // Check early fail condition
-    const isEarlyFail = wrongCount >= earlyFailThreshold;
-    const isLastQuestion = currentIndex + 1 >= totalQuestions;
-
-    setTimeout(() => {
-      if (isEarlyFail) {
-        setOutcome("fail");
-        soundManager.playChallengeReset();
-        soundManager.triggerHaptic("heavy");
-      } else if (isLastQuestion) {
-        const passed = correctCount >= passRequirement;
-        setOutcome(passed ? "pass" : "fail");
-        if (passed) {
-          soundManager.playSuccess();
-          soundManager.triggerHaptic("heavy");
-        } else {
-          soundManager.playChallengeReset();
-          soundManager.triggerHaptic("heavy");
-        }
-      } else {
-        // Next question
-        setCurrentIndex((prev) => prev + 1);
-        setSelectedAnswer(null);
-        setIsLocked(false);
-      }
-    }, 3000);
+    soundManager.triggerHaptic(index === currentQ.correctIndex ? "light" : "medium");
+    setAnswers([...answers, index]);
   };
 
-  // Handle Quit / Exit Confirmation
+  const advance = () => {
+    if (!isLocked || ended.current || showExitConfirm) return;
+    if (isLast) finish();
+    else setCurrentIndex(currentIndex + 1);
+  };
+
+  useEffect(() => {
+    if (!isLocked || outcome || showExitConfirm) return;
+    const timer = window.setTimeout(advance, 3000);
+    return () => window.clearTimeout(timer);
+  }, [currentIndex, isLocked, outcome, showExitConfirm]);
+
   const handleConfirmExit = () => {
     if (hasHandledExitRef.current) return;
     hasHandledExitRef.current = true;
-    setShowExitConfirm(false);
-    soundManager.playChallengeReset();
-    soundManager.triggerHaptic("heavy");
-    onCancel("Rớt sát hạch");
+    soundManager.playClick();
+    onCancel(practice ? "Thi thử" : "Rớt sát hạch");
   };
 
-  // Handle Confirm on Result Modal
   const handleConfirmResult = () => {
+    if (practice || outcome !== "pass") return handleConfirmExit();
     if (hasHandledExitRef.current) return;
     hasHandledExitRef.current = true;
     soundManager.playClick();
-    if (outcome === "pass") {
-      const elapsedRealMs = Date.now() - startTimeRef.current;
-      const correctCount = answersHistory.filter((a) => a.isCorrect).length;
-      onComplete(Date.now(), {
-        configuredDurationMs: durationSeconds * 1000,
-        elapsedRealMs,
-        bubbleHitCount: 0,
-        bubbleReductionMs: 0,
-        correctCount,
-        totalQuestions,
-      });
-    } else {
-      onCancel("Rớt sát hạch");
-    }
+    onComplete(Date.now(), {
+      configuredDurationMs: durationMs,
+      elapsedRealMs: Math.round(durationMs - timeLeft.current),
+      bubbleHitCount: 0,
+      bubbleReductionMs: 0,
+      correctCount,
+      totalQuestions,
+    });
   };
-
-  const currentQ = questions[currentIndex];
-  const correctCount = answersHistory.filter((a) => a.isCorrect).length;
-  const wrongCount = answersHistory.filter((a) => !a.isCorrect).length;
-  const optionLabels = ["A", "B", "C", "D"];
 
   return (
     <ExclusiveFullscreenOverlay
-      ariaLabel="Sát hạch thăng quân hàm"
+      ariaLabel={practice ? "Thi thử sát hạch" : "Sát hạch thăng quân hàm"}
       className="command-screen promotion-command-screen bg-slate-950 text-slate-100 justify-between gap-3 p-4 sm:p-6 overflow-y-auto select-none"
     >
       {/* Top Bar Header */}
       <div className="sticky top-0 z-20 flex items-center justify-between w-full max-w-xl mx-auto bg-slate-950/95 py-1">
         <div className="flex items-center gap-2 text-xs font-bold text-amber-300 bg-amber-950/80 border border-amber-800/80 px-3 py-1.5 rounded-full shadow-md">
           <Award className="w-4 h-4 text-amber-400" />
-          <span>SÁT HẠCH THĂNG QUÂN HÀM</span>
+          <span>{practice ? "THI THỬ SÁT HẠCH" : "SÁT HẠCH THĂNG QUÂN HÀM"}</span>
         </div>
 
         <button
@@ -239,7 +197,7 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
         <div className="flex flex-col items-center justify-center text-amber-400 px-1 shrink-0">
           <ArrowRight className="w-5 h-5 animate-pulse" />
           <span className="text-[10px] font-bold uppercase mt-1 tracking-wider text-amber-300 whitespace-nowrap text-center">
-            Quân Hàm Mới
+            {practice ? "Thi thử" : "Quân Hàm Mới"}
           </span>
         </div>
 
@@ -255,17 +213,16 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
       <div className="w-full max-w-xl mx-auto bg-slate-900/60 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-3 my-1">
         {/* Question Count */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400 font-semibold">Tiến độ:</span>
           <span className="text-sm font-black text-amber-300">
             Câu {Math.min(currentIndex + 1, totalQuestions)} / {totalQuestions}
           </span>
         </div>
 
         {/* Requirements */}
-        <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 bg-slate-950/60 px-2.5 py-1 rounded-lg border border-slate-800">
-          <span>Yêu cầu đúng:</span>
+        <div className="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-950/60 px-2.5 py-1 rounded-lg border border-slate-800">
+          <span>Đúng</span>
           <span className="font-bold text-emerald-400">
-            ≥ {passRequirement}/{totalQuestions}
+            {correctCount}/{totalQuestions}
           </span>
         </div>
 
@@ -283,11 +240,11 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
             {/* Question Category & Header */}
             <div className="flex items-center justify-between text-xs">
               <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-medium">
-                {formatCategoryName(currentQ.category)}
+                {currentQ.category} · {levelNames[currentQ.level]}
               </span>
-              <span className="text-slate-400">
-                Cho phép sai tối đa:{" "}
-                <span className="text-rose-400 font-bold">{earlyFailThreshold - 1} câu</span>
+              <span className="text-slate-400 shrink-0">
+                Đã sai{" "}
+                <span className="text-rose-400 font-bold">{wrongCount} câu</span>
               </span>
             </div>
 
@@ -345,6 +302,17 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
                 );
               })}
             </div>
+            {isLocked && (
+              <div role="status" className="space-y-2 text-sm">
+                {selectedAnswer !== currentQ.correctIndex && (
+                  <p className="leading-relaxed text-amber-100">{currentQ.explanation}</p>
+                )}
+                <button type="button" onClick={advance}
+                  className="w-full min-h-11 rounded-xl bg-amber-400 text-slate-950 font-bold">
+                  {isLast ? "Xem kết quả" : "Câu tiếp theo"}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -370,7 +338,7 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
           <OverlayBody>
             {/* Exact Required Spec Prompt Message */}
             <p className="modal-section text-sm text-[var(--modal-text)] font-semibold leading-relaxed">
-              Nếu bạn thoát ra lúc này thì sẽ bị đánh Rớt Sát Hạch
+              {practice ? "Kết quả thi thử sẽ không được lưu." : "Rời lúc này sẽ tính là một lần trượt sát hạch."}
             </p>
           </OverlayBody>
 
@@ -423,16 +391,18 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
               id="promotion-result-title"
               className="modal-title"
             >
-              {outcome === "pass" ? "VƯỢT QUA SÁT HẠCH" : "RỚT SÁT HẠCH"}
+              {practice ? (outcome === "pass" ? "THI THỬ ĐẠT" : "THI THỬ CHƯA ĐẠT") : outcome === "pass" ? "VƯỢT QUA SÁT HẠCH" : "RỚT SÁT HẠCH"}
             </h3>
           </ResultHero>
 
           <OverlayBody>
             {/* Exact Required Spec Message */}
             <p className="modal-section text-xs sm:text-sm text-[var(--modal-text)] font-medium leading-relaxed">
-              {outcome === "pass"
-                ? "TUYỆT VỜI, CHÚC MỪNG ĐỒNG CHÍ ĐÃ VƯỢT QUA BÀI SÁT HẠCH VÀ ĐƯỢC THĂNG CẤP BẬC"
-                : "RẤT TIẾC, BẠN ĐÃ RỚT SÁT HẠCH. HÃY THỬ LẠI BÀI SÁT HẠCH MỚI ĐỂ VƯỢT QUA THỬ THÁCH NÀY."}
+              {remainingMs === 0 && "Hết giờ. "}
+              {practice ? "Thi thử không ảnh hưởng đến quân hàm và thành tích."
+                : outcome === "pass" ? "Chúc mừng đồng chí đã vượt qua kỳ sát hạch!"
+                : earlyFail ? "Bài thi dừng sau 3 câu sai. Hãy ôn lại các câu bên dưới."
+                : "Đồng chí có thể thử lại với một đề mới."}
             </p>
 
             {/* Stats Summary */}
@@ -455,16 +425,31 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
                 </span>
               </div>
             </div>
+            {questions.map((q, i) => {
+              const answer = answers[i];
+              if (answer === q.correctIndex || (answer === undefined && remainingMs > 0)) return null;
+              return (
+                <div key={q.originalId} className="modal-section text-left text-sm space-y-1">
+                  <p className="font-bold">Câu {i + 1}. {q.question}</p>
+                  <p className="text-[var(--modal-danger)]">
+                    {answer === undefined ? "Chưa trả lời" : `Đã chọn · ${q.answers[answer]}`}
+                  </p>
+                  <p className="text-[var(--modal-success)] font-semibold">Đúng · {q.answers[q.correctIndex]}</p>
+                  <p className="text-[var(--modal-muted)]">{q.explanation}</p>
+                </div>
+              );
+            })}
           </OverlayBody>
 
           {/* Confirm Button */}
           <ModalActions>
+            {practice && <ModalButton type="button" variant="secondary" onClick={start}>Thi thử lại</ModalButton>}
             <ModalButton variant="primary"
               type="button"
               onClick={handleConfirmResult}
               className="w-full"
             >
-              Xác Nhận
+              {practice ? "Đóng" : "Xác nhận"}
             </ModalButton>
           </ModalActions>
         </AppModal>
@@ -472,7 +457,7 @@ export const PromotionChallenge: React.FC<PromotionChallengeProps> = ({
 
       {/* Footer Instructions */}
       <div className="w-full max-w-xl mx-auto text-center text-[11px] text-slate-400 bg-slate-900/60 border border-slate-800 p-2.5 rounded-xl">
-        <span>Trả lời chính xác các câu hỏi trắc nghiệm để hoàn thành sát hạch.</span>
+        <span>Cần đúng {passRequirement}/{totalQuestions} câu. {practice ? "Thi thử được làm đủ đề, không tính thành tích." : "Sai 3 câu sẽ dừng bài thi."}</span>
       </div>
     </ExclusiveFullscreenOverlay>
   );

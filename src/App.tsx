@@ -109,7 +109,8 @@ export default function App() {
     };
   }, [navigatePush]);
   const [activeTab, setActiveTab] = useState<TabType>("home");
-  const [isChallengeActive, setIsChallengeActive] = useState(false);
+  const [challengeMode, setChallengeMode] = useState<"promotion" | "practice" | null>(null);
+  const isChallengeActive = challengeMode !== null;
   const [isRankDetailOpen, setIsRankDetailOpen] = useState(false);
   const [isTrainingGameActive, setIsTrainingGameActive] = useState(false);
   const [isTroughInfoActive, setIsTroughInfoActive] = useState(false);
@@ -488,14 +489,14 @@ export default function App() {
     await localGameRepository.save(fresh);
     setGameState(fresh);
     setActiveTab("home");
-    setIsChallengeActive(false);
+    setChallengeMode(null);
   };
 
   // Start Promotion Challenge
   const handleStartChallenge = () => {
     if (!gameState) return;
     if (canStartPromotionChallenge(gameState)) {
-      setIsChallengeActive(true);
+      setChallengeMode("promotion");
     }
   };
 
@@ -514,7 +515,7 @@ export default function App() {
     handleUpdateState(draft => {
       completePromotionChallenge(draft, Math.max(completedAtEpochMs, draft.time.lastSettledAt), completedChallengeStats);
     });
-    setIsChallengeActive(false);
+    setChallengeMode(null);
   };
 
   // Cancel Challenge
@@ -532,7 +533,7 @@ export default function App() {
         return draft;
       });
     }
-    setIsChallengeActive(false);
+    setChallengeMode(null);
   };
 
   // Dismiss Promotion Ceremony
@@ -574,7 +575,7 @@ export default function App() {
 
     if (action === "xp_full") {
       if (gameStateRef.current && canStartPromotionChallenge(gameStateRef.current)) {
-        setIsChallengeActive(true);
+        setChallengeMode("promotion");
       } else {
         setActiveTab("home");
       }
@@ -728,6 +729,7 @@ export default function App() {
           {activeTab === "ranks" && (
             <RanksScreen
               state={gameState}
+              onPractice={() => setChallengeMode("practice")}
               onDetailSheetToggle={setIsRankDetailOpen}
             />
           )}
@@ -817,10 +819,13 @@ export default function App() {
       {/* Active Promotion Challenge Screen */}
       {isChallengeActive && (
         <PromotionChallenge
+          key={challengeMode}
           currentRank={currentRank}
-          nextRank={RANK_STEPS[gameState.progression.currentRankIndex + 1]}
-          onComplete={handleChallengeComplete}
-          onCancel={handleChallengeCancel}
+          playerId={gameState.player.id}
+          nextRank={RANK_STEPS[gameState.progression.currentRankIndex + 1] ?? currentRank}
+          practice={challengeMode === "practice"}
+          onComplete={challengeMode === "practice" ? () => setChallengeMode(null) : handleChallengeComplete}
+          onCancel={challengeMode === "practice" ? () => setChallengeMode(null) : handleChallengeCancel}
         />
       )}
 
