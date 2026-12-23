@@ -133,7 +133,7 @@
 
 .exam-body {
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
   padding: 3px var(--exam-pad) 16px;
@@ -149,7 +149,6 @@
 
 .exam-question {
   display: flex;
-  position: relative;
   flex-direction: column;
   gap: 10px;
   min-height: clamp(145px, 21dvh, 184px);
@@ -280,39 +279,50 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .promotion-exam:not([data-reduced-motion="true"]) {
-    .exam-question, .exam-option {
-      animation: exam-arrive 250ms cubic-bezier(.2,.8,.3,1) backwards;
+    .exam-question { --slide-delay: 0ms; }
+    .exam-option:nth-child(1) { --slide-delay: 40ms; }
+    .exam-option:nth-child(2) { --slide-delay: 80ms; }
+    .exam-option:nth-child(3) { --slide-delay: 120ms; }
+    .exam-option:nth-child(4) { --slide-delay: 160ms; }
+
+    .exam-card[data-locked="false"] :is(.exam-question, .exam-option) {
+      animation: exam-slide-in 320ms cubic-bezier(.18,.78,.22,1) var(--slide-delay) backwards;
     }
-    .exam-option:nth-child(1) { animation-delay: 35ms; }
-    .exam-option:nth-child(2) { animation-delay: 65ms; }
-    .exam-option:nth-child(3) { animation-delay: 95ms; }
-    .exam-option:nth-child(4) { animation-delay: 125ms; }
+    /* The last option finishes sliding out at the end of the existing feedback window. */
+    .exam-card[data-leaving="true"] :is(.exam-question, .exam-option) {
+      animation: exam-slide-out 220ms cubic-bezier(.55,0,.8,.4)
+        calc(var(--exam-feedback) - 380ms + var(--slide-delay)) forwards;
+    }
     .exam-option, .exam-letter, .exam-steps span, .exam-clock {
       transition: background-color 180ms, color 180ms, border-color 180ms, transform 140ms;
     }
     .exam-option:active:enabled { transform: scale(.99); }
     .exam-option svg { animation: exam-verdict 270ms ease-out; }
-    .exam-card[data-locked="true"] .exam-question::after {
+    .exam-option[data-result="correct"] { position: relative; }
+    .exam-option[data-result="correct"]::after {
       content: "";
       position: absolute;
-      inset: auto 0 0;
-      height: 3px;
-      background: var(--exam-gold);
-      transform-origin: left;
-      animation: exam-wait var(--exam-feedback) linear forwards;
-    }
-    .exam-card[data-leaving="true"] {
-      animation: exam-depart 150ms ease-in calc(var(--exam-feedback) - 150ms) forwards;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: var(--exam-green);
+      opacity: 0;
+      animation: exam-correct-pulse 500ms ease-in-out 3;
     }
   }
 }
 
-@keyframes exam-arrive {
-  from { opacity: .35; transform: translateY(7px); }
+@keyframes exam-slide-in {
+  from { visibility: hidden; opacity: 0; transform: translateX(22%); }
+  to { visibility: visible; opacity: 1; transform: translateX(0); }
+}
+@keyframes exam-slide-out {
+  to { opacity: 0; transform: translateX(-22%); }
+}
+@keyframes exam-correct-pulse {
+  50% { opacity: .28; }
 }
 @keyframes exam-verdict {
   from { transform: scale(.65); opacity: .3; }
   60% { transform: scale(1.14); }
 }
-@keyframes exam-wait { to { transform: scaleX(0); } }
-@keyframes exam-depart { to { opacity: .35; transform: translateY(-5px); } }
