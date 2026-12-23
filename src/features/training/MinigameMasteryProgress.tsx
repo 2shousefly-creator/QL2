@@ -1,75 +1,51 @@
-import React from "react";
-import { Crown, Trophy, CheckCircle2 } from "lucide-react";
-import { GameState, TrainingGameId } from "../../game/types";
-import { MASTERY_CONFIGS, getMasteryTitleForMinigame } from "../../game/mastery/masteryConfig";
+import { CheckCircle2, Medal } from "lucide-react";
+import type { GameState, TrainingGameId } from "../../game/types";
+import { MASTERY_CONFIGS } from "../../game/mastery/masteryConfig";
 
 type MinigameMasteryProgressProps = {
   gameState: GameState;
   gameId: TrainingGameId;
 };
 
-const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V"];
-
-export const MinigameMasteryProgress: React.FC<MinigameMasteryProgressProps> = ({
-  gameState,
-  gameId,
-}) => {
-  const mState = gameState.mastery?.[gameId] || {
-    level: 0,
-    stageSuccessfulCount: 0,
-    stageMediumOrHigherCount: 0,
-    stageHardCount: 0,
-    currentHardWinStreak: 0,
-  };
-
-  const level = mState.level || 0;
-  const cfg = MASTERY_CONFIGS[gameId];
-  const isMax = level >= 5;
-  const targetStage = Math.min(5, level + 1);
-  const nextStageCfg = cfg?.stages?.[targetStage];
-
-  const masteryTitle = getMasteryTitleForMinigame(gameId, level);
-
-  const targetCount = nextStageCfg?.targetSuccessfulCount || 10;
-  const currentCount = mState.stageSuccessfulCount || 0;
-  const progressPct = Math.min(100, Math.round((currentCount / targetCount) * 100));
+export function MinigameMasteryProgress({ gameState, gameId }: MinigameMasteryProgressProps) {
+  const progress = gameState.mastery?.[gameId];
+  const level = progress?.level ?? 0;
+  const { stages } = MASTERY_CONFIGS[gameId];
+  const next = stages[level + 1];
+  const wins = progress?.stageSuccessfulCount ?? 0;
 
   return (
-    <div className="bg-slate-950/80 border border-amber-500/30 rounded-2xl p-3 flex flex-col gap-2 shadow-md">
-      {/* Danh hiệu Mastery hiện tại */}
-      <div className="flex items-center justify-between text-xs font-bold text-amber-300">
-        <div className="flex items-center gap-1.5">
-          <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>{masteryTitle}</span>
-        </div>
-        {!isMax && (
-          <span className="text-[11px] font-bold text-amber-400 font-mono">
-            {currentCount} / {targetCount} trận thắng
-          </span>
-        )}
-      </div>
-
-      {/* Thanh tiến trình Mastery kế tiếp */}
-      {!isMax && nextStageCfg ? (
-        <div
-          className="continuous-progress-track w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progressPct}
-          aria-label={`Tiến độ ${masteryTitle}: ${progressPct}%`}
-        >
-          <div
-            className="continuous-progress-fill bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 h-full rounded-full transition-[width] duration-300 ease-out"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+    <section className="drill-mastery">
+      <h2>
+        <Medal size={19} />
+        {stages[level]?.title ?? "Tinh thông"}
+        <span>Cấp {level}/5</span>
+      </h2>
+      {next ? (
+        <>
+          <div className="drill-mastery__goal">
+            <span>Tiếp theo · {next.title}</span>
+            <b>{wins}/{next.targetSuccessfulCount} trận thắng</b>
+          </div>
+          <div className="drill-progress" role="progressbar" aria-label={`Tiến độ đạt danh hiệu ${next.title}`}
+            aria-valuemin={0} aria-valuemax={next.targetSuccessfulCount} aria-valuenow={Math.min(wins, next.targetSuccessfulCount)}>
+            <div style={{ width: `${Math.min(100, wins / next.targetSuccessfulCount * 100)}%` }} />
+          </div>
+          {next.targetMediumOrHigherCount > 0 && (
+            <p>Thắng mức Vừa trở lên <b>{progress?.stageMediumOrHigherCount ?? 0}/{next.targetMediumOrHigherCount}</b></p>
+          )}
+          {next.targetHardCount > 0 && (
+            <p>Thắng mức Khó <b>{progress?.stageHardCount ?? 0}/{next.targetHardCount}</b></p>
+          )}
+          {next.targetHardWinStreak > 0 && (
+            <p>Thắng liên tiếp mức Khó <b>
+              {progress?.hasAchieved20HardStreakInStage5 ? "Đã đạt" : `${progress?.currentHardWinStreak ?? 0}/${next.targetHardWinStreak}`}
+            </b></p>
+          )}
+        </>
       ) : (
-        <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-bold pt-0.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Đã đạt cấp Tinh Thông tối đa (Mastery V)</span>
-        </div>
+        <p><CheckCircle2 size={15} /> Đã đạt cấp tinh thông cao nhất</p>
       )}
-    </div>
+    </section>
   );
-};
+}

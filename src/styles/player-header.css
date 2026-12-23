@@ -1,0 +1,134 @@
+/* Keep rank accents separate from the badge and XP journey's chapter palette. */
+.military-ui {
+  --ql-accent: var(--theme-text-accent);
+  --ql-edge: color-mix(in srgb, var(--ql-accent) 24%, transparent);
+  --ql-mist: color-mix(in srgb, var(--ql-accent) 10%, transparent);
+}
+
+[data-rank-family="academy"] { --ql-accent: #ffcd72; }
+[data-rank-family="enlisted_1"] { --ql-accent: #c7db89; }
+[data-rank-family="enlisted_2"] { --ql-accent: #a9da94; }
+[data-rank-family="enlisted_3"] { --ql-accent: #88dcb4; }
+[data-rank-family="nco_1"] { --ql-accent: #75e4ee; }
+[data-rank-family="nco_2"] { --ql-accent: #79ceff; }
+[data-rank-family="nco_3"] { --ql-accent: #94b6ff; }
+[data-rank-family="junior_1"] { --ql-accent: #99edaf; }
+[data-rank-family="junior_2"] { --ql-accent: #6de7b3; }
+[data-rank-family="junior_3"] { --ql-accent: #58dfca; }
+[data-rank-family="junior_4"] { --ql-accent: #63d7e3; }
+[data-rank-family="field_1"] { --ql-accent: #a5baff; }
+[data-rank-family="field_2"] { --ql-accent: #b4aaff; }
+[data-rank-family="field_3"] { --ql-accent: #cca5fa; }
+[data-rank-family="field_4"] { --ql-accent: #e5a9ff; }
+[data-rank-family="general_1"] { --ql-accent: #ffa8c1; }
+[data-rank-family="general_2"] { --ql-accent: #ff999c; }
+[data-rank-family="general_3"] { --ql-accent: #ffa285; }
+[data-rank-family="general_4"] { --ql-accent: #ffb769; }
+[data-rank-family="endgame_1"] { --ql-accent: #ffd994; }
+[data-rank-family="endgame_grand_marshal"] { --ql-accent: #ffbb98; }
+[data-rank-family="endgame_2"] { --ql-accent: #ffcdab; }
+[data-rank-family="endgame_3"] { --ql-accent: #ffe9ae; }
+[data-rank-family="endgame_4"] { --ql-accent: #ffdc66; }
+
+.player-header {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) clamp(12px, 4vw, 20px) 10px;
+  border-bottom: 1px solid var(--ql-edge);
+  background: linear-gradient(110deg, var(--ql-mist), transparent 65%), #101721;
+}
+
+.player-header__inner,
+.player-identity,
+.player-energy__values,
+.player-energy__values > span {
+  display: flex;
+  align-items: center;
+}
+
+.player-header__inner {
+  max-width: 36rem;
+  margin-inline: auto;
+  gap: clamp(8px, 3vw, 16px);
+  justify-content: space-between;
+}
+
+.player-identity {
+  cursor: pointer;
+  min-width: 0;
+  gap: 10px;
+  text-align: left;
+  border-radius: 14px;
+}
+
+.player-portrait {
+  display: grid;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--ql-accent);
+  background: #101721;
+  flex: none;
+}
+
+.player-names {
+  min-width: 0;
+  line-height: 1.4;
+  font-weight: 800;
+}
+
+.player-names > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-names strong { font-size: 16px; font-weight: 900; }
+.player-names span { color: var(--ql-accent); font-size: 12px; }
+.player-names svg { display: inline; vertical-align: -3px; margin-right: 2px; }
+.player-identity > svg { flex: none; color: #a1b0c3; }
+.player-identity:hover > svg { color: var(--ql-accent); }
+
+.player-energy {
+  flex: none;
+  min-width: 116px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-energy__values { justify-content: space-between; gap: 8px; }
+.player-energy__values > span { gap: 3px; }
+.player-energy__values strong {
+  padding: 2px 6px;
+  background: #ffffff0d;
+  color: #e6edf7;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+.player-energy__meter {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  background: #34404f;
+  border-radius: 99px;
+}
+
+.player-energy__meter > div {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 300ms ease;
+}
+
+@media (max-width: 479px) {
+  .player-energy__label { display: none; }
+}
+
+@media (max-width: 359px) {
+  .player-identity { gap: 6px; }
+  .player-identity > svg { display: none; }
+  .player-energy { min-width: 100px; }
+  .player-energy__values { gap: 4px; }
+}

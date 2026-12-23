@@ -2,7 +2,9 @@ import { getCurrentTransitionProgress } from "../../game/etaEngine";
 import { CommandMenuProvider } from "../../components/core-visual/CommandMenuContext";
 import { CoreVfx } from "../../components/core-visual/CoreVfx";
 import React, { useState, useEffect, useRef } from "react";
-import { Award, Sparkles, Compass } from "lucide-react";
+import { Award, ChevronRight, Compass, ShieldCheck, Sparkles, Timer, Zap } from "lucide-react";
+import { RankLandscape } from "./RankLandscape";
+import "../../styles/home-dashboard.css";
 import { RankPresentation } from "../../components/RankPresentation";
 import { RankDetailSheet } from "../../components/RankDetailSheet";
 import { HomeXpJourney } from "../../components/HomeXpJourney";
@@ -82,6 +84,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const rightMedalIds = selectedMedalIds.slice(3, 6);
   const isOnline = state.time.currentEarningMode === "direct_online";
   const energyState = ensureEnergyState(state, nowMs);
+  const active = isEnergyActive(state, state.time.currentEarningMode);
+  const currentMult = isOnline ? getEnergyMultiplier(energyState.percent, active) : 1;
   const etaDetails = getEtaDetailsToFullBar(state, nowMs);
 
   return (
@@ -93,23 +97,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         reducedMotion={state.settings.reducedMotion}
       />
 
+      <div className="rank-sky" aria-hidden="true" />
       <div className="home-scroll-viewport relative z-10 h-full min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y">
         <div className="home-content-shell mx-auto min-h-full w-full max-w-md">
-        {/* Top Status & Chapter Tag Bar */}
-        <div className="home-top-zone w-full shrink-0 flex items-center justify-end gap-2">
-          {/* Chapter Badge Tag & Link */}
-          <button
-            type="button"
+        <div className="home-top-zone rank-overview">
+          <h1>
+            <svg aria-hidden="true" viewBox="0 0 42 24" width="36" fill="currentColor">
+              <path d="M21 1l2.9 6.8 7.4.6-5.6 4.9 1.7 7.2-6.4-3.8-6.4 3.8 1.7-7.2-5.6-4.9 7.4-.6z" />
+              <path d="M0 6h9l4 4H4zm5 6h8l-1 3H8zm37-6h-9l-4 4h9zm-5 6h-8l1 3h4z" opacity=".75" />
+            </svg>
+            Quân Lộ
+          </h1>
+          <button type="button" aria-label={`Mở hành trình, ${currentChapter.title}`}
             onClick={() => {
               soundManager.playClick();
               onNavigateToJourney?.();
-            }}
-            className="status-tag theme-badge theme-focus flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-[0.98] shadow-md focus:outline-none"
-            title="Mở bản đồ hành trình"
-          >
-            <Compass className={`w-3.5 h-3.5 ${state.settings.reducedMotion ? "" : "animate-spin-slow"}`} />
-            <span>{currentChapter.shortTitle}</span>
-            <span className="text-[10px] opacity-75 hidden sm:inline">· Xem hành trình</span>
+            }}>
+            <Compass size={16} aria-hidden="true" />
+            {currentChapter.shortTitle}
+            <ChevronRight size={14} aria-hidden="true" />
           </button>
         </div>
 
@@ -117,7 +123,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="home-content-body">
           {/* Main Hero Badge Stack */}
           <div className="home-hero-zone relative w-full flex flex-col items-center justify-center">
-            {/* Background Ambient Radial Glow Rays when leveling up */}
+            <RankLandscape />
             {isLevelingUp && (
               <CoreVfx key={levelUpKey} type="spark" intensity="medium" reducedMotion={state.settings.reducedMotion} />
             )}
@@ -172,108 +178,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               />
             </div>
 
-            {/* Current Position / Role Block (Hidden when XP is full to give clear focus to Promotion CTA) */}
             {!xpDetails.isFull && (
-              <div className="home-personnel-plate theme-card-accent w-full max-w-sm mx-auto mt-2.5 px-3.5 py-2 rounded-2xl bg-slate-900/70 border backdrop-blur-xs text-center transition-all animate-fadeIn">
-                <div className="flex flex-col items-center justify-center gap-1">
-                  <div className="theme-badge inline-block px-3 py-1 rounded-xl border font-extrabold text-sm sm:text-base tracking-wide shadow-inner">
-                    {roleInfo.primaryTitle}
-                  </div>
-                  {roleInfo.secondaryTitle && (
-                    <div className="theme-text-accent text-xs font-semibold opacity-90 tracking-normal">
-                      {roleInfo.secondaryTitle}
-                    </div>
-                  )}
-                </div>
-                {roleInfo.unitDisplayName && (
-                  <div className="theme-text-accent text-[11px] font-medium mt-1 tracking-tight">
-                    {roleInfo.unitDisplayName}
-                  </div>
-                )}
-                <p className="text-[11px] text-slate-300/90 mt-1 leading-snug font-normal line-clamp-2">
-                  {roleInfo.shortDescription}
-                </p>
-              </div>
+              <button
+                type="button"
+                className="rank-post"
+                onClick={() => {
+                  soundManager.playClick();
+                  setSelectedRankIndexForDetail(currentRank.rankIndex);
+                }}
+              >
+                <span className="rank-post__icon"><ShieldCheck size={21} aria-hidden="true" /></span>
+                <span>
+                  <strong>{roleInfo.primaryTitle}</strong>
+                  {roleInfo.secondaryTitle && <span>{roleInfo.secondaryTitle}</span>}
+                  {roleInfo.unitDisplayName && <span>{roleInfo.unitDisplayName}</span>}
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+                <span className="rank-post__description">{roleInfo.shortDescription}</span>
+              </button>
             )}
           </div>
 
-          {/* Home XP Journey (with comfortable breathing room below rank display) */}
           <div className="home-progression-zone w-full space-y-1">
-            {(() => {
-              const active = isEnergyActive(state, state.time.currentEarningMode);
-              const currentMult = isOnline ? getEnergyMultiplier(energyState.percent, active) : 1;
-              const hasEnergyBoost = currentMult > 1;
+            <HomeXpJourney
+              state={state}
+              reducedMotion={state.settings.reducedMotion}
+              hasEnergyBoost={currentMult > 1}
+              onOpenRankDetail={(rankIdx) => setSelectedRankIndexForDetail(rankIdx)}
+            />
 
-              return (
-                <HomeXpJourney
-                  state={state}
-                  reducedMotion={state.settings.reducedMotion}
-                  hasEnergyBoost={hasEnergyBoost}
-                  onOpenRankDetail={(rankIdx) => setSelectedRankIndexForDetail(rankIdx)}
-                />
-              );
-            })()}
-
-            {/* ETA & Rate Details */}
-            {(!xpDetails.isMaxRank || !xpDetails.isFull) && (() => {
-              const active = isEnergyActive(state, state.time.currentEarningMode);
-              const currentMult = isOnline ? getEnergyMultiplier(energyState.percent, active) : 1;
-              const hasEnergyBoost = currentMult > 1;
-              const currentRateText = `${Math.round(currentMult * 1)} XP/phút`;
-
-              return (
-                <div className="home-rate-readout flex flex-col items-center justify-center text-[11px] sm:text-xs text-slate-400 font-medium text-center space-y-0.5 pt-0.5">
-                  <div className="flex items-center justify-center gap-1">
-                    <span>⚡️</span>
-                    <strong
-                      className={
-                        hasEnergyBoost
-                          ? "text-amber-300 font-extrabold drop-shadow-[0_0_6px_rgba(251,191,36,0.3)]"
-                          : "text-slate-200 font-bold"
-                      }
-                    >
-                      {currentRateText}
-                    </strong>
-                  </div>
-                  {etaDetails.message ? (
-                    <div
-                      className={
-                        etaDetails.farmReadyCoversRank
-                          ? "text-emerald-300 font-bold text-[10px] sm:text-[11px]"
-                          : "text-slate-400 text-[10px] sm:text-[11px]"
-                      }
-                    >
-                      <span>{etaDetails.message}</span>
-                    </div>
-                  ) : (
-                    <div
-                      className="flex items-center justify-center gap-1 text-[10px] sm:text-[11px] text-slate-400 flex-wrap"
-                      title={
-                        etaDetails.farmBoostActive
-                          ? "Dự báo đã tính EXP từ cây trồng & trứng Tăng Gia"
-                          : undefined
-                      }
-                    >
-                      <span>⏱️</span>
-                      <span
-                        className={
-                          etaDetails.hasBoost
-                            ? "line-through text-slate-500 font-medium"
-                            : "text-slate-300 font-medium"
-                        }
-                      >
-                        {etaDetails.delegationEta}
-                      </span>
-                      {etaDetails.hasBoost && etaDetails.onlineEta && (
-                        <span className="text-amber-300 font-bold drop-shadow-[0_0_6px_rgba(251,191,36,0.3)]">
-                          {etaDetails.onlineEta}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+            {(!xpDetails.isMaxRank || !xpDetails.isFull) && (
+              <div className="rank-pace">
+                <strong>
+                  <Zap size={15} fill={currentMult > 1 ? "currentColor" : "none"} aria-hidden="true" />
+                  {currentMult} XP/phút
+                </strong>
+                {etaDetails.message ? (
+                  <span className={etaDetails.farmReadyCoversRank ? "text-emerald-300" : undefined}>
+                    {etaDetails.message}
+                  </span>
+                ) : (
+                  <span title={etaDetails.farmBoostActive ? "Dự báo đã tính XP từ cây trồng và trứng Tăng Gia" : undefined}>
+                    <Timer size={15} aria-hidden="true" /> Còn
+                    {etaDetails.hasBoost && etaDetails.onlineEta ? (
+                      <><s>{etaDetails.delegationEta}</s><b>{etaDetails.onlineEta}</b></>
+                    ) : <b>{etaDetails.delegationEta}</b>}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Activity Ticker (Rank-specific work status) */}
             <RankActivityTicker progress={getCurrentTransitionProgress(state)}
@@ -283,33 +236,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        <div className="home-action-zone w-full shrink-0">
-          {/* Primary Action Section */}
-          {xpDetails.isMaxRank ? (
-            xpDetails.isFull ? (
-              <div className="w-full pt-1">
-                <div className="command-panel w-full py-4 px-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-bold text-center flex items-center justify-center gap-2 shadow-lg">
-                  <Award className="w-5 h-5 text-amber-400" />
-                  <span>Đã Hoàn Tất Toàn Bộ Hành Trình</span>
-                </div>
-              </div>
-            ) : null
-          ) : xpDetails.isFull ? (
-            <div className="w-full pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  onStartChallenge();
-                }}
-                className="promotion-command-button theme-button-primary theme-focus w-full py-4 px-6 rounded-2xl font-black text-base uppercase tracking-wider shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer focus:outline-none"
-              >
-                <Award className="w-5 h-5" />
-                <span>Sát Hạch Thăng Cấp</span>
-              </button>
-            </div>
-          ) : null}
-        </div>
+        {xpDetails.isFull && (
+          xpDetails.isMaxRank ? (
+            <div className="rank-finish"><Award size={22} />Đã hoàn tất toàn bộ hành trình</div>
+          ) : (
+            <button
+              type="button"
+              className="rank-challenge"
+              onClick={() => {
+                soundManager.playClick();
+                onStartChallenge();
+              }}
+            >
+              <Award size={21} />Sát hạch thăng cấp<ChevronRight size={18} />
+            </button>
+          )
+        )}
         </div>
       </div>
 

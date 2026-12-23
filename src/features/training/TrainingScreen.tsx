@@ -1,16 +1,8 @@
-import { CommandLobbyArt } from "../../components/core-visual/CommandLobbyArt";
 import type { MarchRhythmGameResult } from "../../game/training/marchRhythmJudgement";
 import React, { lazy, Suspense, useState, useRef } from "react";
-import { Sliders, Target, Activity, BrainCircuit, Grid3X3, HelpCircle, Swords, Eye, Crown } from "lucide-react";
 import type { GameState, TrainingDifficulty, TrainingGameId } from "../../game/types";
-import { TrainingRewardCard } from "./TrainingRewardCard";
-import { MarchRhythmCard } from "./MarchRhythmCard";
-import { SignalCommandCard } from "./SignalCommandCard";
-import { FormationAssemblyCard } from "./formationAssembly/FormationAssemblyCard";
-import { GomokuCard } from "./gomoku-v13/ui/GomokuCard";
+import { TrainingLobby } from "./TrainingLobby";
 import type { GomokuMark } from "./gomoku-v13/domain/gomokuTypes";
-import { RadarTrackingCard } from "./radarTracking/RadarTrackingCard";
-import { ShootingCard } from "./shootingRange/ShootingCard";
 import type { ShootingRunState, ShootingRunResult } from "../../game/training/shootingRange/shootingTypes";
 import type { ActiveRunState } from "../../game/training/marchRhythmEngine";
 import type { SignalCommandRun, SignalCommandResult } from "../../game/training/signalCommand/signalCommandTypes";
@@ -19,7 +11,6 @@ import type { RadarRunResult, RadarRunState } from "../../game/training/radarTra
 import { createEmptyRadarTrackingStats, createEmptyShootingRangeStats } from "../../game/training/trainingDefaults";
 import { claimDailyTrainingReward, type DailyTrainingClaimResult } from "../../game/training/dailyTrainingReward";
 import { recordTrainingRunForMasteryAndMedals } from "../../game/medals/medalEngine";
-import { soundManager } from "../../game/audio";
 
 const MarchRhythmGame = lazy(() => import("./MarchRhythmGame").then(m => ({ default: m.MarchRhythmGame })));
 const MarchRhythmResult = lazy(() => import("./MarchRhythmResult").then(m => ({ default: m.MarchRhythmResult })));
@@ -59,15 +50,6 @@ export const TrainingScreen: React.FC<TrainingScreenProps> = ({
   const [isPlayingGame, setIsPlayingGame] = useState<boolean>(false);
 
   const pendingAutoStartRef = useRef<boolean>(false);
-  const gameDetailRef = useRef<HTMLDivElement>(null);
-
-  const handleSelectGame = (gameId: TrainingGameId) => {
-    soundManager.playClick();
-    setSelectedGameId(gameId);
-    setTimeout(() => {
-      gameDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 60);
-  };
 
   const [completedMarchRun, setCompletedMarchRun] = useState<{
     run: ActiveRunState;
@@ -502,370 +484,26 @@ export const TrainingScreen: React.FC<TrainingScreenProps> = ({
   };
 
   return (
-    <div data-command-motion={gameState.settings.reducedMotion ? "reduced" : undefined} className={`${isPlayingGame ? "" : "command-art-menu"} command-screen training-command-screen w-full max-w-lg mx-auto pb-24 pt-4 px-4 flex flex-col gap-5 animate-fadeIn`}>
-      {!isPlayingGame && <CommandLobbyArt sceneId="training" reducedMotion={gameState.settings.reducedMotion} />}
-      {/* Top Header */}
-      <div className="command-header">
-        <div className="command-header__icon">
-          <Target />
-        </div>
-        <div className="command-header__copy">
-          <h1 className="command-header__title">Khu Huấn Luyện</h1>
-          <p className="command-header__subtitle">Thưởng XP hằng ngày & luyện tập</p>
-        </div>
-
-        <div className="command-header__action flex items-center gap-2">
-          {selectedGameId === "shooting_range" && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setTrainingModal("shooting");
-              }}
-              className="theme-focus p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 flex items-center gap-1.5 text-xs font-semibold shadow-sm cursor-pointer focus:outline-none"
-              title="Hướng dẫn chơi Bắn Súng"
-            >
-              <HelpCircle className="theme-icon-accent w-4 h-4" />
-              <span className="hidden sm:inline">Hướng Dẫn</span>
-            </button>
-          )}
-
-          {selectedGameId === "radar_tracking" && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setTrainingModal("radar");
-              }}
-              className="theme-focus p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 flex items-center gap-1.5 text-xs font-semibold shadow-sm focus:outline-none"
-              title="Hướng dẫn chơi Mắt Thần Radar"
-            >
-              <HelpCircle className="w-4 h-4 text-emerald-400" />
-              <span className="hidden sm:inline">Hướng Dẫn</span>
-            </button>
-          )}
-
-          {selectedGameId === "gomoku_infinite" && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setTrainingModal("gomoku");
-              }}
-              className="theme-focus p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 flex items-center gap-1.5 text-xs font-semibold shadow-sm focus:outline-none"
-              title="Hướng dẫn chơi Cờ Caro"
-            >
-              <HelpCircle className="theme-icon-accent w-4 h-4" />
-              <span className="hidden sm:inline">Hướng Dẫn</span>
-            </button>
-          )}
-
-          {selectedGameId === "formation_assembly" && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setTrainingModal("formation");
-              }}
-              className="theme-focus p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 flex items-center gap-1.5 text-xs font-semibold shadow-sm focus:outline-none"
-              title="Hướng dẫn chơi Xếp Đội Hình"
-            >
-              <HelpCircle className="w-4 h-4 text-purple-400" />
-              <span className="hidden sm:inline">Hướng Dẫn</span>
-            </button>
-          )}
-
-          {selectedGameId === "signal_command" && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setTrainingModal("signal");
-              }}
-              className="theme-focus p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 flex items-center gap-1.5 text-xs font-semibold shadow-sm focus:outline-none"
-              title="Hướng dẫn chơi Mật Lệnh Tín Hiệu"
-            >
-              <HelpCircle className="w-4 h-4 text-cyan-400" />
-              <span className="hidden sm:inline">Hướng Dẫn</span>
-            </button>
-          )}
-
-          {selectedGameId === "march_rhythm" && (
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setTrainingModal("calibration");
-              }}
-              className="theme-focus p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 flex items-center gap-1.5 text-xs font-semibold shadow-sm focus:outline-none"
-              title="Hiệu chỉnh độ lệch nhịp"
-            >
-              <Sliders className="theme-icon-accent w-4 h-4" />
-              <span className="hidden sm:inline">Hiệu Chỉnh</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Daily Reward Status Card */}
-      <TrainingRewardCard gameState={gameState} />
-
-      {/* Mini-Game Catalog Selector */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-300 px-1">
-          <span className="technical-label">Môn luyện tập</span>
-          <span className="status-tag text-[11px] text-slate-400">6 Môn</span>
-        </div>
-
-        <div className="training-program-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-          {/* Game 1: Nhịp Hành Quân */}
-          <button
-            type="button"
-            onClick={() => handleSelectGame("march_rhythm")}
-            data-training-code="TR-01" data-command-selected={selectedGameId === "march_rhythm"}
-            className={`training-program-card theme-focus p-2.5 rounded-2xl border transition-all flex flex-col items-start gap-1 text-left focus:outline-none ${
-              selectedGameId === "march_rhythm"
-                ? "theme-selected-card bg-slate-900"
-                : "bg-slate-950/80 border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="theme-badge w-6 h-6 rounded-lg border flex items-center justify-center">
-                <Activity aria-hidden="true" strokeWidth={1.8} className="w-3.5 h-3.5" />
-              </div>
-              <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                selectedGameId === "march_rhythm" ? "theme-badge border" : "bg-slate-800 text-slate-400"
-              }`}>
-                Phản xạ
-              </span>
-            </div>
-
-            <div className="mt-1">
-              <h4 className="font-extrabold text-[11px] text-slate-100 leading-tight">Nhịp Hành Quân</h4>
-              <p className="text-[9px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
-                Cảm nhịp giai điệu
-              </p>
-            </div>
-          </button>
-
-          {/* Game 2: Mật Lệnh Tín Hiệu */}
-          <button
-            type="button"
-            onClick={() => handleSelectGame("signal_command")}
-            data-training-code="TR-02" data-command-selected={selectedGameId === "signal_command"}
-            className={`training-program-card theme-focus p-2.5 rounded-2xl border transition-all flex flex-col items-start gap-1 text-left focus:outline-none ${
-              selectedGameId === "signal_command"
-                ? "theme-selected-card bg-slate-900"
-                : "bg-slate-950/80 border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <BrainCircuit aria-hidden="true" strokeWidth={1.8} className="w-3.5 h-3.5" />
-              </div>
-              <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                selectedGameId === "signal_command" ? "theme-badge border" : "bg-slate-800 text-slate-400"
-              }`}>
-                Ghi nhớ
-              </span>
-            </div>
-
-            <div className="mt-1">
-              <h4 className="font-extrabold text-[11px] text-slate-100 leading-tight">Mật Lệnh Tín Hiệu</h4>
-              <p className="text-[9px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
-                Nhập chuỗi tín hiệu
-              </p>
-            </div>
-          </button>
-
-          {/* Game 3: Xếp Đội Hình */}
-          <button
-            type="button"
-            onClick={() => handleSelectGame("formation_assembly")}
-            data-training-code="TR-03" data-command-selected={selectedGameId === "formation_assembly"}
-            className={`training-program-card theme-focus p-2.5 rounded-2xl border transition-all flex flex-col items-start gap-1 text-left focus:outline-none ${
-              selectedGameId === "formation_assembly"
-                ? "theme-selected-card bg-slate-900"
-                : "bg-slate-950/80 border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="w-6 h-6 rounded-lg bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                <Grid3X3 aria-hidden="true" strokeWidth={1.8} className="w-3.5 h-3.5" />
-              </div>
-              <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                selectedGameId === "formation_assembly" ? "theme-badge border" : "bg-slate-800 text-slate-400"
-              }`}>
-                Thị giác
-              </span>
-            </div>
-
-            <div className="mt-1">
-              <h4 className="font-extrabold text-[11px] text-slate-100 leading-tight">Xếp Đội Hình</h4>
-              <p className="text-[9px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
-                Phục dựng đội hình
-              </p>
-            </div>
-          </button>
-
-          {/* Game 4: Mắt Thần Radar */}
-          <button
-            type="button"
-            onClick={() => handleSelectGame("radar_tracking")}
-            data-training-code="TR-04" data-command-selected={selectedGameId === "radar_tracking"}
-            className={`training-program-card theme-focus p-2.5 rounded-2xl border transition-all flex flex-col items-start gap-1 text-left focus:outline-none ${
-              selectedGameId === "radar_tracking"
-                ? "theme-selected-card bg-slate-900"
-                : "bg-slate-950/80 border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <Eye aria-hidden="true" strokeWidth={1.8} className="w-3.5 h-3.5" />
-              </div>
-              <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                selectedGameId === "radar_tracking" ? "theme-badge border" : "bg-slate-800 text-slate-400"
-              }`}>
-                Tập trung
-              </span>
-            </div>
-
-            <div className="mt-1">
-              <h4 className="font-extrabold text-[11px] text-slate-100 leading-tight">Mắt Thần Radar</h4>
-              <p className="text-[9px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
-                Theo vết mục tiêu
-              </p>
-            </div>
-          </button>
-
-          {/* Game 5: Cờ Caro */}
-          <button
-            type="button"
-            onClick={() => handleSelectGame("gomoku_infinite")}
-            data-training-code="TR-05" data-command-selected={selectedGameId === "gomoku_infinite"}
-            className={`training-program-card theme-focus p-2.5 rounded-2xl border transition-all flex flex-col items-start gap-1 text-left focus:outline-none ${
-              selectedGameId === "gomoku_infinite"
-                ? "theme-selected-card bg-slate-900"
-                : "bg-slate-950/80 border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="theme-badge w-6 h-6 rounded-lg border flex items-center justify-center">
-                <Swords aria-hidden="true" strokeWidth={1.8} className="w-3.5 h-3.5" />
-              </div>
-              <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                selectedGameId === "gomoku_infinite" ? "theme-badge border" : "bg-slate-800 text-slate-400"
-              }`}>
-                Đối đầu
-              </span>
-            </div>
-
-            <div className="mt-1">
-              <h4 className="font-extrabold text-[11px] text-slate-100 leading-tight">Cờ Caro</h4>
-              <p className="text-[9px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
-                Đấu cờ caro 5 quân
-              </p>
-            </div>
-          </button>
-
-          {/* Game 6: Bắn Súng */}
-          <button
-            type="button"
-            onClick={() => handleSelectGame("shooting_range")}
-            data-training-code="TR-06" data-command-selected={selectedGameId === "shooting_range"}
-            className={`training-program-card theme-focus p-2.5 rounded-2xl border transition-all flex flex-col items-start gap-1 text-left cursor-pointer focus:outline-none ${
-              selectedGameId === "shooting_range"
-                ? "theme-selected-card bg-slate-900"
-                : "bg-slate-950/80 border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="theme-badge w-6 h-6 rounded-lg border flex items-center justify-center">
-                <Target aria-hidden="true" strokeWidth={1.8} className="w-3.5 h-3.5" />
-              </div>
-              <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                selectedGameId === "shooting_range" ? "theme-badge border" : "bg-slate-800 text-slate-400"
-              }`}>
-                Ngắm bắn
-              </span>
-            </div>
-
-            <div className="mt-1">
-              <h4 className="font-extrabold text-[11px] text-slate-100 leading-tight">Bắn Súng</h4>
-              <p className="text-[9px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
-                Bắn bia tập ngắm
-              </p>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* Game Card for Selected Game or Selection Prompt */}
-      <div ref={gameDetailRef} className="training-lobby-detail scroll-mt-4 pt-1">
-        {selectedGameId === null ? (
-          <div className="command-panel bg-slate-900/60 border border-slate-800/80 rounded-3xl p-6 text-center flex flex-col items-center gap-3">
-            <div className="theme-badge w-12 h-12 rounded-2xl border flex items-center justify-center">
-              <Target className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-slate-200">Chọn Bộ Môn Huấn Luyện</h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                Chạm vào một trong 6 mini-game ở danh mục phía trên để chọn độ khó và bắt đầu rèn luyện kỹ năng.
-              </p>
-            </div>
-          </div>
-        ) : selectedGameId === "march_rhythm" ? (
-          <MarchRhythmCard
-            gameState={gameState}
-            selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={setSelectedDifficulty}
-            onStartGame={handleStartGame}
-            onOpenTutorial={() => handleOpenTutorialManual("march_rhythm")}
-          />
-        ) : selectedGameId === "signal_command" ? (
-          <SignalCommandCard
-            gameState={gameState}
-            selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={setSelectedDifficulty}
-            onStartGame={handleStartGame}
-            onOpenTutorial={() => handleOpenTutorialManual("signal_command")}
-          />
-        ) : selectedGameId === "formation_assembly" ? (
-          <FormationAssemblyCard
-            gameState={gameState}
-            selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={setSelectedDifficulty}
-            onStartGame={handleStartGame}
-            onOpenTutorial={() => handleOpenTutorialManual("formation_assembly")}
-          />
-        ) : selectedGameId === "radar_tracking" ? (
-          <RadarTrackingCard
-            gameState={gameState}
-            selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={setSelectedDifficulty}
-            onStartGame={handleStartGame}
-            onOpenTutorial={() => handleOpenTutorialManual("radar_tracking")}
-          />
-        ) : selectedGameId === "shooting_range" ? (
-          <ShootingCard
-            gameState={gameState}
-            selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={setSelectedDifficulty}
-            onStartGame={handleStartGame}
-            onOpenTutorial={() => handleOpenTutorialManual("shooting_range")}
-          />
-        ) : selectedGameId === "gomoku_infinite" ? (
-          <GomokuCard
-            gameState={gameState}
-            selectedDifficulty={selectedDifficulty}
-            selectedMark={selectedGomokuMark}
-            onSelectDifficulty={setSelectedDifficulty}
-            onSelectMark={setSelectedGomokuMark}
-            onStartGame={handleStartGame}
-            onOpenTutorial={() => handleOpenTutorialManual("gomoku_infinite")}
-          />
-        ) : null}
-      </div>
+    <div
+      data-command-motion={gameState.settings.reducedMotion ? "reduced" : undefined}
+      className={isPlayingGame
+        ? "command-screen training-command-screen w-full max-w-lg mx-auto pb-24 pt-4 px-4 flex flex-col gap-5 animate-fadeIn"
+        : "training-hub"}
+    >
+      {!isPlayingGame && (
+        <TrainingLobby
+          gameState={gameState}
+          gameId={selectedGameId}
+          difficulty={selectedDifficulty}
+          mark={selectedGomokuMark}
+          onSelect={setSelectedGameId}
+          onDifficulty={setSelectedDifficulty}
+          onMark={setSelectedGomokuMark}
+          onTutorial={handleOpenTutorialManual}
+          onCalibrate={() => setTrainingModal("calibration")}
+          onStart={handleStartGame}
+        />
+      )}
 
       <Suspense fallback={<div role="status" className="p-6 text-center text-slate-400">Đang tải huấn luyện…</div>}>
       {/* Active Fullscreen Gameplay */}

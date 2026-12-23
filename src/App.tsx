@@ -13,14 +13,13 @@ import { PromotionChallenge } from "./components/PromotionChallenge";
 import { PromotionCeremony } from "./components/PromotionCeremony";
 import { DelegationReportModal } from "./components/DelegationReportModal";
 import { HubNavigation } from "./components/HubNavigation";
-import { Avatar } from "./components/Avatar";
+import { PlayerHeader } from "./components/PlayerHeader";
 import {
   createInitialGameState,
 } from "./storage/GameRepository";
 import { localGameRepository } from "./storage/LocalGameRepository";
 import { settleEarning } from "./game/xpEngine";
 import { captureDelegationStart, createDelegationReport } from "./game/delegationReport";
-import { ensureEnergyState, getEnergyMultiplier, getEnergyVisuals, isEnergyActive } from "./game/energyEngine";
 import { registerServiceWorker, sendRankUpReadyNotification, isRankAlreadyNotified, markRankAsNotified } from "./game/notifications";
 import { ensurePushRegistration, syncXpFullPushSchedule } from "./game/pushManager";
 import { canStartPromotionChallenge, completePromotionChallenge, dismissPromotionCeremony } from "./game/promotionEngine";
@@ -30,7 +29,7 @@ import { getStageTheme, getStageThemeCssVariables } from "./game/stageThemes";
 import { soundManager } from "./game/audio";
 import { DelegationReportData, EarningMode, GameState, TabType } from "./game/types";
 import { RANK_STEPS } from "./game/rankBuilder";
-import { Zap, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { MandatoryUpdateModal } from "./app-update/MandatoryUpdateModal";
 import { checkForAppUpdate } from "./app-update/versionService";
 import { recoverPendingAppUpdate } from "./app-update/updateBackupService";
@@ -620,6 +619,7 @@ export default function App() {
       className="military-ui chapter-theme-root h-screen h-[100dvh] bg-slate-950 text-white font-sans overflow-hidden relative flex flex-col"
       data-ui-skin={activeTab === "uniform" ? "legacy" : "flat"}
       data-stage-theme={currentStageTheme.id}
+      data-rank-family={currentRank.familyId}
       data-farm-mobile={activeTab === 'tang_gia' && FARM_MOBILE_REQUESTED ? 'true' : undefined}
       data-reduced-motion={gameState.settings.reducedMotion ? "true" : "false"}
       style={chapterThemeStyle}
@@ -633,67 +633,10 @@ export default function App() {
 
       {/* Top Gaming HUD Header (Auto-hidden when in Minigames, Challenge, Story Reader, or Trough Info Modal) */}
       {!isTrainingGameActive && !isExclusivePromotionFlow && !isTroughInfoActive && !isStoryReaderActive && (
-        <header data-app-hud data-command-shell="hud" className="theme-header-shell command-status-hud relative z-10 shrink-0 bg-slate-900/70 backdrop-blur-md border-b px-4 pb-2">
-          <div className="max-w-lg mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  setActiveTab("profile");
-                }}
-                className="theme-focus relative focus:outline-none rounded-full"
-                title="Mở Hồ Sơ & Cài Đặt"
-              >
-                <Avatar seed={gameState.player.avatarSeed} size={44} />
-              </button>
-
-              <div className="command-status-hud__identity">
-                <div className="flex items-center gap-2">
-                  <span className="command-status-hud__name line-clamp-1">
-                    {gameState.player.displayName}
-                  </span>
-                </div>
-                <div className="command-status-hud__rank line-clamp-1">
-                  {currentRank.displayName}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {(() => {
-                const energyState = ensureEnergyState(gameState);
-                const energyPercent = Math.max(0, Math.min(100, energyState.percent));
-                const isOnline = gameState.time.currentEarningMode === "direct_online";
-                const active = isEnergyActive(gameState, gameState.time.currentEarningMode);
-                const energyMult = getEnergyMultiplier(energyPercent, active);
-                const energyVisuals = getEnergyVisuals(energyPercent, active);
-  return (
-                  <div className="command-status-hud__energy flex flex-col items-end gap-1" aria-label={`Năng lượng ${Math.round(energyPercent)} phần trăm`}>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                      <span className="technical-label hidden sm:inline">Năng lượng</span>
-                      <Zap className={`w-3.5 h-3.5 ${energyVisuals.textColor} ${active && energyMult > 1 ? "fill-current animate-pulse" : "opacity-80"}`} />
-                      <span className={`data-readout ${energyVisuals.textColor}`}>
-                        {Math.round(energyPercent)}%
-                      </span>
-                      <span className={`status-tag max-w-[74px] truncate ${energyVisuals.borderColor} ${energyVisuals.textColor} bg-slate-950/80`} title={active ? `Hệ số XP x${energyMult.toFixed(1).replace(".", ",")}` : "Hệ số XP tạm dừng"}>
-                        {active ? `x${energyMult.toFixed(1).replace(".", ",")}` : "Tạm dừng"}
-                      </span>
-                    </div>
-
-                    {/* Energy Progress Bar */}
-                    <div className="command-energy-track w-20 sm:w-24">
-                      <div
-                        className={`h-full transition-all duration-300 ${energyVisuals.bgColor}`}
-                        style={{ width: `${Math.max(2, energyPercent)}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        </header>
+        <PlayerHeader state={gameState} onProfile={() => {
+          soundManager.playClick();
+          setActiveTab("profile");
+        }} />
       )}
 
       {/* Main Interactive Body Area */}
