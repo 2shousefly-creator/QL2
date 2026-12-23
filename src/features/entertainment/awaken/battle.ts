@@ -1,17 +1,19 @@
 import {
-  BUILD_LIMIT, FORT, HOME, RELAYS, RIDGES, SPECS, TROOPS, UPGRADE, X, Z,
-  altitude, clamp, dist2, heading, hqX, shortTurn,
+  BRIDGES, BUILD_LIMIT, HOME, RELAYS, RIDGES, SPECS, TROOPS, UPGRADE, X, Z,
+  altitude, clamp, dist2, heading, hqX, shore, shortTurn,
   type Base, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
+import { difficulty, profile, rankOf, statsOf, type Career, type Levels } from './career';
 import { Paths } from './navigation';
 
 export const STEP = 1 / 30;
 const MAX_QUEUE = 5;
 type Army = { cash: number; income: number; level: number; count: number; kills: number; losses: number };
 export type Relay = Point & { control: number; owner: Side | null };
-export type Order = Point & { focus: Actor | null; rush: boolean };
+export type Order = Point & { focus: Actor | null; rush: boolean; route?: Point[] };
 export type Actor = Point & {
   id: number; side: Side; kind: Kind; spec: Profile; radius: number;
+  tier: number; hold: boolean;
   hp: number; build: number; queue: Unit[]; production: number; rally: Point | null;
   oldX: number; oldZ: number; yaw: number; aim: number; oldYaw: number; oldAim: number; moving: boolean;
   stride: number; kick: number; hit: number; reload: number; seen: boolean;
@@ -32,6 +34,14 @@ export const visible = (a: Actor) => a.side === 0 || a.seen;
 export const canHit = (a: Actor, b: Actor) => !!a.spec.gun && (!b.spec.air || a.spec.antiAir);
 export const aimHeight = (a: Actor) => altitude(a.kind) + a.spec.height * .56;
 const team = (): Army => ({ cash: 580, income: 6, level: 0, count: 0, kills: 0, losses: 0 });
+
+export function snapBuilding(kind: Base, point: Point) {
+  const offset = (SPECS[kind].size % 2) / 2;
+  return { x: Math.round(point.x - offset) + offset, z: Math.round(point.z - offset) + offset };
+}
+export const upgradeCost = (a: Actor) => (a.kind === 'hq' ? UPGRADE : Math.ceil(a.spec.cost * .7)) * a.tier;
+export const productionLeft = (a: Actor) => a.queue.length
+  ? Math.max(0, (SPECS[a.queue[0]].seconds - a.production) * 100 / a.spec.production) : 0;
 
 export function flight(shot: Shot, delay: number) {
   const t = clamp((shot.age + delay) / shot.duration, 0, 1);
@@ -56,22 +66,31 @@ export class Battle {
   private serial = 0;
   private tick = 0;
   private wave = 0;
-  private nextWave = 45;
+  private firstLane: number;
+  private nextWave: number;
+  readonly ai: ReturnType<typeof difficulty>;
+  private tech: Career['upgrades'][] = [];
+  captured = false;
+  globalRally: Point | null = null;
   private aiChoice = 0;
 
-  constructor() {
+  constructor(career: Career) {
+    this.firstLane = career.wins % BRIDGES.length;
+    this.ai = difficulty(rankOf(career.stars).index);
+    this.tech = [career.upgrades, {}];
+    this.nextWave = this.ai.opening;
     for (const side of [0, 1] as const) {
       const sign = side ? -1 : 1;
-      const put = (k: Kind, x: number, z: number) => this.spawn(k, side, x * sign, z * sign);
-      this.hqs.push(put('hq', -HOME, 0));
-      put('barracks', -35, -7);
-      put('mine', -42, 5);
-      put('tower', -26, 1);
-      put('tank', -30, -2);
-      put('scout', -28, -5);
-      put('rifle', -30, 2);
-      put('rifle', -31, 3.5);
-      put('rpg', -29, 4);
+      const put = (k: Kind, offset: number, z: number) => this.spawn(k, side, (offset - HOME) * sign, z * sign);
+      this.hqs.push(put('hq', 0, 0));
+      put('barracks', .5, -7.5);
+      put('mine', -7, 5);
+      put('tower', 10, 1);
+      put('tank', 6, -2);
+      put('scout', 8, -5);
+      put('rifle', 6, 2);
+      put('rifle', 5, 3.5);
+      put('rpg', 7, 4);
     }
     this.obstacles();
     this.updateVision();
@@ -79,12 +98,17 @@ export class Battle {
   }
 
   private spawn(kind: Kind, side: Side, x: number, z: number, building = false) {
-    const spec = SPECS[kind], yaw = side ? -Math.PI / 2 : Math.PI / 2;
+    if (side && !this.tech[side][kind]) {
+      const levels: Levels = {};
+      for (const key of statsOf(kind)) levels[key] = this.ai.tech;
+      this.tech[side][kind] = levels;
+    }
+    const spec = profile(kind, this.tech[side][kind]), yaw = side ? -Math.PI / 2 : Math.PI / 2;
     const actor: Actor = {
       id: ++this.serial, side, kind, spec, x, z, oldX: x, oldZ: z, radius: spec.radius,
-      hp: spec.hp * (building ? .2 : 1), build: building ? spec.seconds : 0,
+      tier: 1, hold: false, hp: spec.hp * (building ? .2 : 1), build: building ? spec.seconds : 0,
       yaw, aim: yaw, oldYaw: yaw, oldAim: yaw, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, seen: false,
-      rally: null, queue: [], production: 0, target: null, order: null, next: null,
+      rally: !side && spec.production ? this.globalRally : null, queue: [], production: 0, target: null, order: null, next: null,
       navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0,
     };
     this.actors.push(actor);
@@ -124,29 +148,53 @@ export class Battle {
     return total;
   }
 
+  // The preview, placement check and occupied cells use the same footprint.
+  cellError(side: Side, x: number, z: number) {
+    if (Math.abs(x) > X - 2 || Math.abs(z) > Z - 2) return 'Ngoài biên chiến trường';
+    if (Math.abs(x) < shore(z) + 2) return 'Không thể xây trên sông hoặc cầu';
+    const p = { x, z };
+    if (RIDGES.some(r => dist2(r, p) < (r.radius + 1.4) ** 2)) return 'Vướng vách núi';
+    if (RELAYS.some(r => dist2(r, p) < 5 ** 2)) return 'Cần chừa lối vào trạm tiếp tế';
+    let covered = false;
+    for (const a of this.actors) {
+      if (a.spec.air) continue;
+      if (a.side === side && a.spec.zone && ready(a) && dist2(a, p) <= a.spec.zone ** 2) covered = true;
+      const distance = Math.max(Math.abs(a.x - x), Math.abs(a.z - z));
+      if (!a.spec.speed && distance < a.radius + 2) return 'Cần cách nhà khác ít nhất 2 ô';
+      if (a.spec.speed && distance < a.radius + .5) return 'Có quân trên nền xây';
+    }
+    return covered ? '' : 'Đặt toàn bộ nền trong vùng xây';
+  }
+
   siteError(side: Side, kind: Base, p: Point) {
-    const spec = SPECS[kind], r = spec.radius;
+    const spec = SPECS[kind];
     if (this.count(side, kind) >= spec.limit!) return 'Đã đạt giới hạn công trình này';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
     if (this.actors.filter(a => a.side === side && a.build > 0).length >= BUILD_LIMIT) return 'Hai đội xây dựng đang bận';
-    if (dist2(p, this.hqs[side]) > FORT * FORT || Math.abs(p.x) > X - r - 1.5 ||
-        Math.abs(p.z) > Z - r - 1.5) return 'Chọn vị trí trong vành đai căn cứ';
-    if (RIDGES.some(b => dist2(b, p) < (b.radius + r + 2) ** 2)) return 'Quá gần vách núi';
-    for (const a of this.actors) {
-      if (!a.spec.air && dist2(a, p) < (a.radius + r + (a.spec.speed ? .5 : 2.1)) ** 2) {
-        return a.spec.speed ? 'Có quân tại vị trí này' : 'Cần chừa đường giữa các công trình';
-      }
+    for (let i = 0; i < spec.size; i++) for (let j = 0; j < spec.size; j++) {
+      const error = this.cellError(side, p.x - spec.radius + i + .5, p.z - spec.radius + j + .5);
+      if (error) return error;
     }
     return '';
   }
 
-  build(side: Side, kind: Base, p: Point) {
+  build(side: Side, kind: Base, point: Point) {
+    const p = snapBuilding(kind, point);
     const error = this.siteError(side, kind, p);
     if (error) return error;
     this.armies[side].cash -= SPECS[kind].cost;
     this.spawn(kind, side, p.x, p.z, true);
     this.obstacles();
     return '';
+  }
+
+  setRally(point: Point, source?: Actor) {
+    const dest = this.paths.snap(point);
+    if (source) source.rally = dest;
+    else {
+      this.globalRally = dest;
+      for (const a of this.actors) if (!a.side && a.spec.production) a.rally = dest;
+    }
   }
 
   train(a: Actor, kind: Unit) {
@@ -176,12 +224,16 @@ export class Battle {
     return '';
   }
 
-  upgrade(side: Side) {
-    const army = this.armies[side];
-    if (army.level) return 'Đã nâng cấp';
-    if (army.cash < UPGRADE) return 'Thiếu tiếp tế';
-    army.cash -= UPGRADE;
-    army.level++;
+  upgrade(a: Actor) {
+    if (!ready(a) || a.spec.speed || a.tier >= 3) return 'Không thể nâng cấp';
+    const army = this.armies[a.side], cost = upgradeCost(a);
+    if (army.cash < cost) return 'Thiếu tiếp tế';
+    army.cash -= cost;
+    const old = a.spec;
+    a.spec = profile(a.kind, this.tech[a.side][a.kind], ++a.tier);
+    a.hp += a.spec.hp - old.hp;
+    if (a.kind === 'hq') army.level = 1;
+    this.effects.push({ type: 'built', x: a.x, y: 0, z: a.z, size: a.radius, side: a.side });
     return '';
   }
 
@@ -194,6 +246,7 @@ export class Battle {
         x: clamp(p.x + Math.cos(angle) * dist, -X + 1.6, X - 1.6),
         z: clamp(p.z + Math.sin(angle) * dist, -Z + 1.6, Z - 1.6),
       };
+      a.hold = false;
       a.order = { ...(a.spec.air ? point : this.paths.snap(point)), focus: focus && canHit(a, focus) ? focus : null, rush };
       a.target = null;
       a.navigateAt = a.scanAt = 0;
@@ -202,7 +255,7 @@ export class Battle {
 
   private produce(a: Actor) {
     const k = a.queue[0];
-    if (!k || (a.production += STEP) < SPECS[k].seconds) return;
+    if (!k || (a.production += STEP * a.spec.production / 100) < SPECS[k].seconds) return;
     // Distribute exits around each factory and prefer the front of the base.
     for (let i = 0; i < 24; i++) {
       const rad = a.radius + 1.85 + Math.floor(i / 12) * 1.7;
@@ -216,7 +269,7 @@ export class Battle {
       if (a.rally) this.command([unit], a.rally);
       else {
         const dz = (unit.id % 9 - 4) * 1.85;
-        this.command([unit], { x: a.side ? 23 : -23, z: dz });
+        this.command([unit], { x: hqX(a.side) + (a.side ? -13 : 13), z: dz });
       }
       if (a.side === 0) this.notify(SPECS[k].name + ' đã sẵn sàng', 1.5);
       return;
@@ -225,8 +278,18 @@ export class Battle {
 
   private economy() {
     for (const side of [0, 1] as const) {
-      let income = 6;
-      for (const a of this.actors) if (a.kind === 'mine' && ready(a) && a.side === side) income += 4;
+      let income = 0;
+      const workshops = this.actors.filter(a => a.side === side && a.spec.heal && ready(a));
+      for (const a of this.actors) {
+        if (a.spec.speed || a.side !== side || !ready(a)) continue;
+        income += a.spec.income;
+        if (a.hp >= a.spec.hp) continue;
+        let heal = 0;
+        for (const w of workshops) {
+          if (a !== w && dist2(a, w) <= w.spec.repairRange ** 2) heal = Math.max(heal, w.spec.heal);
+        }
+        a.hp = Math.min(a.spec.hp, a.hp + heal * STEP * 6);
+      }
       for (const b of this.relays) if (b.owner === side) income += 5;
       this.armies[side].income = income;
     }
@@ -246,6 +309,7 @@ export class Battle {
       if (r.control >= 1) r.owner = 0;
       else if (r.control <= -1) r.owner = 1;
       else if ((r.control <= 0 && old === 0) || (r.control >= 0 && old === 1)) r.owner = null;
+      if (r.owner === 0) this.captured = true;
       if (r.owner !== old) this.notify(r.owner === 0 ? 'Chiếm trạm • +5 tiếp tế/giây' :
         r.owner === 1 ? 'Địch đã chiếm một trạm' : 'Trạm tiếp tế mất quyền kiểm soát');
     }
@@ -266,7 +330,10 @@ export class Battle {
     }
     if (a.order?.rush) return null;
     if (a.order?.focus) return a.order.focus;
-    if (a.target && (!alive(a.target) || !a.target.seen || dist2(a, a.target) > (a.spec.range + a.target.radius) ** 2)) {
+    // Shared spotting lets artillery fire beyond its own vision. Only a
+    // personal sighting can trigger movement, and hold suppresses pursuit.
+    const reach = a.spec.speed && !a.hold ? Math.max(a.spec.sight, a.spec.range) : a.spec.range;
+    if (a.target && (!alive(a.target) || !a.target.seen || dist2(a, a.target) > (reach + a.target.radius) ** 2)) {
       a.target = null;
     }
     if (a.scanAt <= this.time) {
@@ -275,8 +342,9 @@ export class Battle {
       for (const b of this.actors) {
         if (a.side === b.side || !b.seen || !alive(b) || !canHit(a, b)) continue;
         const d = dist2(a, b);
-        if (d > (a.spec.range + b.radius) ** 2) continue;
-        const score = d + (b.spec.gun ? 0 : 130) - (b.spec.air && a.kind === 'aa' ? 125 : 0) - (a.target === b ? 24 : 0);
+        if (d > (reach + b.radius) ** 2) continue;
+        const score = d + (b.spec.gun ? 0 : 130) + (d <= (a.spec.range + b.radius) ** 2 ? 0 : 160)
+          - (b.spec.air && a.kind === 'aa' ? 360 : 0) - (a.target === b ? 24 : 0);
         if (score < best) { best = score; a.target = b; }
       }
     }
@@ -303,7 +371,7 @@ export class Battle {
       age: 0, duration, damage: a.spec.damage * mult, splash: a.spec.splash ?? 0,
       target: b, visible: seen,
     });
-    a.reload = a.spec.cycle;
+    a.reload = a.spec.cycle + Math.max(-STEP, a.reload);
     a.kick = 1;
     if (visible(a)) this.effects.push({ type: 'shot', x, z, y, side: a.side, gun, size: len });
   }
@@ -319,7 +387,7 @@ export class Battle {
         if (d >= s.splash) continue;
         factor = 1 - d / s.splash * .8;
       }
-      b.hp -= s.damage * factor;
+      b.hp -= s.damage * factor * 100 / (100 + b.spec.armor);
       b.hit = .5;
       if (b.side === 0 && !b.spec.speed) this.attackUntil = this.time + 4;
       if (b.hp > 0) continue;
@@ -331,10 +399,14 @@ export class Battle {
     }
   }
 
-  private walk(a: Actor) {
-    const order = a.order!;
-    const goal = order.focus ?? order;
-    if (!order.focus && dist2(a, goal) < (.4 + a.radius * .86) ** 2) { a.order = null; return; }
+  private walk(a: Actor, target: Actor | null) {
+    const goal = target ?? a.order!;
+    if (!target && a.order?.route?.length && dist2(a, goal) < 3.4 ** 2) {
+      const dest = a.order.route.shift()!;
+      Object.assign(a.order, a.spec.air ? dest : this.paths.snap(dest));
+      a.navigateAt = 0;
+    }
+    if (!target && !a.order?.route?.length && dist2(a, goal) < (.4 + a.radius * .86) ** 2) { a.order = null; return; }
     if (!a.next || a.navigateAt <= this.time || dist2(a, a.next) < .22) {
       a.next = a.spec.air ? goal : this.paths.waypoint(a, goal);
       a.navigateAt = this.time + .35;
@@ -382,41 +454,59 @@ export class Battle {
   }
 
   private brain() {
-    const team = this.armies[1];
+    const team = this.armies[1], ai = this.ai;
+    // Slots are relative to the HQ. Use the same grid, price, queue and
+    // visibility rules as the player; higher ranks coordinate earlier waves.
     const plan: [Base, number, number, number][] = [
-      ['factory', 31, -7, 0], ['mine', 42, 5, 14], ['tower', 26, 9, 44],
-      ['airfield', 39, -12, 67], ['mine', 29, -14, 95], ['tower', 25, -9, 126],
+      ['barracks', -.5, 7.5, 0], ['factory', -2.5, -9.5, 0], ['mine', 7, 5, 16],
+      ['tower', -10, -1, 18], ['tower', -10, 9, 45],
+      ['airfield', 9.5, -3.5, 68], ['yard', -11, -9, 82], ['mine', 5, -12, 110],
     ];
-    for (const [k, x, z, after] of plan) {
-      if (after > this.time || this.actors.some(a => a.side && a.kind === k && a.x === x && a.z === z)) continue;
+    for (const [k, dx, z, after] of plan) {
+      const x = HOME + dx;
+      if (this.time < after / (1 + ai.tech * .11) ||
+          this.actors.some(a => a.side && a.kind === k && a.x === x && a.z === z)) continue;
       if (!this.build(1, k, { x, z })) break;
     }
-    if (!this.count(1, 'barracks')) this.build(1, 'barracks', { x: 35, z: 7 });
-    if (this.time > 115 && team.cash > 520) this.upgrade(1);
-
-    const producers = this.actors.filter(a => a.side && ready(a) && !a.queue.length && !a.spec.speed);
+    if (this.time > 140 - ai.tech * 11 && team.cash > 525) {
+      const upgrade = this.actors.find(a => a.side && !a.spec.speed && ready(a) && a.tier < (ai.tech > 3 ? 3 : 2));
+      if (upgrade) this.upgrade(upgrade);
+    }
+    const producers = this.actors.filter(a => a.side && ready(a) && !a.queue.length && a.spec.production);
     const candidates = TROOPS.filter(k => producers.some(a => a.kind === SPECS[k].producer));
-    if (candidates.length && team.count < Math.min(this.cap(1), 10 + Math.floor(this.time / 14))) {
-      const k = candidates[this.aiChoice % candidates.length];
+    if (candidates.length && team.count < Math.min(this.cap(1), ai.reserve + Math.floor(this.time / 15))) {
+      const airThreat = ai.tech >= 2 && this.actors.some(a => !a.side && a.seen && a.spec.air);
+      const k = airThreat && this.count(1, 'aa') < 3 && candidates.includes('aa') ? 'aa' : candidates[this.aiChoice % candidates.length];
       const reserve = this.time < 75 ? 145 : 0;
       if (team.cash >= SPECS[k].cost + reserve && !this.train(producers.find(a => a.kind === SPECS[k].producer)!, k)) this.aiChoice++;
     }
     const army = this.actors.filter(a => a.side && a.spec.speed);
-    const intruder = this.actors.find(a => !a.side && a.seen && a.x > 16);
+    const intruder = this.actors.find(a => !a.side && a.seen && a.x > HOME - 22);
     if (intruder) {
-      const defense = army.filter(a => a.x > 8 && !a.order?.focus);
+      const defense = army.filter(a => a.x > HOME - 31 && !a.order?.focus && canHit(a, intruder));
       this.command(defense, intruder, intruder);
     } else if (this.time >= this.nextWave && army.length >= 4) {
-      const group = army.filter(a => a.x > 5).slice(0, Math.min(army.length - 2, 5 + this.wave * 2));
-      this.command(group, this.hqs[0]);
-      this.wave++;
-      this.nextWave = this.time + Math.max(27, 46 - this.wave * 3);
-    } else {
-      const relay = this.relays.find(r => r.owner !== 1 && !army.some(a => !a.spec.air && (dist2(a, r) < 24 || (a.order && dist2(a.order, r) < 10))));
-      if (relay && this.time > 12) {
-        const patrol = army.filter(a => !a.spec.air && !a.order && a.x > 15).slice(0, 2);
-        if (patrol.length === 2) this.command(patrol, relay);
+      const group = army.filter(a => a.x > 5).slice(0, Math.min(army.length - 2, ai.size + this.wave * 2));
+      if (group.length >= 2) {
+        // Alternate crossings between missions and waves. Seasoned armies
+        // split off a second approach. Sight-driven combat interrupts the
+        // route without overwriting the next waypoint.
+        const lanes = [2, 1, 3, 0, 4];
+        for (const [index, unit] of group.entries()) {
+          const flank = ai.tech >= 3 && index % 3 === 2 ? 2 : 0;
+          const lane = lanes[(this.firstLane + this.wave + flank) % lanes.length];
+          const z = BRIDGES[lane] + (index % 3 - 1) * 1.45;
+          this.command([unit], { x: 7, z });
+          unit.order!.route = [{ x: -7, z }, { x: -HOME, z: 0 }];
+        }
+        this.wave++;
+        this.nextWave = this.time + Math.max(22, ai.interval - this.wave * 2);
       }
+    } else if (this.time > 22 - ai.tech * 2) {
+      const relay = this.relays.find(r => r.owner !== 1 && !army.some(a => !a.spec.air &&
+        (dist2(a, r) < 24 || (a.order && dist2(a.order, r) < 10))));
+      const patrol = army.filter(a => !a.spec.air && !a.order && a.x > HOME - 20);
+      if (relay && patrol.length >= 4) this.command(patrol.slice(0, 2), relay);
     }
   }
 
@@ -428,7 +518,7 @@ export class Battle {
       this.economy();
       this.updateVision();
     }
-    if (this.tick % 60 === 0) this.brain();
+    if (this.tick % this.ai.cadence === 0) this.brain();
     for (const army of this.armies) army.cash += army.income * STEP;
     for (const a of this.actors) {
       a.oldX = a.x; a.oldZ = a.z;
@@ -437,7 +527,7 @@ export class Battle {
       a.moving = false;
       a.hit = Math.max(0, a.hit - STEP);
       a.kick = Math.max(0, a.kick - STEP * 4);
-      a.reload -= STEP;
+      a.reload = a.reload > 0 ? a.reload - STEP : 0;
       if (a.build > 0) {
         a.build = Math.max(0, a.build - STEP);
         a.hp = Math.min(a.spec.hp, a.hp + a.spec.hp * .8 * STEP / a.spec.seconds);
@@ -446,9 +536,11 @@ export class Battle {
       }
       if (a.queue.length) this.produce(a);
       if (!a.spec.gun) continue;
+      const previous = a.target;
       const target = this.acquire(a);
+      if (previous !== target) a.navigateAt = 0;
       const firing = target && dist2(a, target) <= (a.spec.range + target.radius) ** 2;
-      if (!firing && a.order) this.walk(a);
+      if (!firing && a.spec.speed && (target || a.order)) this.walk(a, target);
       const turn = shortTurn((target ? heading(a, target) : a.yaw) - a.aim);
       a.aim += clamp(turn, -STEP * 7, STEP * 7);
       if (target && firing && a.reload <= 0 && Math.abs(turn) < .21) this.fire(a, target);

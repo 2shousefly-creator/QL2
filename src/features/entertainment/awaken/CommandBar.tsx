@@ -1,30 +1,16 @@
 import React from 'react';
 import {
-  ArrowUpCircle, Building2, Check, Crosshair, Factory, Flag, Fuel, Hammer,
-  Hand, Landmark, Package, PlaneLanding, Radar, Scan, Shield, Tent, Undo2, Users, Wrench, X, Zap,
+  ArrowUpCircle, Building2, Check, Crosshair, Flag, Hammer,
+  Hand, Package, Scan, Shield, Undo2, Users, Wrench, X, Zap,
 } from 'lucide-react';
-import { BUILDINGS, SPECS, TROOPS, UPGRADE, type Base, type Kind, type Unit } from './arsenal';
-import { ready, type Actor } from './battle';
+import { BUILDINGS, SPECS, TROOPS, type Base, type Kind, type Unit } from './arsenal';
+import { portraitStyle } from './portraits';
+import { statText } from './career';
+import { ready, productionLeft, upgradeCost, type Actor } from './battle';
 import type { Commander } from './commander';
 
-const icons = { hq: Landmark, tower: Radar, barracks: Tent, mine: Fuel, factory: Factory, airfield: PlaneLanding };
-const profiles: Record<Unit, string> = {
-  rifle: 'M16 10a4 4 0 1 1 8 0v3h-8zm-3 5h11l4 4h6v-2h11v3h-8v3H25l-3-2v6l5 6-2 5-7-8-4 8H9l5-12v-6h-4z',
-  rpg: 'M15 9a4 4 0 1 1 8 0v3h-8zM3 13h29l4-2 10 4-10 4-4-2H3zm11 5h10l2 5 6-4 2 4-10 6-3-2 7 11h-6l-5-7-3 7H8l6-13z',
-  scout: 'M4 19h7l5-7h11l6 7 9 2 2 7H3zm5 10a5 5 0 1 0 10 0zm20 0a5 5 0 1 0 10 0zM18 8h16v2H18z',
-  tank: 'M3 24h40l-5 8H9zM5 19l6-4h19l6 3 8 1v4H4zm7-5 4-6h11l4 3h16v3zm5-7V5h6v2z',
-  guns: 'M3 25h39l-5 7H9zM4 18l5-5h16l8 6h8v5H4zm17-6L43 3l2 3-21 10zM8 8h9v4H8z',
-  aa: 'M4 24h40l-6 8H10zm2-5h6l4-6h11l6 6h9v4H6zM20 12 36 1l2 2-14 11zm8 1L44 3l2 3-16 10zM8 6h9v5H8z',
-  heli: 'M3 12l5 5 10 1 5-5h10l9 5 4 6-6 3H21l-6-6-12-1zM8 8h36v2H28v3h-4v-3H8zm15 19h3v3h10v-3h3v3h5v2H16v-2h7zM1 10h3v12H1z',
-  drone: 'M22 4h4l3 10 16 7v4l-16-2v5l6 5v3l-11-2-11 2v-3l6-5v-5L3 25v-4l16-7z',
-};
-
-export function Insignia({ kind }: { kind: Kind }) {
-  if (kind in icons) {
-    const Icon = icons[kind as Base];
-    return <Icon size={24} strokeWidth={1.8} />;
-  }
-  return <svg aria-hidden="true" viewBox="0 0 48 40" fill="currentColor" width="32" height="26"><path d={profiles[kind as Unit]} /></svg>;
+export function Portrait({ kind }: { kind: Kind }) {
+  return <span className="aw-portrait" role="img" aria-label={SPECS[kind].name} style={portraitStyle(kind)} />;
 }
 
 function Cost({ amount }: { amount: number }) {
@@ -45,15 +31,17 @@ function Catalog({ cmd }: { cmd: Commander }) {
       {kinds.map(k => {
         const spec = SPECS[k];
         const owned = b.count(0, k);
-        const locked = spec.producer && !b.actors.some(a => !a.side && ready(a) && a.kind === spec.producer);
+        const producer = build ? undefined : cmd.producer(k as Unit);
+        const seconds = producer ? Math.ceil(spec.seconds * 100 / producer.spec.production) : spec.seconds;
+        const locked = !build && !producer;
         const full = build && owned >= spec.limit!;
         const queued = b.actors.reduce((n, a) => n + (a.side ? 0 : a.queue.filter(job => job === k).length), 0);
         return <button className="aw-card" key={k} data-locked={locked || full || undefined}
           onClick={() => build ? cmd.plan(k as Base) : cmd.train(k as Unit)}
           disabled={!!full || (build && b.armies[0].cash < spec.cost)}>
-          <span className="aw-unit"><Insignia kind={k} /><b>{spec.name}</b></span>
+          <span className="aw-unit"><Portrait kind={k} /><b>{spec.name}{build && <em> · {spec.size}×{spec.size}</em>}</b></span>
           <small>{locked ? 'Cần ' + SPECS[spec.producer!].name : spec.role}</small>
-          <span className="aw-meta"><Cost amount={spec.cost} />{spec.seconds}s
+          <span className="aw-meta"><Cost amount={spec.cost} />{seconds}s
             <strong>{build ? owned + '/' + spec.limit : queued ? '+' + queued + ' chờ' : '×' + owned}</strong>
           </span>
         </button>;
@@ -65,30 +53,52 @@ function Catalog({ cmd }: { cmd: Commander }) {
 function BaseActions({ a, cmd }: { a: Actor; cmd: Commander }) {
   const { b } = cmd;
   const options = TROOPS.filter(k => SPECS[k].producer === a.kind);
-  const job = a.queue[0];
+  const job = a.queue[0], s = a.spec;
+  const cost = upgradeCost(a);
+  const strength = (s.damage * (1 + .15 * b.armies[a.side].level)).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const action = (result: string, done: string) => { b.notify(result || done); cmd.refresh(); };
   return <>
-    <div className="aw-overline aw-panel">
-      <strong>{a.spec.name}</strong>
-      <span>{Math.ceil(a.hp)} / {a.spec.hp} HP</span>
-      {a.build > 0 ? <b>Còn {Math.ceil(a.build)}s</b> : job ?
-        <><b>{SPECS[job].name} • {Math.ceil(SPECS[job].seconds - a.production)}s • {a.queue.length}/5</b>
-          <button onClick={() => { b.cancel(a); cmd.refresh(); }} aria-label="Hủy đơn cuối và hoàn tiếp tế"><Undo2 size={16} />Hủy cuối</button></> :
-        <span>{a.kind === 'hq' && b.armies[0].level ? 'Hỏa lực +15%' : a.spec.role}</span>}
+    <div className="aw-building aw-panel">
+      <Portrait kind={a.kind} />
+      <div className="aw-ident">
+        <strong>{a.side ? 'Địch · ' : ''}{s.name} · Cấp {a.tier}</strong>
+        <span>{Math.ceil(a.hp)} / {s.hp} HP</span>
+        <progress value={a.hp} max={s.hp} />
+      </div>
+      <div className="aw-vitals">
+        <span>Giáp <b>{s.armor}</b></span><span>Nhìn <b>{s.sight} ô</b></span>
+        {s.zone > 0 && <span>Xây <b>{s.zone} ô</b></span>}
+        {s.heal > 0 && <span>Hồi <b>{s.heal} HP/s · {s.repairRange} ô</b></span>}
+        {s.income > 0 && <span>Thu <b>+{s.income}/s</b></span>}
+        {a.kind === 'hq' && <span>Quân <b>{b.cap(a.side)} · +{b.armies[a.side].level * 15}% lực</b></span>}
+        {s.production > 0 && <span>Sản xuất <b>{s.production}%</b></span>}
+        {s.gun && <span>Đất + không <b>{strength}/phát · {s.range} ô · {statText(s, 'cycle')}/phút</b></span>}
+      </div>
+      {a.build > 0 && <b>Đang xây · {Math.ceil(a.build)}s</b>}
+      {!!job && !a.side && <div className="aw-lineup">
+        {a.queue.map((k, i) => <div key={i} title={SPECS[k].name}>
+          <Portrait kind={k} />
+          <progress max={SPECS[k].seconds} value={i ? 0 : Math.min(a.production, SPECS[k].seconds)} />
+        </div>)}
+        <span>{Math.ceil(productionLeft(a))}s<br />{a.queue.length}/5</span>
+        <button onClick={() => { b.cancel(a); cmd.refresh(); }} aria-label="Hủy đơn cuối và hoàn tiếp tế"><Undo2 size={15} />Hủy cuối</button>
+      </div>}
+      <button className="aw-icon" aria-label="Bỏ chọn" onClick={() => cmd.cancel()}><X /></button>
     </div>
-    <div className="aw-strip aw-panel">
+    {!a.side && <div className="aw-strip aw-panel aw-base-strip">
       {ready(a) && options.map(k => <button key={k} className="aw-train" onClick={() => cmd.train(k, a)}>
-        <Insignia kind={k} /><span>{SPECS[k].name}</span><Cost amount={SPECS[k].cost} />
+        <Portrait kind={k} /><span>{SPECS[k].name}</span><Cost amount={SPECS[k].cost} />
       </button>)}
       {ready(a) && !!options.length && <button aria-pressed={cmd.mode === 'rally'} onClick={() => cmd.setMode('rally')}><Flag />Tập kết</button>}
-      {a.kind === 'hq' && !b.armies[0].level && <button className="aw-wide" onClick={() => action(b.upgrade(0), 'Hỏa lực +15% • Quân số +6')}>
-        <ArrowUpCircle /><span>+15% sát thương · +6 chỗ</span><Cost amount={UPGRADE} /></button>}
+      {ready(a) && a.tier < 3 && <button title="Tăng máu, giáp, tầm nhìn và hiệu suất" disabled={b.armies[0].cash < cost}
+        onClick={() => action(b.upgrade(a), s.name + ' lên cấp ' + a.tier)}>
+        <ArrowUpCircle /><span>Nâng cấp {a.tier + 1}</span><Cost amount={cost} /></button>}
       {ready(a) && a.hp < a.spec.hp && <button onClick={() => action(b.repair(a), 'Đã sửa chữa')}>
         <Wrench /><span>Sửa chữa</span><Cost amount={Math.ceil((a.spec.hp - a.hp) * .16)} /></button>}
       {!options.length && <button onClick={() => cmd.setMenu('build')}><Hammer />Xây dựng</button>}
       {!options.length && <button onClick={() => cmd.setMenu('train')}><Users />Gọi quân</button>}
-      <button aria-label="Bỏ chọn" onClick={() => cmd.cancel()}><X />Đóng</button>
-    </div>
+      {a.kind === 'hq' && <button aria-pressed={cmd.mode === 'global'} onClick={() => cmd.setMode('global')}><Flag />Tập kết tất cả</button>}
+    </div>}
   </>;
 }
 
@@ -102,13 +112,13 @@ function Squad({ cmd }: { cmd: Commander }) {
       <strong>{group ? selected.length + ' quân' : a.spec.name}</strong>
       {group ? types.map(k => <button key={k} title={SPECS[k].name}
         onClick={() => cmd.select(selected.filter(a => a.kind === k))}>
-        <Insignia kind={k} />{selected.filter(a => a.kind === k).length}
-      </button>) : <><b>{Math.ceil(a.hp)} HP</b><span>{a.spec.role}</span></>}
+        <Portrait kind={k} />{selected.filter(a => a.kind === k).length}
+      </button>) : <><b>{Math.ceil(a.hp)} HP</b><span>Giáp {a.spec.armor} · Nhìn {a.spec.sight} · Bắn {a.spec.range} ô · {a.hold ? 'Giữ chốt' : 'Tự truy kích'}</span></>}
     </div>
     <div className="aw-strip aw-panel">
       <button className="aw-attack" onClick={() => cmd.assault()}><Crosshair />Đánh HQ</button>
       <button aria-pressed={cmd.mode === 'rush'} onClick={() => cmd.setMode('rush')}><Zap />Di chuyển</button>
-      <button onClick={() => cmd.stop()}><Hand />Dừng</button>
+      <button aria-pressed={selected.every(a => a.hold)} onClick={() => cmd.stop()}><Hand />{selected.every(a => a.hold) ? 'Truy kích' : 'Dừng'}</button>
       <button onClick={() => cmd.all()}><Users />Tất cả</button>
       <button aria-pressed={cmd.mode === 'box'} onClick={() => cmd.setMode('box')}><Scan />Khoanh</button>
       <button onClick={() => cmd.cancel()}><X />Bỏ chọn</button>
@@ -135,6 +145,7 @@ export function CommandBar({ cmd }: { cmd: Commander }) {
         <button onClick={() => cmd.setMenu('train')}><Shield />Gọi quân</button>
         <button onClick={() => cmd.all()}><Users />Tất cả</button>
         <button aria-pressed={cmd.mode === 'box'} onClick={() => cmd.setMode('box')}><Scan />Khoanh</button>
+        <button aria-pressed={cmd.mode === 'global'} onClick={() => cmd.setMode('global')}><Flag />Tập kết tất cả</button>
         <button onClick={() => cmd.home()}><Building2 />Căn cứ</button>
       </div>}
   </div>;

@@ -14,6 +14,7 @@ export class Paths {
   private solid = new Uint8Array(SIZE);
   private queue = new Uint16Array(SIZE);
   private fields = new Map<number, Uint16Array>();
+  private spare: Uint16Array[] = [];
 
   constructor() {
     for (let i = 0; i < SIZE; i++) {
@@ -26,13 +27,14 @@ export class Paths {
   }
 
   rebuild(bases: Obstacle[]) {
+    for (const field of this.fields.values()) this.spare.push(field);
     this.fields.clear();
     this.solid.set(this.terrain);
     for (const b of bases) {
       const r = b.radius + .85;
       for (let z = Math.floor(b.z - r); z <= b.z + r; z++) {
         for (let x = Math.floor(b.x - r); x <= b.x + r; x++) {
-          if ((x + .5 - b.x) ** 2 + (z + .5 - b.z) ** 2 < r * r) this.solid[cell(x, z)] = 1;
+          if (Math.max(Math.abs(x + .5 - b.x), Math.abs(z + .5 - b.z)) < r) this.solid[cell(x, z)] = 1;
         }
       }
     }
@@ -64,7 +66,13 @@ export class Paths {
   private distances(goal: number) {
     const cached = this.fields.get(goal);
     if (cached) return cached;
-    const field = new Uint16Array(SIZE);
+    if (this.fields.size >= 48) {
+      const oldest = this.fields.keys().next().value!;
+      this.spare.push(this.fields.get(oldest)!);
+      this.fields.delete(oldest);
+    }
+    const field = this.spare.pop() ?? new Uint16Array(SIZE);
+    field.fill(0);
     this.queue[0] = goal;
     field[goal] = 1;
     let head = 0, tail = 1;
@@ -79,15 +87,26 @@ export class Paths {
         }
       }
     }
-    if (this.fields.size >= 48) this.fields.delete(this.fields.keys().next().value!);
     this.fields.set(goal, field);
     return field;
+  }
+
+  private clearPath(p: Point, i: number) {
+    const vx = cx(i) - p.x, vz = cz(i) - p.z;
+    const samples = Math.ceil((Math.abs(vx) + Math.abs(vz)) * 2);
+    for (let s = 1; s <= samples; s++) {
+      if (!this.open(p.x + vx * s / samples, p.z + vz * s / samples)) return false;
+    }
+    return true;
   }
 
   waypoint(p: Point, target: Point): Point {
     const goal = this.nearest(target);
     let i = cell(p.x, p.z);
     if (this.solid[i]) return this.snap(p);
+    // A moving contact changes cells often. A direct approach on open
+    // ground avoids flooding the entire map on every retarget.
+    if (this.clearPath(p, goal)) return { x: cx(goal), z: cz(goal) };
     const field = this.distances(goal);
     // Skip ahead a few cells when there is line of sight, avoiding stair steps.
     let best = i;
@@ -102,13 +121,7 @@ export class Paths {
       else if (field[i + W] === field[i] - 1) j += W;
       else if (field[i - W] === field[i] - 1) j -= W;
       if (j === i || !field[j]) break;
-      const vx = cx(j) - p.x, vz = cz(j) - p.z;
-      const samples = Math.ceil((Math.abs(vx) + Math.abs(vz)) * 2);
-      let clear = true;
-      for (let s = 1; s <= samples; s++) {
-        if (!this.open(p.x + vx * s / samples, p.z + vz * s / samples)) { clear = false; break; }
-      }
-      if (!clear) break;
+      if (!this.clearPath(p, j)) break;
       i = best = j;
     }
     return { x: cx(best), z: cz(best) };

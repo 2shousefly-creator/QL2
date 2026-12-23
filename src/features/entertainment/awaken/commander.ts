@@ -1,14 +1,16 @@
 import { altitude, clamp, SPECS, X, Z, type Base, type Point, type Unit } from './arsenal';
-import { alive, Battle, canHit, ready, visible, type Actor } from './battle';
+import { alive, Battle, canHit, ready, snapBuilding, visible, type Actor } from './battle';
 import { View, SIN } from './view';
 import type { AudioBus } from './audio';
 
-type Mode = 'box' | 'rush' | 'rally' | null;
+import type { Career } from './career';
+
+type Mode = 'box' | 'rush' | 'rally' | 'global' | null;
 type Cursor = { x: number; y: number };
 export const armyName = (a: Actor) => a.spec.name + (a.side ? ' địch' : '');
 
 export class Commander {
-  readonly b = new Battle();
+  readonly b: Battle;
   readonly view = new View();
   selected: Actor[] = [];
   mode: Mode = null;
@@ -29,7 +31,7 @@ export class Commander {
   private right = false;
   private holding = false;
 
-  constructor(private audio: AudioBus, readonly refresh: () => void) {}
+  constructor(private audio: AudioBus, readonly refresh: () => void, career: Career) { this.b = new Battle(career); }
 
   get base() {
     const a = this.selected[0];
@@ -43,6 +45,7 @@ export class Commander {
   }
 
   cleanup() {
+    if (this.base?.side && !visible(this.base)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
       this.selected = this.selected.filter(alive);
       if (!this.selected.length) this.resetTools();
@@ -89,15 +92,18 @@ export class Commander {
 
   plan(kind: Base) {
     this.resetTools();
-    const home = this.b.hqs[0];
-    this.view.pan(home.x + 2, home.z);
+    // Prefer the selected construction yard or the closest coverage source.
+    const d = (a: Actor) => Math.hypot(a.x - this.view.x, a.z - this.view.z);
+    const home = this.base?.spec.zone && ready(this.base) ? this.base :
+      this.b.actors.filter(a => !a.side && a.spec.zone && ready(a)).sort((a, b) => d(a) - d(b))[0] ?? this.b.hqs[0];
+    this.view.pan(home.x, home.z);
     this.placement = { kind, point: null };
     // A valid initial site lets small screens place even a large hangar with
     // one confirmation. Tapping the terrain moves this preview before payment.
-    for (let radius = 8; radius <= 15 && !this.placement.point; radius += 2) {
+    for (let radius = 8; radius <= home.spec.zone && !this.placement.point; radius += 2) {
       for (let j = 0; j < 24; j++) {
         const a = (j + 3) * Math.PI / 12;
-        const p = { x: Math.round(home.x + Math.cos(a) * radius), z: Math.round(Math.sin(a) * radius) };
+        const p = snapBuilding(kind, { x: home.x + Math.cos(a) * radius, z: home.z + Math.sin(a) * radius });
         if (!this.b.siteError(0, kind, p)) { this.placement.point = p; break; }
       }
     }
@@ -117,11 +123,16 @@ export class Commander {
     this.refresh();
   }
 
+  producer(kind: Unit) {
+    const time = (a: Actor) => a.queue.length >= 5 ? Infinity :
+      (SPECS[kind].seconds + a.queue.reduce((n, k) => n + SPECS[k].seconds, 0) - a.production) / a.spec.production;
+    return this.b.actors.filter(a => !a.side && a.kind === SPECS[kind].producer && ready(a))
+      .sort((a, b) => time(a) - time(b))[0];
+  }
+
   train(kind: Unit, producer?: Actor) {
     const spec = SPECS[kind];
-    const found = producer ?? this.b.actors
-      .filter(a => !a.side && a.kind === spec.producer && ready(a))
-      .sort((a, b) => a.queue.length - b.queue.length)[0];
+    const found = producer ?? this.producer(kind);
     if (!found) this.b.notify('Cần ' + SPECS[spec.producer!].name);
     else {
       const error = this.b.train(found, kind);
@@ -132,11 +143,13 @@ export class Commander {
   }
 
   stop() {
+    const hold = !this.selected.every(a => a.hold);
     for (const a of this.selected) {
       a.order = a.target = a.next = null;
+      a.hold = hold;
     }
     this.mode = null;
-    this.b.notify('Giữ vị trí');
+    this.b.notify(hold ? 'Giữ vị trí' : 'Tự động truy kích');
     this.refresh();
   }
 
@@ -180,9 +193,13 @@ export class Commander {
     const found = this.pick(cursor);
     if (this.menu) { this.cancel(); return; }
     if (this.placement) {
-      this.placement.point = { x: Math.round(p.x * 2) / 2, z: Math.round(p.z * 2) / 2 };
+      this.placement.point = snapBuilding(this.placement.kind, p);
+    } else if (this.mode === 'global') {
+      this.b.setRally(p);
+      this.mode = null;
+      this.b.notify('Đã đặt điểm tập kết cho mọi nhà sản xuất');
     } else if (this.mode === 'rally' && this.base) {
-      this.base.rally = this.b.paths.snap(p);
+      this.b.setRally(p, this.base);
       this.mode = null;
       this.b.notify('Đã đặt điểm tập kết');
     } else if (this.army && (this.mode === 'rush' || this.right)) {
@@ -196,6 +213,8 @@ export class Commander {
       this.lastTap = this.b.time;
     } else if (this.army) {
       this.order(found ?? p, found);
+    } else if (found && !found.spec.speed) {
+      this.select([found]);
     } else if (found) {
       this.b.notify(armyName(found) + ' • ' + Math.ceil(found.hp) + ' HP');
     } else this.cancel();
@@ -213,7 +232,7 @@ export class Commander {
     if (!found.length) this.b.notify('Không có quân trong vùng chọn');
   }
 
-  private clearGesture = () => {
+  clearGesture = () => {
     this.touches.clear();
     this.start = this.box = null;
     this.holding = false;

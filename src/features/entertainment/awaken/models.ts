@@ -159,6 +159,25 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
     for (const s of signs) barrel(t, .47 * s, 2.34, .49, 1.42, .11, .15);
     return;
   }
+  if (kind === 'yard') {
+    // Open repair bays, travelling crane and counterweight.
+    m.plate(steel, 0, .6, 0, 3.38, .54, 2.72);
+    for (const s of signs) {
+      m.box(armor, s * 1.24, 1.11, .06, .83, 1.39, 2.62);
+      m.box(team, s * 1.24, 1.83, .06, .57, .09, 2.46);
+      m.box(silver, s * 1.24, 1.91, .31, .47, .07, .15);
+      m.box(silver, s * 1.24, 1.91, .31, .15, .07, .47);
+      m.box(gold, s * .25, 2.06, -.11, .14, 2.73, .29);
+    }
+    for (let j = 0; j < 6; j++) m.box(gold, 0, .98 + j * .42, -.12, .61, .08, .14);
+    t.tube(ink, 0, 3.4, 0, .47, .26, 8);
+    t.box(gold, .38, 3.67, 0, 3.32, .33, .32);
+    for (let j = -2; j <= 4; j++) t.box(steel, .4 * j, 3.67, 0, .14, .345, .335, 0, 0, .34);
+    t.box(ink, -1.21, 3.57, 0, .63, .68, .62);
+    t.box(ink, 1.83, 3.01, 0, .05, 1.16, .05);
+    t.box(gold, 1.83, 2.4, 0, .21, .29, .21);
+    return;
+  }
   if (kind === 'airfield') {
     m.tube(steel, -.26, .39, .21, 1.78, .15, 20);
     m.tube(silver, -.26, .485, .21, 1.52, .052, 24);
@@ -236,15 +255,34 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
 
 export type Model = { body: T.BufferGeometry; part?: T.BufferGeometry };
 
-export function model(kind: Kind, side: Side): Model {
+function refit(m: Kit, r: number, tier: number, team: number) {
+  // Modular side armour at II, sensor masts and illuminated shielding at III.
+  for (const s of signs) {
+    const x = r * .88 * s;
+    for (let j = -1; j <= 1; j++) {
+      m.plate(tier === 2 ? steel : silver, x, .77, j * r * .41, r * .28, 1.07, r * .38, .83);
+      m.box(team, x, 1.32, j * r * .41, r * .22, .065, r * .29);
+    }
+    if (tier >= 3) {
+      m.tube(ink, x, 1.91, -r * .57, .09, 2.91, 6);
+      m.tube(edge, x, 2.59, -r * .57, .18, .91, 8);
+      m.tube(team, x, 3.21, -r * .57, .15, .41, 8);
+      m.box(lamp, x, 3.5, -r * .57, .21, .14, .21);
+      m.box(team, 0, .42, s * r * .87, r * 1.48, .14, .15);
+    }
+  }
+}
+
+export function model(kind: Kind, side: Side, tier: number): Model {
   const body = new Kit(), part = new Kit();
-  const armor = side ? 0x99745c : 0x507786;
+  const armor = side ? [0x99745c, 0xb3674a, 0x613e3b][tier - 1] : [0x507786, 0x44628b, 0x193853][tier - 1];
   const color = TEAM[side];
   if (!SPECS[kind].speed) building(body, part, kind, color, armor);
   else if (kind === 'rifle' || kind === 'rpg') infantry(body, part, color, armor, kind === 'rpg');
   else if (kind === 'heli' || kind === 'drone') aircraft(body, part, color, armor, kind === 'heli');
   else vehicle(body, part, kind, color, armor);
+  if (tier > 1) refit(body, SPECS[kind].radius, tier, color);
   const result: Model = { body: body.geometry() };
-  if (['hq','tower','tank','scout','aa','guns','rifle','rpg','heli'].includes(kind)) result.part = part.geometry();
+  if (['hq','yard','tower','tank','scout','aa','guns','rifle','rpg','heli'].includes(kind)) result.part = part.geometry();
   return result;
 }

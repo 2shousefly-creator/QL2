@@ -1,9 +1,9 @@
 import * as T from 'three';
-import { BRIDGES, RELAYS, RIDGES, X, Z, shore } from './arsenal';
+import { HOME, BRIDGES, RELAYS, RIDGES, X, Z, shore } from './arsenal';
 import { Kit, paintCanvas, seed, texture } from './mesh';
 import { ready, type Battle } from './battle';
 
-const EXTENT = 84, DEPTH = 56;
+const EXTENT = 112, DEPTH = 84;
 const dark = 0x414342, slab = 0x9b8c72, sun = 0xe4ac56;
 
 // Shorelines and the walkable grid share the same curve. Bridge decks sit
@@ -64,7 +64,7 @@ function bridge(m: Kit, z: number) {
 }
 
 function desert(image: HTMLImageElement | null, m: Kit) {
-  const ctx = paintCanvas(3024, 2016);
+  const ctx = paintCanvas(3360, 2520);
   const rand = seed(409);
   const px = ctx.canvas.width / (EXTENT * 2);
   ctx.scale(px, px);
@@ -72,7 +72,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
   ctx.fillStyle = '#ce9969';
   ctx.fillRect(-EXTENT, -DEPTH, EXTENT * 2, DEPTH * 2);
   if (image) {
-    for (let i = -3; i <= 2; i++) for (let j = -2; j <= 1; j++) {
+    for (let i = -4; i <= 3; i++) for (let j = -3; j <= 2; j++) {
       ctx.save();
       ctx.translate(i * 28 + 14, j * 28 + 14);
       ctx.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
@@ -93,8 +93,8 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
   };
-  for (let i = 0; i < 260; i++) {
-    stain(rand() * 120 - 60, rand() * 80 - 40, rand() * 11 + 1, rand() * 5 + 1, i % 2 ? '#faf0b53d' : '#7136133b');
+  for (let i = 0; i < 490; i++) {
+    stain(rand() * 180 - 90, rand() * 128 - 64, rand() * 11 + 1, rand() * 5 + 1, i % 2 ? '#faf0b53d' : '#7136133b');
   }
   const road = (x: number, z: number, tx: number, tz: number, size: number) => {
     ctx.save();
@@ -118,11 +118,11 @@ function desert(image: HTMLImageElement | null, m: Kit) {
   };
   for (const s of [-1, 1]) {
     for (const z of BRIDGES) {
-      road(s * 5, z, s * 21, z, 3.5);
-      road(s * 21, z, s * 35, 0, 3.5);
+      road(s * 5, z, s * 39, z, 3.5);
+      road(s * 39, z, s * (HOME - 1), 0, 3.5);
     }
-    for (let i = 0; i < 95; i++) {
-      const z = i * .72 - 34, w = shore(z);
+    for (let i = 0; i < 165; i++) {
+      const z = i * .72 - 59, w = shore(z);
       if (BRIDGES.some(b => Math.abs(z - b) < 3.75)) continue;
       stain(s * (w + .4), z, 2.8, 2.16, '#36271895');
       const r = .25 + rand() * .47;
@@ -130,7 +130,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     }
     // Graded base pads with expansion joints, access lanes and corner paint.
     ctx.save();
-    ctx.translate(s * 36, 0);
+    ctx.translate(s * HOME, 0);
     for (let i = -3; i < 3; i++) for (let j = -4; j < 4; j++) {
       if (Math.hypot(i + .5, j + .5) > 3.8) continue;
       const x = i * 3, z = j * 3;
@@ -156,16 +156,16 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     }
   }
   for (const s of [-1, 1]) {
-    for (let x = -55; x <= 55; x += 5) if (Math.abs(x) > 6) bluff(x, s * (Z + 5 + rand() * 2), 4 + rand() * 2.5, 2.3 + rand() * 3);
-    for (let z = -28; z <= 28; z += 5) bluff(s * (X + 5), z, 4.6 + rand(), 2.3 + rand() * 2.4);
+    for (let x = -X - 5; x <= X + 5; x += 5) if (Math.abs(x) > 6) bluff(x, s * (Z + 5 + rand() * 2), 4 + rand() * 2.5, 2.3 + rand() * 3);
+    for (let z = -Z; z <= Z; z += 5) bluff(s * (X + 5), z, 4.6 + rand(), 2.3 + rand() * 2.4);
   }
   for (const r of RIDGES) {
     bluff(r.x, r.z, r.radius, r.radius * .98);
     bluff(r.x - 1.1, r.z - .4, r.radius * .57, r.radius * 1.29);
   }
-  for (let i = 0; i < 540; i++) {
-    const x = rand() * 96 - X, z = rand() * 60 - Z;
-    if (Math.abs(x) < shore(z) + .38 || (Math.abs(x) > 20 && Math.abs(z) < 16) ||
+  for (let i = 0; i < 1170; i++) {
+    const x = rand() * X * 2 - X, z = rand() * Z * 2 - Z;
+    if (Math.abs(x) < shore(z) + .38 || (Math.abs(x) > HOME - 19 && Math.abs(z) < 16) ||
         BRIDGES.some(b => Math.abs(z - b) < 3.72)) continue;
     const bush = i % 4 === 0, r = rand() * .28 + .08;
     stain(x + .17, z + .08, r * 2, r * 1.36, '#261504aa');
@@ -198,7 +198,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
 
 export class Canyon {
   readonly river = water();
-  private shade = paintCanvas(504, 336);
+  private shade = paintCanvas(EXTENT * 6, DEPTH * 6);
   private veil = texture(this.shade);
   private lastVision = -1;
 
@@ -222,11 +222,11 @@ export class Canyon {
     const c = this.shade;
     c.setTransform(3, 0, 0, 3, EXTENT * 3, DEPTH * 3);
     c.globalCompositeOperation = 'copy';
-    c.fillStyle = '#0a1d33a1';
+    c.fillStyle = '#061321d3';
     c.fillRect(-EXTENT, -DEPTH, EXTENT * 2, DEPTH * 2);
     c.globalCompositeOperation = 'destination-out';
     const clear = (x: number, z: number, r: number) => {
-      const g = c.createRadialGradient(x, z, r - 2.8, x, z, r + 1.4);
+      const g = c.createRadialGradient(x, z, r - 1.6, x, z, r + 1.6);
       g.addColorStop(0, '#000');
       g.addColorStop(1, 'transparent');
       c.fillStyle = g;

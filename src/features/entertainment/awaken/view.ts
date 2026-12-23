@@ -20,8 +20,8 @@ export class View {
 
   updateZoom(value: number, sx = this.width / 2, sy = this.height / 2) {
     const before = this.ground(sx, sy);
-    this.zoom = clamp(value, .48, 2.18);
-    this.scale = Math.max(this.width / 71, this.height / (SIN * 51),
+    this.zoom = clamp(value, .3, 2.75);
+    this.scale = Math.max(this.width / 100, this.height / (SIN * 76),
       this.zoom * Math.min(this.width / 21, this.height / 17.4));
     const after = this.ground(sx, sy);
     this.pan(this.x + before.x - after.x, this.z + before.z - after.z);

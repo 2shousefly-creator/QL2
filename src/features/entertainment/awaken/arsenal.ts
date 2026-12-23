@@ -1,7 +1,7 @@
 export type Side = 0 | 1;
 export type Point = { x: number; z: number };
 export type Gun = 'burst' | 'rocket' | 'cannon' | 'howitzer' | 'flak' | 'bomb';
-export const BUILDINGS = ['hq', 'mine', 'barracks', 'factory', 'airfield', 'tower'] as const;
+export const BUILDINGS = ['hq', 'mine', 'barracks', 'factory', 'airfield', 'tower', 'yard'] as const;
 export const TROOPS = ['rifle', 'rpg', 'scout', 'tank', 'guns', 'aa', 'heli', 'drone'] as const;
 export type Base = typeof BUILDINGS[number];
 export type Unit = typeof TROOPS[number];
@@ -13,6 +13,7 @@ export interface Profile {
   cost: number;
   seconds: number;
   hp: number;
+  armor: number;
   radius: number;
   height: number;
   speed: number;
@@ -26,56 +27,72 @@ export interface Profile {
   antiAir?: boolean;
   producer?: Base;
   limit?: number;
+  size: number;
+  income: number;
+  production: number;
+  zone: number;
+  heal: number;
+  repairRange: number;
 }
 
-function structure(name: string, role: string, cost: number, seconds: number, hp: number,
-  radius: number, height: number, limit: number): Profile {
-  return { name, role, cost, seconds, hp, radius, height, speed: 0, sight: 12, limit, range: 0, damage: 0, cycle: 0 };
+const passive = { size: 0, income: 0, production: 0, zone: 0, heal: 0, repairRange: 0 };
+function structure(name: string, role: string, cost: number, seconds: number, hp: number, armor: number,
+  size: number, height: number, sight: number, limit: number, extra: Partial<Profile>): Profile {
+  return { ...passive, name, role, cost, seconds, hp, armor, radius: size / 2, height, speed: 0, sight, limit,
+    range: 0, damage: 0, cycle: 0, size, ...extra };
 }
 
+// Distances and footprints use the navigation grid. Store runtime speeds in
+// cells/second and cooldown in seconds; convert to per-minute in the UI.
 function troop(name: string, role: string, producer: Base, cost: number, seconds: number,
-  hp: number, radius: number, height: number, speed: number, sight: number,
-  gun: Gun, range: number, damage: number, cycle: number, extra?: Partial<Profile>): Profile {
-  return { name, role, producer, cost, seconds, hp, radius, height, speed, sight, gun, range, damage, cycle, ...extra };
+  hp: number, armor: number, radius: number, height: number, speed: number, sight: number,
+  gun: Gun, range: number, damage: number, rpm: number, extra?: Partial<Profile>): Profile {
+  return { ...passive, name, role, producer, cost, seconds, hp, armor, radius, height, speed, sight,
+    gun, range, damage, cycle: 60 / rpm, ...extra };
 }
 
 export const SPECS: Record<Kind, Profile> = {
-  hq: structure('Sở chỉ huy', 'Cung cấp 6 tiếp tế/giây. Bảo vệ bằng mọi giá.', 0, 0, 2600, 3.1, 4.1, 1),
-  mine: structure('Nhà máy lọc', 'Tăng thu nhập thêm 4 tiếp tế/giây.', 195, 12, 620, 2, 3.1, 3),
-  barracks: structure('Doanh trại', 'Huấn luyện bộ binh và lính chống tăng.', 135, 8, 720, 2, 2.1, 2),
-  factory: structure('Xưởng xe', 'Chế tạo bốn loại xe chiến đấu.', 265, 15, 950, 2.5, 2.7, 2),
-  airfield: structure('Sân bay', 'Triển khai trực thăng và máy bay không người lái.', 340, 18, 830, 2.5, 1.8, 2),
-  tower: { ...structure('Tháp canh', 'Hỏa lực tự động trên không và mặt đất.', 175, 10, 690, 1.4, 3, 4),
-    gun: 'flak', range: 10, sight: 14, damage: 19, cycle: .52, antiAir: true },
-  rifle: troop('Xung kích', 'Rẻ, cơ động, bắn được máy bay.', 'barracks', 45, 4, 100, .42, 1.35, 3.5, 11,
-    'burst', 6.3, 8, .48, { antiAir: true }),
-  rpg: troop('Chống tăng', 'Tên lửa xuyên giáp, mạnh khi đánh xe.', 'barracks', 85, 6, 92, .45, 1.35, 3, 12,
-    'rocket', 8.7, 38, 1.95, { splash: 1.45 }),
-  scout: troop('Trinh sát', 'Tầm nhìn xa, săn bộ binh và chiếm trạm.', 'factory', 105, 6, 190, .68, 1.15, 5.8, 19,
-    'burst', 7.4, 10, .4),
-  tank: troop('Thiết giáp', 'Giáp dày, đạn nổ phá tuyến phòng thủ.', 'factory', 185, 10, 445, .94, 1.6, 2.65, 13,
-    'cannon', 9, 58, 1.95, { splash: 1.85 }),
-  guns: troop('Pháo tự hành', 'Đạn cầu vồng, cần đồng đội mở tầm nhìn.', 'factory', 225, 13, 205, .89, 1.9, 2.15, 11,
-    'howitzer', 16.5, 98, 3.8, { splash: 3.6 }),
-  aa: troop('Phòng không', 'Pháo đôi, sát thương lớn lên máy bay.', 'factory', 145, 8, 245, .8, 1.65, 3.65, 14,
-    'flak', 10, 13, .57, { antiAir: true }),
-  heli: troop('Trực thăng', 'Cơ động vượt sông, công kích đa mục tiêu.', 'airfield', 255, 13, 260, .93, 1.65, 5.5, 16,
-    'rocket', 9.8, 35, 1.2, { splash: 1.75, air: true, antiAir: true }),
-  drone: troop('UAV oanh tạc', 'Thả bom diện rộng, chuyên phá công trình.', 'airfield', 310, 16, 225, .93, 1, 6.6, 16,
-    'bomb', 5.5, 105, 3.4, { splash: 3.2, air: true }),
+  hq: structure('Sở chỉ huy', 'Trung tâm căn cứ. Cấp II mở thêm 6 chỗ và tăng 15% hỏa lực toàn quân.', 0, 0, 2550, 33, 6, 5, 17, 1, { income: 6, zone: 17 }),
+  mine: structure('Nhà máy lọc', 'Tự động cung cấp tiếp tế cho căn cứ.', 195, 12, 600, 14, 4, 3.1, 9, 3, { income: 4 }),
+  barracks: structure('Doanh trại', 'Huấn luyện xung kích và lính chống tăng.', 135, 8, 685, 12, 3, 2.35, 10, 2, { production: 100 }),
+  factory: structure('Xưởng xe', 'Chế tạo trinh sát, thiết giáp, pháo và xe phòng không.', 265, 15, 930, 24, 5, 3, 11, 2, { production: 100 }),
+  airfield: structure('Sân bay', 'Triển khai trực thăng và UAV oanh tạc.', 340, 18, 820, 17, 5, 2.1, 14, 2, { production: 100 }),
+  tower: structure('Tháp canh', 'Pháo đôi tự động đánh cả mục tiêu trên không và mặt đất.', 175, 10, 640, 29, 2, 3, 15, 4,
+    { gun: 'flak', range: 11, damage: 23, cycle: 60 / 108, antiAir: true }),
+  yard: structure('Xưởng Xây Dựng', 'Mở rộng vùng xây. Tự sửa các nhà đồng minh khác. Chỉ tính xưởng hồi mạnh nhất.', 230, 13, 780, 18, 4, 3.7, 13, 4,
+    { zone: 19, repairRange: 13, heal: 7 }),
+  rifle: troop('Xung kích', 'Chiếm trạm nhanh với chi phí thấp. Đạn nhẹ −45% khi bắn xe tăng và nhà.', 'barracks', 45, 4,
+    110, 5, .42, 1.35, 3.6, 12, 'burst', 6.5, 9, 126, { antiAir: true }),
+  rpg: troop('Chống tăng', 'Tên lửa gây thêm 70% sát thương lên xe mặt đất.', 'barracks', 85, 6,
+    95, 3, .45, 1.35, 3.05, 13, 'rocket', 9, 44, 32, { splash: 1.5 }),
+  scout: troop('Trinh sát', 'Tầm nhìn xa nhất. +55% lên lính, −45% lên xe tăng và nhà.', 'factory', 105, 6,
+    185, 11, .68, 1.35, 6.1, 22, 'burst', 7.5, 11, 150),
+  tank: troop('Thiết giáp', 'Giáp dày nhất binh đoàn. Đạn nổ công phá đội hình sát nhau.', 'factory', 185, 10,
+    420, 42, .94, 1.6, 2.75, 14, 'cannon', 10, 70, 31, { splash: 2 }),
+  guns: troop('Pháo tự hành', 'Pháo tầm xa. Đồng đội có thể soi mục tiêu ngoài tầm nhìn của pháo.', 'factory', 225, 13,
+    195, 14, .89, 2, 2.15, 11, 'howitzer', 18, 116, 16, { splash: 3.6 }),
+  aa: troop('Phòng không', 'Ưu tiên máy bay và gây thêm 145% sát thương lên chúng.', 'factory', 145, 8,
+    250, 22, .8, 1.86, 3.75, 16, 'flak', 12, 15, 105, { antiAir: true }),
+  heli: troop('Trực thăng', 'Bay vượt địa hình, phóng tên lửa vào cả máy bay và mặt đất.', 'airfield', 255, 13,
+    275, 15, .93, 1.65, 5.55, 18, 'rocket', 10.5, 42, 51, { splash: 1.75, air: true, antiAir: true }),
+  drone: troop('UAV oanh tạc', 'Bay vượt địa hình. Bom gây thêm 55% sát thương lên công trình.', 'airfield', 310, 16,
+    235, 8, .93, 1.1, 6.8, 19, 'bomb', 5.75, 125, 18, { splash: 3.2, air: true }),
 };
 
-export const HOME = 36;
-export const X = 48;
-export const Z = 30;
-export const BRIDGES = [-17, 0, 17];
-export const RELAYS = [{ x: -8, z: -17 }, { x: 8, z: 17 }];
+export const HOME = 60;
+export const X = 80;
+export const Z = 54;
+export const BRIDGES = [-36, -17, 0, 17, 36];
+export const RELAYS = [{ x: -8, z: -17 }, { x: 8, z: 17 }, { x: 21, z: -36 }, { x: -21, z: 36 }];
 export const RIDGES = [-1, 1].flatMap(s => [-1, 1].flatMap(t => [
   { x: 15 * s, z: 8.5 * t, radius: 3.8 },
   { x: 6 * s, z: 26 * t, radius: 2.6 },
-  { x: 30 * s, z: 24 * t, radius: 3.3 },
+  { x: 30 * s, z: 25 * t, radius: 3.3 },
+  { x: 34 * s, z: 8 * t, radius: 3.7 },
+  { x: 55 * s, z: 32 * t, radius: 5.3 },
+  { x: 13 * s, z: 47 * t, radius: 4.2 },
+  { x: 44 * s, z: 46 * t, radius: 3.1 },
 ]));
-export const FORT = 16;
 export const UPGRADE = 380;
 export const BUILD_LIMIT = 2;
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));

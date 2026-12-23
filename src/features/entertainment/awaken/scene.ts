@@ -43,7 +43,7 @@ export class Battlefield {
     this.scene.add(new T.HemisphereLight(0xfff8ed, 0xb9acc4, 1.86), sun, sun.target);
     this.landscape = new Canyon(this.scene, this.material, sand);
     this.vfx = new Effects(this.scene);
-    const shade = new T.Mesh(new T.PlaneGeometry(100, 64).rotateX(-Math.PI / 2),
+    const shade = new T.Mesh(new T.PlaneGeometry(166, 114).rotateX(-Math.PI / 2),
       new T.ShadowMaterial({ color: 0x201923, opacity: .53, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
@@ -73,10 +73,10 @@ export class Battlefield {
   }
 
   private batch(a: Actor) {
-    const key = a.kind + a.side;
+    const key = a.kind + a.side + '-' + a.tier;
     let batch = this.batches.get(key);
     if (!batch) {
-      const parts = model(a.kind, a.side);
+      const parts = model(a.kind, a.side, a.tier);
       const max = a.spec.limit ?? 32;
       batch = { body: this.allocate(parts.body, max) };
       if (parts.part) batch.part = this.allocate(parts.part, max * (a.radius < .6 ? 2 : 1));
@@ -99,9 +99,10 @@ export class Battlefield {
     const walking = a.radius < .6;
     const aim = a.oldAim + (a.aim - a.oldAim) * alpha;
     const hull = a.oldYaw + (a.yaw - a.oldYaw) * alpha;
-    const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? -.32 : .32);
+    const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? Math.PI : 0);
     const scale = a.build ? Math.max(.07, 1 - a.build / a.spec.seconds) : 1;
-    m.scale.set(1, scale, 1);
+    const fit = a.kind === 'tower' ? .77 : a.kind === 'barracks' ? .94 : 1;
+    m.scale.set(fit, scale, fit);
     m.position.set(x, y, z);
     m.rotation.set(a.spec.air && a.moving ? .115 : 0, yaw, 0, 'YXZ');
     const color = a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
@@ -115,8 +116,8 @@ export class Battlefield {
         this.commit(part, color);
       }
     } else {
-      const spinner = a.kind === 'hq' || a.kind === 'heli';
-      const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : 31) : aim;
+      const spinner = a.kind === 'hq' || a.kind === 'heli' || a.kind === 'yard';
+      const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : a.kind === 'yard' ? .42 : 31) : aim;
       m.rotation.y = angle;
       if (!spinner) {
         m.position.x -= Math.sin(aim) * a.kick * .18;

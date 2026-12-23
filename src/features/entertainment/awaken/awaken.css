@@ -410,3 +410,268 @@
   .aw-map button { font-size: 9px; }
   .aw-root .aw-zoom .aw-icon { min-height: 34px; }
 }
+
+/* The same portrait atlas supplies the roster, production cards and queues. */
+.aw-root .aw-portrait {
+  display: inline-block;
+  width: 42px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 5px;
+  background-color: #344851;
+  box-shadow: inset 0 0 0 1px #fffa, 0 2px 5px #0a162759;
+}
+.aw-root progress {
+  display: block;
+  border: 0;
+  height: 4px;
+  width: 100%;
+  appearance: none;
+  background: #050e15;
+  accent-color: var(--ice);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.aw-root progress::-webkit-progress-bar { background: #050e15; }
+.aw-root progress::-webkit-progress-value { background: var(--ice); }
+.aw-root progress::-moz-progress-bar { background: var(--ice); }
+.aw-lobby header { gap: 8px; }
+.aw-root .aw-grade {
+  margin-left: auto;
+  font-size: 13px;
+  padding: 5px 12px 6px 7px;
+  line-height: 1.3;
+  color: var(--sun);
+  background: #071922d9;
+  white-space: nowrap;
+}
+.aw-grade b { display: block; color: #fff; margin-bottom: 4px; min-width: 74px; text-align: left; }
+.aw-grade .aw-emblem { background: #194550; color: var(--ice); border-radius: 4px; padding: 2px; }
+.aw-brief .aw-manage {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #a4f4f475;
+  background: #142c36ed;
+  border-radius: 5px;
+}
+.aw-manage b { color: var(--ice); font-size: 12px; }
+.aw-reward { padding-top: 10px; color: var(--sun); }
+.aw-reward strong { color: var(--ice); }
+.aw-reward p { font-size: 12px; }
+.aw-root .aw-rotate { z-index: 12; background: #071419f5; }
+.aw-rotate .aw-dialog > svg { margin: auto auto 15px; color: var(--ice); }
+.aw-management {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 83% 0, #213f48,#0b1922 57%,#09141b);
+}
+.aw-tools, .aw-research, .aw-ranks {
+  width: min(1060px,100%);
+  margin-inline: auto;
+}
+.aw-lobby .aw-tools { min-height: 47px; gap: 8px; padding-bottom: 7px; }
+.aw-tools nav { display: flex; gap: 4px; }
+.aw-root .aw-tools nav button { background: transparent; border-color: transparent; color: #abc0c6; padding: 0 15px; }
+.aw-root .aw-tools nav button[aria-pressed="true"] { color: var(--ice); background: #254751; border-color: #4f979e; }
+.aw-points { color: var(--sun); display: flex; align-items: center; gap: 7px; font-weight: 950; white-space: nowrap; }
+.aw-research, .aw-ranks {
+  display: grid;
+  grid-template-columns: minmax(177px,25%) minmax(0,1fr);
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+.aw-roster, .aw-sheet, .aw-chart, .aw-ranks > aside {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+.aw-roster { padding: 8px 10px 8px 0; border-right: 1px solid var(--line); }
+.aw-root .aw-roster button {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  margin-bottom: 5px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: #abc9d30b;
+  padding: 7px;
+  gap: 10px;
+  line-height: 1.2;
+}
+.aw-root .aw-roster button[aria-pressed="true"] {
+  background: linear-gradient(90deg,#195361,#15404b);
+  border-color: #52b2bb;
+  color: #b1fbfb;
+}
+.aw-roster button svg { margin-left: auto; color: var(--ice); }
+.aw-roster small, .aw-stat small, .aw-file small { display: block; margin-top: 4px; color: #a9bdc4; font-weight: 700; font-size: 12px; }
+.aw-sheet { padding: 18px clamp(12px,2.5vw,35px); }
+.aw-file { display: flex; align-items: center; gap: clamp(12px,2vw,22px); padding: 1px 0 16px; }
+.aw-file .aw-portrait { width: clamp(100px,14vw,154px); border-radius: 10px; }
+.aw-file h2 { margin: 5px 0; }
+.aw-file b { color: var(--sun); font-size: 13px; }
+.aw-file p { color: #d5e0df; margin-top: 5px; }
+.aw-tech-title, .aw-stat {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #a3bfc528;
+}
+.aw-tech-title {
+  position: sticky;
+  top: -1px;
+  grid-template-columns: auto 1fr;
+  padding: 8px 3px;
+  background: #132830;
+  color: var(--ice);
+  font-weight: 900;
+}
+.aw-tech-title span { font-size: 12px; text-align: right; color: #c5d6d9; }
+.aw-stat { grid-template-columns: 1.1fr 1.2fr 42px 72px; padding: 6px 0; }
+.aw-stat > span { font-weight: 900; }
+.aw-stat b { font-size: 16px; font-weight: 950; }
+.aw-stat em { font-style: normal; color: var(--ice); }
+.aw-stat small { margin-top: 0; }
+.aw-root .aw-stat button { background: #254452; color: var(--ice); padding: 0; border-radius: 4px; gap: 3px; }
+.aw-root .aw-stat button:last-child { background: #ffbe54; color: #211f16; }
+.aw-fine, .aw-ranks aside p { color: #adbec2; margin-top: 13px; font-size: 13px; line-height: 1.55; }
+.aw-ranks { grid-template-columns: 32% 1fr; }
+.aw-ranks > aside { padding: 21px 20px 14px 7px; border-right: 1px solid var(--line); }
+.aw-ranks aside h2 { margin: 10px 0; }
+.aw-ranks aside b { color: var(--sun); }
+.aw-chart-row {
+  display: grid;
+  grid-template-columns: 10% 37% 17% 19% 17%;
+  text-align: center;
+  align-items: center;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.aw-chart-row > :nth-child(2) { text-align: left; }
+.aw-chart-row:first-child { position: sticky; top: 0; background: #1a3741; color: #afdfe5; font-size: 12px; }
+.aw-chart-row[aria-current] { background: #71562762; color: var(--sun); }
+.aw-warning { color: #ffc9a5; text-align: center; }
+
+.aw-unit em { font-style: normal; font-size: 11px; color: var(--ice); white-space: nowrap; }
+.aw-overline .aw-portrait { width: 24px; }
+.aw-base-strip .aw-train .aw-portrait { width: 33px; }
+.aw-building, .aw-lineup { display: flex; align-items: center; gap: 9px; }
+.aw-building {
+  padding: 5px 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.aw-ident { color: var(--ice); white-space: nowrap; }
+.aw-ident span { display: block; color: #d7e2e6; margin: 2px 0; font-size: 11px; }
+.aw-vitals {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 12px;
+  color: #bacacf;
+  padding-inline: 12px;
+  border-inline: 1px solid var(--line);
+}
+.aw-vitals b { color: white; }
+.aw-vitals span:nth-child(3):last-child { grid-column: span 2; }
+.aw-lineup { flex: none; gap: 4px; color: var(--sun); text-align: center; font-size: 11px; }
+.aw-lineup .aw-portrait { width: 30px; display: block; }
+.aw-lineup progress { margin-top: 3px; }
+.aw-lineup progress::-webkit-progress-value { background: var(--sun); }
+.aw-lineup span { margin-inline: 3px; }
+.aw-lineup button { padding: 0 6px; color: #fcd1be; background: #ffe1c210; gap: 3px; }
+.aw-building .aw-icon { position: sticky; right: 0; background: #192b35; }
+.aw-root .aw-map canvas { aspect-ratio: 40/27; }
+.aw-root .aw-message { z-index: 2; }
+@media (max-height: 530px) and (orientation: landscape) {
+  .aw-lobby .aw-brief { margin-top: 2px; }
+  .aw-lobby .aw-brief p { margin: 2px 0 7px; }
+  .aw-lobby .aw-brief .aw-manage { min-height: 35px; margin-top: 5px; }
+  .aw-lobby h1 { font-size: min(9.6vh,8.2vw); }
+  .aw-lobby footer { padding-top: 4px; }
+  .aw-root .aw-card { padding: 5px 7px; }
+  .aw-unit .aw-portrait { width: 33px; }
+  .aw-card small { font-size: 10px; }
+  .aw-root .aw-base-strip button { min-width: 63px; padding: 1px 7px; font-size: 10.5px; }
+  .aw-base-strip .aw-train .aw-portrait { width: 25px; }
+  .aw-base-strip .aw-cost { font-size: 10px; }
+  .aw-building { padding: 4px; gap: 6px; font-size: 11px; }
+  .aw-building > .aw-portrait { width: 35px; }
+  .aw-vitals { padding-inline: 6px; gap: 3px 6px; }
+  .aw-lineup .aw-portrait { width: 24px; }
+  .aw-lineup span { margin-inline: 0; }
+  .aw-lineup button { max-width: 49px; white-space: normal; padding-inline: 1px; }
+  .aw-dialog .aw-reward { padding-top: 5px; font-size: 12px; }
+  .aw-root .aw-dialog .aw-reward p { margin-block: 2px; font-size: 11px; }
+}
+@media (max-width: 890px), (max-height: 530px) {
+  .aw-root .aw-tools nav button { padding: 0 10px; font-size: 13px; }
+  .aw-sheet { padding: 10px 13px; }
+  .aw-file { padding-bottom: 9px; font-size: 12px; }
+  .aw-file h2, .aw-ranks aside h2 { font-size: 19px; margin: 3px 0; }
+  .aw-file b, .aw-file small, .aw-stat small, .aw-roster small { font-size: 10.5px; }
+  .aw-file p, .aw-file small { margin-top: 2px; }
+  .aw-root .aw-roster button { font-size: 12px; padding: 5px; gap: 6px; }
+  .aw-roster .aw-portrait { width: 37px; }
+  .aw-stat { font-size: 13px; padding: 4px 0; grid-template-columns: 1.1fr 1.22fr 37px 60px; }
+  .aw-stat b { font-size: 14px; }
+  .aw-root .aw-stat button { min-height: 36px; }
+  .aw-tech-title { font-size: 12px; }
+  .aw-tech-title span { font-size: 11px; }
+  .aw-ranks > aside { padding: 12px 10px 15px 0; }
+  .aw-ranks aside p, .aw-chart-row { font-size: 12px; }
+}
+@media (max-width: 650px) {
+  .aw-grade .aw-emblem { display: none; }
+  .aw-root .aw-grade { font-size: 11px; gap: 4px; padding: 4px 6px; }
+  .aw-root .aw-grade svg { width: 12px; }
+  .aw-lobby > header > button:first-child { padding-inline: 6px; font-size: 12px; gap: 4px; }
+  .aw-lobby > header { gap: 4px; }
+  .aw-lobby > header .aw-pair { gap: 4px; }
+  .aw-tools nav { gap: 1px; }
+  .aw-root .aw-tools nav button, .aw-root .aw-tools > button { padding: 0 6px; font-size: 12px; }
+  .aw-points { font-size: 11px; gap: 3px; }
+  .aw-roster { padding-right: 5px; }
+  .aw-research { grid-template-columns: 145px 1fr; }
+  .aw-roster button svg, .aw-building > .aw-portrait { display: none; }
+  .aw-sheet { padding: 8px; }
+  .aw-stat { gap: 4px; font-size: 12px; }
+  .aw-stat b { font-size: 13px; }
+}
+@media (max-width: 520px) {
+  .aw-lobby > header .aw-pair button:first-child { display: none; }
+  .aw-lobby .aw-tools { display: grid; grid-template-columns: 1fr auto; }
+  .aw-tools nav { grid-row: 2; grid-column: span 2; }
+  .aw-root .aw-tools nav button { flex: 1; }
+  .aw-tools > button { justify-self: start; }
+  .aw-research { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .aw-roster { display: flex; gap: 5px; overflow-x: auto; touch-action: pan-x; border: 0; }
+  .aw-root .aw-roster button { flex: 0 0 132px; margin: 0; }
+  .aw-sheet { min-height: 0; }
+  .aw-file .aw-portrait { width: 26vw; }
+  .aw-ranks { display: block; overflow-y: auto; }
+  .aw-ranks aside { border: 0; }
+  .aw-chart { overflow: visible; }
+  .aw-chart-row, .aw-chart-row:first-child { font-size: 11px; }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .aw-lobby .aw-brief p { display: none; }
+  .aw-lobby h1 { font-size: 9vh; }
+  .aw-lobby .aw-brief h2 { margin-bottom: 6px; }
+}
+.aw-landscape-note { display: none; }
+@media (orientation: portrait) {
+  .aw-landscape-note { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-bottom: 9px; color: var(--ice); }
+}
