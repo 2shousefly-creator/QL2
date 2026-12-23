@@ -1,0 +1,198 @@
+import * as T from 'three';
+import { altitude } from './arsenal';
+import { STEP, visible, type Actor, type Battle, type Impact } from './battle';
+import type { AudioBus } from './audio';
+import { Canyon } from './terrain';
+import { Effects } from './effects';
+import { model } from './models';
+import { COS, PITCH, SIN, View } from './view';
+
+type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh };
+const normal = new T.Color(1, 1, 1);
+const hit = new T.Color(2.12, 1.38, .91);
+const damaged = new T.Color(.65, .61, .57);
+const building = new T.Color(.75, .92, 1.21);
+
+export class Battlefield {
+  private scene = new T.Scene();
+  private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
+  private sun = new T.DirectionalLight(0xffe4be, 2.17);
+  private landscape: Canyon;
+  private vfx: Effects;
+  private material = new T.MeshLambertMaterial({ vertexColors: true });
+  private renderer: T.WebGLRenderer;
+  private batches = new Map<string, Batch>();
+  private transform = new T.Object3D();
+
+  constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
+    private reduced: boolean, sand: HTMLImageElement | null) {
+    const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+    if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
+    const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
+    renderer.setClearColor(0x876147);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    const sun = this.sun;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -.00045;
+    sun.shadow.normalBias = .035;
+    sun.shadow.radius = 1.35;
+    sun.shadow.camera.near = .2;
+    sun.shadow.camera.far = 175;
+    this.scene.add(new T.HemisphereLight(0xfff8ed, 0xb9acc4, 1.86), sun, sun.target);
+    this.landscape = new Canyon(this.scene, this.material, sand);
+    this.vfx = new Effects(this.scene);
+    const shade = new T.Mesh(new T.PlaneGeometry(100, 64).rotateX(-Math.PI / 2),
+      new T.ShadowMaterial({ color: 0x201923, opacity: .53, depthWrite: false }));
+    shade.position.y = .153;
+    shade.receiveShadow = true;
+    this.scene.add(shade);
+    this.camera.rotation.x = -PITCH;
+  }
+
+  resize() {
+    const { width, height } = this.view;
+    // Retain high DPI for small displays, with a fixed fill-rate budget per
+    // surface. The HUD has its own backing store for crisp text and markers.
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)));
+    this.renderer.setDrawingBufferSize(width, height, ratio);
+  }
+
+  private allocate(geo: T.BufferGeometry, max: number) {
+    const mesh = new T.InstancedMesh(geo, this.material, max);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    mesh.setColorAt(0, normal);
+    mesh.instanceColor!.setUsage(T.DynamicDrawUsage);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    this.scene.add(mesh);
+    return mesh;
+  }
+
+  private batch(a: Actor) {
+    const key = a.kind + a.side;
+    let batch = this.batches.get(key);
+    if (!batch) {
+      const parts = model(a.kind, a.side);
+      const max = a.spec.limit ?? 32;
+      batch = { body: this.allocate(parts.body, max) };
+      if (parts.part) batch.part = this.allocate(parts.part, max * (a.radius < .6 ? 2 : 1));
+      this.batches.set(key, batch);
+    }
+    return batch;
+  }
+
+  private commit(mesh: T.InstancedMesh, color: T.Color) {
+    this.transform.updateMatrix();
+    mesh.setColorAt(mesh.count, color);
+    mesh.setMatrixAt(mesh.count++, this.transform.matrix);
+  }
+
+  private drawActor(a: Actor, alpha: number, now: number) {
+    const { body, part } = this.batch(a);
+    const m = this.transform;
+    const x = a.oldX + (a.x - a.oldX) * alpha, z = a.oldZ + (a.z - a.oldZ) * alpha;
+    const y = altitude(a.kind) + (a.spec.air ? Math.sin(now * 2.95 + a.id) * .13 : .16);
+    const walking = a.radius < .6;
+    const aim = a.oldAim + (a.aim - a.oldAim) * alpha;
+    const hull = a.oldYaw + (a.yaw - a.oldYaw) * alpha;
+    const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? -.32 : .32);
+    const scale = a.build ? Math.max(.07, 1 - a.build / a.spec.seconds) : 1;
+    m.scale.set(1, scale, 1);
+    m.position.set(x, y, z);
+    m.rotation.set(a.spec.air && a.moving ? .115 : 0, yaw, 0, 'YXZ');
+    const color = a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
+    this.commit(body, color);
+    if (!part) return;
+    if (walking) {
+      for (let sign = -1; sign <= 1; sign += 2) {
+        const stride = a.stride - a.spec.speed * STEP * (1 - alpha);
+        m.rotation.set(a.moving ? Math.sin(stride * 4.6) * sign * .63 : 0, yaw, 0, 'YXZ');
+        m.position.set(x + Math.cos(yaw) * .118 * sign, y + .55, z - Math.sin(yaw) * .118 * sign);
+        this.commit(part, color);
+      }
+    } else {
+      const spinner = a.kind === 'hq' || a.kind === 'heli';
+      const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : 31) : aim;
+      m.rotation.y = angle;
+      if (!spinner) {
+        m.position.x -= Math.sin(aim) * a.kick * .18;
+        m.position.z -= Math.cos(aim) * a.kick * .18;
+      }
+      this.commit(part, color);
+    }
+  }
+
+  private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
+
+  render(b: Battle, dt: number, delay: number) {
+    const v = this.view;
+    const now = b.time + delay;
+    this.landscape.update(b, now);
+    this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
+    const shake = this.reduced ? 0 : this.vfx.shake;
+    v.shakeX = shake * Math.sin(now * 171);
+    v.shakeZ = shake * Math.sin(now * 133);
+    const cam = this.camera;
+    cam.position.set(v.x + v.shakeX, SIN * 95, v.z + COS * 95 + v.shakeZ);
+    cam.right = v.width / v.scale / 2;
+    cam.left = -cam.right;
+    cam.top = v.height / v.scale / 2;
+    cam.bottom = -cam.top;
+    cam.updateProjectionMatrix();
+
+    const sun = this.sun;
+    const half = Math.ceil(Math.hypot(cam.right, cam.top / SIN)) + 3;
+    const q = half / 512;
+    const sx = Math.round(v.x / q) * q, sz = Math.round(v.z / q) * q;
+    sun.target.position.set(sx, 0, sz);
+    sun.position.set(sx - 41, 64, sz - 29);
+    const shadow = sun.shadow.camera;
+    if (shadow.right !== half) {
+      shadow.right = shadow.top = half;
+      shadow.bottom = shadow.left = -half;
+      shadow.updateProjectionMatrix();
+    }
+
+    for (const batch of this.batches.values()) {
+      batch.body.count = 0;
+      if (batch.part) batch.part.count = 0;
+    }
+    for (const a of b.actors) if (visible(a) && v.inView(a.x, a.z)) this.drawActor(a, delay / STEP, now);
+    for (const batch of this.batches.values()) {
+      this.upload(batch.body);
+      if (batch.part) this.upload(batch.part);
+    }
+    this.renderer.render(this.scene, cam);
+  }
+
+  private upload(mesh: T.InstancedMesh) {
+    mesh.visible = !!mesh.count;
+    if (mesh.visible) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    }
+  }
+
+  dispose() {
+    const materials = new Set<T.Material>(), geometries = new Set<T.BufferGeometry>();
+    this.scene.traverse(node => {
+      if (node instanceof T.InstancedMesh) node.dispose();
+      if (node instanceof T.Mesh) {
+        geometries.add(node.geometry);
+        materials.add(node.material);
+      }
+    });
+    for (const mat of materials) {
+      if (mat instanceof T.MeshBasicMaterial) mat.map?.dispose();
+      if (mat instanceof T.ShaderMaterial) mat.uniforms.atlas?.value?.dispose();
+      mat.dispose();
+    }
+    for (const geo of geometries) geo.dispose();
+    this.sun.shadow.dispose();
+    this.renderer.dispose();
+  }
+}

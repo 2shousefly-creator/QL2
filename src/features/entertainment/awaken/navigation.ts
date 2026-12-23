@@ -1,0 +1,116 @@
+import { BRIDGES, RIDGES, X, Z, clamp, dist2, shore, type Point } from './arsenal';
+
+const W = X * 2, H = Z * 2, SIZE = W * H;
+const cell = (x: number, z: number) =>
+  clamp(Math.floor(x + X), 0, W - 1) + W * clamp(Math.floor(z + Z), 0, H - 1);
+const cx = (i: number) => i % W - X + .5;
+const cz = (i: number) => Math.floor(i / W) - Z + .5;
+type Obstacle = Point & { radius: number };
+
+// Reverse distance fields are shared across a formation. Only a change to the
+// building footprints invalidates them. Aircraft bypass the ground grid.
+export class Paths {
+  private terrain = new Uint8Array(SIZE);
+  private solid = new Uint8Array(SIZE);
+  private queue = new Uint16Array(SIZE);
+  private fields = new Map<number, Uint16Array>();
+
+  constructor() {
+    for (let i = 0; i < SIZE; i++) {
+      const x = cx(i), z = cz(i);
+      if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 ||
+          (Math.abs(x) < shore(z) + 1 && !BRIDGES.some(b => Math.abs(b - z) < 2.9)) ||
+          RIDGES.some(r => dist2({ x, z }, r) < (r.radius + .9) ** 2)) this.terrain[i] = 1;
+    }
+    this.solid.set(this.terrain);
+  }
+
+  rebuild(bases: Obstacle[]) {
+    this.fields.clear();
+    this.solid.set(this.terrain);
+    for (const b of bases) {
+      const r = b.radius + .85;
+      for (let z = Math.floor(b.z - r); z <= b.z + r; z++) {
+        for (let x = Math.floor(b.x - r); x <= b.x + r; x++) {
+          if ((x + .5 - b.x) ** 2 + (z + .5 - b.z) ** 2 < r * r) this.solid[cell(x, z)] = 1;
+        }
+      }
+    }
+  }
+
+  open(x: number, z: number) { return !this.solid[cell(x, z)]; }
+
+  nearest(p: Point) {
+    const i = cell(p.x, p.z);
+    if (!this.solid[i]) return i;
+    let best = Infinity, k = i;
+    for (let r = 1; r <= 10 && best > (r - 1) ** 2; r++) {
+      for (let z = -r; z <= r; z++) {
+        for (let x = -r; x <= r; x++) {
+          if (Math.abs(x) !== r && Math.abs(z) !== r) continue;
+          const j = cell(cx(i) + x, cz(i) + z), d = x * x + z * z;
+          if (d < best && !this.solid[j]) { best = d; k = j; }
+        }
+      }
+    }
+    return k;
+  }
+
+  snap(p: Point): Point {
+    const i = this.nearest(p);
+    return { x: cx(i), z: cz(i) };
+  }
+
+  private distances(goal: number) {
+    const cached = this.fields.get(goal);
+    if (cached) return cached;
+    const field = new Uint16Array(SIZE);
+    this.queue[0] = goal;
+    field[goal] = 1;
+    let head = 0, tail = 1;
+    const steps = [1, -1, W, -W];
+    while (head < tail) {
+      const i = this.queue[head++];
+      for (let d = 0; d < 4; d++) {
+        const j = i + steps[d];
+        if (!this.solid[j] && !field[j]) {
+          field[j] = field[i] + 1;
+          this.queue[tail++] = j;
+        }
+      }
+    }
+    if (this.fields.size >= 48) this.fields.delete(this.fields.keys().next().value!);
+    this.fields.set(goal, field);
+    return field;
+  }
+
+  waypoint(p: Point, target: Point): Point {
+    const goal = this.nearest(target);
+    let i = cell(p.x, p.z);
+    if (this.solid[i]) return this.snap(p);
+    const field = this.distances(goal);
+    // Skip ahead a few cells when there is line of sight, avoiding stair steps.
+    let best = i;
+    for (let n = 0; n < 7 && i !== goal; n++) {
+      const dx = cx(goal) - cx(i), dz = cz(goal) - cz(i);
+      const towardX = Math.sign(dx), towardZ = Math.sign(dz) * W;
+      let j = i;
+      if (Math.abs(dx) >= Math.abs(dz) && field[i + towardX] === field[i] - 1) j += towardX;
+      else if (field[i + towardZ] === field[i] - 1) j += towardZ;
+      else if (field[i + 1] === field[i] - 1) j++;
+      else if (field[i - 1] === field[i] - 1) j--;
+      else if (field[i + W] === field[i] - 1) j += W;
+      else if (field[i - W] === field[i] - 1) j -= W;
+      if (j === i || !field[j]) break;
+      const vx = cx(j) - p.x, vz = cz(j) - p.z;
+      const samples = Math.ceil((Math.abs(vx) + Math.abs(vz)) * 2);
+      let clear = true;
+      for (let s = 1; s <= samples; s++) {
+        if (!this.open(p.x + vx * s / samples, p.z + vz * s / samples)) { clear = false; break; }
+      }
+      if (!clear) break;
+      i = best = j;
+    }
+    return { x: cx(best), z: cz(best) };
+  }
+}

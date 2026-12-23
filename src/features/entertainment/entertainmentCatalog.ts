@@ -2,6 +2,15 @@ import { EntertainmentGameMeta } from "./types";
 
 export const ENTERTAINMENT_GAMES: readonly EntertainmentGameMeta[] = [
   {
+    id: "awaken",
+    title: "Art Of War Awaken",
+    subtitle: "Chiến thuật thời gian thực · V0.1",
+    description: "Xây căn cứ, chỉ huy thiết giáp và không quân vượt hẻm Cát Đỏ.",
+    status: "available",
+    badge: "Mới",
+    icon: "radar",
+  },
+  {
     id: "tran_ai",
     title: "Chiến Dịch Trấn Ải",
     subtitle: "Lập đội · Vượt ải · Đấu trùm",

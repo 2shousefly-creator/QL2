@@ -1,7 +1,7 @@
 import { UiSkinProvider } from "../../components/core-visual/UiSkinContext";
 import { CommandLobbyArt } from "../../components/core-visual/CommandLobbyArt";
 import React, { lazy, Suspense, useEffect, useState, useRef } from "react";
-import { Dices, Coins, ChevronRight, Plane, Fish, Castle, Swords, Construction } from "lucide-react";
+import { Dices, Coins, ChevronRight, Plane, Fish, Castle, Swords, Construction, Radar } from "lucide-react";
 import { GameState, TabType } from "../../game/types";
 import { soundManager } from "../../game/audio";
 import { ENTERTAINMENT_GAMES } from "./entertainmentCatalog";
@@ -13,6 +13,7 @@ const BauCuaScreen = lazy(() => import("./bau_cua/BauCuaScreen").then(m => ({ de
 const BigSmallScreen = lazy(() => import("./big_small/BigSmallScreen").then(m => ({ default: m.BigSmallScreen })));
 const KhongKichScreen = lazy(() => import("./khong_kich/KhongKichScreen").then(m => ({ default: m.KhongKichScreen })));
 const TranAiScreen = lazy(() => import("./tran_ai/TranAiScreen"));
+const AwakenScreen = lazy(() => import("./awaken/AwakenScreen"));
 const KienThietScreen = lazy(() => import("./kien_thiet/KienThietScreen"));
 const ThanhTriScreen = lazy(() => import("./thanh_tri/ThanhTriScreen").then(m => ({ default: m.ThanhTriScreen })));
 
@@ -35,7 +36,7 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
   const [activeGame, setActiveGame] = useState<EntertainmentGameId | null>(null);
 
   useEffect(() => {
-    onGameActiveChange?.(activeGame === "khong_kich" || activeGame === "thanh_tri" || activeGame === "kien_thiet" || activeGame === "tran_ai");
+    onGameActiveChange?.(activeGame === "awaken" || activeGame === "khong_kich" || activeGame === "thanh_tri" || activeGame === "kien_thiet" || activeGame === "tran_ai");
     return () => onGameActiveChange?.(false);
   }, [activeGame, onGameActiveChange]);
 
@@ -60,6 +61,13 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
   };
 
   // If a specific minigame is active, render that minigame's screen
+  if (activeGame === "awaken") {
+    return <UiSkinProvider skin="legacy">
+      <Suspense fallback={<div role="status" className="p-6 text-slate-200">Đang tải Art Of War Awaken… <button onClick={() => setActiveGame(null)}>Quay lại</button></div>}>
+        <AwakenScreen reducedMotion={gameState.settings.reducedMotion} soundEnabled={gameState.settings.soundEnabled} onBack={() => setActiveGame(null)} />
+      </Suspense>
+    </UiSkinProvider>;
+  }
   if (activeGame === "tran_ai") {
     return (
       <UiSkinProvider skin="legacy">
@@ -144,12 +152,12 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
       <div className="ql-games">
         {ENTERTAINMENT_GAMES.map((game) => {
           const Icon = {
-            tran_ai: Swords, kien_thiet: Construction, thanh_tri: Castle,
+            awaken: Radar, tran_ai: Swords, kien_thiet: Construction, thanh_tri: Castle,
             khong_kich: Plane, bau_cua: Fish, big_small: Dices,
           }[game.id];
           return (
             <React.Fragment key={game.id}>
-              {game.id === "tran_ai" && <h2>Chiến thuật và kỹ năng</h2>}
+              {game.id === "awaken" && <h2>Chiến thuật và kỹ năng</h2>}
               {game.id === "bau_cua" && <h2>Trò chơi dân gian</h2>}
               <button
                 type="button"

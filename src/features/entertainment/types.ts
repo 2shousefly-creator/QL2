@@ -21,7 +21,7 @@ export type BauCuaRound = {
   postGold: number;
 };
 
-export type EntertainmentGameId = "bau_cua" | "big_small" | "khong_kich" | "thanh_tri" | "kien_thiet" | "tran_ai";
+export type EntertainmentGameId = "bau_cua" | "big_small" | "khong_kich" | "thanh_tri" | "kien_thiet" | "tran_ai" | "awaken";
 
 export type BigSmallBetId = "small" | "big";
 
