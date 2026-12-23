@@ -73,7 +73,7 @@ export function FarmAlmanacModal({ isOpen, farm, onClose }: FarmAlmanacModalProp
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => setTab("crops")}
+            aria-pressed={tab === "crops"} onClick={() => setTab("crops")}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
               tab === "crops"
                 ? "border-amber-300/60 bg-emerald-800/80 text-amber-100"
@@ -84,7 +84,7 @@ export function FarmAlmanacModal({ isOpen, farm, onClose }: FarmAlmanacModalProp
           </button>
           <button
             type="button"
-            onClick={() => setTab("animals")}
+            aria-pressed={tab === "animals"} onClick={() => setTab("animals")}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
               tab === "animals"
                 ? "border-amber-300/60 bg-emerald-800/80 text-amber-100"
@@ -95,7 +95,7 @@ export function FarmAlmanacModal({ isOpen, farm, onClose }: FarmAlmanacModalProp
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div key={tab} className="ql-filtered-list grid grid-cols-1 gap-2 sm:grid-cols-2">
           {tab === "crops"
             ? CROP_CATALOG.map((crop) => {
                 const record = almanac.crops[crop.id];

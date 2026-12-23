@@ -618,13 +618,14 @@ export default function App() {
     <div
       className="military-ui chapter-theme-root h-screen h-[100dvh] bg-slate-950 text-white font-sans overflow-hidden relative flex flex-col"
       data-ui-skin={activeTab === "uniform" ? "legacy" : "flat"}
+      data-view={activeTab}
       data-stage-theme={currentStageTheme.id}
       data-rank-family={currentRank.familyId}
       data-farm-mobile={activeTab === 'tang_gia' && FARM_MOBILE_REQUESTED ? 'true' : undefined}
       data-reduced-motion={gameState.settings.reducedMotion ? "true" : "false"}
       style={chapterThemeStyle}
     >
-      {startupGate === "normal-startup" && Date.now() - gameState.time.lastSettledAt > 5000 && <div className="fixed inset-0 z-[10000] bg-slate-950/95 flex items-center justify-center p-8" role="status" aria-live="polite">Đang cập nhật tiến trình vắng mặt. Các thao tác sẽ tiếp tục khi dữ liệu đã cập nhật.</div>}
+      {startupGate === "normal-startup" && Date.now() - gameState.time.lastSettledAt > 5000 && <div className="fixed inset-0 z-[10000] bg-slate-950/95 flex items-center justify-center p-8" role="status" aria-live="polite">Đang cập nhật tiến độ trong lúc bạn vắng mặt…</div>}
       {/* Game World Ambient Glow Backgrounds */}
       <div className="theme-world-ambient fixed inset-0 z-0 pointer-events-none opacity-50" />
 
@@ -640,11 +641,9 @@ export default function App() {
       )}
 
       {/* Main Interactive Body Area */}
-      {!isExclusivePromotionFlow && <main className={`relative z-10 flex-1 min-h-0 flex flex-col ${activeTab === "home" || activeTab === "duty" || (activeTab === "tang_gia" && FARM_MOBILE_REQUESTED) || (activeTab === "story" && isStoryReaderActive) ? "app-main-with-hub-navigation overflow-hidden" : isTrainingGameActive ? "overflow-y-auto" : "overflow-y-auto pb-28"}`}>
+      {!isExclusivePromotionFlow && <main key={activeTab} className={`relative z-10 flex-1 min-h-0 flex flex-col ${activeTab === "home" || activeTab === "duty" || (activeTab === "tang_gia" && FARM_MOBILE_REQUESTED) || (activeTab === "story" && isStoryReaderActive) ? "app-main-with-hub-navigation overflow-hidden" : isTrainingGameActive ? "overflow-y-auto" : "overflow-y-auto pb-28"}`}>
         <CoreScreenTransition
-          enabled={activeTab !== "training" && activeTab !== "entertainment"}
-          reducedMotion={activeTab !== "training" && activeTab !== "entertainment" && gameState.settings.reducedMotion}
-          key={activeTab}
+          reducedMotion={gameState.settings.reducedMotion}
           className="w-full h-full flex-1 min-h-0 flex flex-col"
         >
           <ScreenLoadBoundary key={activeTab} onBack={() => setActiveTab("home")}>

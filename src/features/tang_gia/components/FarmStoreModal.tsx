@@ -295,8 +295,8 @@ export const FarmStoreModal: React.FC<FarmStoreModalProps> = ({
         <OverlayBody key={activeTab}>
           {!count && <EmptySearch reset={() => { setQuery(''); setAffordable(false); }} />}
           {count > 0 && (activeTab === "crop" || activeTab === "animal") && (
-            <p className="farm-shop-note">Thời gian cơ bản tính theo giờ Tăng Gia (giờ:phút:giây). {activeTab === "crop"
-              ? "Thời gian đến khi chín còn tùy độ ẩm, thời tiết, phân bón và sâu bệnh."
+            <p className="farm-shop-note">Thời gian tính theo đồng hồ Tăng Gia. {activeTab === "crop"
+              ? "Độ ẩm, thời tiết, phân bón và sâu bệnh ảnh hưởng đến lúc cây chín."
               : "Thức ăn tăng tốc có thể rút ngắn chu kỳ đẻ trứng."}</p>
           )}
             {/* TAB 1: CROPS */}

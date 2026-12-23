@@ -28,7 +28,8 @@ const WORLD_MANIFEST_PATH = 'src/features/tang_gia/world/farmWorldManifest.json'
 await mkdir(TOPDOWN_OUT, { recursive: true });
 await mkdir(WORLD_OUT, { recursive: true });
 
-const midPolyWorld = process.argv.includes('--mid-poly-world');
+const cropsOnly = process.argv.includes('--crops-only');
+const midPolyWorld = cropsOnly || process.argv.includes('--mid-poly-world');
 const OUTLINE = '#261e18';
 
 function clampByte(n: number): number {
@@ -792,62 +793,58 @@ function lowPolyPlant(id: string, stage: number, frame = 0, totalFrames = 6): st
   cropFlutter = phase;
   leafOrdinal = 0;
 
-  // Stage 2: seeded (low-poly soil mounds + golden seed crystals + emerging tip on later frames)
+  // Stage 2: seeded (low-poly soil mound + golden seed + emerging tip on later frames)
   if (stage === 2) {
     const progress = frame / Math.max(1, totalFrames - 1);
-    return [-16, 0, 16]
-      .map((dx, idx) => {
-        const cx = 48 + dx;
-        const cy = 68 + (idx % 2) * 3;
-        const mound =
-          poly(
+    const cx = 48;
+    const cy = 71;
+    const mound =
+      poly(
+        [
+          [cx - 10, cy + 3],
+          [cx - 5, cy - 4],
+          [cx + 5, cy - 4],
+          [cx + 10, cy + 3],
+          [cx, cy + 6],
+        ],
+        '#6f482a',
+        OUTLINE,
+        1.2
+      ) +
+      poly(
+        [
+          [cx - 5, cy - 4],
+          [cx + 5, cy - 4],
+          [cx, cy + 2],
+        ],
+        '#8d5e38'
+      );
+    const seedDropY = cy - 4 - (1 - Math.min(1, progress * 1.5)) * 8;
+    const seedGem = poly(
+      [
+        [cx, seedDropY - 4],
+        [cx + 3.5, seedDropY],
+        [cx, seedDropY + 3.5],
+        [cx - 3.5, seedDropY],
+      ],
+      '#ffe07d',
+      OUTLINE,
+      1
+    );
+    const tinyTip =
+      progress > 0.45
+        ? poly(
             [
-              [cx - 10, cy + 3],
-              [cx - 5, cy - 4],
-              [cx + 5, cy - 4],
-              [cx + 10, cy + 3],
-              [cx, cy + 6],
+              [cx, cy - 3],
+              [cx - 3, cy - 9],
+              [cx + 2, cy - 7],
             ],
-            '#6f482a',
+            '#65dc4f',
             OUTLINE,
-            1.2
-          ) +
-          poly(
-            [
-              [cx - 5, cy - 4],
-              [cx + 5, cy - 4],
-              [cx, cy + 2],
-            ],
-            '#8d5e38'
-          );
-        const seedDropY = cy - 4 - (1 - Math.min(1, progress * 1.5)) * 8;
-        const seedGem = poly(
-          [
-            [cx, seedDropY - 4],
-            [cx + 3.5, seedDropY],
-            [cx, seedDropY + 3.5],
-            [cx - 3.5, seedDropY],
-          ],
-          '#ffe07d',
-          OUTLINE,
-          1
-        );
-        const tinyTip =
-          progress > 0.45
-            ? poly(
-                [
-                  [cx, cy - 3],
-                  [cx - 3, cy - 9],
-                  [cx + 2, cy - 7],
-                ],
-                '#65dc4f',
-                OUTLINE,
-                1
-              )
-            : '';
-        return mound + seedGem + tinyTip;
-      })
-      .join('');
+            1
+          )
+        : '';
+    return mound + seedGem + tinyTip;
   }
 
   const age = stage - 3; // 0 = sprout, 1 = young, 2 = growing, 3 = mature
@@ -979,46 +976,37 @@ function lowPolyPlant(id: string, stage: number, frame = 0, totalFrames = 6): st
   }
 
   if (id === 'corn') {
-    return (
-      rootMound +
-      [-1, 0, 1]
-        .map((slot, i) =>
-          group(
-            48 + slot * 16,
-            76,
-            0.66 + age * 0.11,
-            poly(
-              [
-                [-3, 0],
-                [-2, -54],
-                [2, -54],
-                [3, 0],
-              ],
-              '#55a63f',
-              OUTLINE,
-              1.3
-            ) +
-              cropFacetedLeaf(id, 0, -16, 0.72, -52) +
-              cropFacetedLeaf(id, 0, -32, 0.72, 58) +
-              (age > 1
-                ? group(4, -26, age === 2 ? 0.45 : 0.68, lowPolyFruit(id), 16) +
-                  poly(
-                    [
-                      [0, -54],
-                      [-6, -65],
-                      [0, -68],
-                      [6, -65],
-                    ],
-                    '#f4d365',
-                    OUTLINE,
-                    1.1
-                  )
-                : ''),
-            slot * 3 + cropWind * (1 + i * 0.3)
-          )
-        )
-        .join('')
-    );
+    return rootMound + group(
+        48, 76, 0.61 + age * 0.13,
+        poly(
+          [
+            [-3, 0],
+            [-2, -54],
+            [2, -54],
+            [3, 0],
+          ],
+          '#55a63f',
+          OUTLINE,
+          1.3
+        ) +
+          cropFacetedLeaf(id, 0, -16, 0.72, -52) +
+          cropFacetedLeaf(id, 0, -32, 0.72, 58) +
+          (age > 1
+            ? group(4, -26, age === 2 ? 0.45 : 0.68, lowPolyFruit(id), 16) +
+              poly(
+                [
+                  [0, -54],
+                  [-6, -65],
+                  [0, -68],
+                  [6, -65],
+                ],
+                '#f4d365',
+                OUTLINE,
+                1.1
+              )
+            : ''),
+        cropWind * 1.3
+      );
   }
 
   if (id === 'cabbage') {
@@ -1032,21 +1020,10 @@ function lowPolyPlant(id: string, stage: number, frame = 0, totalFrames = 6): st
   }
 
   if (id === 'carrot') {
-    return (
-      rootMound +
-      [-1, 0, 1]
-        .map((slot, i) =>
-          group(
-            48 + slot * 16,
-            71 - (i % 2) * 5,
-            0.7 + age * 0.1,
-            (age > 1 ? group(0, 2, 0.66, lowPolyFruit(id), -6) : '') +
-              [-26, 0, 28]
-                .map((a) => cropFacetedLeaf(id, 0, -6, 0.82 + age * 0.1, a))
-                .join('')
-          )
-        )
-        .join('')
+    return rootMound + group(
+      48, 63, 0.82 + age * 0.15,
+      (age > 1 ? group(0, 2, 0.76, lowPolyFruit(id), -6) : '') +
+        [-38, 0, 38].map(angle => cropFacetedLeaf(id, 0, -6, 0.82 + age * 0.1, angle)).join('')
     );
   }
 
@@ -2655,7 +2632,7 @@ const WORLD_ANIMAL_CLIPS: AtlasClipMap = {
   dead: { row: 7, frames: 8, fps: 8, loop: false },
 };
 
-for (const animal of ANIMAL_CATALOG) {
+if (!cropsOnly) for (const animal of ANIMAL_CATALOG) {
   tasks.push(async () => {
     const cells = ANIMAL_STATES.flatMap((state) =>
       Array.from({ length: 8 }, (_, f) => lowPolyBird(animal.id, state, f, 8))
@@ -2718,7 +2695,7 @@ const WORKER_CLIPS: AtlasClipMap = {
   direction3: { row: 3, frames: 8, fps: 8, loop: true },
 };
 
-for (const task of WORKER_TASKS) {
+if (!cropsOnly) for (const task of WORKER_TASKS) {
   tasks.push(async () => {
     const cells: string[] = [];
     for (let dir = 0; dir < 4; dir++) {

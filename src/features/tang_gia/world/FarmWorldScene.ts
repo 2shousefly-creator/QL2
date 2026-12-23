@@ -9,7 +9,7 @@ import { FarmWorldArt } from './FarmWorldArt';
 import { FarmWorldCamera, FarmWorldInput } from './FarmWorldCamera';
 import { FarmWorldEffects } from './FarmWorldEffects';
 import { FarmAnimalMotion } from './FarmWorldMotion';
-import { FarmWorldWeather } from './FarmWorldWeather';
+import { farmGust, FarmWorldWeather } from './FarmWorldWeather';
 
 export type FarmWorldControls = {
   focus(target: 'garden' | 'pen' | 'worker' | 'center'): void;
@@ -115,6 +115,7 @@ export const createFarmWorldScene: PixiSceneFactory<FarmWorldProps> = (app, init
   tint.eventMode = 'none';
   const weather = new FarmWorldWeather();
   root.addChild(weather.root);
+  world.addChildAt(weather.field, world.getChildIndex(plotHud));
 
   const camera = new FarmWorldCamera();
   const glowTexture = createGlowTexture();
@@ -933,7 +934,8 @@ export const createFarmWorldScene: PixiSceneFactory<FarmWorldProps> = (app, init
       isNight,
       reduced,
       props.quality === 'low',
-      props.snapshot.season
+      props.snapshot.season,
+      camera
     );
 
     const frameEvents: FarmVisualEvent[] = [...props.events];
@@ -965,7 +967,8 @@ export const createFarmWorldScene: PixiSceneFactory<FarmWorldProps> = (app, init
     // Lively low-poly crop wind sway, springy breathing, pest orb orbiting & quality halo breath
     if (!reduced) {
       const t = tSec;
-      const swayAmp = props.snapshot.weather === 'cool' ? 0.047 : 0.024;
+      const windy = props.snapshot.weather === 'cool' || props.snapshot.weather === 'rain';
+      const swayAmp = windy ? 0.035 + 0.039 * farmGust(t) : 0.022;
       for (const plot of props.snapshot.plots) {
         const actor = plots.get(plot.index)!;
         if (!actor.root.visible) continue;

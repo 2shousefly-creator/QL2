@@ -8,7 +8,6 @@ import { HomeXpJourney } from "../../components/HomeXpJourney";
 import { RankActivityTicker } from "../../components/RankActivityTicker";
 import { RankDetailSheet } from "../../components/RankDetailSheet";
 import { MedalInspectModal } from "../../components/MedalInspectModal";
-import { ensureEnergyState, getEnergyMultiplier, isEnergyActive } from "../../game/energyEngine";
 import { getCurrentTransitionProgress, getJourneyChapterForRank } from "../../game/etaEngine";
 import { useCurrentRankDuty } from "../../game/dutyActivityStore";
 import { getPlayerFamily, getPlayerRank } from "../../game/selectors";
@@ -46,12 +45,6 @@ export const DutyScreen: React.FC<DutyScreenProps> = ({
   const selectedMedalIds = state.medals?.selectedMedalIds || [];
   const leftMedalIds = selectedMedalIds.slice(0, 3);
   const rightMedalIds = selectedMedalIds.slice(3, 6);
-
-  const isOnline = state.time.currentEarningMode === "direct_online";
-  const energyState = ensureEnergyState(state);
-  const activeEnergy = isEnergyActive(state, state.time.currentEarningMode);
-  const currentMult = isOnline ? getEnergyMultiplier(energyState.percent, activeEnergy) : 1;
-  const hasEnergyBoost = currentMult > 1;
 
   // Live 30s activity synced directly with HomeScreen
   const currentDuty = useCurrentRankDuty(currentRank, transitionProgress);
@@ -150,7 +143,6 @@ export const DutyScreen: React.FC<DutyScreenProps> = ({
               <HomeXpJourney
                 state={state}
                 reducedMotion={reducedMotion}
-                hasEnergyBoost={hasEnergyBoost}
                 compact={true}
                 onOpenRankDetail={(rankIdx) => setModal({ type: "rank", rankIndex: rankIdx })}
               />

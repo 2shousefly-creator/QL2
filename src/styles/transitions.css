@@ -1,0 +1,81 @@
+/* Translate individual pieces, leaving the viewport, fixed layers and canvas
+   hit targets in place. Backwards fill releases the stacking context at rest. */
+@keyframes ql-enter {
+  from { translate: var(--enter-x, 0px) var(--enter-y, 12px); opacity: 0; }
+}
+@keyframes ql-sheet {
+  from { translate: 0 min(48px, 7dvh); opacity: .25; }
+}
+@keyframes ql-tab-icon {
+  from { translate: 0 4px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .military-ui[data-reduced-motion="false"] {
+    --ql-ease: cubic-bezier(.2, .78, .24, 1);
+  }
+  .core-screen-transition[data-screen-motion="slide"] {
+    animation: none;
+    overflow-x: clip;
+  }
+
+  @scope (.military-ui[data-reduced-motion="false"]) to ([data-reduced-motion="true"], [data-core-motion="reduced"], [data-game-surface], canvas) {
+    .ql-dock__tab[aria-current] > div { animation: ql-tab-icon 220ms var(--ql-ease) backwards; }
+    :is(.ql-game, .ql-directory__item, .modal-button, .command-header button, .journal-filter-control, [data-command-selected]) {
+      transition: background-color .18s ease, border-color .18s ease, scale .16s ease;
+    }
+    :is(.ql-game, .ql-directory__item, .modal-button, .journal-filter-control, [data-command-selected]):active:not(:disabled) {
+      scale: .98;
+    }
+
+    :is(.command-header, .home-top-zone, .drill-catalog > h1, .farm-top-hud, .ta-top, .tt-lobby-copy) {
+      --enter-y: -10px;
+      animation: ql-enter 300ms var(--ql-ease) backwards;
+    }
+    :is(.command-screen:not(.training-command-screen, .farm-graphics-screen) > :is(.command-panel, .tactical-card, .grid, .identity-credential),
+        .home-rank-hero:not(.animate-level-up-pop), .home-progression-zone, .duty-top-half, .duty-bottom-half,
+        .drill-catalog__heading, .ql-games > h2, .ql-filtered-list, .ql-profile-pane:not([hidden]), .ql-profile-notice, .farm-zone-switch,
+        .farm-selection-card, .farm-batch-strip, .farm-pen-quickbar, .farm-more-popover,
+        .ql-story-entry:last-child, .ql-story-choice, .ta-scroll, .ta-sheet, .ta-result,
+        .tt-panel, .tt-stage-choices, .kt-panel, .air-selection-panel, .air-release-card, .air-stage-select,
+        .app-overlay-toast, .ta-toast, .kt-notice, [role="tabpanel"]) {
+      animation: ql-enter 310ms var(--ql-ease) var(--enter-delay, 0ms) backwards;
+    }
+    .ql-story-choice:nth-child(2) { --enter-delay: 45ms; }
+    .ql-story-choice:nth-child(n+3) { --enter-delay: 90ms; }
+    .home-progression-zone, .duty-bottom-half, .farm-batch-strip { --enter-delay: 85ms; }
+    .command-screen > .command-panel { --enter-delay: 35ms; }
+    .command-screen > .command-panel:nth-child(n+4) { --enter-delay: 80ms; }
+    .app-overlay-toast { --enter-y: -16px; }
+
+    :is(.ql-directory__item, .ql-game, .journey-sector, .journal-field-report, .rank-archive-card,
+        .medal-cabinet-item, .core-scene--mastery .tactical-card, .farm-market-card,
+        .farm-more-popover > button, .ta-home-menu > button, .tt-stage-choice, .air-solo-mode-cards > button,
+        .recreation-game-screen > .tactical-card, .ql-filtered-list > .tactical-card,
+        .app-overlay__body > .modal-section, .app-overlay__body > .modal-soft-section) {
+      --enter-x: -13px;
+      --enter-y: 0px;
+      --enter-delay: 30ms;
+      animation: ql-enter 300ms var(--ql-ease) var(--enter-delay) backwards;
+    }
+    :where(.ql-directory, .ql-games, .journey-route, .ql-filtered-list, .command-screen .grid,
+        .app-overlay__body, .farm-market-grid, .tt-stage-choices, .ta-home-menu) > :nth-child(2) { --enter-delay: 50ms; }
+    :where(.ql-directory, .ql-games, .journey-route, .ql-filtered-list, .command-screen .grid,
+        .app-overlay__body, .farm-market-grid, .tt-stage-choices, .ta-home-menu) > :nth-child(3) { --enter-delay: 78ms; }
+    :where(.ql-directory, .ql-games, .journey-route, .ql-filtered-list, .command-screen .grid,
+        .app-overlay__body, .farm-market-grid, .tt-stage-choices, .ta-home-menu) > :nth-child(4) { --enter-delay: 104ms; }
+    :where(.ql-directory, .ql-games, .journey-route, .ql-filtered-list, .command-screen .grid,
+        .app-overlay__body, .farm-market-grid, .tt-stage-choices, .ta-home-menu) > :nth-child(n+5) { --enter-delay: 128ms; }
+    .app-overlay.modal-design > .app-overlay__panel { animation: ql-enter 270ms var(--ql-ease) backwards; }
+    .app-overlay--sheet.modal-design > .app-overlay__panel { animation: ql-sheet 320ms var(--ql-ease) backwards; }
+    .app-overlay__panel > .app-overlay__header,
+    .app-overlay__panel > .app-overlay__body:not(.ql-directory),
+    .app-overlay__panel > .app-overlay__footer {
+      --enter-y: 7px;
+      animation: ql-enter 260ms var(--ql-ease) 35ms backwards;
+    }
+    .app-overlay__panel > .app-overlay__footer { animation-delay: 80ms; }
+  }
+}
+
+[data-screen-motion="reduced"].core-screen-transition { animation: none; }

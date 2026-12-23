@@ -171,8 +171,8 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({ state }) => {
     <ArchiveScene rankIndex={state.progression.currentRankIndex} variant="journal" reducedMotion={state.settings.reducedMotion} className="command-screen journal-command-screen w-full max-w-lg mx-auto p-4 select-none pb-28 space-y-4">
       {/* Title */}
       <CommandHeader
-        title="Nhật Ký Binh Nghiệp"
-        subtitle="Dấu mốc và chiến công đã đạt"
+        title="Nhật ký binh nghiệp"
+        subtitle="Dấu mốc và chiến công của bạn"
         icon={<ScrollText />}
       />
 
@@ -183,7 +183,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({ state }) => {
           const isActive = selectedFilter === filter.id;
           return (
             <button
-              key={filter.id} data-command-selected={isActive}
+              key={filter.id} aria-pressed={isActive} data-command-selected={isActive}
               type="button"
               onClick={() => {
                 soundManager.playClick();
@@ -203,7 +203,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({ state }) => {
       </div>
 
       {/* Events List */}
-      <div className="space-y-6">
+      <div key={selectedFilter} className="ql-filtered-list space-y-6">
         {/* Timed Events Grouped by Date */}
         {Object.keys(groupedTimedEvents).length > 0 && (
           <div className="space-y-5">

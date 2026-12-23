@@ -124,13 +124,12 @@
   font-weight: 700;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
-  justify-content: space-between;
+  justify-content: center;
+  text-align: center;
 }
 
-.rank-pace strong { white-space: nowrap; color: var(--ql-accent); }
-.rank-pace span { flex-wrap: wrap; justify-content: end; text-align: right; gap: 2px 4px; }
-.rank-pace s { color: #99aac0; }
-.rank-pace b { color: #f3f7ff; }
+.rank-pace span { flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+.rank-pace b { color: var(--ql-accent); }
 
 .rank-finish,
 .rank-challenge {

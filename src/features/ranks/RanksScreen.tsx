@@ -25,8 +25,8 @@ export const RanksScreen: React.FC<RanksScreenProps> = ({ state, onDetailSheetTo
     <ArchiveScene rankIndex={state.progression.currentRankIndex} variant="ranks" reducedMotion={state.settings.reducedMotion} className="command-screen rank-archive-screen w-full max-w-lg mx-auto p-4 select-none pb-24 space-y-4">
       {/* Header Progress Banner */}
       <CommandHeader
-        title="Cấp Bậc"
-        subtitle="Hồ sơ 24 quân hàm"
+        title="Quân hàm"
+        subtitle="Tra cứu 24 cấp bậc và nhiệm vụ"
         icon={<Award />}
         action={(
           <span className="status-tag">

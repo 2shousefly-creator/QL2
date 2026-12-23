@@ -395,7 +395,7 @@ export function FarmWorldCanvas({
                   setMenuOpen((v) => !v);
                 }}
                 className="farm-pill-btn farm-more-btn"
-                aria-label="Mở menu phụ"
+                aria-label="Mở tiện ích nông trại"
                 aria-expanded={menuOpen}
               >
                 <MoreHorizontal className="w-4 h-4" />
@@ -413,7 +413,7 @@ export function FarmWorldCanvas({
                       }}
                     >
                       <ClipboardCheckIcon />
-                      <span>Đơn Hàng</span>
+                      <span>Đơn hàng</span>
                       {s.logisticsReadyCount > 0 && <em className="farm-pop-badge">{s.logisticsReadyCount}</em>}
                     </button>
                   )}
@@ -426,7 +426,7 @@ export function FarmWorldCanvas({
                       }}
                     >
                       <ArrowUpCircle className="w-4 h-4 text-emerald-400" />
-                      <span>Nâng Cấp</span>
+                      <span>Nâng cấp</span>
                       {s.affordableUpgradesCount > 0 && (
                         <em className="farm-pop-badge">{s.affordableUpgradesCount}</em>
                       )}
@@ -441,7 +441,7 @@ export function FarmWorldCanvas({
                       }}
                     >
                       <BookOpen className="w-4 h-4 text-sky-300" />
-                      <span>Sổ Tay</span>
+                      <span>Sổ tay</span>
                     </button>
                   )}
                   {model.onToggleSound && (
@@ -462,7 +462,7 @@ export function FarmWorldCanvas({
                     }}
                   >
                     <Info className="w-4 h-4 text-slate-300" />
-                    <span>Cập Nhật</span>
+                    <span>Cập nhật</span>
                   </button>
                 </div>
               )}

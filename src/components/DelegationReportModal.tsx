@@ -17,23 +17,23 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
   onDismiss,
 }) => {
   // Opening contextual sentence
-  let contextSentence = "Trong thời gian vắng mặt, mọi hoạt động vẫn tiếp tục.";
+  let contextSentence = "Tiến độ đã được cập nhật trong lúc bạn vắng mặt.";
   if (report.isFullNow || report.wasFullBefore) {
-    contextSentence = "Đã đủ XP. Thử thách thăng cấp đang chờ.";
+    contextSentence = "Bạn đã đủ XP để sát hạch thăng cấp.";
   } else if (
     report.readyCropCount > 0 ||
     report.pendingWateringCount > 0 ||
     report.eggInventoryTotal > 0
   ) {
-    contextSentence = "Tăng Gia đang có nông sản cần xử lý.";
+    contextSentence = "Có việc cần bạn chăm sóc ở Tăng Gia.";
   } else if (report.newlyUnlockedMedals && report.newlyUnlockedMedals.length > 0) {
-    contextSentence = "Bạn đã mở khóa mốc thưởng / huân chương mới.";
+    contextSentence = "Bạn vừa nhận huân chương mới.";
   }
 
   // Priority text
   let priorityLabel = "Tiếp tục hành trình";
   if (report.topPriority === "xp_full") {
-    priorityLabel = "Thực hiện thử thách thăng cấp";
+    priorityLabel = "Sát hạch thăng cấp";
   } else if (report.topPriority === "watering") {
     priorityLabel = `${report.pendingWateringCount} ô đất đang thiếu nước`;
   } else if (report.topPriority === "harvest") {
@@ -67,14 +67,14 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
           <div className="flex-1">
             <div className="flex items-center justify-between">
               <h3 id="delegation-report-title" className="modal-title flex items-center gap-2">
-                <span>📨</span> BÁO CÁO TRỞ LẠI
+                Báo cáo ủy thác
               </h3>
             </div>
             <p className="modal-copy theme-text-accent font-semibold mt-0.5">
-              Vắng mặt: {formatDurationVi(report.elapsedMs)}
+              Bạn đã vắng mặt {formatDurationVi(report.elapsedMs)}
             </p>
             <p className="modal-copy text-[var(--modal-text)] mt-1.5 italic">
-              “{contextSentence}”
+              {contextSentence}
             </p>
           </div>
         </ResultHero>
@@ -85,11 +85,11 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
           {report.isFullNow || report.wasFullBefore ? (
             <div className="bg-amber-950/40 border border-amber-500/50 p-4 rounded-xl space-y-1.5">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[var(--modal-reward)] uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-xs font-bold text-[var(--modal-reward)]  flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[var(--modal-reward)]" />
-                  ⭐ XP ĐÃ ĐẦY
+                  Đã đủ XP
                 </span>
-                <span className="text-xs font-bold text-[var(--modal-reward)]">Đã đầy 100%</span>
+                <span className="text-xs font-bold text-[var(--modal-reward)]">100%</span>
               </div>
               <div className="text-2xl font-semibold text-[var(--modal-reward)]">
                 +{report.earnedXp} XP
@@ -98,15 +98,15 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
                 Đã đạt giới hạn thăng cấp
               </div>
               <div className="text-xs text-[var(--modal-reward)]">
-                XP đã đầy trong thời gian bạn vắng mặt. Thực hiện thử thách thăng cấp ngay!
+                Vượt qua sát hạch để tiếp tục tích lũy XP.
               </div>
             </div>
           ) : (
             <div className="modal-section space-y-1">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[var(--modal-info)] uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-xs font-bold text-[var(--modal-info)]  flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5 text-[var(--modal-info)]" />
-                  ⚡ KẾT QUẢ ỦY THÁC
+                  XP tích lũy
                 </span>
                 <span className="text-xs text-[var(--modal-muted)]">{report.currentRankName}</span>
               </div>
@@ -124,15 +124,15 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
             report.pendingWateringCount > 0 ||
             (report.growingCropCount > 0 && report.elapsedMs >= 3_600_000)) && (
             <div className="modal-section space-y-1.5">
-              <div className="text-xs font-bold text-[var(--modal-success)] uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-bold text-[var(--modal-success)]  flex items-center gap-1.5">
                 <Sprout className="w-3.5 h-3.5 text-[var(--modal-success)]" />
-                🌾 VƯỜN CÂY
+                Vườn cây
               </div>
               <div className="space-y-1 text-xs sm:text-sm">
                 {report.readyCropCount > 0 && (
                   <div className="text-[var(--modal-success)] font-semibold flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    {report.readyCropCount} cây có thể Thu Hoạch
+                    {report.readyCropCount} cây đã chín
                   </div>
                 )}
                 {report.pendingWateringCount > 0 && (
@@ -156,9 +156,9 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
           {/* CARD 3: Chuồng nuôi */}
           {(report.eggInventoryTotal > 0 || report.feedEmpty) && (
             <div className="modal-section space-y-1.5">
-              <div className="text-xs font-bold text-[var(--modal-reward)] uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-bold text-[var(--modal-reward)]  flex items-center gap-1.5">
                 <Egg className="w-3.5 h-3.5 text-[var(--modal-reward)]" />
-                🥚 CHUỒNG NUÔI
+                Chuồng nuôi
               </div>
               <div className="space-y-1 text-xs sm:text-sm">
                 {report.eggInventoryTotal > 0 && (
@@ -180,9 +180,9 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
           {/* CARD 4: Huân chương mới */}
           {report.newlyUnlockedMedals && report.newlyUnlockedMedals.length > 0 && (
             <div className="modal-section space-y-2">
-              <div className="text-xs font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-bold text-purple-300  flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5 text-purple-400" />
-                🎖️ {report.newlyUnlockedMedals.length > 1 ? `${report.newlyUnlockedMedals.length} HUÂN CHƯƠNG MỚI` : "CỘT MỐC MỚI"}
+                {report.newlyUnlockedMedals.length} huân chương mới
               </div>
               <div className="space-y-1.5">
                 {report.newlyUnlockedMedals.map((m) => (
@@ -222,7 +222,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               className="w-full"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Thăng Cấp Ngay</span>
+              <span>Vào sát hạch</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </ModalButton>
           )}
@@ -234,7 +234,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               className="w-full"
             >
               <Droplets className="w-4 h-4" />
-              <span>Đến Vườn Cây</span>
+              <span>Đến vườn cây</span>
             </ModalButton>
           )}
 
@@ -245,7 +245,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               className="w-full"
             >
               <Sprout className="w-4 h-4" />
-              <span>Đến Vườn Cây</span>
+              <span>Đến vườn cây</span>
             </ModalButton>
           )}
 
@@ -256,7 +256,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               className="w-full"
             >
               <Egg className="w-4 h-4" />
-              <span>Đến Chuồng Nuôi</span>
+              <span>Đến chuồng nuôi</span>
             </ModalButton>
           )}
 
@@ -267,7 +267,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               className="w-full"
             >
               <Award className="w-4 h-4" />
-              <span>Xem Huân Chương</span>
+              <span>Xem huân chương</span>
             </ModalButton>
           )}
 
@@ -278,7 +278,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               className="w-full"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>Tiếp Tục Chơi</span>
+              <span>Tiếp tục chơi</span>
             </ModalButton>
           )}
 
@@ -289,7 +289,7 @@ export const DelegationReportModal: React.FC<DelegationReportModalProps> = ({
               onClick={handleSecondaryClick}
               className="w-full"
             >
-              Tiếp Tục
+              Tiếp tục
             </ModalButton>
           )}
         </ModalActions>

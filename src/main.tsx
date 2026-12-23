@@ -8,6 +8,8 @@ import './styles/modal-design-system.css';
 import './styles/core-visual.css';
 import './styles/command-art.css';
 import './styles/flat-dark.css';
+import './styles/interface.css';
+import './styles/transitions.css';
 import { UiSkinProvider } from './components/core-visual/UiSkinContext';
 
 createRoot(document.getElementById('root')!).render(

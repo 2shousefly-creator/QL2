@@ -5,7 +5,6 @@ import React, { useState, useRef } from "react";
 import { Bell, BellOff, Check, Clock, Coins, Download, Eye, Gift, RefreshCw, RotateCcw, Shield, Sparkles, Tag, Upload, User, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { Avatar, AVATAR_SEEDS } from "../../components/Avatar";
 import { formatXp, formatDuration } from "../../game/xpEngine";
-import { ensureEnergyState, getEnergyVisuals, isEnergyActive } from "../../game/energyEngine";
 import { getPlayerRank, getXpProgressDetails } from "../../game/selectors";
 import { soundManager } from "../../game/audio";
 import { GameState } from "../../game/types";
@@ -47,16 +46,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const xpDetails = getXpProgressDetails(state);
   const currentFamily = RANK_FAMILIES.find((f) => f.id === currentRank.familyId) || RANK_FAMILIES[0];
 
-  const energyState = ensureEnergyState(state);
-  const energyPercent = Math.max(0, Math.min(100, energyState.percent));
-  const isDelegation = state.time.currentEarningMode === "delegation";
-  const active = isEnergyActive(state, state.time.currentEarningMode);
-  const energyVisuals = getEnergyVisuals(energyPercent, active);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(state.player.displayName);
+  const [section, setSection] = useState<"overview" | "settings" | "data">("overview");
   const [profileModal, setProfileModal] = useState<"avatar" | "coupon" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{ kind: "reset" } | { kind: "import"; json: string } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [importJson, setImportJson] = useState("");
   const [showImportBox, setShowImportBox] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -96,7 +94,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn một tệp hình ảnh hợp lệ!");
+      setNotice("Vui lòng chọn một tệp hình ảnh hợp lệ!");
       return;
     }
 
@@ -179,9 +177,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       const granted = await requestNotificationPermission();
       if (!granted) {
         if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
-          alert("Quyền gửi thông báo đang bị chặn trong cài đặt trình duyệt. Vui lòng bật quyền thông báo trong cài đặt trang web!");
+          setNotice("Quyền gửi thông báo đang bị chặn trong cài đặt trình duyệt. Vui lòng bật quyền thông báo trong cài đặt trang web!");
         } else {
-          alert("Chưa cấp quyền thông báo trình duyệt.");
+          setNotice("Chưa cấp quyền thông báo trình duyệt.");
         }
         onUpdateState((draft) => {
           draft.settings.notificationsEnabled = false;
@@ -189,7 +187,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         return;
       }
 
-      setExportNotice("Đang đăng ký dịch vụ Web Push với máy chủ...");
+      setExportNotice("Đang bật thông báo…");
       const regSuccess = await subscribeAndRegisterWebPush();
       if (regSuccess) {
         onUpdateState((draft) => {
@@ -199,7 +197,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         setExportNotice(isPushSnapshotSynced({ ...state, settings: { ...state.settings, notificationsEnabled: true } }) ? "Đã đăng ký và đồng bộ lịch thông báo." : "Đã đăng ký; lịch thông báo chưa đồng bộ, sẽ thử lại khi có kết nối.");
         loadPushDiagnostics();
       } else {
-        alert("Không thể đăng ký Web Push với máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!");
+        setNotice("Không thể bật thông báo. Hãy kiểm tra kết nối và thử lại.");
         onUpdateState((draft) => {
           draft.settings.notificationsEnabled = false;
         });
@@ -220,7 +218,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const handleTestBackgroundPush = async () => {
     soundManager.playClick();
     setIsTestingPush(true);
-    setExportNotice("Đang gửi lệnh yêu cầu máy chủ phát Web Push nền...");
+    setExportNotice("Đang gửi thông báo thử…");
     try {
       const result = await sendTestServerPush();
       if (result.success) {
@@ -259,20 +257,36 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       link.download = `quan-lo-save-${new Date().toISOString().replaceAll(':', '-')}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      setExportNotice('Đã tạo file sao lưu. Hãy kiểm tra file trong thư mục tải xuống và giữ bản gốc.');
+      setExportNotice('Đã tạo bản sao lưu. Hãy giữ tệp gốc trong thư mục tải xuống.');
     } catch (err) { setExportNotice(err instanceof Error ? err.message : 'Không thể xuất dữ liệu.'); }
   };
 
-  const handleImport = async () => {
+  const handleImport = () => {
     soundManager.playClick();
     if (!importJson.trim()) return;
     try {
       parseTransfer(importJson);
-      if (!confirm('Nhập sẽ thay thế tiến trình hiện tại và các minigame có trong file. Hãy xuất save đích trước và đóng các tab game khác. Bản gốc cùng backup đích được giữ trong kho lưu cục bộ; các trường chưa hỗ trợ chỉ được lưu trong bản gốc, không được game sử dụng. Tiếp tục?')) return;
-      await localGameRepository.import(importJson);
+      setConfirmation({ kind: "import", json: importJson });
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Không thể đọc bản sao lưu.");
+    }
+  };
+
+  const confirmDataChange = async () => {
+    if (!confirmation || importing) return;
+    if (confirmation.kind === "reset") {
+      setConfirmation(null);
+      onResetGame();
+      return;
+    }
+    setImporting(true);
+    try {
+      await localGameRepository.import(confirmation.json);
       window.location.reload();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Không thể nhập dữ liệu.');
+      setImporting(false);
+      setConfirmation(null);
+      setNotice(err instanceof Error ? err.message : "Không thể nhập dữ liệu.");
     }
   };
 
@@ -329,8 +343,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   return (
     <ArchiveScene rankIndex={state.progression.currentRankIndex} variant="dossier" reducedMotion={state.settings.reducedMotion} className="command-screen personnel-command-screen w-full max-w-lg mx-auto p-4 select-none pb-28 space-y-4">
       <CommandHeader
-        title="Hồ Sơ Quân Vụ"
-        subtitle="Thông tin cá nhân · Thiết lập · Quản trị dữ liệu"
+        title="Hồ sơ và cài đặt"
+        subtitle="Thông tin cá nhân và dữ liệu trò chơi"
         icon={<User />}
       />
 
@@ -403,473 +417,476 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </div>
       </CoreMaterialPanel>
 
-      {/* Năng Lượng Card (HUB UI cá nhân) */}
-      <div className="command-panel relative rounded-2xl bg-gradient-to-b from-slate-900/90 via-slate-900/70 to-slate-950/90 border border-slate-700/80 p-4 shadow-xl backdrop-blur-md overflow-hidden">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <Zap className={`w-4 h-4 ${energyVisuals.textColor} animate-pulse`} />
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
-              NĂNG LƯỢNG
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${energyVisuals.borderColor} ${energyVisuals.textColor} bg-slate-950/60`}>
-              {isDelegation ? "XP x1" : energyVisuals.label}
-            </span>
-            <span className={`text-sm font-black ${energyVisuals.textColor}`}>
-              {Math.round(energyPercent)}%
-            </span>
-          </div>
-        </div>
-
-        {/* Progress bar */}
-        <div className="relative w-full h-3 rounded-full bg-slate-950 border border-slate-700/80 overflow-hidden shadow-inner">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${energyVisuals.bgColor} ${energyVisuals.glowColor}`}
-            style={{ width: `${Math.max(2, energyPercent)}%` }}
-          />
-        </div>
-
-        {/* Note */}
-        {isDelegation ? (
-          <div className="mt-2 text-[11px] text-slate-400 font-medium flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
-            <span>Tạm dừng khi Ủy Thác. Energy giữ nguyên.</span>
-          </div>
-        ) : (
-          <div className="mt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
-            <span>Tự động hồi 100% lúc 00:00 hàng ngày</span>
-            <span className={`font-semibold ${energyVisuals.textColor}`}>
-              {active
-                ? energyPercent >= 67
-                  ? "Thần tốc (x4)"
-                  : energyPercent >= 33
-                  ? "Gia tốc (x3)"
-                  : energyPercent > 0
-                  ? "Tăng tốc (x2)"
-                  : "Cạn kiệt (x1)"
-                : "Boost tạm dừng"}
-            </span>
-          </div>
-        )}
+      <div className="ql-profile-switch" role="group" aria-label="Mục hồ sơ">
+        {([["overview", "Tổng quan"], ["settings", "Cài đặt"], ["data", "Dữ liệu"]] as const).map(([id, label]) => (
+          <button type="button" key={id} aria-pressed={section === id} aria-controls={`profile-${id}`}
+            onClick={() => { soundManager.playClick(); setSection(id); }}>
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* Stats Bento Grid */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Tổng XP Tích Lũy</span>
-            <Zap className="theme-icon-accent w-4 h-4" />
-          </div>
-          <span className="theme-text-accent text-lg font-extrabold">
-            {formatXp(state.progression.totalXpEarnedTicks)}
-          </span>
-        </div>
-
-        <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Quân Hàm Đã Qua</span>
-            <Shield className="w-4 h-4 text-sky-400" />
-          </div>
-          <span className="text-lg font-extrabold text-sky-300">
-            {state.progression.currentRankIndex + 1} / {RANK_STEPS.length}
-          </span>
-        </div>
-
-        <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Thời Gian Online</span>
-            <Clock className="w-4 h-4 text-emerald-400" />
-          </div>
-          <span className="text-sm font-bold text-slate-200">
-            {formatDuration(state.time.directOnlineTimeMs)}
-          </span>
-        </div>
-
-        <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Thời Gian Ủy Thác</span>
-            <Clock className="w-4 h-4 text-indigo-400" />
-          </div>
-          <span className="text-sm font-bold text-slate-200">
-            {formatDuration(state.time.delegationTimeMs)}
-          </span>
-        </div>
-      </div>
-
-      {/* Coupon / Gift Code Section */}
-      <div className="command-panel theme-card-accent bg-gradient-to-b from-slate-900/80 to-slate-950/90 border p-4 rounded-2xl space-y-3 shadow-xl backdrop-blur-md">
-        <div className="theme-divider flex items-center justify-between border-b pb-2">
-          <h3 className="font-bold text-sm text-slate-100 flex items-center gap-2">
-            <Gift className="theme-icon-accent w-4 h-4" />
-            <span>Mã Ưu Đãi</span>
-          </h3>
-          <span className="text-[10px] font-semibold text-amber-400/80 uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
-            Quà Tặng
-          </span>
-        </div>
-
-        <div className="space-y-2">
-          {/* Tap-to-open Popup Trigger Bar */}
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playClick();
-              setProfileModal("coupon");
-            }}
-            className="theme-focus theme-hover-border w-full flex items-center justify-between gap-3 bg-slate-950/90 hover:bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 transition-all group active:scale-[0.99] text-left shadow-inner focus:outline-none"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Tag className="theme-icon-accent w-4 h-4 shrink-0" />
-              <span className="text-xs font-bold text-slate-400 group-hover:text-slate-200 tracking-wider truncate uppercase">
-                BẤM ĐỂ NHẬP MÃ
-              </span>
+      <section id="profile-overview" className="ql-profile-pane space-y-4" hidden={section !== "overview"}>
+        {/* Stats Bento Grid */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
+            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+              <span>Tổng XP tích lũy</span>
+              <Zap className="theme-icon-accent w-4 h-4" />
             </div>
-            <div className="theme-button-primary flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-lg text-xs font-black shadow transition-all">
-              <Coins className="w-3.5 h-3.5" />
-              <span>Nhập Mã</span>
+            <span className="theme-text-accent text-lg font-extrabold">
+              {formatXp(state.progression.totalXpEarnedTicks)}
+            </span>
+          </div>
+
+          <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
+            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+              <span>Quân hàm đã qua</span>
+              <Shield className="w-4 h-4 text-sky-400" />
             </div>
-          </button>
+            <span className="text-lg font-extrabold text-sky-300">
+              {state.progression.currentRankIndex + 1} / {RANK_STEPS.length}
+            </span>
+          </div>
 
-          {couponNotice && (
-            <div
-              className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all ${
-                couponNotice.type === "success"
-                  ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-                  : "bg-rose-950/60 border-rose-500/40 text-rose-300"
-              }`}
-            >
-              {couponNotice.type === "success" ? (
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-              ) : (
-                <Shield className="w-4 h-4 text-rose-400 shrink-0" />
-              )}
-              <span>{couponNotice.message}</span>
+          <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
+            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+              <span>Chơi trực tiếp</span>
+              <Clock className="w-4 h-4 text-emerald-400" />
             </div>
-          )}
-        </div>
-      </div>
+            <span className="text-sm font-bold text-slate-200">
+              {formatDuration(state.time.directOnlineTimeMs)}
+            </span>
+          </div>
 
-      {/* Settings Section */}
-      <div className="command-panel bg-slate-900/60 border border-slate-800 p-4 rounded-2xl space-y-4 shadow-lg">
-        <h3 className="theme-divider font-bold text-sm text-slate-100 flex items-center gap-2 border-b pb-2">
-          <Sparkles className="theme-icon-accent w-4 h-4" />
-          <span>Cài Đặt Ứng Dụng</span>
-        </h3>
-
-        <span className="technical-label">Âm thanh & hiển thị</span>
-
-        {/* Audio Toggle */}
-        <div className="flex items-center justify-between text-xs sm:text-sm">
-          <span className="text-slate-300 font-medium">Âm thanh & Hiệu ứng</span>
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            className={`theme-focus p-2 rounded-xl border transition-all flex items-center gap-2 focus:outline-none ${
-              state.settings.soundEnabled
-                ? "theme-badge"
-                : "bg-slate-800 border-slate-700 text-slate-400"
-            }`}
-          >
-            {state.settings.soundEnabled ? (
-              <>
-                <Volume2 className="w-4 h-4" />
-                <span>{serverPushEnabled ? "Bật" : "Bật · chờ máy chủ"}</span>
-              </>
-            ) : (
-              <>
-                <VolumeX className="w-4 h-4" />
-                <span>Tắt</span>
-              </>
-            )}
-          </button>
+          <div className="tactical-card bg-slate-900/60 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between shadow-lg">
+            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+              <span>Thời gian ủy thác</span>
+              <Clock className="w-4 h-4 text-indigo-400" />
+            </div>
+            <span className="text-sm font-bold text-slate-200">
+              {formatDuration(state.time.delegationTimeMs)}
+            </span>
+          </div>
         </div>
 
-        {/* Reduced Motion Toggle */}
-        <div className="flex items-center justify-between text-xs sm:text-sm">
-          <span className="text-slate-300 font-medium">Giảm chuyển động (Reduced Motion)</span>
-          <button
-            type="button"
-            onClick={handleToggleReducedMotion}
-            className={`theme-focus p-2 rounded-xl border transition-all flex items-center gap-2 focus:outline-none ${
-              state.settings.reducedMotion
-                ? "theme-badge"
-                : "bg-slate-800 border-slate-700 text-slate-400"
-            }`}
-          >
-            <Eye className="w-4 h-4" />
-            <span>{state.settings.reducedMotion ? "Bật" : "Tắt"}</span>
-          </button>
-        </div>
+        {/* Coupon / Gift Code Section */}
+        <div className="command-panel theme-card-accent bg-gradient-to-b from-slate-900/80 to-slate-950/90 border p-4 rounded-2xl space-y-3 shadow-xl backdrop-blur-md">
+          <div className="theme-divider flex items-center justify-between border-b pb-2">
+            <h3 className="font-bold text-sm text-slate-100 flex items-center gap-2">
+              <Gift className="theme-icon-accent w-4 h-4" />
+              <span>Mã ưu đãi</span>
+            </h3>
+            <span className="text-[10px] font-semibold text-amber-400/80 uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
+              Quà tặng
+            </span>
+          </div>
 
-        <div className="tactical-divider" aria-hidden="true" />
-        <span className="technical-label">Thông báo</span>
-
-        {/* Device Notifications Toggle & Testing */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs sm:text-sm">
-            <div className="flex flex-col">
-              <span className="text-slate-300 font-medium">Thông báo thiết bị (Web Push)</span>
-              <span className="text-[10px] text-slate-400">XP, cây thu hoạch và máng ăn hết; phụ thuộc hỗ trợ trình duyệt/thiết bị</span>
-            </div>
+          <div className="space-y-2">
+            {/* Tap-to-open Popup Trigger Bar */}
             <button
               type="button"
-              onClick={handleToggleNotifications}
+              onClick={() => {
+                soundManager.playClick();
+                setProfileModal("coupon");
+              }}
+              className="theme-focus theme-hover-border w-full flex items-center justify-between gap-3 bg-slate-950/90 hover:bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 transition-all group active:scale-[0.99] text-left shadow-inner focus:outline-none"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Tag className="theme-icon-accent w-4 h-4 shrink-0" />
+                <span className="text-xs font-bold text-slate-400 group-hover:text-slate-200 tracking-wider truncate uppercase">
+                  Đổi mã lấy quà
+                </span>
+              </div>
+              <div className="theme-button-primary flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-lg text-xs font-black shadow transition-all">
+                <Coins className="w-3.5 h-3.5" />
+                <span>Nhập mã</span>
+              </div>
+            </button>
+
+            {couponNotice && (
+              <div
+                className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all ${
+                  couponNotice.type === "success"
+                    ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
+                    : "bg-rose-950/60 border-rose-500/40 text-rose-300"
+                }`}
+              >
+                {couponNotice.type === "success" ? (
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                ) : (
+                  <Shield className="w-4 h-4 text-rose-400 shrink-0" />
+                )}
+                <span>{couponNotice.message}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+      </section>
+
+      <section id="profile-settings" className="ql-profile-pane" hidden={section !== "settings"}>
+        <div className="command-panel bg-slate-900/60 border border-slate-800 p-4 rounded-2xl space-y-4 shadow-lg">
+          <h3 className="theme-divider font-bold text-sm text-slate-100 flex items-center gap-2 border-b pb-2">
+            <Sparkles className="theme-icon-accent w-4 h-4" />
+            <span>Cài đặt</span>
+          </h3>
+
+          <span className="technical-label">Âm thanh và hiển thị</span>
+
+          {/* Audio Toggle */}
+          <div className="flex items-center justify-between text-xs sm:text-sm">
+            <span className="text-slate-300 font-medium">Âm thanh trò chơi</span>
+            <button
+              type="button"
+              aria-label="Âm thanh" aria-pressed={state.settings.soundEnabled}
+              onClick={handleToggleSound}
               className={`theme-focus p-2 rounded-xl border transition-all flex items-center gap-2 focus:outline-none ${
-                state.settings.notificationsEnabled
+                state.settings.soundEnabled
                   ? "theme-badge"
                   : "bg-slate-800 border-slate-700 text-slate-400"
               }`}
             >
-              {state.settings.notificationsEnabled ? (
+              {state.settings.soundEnabled ? (
                 <>
-                  <Bell className="w-4 h-4" />
+                  <Volume2 className="w-4 h-4" />
                   <span>{serverPushEnabled ? "Bật" : "Bật · chờ máy chủ"}</span>
                 </>
               ) : (
                 <>
-                  <BellOff className="w-4 h-4" />
+                  <VolumeX className="w-4 h-4" />
                   <span>Tắt</span>
                 </>
               )}
             </button>
           </div>
 
-          {([['xpReady', 'Sẵn sàng thăng cấp'], ['cropReady', 'Cây có thể thu hoạch'], ['feedEmpty', 'Máng ăn hết thức ăn']] as const).map(([key, label]) => (
-            <label key={key} className="flex items-center justify-between gap-3 text-sm py-1">
-              <span>{label}</span>
-              <input type="checkbox" className="accent-emerald-500" checked={state.settings.notificationPreferences?.[key] !== false}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  onUpdateState(draft => {
-                    draft.settings.notificationPreferences = { xpReady: true, cropReady: true, feedEmpty: true, ...draft.settings.notificationPreferences, [key]: checked };
-                  });
-                }} />
-            </label>
-          ))}
-          {(
-            <div className="pt-1.5 flex flex-wrap gap-2">
+          {/* Reduced Motion Toggle */}
+          <div className="flex items-center justify-between text-xs sm:text-sm">
+            <span className="text-slate-300 font-medium">Giảm chuyển động</span>
+            <button
+              type="button"
+              aria-label="Giảm chuyển động" aria-pressed={state.settings.reducedMotion}
+              onClick={handleToggleReducedMotion}
+              className={`theme-focus p-2 rounded-xl border transition-all flex items-center gap-2 focus:outline-none ${
+                state.settings.reducedMotion
+                  ? "theme-badge"
+                  : "bg-slate-800 border-slate-700 text-slate-400"
+              }`}
+            >
+              <Eye className="w-4 h-4" />
+              <span>{state.settings.reducedMotion ? "Bật" : "Tắt"}</span>
+            </button>
+          </div>
+
+          <div className="tactical-divider" aria-hidden="true" />
+          <span className="technical-label">Thông báo</span>
+
+          {/* Device Notifications Toggle & Testing */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs sm:text-sm">
+              <div className="flex flex-col">
+                <span className="text-slate-300 font-medium">Thông báo trên thiết bị</span>
+                <span className="text-[10px] text-slate-400">Nhắc khi đủ XP, cây chín hoặc máng ăn hết thức ăn nếu trình duyệt hỗ trợ.</span>
+              </div>
               <button
                 type="button"
-                disabled={isTestingPush || isSchedulingPush || !serverPushEnabled || !state.settings.notificationsEnabled}
-                onClick={handleTestBackgroundPush}
-                className="theme-button-secondary theme-focus flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 focus:outline-none"
-                title="Kiểm tra gửi thông báo nền qua Web Push server"
+                aria-label="Thông báo trên thiết bị" aria-pressed={state.settings.notificationsEnabled}
+              onClick={handleToggleNotifications}
+                className={`theme-focus p-2 rounded-xl border transition-all flex items-center gap-2 focus:outline-none ${
+                  state.settings.notificationsEnabled
+                    ? "theme-badge"
+                    : "bg-slate-800 border-slate-700 text-slate-400"
+                }`}
               >
-                <Zap className="w-3.5 h-3.5" />
-                <span>{isTestingPush ? "Đang gửi..." : "Kiểm tra Web Push nền"}</span>
+                {state.settings.notificationsEnabled ? (
+                  <>
+                    <Bell className="w-4 h-4" />
+                    <span>{serverPushEnabled ? "Bật" : "Bật · chờ máy chủ"}</span>
+                  </>
+                ) : (
+                  <>
+                    <BellOff className="w-4 h-4" />
+                    <span>Tắt</span>
+                  </>
+                )}
               </button>
+            </div>
 
+            {([['xpReady', 'Sẵn sàng thăng cấp'], ['cropReady', 'Cây có thể thu hoạch'], ['feedEmpty', 'Máng ăn hết thức ăn']] as const).map(([key, label]) => (
+              <label key={key} className="flex items-center justify-between gap-3 text-sm py-1">
+                <span>{label}</span>
+                <input type="checkbox" className="accent-emerald-500" checked={state.settings.notificationPreferences?.[key] !== false}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    onUpdateState(draft => {
+                      draft.settings.notificationPreferences = { xpReady: true, cropReady: true, feedEmpty: true, ...draft.settings.notificationPreferences, [key]: checked };
+                    });
+                  }} />
+              </label>
+            ))}
+            {(
+              <div className="pt-1.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={isTestingPush || isSchedulingPush || !serverPushEnabled || !state.settings.notificationsEnabled}
+                  onClick={handleTestBackgroundPush}
+                  className="theme-button-secondary theme-focus flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 focus:outline-none"
+                  title="Kiểm tra gửi thông báo nền qua Web Push server"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>{isTestingPush ? "Đang gửi..." : "Kiểm tra Web Push nền"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSchedulingPush || isTestingPush || !serverPushEnabled || !state.settings.notificationsEnabled}
+                  onClick={handleScheduleBackgroundPush}
+                  className="theme-button-secondary theme-focus flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 focus:outline-none"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{isSchedulingPush ? 'Đang lên lịch...' : 'Test nền sau 1 phút'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!showDiagnostics) {
+                      loadPushDiagnostics();
+                    }
+                    setShowDiagnostics(!showDiagnostics);
+                  }}
+                  className="py-1.5 px-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-sky-300 text-xs font-medium transition-colors"
+                  title="Xem chẩn đoán chi tiết Web Push"
+                >
+                  <span>{showDiagnostics ? "Ẩn chi tiết" : "Tình trạng thông báo"}</span>
+                </button>
+              </div>
+            )}
+
+            <p className="text-xs text-slate-400">Lịch kiểm tra nền dự kiến gửi trong khoảng 1–2 phút theo chu kỳ máy chủ.</p>
+            {scheduledPushNotice && <p className="text-sm text-sky-300" role="status">{scheduledPushNotice}</p>}
+            {!serverPushEnabled && <p className="text-xs text-amber-300">{serverPushUnavailableMessage}</p>}
+            {/* Web Push Diagnostic Inspector */}
+            {showDiagnostics && (
+              <div className="mt-2 p-3 rounded-xl bg-slate-950/90 border border-sky-900/60 space-y-1.5 text-[11px] text-slate-300 font-mono">
+                <div className="flex items-center justify-between text-sky-400 font-bold border-b border-slate-800 pb-1">
+                  <span>Tình trạng thông báo</span>
+                  <button
+                    type="button"
+                    onClick={loadPushDiagnostics}
+                    className="theme-text-accent theme-focus text-[10px] hover:underline flex items-center gap-1 rounded focus:outline-none"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Làm mới
+                  </button>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Mã thiết bị:</span>
+                  <span className="text-slate-200">{getDevicePushId() ? `${getDevicePushId().slice(0, 8)}...` : "Chưa có"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Push API hỗ trợ:</span>
+                  <span className={isPushSupported() ? "text-emerald-400" : "text-rose-400"}>
+                    {isPushSupported() ? "Có" : "Không"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Quyền trình duyệt:</span>
+                  <span className={typeof Notification !== "undefined" && Notification.permission === "granted" ? "text-emerald-400" : "text-amber-400"}>
+                    {typeof Notification === "undefined"
+                      ? "Không hỗ trợ"
+                      : Notification.permission === "granted"
+                        ? "Đã cho phép"
+                        : Notification.permission === "denied"
+                          ? "Đã từ chối"
+                          : "Chưa quyết định"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Máy chủ đăng ký:</span>
+                  <span className={pushStatusData?.registered ? "text-emerald-400" : "text-amber-400"}>
+                    {pushStatusData?.registered ? "Đã đăng ký (Cloudflare)" : "Chưa tìm thấy"}
+                  </span>
+                </div>
+
+                <div>Máy chủ: {pushStatusData ? (pushStatusData.online ? 'Đang kết nối' : 'Chưa kết nối') : 'Chưa kiểm tra'}</div>
+                <div className="border-t border-slate-800 pt-1.5 space-y-1">
+                  <div className="text-sky-400 font-bold">Lịch chạy nền</div>
+                  <div>Lần chạy gần nhất: {Number.isFinite(pushStatusData?.cron?.lastStartedAt) ? new Date(pushStatusData.cron.lastStartedAt).toLocaleString('vi-VN') : 'Chưa ghi nhận'}</div>
+                  <div>Hoàn tất gần nhất: {Number.isFinite(pushStatusData?.cron?.lastCompletedAt) ? new Date(pushStatusData.cron.lastCompletedAt).toLocaleString('vi-VN') : 'Chưa ghi nhận'}</div>
+                  <div>Ứng viên đến hạn: {pushStatusData?.cron?.lastCandidateCount ?? 'Chưa ghi nhận'}</div>
+                  <div>Đã tiếp nhận: {pushStatusData?.cron?.lastClaimedCount ?? 'Chưa ghi nhận'}</div>
+                  <div>Gửi thành công: {pushStatusData?.cron?.lastSuccessCount ?? 'Chưa ghi nhận'}</div>
+                  <div>Lỗi Cron gần nhất: {!pushStatusData?.cron ? 'Chưa ghi nhận' : typeof pushStatusData.cron.lastErrorCode === 'string' && /^CRON_(D1_(RECOVERY|SELECT|CLAIM)_FAILED|DELIVERY_LOOP_FAILED|UNKNOWN_FAILURE)$/.test(pushStatusData.cron.lastErrorCode) ? pushStatusData.cron.lastErrorCode : 'Không có'}</div>
+                </div>
+                {pushStatusData?.intents?.map((intent: any) => (
+                  <div key={intent.intent_key} className="border-t border-slate-800 pt-1.5 space-y-1">
+                    <div>{intent.type}: {intent.status} · {new Date(intent.due_at).toLocaleString('vi-VN')}</div>
+                    <div>Số lần thử (attempt_count): {Number.isInteger(intent.attempt_count) ? intent.attempt_count : 0}</div>
+                    <div>Lần thử gần nhất (last_attempt_at): {Number.isFinite(intent.last_attempt_at) ? new Date(intent.last_attempt_at).toLocaleString('vi-VN') : 'Chưa thử'}</div>
+                    <div>Lỗi gần nhất (last_error): {typeof intent.last_error === 'string' && /^(PUSH_PROVIDER_(?:[34][0-9]{2}|5XX)|PUSH_SEND_EXCEPTION|HTTP_[0-9]{1,3})$/.test(intent.last_error) ? intent.last_error : 'Không có'}</div>
+                    <div>Mốc thử lại (retry_at): {Number.isFinite(intent.retry_at) ? new Date(intent.retry_at).toLocaleString('vi-VN') : 'Không có'}{intent.status === 'sent' || intent.status === 'canceled' ? ' · Không còn chờ gửi' : ''}</div>
+                  </div>
+                ))}
+
+              </div>
+            )}
+          </div>
+
+        </div>
+      </section>
+
+      <section id="profile-data" className="ql-profile-pane" hidden={section !== "data"}>
+        <div className="command-panel p-4 space-y-3">
+          <h3 className="font-extrabold">Sao lưu và cập nhật</h3>
+
+          {/* Export / Import, Manual Update & Reset */}
+          <div className="pt-2 border-t border-slate-800 space-y-2.5">
+            <details className="ql-version">
+            <summary>Thông tin phiên bản</summary>
+            <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2 text-xs text-slate-300">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Bản dựng đang chạy:</span>
+                <span className="theme-text-accent font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                  {getShortBuildId(APP_BUILD_ID)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Bản dựng đã cài:</span>
+                <span className="font-mono text-[11px] text-emerald-400 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                  {getShortBuildId(installedBuildId)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Bản mới trên máy chủ:</span>
+                <span className="font-mono text-[11px] text-sky-300 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                  {latestServerBuildId ? getShortBuildId(latestServerBuildId) : "Đang kiểm tra..."}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-400">Bộ cập nhật nền:</span>
+                <span className="font-semibold text-slate-200">{swState}</span>
+              </div>
+            </div>
+
+            </details>
+            {/* Manual Update Button */}
+            <button
+              type="button"
+              disabled={isUpdatingApp}
+              onClick={handleManualUpdate}
+              className="theme-button-secondary theme-focus w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98 shadow-sm focus:outline-none"
+            >
+              <RefreshCw className={`theme-icon-accent w-4 h-4 ${isUpdatingApp ? "animate-spin" : ""}`} />
+              <span>{isUpdatingApp ? "Đang cập nhật…" : "Tải phiên bản mới nhất"}</span>
+            </button>
+
+            {updateNotice && (
+              <p className="theme-text-accent text-xs text-center font-medium animate-pulse">
+                {updateNotice}
+              </p>
+            )}
+
+            <div className="flex gap-2">
               <button
                 type="button"
-                disabled={isSchedulingPush || isTestingPush || !serverPushEnabled || !state.settings.notificationsEnabled}
-                onClick={handleScheduleBackgroundPush}
-                className="theme-button-secondary theme-focus flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 focus:outline-none"
+                onClick={handleExport}
+                className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Clock className="w-3.5 h-3.5" />
-                <span>{isSchedulingPush ? 'Đang lên lịch...' : 'Test nền sau 1 phút'}</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>Xuất dữ liệu</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => {
-                  if (!showDiagnostics) {
-                    loadPushDiagnostics();
-                  }
-                  setShowDiagnostics(!showDiagnostics);
+                  soundManager.playClick();
+                  setShowImportBox(!showImportBox);
                 }}
-                className="py-1.5 px-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-sky-300 text-xs font-medium transition-colors"
-                title="Xem chẩn đoán chi tiết Web Push"
+                className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
-                <span>{showDiagnostics ? "Đóng Chẩn Đoán" : "Chẩn Đoán Push"}</span>
+                <Upload className="w-3.5 h-3.5" />
+                <span>Nhập dữ liệu</span>
               </button>
             </div>
-          )}
 
-          <p className="text-xs text-slate-400">Lịch kiểm tra nền dự kiến gửi trong khoảng 1–2 phút theo chu kỳ máy chủ.</p>
-          {scheduledPushNotice && <p className="text-sm text-sky-300" role="status">{scheduledPushNotice}</p>}
-          {!serverPushEnabled && <p className="text-xs text-amber-300">{serverPushUnavailableMessage}</p>}
-          {/* Web Push Diagnostic Inspector */}
-          {showDiagnostics && (
-            <div className="mt-2 p-3 rounded-xl bg-slate-950/90 border border-sky-900/60 space-y-1.5 text-[11px] text-slate-300 font-mono">
-              <div className="flex items-center justify-between text-sky-400 font-bold border-b border-slate-800 pb-1">
-                <span>CHẨN ĐOÁN WEB PUSH</span>
+            {showImportBox && (
+              <div className="p-3 bg-slate-950 rounded-xl border border-slate-700 space-y-2">
+                <input type="file" accept=".json,application/json" aria-label="Chọn tệp sao lưu Quân Lộ" onChange={async (event) => {
+                  setImportJson('');
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > TRANSFER_MAX_BYTES) { setNotice('Chọn tệp có dung lượng tối đa 20 MiB.'); return; }
+                  try { setImportJson(await file.text()); } catch { setNotice('Không đọc được tệp này.'); }
+                }} className="w-full text-xs text-slate-200" />
+                <textarea
+                  value={importJson}
+                  onChange={(e) => setImportJson(e.target.value)}
+                  placeholder="Hoặc dán dữ liệu sao lưu JSON…"
+                  className="theme-input w-full h-20 bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 font-mono focus:outline-none"
+                />
                 <button
                   type="button"
-                  onClick={loadPushDiagnostics}
-                  className="theme-text-accent theme-focus text-[10px] hover:underline flex items-center gap-1 rounded focus:outline-none"
+                  onClick={handleImport}
+                  className="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
                 >
-                  <RefreshCw className="w-3 h-3" /> Làm mới
+                  Kiểm tra bản sao lưu
                 </button>
               </div>
+            )}
 
-              <div className="flex justify-between">
-                <span className="text-slate-400">Mã thiết bị:</span>
-                <span className="text-slate-200">{getDevicePushId() ? `${getDevicePushId().slice(0, 8)}...` : "Chưa có"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Push API hỗ trợ:</span>
-                <span className={isPushSupported() ? "text-emerald-400" : "text-rose-400"}>
-                  {isPushSupported() ? "Có" : "Không"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Quyền trình duyệt:</span>
-                <span className={typeof Notification !== "undefined" && Notification.permission === "granted" ? "text-emerald-400" : "text-amber-400"}>
-                  {typeof Notification === "undefined"
-                    ? "Không hỗ trợ"
-                    : Notification.permission === "granted"
-                      ? "Đã cho phép"
-                      : Notification.permission === "denied"
-                        ? "Đã từ chối"
-                        : "Chưa quyết định"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Máy chủ đăng ký:</span>
-                <span className={pushStatusData?.registered ? "text-emerald-400" : "text-amber-400"}>
-                  {pushStatusData?.registered ? "Đã đăng ký (Cloudflare)" : "Chưa tìm thấy"}
-                </span>
-              </div>
-
-              <div>Máy chủ: {pushStatusData ? (pushStatusData.online ? 'Đang kết nối' : 'Chưa kết nối') : 'Chưa kiểm tra'}</div>
-              <div className="border-t border-slate-800 pt-1.5 space-y-1">
-                <div className="text-sky-400 font-bold">CRON NỀN</div>
-                <div>Lần chạy gần nhất: {Number.isFinite(pushStatusData?.cron?.lastStartedAt) ? new Date(pushStatusData.cron.lastStartedAt).toLocaleString('vi-VN') : 'Chưa ghi nhận'}</div>
-                <div>Hoàn tất gần nhất: {Number.isFinite(pushStatusData?.cron?.lastCompletedAt) ? new Date(pushStatusData.cron.lastCompletedAt).toLocaleString('vi-VN') : 'Chưa ghi nhận'}</div>
-                <div>Ứng viên đến hạn: {pushStatusData?.cron?.lastCandidateCount ?? 'Chưa ghi nhận'}</div>
-                <div>Đã claim: {pushStatusData?.cron?.lastClaimedCount ?? 'Chưa ghi nhận'}</div>
-                <div>Gửi thành công: {pushStatusData?.cron?.lastSuccessCount ?? 'Chưa ghi nhận'}</div>
-                <div>Lỗi Cron gần nhất: {!pushStatusData?.cron ? 'Chưa ghi nhận' : typeof pushStatusData.cron.lastErrorCode === 'string' && /^CRON_(D1_(RECOVERY|SELECT|CLAIM)_FAILED|DELIVERY_LOOP_FAILED|UNKNOWN_FAILURE)$/.test(pushStatusData.cron.lastErrorCode) ? pushStatusData.cron.lastErrorCode : 'Không có'}</div>
-              </div>
-              {pushStatusData?.intents?.map((intent: any) => (
-                <div key={intent.intent_key} className="border-t border-slate-800 pt-1.5 space-y-1">
-                  <div>{intent.type}: {intent.status} · {new Date(intent.due_at).toLocaleString('vi-VN')}</div>
-                  <div>Số lần thử (attempt_count): {Number.isInteger(intent.attempt_count) ? intent.attempt_count : 0}</div>
-                  <div>Lần thử gần nhất (last_attempt_at): {Number.isFinite(intent.last_attempt_at) ? new Date(intent.last_attempt_at).toLocaleString('vi-VN') : 'Chưa thử'}</div>
-                  <div>Lỗi gần nhất (last_error): {typeof intent.last_error === 'string' && /^(PUSH_PROVIDER_(?:[34][0-9]{2}|5XX)|PUSH_SEND_EXCEPTION|HTTP_[0-9]{1,3})$/.test(intent.last_error) ? intent.last_error : 'Không có'}</div>
-                  <div>Mốc thử lại (retry_at): {Number.isFinite(intent.retry_at) ? new Date(intent.retry_at).toLocaleString('vi-VN') : 'Không có'}{intent.status === 'sent' || intent.status === 'canceled' ? ' · Không còn chờ gửi' : ''}</div>
-                </div>
-              ))}
-
-            </div>
-          )}
-        </div>
-
-        <span className="technical-label">Dữ liệu & hệ thống</span>
-
-        {/* Export / Import, Manual Update & Reset */}
-        <div className="pt-2 border-t border-slate-800 space-y-2.5">
-          {/* Detailed Version Debug Info */}
-          <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2 text-xs text-slate-300">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Bản dựng đang chạy:</span>
-              <span className="theme-text-accent font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
-                {getShortBuildId(APP_BUILD_ID)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Bản dựng đã cài:</span>
-              <span className="font-mono text-[11px] text-emerald-400 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
-                {getShortBuildId(installedBuildId)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Bản mới trên máy chủ:</span>
-              <span className="font-mono text-[11px] text-sky-300 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
-                {latestServerBuildId ? getShortBuildId(latestServerBuildId) : "Đang kiểm tra..."}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">Bộ cập nhật nền:</span>
-              <span className="font-semibold text-slate-200">{swState}</span>
-            </div>
-          </div>
-
-          {/* Manual Update Button */}
-          <button
-            type="button"
-            disabled={isUpdatingApp}
-            onClick={handleManualUpdate}
-            className="theme-button-secondary theme-focus w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98 shadow-sm focus:outline-none"
-          >
-            <RefreshCw className={`theme-icon-accent w-4 h-4 ${isUpdatingApp ? "animate-spin" : ""}`} />
-            <span>{isUpdatingApp ? "Đang Xoá Cache & Cập Nhật..." : "Cập Nhật Thủ Công Phiên Bản Mới"}</span>
-          </button>
-
-          {updateNotice && (
-            <p className="theme-text-accent text-xs text-center font-medium animate-pulse">
-              {updateNotice}
-            </p>
-          )}
-
-          <div className="flex gap-2">
             <button
               type="button"
-              onClick={handleExport}
-              className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              onClick={() => setConfirmation({ kind: "reset" })}
+              className="danger-zone w-full py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors mt-3"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Xuất Dữ Liệu</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playClick();
-                setShowImportBox(!showImportBox);
-              }}
-              className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Nhập Dữ Liệu</span>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Đặt lại tiến trình</span>
             </button>
           </div>
-
-          {exportNotice && (
-            <p className="text-xs text-emerald-400 text-center font-semibold animate-pulse">
-              {exportNotice}
-            </p>
-          )}
-
-          {showImportBox && (
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-700 space-y-2">
-              <input type="file" accept=".json,application/json" aria-label="Chọn file save Quân Lộ" onChange={async (event) => {
-                setImportJson('');
-                const file = event.target.files?.[0];
-                if (!file) return;
-                if (file.size > TRANSFER_MAX_BYTES) { alert('File vượt giới hạn 20 MiB.'); return; }
-                try { setImportJson(await file.text()); } catch { alert('Không đọc được file.'); }
-              }} className="w-full text-xs text-slate-200" />
-              <textarea
-                value={importJson}
-                onChange={(e) => setImportJson(e.target.value)}
-                placeholder="Dán mã JSON dữ liệu trò chơi vào đây..."
-                className="theme-input w-full h-20 bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 font-mono focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleImport}
-                className="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
-              >
-                Xác Nhận Nhập
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm("Bạn có chắc chắn muốn đặt lại toàn bộ tiến trình trò chơi?")) {
-                onResetGame();
-              }
-            }}
-            className="danger-zone w-full py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors mt-3"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Đặt Lại Tiến Trình Trò Chơi</span>
-          </button>
         </div>
-      </div>
+
+      </section>
+
+      {exportNotice && (
+        <p role="status" className="ql-profile-notice">{exportNotice}</p>
+      )}
+
+      {confirmation && (
+        <AppModal archetype="confirm" status="danger" labelledBy="data-change-title"
+          layer="nested" closeOnEscape={!importing} onClose={() => !importing && setConfirmation(null)}>
+          <OverlayHeader>
+            <h2 id="data-change-title" className="modal-title">
+              {confirmation.kind === "reset" ? "Đặt lại tiến trình?" : "Khôi phục bản sao lưu?"}
+            </h2>
+          </OverlayHeader>
+          <OverlayBody>
+            {confirmation.kind === "reset" ? (
+              <p>Toàn bộ tiến trình trò chơi hiện tại sẽ bị đặt lại. Hãy lưu một bản sao nếu bạn muốn giữ tiến trình này.</p>
+            ) : (
+              <>
+                <p>Bản sao lưu sẽ thay thế tiến trình hiện tại và dữ liệu các trò chơi có trong tệp. Hãy xuất dữ liệu hiện tại và đóng các thẻ Quân Lộ khác trước khi tiếp tục.</p>
+                <p className="modal-copy">Tệp gốc và bản sao trước khi khôi phục được lưu trên thiết bị. Dữ liệu chưa hỗ trợ chỉ được giữ trong tệp gốc.</p>
+              </>
+            )}
+          </OverlayBody>
+          <OverlayFooter>
+            <ModalButton variant="secondary" disabled={importing} onClick={() => setConfirmation(null)}>Hủy</ModalButton>
+            <ModalButton variant="danger" disabled={importing} onClick={confirmDataChange}>
+              {importing ? "Đang khôi phục…" : confirmation.kind === "reset" ? "Đặt lại" : "Khôi phục"}
+            </ModalButton>
+          </OverlayFooter>
+        </AppModal>
+      )}
+
+      {notice && (
+        <AppModal archetype="info" size="compact" layer="nested" status="warning"
+          labelledBy="profile-notice" onClose={() => setNotice(null)}>
+          <OverlayHeader><h2 id="profile-notice" className="modal-title">Thông báo</h2></OverlayHeader>
+          <OverlayBody><p>{notice}</p></OverlayBody>
+          <OverlayFooter><ModalButton variant="primary" onClick={() => setNotice(null)}>Đã hiểu</ModalButton></OverlayFooter>
+        </AppModal>
+      )}
 
       {/* Avatar Selection Modal */}
       {profileModal === "avatar" && (
@@ -878,7 +895,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           labelledBy="avatar-picker-title"
         >
           <OverlayHeader className="flex items-center justify-between">
-            <h3 id="avatar-picker-title" className="modal-title min-w-0">Chọn Ảnh Đại Diện</h3>
+            <h3 id="avatar-picker-title" className="modal-title min-w-0">Chọn ảnh đại diện</h3>
             <ModalButton variant="icon"
               type="button"
               onClick={() => setProfileModal(null)}
@@ -963,7 +980,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </div>
                 <div>
                   <h3 id="coupon-modal-title" className="modal-title">
-                    Nhập Mã Ưu Đãi
+                    Nhập mã ưu đãi
                   </h3>
                   <p className="modal-copy">
                     Nhận Vàng quà tặng từ mã sự kiện
@@ -983,7 +1000,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <OverlayBody>
               <div>
                 <label className="block text-xs font-bold uppercase text-[var(--modal-muted)] mb-1.5 tracking-wider">
-                  Mã Quà Tặng
+                  Mã Quà tặng
                 </label>
                 <input
                   type="text"
@@ -999,7 +1016,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       handleRedeemCoupon();
                     }
                   }}
-                  placeholder="BẤM ĐỂ NHẬP MÃ"
+                  placeholder="Đổi mã lấy quà"
                   className="theme-input theme-text-accent w-full bg-slate-950 border-2 border-slate-700/80 rounded-2xl px-4 py-3 text-base font-mono font-semibold uppercase tracking-widest placeholder:text-[var(--modal-muted)] placeholder:font-sans placeholder:text-xs placeholder:tracking-normal focus:outline-none transition-all text-center"
                   maxLength={30}
                   autoCapitalize="characters"

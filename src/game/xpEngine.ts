@@ -2,13 +2,6 @@ import { recordAppointments } from "./journal/journalEngine";
 import { gameConfig } from "./config";
 import { RANK_STEPS } from "./rankBuilder";
 import { DelegationReportData, EarningMode, GameState } from "./types";
-import {
-  calculateMsToEarnTicksWithEnergy,
-  ensureEnergyState,
-  getEnergyMultiplier,
-  isEnergyActive,
-  settleEnergyAndXp,
-} from "./energyEngine";
 import { recordRecentEarningActivity } from "./recentActivity";
 import { advanceFarmTimeline } from "../features/tang_gia/farmTimeline";
 import { applyFarmXpReward } from "../features/tang_gia/farmXpReward";
@@ -19,41 +12,25 @@ import {
   solveEtaMsWithFarmEvents,
 } from "./farmXpForecast";
 
-/**
- * Returns current effective XP rate in ticks per ms based on mode and energy percent.
- */
 export function getEffectiveXpRateTicksPerMs(
-  stateOrMode: GameState | EarningMode,
-  modeOrEnergy?: EarningMode | number,
-  nowMs: number = Date.now()
+  _stateOrMode?: GameState | EarningMode,
+  _modeOrEnergy?: EarningMode | number,
+  _nowMs?: number
 ): number {
-  if (typeof stateOrMode === "string") {
-    const mode = stateOrMode as EarningMode;
-    const energyPercent = typeof modeOrEnergy === "number" ? modeOrEnergy : 100;
-    if (mode === "direct_online") {
-      const mult = getEnergyMultiplier(energyPercent, true);
-      return 10 * mult;
-    }
-    return 10;
-  } else {
-    const state = stateOrMode;
-    const mode = modeOrEnergy as EarningMode;
-    if (mode === "direct_online") {
-      const energyState = ensureEnergyState(state, nowMs);
-      const active = isEnergyActive(state, mode);
-      const mult = getEnergyMultiplier(energyState.percent, active);
-      return 10 * mult;
-    }
-    return 10;
-  }
+  return gameConfig.passiveXpTicksPerMs;
 }
 
-/**
- * Calculates required XP for transition n (0-indexed, where 0 is transition from rank 0 to rank 1).
- */
+function remainingXpTicks(state: GameState): number {
+  const { currentRankIndex, totalXpEarnedTicks, xpIntoCurrentRankTicks } = state.progression;
+  const remaining = currentRankIndex >= RANK_STEPS.length - 1
+    ? getFinalJourneyXpTargetTicks() - totalXpEarnedTicks
+    : getRequiredXpTicksForTransition(currentRankIndex) - xpIntoCurrentRankTicks;
+  return Math.max(0, remaining);
+}
+
 export * from "./xpProgression";
 export { applyEarnedXpCapped } from "./xpRewards";
-import { getCurrentRank, getRequiredXpForTransition, getRequiredXpTicksForTransition, getFinalJourneyXpTargetTicks, isXpBarFull } from "./xpProgression";
+import { getCurrentRank, getRequiredXpTicksForTransition, getFinalJourneyXpTargetTicks, isXpBarFull } from "./xpProgression";
 
 /**
  * Settles accumulated XP between state.time.lastSettledAt and nowEpochMs.
@@ -66,7 +43,6 @@ export function settleEarning(
 ): { creditedTicks: number; elapsedMs: number; reportData?: DelegationReportData } {
   const reportStart = captureDelegationStart(state);
   const previousSettledAt = state.time.lastSettledAt;
-  let elapsedMs = Math.max(0, nowEpochMs - previousSettledAt);
 
   state.time.currentEarningMode = mode;
 
@@ -77,13 +53,15 @@ export function settleEarning(
   let earnedTicks = 0;
   const advanceEarning = (at: number) => {
     const from = state.time.lastSettledAt;
-    const wasFull = isXpBarFull(state);
-    if (!isCeremonyPending && at > from) {
+    if (!isCeremonyPending && at > from && !isXpBarFull(state)) {
       const before = state.progression.xpIntoCurrentRankTicks;
-      earnedTicks += settleEnergyAndXp(state, from, at, mode).earnedTicks;
+      const ticks = Math.min(remainingXpTicks(state), (at - from) * gameConfig.passiveXpTicksPerMs);
+      state.progression.xpIntoCurrentRankTicks += ticks;
+      state.progression.totalXpEarnedTicks += ticks;
+      earnedTicks += ticks;
       recordAppointments(state, before, state.progression.xpIntoCurrentRankTicks, getRequiredXpTicksForTransition(state.progression.currentRankIndex), at);
-      if (!wasFull) recordRecentEarningActivity(state, at - from, mode, at);
-    } else ensureEnergyState(state, at);
+      recordRecentEarningActivity(state, at - from, mode, at);
+    }
     state.time.lastSettledAt = at;
     if (state.farm && isXpBarFull(state)) state.farm.xpRemainder = 0;
   };
@@ -92,16 +70,12 @@ export function settleEarning(
     xpFull: () => isXpBarFull(state),
     nextXpFullAt: () => {
       if (isCeremonyPending || isXpBarFull(state)) return null;
-      const rankIndex = state.progression.currentRankIndex;
-      const remaining = rankIndex >= RANK_STEPS.length - 1 ? getFinalJourneyXpTargetTicks() - state.progression.totalXpEarnedTicks : getRequiredXpTicksForTransition(rankIndex) - state.progression.xpIntoCurrentRankTicks;
-      const at = state.time.lastSettledAt;
-      const duration = mode === 'direct_online' && isEnergyActive(state, mode) ? calculateMsToEarnTicksWithEnergy(ensureEnergyState(state, at).percent, remaining) : Math.ceil(remaining / gameConfig.delegationXpTicksPerMs);
-      return at + duration;
+      return state.time.lastSettledAt + Math.ceil(remainingXpTicks(state) / gameConfig.passiveXpTicksPerMs);
     },
     rewardXp: xp => applyFarmXpReward(state, xp).creditedTicks / gameConfig.xpTicksPerXp,
   }, advanceEarning);
   nowEpochMs = reachedAt;
-  elapsedMs = Math.max(0, reachedAt - previousSettledAt);
+  const elapsedMs = Math.max(0, reachedAt - previousSettledAt);
   const creditedTicks = earnedTicks;
   evaluateMedalUnlocks(state);
   const reportData = mode === "delegation" ? createDelegationReport(state, reportStart) : undefined;
@@ -146,17 +120,6 @@ export function formatDuration(ms: number): string {
   return `${seconds}s`;
 }
 
-function formatDurationWithMinutes(ms: number): string {
-  if (ms <= 0) return "0s";
-  const totalSec = Math.floor(ms / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const minutes = Math.floor((totalSec % 3600) / 60);
-
-  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
-  return formatDuration(ms);
-}
-
 export function formatCountdownTime(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -181,39 +144,18 @@ export function getEtaDetailsToFullBar(state: GameState, nowMs: number = Date.no
     if (isMaxRank) {
       return { isFull: true, isMaxRank: true, delegationEta: null, onlineEta: null, hasBoost: false, message: "Đã hoàn tất hành trình" };
     }
-    return { isFull: true, isMaxRank: false, delegationEta: null, onlineEta: null, hasBoost: false, message: "Đã đạt 100% – Sẵn sàng xét thăng cấp" };
+    return { isFull: true, isMaxRank: false, delegationEta: null, onlineEta: null, hasBoost: false, message: "Đã đủ XP để sát hạch thăng cấp" };
   }
 
-  const reqTicks = isMaxRank
-    ? getFinalJourneyXpTargetTicks()
-    : getRequiredXpTicksForTransition(currentRankIndex);
-  const currentTicks = isMaxRank
-    ? state.progression.totalXpEarnedTicks
-    : state.progression.xpIntoCurrentRankTicks;
-  const remTicks = Math.max(0, reqTicks - currentTicks);
-
-  if (remTicks <= 0) {
-    if (isMaxRank) {
-      return { isFull: true, isMaxRank: true, delegationEta: null, onlineEta: null, hasBoost: false, message: "Đã hoàn tất hành trình" };
-    }
-    return { isFull: true, isMaxRank: false, delegationEta: null, onlineEta: null, hasBoost: false, message: "Đã đạt 100% – Sẵn sàng xét thăng cấp" };
-  }
-
-  const energyState = ensureEnergyState(state, nowMs);
-  const energyPercent = Math.max(0, Math.min(100, energyState.percent));
-  const isOnline = state.time.currentEarningMode === "direct_online";
-  const active = isEnergyActive(state, state.time.currentEarningMode);
-  const mult = isOnline ? getEnergyMultiplier(energyPercent, active) : 1;
-  const hasBoost = isOnline && mult > 1;
-
-  const maxPassiveMs = Math.ceil(remTicks / gameConfig.delegationXpTicksPerMs);
+  const remTicks = remainingXpTicks(state);
+  const maxPassiveMs = Math.ceil(remTicks / gameConfig.passiveXpTicksPerMs);
   const horizonMs = nowMs + Math.min(maxPassiveMs, 30 * 86_400_000);
   const farmEvents = collectProjectedFarmXpEvents(state, nowMs, horizonMs);
 
   const delegationResult = solveEtaMsWithFarmEvents({
     remTicks,
     nowMs,
-    passiveRateTicksPerMs: gameConfig.delegationXpTicksPerMs,
+    passiveRateTicksPerMs: gameConfig.passiveXpTicksPerMs,
     events: farmEvents,
   });
 
@@ -226,76 +168,22 @@ export function getEtaDetailsToFullBar(state: GameState, nowMs: number = Date.no
       hasBoost: false,
       farmBoostActive: true,
       farmReadyCoversRank: true,
-      message: "Thu hoạch Tăng Gia đủ thăng cấp!",
+      message: "Thu hoạch Tăng Gia để nhận đủ XP.",
     };
-  }
-
-  const onlineResult = hasBoost
-    ? solveEtaMsWithFarmEvents({
-        remTicks,
-        nowMs,
-        useEnergy: true,
-        startEnergy: energyPercent,
-        events: farmEvents,
-      })
-    : null;
-
-  const farmBoostActive =
-    delegationResult.farmSavedMs >= 1000 ||
-    (onlineResult !== null && onlineResult.farmSavedMs >= 1000);
-
-  let delegationStr = formatDuration(delegationResult.etaMs);
-  let onlineStr = onlineResult ? formatDuration(onlineResult.etaMs) : null;
-
-  if (
-    hasBoost &&
-    onlineResult !== null &&
-    onlineResult.etaMs < delegationResult.etaMs &&
-    onlineStr === delegationStr &&
-    delegationResult.etaMs >= 86_400_000
-  ) {
-    delegationStr = formatDurationWithMinutes(delegationResult.etaMs);
-    onlineStr = formatDurationWithMinutes(onlineResult.etaMs);
   }
 
   return {
     isFull: false,
     isMaxRank,
-    delegationEta: delegationStr,
-    onlineEta: hasBoost ? onlineStr : null,
-    hasBoost,
-    farmBoostActive,
+    delegationEta: formatDuration(delegationResult.etaMs),
+    onlineEta: null,
+    hasBoost: false,
+    farmBoostActive: delegationResult.farmSavedMs >= 1000,
     farmReadyCoversRank: false,
   };
 }
 
-export function getEtaToFullBar(state: GameState, currentRateTicksPerMs: number): string {
-  const currentRankIndex = state.progression.currentRankIndex;
-  const isMaxRank = currentRankIndex >= RANK_STEPS.length - 1;
-
-  if (isXpBarFull(state)) {
-    if (isMaxRank) {
-      return "Đã hoàn tất hành trình";
-    }
-    return "Đã đạt 100% – Sẵn sàng xét thăng cấp";
-  }
-
-  const reqTicks = isMaxRank
-    ? getFinalJourneyXpTargetTicks()
-    : getRequiredXpTicksForTransition(currentRankIndex);
-  const currentTicks = isMaxRank
-    ? state.progression.totalXpEarnedTicks
-    : state.progression.xpIntoCurrentRankTicks;
-  const remTicks = Math.max(0, reqTicks - currentTicks);
-
-  if (remTicks <= 0) {
-    if (isMaxRank) {
-      return "Đã hoàn tất hành trình";
-    }
-    return "Đã đạt 100% – Sẵn sàng xét thăng cấp";
-  }
-
-  const rate = currentRateTicksPerMs > 0 ? currentRateTicksPerMs : gameConfig.delegationXpTicksPerMs;
-  const msRemaining = Math.ceil(remTicks / rate);
-  return formatDuration(msRemaining);
+export function getEtaToFullBar(state: GameState, _currentRateTicksPerMs?: number): string {
+  const eta = getEtaDetailsToFullBar(state);
+  return eta.message ?? eta.delegationEta ?? "0s";
 }

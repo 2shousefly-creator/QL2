@@ -103,7 +103,7 @@ export const JourneyMapScreen: React.FC<JourneyMapScreenProps> = ({
       {/* Header Banner */}
       <CommandHeader
         className="mb-6"
-        title="Bản Đồ Hành Trình"
+        title="Bản đồ hành trình"
         subtitle={<>Vị trí hiện tại: <strong className="text-slate-200">{vm.currentRankName}</strong></>}
         icon={<Compass />}
         action={(
@@ -114,8 +114,8 @@ export const JourneyMapScreen: React.FC<JourneyMapScreenProps> = ({
               setShowEtaInfoModal(true);
             }}
             className="military-button military-button--icon theme-focus focus:outline-none"
-            title="Giải thích cách tính ETA"
-            aria-label="Giải thích cách tính ETA"
+            title="Cách tính thời gian thăng cấp"
+            aria-label="Cách tính thời gian thăng cấp"
           >
             <Info className="w-4 h-4" />
           </button>
@@ -213,7 +213,7 @@ export const JourneyMapScreen: React.FC<JourneyMapScreenProps> = ({
                 {/* Chapter Progress Bar */}
                 <div className="mb-4">
                   <div className="flex justify-between text-xs mb-1">
-                    <span className="text-slate-400 font-medium">Tiến độ chương:</span>
+                    <span className="text-slate-400 font-medium">Tiến độ chương</span>
                     <span className={isCompleted ? "font-bold text-emerald-400" : "theme-text-accent font-bold"}>{chapter.progressPercent}%</span>
                   </div>
                   <div
@@ -326,30 +326,21 @@ export const JourneyMapScreen: React.FC<JourneyMapScreenProps> = ({
             <OverlayHeader className="flex items-center justify-between">
               <h3 id="eta-info-title" className="modal-title flex items-center gap-2">
                 <Info className="w-5 h-5" />
-                Cơ Chế Dự Kiến Thời Gian (ETA)
+                Thời gian thăng cấp
               </h3>
               <ModalButton variant="icon"
                 type="button"
                 onClick={() => setShowEtaInfoModal(false)}
-                aria-label="Đóng giải thích ETA"
+                aria-label="Đóng giải thích"
               >
                 ✕
               </ModalButton>
             </OverlayHeader>
 
             <OverlayBody className="text-xs sm:text-sm text-[var(--modal-text)] leading-relaxed">
-              <p>
-                • <strong>Tốc độ kiếm XP:</strong> Tính toán dựa trên tốc độ cơ bản (1,0 XP/phút) kết hợp với hệ số tăng tốc từ Năng Lượng (lên đến x4 XP) khi chơi trực tiếp.
-              </p>
-              <p>
-                • <strong>Sẵn sàng thử thách:</strong> Giả định bạn sẽ bấm bắt đầu thử thách ngay khi thanh XP làm đầy 100%.
-              </p>
-              <p>
-                • <strong>Thời gian thử thách:</strong> Mỗi lần thăng quân hàm có một kỳ sát hạch, thời lượng 90 giây.
-              </p>
-              <p>
-                • <strong>Bong bóng may mắn:</strong> Mỗi lần chạm bong bóng trong thử thách rút ngắn thêm 1 giây, giúp bạn đạt mốc nhanh hơn thực tế.
-              </p>
+              <p>Thời gian dự kiến gồm thời gian tích lũy đủ XP và thời lượng sát hạch.</p>
+              <p>XP tích lũy với cùng tốc độ khi chơi trực tiếp và khi ủy thác. Dự báo cũng tính XP từ cây trồng và trứng trong Tăng Gia.</p>
+              <p>Thời điểm thăng cấp thực tế còn phụ thuộc vào lúc bạn thu hoạch và vượt qua sát hạch.</p>
             </OverlayBody>
 
             <OverlayFooter>

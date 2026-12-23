@@ -412,8 +412,8 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
         className="command-screen journal-command-screen w-full max-w-lg mx-auto p-4 select-none pb-28 space-y-4"
       >
         <CommandHeader
-          title="Chiến Dịch Cốt Truyện"
-          subtitle="Phân nhánh 8 chương · 24 hồi · ~24–30 giờ khám phá"
+          title="Chiến dịch cốt truyện"
+          subtitle="8 chương · 24 hồi · Nhiều kết cục"
           icon={<BookOpen />}
           action={
             <button
@@ -797,7 +797,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                     const paragraphs = splitParagraphs(node.text);
 
                     return (
-                      <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                      <div key={`${node.id}-${idx}`} className="ql-story-entry" ref={isLatest ? latestItemRef : undefined}>
                         {locationDivider}
                         <article
                           className="rounded-2xl overflow-hidden bg-slate-900/95 border border-slate-700/80 border-l-4 shadow-lg"
@@ -811,7 +811,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                             speakerRegion={charMeta?.region}
                             speakerInitials={getInitials(charMeta?.displayName || speakerLabel)}
                           />
-                          <div className="p-3 space-y-2 text-[9px] leading-[1.68] text-slate-50 font-medium">
+                          <div className="p-3 space-y-2 text-sm leading-[1.75] text-slate-50 font-medium">
                             {paragraphs.map((para, pIdx) => (
                               <p key={pIdx} className="whitespace-pre-line">
                                 {para}
@@ -826,7 +826,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                   if (node.type === "dispatch") {
                     const paragraphs = splitParagraphs(node.text);
                     return (
-                      <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                      <div key={`${node.id}-${idx}`} className="ql-story-entry" ref={isLatest ? latestItemRef : undefined}>
                         {locationDivider}
                         <article className="rounded-xl overflow-hidden bg-slate-950 border border-dashed border-amber-500/70 shadow-inner">
                           <StoryComicPanel node={node} art={art} />
@@ -845,7 +845,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                   if (node.type === "choice") {
                     const paragraphs = splitParagraphs(node.text);
                     return (
-                      <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                      <div key={`${node.id}-${idx}`} className="ql-story-entry" ref={isLatest ? latestItemRef : undefined}>
                         {locationDivider}
                         <article className="rounded-2xl overflow-hidden bg-amber-950/25 border border-amber-500/45 shadow-md">
                           <StoryComicPanel node={node} art={art} />
@@ -864,7 +864,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                   const narrationParagraphs = splitParagraphs(node.text);
                   const isEndingNode = node.type === "ending";
                   return (
-                    <div key={`${node.id}-${idx}`} ref={isLatest ? latestItemRef : undefined}>
+                    <div key={`${node.id}-${idx}`} className="ql-story-entry" ref={isLatest ? latestItemRef : undefined}>
                       <article
                         className={`rounded-2xl overflow-hidden border shadow-sm ${
                           isEndingNode
@@ -877,7 +877,7 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                         }`}
                       >
                         <StoryComicPanel node={node} art={art} />
-                        <div className="p-3 space-y-2 text-[9px] leading-[1.68]">
+                        <div className="p-3 space-y-2 text-sm leading-[1.75]">
                           {isNewLocation && rawLoc && (
                             <div className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-amber-300/90">
                               <MapPin className="w-3 h-3 shrink-0" />
@@ -983,13 +983,13 @@ export const StoryCampaignScreen: React.FC<StoryCampaignScreenProps> = ({
                     key={choice.id}
                     type="button"
                     onClick={() => handlePickChoice(choice)}
-                    className="w-full text-left rounded-xl bg-slate-950 hover:bg-slate-800/90 border border-slate-700/80 hover:border-amber-400/70 px-3.5 py-2.5 flex items-start gap-3 transition"
+                    className="ql-story-choice w-full text-left rounded-xl bg-slate-950 hover:bg-slate-800/90 border border-slate-700/80 hover:border-amber-400/70 px-3.5 py-2.5 flex items-start gap-3 transition"
                   >
                     <span className="w-6 h-6 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">
                       {idx + 1}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] sm:text-[10.5px] font-bold text-slate-100 leading-snug">
+                      <span className="block text-[13px] font-bold text-slate-100 leading-snug">
                         {choice.label}
                       </span>
                     </span>

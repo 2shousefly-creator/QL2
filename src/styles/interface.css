@@ -1,0 +1,514 @@
+/* Shared navigation and the surfaces around the playable scenes. */
+.military-ui {
+  --ql-surface: #19222f;
+  --ql-raised: #222e3d;
+  --ql-line: #344255;
+  --ql-ink: #f2f6fc;
+  --ql-muted: #b4c2d4;
+  --ql-depth: inset 0 1px #ffffff08, 0 10px 24px -18px #02060dcc;
+}
+
+.ql-dock {
+  background: #101822f7;
+  border-top: 1px solid #ffffff16;
+  box-shadow: 0 -10px 28px #06090f29;
+}
+.ql-dock__tab {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--ql-muted);
+  font-size: clamp(10px, 2.9vw, 12px);
+  line-height: 1.25;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ql-dock__marker {
+  position: absolute;
+  inset: 4px 2px;
+  border-radius: 15px;
+  background: linear-gradient(var(--ql-mist), #ffffff03);
+  z-index: -1;
+}
+.ql-dock__marker::before {
+  content: "";
+  position: absolute;
+  inset: -4px 27% auto;
+  height: 3px;
+  border-radius: 0 0 8px 8px;
+  background: var(--ql-accent);
+  box-shadow: 0 4px 16px var(--ql-edge);
+}
+.ql-dock__tab:is(:hover, [aria-current]) { color: var(--ql-accent); }
+.ql-dock__label { white-space: nowrap; }
+
+.ql-directory__icon,
+.ql-game__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: var(--ql-accent);
+  background: var(--ql-mist);
+}
+.modal-design .app-overlay__body.ql-directory {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ql-directory__item, .ql-game {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 13px 12px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--ql-line);
+  border-radius: 16px;
+  color: var(--ql-ink);
+}
+.ql-directory__item > svg:first-child { color: var(--ql-accent); }
+.ql-directory__item > svg:last-child, .ql-game > svg { color: #94a9c2; }
+.ql-directory__item strong, .ql-game strong { display: block; font-size: 14px; font-weight: 900; }
+.ql-directory__item small, .ql-game span span {
+  display: block;
+  margin-top: 3px;
+  color: var(--ql-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+@media (max-width: 479px) {
+  .ql-directory__item { gap: 6px; grid-template-columns: 1fr auto; padding: 11px; }
+  .ql-directory__item span { grid-column: span 2; }
+  .ql-directory__item > svg:last-child { grid-area: 1 / 2; }
+}
+@media (max-height: 560px) and (min-width: 520px) {
+  .ql-directory__item small { display: none; }
+}
+
+.ql-games {
+  display: grid;
+  gap: 10px;
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+.ql-games h2 { color: var(--ql-ink); font-weight: 900; font-size: 16px; margin: 5px 2px 1px; }
+.ql-games h2:not(:first-child) { margin-top: 14px; }
+.ql-games p { font-size: 12px; color: var(--ql-muted); margin: 6px 4px; line-height: 1.6; }
+.ql-game {
+  --game-accent: #ffac91;
+  padding: 16px 14px;
+  border-radius: 19px;
+  gap: 13px;
+  background-color: color-mix(in srgb, var(--game-accent) 4%, var(--ql-surface));
+  border-color: color-mix(in srgb, var(--game-accent) 18%, var(--ql-surface));
+}
+.ql-game[data-entertainment-game="kien_thiet"] { --game-accent: #ffce75; }
+.ql-game[data-entertainment-game="thanh_tri"] { --game-accent: #c3aaff; }
+.ql-game[data-entertainment-game="khong_kich"] { --game-accent: #76d3ff; }
+.ql-game[data-entertainment-game="bau_cua"] { --game-accent: #70e2b5; }
+.ql-game[data-entertainment-game="big_small"] { --game-accent: #f5a4cd; }
+.ql-game__icon {
+  color: var(--game-accent);
+  background: color-mix(in srgb, var(--game-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--game-accent) 22%, transparent);
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+}
+.ql-game strong { font-size: 16px; }
+.ql-game:hover { border-color: var(--game-accent); }
+.ql-game:hover > svg { color: var(--game-accent); }
+
+/* This layer is ordered before flat paint for its important declarations.
+   Gameplay, the home insignia and both XP tracks keep their own styling. */
+@layer ql-interface {
+  .ql-dock .ql-dock__tab[aria-current] { background: transparent !important; }
+  .ql-directory__item { background: var(--ql-raised) !important; }
+  .ql-directory__item:is([aria-current], :hover) {
+    border-color: var(--ql-accent) !important;
+    background: var(--ql-mist) !important;
+  }
+
+  @scope (.military-ui) to (.home-screen, .training-hub, .training-command-screen, [data-game-surface], .home-progression-zone, [data-ui-protected], .app-overlay, canvas) {
+    :is(.command-screen:not(.farm-graphics-screen), .duty-screen) {
+      --military-radius-xs: 9px;
+      --military-radius-sm: 13px;
+      --military-radius-md: 18px;
+      --military-cut-size: 0px;
+      --military-muted: var(--ql-muted);
+      --theme-text-accent: var(--ql-accent);
+      --theme-accent: var(--ql-accent);
+      color: var(--ql-ink);
+      background: radial-gradient(ellipse 125% 480px at 18% 0%, var(--ql-mist), transparent 78%), #121821 !important;
+    }
+    .command-header {
+      border: 1px solid var(--ql-edge) !important;
+      border-radius: 20px !important;
+      padding: 15px !important;
+      gap: 12px !important;
+      min-height: 78px;
+      background: linear-gradient(108deg, var(--ql-mist), transparent 80%), var(--ql-surface) !important;
+      box-shadow: var(--ql-depth) !important;
+      clip-path: none !important;
+    }
+    :is(.command-header, .command-panel, .tactical-card)::before,
+    :is(.command-header, .command-panel, .tactical-card)::after { display: none !important; }
+    .command-header__icon {
+      width: 42px !important;
+      height: 42px !important;
+      border-radius: 14px !important;
+      background: var(--ql-mist) !important;
+      color: var(--ql-accent) !important;
+      border: 1px solid var(--ql-edge) !important;
+      clip-path: none !important;
+    }
+    .command-header__title {
+      font-size: clamp(18px, 4.9vw, 22px) !important;
+      line-height: 1.28 !important;
+      font-weight: 900 !important;
+      color: var(--ql-ink) !important;
+      letter-spacing: -.02em !important;
+      text-transform: none !important;
+      white-space: normal !important;
+      text-wrap: balance;
+    }
+    .command-header__subtitle {
+      font-size: 12px !important;
+      line-height: 1.5 !important;
+      color: var(--ql-muted) !important;
+      white-space: normal !important;
+      text-wrap: pretty;
+      letter-spacing: 0 !important;
+      margin-top: 3px;
+    }
+    :is(.command-panel, .tactical-card, .journey-sector__panel, .journey-family-node, .rank-archive-card,
+        .medal-cabinet-item, .journal-field-report, .identity-credential, .duty-role-plate) {
+      color: var(--ql-ink);
+      border: 1px solid var(--ql-line) !important;
+      border-radius: 18px !important;
+      clip-path: none !important;
+      background: linear-gradient(135deg, #ffffff05, transparent 64%), var(--ql-surface) !important;
+      box-shadow: var(--ql-depth) !important;
+    }
+    :is(.personnel-record, .identity-credential, .duty-role-plate, .journey-sector[data-sector-state="current"] .journey-sector__panel,
+        .rank-archive-card[data-rank-state="current"], .medal-cabinet-item[data-medal-state="unlocked"]) {
+      border-color: var(--ql-edge) !important;
+      background: radial-gradient(ellipse at top left, var(--ql-mist), transparent 72%), var(--ql-surface) !important;
+    }
+    :is(.rank-archive-card[data-rank-state="locked"], .medal-cabinet-item[data-medal-state="locked"]) {
+      background: #151c27 !important;
+      border-style: dashed !important;
+    }
+    :is(.rank-archive-card, .medal-cabinet-item, .journal-field-report, .journey-family-node):hover {
+      border-color: var(--ql-accent) !important;
+    }
+    :is(.status-tag, .theme-badge, .data-readout) {
+      border-radius: 12px !important;
+      background: var(--ql-mist) !important;
+      border-color: var(--ql-edge) !important;
+      clip-path: none !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .command-screen :is(.technical-label, .theme-card-title) {
+      text-transform: none !important;
+      font-weight: 800 !important;
+      font-size: 13px !important;
+      letter-spacing: 0 !important;
+    }
+    .command-screen :is(.text-\[10px\], .text-\[11px\]):not(.absolute, .truncate) {
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .command-screen :is(.military-button, .theme-button-primary, .theme-button-secondary, .journal-filter-control,
+        .command-menu-control, [data-command-selected], input:not([type=checkbox], [type=range], [type=radio]), select, textarea) {
+      border: 1px solid var(--ql-line) !important;
+      border-radius: 13px !important;
+      background: var(--ql-raised) !important;
+      color: var(--ql-ink) !important;
+      clip-path: none !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+    }
+    .command-screen :is(.theme-button-primary, .military-button--primary) {
+      color: #101721 !important;
+      background: var(--ql-accent) !important;
+      border-color: transparent !important;
+      font-weight: 900 !important;
+    }
+    .command-screen [data-command-selected="true"] {
+      background: var(--ql-mist) !important;
+      border-color: var(--ql-accent) !important;
+      color: var(--ql-accent) !important;
+    }
+    .command-screen .military-button--danger { background: #9c3046 !important; color: white !important; }
+    .command-screen .theme-divider { border-color: var(--ql-line) !important; }
+    .command-screen .tactical-divider { background: var(--ql-line) !important; height: 1px; }
+    .personnel-command-screen :is(.command-panel, .tactical-card) { font-variant-numeric: tabular-nums; }
+    .personnel-command-screen .command-panel > h3 { font-size: 16px; font-weight: 900; padding-bottom: 12px; }
+    .personnel-command-screen .command-panel > .technical-label { display: block; color: var(--ql-accent); }
+    .ql-story-entry article { border-radius: 19px !important; background: var(--ql-surface) !important; }
+    .ql-story-entry p { font-size: 14px !important; line-height: 1.75 !important; }
+    .farm-world-shell :is(.farm-more-popover, .farm-selection-card, .farm-pen-quickbar, .farm-batch-strip) {
+      border: 1px solid #95e4b84d !important;
+      border-radius: 18px !important;
+      background: #112823f5 !important;
+      color: #f3fff8;
+      box-shadow: 0 10px 24px #081d1a33 !important;
+    }
+    .farm-world-shell :is(.farm-wallet-pill, .farm-pill-btn, .farm-zone-switch) {
+      background: #112823f0 !important;
+      border-color: #95e4b852 !important;
+      border-radius: 15px !important;
+    }
+    @media (max-width: 379px) {
+      .command-header { padding: 12px !important; gap: 9px !important; }
+      .command-header__icon { width: 34px !important; height: 34px !important; }
+      .command-header:has(.command-header__action) { grid-template-columns: minmax(0, 1fr) auto; }
+      .command-header:has(.command-header__action) .command-header__icon { display: none !important; }
+    }
+  }
+}
+
+/* Keep the overlay host, safe areas, scrolling and keyboard focus in AppOverlay. */
+.military-ui:not([data-view="training"]) .app-overlay.modal-design:not([data-modal-theme="paper"], .farm-market) {
+  --modal-radius-lg: 22px;
+  --modal-radius-md: 15px;
+  --modal-button-radius: 14px;
+  --modal-border: var(--ql-edge);
+  --modal-divider: #afc7e11f;
+  --modal-background-tint: var(--ql-mist);
+  --modal-surface: #151e2a;
+  --modal-surface-soft: #202c3b;
+  --modal-muted: #b9c9dc;
+  --modal-text: #f2f6fc;
+  --modal-backdrop: #040912b8;
+  --modal-shadow: 0 25px 70px #0008, inset 0 1px #ffffff0c;
+  --modal-enter-ms: 270ms;
+  --modal-title-size: clamp(18px, 4.8vw, 21px);
+  --modal-pad-x: clamp(14px, 4vw, 21px);
+  --modal-pad-y: clamp(12px, 2.1dvh, 18px);
+  --modal-accent: var(--ql-accent);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.military-ui:not([data-view="training"]) .app-overlay.modal-design[data-modal-theme="farm"]:not(.farm-market) {
+  --modal-accent: #8ce5b8;
+  --modal-background-tint: #4eaa8b1c;
+  --modal-surface: #132722;
+  --modal-surface-soft: #203a32;
+  --modal-border: #95e4b845;
+  --modal-muted: #b5d3c8;
+}
+.military-ui .modal-design:is([data-modal-status="danger"], [data-modal-status="warning"], [data-modal-status="success"], [data-modal-status="reward"]) > .app-overlay__panel {
+  --modal-background-tint: color-mix(in srgb, var(--modal-status) 10%, transparent);
+  --modal-border: color-mix(in srgb, var(--modal-status) 29%, transparent);
+}
+
+@layer ql-interface {
+  @scope (.military-ui:not([data-view="training"]) .app-overlay.modal-design:not([data-modal-theme="paper"], .farm-market)) {
+    .app-overlay__panel {
+      border: 1px solid var(--modal-border) !important;
+      border-radius: var(--modal-radius-lg) !important;
+      background: linear-gradient(146deg, var(--modal-background-tint), transparent 190px), var(--modal-surface) !important;
+      color: var(--modal-text);
+      box-shadow: var(--modal-shadow) !important;
+      clip-path: none !important;
+    }
+    .app-overlay__header {
+      border-bottom: 1px solid var(--modal-divider) !important;
+      background: transparent !important;
+    }
+    .app-overlay__header :is(h1, h2, h3, h4), .modal-title {
+      font-size: var(--modal-title-size) !important;
+      letter-spacing: -.015em !important;
+      font-weight: 900 !important;
+      line-height: 1.32 !important;
+      text-transform: none !important;
+      text-wrap: balance;
+    }
+    .app-overlay__footer {
+      background: color-mix(in srgb, var(--modal-surface) 88%, black) !important;
+      border-top: 1px solid var(--modal-divider) !important;
+      gap: 10px;
+    }
+    .modal-copy, .modal-description {
+      color: var(--modal-muted) !important;
+      font-weight: 600 !important;
+      overflow-wrap: anywhere;
+    }
+    .app-overlay__body :is(p, li) { text-wrap: pretty; }
+    :is(.modal-section, .modal-soft-section) {
+      padding: 12px 14px !important;
+      border: 1px solid var(--modal-divider) !important;
+      background: var(--modal-surface-soft) !important;
+      border-radius: var(--modal-radius-md) !important;
+      box-shadow: none !important;
+    }
+    .modal-status-icon {
+      border: 1px solid color-mix(in srgb, var(--modal-status) 24%, transparent);
+      border-radius: 32% !important;
+      background: color-mix(in srgb, var(--modal-status) 12%, transparent) !important;
+    }
+    :is(.modal-value, .modal-meta, .modal-section, .farm-market-card) { font-variant-numeric: tabular-nums; }
+    .modal-button {
+      border-radius: var(--modal-button-radius) !important;
+      font-size: 14px !important;
+      font-weight: 850 !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+      clip-path: none !important;
+      cursor: pointer;
+    }
+    :is(.modal-button--secondary, .modal-button--icon, .modal-button--ghost) {
+      background: var(--modal-surface-soft) !important;
+      color: var(--modal-text) !important;
+      border-color: var(--modal-divider) !important;
+    }
+    .modal-button--ghost { background: transparent !important; }
+    .modal-button--icon { border-radius: 50% !important; }
+    .modal-button--icon > svg { background: none !important; }
+    .modal-button--primary {
+      background: var(--modal-accent) !important;
+      color: #0c1621 !important;
+      border-color: transparent !important;
+    }
+    .modal-button--danger {
+      background: #ad2d45 !important;
+      color: white !important;
+      border-color: #fb71854a !important;
+    }
+    .modal-button:hover:not(:disabled) { filter: brightness(1.08); }
+    :is([role="tab"][aria-selected="true"], .farm-market-tabs [aria-selected="true"], .farm-market-tabs [aria-pressed="true"]) {
+      color: var(--modal-accent) !important;
+      background: var(--modal-background-tint) !important;
+      border-color: var(--modal-accent) !important;
+    }
+    :is(input:not([type="checkbox"], [type="range"], [type="radio"]), select, textarea) {
+      color: var(--modal-text) !important;
+      border: 1px solid var(--modal-divider) !important;
+      border-radius: 12px !important;
+      background: #080f1b80 !important;
+    }
+  }
+
+  .military-ui :is(.app-overlay-toast, .ta-toast, .kt-notice, .air-hive-respawn-notice) {
+    background: #1a2635fa !important;
+    border: 1px solid var(--ql-edge) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 12px 32px #03091270 !important;
+    color: var(--ql-ink) !important;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .military-ui .app-overlay-toast { padding: 12px 15px; }
+  .military-ui .app-overlay-toast .modal-button--icon { border-radius: 50% !important; }
+  .military-ui :is(.ta-sheet, .tt-panel, .kt-panel, .air-release-card, .air-selection-panel, .ta-result) {
+    border-radius: 19px !important;
+    box-shadow: 0 18px 60px #0006, inset 0 1px #ffffff18 !important;
+    border-color: var(--ql-edge) !important;
+  }
+  .military-ui :is(.ta-sheet, .tt-panel, .kt-panel, .ta-result, .air-release-card) :is(h1,h2,h3) {
+    letter-spacing: -.015em;
+    text-wrap: balance;
+  }
+  @scope (.military-ui:not([data-view="home"], [data-view="training"])) to (.gomoku-paper-screen, [data-modal-theme="paper"]) {
+    table {
+      width: 100%;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
+      border-spacing: 0;
+      border-radius: 12px;
+    }
+    th { color: var(--ql-accent); background-color: var(--ql-mist); font-weight: 850; }
+    tbody tr:nth-child(even) { background-color: #a7c3e20a; }
+    :is(th, td) { padding: 8px; border-bottom: 1px solid #a7c3e223; }
+    .command-screen :is(input, textarea, select):focus-visible { outline: 2px solid var(--ql-accent); outline-offset: 2px; }
+  }
+}
+
+.ql-profile-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  background: #0e1621;
+  border: 1px solid var(--ql-line);
+  border-radius: 16px;
+}
+.ql-profile-switch button {
+  font-size: 13px;
+  padding: 10px 4px;
+  font-weight: 850;
+  cursor: pointer;
+  border-radius: 12px;
+  color: var(--ql-muted);
+}
+.ql-profile-switch button[aria-pressed="true"] {
+  background-color: var(--ql-mist);
+  color: var(--ql-accent);
+}
+.ql-profile-pane[hidden] { display: none; }
+.ql-profile-pane button[aria-pressed] { flex: none; min-height: 40px; padding-inline: 12px; }
+.ql-version summary { padding: 9px 0; font-weight: 800; cursor: pointer; font-size: 13px; }
+.ql-profile-notice { padding: 12px 16px; background: var(--ql-mist); border-radius: 14px; font-size: 14px; }
+@layer ql-interface {
+  .ql-profile-pane button[aria-pressed="true"] {
+    background-color: #153a32 !important;
+    border-color: #39896b !important;
+    color: #88f3c5 !important;
+  }
+  .ql-profile-pane .danger-zone { color: #ff9faa !important; min-height: 44px; }
+  .ql-story-choice { border-radius: 15px !important; border-color: var(--ql-edge) !important; }
+}
+
+/* Shop, warehouse and staff use ink on paper, including their nested controls. */
+.military-ui .farm-market.modal-design {
+  --modal-surface: #fffbf2;
+  --modal-surface-soft: #f6efdb;
+  --modal-text: #293a34;
+  --modal-muted: #55675f;
+  --modal-border: #dccfab;
+  --modal-divider: #e6ddc7;
+  --modal-button-radius: 13px;
+}
+.military-ui .farm-market.modal-design > .app-overlay__panel {
+  border: 1px solid var(--modal-border);
+  border-radius: 22px;
+  box-shadow: 0 18px 54px #06171166;
+}
+.military-ui .farm-market .app-overlay__header {
+  background: linear-gradient(115deg, #143e37, #266450);
+  border-bottom: none;
+  padding: 14px;
+}
+.military-ui .farm-market .modal-title { font-size: 18px; font-weight: 900; }
+.military-ui .farm-market :is(.farm-market-card, .farm-market-eggs) {
+  border-radius: 16px;
+  border-color: var(--modal-divider);
+  box-shadow: 0 3px 10px #41301508;
+}
+.military-ui .farm-market :is(.farm-market-tabs, .farm-employee-tabs) {
+  background: var(--modal-surface-soft);
+  padding-block: 9px;
+}
+.military-ui .farm-market :is(.farm-market-tabs, .farm-employee-tabs) button {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.military-ui .farm-market :is(.farm-market-tabs, .farm-employee-tabs) button[aria-pressed="true"] {
+  background: #22614e;
+  color: #fffdf1;
+  border-color: #22614e;
+}
+.military-ui .farm-market .modal-button--primary { box-shadow: none; }

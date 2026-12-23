@@ -50,8 +50,8 @@ export const IdCardScreen: React.FC<IdCardScreenProps> = ({ state, onNavigateTab
     <ArchiveScene rankIndex={state.progression.currentRankIndex} variant="identity" reducedMotion={state.settings.reducedMotion} className="command-screen identity-command-screen w-full max-w-lg mx-auto p-4 select-none pb-28 space-y-4">
       {/* Title Bar */}
       <CommandHeader
-        title="Thẻ Binh Nghiệp"
-        subtitle="Căn cước sĩ quan · Quân hàm · Thành tích phục vụ"
+        title="Thẻ binh nghiệp"
+        subtitle="Quân hàm và thành tích phục vụ"
         icon={<UserCheck />}
         action={(
           <button
@@ -61,7 +61,7 @@ export const IdCardScreen: React.FC<IdCardScreenProps> = ({ state, onNavigateTab
               onNavigateTab("medals");
             }}
             className="military-button military-button--icon theme-focus focus:outline-none"
-            title="Sửa Huân Chương Trang Chủ"
+            title="Chọn huân chương trưng bày"
             aria-label="Sửa Huân Chương Trang Chủ"
           >
             <Edit3 className="w-4 h-4" />

@@ -7,8 +7,6 @@ export type XpPlasmaBurstSignal = {
 
 export type XpPlasmaOverlayProps = {
   targetPercentage: number; // 0..100
-  multiplier: number; // 1..4
-  hasEnergyBoost: boolean;
   isNearPromotion: boolean; // >= 95% && < 100%
   isFull: boolean;
   totalXpEarnedTicks: number;
@@ -319,20 +317,13 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         visualPct += (target - visualPct) * Math.min(1, dt * 10);
       }
 
-      const speedMult =
-        cur.multiplier >= 4
-          ? 1.95
-          : cur.multiplier === 3
-          ? 1.5
-          : cur.multiplier === 2
-          ? 1.1
-          : 0.72;
+      const speedMult = 0.72;
       const overdrive = cur.isNearPromotion || cur.isFull ? 1.35 : 1;
       time += dt * speedMult * overdrive;
       burstFlash = Math.max(0, burstFlash - dt * 2.5);
 
       const fillW = visualPct <= 0.1 ? 0 : Math.max(2, (innerW * visualPct) / 100);
-      const isCool = !cur.hasEnergyBoost && !cur.isNearPromotion && !cur.isFull;
+      const isCool = !cur.isNearPromotion && !cur.isFull;
 
       const tipFxX = offsetX + fillW;
       const midY = offsetY + innerH * 0.5;
@@ -423,11 +414,6 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
           grad.addColorStop(0.55, "#f97316");
           grad.addColorStop(0.88, "#facc15");
           grad.addColorStop(1, "#ffffff");
-        } else if (cur.hasEnergyBoost) {
-          grad.addColorStop(0, "#b45309");
-          grad.addColorStop(0.45, "#f59e0b");
-          grad.addColorStop(0.85, "#fde047");
-          grad.addColorStop(1, "#fef9c3");
         } else {
           grad.addColorStop(0, "#0369a1");
           grad.addColorStop(0.55, "#0ea5e9");
@@ -515,8 +501,6 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         ? 0.85
         : cur.isNearPromotion
         ? 0.72
-        : cur.hasEnergyBoost
-        ? 0.24 + cur.multiplier * 0.16
         : 0.14;
 
       if (fillW > 2 && sparks.length < continuousCap && Math.random() < sparkRate) {
@@ -529,10 +513,6 @@ export const XpPlasmaOverlay: React.FC<XpPlasmaOverlayProps> = (props) => {
         const arcChance =
           cur.isNearPromotion || cur.isFull
             ? 0.42
-            : cur.hasEnergyBoost
-            ? cur.multiplier >= 3
-              ? 0.24
-              : 0.14
             : 0.045;
         if (Math.random() < arcChance) {
           const arcSpan = cur.compact ? 42 : 70;

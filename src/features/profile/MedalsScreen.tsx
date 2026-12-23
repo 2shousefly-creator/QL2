@@ -99,7 +99,7 @@ export const MedalsScreen: React.FC<MedalsScreenProps> = ({ state, onUpdateState
 
       {/* Header Banner */}
       <CommandHeader
-        title="Huân Chương"
+        title="Huân chương"
         subtitle={`Đã đạt ${totalUnlocked} / ${MEDAL_CATALOG.length} · Trưng bày ${selectedIds.length} / 6`}
         icon={<Award />}
         action={onBack ? (
@@ -126,7 +126,7 @@ export const MedalsScreen: React.FC<MedalsScreenProps> = ({ state, onUpdateState
           { id: "farm", label: "Tăng Gia" },
         ].map((cat) => (
           <button
-            key={cat.id} data-command-selected={selectedCategory === cat.id}
+            key={cat.id} aria-pressed={selectedCategory === cat.id} data-command-selected={selectedCategory === cat.id}
             type="button"
             onClick={() => {
               soundManager.playClick();
@@ -144,7 +144,7 @@ export const MedalsScreen: React.FC<MedalsScreenProps> = ({ state, onUpdateState
       </div>
 
       {/* Medals Grid */}
-      <div className="space-y-3">
+      <div key={selectedCategory} className="ql-filtered-list space-y-3">
         {sortedMedals.map((medal) => {
           const isUnlocked = unlockedIds.includes(medal.id);
           const isSelected = selectedIds.includes(medal.id);

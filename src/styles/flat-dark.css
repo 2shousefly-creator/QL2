@@ -1,3 +1,4 @@
+@layer ql-interface, ql-flat-paint;
 /* Opt-in paint layer. No shared theme/font tokens or geometry are changed.
    Scope limits also protect descendants rendered inside the shared portal host. */
 @layer ql-flat-paint {

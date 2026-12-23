@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Crown, Zap } from "lucide-react";
+import { Crown } from "lucide-react";
 import { GameState, RankStep } from "../game/types";
 import { RANK_FAMILIES } from "../game/rankFamilies";
 import {
@@ -10,14 +10,13 @@ import {
   getFinalJourneyXpTargetTicks,
   isXpBarFull,
 } from "../game/xpEngine";
-import { ensureEnergyState, getEnergyMultiplier, isEnergyActive } from "../game/energyEngine";
+import { gameConfig } from "../game/config";
 import { RankBadge } from "./RankBadge";
 import { XpPlasmaBurstSignal, XpPlasmaOverlay } from "./XpPlasmaOverlay";
 
 type HomeXpJourneyProps = {
   state: GameState;
   reducedMotion?: boolean;
-  hasEnergyBoost?: boolean;
   compact?: boolean;
   onOpenRankDetail?: (rankIndex: number) => void;
   className?: string;
@@ -26,7 +25,6 @@ type HomeXpJourneyProps = {
 export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
   state,
   reducedMotion = false,
-  hasEnergyBoost: hasEnergyBoostProp,
   compact = false,
   onOpenRankDetail,
   className = "",
@@ -54,12 +52,6 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
     ? isJourneyCompleted
     : isXpBarFull(state) || (reqTicks > 0 && currentTicks >= reqTicks);
 
-  const energyState = ensureEnergyState(state);
-  const isOnline = state.time.currentEarningMode === "direct_online";
-  const active = isEnergyActive(state, state.time.currentEarningMode);
-  const currentMult = isOnline ? getEnergyMultiplier(energyState.percent, active) : 1;
-  const hasEnergyBoost = hasEnergyBoostProp !== undefined ? hasEnergyBoostProp : currentMult > 1;
-
   const remainingTicks = isMaxRank
     ? Math.max(0, finalJourneyTargetTicks - totalEarnedTicks)
     : Math.max(0, reqTicks - currentTicks);
@@ -75,9 +67,7 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
   const activeRateTicksPerMs =
     isFull || Boolean(state.ui.pendingPromotionCeremony)
       ? 0
-      : isOnline
-      ? currentMult * 10
-      : 10;
+      : gameConfig.passiveXpTicksPerMs;
 
   const prevTicksRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,8 +124,6 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
     ? "home-xp-plasma-track--full border-amber-400 ring-2 ring-amber-400/50"
     : isNearPromotion
     ? "home-xp-plasma-track--near border-orange-400 ring-2 ring-orange-400/60"
-    : hasEnergyBoost
-    ? "home-xp-plasma-track--boost border-amber-300 ring-2 ring-amber-400/70"
     : "home-xp-plasma-track--normal theme-progress-track border-sky-400/45";
 
   const endpointBadgeSize = compact ? 35 : 50;
@@ -209,14 +197,7 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
               aria-valuenow={targetPercentage}
               aria-label={`Tiến độ XP từ ${currentRank.displayName} đến ${nextRank?.displayName || "Tối Cao"}: ${displayCurrentXp} XP trên ${displayTargetXp} XP`}
             >
-              {/* Background Connector Line */}
-              <div
-                className={`absolute inset-0 pointer-events-none z-0 ${
-                  hasEnergyBoost
-                    ? "bg-gradient-to-r from-amber-500/15 via-yellow-400/20 to-amber-500/15 animate-pulse"
-                    : "theme-bg-soft"
-                }`}
-              />
+              <div className="absolute inset-0 pointer-events-none z-0 theme-bg-soft" />
 
               {/* Static Fill Bar Fallback (shown when reducedMotion is enabled) */}
               {reducedMotion && (
@@ -224,8 +205,6 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
                   className={`continuous-progress-fill h-full rounded-none relative overflow-hidden z-10 transition-[width] duration-300 ease-out ${
                     isFull
                       ? "bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300"
-                      : hasEnergyBoost
-                      ? "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-200 brightness-110"
                       : "theme-progress-fill"
                   }`}
                   style={{ width: `${targetPercentage}%` }}
@@ -236,8 +215,6 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
             {/* Dual-Layer Xung Điện Plasma Canvas */}
             <XpPlasmaOverlay
               targetPercentage={targetPercentage}
-              multiplier={currentMult}
-              hasEnergyBoost={hasEnergyBoost}
               isNearPromotion={isNearPromotion}
               isFull={isFull}
               totalXpEarnedTicks={totalEarnedTicks}
@@ -247,27 +224,6 @@ export const HomeXpJourney: React.FC<HomeXpJourneyProps> = ({
               reducedMotion={reducedMotion}
               burstSignal={burstSignal}
             />
-
-            {/* Energy Boost Icon inside XP Bar on Left */}
-            {hasEnergyBoost && (
-              <div
-                className={`absolute top-1/2 -translate-y-1/2 ${
-                  compact ? "left-1" : "left-2 sm:left-2.5"
-                } z-30 flex items-center justify-center pointer-events-none`}
-              >
-                <div
-                  className={`${
-                    compact ? "p-0.5" : "p-1"
-                  } rounded-full bg-amber-400/20 border border-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.85)] bg-slate-950/80 backdrop-blur-xs animate-pulse`}
-                >
-                  <Zap
-                    className={`${
-                      compact ? "w-2.5 h-2.5 sm:w-3 sm:h-3" : "w-3.5 h-3.5 sm:w-4 sm:h-4"
-                    } text-amber-300 fill-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]`}
-                  />
-                </div>
-              </div>
-            )}
 
             {/* Overlay Text inside Bar */}
             <div

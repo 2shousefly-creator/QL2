@@ -5,7 +5,6 @@ type EarningStatusProps = {
   mode: EarningMode;
   isFull: boolean;
   isMaxRank?: boolean;
-  energyPercent?: number;
   className?: string;
 };
 
@@ -13,7 +12,6 @@ export const EarningStatus: React.FC<EarningStatusProps> = ({
   mode,
   isFull,
   isMaxRank = false,
-  energyPercent = 100,
   className = "",
 }) => {
   if (isMaxRank && isFull) {
@@ -35,7 +33,6 @@ export const EarningStatus: React.FC<EarningStatusProps> = ({
   }
 
   const isDirect = mode === "direct_online";
-  const totalMult = energyPercent >= 67 ? 4 : energyPercent >= 33 ? 3 : energyPercent > 0 ? 2 : 1;
 
   return (
     <div
@@ -51,9 +48,7 @@ export const EarningStatus: React.FC<EarningStatusProps> = ({
         }`}
       />
       <span>
-        {isDirect
-          ? `Đang online trực tiếp · x${totalMult} XP (${Math.round(energyPercent)}% Energy)`
-          : "Đang ủy thác (chạy nền/mất kết nối) · x1,0 XP"}
+        {isDirect ? "Đang trực tuyến" : "Đang ủy thác"}
       </span>
     </div>
   );

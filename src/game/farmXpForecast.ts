@@ -21,7 +21,6 @@ import {
 } from "../features/tang_gia/farmUpgrades";
 import { QUALITY_CONFIG } from "../features/tang_gia/weatherEngine";
 import { gameConfig } from "./config";
-import { calculateMsToEarnTicksWithEnergy } from "./energyEngine";
 import { RANK_STEPS } from "./rankBuilder";
 import type { GameState } from "./types";
 
@@ -32,58 +31,11 @@ export type ProjectedFarmXpEvent = {
 };
 
 const MAX_FORECAST_HORIZON_MS = 30 * 86_400_000;
-const MS_PER_ENERGY_PERCENT = 12_000;
 const QUALITY_TIERS: readonly ItemQuality[] = ["thuong", "tot", "hiem", "hoan_my"];
 
-/**
- * Integrates exact XP ticks earned over `durationMs` in `direct_online` mode
- * starting from `startEnergy`, accounting for energy tier transitions (x4 -> x3 -> x2 -> x1).
- */
-export function earnTicksOverDurationWithEnergy(
-  startEnergy: number,
-  durationMs: number
-): { earnedTicks: number; endEnergy: number } {
-  if (durationMs <= 0) {
-    return { earnedTicks: 0, endEnergy: Math.max(0, Math.min(100, startEnergy)) };
-  }
-
-  let remMs = durationMs;
-  let energy = Math.max(0, Math.min(100, startEnergy));
-  let earnedTicks = 0;
-
-  if (energy >= 67 && remMs > 0) {
-    const maxMs = (energy - 67) * MS_PER_ENERGY_PERCENT;
-    const usedMs = Math.min(remMs, maxMs);
-    earnedTicks += usedMs * 40;
-    energy -= usedMs / MS_PER_ENERGY_PERCENT;
-    remMs -= usedMs;
-  }
-
-  if (energy >= 33 && remMs > 0) {
-    const maxMs = (energy - 33) * MS_PER_ENERGY_PERCENT;
-    const usedMs = Math.min(remMs, maxMs);
-    earnedTicks += usedMs * 30;
-    energy -= usedMs / MS_PER_ENERGY_PERCENT;
-    remMs -= usedMs;
-  }
-
-  if (energy > 0 && remMs > 0) {
-    const maxMs = energy * MS_PER_ENERGY_PERCENT;
-    const usedMs = Math.min(remMs, maxMs);
-    earnedTicks += usedMs * 20;
-    energy -= usedMs / MS_PER_ENERGY_PERCENT;
-    remMs -= usedMs;
-  }
-
-  if (remMs > 0) {
-    earnedTicks += remMs * 10;
-    energy = 0;
-  }
-
-  return {
-    earnedTicks,
-    endEnergy: Math.max(0, Math.min(100, energy)),
-  };
+/** @deprecated Compatibility for callers using the old forecast signature. */
+export function earnTicksOverDurationWithEnergy(startEnergy: number, durationMs: number) {
+  return { earnedTicks: Math.max(0, durationMs) * gameConfig.passiveXpTicksPerMs, endEnergy: startEnergy };
 }
 
 /**
@@ -262,22 +214,15 @@ export function collectProjectedFarmXpEvents(
   return events;
 }
 
-export type SolveFarmEtaParams =
-  | {
-      remTicks: number;
-      nowMs: number;
-      passiveRateTicksPerMs: number;
-      useEnergy?: false;
-      events: ProjectedFarmXpEvent[];
-    }
-  | {
-      remTicks: number;
-      nowMs: number;
-      useEnergy: true;
-      startEnergy: number;
-      passiveRateTicksPerMs?: number;
-      events: ProjectedFarmXpEvent[];
-    };
+export type SolveFarmEtaParams = {
+  remTicks: number;
+  nowMs: number;
+  passiveRateTicksPerMs?: number;
+  events: ProjectedFarmXpEvent[];
+  /** Ignored for compatibility with old estimates. */
+  useEnergy?: boolean;
+  startEnergy?: number;
+};
 
 export type SolveFarmEtaResult = {
   etaMs: number;
@@ -286,24 +231,11 @@ export type SolveFarmEtaResult = {
   farmSavedMs: number;
 };
 
-/**
- * Solves exact time (in ms) to accumulate `remTicks` given passive XP (constant or
- * energy-tier depleting) combined with discrete projected Tăng Gia crop/egg XP events.
- */
+/** Combine passive XP with discrete crop and egg rewards. */
 export function solveEtaMsWithFarmEvents(params: SolveFarmEtaParams): SolveFarmEtaResult {
   const { remTicks, nowMs, events } = params;
-  const useEnergy = params.useEnergy === true;
-  const startEnergy = useEnergy ? Math.max(0, Math.min(100, params.startEnergy)) : 0;
-  const rate = !useEnergy ? Math.max(0, params.passiveRateTicksPerMs) : 0;
-
-  const purePassiveEtaMs =
-    remTicks <= 0
-      ? 0
-      : useEnergy
-      ? calculateMsToEarnTicksWithEnergy(startEnergy, remTicks)
-      : rate > 0
-      ? Math.ceil(remTicks / rate)
-      : 0;
+  const rate = Math.max(0, params.passiveRateTicksPerMs ?? gameConfig.passiveXpTicksPerMs);
+  const purePassiveEtaMs = rate > 0 ? Math.ceil(remTicks / rate) : 0;
 
   if (remTicks <= 0) {
     return { etaMs: 0, readyFarmCovered: false, purePassiveEtaMs: 0, farmSavedMs: 0 };
@@ -311,7 +243,6 @@ export function solveEtaMsWithFarmEvents(params: SolveFarmEtaParams): SolveFarmE
 
   let remaining = remTicks;
   let cursor = nowMs;
-  let energy = startEnergy;
   let idx = 0;
 
   // 1. Apply immediate ready crops & stocked eggs at <= nowMs
@@ -334,21 +265,7 @@ export function solveEtaMsWithFarmEvents(params: SolveFarmEtaParams): SolveFarmE
     const gapMs = Math.max(0, eventAt - cursor);
 
     if (gapMs > 0) {
-      if (useEnergy) {
-        const msToFinish = calculateMsToEarnTicksWithEnergy(energy, remaining);
-        if (msToFinish <= gapMs) {
-          const etaMs = Math.max(0, Math.round(cursor - nowMs + msToFinish));
-          return {
-            etaMs,
-            readyFarmCovered: false,
-            purePassiveEtaMs,
-            farmSavedMs: Math.max(0, purePassiveEtaMs - etaMs),
-          };
-        }
-        const earned = earnTicksOverDurationWithEnergy(energy, gapMs);
-        remaining -= earned.earnedTicks;
-        energy = earned.endEnergy;
-      } else if (rate > 0) {
+      if (rate > 0) {
         const msToFinish = Math.ceil(remaining / rate);
         if (msToFinish <= gapMs) {
           const etaMs = Math.max(0, Math.round(cursor - nowMs + msToFinish));
@@ -382,11 +299,7 @@ export function solveEtaMsWithFarmEvents(params: SolveFarmEtaParams): SolveFarmE
   }
 
   // 3. Finish any remaining ticks with passive earning after all events
-  const tailMs = useEnergy
-    ? calculateMsToEarnTicksWithEnergy(energy, remaining)
-    : rate > 0
-    ? Math.ceil(remaining / rate)
-    : 0;
+  const tailMs = rate > 0 ? Math.ceil(remaining / rate) : 0;
   const etaMs = Math.max(0, Math.round(cursor - nowMs + tailMs));
 
   return {

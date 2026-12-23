@@ -189,7 +189,7 @@ export default function TranAiScreen({reducedMotion,soundEnabled,onBack}:Props) 
           :<button className="ta-icon" aria-label="Về sảnh" onClick={()=>reset('home')}><HomeIcon/></button>}
         </header>
         {!writable&&<div className="ta-readonly" role="status">Chế độ đấu tập · Không lưu tiến độ hoặc nhận thưởng.</div>}
-        <div className={'ta-scroll ta-page-'+page} ref={scroll} tabIndex={-1} aria-label={titles[page]}>
+        <div key={page} className={'ta-scroll ta-page-'+page} ref={scroll} tabIndex={-1} aria-label={titles[page]}>
           {page==='home'&&<Home p={p} open={openHomeLink} stage={nextAvailable(p)??stage}/>}
           {page==='map'&&<CampaignMap p={p} stage={stage} choose={choose} assemble={()=>open('team')}/>}
           {page==='team'&&<TeamPanel p={p} stage={stage} team={team} swap={form} start={start} inspect={id=>{selectHero(id);open('roster');}}/>}

@@ -2,7 +2,7 @@ import { getCurrentTransitionProgress } from "../../game/etaEngine";
 import { CommandMenuProvider } from "../../components/core-visual/CommandMenuContext";
 import { CoreVfx } from "../../components/core-visual/CoreVfx";
 import React, { useState, useEffect, useRef } from "react";
-import { Award, ChevronRight, Compass, ShieldCheck, Sparkles, Timer, Zap } from "lucide-react";
+import { Award, ChevronRight, Compass, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import { RankLandscape } from "./RankLandscape";
 import "../../styles/home-dashboard.css";
 import { RankPresentation } from "../../components/RankPresentation";
@@ -13,7 +13,6 @@ import { RankActivityTicker } from "../../components/RankActivityTicker";
 import { DisplayedMedalColumn } from "../../components/DisplayedMedal";
 import { MedalInspectModal } from "../../components/MedalInspectModal";
 import { getEtaDetailsToFullBar } from "../../game/xpEngine";
-import { ensureEnergyState, getEnergyMultiplier, isEnergyActive } from "../../game/energyEngine";
 import { getPlayerRank, getXpProgressDetails } from "../../game/selectors";
 import { getJourneyChapterForRank } from "../../game/etaEngine";
 import { getRankRole } from "../../game/rankRoles";
@@ -82,10 +81,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const selectedMedalIds = state.medals?.selectedMedalIds || [];
   const leftMedalIds = selectedMedalIds.slice(0, 3);
   const rightMedalIds = selectedMedalIds.slice(3, 6);
-  const isOnline = state.time.currentEarningMode === "direct_online";
-  const energyState = ensureEnergyState(state, nowMs);
-  const active = isEnergyActive(state, state.time.currentEarningMode);
-  const currentMult = isOnline ? getEnergyMultiplier(energyState.percent, active) : 1;
   const etaDetails = getEtaDetailsToFullBar(state, nowMs);
 
   return (
@@ -203,26 +198,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <HomeXpJourney
               state={state}
               reducedMotion={state.settings.reducedMotion}
-              hasEnergyBoost={currentMult > 1}
               onOpenRankDetail={(rankIdx) => setSelectedRankIndexForDetail(rankIdx)}
             />
 
             {(!xpDetails.isMaxRank || !xpDetails.isFull) && (
               <div className="rank-pace">
-                <strong>
-                  <Zap size={15} fill={currentMult > 1 ? "currentColor" : "none"} aria-hidden="true" />
-                  {currentMult} XP/phút
-                </strong>
                 {etaDetails.message ? (
                   <span className={etaDetails.farmReadyCoversRank ? "text-emerald-300" : undefined}>
                     {etaDetails.message}
                   </span>
                 ) : (
                   <span title={etaDetails.farmBoostActive ? "Dự báo đã tính XP từ cây trồng và trứng Tăng Gia" : undefined}>
-                    <Timer size={15} aria-hidden="true" /> Còn
-                    {etaDetails.hasBoost && etaDetails.onlineEta ? (
-                      <><s>{etaDetails.delegationEta}</s><b>{etaDetails.onlineEta}</b></>
-                    ) : <b>{etaDetails.delegationEta}</b>}
+                    <Timer size={15} aria-hidden="true" />
+                    {xpDetails.isMaxRank ? "Dự kiến hoàn tất sau" : "Dự kiến đủ XP sau"}
+                    <b>{etaDetails.delegationEta}</b>
                   </span>
                 )}
               </div>

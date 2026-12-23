@@ -1,10 +1,14 @@
+const xpTicksPerXp = 600_000;
+const passiveXpTicksPerMs = xpTicksPerXp / 60_000;
+
 export const gameConfig = {
   schemaVersion: 11,
   catalogVersion: 18,
   rankLayoutVersion: 24,
-  xpTicksPerXp: 600_000,
-  delegationXpTicksPerMs: 10,
-  directOnlineXpTicksPerMs: 10,
+  xpTicksPerXp,
+  passiveXpTicksPerMs,
+  delegationXpTicksPerMs: passiveXpTicksPerMs,
+  directOnlineXpTicksPerMs: passiveXpTicksPerMs,
   saveHeartbeatMs: 30_000,
   connectivityHeartbeatMs: 3_000,
   connectivityTimeoutMs: 5_000,
