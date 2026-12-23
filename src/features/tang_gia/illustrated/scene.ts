@@ -15,7 +15,8 @@ import { SpriteSheet } from './SpriteSheet';
 import { GardenArt, bed, bedMarks } from './produce';
 import { Flock } from './flock';
 import { workerLook } from './characters';
-import { weather, daily, toy, effect, twilightOpacity } from './details';
+import { daily, toy, effect, twilightOpacity } from './details';
+import { createAtmosphere } from './atmosphere';
 
 type SceneProps = FarmWorldProps & { courtyard: CompanionPort };
 type Anchor = XY & { visible: boolean };
@@ -73,74 +74,76 @@ function blankSurface(c: CanvasRenderingContext2D) {
   }
 }
 
-// The scenery is redrawn only when the season or resolution tier changes.
-// Actors, status effects and growth use independent paths at the current device scale.
+// The scenery lives on its own layer and is painted only when the season or the
+// resolution tier changes. Panning and zooming just move that layer on the GPU.
+const marginX = 700,
+  marginY = 700,
+  outerRatio = 0.4;
 class Backdrop {
-  constructor(private compact: boolean) {}
+  readonly root = document.createElement('div');
   private key = '';
-  private layer?: Brush;
-  private margin?: CanvasPattern | null;
-  private river?: CanvasPattern | null;
-  paint(b: Brush, season: SceneProps['snapshot']['season'], ratio: number, camera: MapCamera) {
+  private layers: HTMLCanvasElement[] = [];
+  private transform = '';
+  constructor() {
+    this.root.style.cssText =
+      'position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;will-change:transform;pointer-events:none';
+  }
+  private place(layer: Brush, x: number, y: number, w: number, h: number) {
+    const el = layer.c.canvas;
+    el.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;max-width:none;transform-origin:0 0`;
+    this.root.appendChild(el);
+    this.layers.push(el);
+  }
+  paint(season: SceneProps['snapshot']['season'], ratio: number) {
     const key = season + ratio;
-    const rebuilt = this.key !== key;
-    if (rebuilt) {
-      this.clear();
-      if (!this.compact) {
-        const outer = paper(480, 304),
-          water = paper(480, 169);
-        outskirts(outer, season);
-        riverside(water, season);
-        this.river = b.c.createPattern(water.c.canvas, 'repeat-x');
-        this.margin = b.c.createPattern(outer.c.canvas, 'repeat');
-      }
-      const layer = paper(W * ratio, H * ratio, { alpha: false, willReadFrequently: this.compact });
-      this.layer = layer;
-      layer.c.scale(ratio, ratio);
-      land(layer, season);
-      village(layer, season);
-      this.key = key;
+    if (this.key === key) return undefined;
+    this.clear();
+    const width = W + marginX * 2,
+      height = H + marginY * 2;
+    const outer = paper(width * outerRatio, height * outerRatio, { alpha: false });
+    outer.c.scale(outerRatio, outerRatio);
+    outer.c.translate(marginX, marginY);
+    const tile = paper(480, 304),
+      water = paper(480, 169);
+    outskirts(tile, season);
+    riverside(water, season);
+    outer.c.fillStyle = outer.c.createPattern(tile.c.canvas, 'repeat') ?? seasons[season].patch;
+    outer.c.fillRect(-marginX, -marginY, width, height);
+    const river = outer.c.createPattern(water.c.canvas, 'repeat-x');
+    if (river) {
+      outer.c.save();
+      outer.c.translate(0, -184);
+      outer.c.fillStyle = river;
+      outer.c.fillRect(-marginX, 0, width, 169);
+      outer.c.restore();
     }
-    const c = b.c;
-    const left = Math.floor(camera.left),
-      top = Math.floor(camera.top);
-    const right = Math.ceil(camera.right),
-      bottom = Math.ceil(camera.bottom);
-    // Keep the pattern fill inside the viewport, even at maximum zoom.
-    if (left < 0 || right > W || top < 0 || bottom > H) {
-      c.fillStyle = this.margin ?? seasons[season].patch;
-      c.fillRect(left, top, right - left, bottom - top);
-      if (this.river && top < -15) {
-        c.save();
-        c.translate(0, -184);
-        c.fillStyle = this.river;
-        c.fillRect(left, 0, right - left, 169);
-        c.restore();
-      }
-      const path = seasons[season].path;
-      if (left < 0 || right > W) {
-        b.line(left, 292, right, 292, '#b98958', 46);
-        b.line(left, 292, right, 292, path, 42);
-      }
-      if (bottom > H) {
-        b.line(550, H - 2, 550, bottom, '#b98958', 46);
-        b.line(550, H - 2, 550, bottom, path, 42);
-      }
-    }
-    const x = Math.max(0, left), y = Math.max(0, top);
-    const w = Math.min(W, right) - x, h = Math.min(H, bottom) - y;
-    if (w > 0 && h > 0) {
-      c.drawImage(this.layer!.c.canvas, x * ratio, y * ratio, w * ratio, h * ratio, x, y, w, h);
-    }
-    return rebuilt;
+    const path = seasons[season].path;
+    outer.line(-marginX, 292, W + marginX, 292, '#b98958', 46);
+    outer.line(-marginX, 292, W + marginX, 292, path, 42);
+    outer.line(550, H - 2, 550, H + marginY, '#b98958', 46);
+    outer.line(550, H - 2, 550, H + marginY, path, 42);
+    this.place(outer, -marginX, -marginY, width, height);
+    const layer = paper(W * ratio, H * ratio, { alpha: false });
+    layer.c.scale(ratio, ratio);
+    land(layer, season);
+    village(layer, season);
+    this.place(layer, 0, 0, W, H);
+    this.key = key;
+    return layer;
+  }
+  move(camera: MapCamera) {
+    const k = camera.scale;
+    const x = camera.width / 2 - camera.view.x * k,
+      y = camera.height / 2 - camera.view.y * k;
+    const next = `translate3d(${x}px,${y}px,0) scale(${k})`;
+    if (next !== this.transform) this.root.style.transform = this.transform = next;
   }
   clear() {
-    if (this.layer) {
-      this.layer.c.canvas.width = 0;
-      this.layer = undefined;
+    for (const el of this.layers) {
+      el.width = 0;
+      el.remove();
     }
-    this.river = null;
-    this.margin = null;
+    this.layers = [];
     this.key = '';
   }
 }
@@ -155,15 +158,17 @@ export function mountHomestead(
     meadow = new Meadow(),
     birds = new Flock(),
     sprites = new SpriteSheet(),
-    back = new Backdrop(hooks.compact),
-    garden = new GardenArt();
-  const b = paper(1, 1, { alpha: false, willReadFrequently: hooks.compact }),
+    back = new Backdrop(),
+    garden = new GardenArt(),
+    air = createAtmosphere(initial.snapshot);
+  const b = paper(1, 1, { willReadFrequently: hooks.compact }),
     c = b.c,
     canvas = c.canvas;
   canvas.style.cssText =
-    'width:100%;height:100%;display:block;touch-action:none;user-select:none;image-rendering:auto';
+    'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;image-rendering:auto';
   canvas.setAttribute('aria-label', 'Nông trại Tăng Gia. Kéo để xem, chụm hai ngón hoặc cuộn để thu phóng.');
-  container.appendChild(canvas);
+  air.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none';
+  container.append(back.root, canvas, air.canvas);
   let props = initial,
     reduced = initialReduced,
     disposed = false,
@@ -189,7 +194,6 @@ export function mountHomestead(
     picks: Pick[] = [],
     pulse = '',
     pulseAt = -2;
-  let night = initial.snapshot.phase === 'night' ? 1 : 0;
   let surfaceChanged = true,
     twilight = -1;
   function syncLighting(now: number) {
@@ -207,7 +211,7 @@ export function mountHomestead(
     const quality = props.courtyard.life.quality;
     const max = hooks.compact ? 1.25 : levels[quality].dpr;
     // Keep terrain and soil surfaces stable across every pan and pinch.
-    terrainScale = hooks.compact ? 1 : [1.25, 1.5, 2, 2.5][quality];
+    terrainScale = hooks.compact ? 1 : [1, 1.25, 1.5, 2][quality];
     const density = Math.min(window.devicePixelRatio || 1, max, Math.sqrt(6000000 / (w * h)));
     const width = Math.round(w * density),
       height = Math.round(h * density);
@@ -218,7 +222,7 @@ export function mountHomestead(
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.imageSmoothingEnabled = true;
-    c.imageSmoothingQuality = 'high';
+    c.imageSmoothingQuality = 'low';
   }
   resize();
   const observer = new ResizeObserver(resize);
@@ -466,11 +470,15 @@ export function mountHomestead(
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.setTransform(canvas.width / camera.width, 0, 0, canvas.height / camera.height, 0, 0);
-    c.imageSmoothingQuality = navigating ? 'low' : 'high';
+    c.imageSmoothingQuality = 'low';
+    c.clearRect(0, 0, canvas.width, canvas.height);
     camera.apply(c);
-    if (back.paint(b, s.season, terrainScale, camera)) surfaceChanged = true;
-    sprites.begin(hooks.compact, (canvas.width / camera.width) * camera.scale, navigating);
+    const scenery = back.paint(s.season, terrainScale);
+    if (scenery) surfaceChanged = true;
+    const sky = air.update(s, t, reduced ? 60 : dt);
+    sprites.begin(hooks.compact, (canvas.width / camera.width) * camera.scale, navigating, sky.wind);
     daily(b, s, t, !reduced, camera);
+    air.ground(b, camera);
     picks = [];
     const stack: { y: number; paint: () => void }[] = [];
     const add = (y: number, paint: () => void) => stack.push({ y, paint });
@@ -571,17 +579,17 @@ export function mountHomestead(
     if (camera.intersects((pen.left + pen.right) / 2, pen.bottom - 16, (pen.right - pen.left) / 2 + 10, 24)) {
       fence(b, pen.left, pen.bottom, pen.right, 9, false, s.season === 'winter');
     }
-    night += ((s.phase === 'night' ? 1 : 0) - night) * (reduced ? 1 : 1 - Math.exp(-2 * dt));
-    weather(b, s, t, night, fx, !reduced, camera);
+    air.air(b, s, t, fx, !reduced, camera);
+    air.glow(b, s, t, fx, !reduced, camera);
+    air.shade(camera);
     if (meadow.heart.visible) {
       const q = mapPoint(meadow.heart.position);
       b.at(q.x, q.y - meadow.heart.position.y * 43, () => toy(b, 'heart', 0, t));
     }
     if (!reduced) for (const event of props.events) effect(b, event, now);
-    if (surfaceChanged && !document.hidden) {
-      surfaceChanged = false;
-      if (blankSurface(c)) throw new Error('Khung hình Tăng Gia mất lớp bản đồ');
-    }
+    if (scenery && !document.hidden && blankSurface(scenery.c))
+      throw new Error('Khung hình Tăng Gia mất lớp bản đồ');
+    surfaceChanged = false;
   }
   function resume() {
     if (document.hidden || disposed) return;
@@ -620,18 +628,19 @@ export function mountHomestead(
     // A slightly early rAF at 60 Hz must not accidentally cost a whole frame.
     if (interval !== lastInterval) frame = 0;
     lastInterval = interval;
-    if (ms + 0.75 < frame) return;
+    // Display timestamps jitter by a few ms; do not drop a frame for that.
+    if (ms + 4 < frame) return;
     frame = (frame && ms - frame < interval ? frame : ms) + interval;
     const dt = clamp((ms - last) / 1000, 0.001, 0.1);
     last = ms;
     try {
       view(dt);
-      const reuseMs = navigating ? 1000 / Math.min(fps, 30) : 0;
-      if (camera.preparePaint(canvas, ms, reuseMs, surfaceChanged)) {
+      if (camera.preparePaint(canvas, ms, 0, surfaceChanged)) {
         const sceneDt = clamp((ms - lastPaint) / 1000, 0.001, 0.1);
         lastPaint = ms;
         render(Date.now(), sceneDt, slow, navigating);
       }
+      back.move(camera);
       project();
     } catch (error) {
       cancelAnimationFrame(raf);
@@ -661,6 +670,8 @@ export function mountHomestead(
       observer.disconnect();
       gesture.dispose();
       back.clear();
+      back.root.remove();
+      air.dispose();
       garden.dispose();
       sprites.dispose();
       canvas.width = 0;

@@ -5,11 +5,11 @@ import { plants } from './produce';
 import type { Look } from '../cozy/companions';
 import type { MobilePlot } from '../mobile/mobileTypes';
 
-// A single bounded runtime sheet. 80 cells at 1.5x, ~9.3 MiB, including gutters.
+// A single bounded runtime sheet. 160 cells at 1.5x, ~19 MiB, including gutters.
 // Entries are generated only for poses actually seen, and shared across instances.
 // The logical origin is the ground contact point, independent of clip or facing.
 const cols = 10,
-  rows = 8,
+  rows = 16,
   resolution = 1.5;
 const w = 128,
   h = 106,
@@ -23,8 +23,10 @@ export class SpriteSheet {
   private sheet?: Brush;
   private cells = new Map<string, number>();
   private direct = false;
+  private wind = 0;
 
-  begin(compact: boolean, pixelsPerUnit: number, navigating: boolean) {
+  begin(compact: boolean, pixelsPerUnit: number, navigating: boolean, wind = 0) {
+    this.wind = wind;
     // Reuse the sheet throughout a gesture. Restore vector detail on close-ups at rest.
     this.direct = compact || (!navigating && pixelsPerUnit > 2.1);
   }
@@ -67,8 +69,19 @@ export class SpriteSheet {
     if (!plot.cropId) return;
     const stage = Math.round((plot.growth ?? 0) * 180);
     const pose = ['crop', plot.cropId, plot.status, stage, plot.index % 3, rain].join('/');
-    const cycle = t * (rain ? 0.65 : 0.36) - (plot.index % 4) * 0.09 + Math.floor(plot.index / 4) * 0.045;
-    this.draw(b, pose, cycle, 28, (sheet, phase) => plants(sheet, plot, phase, rain));
+    // One cached pose per plot, bent continuously around its roots: smooth at any
+    // frame rate and never repainted for the sake of animation.
+    const beat = t * (1.5 + this.wind) - (plot.index % 4) * 0.55 + Math.floor(plot.index / 4) * 0.3;
+    const lean = t ? Math.sin(beat) * (0.018 + this.wind * 0.045) + this.wind * 0.025 : 0;
+    b.c.save();
+    b.c.transform(1, 0, -lean, 1 + Math.sin(beat * 2) * 0.008, 0, 0);
+    this.draw(b, pose, 0, 1, (sheet, phase) => plants(sheet, plot, phase, rain));
+    b.c.restore();
+  }
+
+  private breathe(b: Brush, t: number, still: boolean, paint: () => void) {
+    const k = still ? Math.sin(t * 2.4) * 0.014 : 0;
+    b.at(0, 0, paint, 1 - k * 0.6, 1 + k);
   }
 
   bird(b: Brush, f: Bird, t: number, selected: boolean, lift: number) {
@@ -81,8 +94,10 @@ export class SpriteSheet {
       0,
       -lift * 9,
       () => {
-        this.draw(b, 'bird/' + a.species + '/' + action, cycle, a.dead ? 1 : f.walking ? 16 : 22, (sheet, phase) =>
-          fowl(sheet, a.species, action, phase),
+        this.breathe(b, t + f.seed, !a.dead && !f.walking, () =>
+          this.draw(b, 'bird/' + a.species + '/' + action, cycle, a.dead ? 1 : f.walking ? 24 : 40, (sheet, phase) =>
+            fowl(sheet, a.species, action, phase),
+          ),
         );
       },
       f.dir * f.size,
@@ -109,8 +124,10 @@ export class SpriteSheet {
     ].includes(m.pose);
     const cycle = (t + (worker ? 0.47 : 0)) * (pace === 2 ? 2.25 : pace ? 1.55 : working ? 0.92 : 0.38);
     const pose = [worker ? 'worker' : 'owner', JSON.stringify(look), rank, rain, m.pose, pace, facing].join('/');
-    this.draw(b, pose, cycle, pace ? 16 : working ? 24 : 32, (sheet, phase) =>
-      person(sheet, look, rank, rain, phase, { ...m, angle: (facing * TAU) / 16 }, worker),
+    this.breathe(b, t, !pace && !working, () =>
+      this.draw(b, pose, cycle, pace ? 24 : working ? 32 : 48, (sheet, phase) =>
+        person(sheet, look, rank, rain, phase, { ...m, angle: (facing * TAU) / 16 }, worker),
+      ),
     );
   }
 
@@ -119,8 +136,10 @@ export class SpriteSheet {
     const moving = m.speed > 0;
     const cycles = (t + id * 0.43) * (moving ? 1.85 : m.pose === 'roll' ? 0.55 : m.happy ? 0.86 : 0.48);
     const pose = ['pet', id, gear, season, m.pose, m.happy, moving, facing].join('/');
-    this.draw(b, pose, cycles, moving ? 16 : 28, (sheet, phase) =>
-      companion(sheet, id, gear, season, phase, { ...m, angle: (facing * TAU) / 16 }),
+    this.breathe(b, t + id, !moving, () =>
+      this.draw(b, pose, cycles, moving ? 24 : 40, (sheet, phase) =>
+        companion(sheet, id, gear, season, phase, { ...m, angle: (facing * TAU) / 16 }),
+      ),
     );
   }
 

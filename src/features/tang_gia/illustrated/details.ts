@@ -1,7 +1,7 @@
 import type { MapCamera } from './camera';
 import { farmHour } from '../farmClock';
 import { Brush, cream, ink, glint, jade, red, gold, TAU, clamp } from './brush';
-import { lamps, lights, W, H, pondCenter, trough, beds } from './plan';
+import { pondCenter, trough, beds } from './plan';
 import { harvest } from './produce';
 import type { FarmMobileSnapshot } from '../mobile/mobileTypes';
 import type { FarmVisualEvent } from '../pixi/farmPixiTypes';
@@ -65,94 +65,6 @@ export function twilightOpacity(now: number) {
   return Math.round(clamp(strength, 0, 1) * 66) / 255;
 }
 
-export function weather(b: Brush, s: FarmMobileSnapshot, t: number, night: number, fx: number, motion: boolean, camera: MapCamera) {
-  const rain = s.weather === 'rain',
-    winter = s.season === 'winter';
-  const c = b.c;
-  if (rain || night > 0.01) {
-    // Tint only the physical viewport, independent of the zoom or map bounds.
-    c.save();
-    c.resetTransform();
-    if (rain) {
-      c.fillStyle = 'rgba(53,85,116,0.26)';
-      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    }
-    if (night > 0.01) {
-      c.fillStyle = 'rgba(19,34,63,' + 0.77 * clamp(night, 0, 1) + ')';
-      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    }
-    c.restore();
-  }
-  if (night > 0.01) {
-    c.save();
-    c.globalAlpha = clamp(night, 0, 1);
-    c.globalCompositeOperation = 'screen';
-    for (const [x, y] of lights) {
-      if (!camera.intersects(x, y, 60)) continue;
-      b.halo(x, y, 58, ['#ffbb5de3', '#ff994f55', '#ff9a3300']);
-      b.box(x - 5, y - 5, 10, 11, 2, '#ffd46d');
-    }
-    for (const [x, y] of lamps) {
-      if (!camera.intersects(x, y - 22, 100)) continue;
-      const radius = 95 + Math.cos(x + t * 3) * 2;
-      b.halo(x, y - 10, radius, ['#ffbd5096', '#fca63351', '#ffcc5500'], 0.65);
-      b.halo(x, y - 58, 48, ['#ffeb7fc3', '#ffbe4b5a', '#ffbb3300']);
-      b.box(x - 7, y - 66, 14, 17, 3, '#ffe69c');
-    }
-    b.c.restore();
-  }
-  if (!motion) return;
-  // Ambient motion remains in map space so panning never moves a raindrop relative to the ground.
-  if (rain || winter) {
-    const snow = winter && !rain;
-    // All visible drops share a single stroke (or fill for snow).
-    c.beginPath();
-    for (let i = 0; i < (snow ? 255 : 495) * fx; i++) {
-      const x = (i * 179.94 + W - ((t * (snow ? 13 : 118)) % W) + Math.sin(i + t) * 6 + 21) % W;
-      const y = (i * 79.34 + t * (snow ? 27 + (i % 14) : 430 + (i % 65))) % H;
-      if (!camera.intersects(x, y, 12)) continue;
-      if (snow) {
-        const radius = 1 + (i % 3) * 0.51;
-        c.moveTo(x + radius, y);
-        c.arc(x, y, radius, 0, TAU);
-      } else {
-        c.moveTo(x, y);
-        c.lineTo(x - 3, y + 11);
-      }
-    }
-    if (snow) {
-      c.fillStyle = '#ffffffc4';
-      c.fill();
-    } else {
-      c.strokeStyle = '#d5efffa3';
-      c.lineWidth = 1.4;
-      c.stroke();
-      for (let j = 0; j < 74 * fx; j++) {
-        const x = (j * 217) % W, y = (j * 137) % H;
-        if (!camera.intersects(x, y, 7)) continue;
-        const k = (t * 1.75 + j * 0.47) % 1;
-        b.oval(x, y, k * 6, k * 2.6, null, 'rgba(230,252,255,' + (1 - k) * 0.57 + ')', 1);
-      }
-    }
-  } else if (night > 0.3) {
-    for (let i = 0; i < 38 * fx; i++) {
-      const x = ((i * 183) % W) + Math.sin(t + i) * 13,
-        y = 232 + ((i * 59) % 574) + 12 * Math.cos(t * 0.7 + i);
-      if (!camera.intersects(x, y, 10)) continue;
-      b.halo(x, y, 6 + 4 * Math.cos(t * 2 + i), ['#fffba7', '#faff7200']);
-    }
-  } else
-    for (let i = 0; i < 48 * fx; i++) {
-      const x = (i * 61 + t * 22 + 15 * Math.sin(t + i)) % W,
-        y = (i * 138 + t * 19) % H;
-      if (!camera.intersects(x, y, 9)) continue;
-      if (s.season === 'summer') {
-        if (i % 6 === 0)
-          for (const side of [-1, 1])
-            b.oval(x + side * 3, y, 2 + 1.9 * Math.sin(t * 15), 4, i % 2 ? gold : glint, ink, 0.7, side * 0.55);
-      } else b.oval(x, y, 3.4, 1.75, s.season === 'spring' ? '#ffd8d8' : '#eb782a', undefined, 1, i + t * 2);
-    }
-}
 export function daily(b: Brush, s: FarmMobileSnapshot, t: number, motion: boolean, camera: MapCamera) {
   const { x, y } = pondCenter;
   const showPond = camera.intersects(x, y, 85, 50);
