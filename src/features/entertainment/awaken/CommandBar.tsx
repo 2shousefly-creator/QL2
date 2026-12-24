@@ -5,13 +5,13 @@ import {
 } from 'lucide-react';
 import { cellText, ROSTER, SPECS, TROOPS, HQ_CAP, nameOf, type Faction, type Base, type Kind } from './arsenal';
 import { portraitStyle } from './portraits';
-import { statText } from './career';
-import { skillName, rangeOf, markedArmor } from './combat';
-import { ready, productionLeft, requiredHQ, upgradeOf, type Actor } from './battle';
+import { hqIncome, statText } from './career';
+import { skillName, rangeOf } from './combat';
+import { ready, productionLeft, requiredHQ, upgradeOf, repairWait, REPAIR_COST, sightOf, seenBy, type Actor } from './battle';
 import type { Commander } from './commander';
 
-export function Portrait({ kind, faction = 'kc' }: { kind: Kind; faction?: Faction }) {
-  return <span className="aw-portrait" role="img" aria-label={nameOf(kind,faction)} style={portraitStyle(kind,faction)} />;
+export function Portrait({ kind, faction = 'kc', neutral = false }: { kind: Kind; faction?: Faction; neutral?:boolean }) {
+  return <span className="aw-portrait" role="img" aria-label={nameOf(kind,faction)} style={portraitStyle(kind,faction,neutral)} />;
 }
 
 function Cost({ amount }: { amount: number }) {
@@ -19,7 +19,7 @@ function Cost({ amount }: { amount: number }) {
 }
 
 const construction = [
-  ['Hậu cần',['yard','mine']],
+  ['Hậu cần',['yard']],
   ['Sản xuất',['barracks','factory','special','airfield','runway']],
   ['Phòng thủ',['tower','bunker','sam']],
   ['Siêu vũ khí',['super']],
@@ -49,7 +49,7 @@ function BuildingTiles({ cmd, kinds }: {cmd: Commander; kinds: readonly Base[]})
 
 function Catalog({ cmd }: {cmd: Commander}) {
   const {b} = cmd;
-  const [tab,setTab] = React.useState(0);
+  const [tab,setTab] = React.useState(() => cmd.menu === 'build' && construction[cmd.buildTab] ? cmd.buildTab : 0);
   const build = cmd.menu === 'build', faction = b.factions[0];
   const title = build ? 'Xây dựng' : 'Gọi quân';
   const tabs = build ? construction.map(row=>row[0]) : divisions;
@@ -58,7 +58,7 @@ function Catalog({ cmd }: {cmd: Commander}) {
     <header>
       <strong>{build ? <Hammer /> : <Users />}{title}</strong>
       <nav aria-label="Phân loại">
-        {tabs.map((text,i) => <button key={text} aria-pressed={tab===i} onClick={()=>setTab(i)}>{text}</button>)}
+        {tabs.map((text,i) => <button key={text} aria-pressed={tab===i} onClick={()=>{ setTab(i); if (build) cmd.rememberTab(i); }}>{text}</button>)}
       </nav>
       <button aria-label="Đóng" onClick={()=>cmd.cancel()}><X /></button>
     </header>
@@ -100,32 +100,32 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
   const { b } = cmd, s = a.spec, upgrade = upgradeOf(a);
   const active = a.build || a.upgrading;
   const total = a.build ? a.buildTime : upgrade?.[1] ?? 1;
-  const armor = +markedArmor(a,b.time).toFixed(1);
+  const armor = s.armor;
   const air = s.group === 4;
-  const status = active ? (a.build ? 'Đang xây' : 'Nâng cấp ' + (a.tier + 1)) + ' · ' + Math.ceil(active) + 's' :
-    a.kind === 'hq' ? b.cap(a.side) + ' QS' + (upgrade ? ' → ' + (HQ_CAP[a.tier] + b.rankBonus) + ' QS' : '') :
+  const status = a.side === 2 ? 'Phòng thủ cứ điểm' : a.repairing ? 'Đang sửa · 15%/giây' : active ? (a.build ? 'Đang xây' : 'Nâng cấp ' + (a.tier + 1)) + ' · ' + Math.ceil(active) + 's' :
+    a.kind === 'hq' ? '+' + hqIncome(s,a.tier) + '/phút' + (upgrade ? ' → +' + hqIncome(s,a.tier+1) : '') :
     s.income ? '+' + s.income + '/phút' :
     a.kind === 'yard' ? 'Vùng xây ' + cellText(s.zone) + ' ô' :
     s.heal ? '+' + s.heal + ' HP/s' :
     a.kind === 'super' ? (a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng') :
     s.production ? (a.queue.length ? 'Đang sản xuất' : 'Sẵn sàng') :
     air ? (a.ammo ? a.ammo + '/4 đạn' : a.landed ? 'Nạp đạn' : b.capacity(a.side) ? 'Về sân bay' : 'Cần Sân Bay') :
-    a.hidden ? a.seen ? 'Bị phát hiện' : 'Ẩn mình' : s.speed && a.hold ? 'Giữ chốt' :
+    a.hidden ? seenBy(a,1) ? 'Bị phát hiện' : 'Ẩn mình' : s.speed && a.hold ? 'Giữ chốt' :
     s.mobile ? 'Bắn khi di chuyển' : s.speed ? 'Dừng để bắn' : 'Tầm bắn ' + cellText(s.range) + ' ô';
   return <section className="aw-info aw-panel">
     {expanded && <div className="aw-details">
       <span>Giáp <b>{armor}</b></span>
-      <span>Tầm nhìn <b>{cellText(s.sight)} ô</b></span>
+      <span>Tầm nhìn <b>{cellText(sightOf(a))} ô</b></span>
       {!!s.detect && <span>Phát hiện <b>{cellText(s.detect)} ô</b></span>}
       {!!s.zone && <span>Vùng xây <b>{cellText(s.zone)} ô</b></span>}
-      {!!s.income && <span>Thu <b>+{s.income}/phút</b></span>}
+      {a.kind === 'hq' && <span>Quân số <b>{b.cap(a.side)}{upgrade && ' → ' + (HQ_CAP[a.tier] + b.rankBonus)} QS</b></span>}
       {!!s.heal && <span>Hồi <b>{s.heal} HP/s · {cellText(s.repairRange)} ô</b></span>}
       {a.kind === 'runway' && !a.side && <span>Tiêm kích <b>{b.fighters(0)}/{b.capacity(0)}</b></span>}
       {!!s.production && <span>Giảm thời gian <b>{statText(s,'production')}%</b></span>}
       {s.gun && <>
-        <span>Hỏa lực <b>{s.damage}/phát</b></span>
+        <span>Hỏa lực <b>{s.damage}{a.kind === 'apollo' ? '/loạt · 10 quả' : '/phát'}</b></span>
         {a.kind === 'super' ? <span>Vùng nổ <b>{cellText(s.splash)} ô</b></span> :
-          <span>Tầm bắn <b>{cellText(rangeOf(a))} ô · {statText(s,'cycle')}/phút</b></span>}
+          <span>Tầm bắn <b>{cellText(rangeOf(a))} ô · {a.kind === 'jaguar' && !a.moving ? (120/s.cycle).toLocaleString('vi-VN',{maximumFractionDigits:2}) : statText(s,'cycle')}/phút</b></span>}
       </>}
       {!!s.splash && a.kind !== 'super' && <span>Bán kính nổ <b>{cellText(s.splash)} ô</b></span>}
       {!!s.speed && <span>Tốc độ <b>{statText(s,'speed')} ô/phút</b></span>}
@@ -133,15 +133,15 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
     <div className="aw-info-line">
       <button className="aw-unit-id" aria-expanded={expanded} aria-label={'Chi tiết ' + s.name}
         onClick={()=>setExpanded(!expanded)}>
-        <Portrait kind={a.kind} faction={a.faction} />
+        <Portrait kind={a.kind} faction={a.faction} neutral={a.side === 2} />
         <span>
-          <strong>{a.side ? 'Địch · ' : ''}{s.name}{s.upgrades && ' · Cấp ' + a.tier}</strong>
+          <strong>{a.side === 2 ? 'Trung lập · ' : a.side ? 'Địch · ' : ''}{s.name}{s.upgrades && ' · Cấp ' + a.tier}</strong>
           <small>{Math.ceil(a.hp)} / {s.hp} HP</small>
           <progress value={a.hp} max={s.hp} />
         </span>
         <Info size={15}/>
       </button>
-      {(!a.queue.length || a.side === 1) && <div className="aw-current"><b>{status}</b>
+      {(!a.queue.length || !!a.side) && <div className="aw-current"><b>{status}</b>
         {!!active && <progress value={total-active} max={total} />}
       </div>}
       {a.queue.length>0 && !a.side && <div className="aw-lineup">
@@ -188,6 +188,7 @@ function BaseActions({ a, cmd }: { a: Actor; cmd: Commander }) {
   const upgrade = upgradeOf(a);
   const needed = a.kind === 'hq' ? 0 : requiredHQ(a);
   const locked = needed > b.hqs[a.side].tier;
+  const wait = repairWait(a,b.time);
   const action = (result: string, done: string) => { b.notify(result || done); cmd.refresh(); };
   return <>
     <UnitInfo key={a.id} a={a} cmd={cmd} />
@@ -199,8 +200,12 @@ function BaseActions({ a, cmd }: { a: Actor; cmd: Commander }) {
         <ArrowUpCircle /><span>{locked ? 'Cần HQ ' + needed : 'Nâng ' + (a.tier + 1) + ' · ' + upgrade[1] + 's'}</span>
         <Cost amount={upgrade[0]} /></button>}
       {a.kind === 'super' && <SkillButton cmd={cmd} />}
-      {ready(a) && a.hp < a.spec.hp && <button onClick={() => action(b.repair(a), 'Đã sửa chữa')}>
-        <Wrench /><span>Sửa chữa</span><Cost amount={Math.ceil((a.spec.hp - a.hp) * .16)} /></button>}
+      {a.hp < s.hp && <button className="aw-repair" disabled={!!wait || a.repairing || b.armies[0].cash < REPAIR_COST}
+        onClick={() => action(b.repair(a), 'Đang sửa chữa • +15% máu/giây')}>
+        {wait ? <Lock/> : <Wrench/>}
+        <span>{wait ? 'Sửa sau ' + wait + 's' : a.repairing ? 'Đang sửa' : 'Sửa chữa'}</span>
+        {a.repairing ? <small>+15%/giây</small> : <Cost amount={Math.ceil((s.hp-a.hp)*REPAIR_COST)}/>}
+      </button>}
       {!production && <button onClick={() => cmd.setMenu('build')}><Hammer />Xây dựng</button>}
       {!production && <button onClick={() => cmd.setMenu('train')}><Users />Gọi quân</button>}
       {a.kind === 'hq' && <button aria-pressed={cmd.mode === 'global'} onClick={() => cmd.setMode('global')}><Flag />Tập kết tất cả</button>}

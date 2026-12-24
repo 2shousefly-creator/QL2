@@ -1,4 +1,4 @@
-import { CELL, CRATES, FORESTS, RELAYS, RIDGES, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
+import { CELL, CRATES, FORESTS, RELAYS, RIDGES, SITE_RADIUS, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
 import type { Actor } from './battle';
 
 const half = CELL / 2;
@@ -27,7 +27,7 @@ function terrainError(x: number, z: number) {
   if (RIDGES.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
   if (FORESTS.some(r => distance(r) < r.radius ** 2)) return 'Vướng rừng';
   if (CRATES.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
-  if (RELAYS.some(r => distance(r) < 4.5 ** 2)) return 'Cần chừa lối vào trạm tiếp tế';
+  if (RELAYS.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối vào cứ điểm';
   return '';
 }
 

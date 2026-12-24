@@ -10,6 +10,11 @@ import type { Career } from './career';
 type Mode = 'box' | 'rush' | 'rally' | 'global' | 'skill' | null;
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 285;
+const TAB_KEY = 'ql2.awaken.buildTab';
+function savedTab() {
+  try { return Number(localStorage.getItem(TAB_KEY)) || 0; }
+  catch { return 0; }
+}
 export type Placement = { kind: Base; spec: Profile; point: Point };
 
 export class Commander {
@@ -29,6 +34,11 @@ export class Commander {
     this.refresh();
   }
   mode: Mode = null;
+  buildTab = savedTab();
+  rememberTab(tab: number) {
+    this.buildTab = tab;
+    try { localStorage.setItem(TAB_KEY,String(tab)); } catch { /* Keep it for this battle. */ }
+  }
   menu: 'build' | 'train' | null = null;
   placement: Placement | null = null;
   private placementHold?: number;

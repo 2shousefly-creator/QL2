@@ -44,7 +44,7 @@ export class SelectionStroke {
         }
         if(other.r<.1) discard;
         vec3 source=center.r>.1 ? center : other;
-        vec3 tint=source.r>.75 ? vec3(.44,.88,1.) : vec3(1.,.58,.48);
+        vec3 tint=source.r<.35 ? vec3(1.,.82,.35) : source.r>.75 ? vec3(.44,.88,1.) : vec3(1.,.58,.48);
         gl_FragColor=vec4(tint,.96);
       }`,
   });
@@ -76,7 +76,7 @@ export class SelectionStroke {
       this.copies.set(source,copy);
     }
     this.active = copy.visible = true;
-    this.ink.setRGB(a.faction === 'ld' ? 1 : .5,(a.id & 255)/255,((a.id >> 8) & 255)/255);
+    this.ink.setRGB(a.side === 2 ? .25 : a.faction === 'ld' ? 1 : .5,(a.id & 255)/255,((a.id >> 8) & 255)/255);
     copy.setColorAt(copy.count,this.ink);
     copy.setMatrixAt(copy.count++,matrix);
   }

@@ -1,13 +1,13 @@
-import { CELL, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, SITE_SIGHT, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
 import { inZone, OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
-import { ready, visible, elevation, upgradeOf } from './battle';
+import { alive, ready, visible, seenBy, sightOf, elevation, upgradeOf } from './battle';
 import type { Commander } from './commander';
 import { SIN } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
-const palette = { kc: ['#ff9689','#80ccff'], ld: ['#80ccff','#ff9689'] };
+const palette = { kc: ['#ff9689','#80ccff',amber], ld: ['#80ccff','#ff9689',amber] };
 
 // Both canvases use the same grid as the final placement check. Draw only
 // the intersection with the viewport and batch free cells into one fill.
@@ -99,11 +99,15 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
   for (const r of b.relays) {
     if (!v.inView(r.x, r.z)) continue;
+    const guards = r.guards.filter(alive).length;
     const color = r.owner == null ? amber : colors[r.owner];
-    const x = v.screenX(r.x), y = v.screenY(r.z, 3.3);
-    ring(r.x, r.z, 4.4, color + 'c2', color + '0d', 1.25);
-    label(x, y, '◆  +5', color);
-    bar(x, y + 6, 36, Math.abs(r.control), r.control < 0 ? enemy : ally);
+    const x = v.screenX(r.x), y = Math.max(23,v.screenY(r.z-SITE_RADIUS)-6);
+    ring(r.x, r.z, SITE_RADIUS, color + 'dc', color + '10', 1.6);
+    const status = guards ? guards + ' quân gác' : r.contested ? 'Tranh chấp' :
+      r.contender != null ? (r.contender ? 'Địch chiếm ' : 'Đang chiếm ') + Math.ceil(CAPTURE_TIME-r.seconds) + 's' :
+      r.owner == null ? 'Trung lập' : r.owner ? 'Địch giữ' : 'Đã giữ';
+    label(x,y,r.name + '  ·  ' + status + '  ·  +' + SITE_INCOME + '/phút',color);
+    if (r.contender != null) bar(x,y+6,116,r.seconds/CAPTURE_TIME,colors[r.contender]);
   }
   for (const a of b.actors) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
@@ -120,7 +124,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (chosen && !placement) {
       if (selected.length === 1 && ready(a)) {
         ctx.setLineDash([4, 5]);
-        ring(a.x, a.z, a.spec.sight, '#8bfbffb8', '', 1);
+        ring(a.x, a.z, sightOf(a), '#8bfbffb8', '', 1);
         if (a.spec.zone) ring(a.x, a.z, a.spec.zone, '#ffdd93ec', '', 1.3);
         if (a.spec.repairRange && a.spec.repairRange !== a.spec.zone) ring(a.x, a.z, a.spec.repairRange, '#70ff77', '#4ff37313', 1.7);
         ctx.setLineDash([]);
@@ -136,10 +140,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         if (a.rally) ring(goal.x, goal.z, .56, ally);
       }
     }
-    if (a.hidden && !a.side) bar(x,y+5,14,1,a.seen ? '#ffb132' : '#9dea8b');
+    if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
     if (a.shield) bar(x,y+6,32,a.shield/(a.spec.hp*.2),'#71faff');
-    if (a.slow>b.time || a.shredUntil>b.time || a.mark>b.time) {
-      ctx.fillStyle = a.slow>b.time ? '#8cf6ff' : amber;
+    if (a.slow>b.time || a.repairing) {
+      ctx.fillStyle = a.repairing ? '#73ffaf' : '#8cf6ff';
       ctx.fillRect(x-9,y+5,18,2.5);
     }
     if (chosen || a.side || base || a.hp < a.spec.hp) {
@@ -265,6 +269,7 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
   ctx.fillRect(-4, -Z, 8, Z * 2);
   ctx.fillStyle = '#ad9675';
   for (const z of BRIDGES) ctx.fillRect(-5, z - 2.4, 10, 4.8);
+  for (const r of b.relays) ctx.fillRect(-6,r.z-SITE_RADIUS,12,SITE_RADIUS*2);
   ctx.fillStyle = '#191f23';
   for (const r of RIDGES) {
     ctx.beginPath();
@@ -282,7 +287,12 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
   ctx.fillStyle = '#e8faff16';
   for (const a of b.actors) if (!a.side && ready(a)) {
     ctx.beginPath();
-    ctx.arc(a.x, a.z, a.spec.sight, 0, 6.29);
+    ctx.arc(a.x, a.z, sightOf(a), 0, 6.29);
+    ctx.fill();
+  }
+  for (const r of b.relays) if (r.owner === 0) {
+    ctx.beginPath();
+    ctx.arc(r.x,r.z,SITE_SIGHT,0,Math.PI*2);
     ctx.fill();
   }
   if (cmd.placement) {
@@ -296,7 +306,7 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.strokeStyle = r.owner != null ? colors[r.owner] : amber;
     ctx.lineWidth = 1.65;
     ctx.beginPath();
-    ctx.arc(r.x, r.z, 2.45, 0, 6.29);
+    ctx.arc(r.x, r.z, SITE_RADIUS, 0, 6.29);
     ctx.stroke();
   }
   for (const a of b.actors) {

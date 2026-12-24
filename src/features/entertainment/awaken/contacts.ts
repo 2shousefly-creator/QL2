@@ -145,7 +145,7 @@ export class Contacts {
           const b = list[j];
           if (b.x-a.x > a.box.bound+largest+.06) break;
           if (a.spec.air !== b.spec.air || (a.spec.air && Math.abs(a.lift-b.lift)>1.2)) continue;
-          const fixedA = a.cast || a.landed, fixedB = b.cast || b.landed;
+          const fixedA = a.side === 2 || a.cast || a.landed, fixedB = b.side === 2 || b.cast || b.landed;
           if (fixedA && fixedB) continue;
           if (!intersect(a.box,b.box,a.x-b.x,a.z-b.z,push)) continue;
           const share = fixedA ? 0 : fixedB ? 1 : .5;

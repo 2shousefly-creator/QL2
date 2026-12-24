@@ -685,20 +685,7 @@
   .aw-root .aw-brief h2 { font-size: 17px; }
   .aw-root .aw-hq-level { padding-inline: 6px; font-size: 11px; }
 }
-.aw-compare { margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; }
-.aw-compare summary { color: var(--ice); cursor: pointer; font-weight: 900; }
-.aw-compare label { display: flex; align-items: center; gap: 9px; margin: 10px 0; }
-.aw-compare label b { color: var(--sun); }
-.aw-compare input { flex: 1; min-width: 55px; accent-color: var(--army); touch-action: pan-y; }
-.aw-compare div { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 4px; padding: 5px 0; text-align: right; border-bottom: 1px solid var(--line); }
-.aw-compare div > :first-child { text-align: left; }
-.aw-compare div > :nth-child(2) { color: #ffb6aa; }
-.aw-compare div > :nth-child(3) { color: #91d6ff; }
-.aw-compare p { font-size: 11px; color: #cfdbdf; margin-top: 7px; }
-@media (max-width: 480px) {
-  .aw-compare { font-size: 10px; padding: 7px; }
-  .aw-compare div { gap: 2px; }
-}
+
 
 /* Keep the map visible around a compact command shelf. */
 .aw-root[data-faction] .aw-hud .aw-panel {
@@ -964,3 +951,21 @@
   .aw-lineup .aw-portrait { width: 21px; }
   .aw-hud .aw-message { left: calc(var(--left) + 104px); }
 }
+.aw-sites { display: flex; gap: 3px; margin: 3px 0 1px; }
+.aw-hud .aw-map .aw-sites button {
+  position: relative;
+  padding: 0;
+  flex: 1;
+  color: var(--sun);
+  background: #ffc94d15;
+  border: 1px solid #ffc94d48;
+  border-radius: 4px;
+  min-height: 28px;
+}
+.aw-hud .aw-map .aw-sites [data-owner="0"] { color: #86f9d4; background: #23957642; border-color: #6cfac980; }
+.aw-hud .aw-map .aw-sites [data-owner="1"] { color: #ffac93; background: #cc493642; border-color: #e66a4c99; }
+.aw-hud .aw-map .aw-sites [data-contested] { color: #fff0bd; border-color: #ffca63; background: #98631d66; }
+.aw-sites progress { position: absolute; bottom: 0; width: 96%; height: 3px; accent-color: #86f9d4; }
+.aw-sites [data-capturing="1"] progress { accent-color: #ff8768; }
+.aw-root .aw-hud button.aw-repair:disabled { opacity: .8; color: #ddd3b8; }
+.aw-repair small { color: #73ffaf; }

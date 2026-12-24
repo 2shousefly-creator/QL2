@@ -1,4 +1,4 @@
-import { BRIDGES, RIDGES, X, Z, clamp, dist2, shore, type Point } from './arsenal';
+import { BRIDGES, RIDGES, X, Z, clamp, crossingWidth, dist2, shore, type Point } from './arsenal';
 
 const W = X * 2, H = Z * 2, SIZE = W * H;
 const cell = (x: number, z: number) =>
@@ -20,7 +20,7 @@ export class Paths {
     for (let i = 0; i < SIZE; i++) {
       const x = cx(i), z = cz(i);
       if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 ||
-          (Math.abs(x) < shore(z) + 1 && !BRIDGES.some(b => Math.abs(b - z) < 2.9)) ||
+          (Math.abs(x) < shore(z) + 1 && !BRIDGES.some(b => Math.abs(b - z) < crossingWidth(b))) ||
           RIDGES.some(r => dist2({ x, z }, r) < (r.radius + .9) ** 2)) this.terrain[i] = 1;
     }
     this.solid.set(this.terrain);

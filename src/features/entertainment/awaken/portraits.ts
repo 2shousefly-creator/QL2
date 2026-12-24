@@ -9,13 +9,13 @@ import { paintCanvas } from './mesh';
 const cache = new Map<string, {canvas: HTMLCanvasElement; style: {backgroundImage:string}}>();
 const size = 144;
 
-function portrait(kind: Kind, faction: Faction) {
-  const key = faction + kind, saved = cache.get(key);
+function portrait(kind: Kind, faction: Faction, neutral = false) {
+  const key = (neutral ? 'guard' : faction) + kind, saved = cache.get(key);
   if (saved) return saved;
   const ctx = paintCanvas(size);
   const grad = ctx.createLinearGradient(0,0,size,size);
-  grad.addColorStop(0,faction === 'kc' ? '#c88263' : '#709bc0');
-  grad.addColorStop(.66,faction === 'kc' ? '#422733' : '#142c48');
+  grad.addColorStop(0,neutral ? '#be9548' : faction === 'kc' ? '#c88263' : '#709bc0');
+  grad.addColorStop(.66,neutral ? '#463625' : faction === 'kc' ? '#422733' : '#142c48');
   grad.addColorStop(1,'#101925');
   ctx.fillStyle = grad;
   ctx.fillRect(0,0,size,size);
@@ -25,7 +25,7 @@ function portrait(kind: Kind, faction: Faction) {
     ctx.moveTo(i,0); ctx.lineTo(i+3,0); ctx.lineTo(i+size+3,size); ctx.lineTo(i+size,size);
     ctx.fill();
   }
-  const {body,part} = model(kind, faction, 1);
+  const {body,part} = model(kind, faction, 1, neutral);
   const infantry = SPECS[kind].group === 0;
   const pieces = [body];
   if (part && infantry) pieces.push(part.clone().translate(-.12,.55,0),part.translate(.12,.55,0));
@@ -69,15 +69,15 @@ function portrait(kind: Kind, faction: Faction) {
     geo.dispose();
   }
   ctx.putImageData(image,0,0);
-  ctx.fillStyle = faction === 'kc' ? '#f78d80' : '#76ceff';
+  ctx.fillStyle = neutral ? '#ffce72' : faction === 'kc' ? '#f78d80' : '#76ceff';
   ctx.fillRect(0,size-5,size,5);
   const entry = { canvas:ctx.canvas, style:{backgroundImage:'url(' + ctx.canvas.toDataURL() + ')'} };
   cache.set(key,entry);
   return entry;
 }
 
-export function portraitStyle(kind: Kind, faction: Faction) {
-  return portrait(kind, SPECS[kind].faction ?? faction).style;
+export function portraitStyle(kind: Kind, faction: Faction, neutral = false) {
+  return portrait(kind, SPECS[kind].faction ?? faction, neutral).style;
 }
 
 export function drawPortrait(ctx: CanvasRenderingContext2D, kind: Kind, x: number, y: number, width: number) {

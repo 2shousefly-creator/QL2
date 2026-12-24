@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { HOME, FORESTS, BRIDGES, RELAYS, RIDGES, X, Z, shore } from './arsenal';
+import { HOME, FORESTS, BRIDGES, RELAYS, RIDGES, X, Z, SITE_SIGHT, SITE_RADIUS, crossingWidth, shore } from './arsenal';
 import { Kit, paintCanvas, seed, texture } from './mesh';
-import { ready, type Battle } from './battle';
+import { ready, sightOf, type Battle } from './battle';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
 const EXTENT = X + 24, DEPTH = Z + 20;
@@ -49,6 +49,20 @@ function water() {
 }
 
 function bridge(m: Kit, z: number) {
+  if (crossingWidth(z) > 3) {
+    // Broad, level bridgehead with open approaches on both banks.
+    const r = SITE_RADIUS;
+    m.box(dark,0,.046,z,12,.16,r*2+.64);
+    for (let j=-4;j<=4;j++) {
+      m.box(j%2 ? 0x756d60 : 0x837a69,0,.119,z+j*2,11.88,.058,1.97);
+      for (const s of [-1,1]) {
+        m.box(sun,s*5.45,.155,z+j*2,.15,.02,1.17);
+        m.box(slab,j*1.26,.29,z+s*(r+.07),1.2,.36,.38);
+        m.box(j%2 ? dark : sun,j*1.26,.49,z+s*(r+.07),1.2,.06,.39);
+      }
+    }
+    return;
+  }
   m.box(dark, 0, .024, z, 11.5, .12, 7.6);
   for (let i = -5; i <= 5; i++) {
     m.box(i % 2 ? 0x797469 : 0x837e75, i, .094, z, .975, .063, 6.9);
@@ -65,7 +79,7 @@ function bridge(m: Kit, z: number) {
 }
 
 function desert(image: HTMLImageElement | null, m: Kit) {
-  const px = 15;
+  const px = Math.min(15, Math.floor(4096 / (EXTENT*2)));
   const ctx = paintCanvas(EXTENT * 2 * px, DEPTH * 2 * px);
   const rand = seed(409);
   ctx.scale(px, px);
@@ -127,7 +141,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     }
     for (let i = 0, z = -Z - 5; z <= Z + 5; i++, z += .72) {
       const w = shore(z);
-      if (BRIDGES.some(b => Math.abs(z - b) < 3.75)) continue;
+      if (BRIDGES.some(b => Math.abs(z - b) < crossingWidth(b) + .9)) continue;
       stain(s * (w + .4), z, 2.8, 2.16, '#36271895');
       const r = .25 + rand() * .47;
       m.tube(i % 3 ? 0x9a6040 : 0xac815e, s * (w + .39), .08, z, r, r * 1.45, 6, r * .79, .21, s * .26, rand());
@@ -179,7 +193,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
   for (let i = 0; i < 1170; i++) {
     const x = rand() * X * 2 - X, z = rand() * Z * 2 - Z;
     if (Math.abs(x) < shore(z) + .38 || (Math.abs(x) > HOME - 19 && Math.abs(z) < 16) ||
-        BRIDGES.some(b => Math.abs(z - b) < 3.72)) continue;
+        BRIDGES.some(b => Math.abs(z - b) < crossingWidth(b) + .85)) continue;
     const bush = i % 4 === 0, r = rand() * .28 + .08;
     stain(x + .17, z + .08, r * 2, r * 1.36, '#261504aa');
     if (bush) {
@@ -193,6 +207,13 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     m.tube(0x616463, r.x, .24, r.z, 1.34, .09, 12);
     m.tube(slab, r.x, 1.14, r.z, .44, 2, 6, .19);
     m.tube(sun, r.x, 2.22, r.z, .33, .28, 8);
+    m.tube(dark,r.x,2.78,r.z,.068,1.17,7);
+    m.box(0xffc656,r.x+.52,3.06,r.z,1.04,.57,.07);
+    m.box(dark,r.x+.51,3.06,r.z,.19,.43,.08);
+    for (let k=0;k<12;k++) {
+      const angle=k*Math.PI/6;
+      m.box(k%2 ? sun : dark,Math.sin(angle)*1.65,.21,r.z+Math.cos(angle)*1.65,.51,.09,.18,angle);
+    }
     for (const d of [-1, 1]) m.box(0x7c8756, r.x + d * .8, .59, r.z, .65, .58, .83);
   }
   for (const z of BRIDGES) bridge(m, z);
@@ -245,8 +266,8 @@ export class Canyon {
       c.fillStyle = g;
       c.fillRect(x - r - 2, z - r - 2, r * 2 + 4, r * 2 + 4);
     };
-    for (const a of battle.actors) if (!a.side && ready(a)) clear(a.x, a.z, a.spec.sight);
-    for (const r of battle.relays) if (r.owner === 0) clear(r.x, r.z, 11);
+    for (const a of battle.actors) if (!a.side && ready(a)) clear(a.x, a.z, sightOf(a));
+    for (const r of battle.relays) if (r.owner === 0) clear(r.x, r.z, SITE_SIGHT);
     this.veil.needsUpdate = true;
   }
 }

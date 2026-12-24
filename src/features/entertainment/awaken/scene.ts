@@ -86,7 +86,7 @@ export class Battlefield {
     const key = kind + side + '-' + tier;
     let batch = this.batches.get(key);
     if (!batch) {
-      const spec = SPECS[kind], parts = model(kind, faction, tier);
+      const spec = SPECS[kind], parts = model(kind, faction, tier, side === 2);
       const max = spec.limit ?? Math.ceil(260 / spec.qs);
       // Even protruding base plates and upgrade armour fit inside touching
       // foundations. The moving turret and barrel are free to overhang.
@@ -163,6 +163,14 @@ export class Battlefield {
       const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : a.spec.air ? 31 : .42) : aim;
       m.rotation.y = angle;
       if (a.spec.gun === 'howitzer') m.scale.z *= .65 + .35 * clamp(a.locked / .45,0,1);
+      if (a.kind === 'apollo') {
+        // Keep the rack pivot pinned to the two trunnions above the chassis.
+        const lift = .61 * clamp(a.locked/.45,0,1);
+        m.rotation.x = -lift;
+        m.position.y += 1.5*(1-Math.cos(lift));
+        m.position.x += Math.sin(aim)*1.5*Math.sin(lift);
+        m.position.z += Math.cos(aim)*1.5*Math.sin(lift);
+      }
       if (!spinner) {
         m.position.x -= Math.sin(aim) * a.kick * .18;
         m.position.z -= Math.cos(aim) * a.kick * .18;

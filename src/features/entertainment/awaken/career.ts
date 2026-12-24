@@ -1,4 +1,4 @@
-import { BUILDINGS, TROOPS, SPECS, cells, world, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, HQ_INCOME, INCOME_STEP, cells, world, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -78,12 +78,14 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
     p.name = faction === 'kc' ? 'Tên Lửa Hạt Nhân' : 'Hệ Thống Không Gian';
   }
   if (kind === 'bunker' && faction === 'ld') p.gun = 'rocket';
-  if (s.income) p.income += (kind === 'hq' ? 4 : 10) * lv('income');
+  if (kind === 'hq') p.income += INCOME_STEP * lv('income');
   if (s.production) p.production = 100 / (1 - .03 * lv('production'));
   if (kind === 'yard') p.zone = p.repairRange = s.zone + world(.5) * lv('zone');
   if (s.heal) p.heal = round(s.heal * (1 + (kind === 'yard' ? .05 : .06) * lv('heal')));
   return p;
 }
+
+export const hqIncome = (s: Profile, tier: number) => HQ_INCOME[tier-1] + s.income - HQ_INCOME[0];
 
 export function statText(s: Profile, key: Stat) {
   const n = s[key];

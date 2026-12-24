@@ -41,22 +41,6 @@ function infantry(body: Kit, leg: Kit, team: number, armor: number, kind: Kind) 
     barrel(body,-.23,1.08,.06,1.61,.053);
     body.tube(team,-.23,1.23,.52,.084,.43,8,.084,halfPi);
     body.tube(ink,-.23,1.08,1.62,.087,.33,7,.087,halfPi);
-  } else if (kind === 'vulcan') {
-    for (const s of signs) {
-      body.tube(ink,.25*s,.92,-.32,.194,.82,8);
-      body.tube(0xff7221,.25*s,.93,-.32,.2,.45,8);
-      body.tube(gold,.25*s,1.33,-.32,.14,.14,8,.08);
-    }
-    body.plate(team,0,1.34,.03,.56,.24,.58,.65);
-    barrel(body,0,.91,.29,.84,.113);
-    body.tube(0xff7022,0,.91,1.19,.17,.29,8,.06,halfPi);
-  } else if (kind === 'tyr') {
-    body.plate(silver,0,.99,-.15,.83,.51,.53);
-    for (const s of signs) {
-      body.plate(armor,s*.355,1.28,.08,.29,.34,1.21,1);
-      body.box(team,s*.355,1.46,.06,.22,.06,.85);
-      body.tube(ink,s*.355,1.28,.7,.134,.11,8,.134,halfPi);
-    }
   } else if (kind === 'scorpion') {
     body.tube(olive, -.27, 1.12, .12, .124, 1.22, 8, .124, halfPi);
     body.tube(ink, -.27, 1.12, -.44, .14, .18, 8, .14, halfPi);
@@ -66,10 +50,7 @@ function infantry(body: Kit, leg: Kit, team: number, armor: number, kind: Kind) 
     body.box(edge, -.08, 1.1, .4, .08, .05, .21);
     barrel(body, -.08, 1, .55, .39, .044);
   }
-  if (kind === 'ares' || kind === 'tyr') {
-    for (const s of signs) body.plate(silver,s*.32,1.04,0,.24,.22,.43);
-    body.plate(team,0,1.37,0,.48,.12,.45);
-  } else if (kind === 'lynx') {
+  if (kind === 'lynx') {
     body.tube(team,0,1.35,0,.246,.09,8,.21);
     body.tube(ink,.18,1.37,-.25,.024,.81,5);
   }
@@ -98,9 +79,9 @@ function walker(m: Kit, t: Kit, team: number) {
 }
 
 function vehicle(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
-  const light = kind === 'coyote' || kind === 'heimdall';
+  const light = kind === 'coyote';
   const track = SPECS[kind].group === 1 && !light || SPECS[kind].gun === 'howitzer';
-  const compact = kind === 'armadillo' || kind === 'mars';
+  const compact = kind === 'armadillo';
   const w = light ? 1.23 : compact ? 1.52 : 1.78, d = light ? 1.86 : compact ? 2.15 : 2.52;
   m.plate(rubber, 0, .38, 0, w * .9, .45, d, .96);
   m.plate(armor, 0, .67, 0, w, .48, d, .81);
@@ -127,13 +108,6 @@ function vehicle(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
   }
   for (let j = 0; j < 4; j++) m.box(ink, 0, .921, -d * .405 + j * .09, w * .45, .035, .06);
   if (light) {
-    if (kind === 'heimdall') {
-      for (const s of signs) m.plate(silver,s*.59,.83,0,.32,.63,1.74);
-      t.plate(ink,0,1.28,0,.81,.49,.92);
-      t.plate(team,0,1.57,0,.79,.14,.83);
-      for (const s of signs) barrel(t,.18*s,1.35,.36,.8,.068);
-      return;
-    }
     m.plate(glass, 0, 1, .06, .98, .32, .78, .7);
     m.box(team, 0, 1.18, .06, .76, .06, .55);
     m.tube(ink, -.36, 1.38, -.57, .024, .96, 5);
@@ -147,13 +121,12 @@ function vehicle(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
   t.tube(steel, .23, 1.53, -.22, .26, .11, 10, .21);
   t.box(lamp, -.28, 1.47, .22, .27, .09, .12);
   t.tube(ink, .48, 1.73, -.48, .022, .95, 5);
-  if (kind === 'artemis' || kind === 'porcupine') {
-    const advanced = kind === 'artemis';
+  if (kind === 'porcupine') {
     for (const s of signs) {
-      t.plate(advanced ? silver : steel, .68*s,1.58,0,.64,.53,1.56,.94,0,-.54);
+      t.plate(steel, .68*s,1.58,0,.64,.53,1.56,.94,0,-.54);
       for (const j of signs) {
         t.tube(ink,.68*s+j*.155,1.63,.17,.151,1.66,7,.15,halfPi-.54);
-        t.tube(advanced ? lamp : gold,.68*s+j*.155,2.09,.93,.147,.37,7,.01,halfPi-.54);
+        t.tube(gold,.68*s+j*.155,2.09,.93,.147,.37,7,.01,halfPi-.54);
       }
       t.box(team,.96*s,1.57,0,.12,.71,1.05,0,-.54);
     }
@@ -168,32 +141,23 @@ function vehicle(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
     barrel(t,0,1.4,.35,1.64,.149,.09);
     t.tube(gold,0,1.54,1.94,.27,.46,9,.13,halfPi-.09);
     t.tube(0xff4c0c,0,1.57,2.17,.113,.11,8,.11,halfPi);
-  } else if (kind === 'zeus') {
-    for (const s of signs) {
-      t.plate(silver,.62*s,1.41,-.05,.58,.52,1.78,.79);
-      t.box(team,.63*s,1.71,-.05,.31,.06,1.25);
-      barrel(t,.31*s,1.38,.47,1.94,.117,.03);
-      t.box(lamp,.31*s,1.51,1.38,.076,.065,1.22);
-    }
   } else {
-    const artillery = kind === 'mammoth' || kind === 'apollo';
+    const artillery = kind === 'mammoth';
     const siege = kind === 'jaguar';
     if (artillery) {
       for (const s of signs) {
-        t.plate(kind === 'apollo' ? silver : team, .58*s,1.49,-.2,.32,.76,1.6);
+        t.plate(team, .58*s,1.49,-.2,.32,.76,1.6);
         m.box(steel,s*.91,.61,-1.16,.2,.28,1.45,-.62*s,.35);
       }
-      if (kind === 'apollo') t.tube(lamp,0,2.07,1.34,.224,.71,9,.224,halfPi-.57);
     }
     if (siege) for (const s of signs) {
       t.plate(olive,s*.64,1.38,-.45,.63,.42,1.16,.9,.19*s);
       t.box(gold,s*.62,1.61,-.58,.5,.06,.16,.19*s);
     }
-    if (kind === 'mars') t.plate(silver,0,1.54,0,1,.24,1.32,.68);
     if (kind === 'armadillo') t.tube(team,0,1.57,0,.55,.21,8,.41);
     t.plate(steel,0,1.26,.57,.59,.42,.58);
-    barrel(t,0,1.28,.6,artillery ? 2.83 : siege ? 1.98 : 1.37,
-      artillery ? .175 : siege ? .134 : .096,artillery ? .57 : .035);
+    if (siege) for (const s of signs) barrel(t,s*.26,1.32,.49,1.98,.122,.035);
+    else barrel(t,0,1.28,.6,artillery ? 2.83 : 1.37,artillery ? .175 : .096,artillery ? .57 : .035);
     for (const s of signs) {
       t.box(team, .644 * s, 1.21, -.34, .15, .26, .49);
       t.box(steel, .667 * s, 1.28, .19, .17, .24, .39);
@@ -203,31 +167,17 @@ function vehicle(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
 
 function aircraft(m: Kit, rotor: Kit, team: number, armor: number, kind: Kind) {
   const heli = SPECS[kind].group === 3;
-  const heavy = kind === 'leviathan' || kind === 'seraphim';
-  const sleek = SPECS[kind].faction === 'ld';
+  const heavy = kind === 'leviathan';
   if (heavy) {
     m.plate(armor,0,.53,-.3,1.62,1.02,3.24,.86);
     for (const s of signs) {
-      m.plate(sleek ? silver : steel,s*.97,.68,-.09,.74,.97,2.56,.77);
+      m.plate(steel,s*.97,.68,-.09,.74,.97,2.56,.77);
       m.box(team,s*.97,1.18,-.14,.45,.08,1.74);
       m.plate(armor,s*1.61,.74,-.1,1.45,.26,1.06,.95,.24*s);
-      if (sleek) {
-        for (const j of signs) {
-          m.tube(ink,1.87*s,.79,j*.74,.66,.3,14,.58);
-          m.tube(team,1.87*s,.98,j*.74,.5,.12,14,.42);
-          m.tube(lamp,1.87*s,1.06,j*.74,.27,.07,10);
-        }
-      } else {
-        m.plate(rubber,1.68*s,.66,0,.84,.81,1.81);
-        for (const j of signs) for (const h of signs)
-          m.tube(h>0 ? gold : team,1.68*s+j*.17,.66+h*.17,.93,.14,.29,8,.045,halfPi);
-      }
+      m.plate(rubber,1.68*s,.66,0,.84,.81,1.81);
+      for (const j of signs) for (const h of signs)
+        m.tube(h>0 ? gold : team,1.68*s+j*.17,.66+h*.17,.93,.14,.29,8,.045,halfPi);
       barrel(m,s*.73,.61,1.1,.91,.089);
-    }
-  } else if (heli && sleek) {
-    for (const s of signs) {
-      m.plate(silver,.78*s,.82,-.23,.57,.45,1.87,.8,.15*s);
-      m.box(team,.78*s,1.07,-.19,.21,.06,1.13,.15*s);
     }
   }
   m.plate(armor, 0, .65, .22, 1.05, .75, 2.68, .64);
@@ -245,10 +195,9 @@ function aircraft(m: Kit, rotor: Kit, team: number, armor: number, kind: Kind) {
       m.box(ink, s * .47, .07, .2, .09, .09, 2);
       for (const z of [-.43, .89]) m.box(steel, s * .38, .29, z, .065, .52, .07, 0, 0, s * .36);
     } else {
-      m.plate(sleek ? silver : armor,s*1.06,.64,-.37,1.96,.19,1.17,.78,.69*s);
+      m.plate(armor,s*1.06,.64,-.37,1.96,.19,1.17,.78,.69*s);
       m.box(team,s*1.31,.77,-.52,1.63,.07,.22,.67*s);
-      m.plate(sleek ? lamp : edge,s*.4,.81,1.08,.41,.18,.89,.82,.4*s);
-      if (sleek) m.box(silver,s*1.53,.88,-.94,.13,.72,.64,0,.3,-s*.48);
+      m.plate(edge,s*.4,.81,1.08,.41,.18,.89,.82,.4*s);
       m.tube(armor,0,.65,1.7,.286,.93,8,.031,halfPi);
       m.box(armor, s * .56, .76, -1.11, .14, .83, .68, 0, .19, -s * .31);
       m.box(0xff8833, .29 * s, .64, -1.14, .34, .27, .21);
@@ -265,6 +214,218 @@ function aircraft(m: Kit, rotor: Kit, team: number, armor: number, kind: Kind) {
     rotor.box(ink, 0, 1.53, s * 1.28, .163, .05, 2.54);
     rotor.box(gold, s * 2.44, 1.56, 0, .22, .034, .167);
     rotor.box(gold, 0, 1.56, s * 2.44, .167, .034, .22);
+  }
+}
+
+// Liên Đoàn infantry wear sealed power frames. Broad shoulders, helmet
+// crests and the weapon pack remain distinct under the overhead camera.
+function exo(body: Kit, leg: Kit, team: number, armor: number, kind: Kind) {
+  body.plate(ink,0,.63,0,.43,.32,.36,.94);
+  body.plate(silver,0,.94,0,.53,.48,.44,1.19);
+  body.plate(armor,0,.99,.18,.48,.33,.2,1.1);
+  body.box(lamp,0,1.02,.288,.24,.046,.03);
+  body.plate(ink,0,1.26,.05,.42,.34,.41,.8);
+  body.plate(team,0,1.41,.01,.48,.17,.54,.63);
+  body.box(lamp,0,1.28,.264,.31,.073,.048);
+  for (const s of signs) {
+    body.plate(team,s*.32,1.06,0,.27,.33,.53,.68,.15*s);
+    body.plate(steel,s*.28,.84,.25,.19,.19,.41,.87,-.31*s);
+    body.box(silver,s*.184,1.26,.09,.09,.27,.25);
+  }
+  if (kind === 'ares') {
+    // Offset forearm shield and under-barrel grenade cup.
+    body.plate(armor,.32,.88,.41,.36,.62,.19,.74,-.35);
+    body.box(lamp,.31,.96,.517,.22,.068,.029,-.35);
+    body.plate(ink,-.24,1.04,.43,.21,.25,.72,.9);
+    body.box(team,-.24,1.15,.55,.14,.09,.35);
+    barrel(body,-.24,1.05,.73,.32,.045);
+    body.tube(steel,-.24,.91,.74,.091,.29,7,.082,halfPi);
+    body.plate(steel,0,.97,-.31,.44,.57,.27);
+  } else if (kind === 'tyr') {
+    body.plate(armor,0,.93,-.26,.92,.69,.54,.72);
+    for (const s of signs) {
+      body.plate(silver,.405*s,1.35,.04,.34,.39,1.18,.81);
+      body.box(team,.405*s,1.56,.01,.28,.074,.87);
+      body.tube(ink,.405*s,1.35,.66,.142,.14,8,.142,halfPi);
+      body.tube(lamp,.405*s,1.35,.74,.079,.047,8,.045,halfPi);
+      for (let j=0;j<3;j++) body.box(steel,.405*s,1.6,-.31+j*.135,.29,.042,.055);
+    }
+  } else {
+    body.plate(steel,0,.86,-.32,.95,.74,.34,.76);
+    for (const s of signs) {
+      body.tube(ink,.29*s,1.01,-.32,.213,.94,8);
+      body.tube(0xff7923,.29*s,1.01,-.32,.222,.56,8);
+      body.tube(gold,.29*s,1.48,-.32,.16,.16,8,.07);
+      body.box(ink,s*.47,.83,.08,.07,.1,.7);
+    }
+    body.box(gold,0,1.26,.29,.38,.12,.065);
+    barrel(body,0,.92,.29,.87,.123);
+    body.tube(0xff7022,0,.92,1.2,.184,.3,8,.073,halfPi);
+  }
+  leg.plate(armor,0,-.21,0,.205,.46,.23,.9);
+  leg.box(silver,0,-.26,.105,.185,.22,.12);
+  leg.plate(ink,0,-.45,.06,.218,.16,.35);
+}
+
+function chassis(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
+  const scout = kind === 'heimdall', artillery = kind === 'apollo', flak = kind === 'artemis';
+  const w = scout ? .79 : kind === 'mars' ? .92 : 1.06;
+  const d = scout ? 1 : kind === 'mars' ? 1.13 : artillery ? 1.5 : 1.29;
+  // Split running gear with a recessed spine. Rear engines sit behind the
+  // turret on the tracked vehicles and between the pods on the rocket carrier.
+  m.plate(ink,0,.39,0,w*1.5,.44,d*1.8,.96);
+  m.plate(armor,0,.64,0,w*1.52,.47,d*1.89,.75);
+  m.plate(silver,0,.72,d*.67,w*1.23,.33,d*.51,.56,0,.17);
+  m.box(glass,0,.9,d*.64,w*.84,.08,.27);
+  for (const s of signs) {
+    if (scout || artillery) {
+      const axles = scout ? 3 : 4;
+      for (let i=0;i<axles;i++) {
+        const p = (2*i/(axles-1)-1)*(d-.29);
+        m.tube(rubber,s*(w-.19),.29,p,.29,.36,9,.29,0,halfPi);
+        m.tube(edge,s*(w-.012),.29,p,.16,.055,8,.13,0,halfPi);
+      }
+      m.plate(silver,s*w*.77,.72,0,w*.48,.29,d*1.93,.77);
+      m.box(team,s*w*.77,.89,0,.18,.07,d*1.63);
+    } else {
+      for (const end of signs) {
+        const x = s*w*.78, z = end*d*.519;
+        m.plate(rubber,x,.31,z,.44,.59,d*.9);
+        m.plate(silver,x,.63,z,.49,.44,d*.95,.86);
+        m.box(team,x,.868,z,.22,.066,d*.74);
+        for (let j=-1;j<=1;j++) m.box(steel,x+.216*s,.37,z+j*.27,.078,.38,.16);
+      }
+      m.box(lamp,s*w*.81,.52,0,.29,.14,.18);
+    }
+    m.box(lamp,s*w*.61,.72,d*.921,.26,.084,.1);
+    m.box(0xff662f,s*w*.59,.48,-d*.944,.23,.11,.06);
+  }
+  for (let i=-2;i<=2;i++) m.box(steel,i*.144,.891,-d*.72,.088,.07,.37);
+  m.tube(ink,0,.91,0,w*.63,.19,10);
+  if (artillery) {
+    // A hinged 5 by 2 rack, with a visible warhead in each launch tube.
+    for (const s of signs) {
+      m.plate(armor,s*.91,1.18,0,.22,.83,.69,.77);
+      m.tube(team,s*.96,1.5,0,.23,.22,10,.2,0,halfPi);
+      m.box(edge,s*.61,.95,-1.16,.41,.31,.46);
+    }
+    t.plate(steel,0,1.5,0,1.86,.82,1.91,.96);
+    for (let row=0;row<2;row++) for (let j=-2;j<=2;j++) {
+      const x = j*.34, y = 1.33+row*.34;
+      t.tube(ink,x,y,.05,.164,2.01,8,.164,halfPi);
+      t.tube(silver,x,y,1.061,.14,.11,8,.12,halfPi);
+      t.tube(gold,x,y,1.181,.116,.19,8,.022,halfPi);
+      t.tube(rubber,x,y,-.97,.13,.12,8,.13,halfPi);
+    }
+    for (const s of signs) t.box(team,0,1.932,s*.56,1.72,.065,.24);
+    for (let i=-2;i<=2;i++) t.box(edge,i*.34,1.92,0,.065,.067,.81);
+    return;
+  }
+  if (flak) {
+    t.tube(armor,0,1.17,0,.92,.39,10,.75);
+    for (let i=0;i<6;i++) {
+      const x = .76*Math.sin(i*Math.PI/3), z = .76*Math.cos(i*Math.PI/3);
+      t.tube(silver,x,1.55,z,.217,1.06,6,.19);
+      t.tube(ink,x,2.08,z,.17,.11,6);
+      t.tube(lamp,x,2.25,z,.13,.32,7,.016);
+    }
+    t.tube(team,0,1.91,0,.2,1.16,9);
+    t.plate(ink,0,2.47,0,1.09,.18,.51,.99,0,-.41);
+    t.box(lamp,0,2.54,.052,.97,.053,.35,0,-.41);
+    return;
+  }
+  if (scout) {
+    t.plate(steel,0,1.19,-.13,1.04,.53,1.13,.65);
+    t.tube(team,0,1.52,-.16,.39,.18,8,.22);
+    for (const s of signs) barrel(t,.24*s,1.27,.26,.75,.063);
+    t.tube(ink,0,1.06,.69,.162,.7,8,.23,halfPi);
+    t.tube(0xff852c,0,1.06,1.04,.15,.085,8,.11,halfPi);
+    return;
+  }
+  const heavy = kind === 'zeus';
+  t.plate(armor,0,1.2,-.11,heavy ? 1.7 : 1.39,.55,1.48,.65);
+  for (const s of signs) {
+    t.plate(silver,(heavy ? .63 : .48)*s,1.48,-.08,.5,.35,heavy ? 1.85 : 1.22,.69,s*.16);
+    t.box(team,(heavy ? .63 : .48)*s,1.685,-.08,.2,.065,.93,s*.16);
+    if (heavy) {
+      barrel(t,.31*s,1.37,.33,2.14,.123);
+      t.box(lamp,.31*s,1.5,1.46,.083,.067,1.4);
+      t.plate(steel,.31*s,1.37,2.31,.34,.32,.47,.78);
+    }
+  }
+  if (!heavy) {
+    t.plate(silver,0,1.45,0,.76,.35,1.19,.69);
+    barrel(t,0,1.29,.52,1.57,.099);
+    t.box(ink,0,1.31,2.07,.47,.23,.28);
+    t.box(lamp,0,1.32,2.22,.34,.055,.045);
+  }
+  t.box(glass,0,1.52,-.31,.49,.16,.38);
+}
+
+// Valkyrie uses a forked delta, Horus a coaxial scout frame, and Seraphim
+// a broad lifting body with four ducted fans and six belly launchers.
+function airframe(m: Kit, rotor: Kit, kind: Kind, team: number, armor: number) {
+  if (kind === 'valkyrie') {
+    m.plate(armor,0,.49,.08,.84,.57,2.8,.67);
+    m.tube(silver,0,.48,1.25,.37,1.48,7,.035,halfPi);
+    m.plate(glass,0,.84,.44,.54,.41,1.37,.54,0,.22);
+    for (const s of signs) {
+      m.plate(silver,s*.95,.51,-.08,2.32,.22,1.27,.79,s*-.42);
+      m.box(team,s*1.12,.64,.04,1.65,.07,.27,-.42*s);
+      m.plate(armor,s*1.77,.58,.46,.34,.33,1.45,.79,s*.06);
+      m.box(lamp,s*1.77,.76,.62,.11,.06,.77);
+      m.tube(ink,s*.59,.46,-.51,.27,1.75,8,.34,halfPi);
+      m.tube(lamp,s*.59,.46,-1.44,.19,.17,8,.09,halfPi);
+      m.box(team,s*.71,.98,-.98,.14,1.01,.71,0,.34,-.5*s);
+      m.tube(steel,s*1.01,.27,.27,.12,1.33,8,.049,halfPi);
+    }
+    return;
+  }
+  if (kind === 'horus') {
+    m.plate(armor,0,.62,.2,1.15,.92,2.29,.72);
+    m.plate(glass,0,.93,.87,.83,.57,1.21,.69,0,.36);
+    for (const s of signs) {
+      m.plate(silver,.78*s,.77,-.32,.63,.52,1.56,.81,.21*s);
+      m.box(team,.78*s,1.06,-.32,.31,.051,1.06,.21*s);
+      m.box(steel,s*.5,.81,-1.31,.18,.23,1.39);
+      m.plate(team,s*.5,1.02,-1.89,.15,.9,.53,.86,0,-.29);
+      m.box(ink,s*.48,.11,.22,.12,.11,1.67);
+      for (const z of [-.38,.77]) m.box(steel,.39*s,.32,z,.1,.46,.094,0,0,.31*s);
+      barrel(m,s*.5,.48,.52,.91,.079);
+    }
+    m.box(armor,0,.81,-1.79,1.38,.13,.35);
+    m.tube(steel,0,1.48,-.08,.091,.75,8);
+    for (let j=0;j<3;j++) {
+      const a = j*Math.PI*2/3;
+      rotor.box(ink,Math.sin(a),1.67,Math.cos(a),.18,.054,2,a);
+      rotor.box(team,Math.sin(a)*1.83,1.7,Math.cos(a)*1.83,.2,.057,.32,a);
+      rotor.box(silver,-Math.sin(a)*.73,1.5,-Math.cos(a)*.73,.14,.055,1.46,a);
+    }
+    rotor.tube(team,0,1.78,0,.245,.2,8,.16);
+    return;
+  }
+  m.plate(ink,0,.61,-.04,2.15,.88,3.44,.78);
+  m.plate(armor,0,1.08,0,2.24,.64,2.94,.76);
+  m.plate(glass,0,1.22,1.21,1.32,.63,1.14,.72,0,.3);
+  m.tube(team,0,1.53,-.16,.64,.26,10,.53);
+  rotor.tube(lamp,0,1.73,0,.36,.21,10,.24);
+  for (const s of signs) {
+    m.plate(silver,s*1.09,1.04,-.13,.84,.68,3.08,.7,s*.25);
+    m.box(team,s*1.1,1.4,-.12,.35,.067,2.46,s*.25);
+    m.box(steel,s*1.55,.79,0,1.55,.27,2.78);
+    for (const j of signs) {
+      m.tube(ink,s*1.86,.98,j*.86,.63,.56,12,.67);
+      m.tube(team,s*1.86,1.3,j*.86,.56,.11,12);
+      m.tube(glass,s*1.86,1.37,j*.86,.42,.07,10);
+      m.tube(lamp,s*1.86,1.42,j*.86,.19,.09,8);
+    }
+    for (let i=0;i<3;i++) {
+      const x = (.52+i*.29)*s;
+      m.tube(steel,x,.58,1.39,.143,1.14,8,.12,halfPi);
+      m.tube(lamp,x,.58,1.98,.1,.14,7,.047,halfPi);
+    }
+    rotor.box(silver,s*.76,1.81,0,.79,.083,.22);
+    rotor.box(team,s*1.13,1.86,0,.23,.1,.24);
   }
 }
 
@@ -364,18 +525,6 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
     }
     return;
   }
-  if (advanced && kind === 'mine') {
-    m.tube(ink,0,.87,0,1.58,1.1,10,1.23);
-    m.tube(team,0,1.5,0,1.23,.31,10);
-    m.tube(lamp,0,1.96,0,.74,1.08,8,.32);
-    for (const s of signs) {
-      m.plate(silver,s*1.12,1.71,0,.68,2.44,1.84,.63);
-      m.plate(armorBlue,s*1.12,2.97,0,.47,.25,1.32);
-      m.box(team,s*1.12,3.11,0,.25,.05,1);
-    }
-    for (let i=0;i<6;i++) m.box(i%2 ? lamp : team,0,.77,.81+i*.21,1.28,.18,.14);
-    return;
-  }
   if (advanced && kind === 'yard') {
     m.plate(armorBlue,0,.71,0,3.52,.72,3.21);
     m.tube(ink,0,1.08,0,1.1,.21,8);
@@ -434,23 +583,6 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
     m.plate(glass, 1.62, 1.8, -1.1, 1.28, .48, 1.63);
     m.plate(team, 1.62, 2.09, -1.1, 1.33, .13, 1.7);
     for (let i = 0; i < 7; i++) m.box(lamp, 2.02, .44, .17 + i * .26, .14, .19, .14);
-    return;
-  }
-  if (kind === 'mine') {
-    for (const s of signs) {
-      m.tube(armor, s * .87, 1.04, .44, .74, 1.5, 12);
-      m.tube(team, s * .87, 1.47, .44, .762, .24, 12);
-      m.tube(edge, s * .87, 1.93, .44, .75, .33, 12, .42);
-      m.tube(steel, s * .87, 2.15, .44, .28, .19, 9);
-      m.box(gold, s * .87, .63, -.71, .21, .22, 1.4);
-    }
-    m.box(steel, 0, 1, -1.08, 2.73, 1.43, .82);
-    for (let i = -1; i <= 1; i++) {
-      const y = 2.8 + i * .39;
-      m.tube(edge, i * .79, y / 2 + .24, -1.08, .35, y, 9, .29);
-      m.tube(ink, i * .79, y + .27, -1.08, .32, .12, 9);
-      m.tube(gold, i * .79, y, -1.08, .314, .23, 9);
-    }
     return;
   }
   const hq = kind === 'hq', factory = kind === 'factory';
@@ -550,23 +682,25 @@ function decorate(m: Kit, kind: Kind, faction: Faction) {
         m.box(0x896047,s*r*.39,h+.73,0,.89*r,.14,1.4*r,0,0,-s*.31);
         for (let i=-3;i<=3;i++) m.box(i%2 ? steel : TEAM.kc,s*r*.39,h+.82,i*r*.19,.89*r,.055,.051,0,0,-s*.31);
       }
-      if (kind === 'mine') for (let i=0;i<4;i++)
-        m.box(0x94472f,s*1.6,.82,-.56+i*.29,.31,.94,.22);
     }
   }
 }
 
-export function model(kind: Kind, faction: Faction, tier: number): Model {
+export function model(kind: Kind, faction: Faction, tier: number, neutral = false): Model {
   const body = new Kit(), part = new Kit();
-  const armor = faction === 'kc' ? [0x946e50,0xa35e42,0x834438,0x743b32,0x542925][tier-1]
+  const armor = neutral ? 0x676455 : faction === 'kc' ? [0x946e50,0xa35e42,0x834438,0x743b32,0x542925][tier-1]
     : [0x517699,0x41659b,0x284879,0x213659,0x162b53][tier-1];
-  const color = TEAM[faction], spec = SPECS[kind];
+  const color = neutral ? gold : TEAM[faction], spec = SPECS[kind];
   if (spec.size) {
     building(body, part, kind, color, armor);
     decorate(body,kind,faction);
+  } else if (spec.faction === 'ld') {
+    if (spec.group === 0) exo(body,part,color,armor,kind);
+    else if (spec.air) airframe(body,part,kind,color,armor);
+    else if (kind === 'atlas') walker(body,part,color);
+    else chassis(body,part,kind,color,armor);
   } else if (spec.group === 0) infantry(body, part, color, armor, kind);
   else if (spec.air) aircraft(body, part, color, armor, kind);
-  else if (kind === 'atlas') walker(body,part,color);
   else vehicle(body, part, kind, color, armor);
   if (tier > 1) refit(body, spec.modelSize / 2, tier, color);
   const result: Model = { body: body.geometry() };

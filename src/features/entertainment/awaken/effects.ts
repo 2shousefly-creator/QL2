@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { cells, type Gun } from './arsenal';
+import { cells, world, type Gun } from './arsenal';
 import { flight, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 
@@ -363,7 +363,7 @@ export class Effects {
         this.emit(SPARK,x,y,z,.67,.15,.13,0xe1ffff,1,.95);
         return;
       }
-      const r = hot(gun) ? .62 : 1.44;
+      const r = hot(gun) || gun === 'salvo' ? .62 : 1.44;
       this.emit(HALO, x, y, z, r * 2.5, 0, .16, 0xffa139, 1, 1);
       this.emit(FIRE, x, y, z, r, .3, .13, 0xffefbb, 1, .7);
       this.emit(CLOUD, x, y, z, r * .58, r * 1.24, .66, 0xc0ad96, .54, 0, .48, .69);
@@ -373,6 +373,15 @@ export class Effects {
           this.emit(CLOUD, x, .42, z, 1.15, .97, .75, 0xcfaa7e, .49, 0, Math.sin(i * 1.26) * 3, .43, Math.cos(i * 1.26) * 3);
         }
       }
+    } else if (gun === 'salvo') {
+      // Ten overlapping impacts share the particle budget of a heavy blast.
+      this.emit(WAVE,x,.27,z,.55,e.size*2,.44,0xffb14a,.62,.58);
+      this.emit(HALO,x,y+.39,z,3.28,1,.29,0xff8329,.87,.93);
+      this.emit(FIRE,x,y+.24,z,1.31,1.14,.51,0xffb331,.97,.53,.21,1.78);
+      this.emit(CLOUD,x,y+.42,z,1.48,1.64,1.71,0x504b45,.72,0,.58,1.34,.29);
+      this.emit(CRATER,x,.224,z,2.46,.31,7,0x231a15,.68);
+      this.sparks(x,y,z,3,4.5);
+      this.shake = Math.max(this.shake,.068);
     } else if (energy(gun)) {
       this.ion(x,y,z,cells(e.size)*(gun === 'nova' ? .54 : .72));
     } else if (gun === 'flame' || gun === 'napalm') {
@@ -388,7 +397,7 @@ export class Effects {
   }
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number) {
-    const rocket = s.gun === 'rocket' || s.gun === 'warhead' || s.gun === 'plasma' || s.gun === 'nova';
+    const rocket = s.gun === 'salvo' || s.gun === 'rocket' || s.gun === 'warhead' || s.gun === 'plasma' || s.gun === 'nova';
     const bullet = hot(s.gun), blue = energy(s.gun);
     const t = (s.age+delay)/s.duration;
     flight(s, delay);
@@ -407,7 +416,8 @@ export class Effects {
       this.sprites.draw(HALO,s.x,s.y,s.z,2.24+width,2.24+width,0,0xff6d10,.89,1);
       return;
     }
-    const length = Math.min(2.85, Math.hypot(dx, v) / s.duration * (bullet ? .044 : .065));
+    const projectedSpeed = s.mode === 'guided' ? s.speed : Math.hypot(dx,v) / s.duration;
+    const length = Math.min(2.85, projectedSpeed * (bullet ? .044 : .065));
     const color = blue ? 0x69e2ff : s.gun === 'sniper' ? 0xfff5d7 : s.source.faction === 'kc' ? 0xff9c51 : 0xffdb75;
     if (s.gun === 'sniper' || s.source.kind === 'zeus') {
       const projection = dy*Math.cos(pitch)-dz*Math.sin(pitch);
@@ -434,7 +444,7 @@ export class Effects {
     this.sprites.draw(SPARK, s.x, s.y, s.z, bullet ? .2 : .41, .14, angle, 0xfff6cf, 1, .6);
     if (bullet || dt <= 0) return;
     // Sample the curve between frames. Smoke stays in world space after impact.
-    const n = Math.min(5, Math.ceil(dt * (rocket ? 68 : 40)));
+    const n = Math.min(5, Math.ceil(dt * (s.gun === 'salvo' ? 29 : rocket ? 68 : 40)));
     for (let i = 0; i < n; i++) {
       flight(s, delay - dt * i / n);
       if (blue) {
@@ -442,7 +452,7 @@ export class Effects {
         this.emit(SPARK,s.x,s.y,s.z,.18,0,.27,0xa8edff,.76,1,.18,.12);
         continue;
       }
-      if (rocket && i===0) this.emit(SPARK,s.x,s.y,s.z,.16,0,.49,0xff9023,.93,.86,.5,1,-.4,5);
+      if (rocket && s.gun !== 'salvo' && i===0) this.emit(SPARK,s.x,s.y,s.z,.16,0,.49,0xff9023,.93,.86,.5,1,-.4,5);
       this.emit(CLOUD, s.x, s.y, s.z, rocket ? .45 : .22, rocket ? .95 : .42, rocket ? .9 : .42,
         rocket ? 0xe6e1d7 : 0xb19a86, rocket ? .55 : .39, 0, .34, .34);
     }
@@ -466,6 +476,19 @@ export class Effects {
         this.sprites.draw(WAVE,a.x,.27,a.z,span,span*Math.sin(pitch),0,0x67dcff,.54,1);
       }
       if (!inView(a.x,a.z)) continue;
+      const now = b.time + delay;
+      if (a.flameEnd > now) {
+        const dx = Math.sin(a.aim), dz = Math.cos(a.aim);
+        const fade = Math.min(1,(a.flameEnd-now)*7);
+        for (let i=0;i<16;i++) {
+          const t = (i+(now*8)%1)/16, d = 1.05+t*(world(5)-1.05);
+          const r = .72+2.3*t, sway = Math.sin(now*19+i*2.7)*.36*t;
+          const x = a.x+dx*d+dz*sway, z = a.z+dz*d-dx*sway;
+          const y = 1.22+t*(.29*Math.cos(i*5-now*13)-.54);
+          this.sprites.draw(FIRE,x,y,z,r,r,i+now*3,t<.25 ? 0xffef9b : i%2 ? 0xff7214 : 0xffac25,fade*.93,.57);
+          if (i%3 === 0) this.sprites.draw(HALO,x,y,z,r*2,r*2,0,0xff6610,fade*.58,.85);
+        }
+      }
       if (a.kind === 'artemis' && a.locked>0 && a.locked<.5 && a.target && visible(a.target)) {
         const width=2.9-a.locked*3;
         this.sprites.draw(WAVE,a.target.x,elevation(a.target)+.31,a.target.z,width,width,0,0xff654b,.91,1);
