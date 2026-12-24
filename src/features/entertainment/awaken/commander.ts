@@ -56,6 +56,7 @@ export class Commander {
   }
   private touches = new Map<number, Cursor>();
   private start: Cursor | null = null;
+  private pressedEnemy: Actor | null = null;
   private dragged = false;
   private pinched = false;
   private pinch = 0;
@@ -239,15 +240,23 @@ export class Commander {
     this.refresh();
   }
 
-  order(point: Point, enemy: Actor | null = null) {
+  // A retreat applies to the whole selection, including units that have
+  // not acquired a target yet. Redirecting it must not resume pursuit.
+  private get prioritizeMove() {
+    return this.mode === 'rush' || this.selected.some(a => a.target || a.order?.focus || a.order?.rush || a.cast);
+  }
+
+  order(point: Point, enemy: Actor | null = null, rush = false) {
     if (!this.army) return;
     this.forgetTap();
-    if (enemy && !this.selected.some(a => canHit(a, enemy))) {
+    // Filter the recipients of the command, never the player's selection.
+    const units = enemy ? this.selected.filter(a => canHit(a, enemy)) : this.selected;
+    if (!units.length) {
       this.b.notify('Đơn vị đã chọn không đánh được mục tiêu này');
       this.refresh();
       return;
     }
-    this.b.command(this.selected, point, enemy, this.mode === 'rush' && !enemy);
+    this.b.command(units, point, enemy, !enemy && (rush || this.prioritizeMove));
     this.marker = enemy ? null : { x: point.x, z: point.z, until: this.b.time + 1 };
     this.mode = null;
     this.audio.ping();
@@ -256,9 +265,10 @@ export class Commander {
 
   private pick(cursor: Cursor) {
     const view = this.view;
+    const targeting = this.army;
     let closest: Actor | null = null, best = Infinity;
     for (const a of this.b.actors) {
-      if (!visible(a)) continue;
+      if (!alive(a) || !visible(a)) continue;
       const dy = elevation(a) + a.spec.height * .43;
       const x = view.screenX(a.x), y = view.screenY(a.z, dy);
       const {width,length,cos,sin} = a.box;
@@ -267,16 +277,27 @@ export class Commander {
       const w = Math.max(14, (rx + .16) * view.scale);
       const h = Math.max(14, (rz * SIN + a.spec.height * .34) * view.scale);
       const d = ((x - cursor.x) / w) ** 2 + ((y - cursor.y) / h) ** 2;
-      if (d < 1 && d < best) { best = d; closest = a; }
+      // Prefer hostiles on overlapping touch targets without enlarging
+      // their hit areas into the empty ground used for retreat orders.
+      const score = targeting && a.side ? d - .15 : d;
+      if (d < 1 && score < best) { best = score; closest = a; }
     }
     return closest;
   }
 
   private tap(cursor: Cursor) {
     const p = this.view.ground(cursor.x, cursor.y);
-    const found = this.pick(cursor);
+    const found = this.pressedEnemy ?? this.pick(cursor);
     const now = performance.now(), last = this.previousTap;
     this.forgetTap();
+    if (this.pressedEnemy && !this.army) return;
+    if (this.army && found?.side && !this.menu && !this.placement &&
+        (!this.mode || this.mode === 'rush' || this.mode === 'box')) {
+      // The target may have moved under the pointer between press and
+      // release. A lost target must not turn the tap into a new selection.
+      if (alive(found) && visible(found)) this.order(found,found);
+      return;
+    }
     if (this.menu || this.mode === 'box') { this.cancel(); return; }
     if (!this.mode && !this.placement && !this.right && !this.adding && last && now-last.at <= DOUBLE_TAP_MS) {
       if (!found && !last.unit && Math.hypot(cursor.x-last.cursor.x,cursor.y-last.cursor.y) <= 30) {
@@ -310,7 +331,7 @@ export class Commander {
       this.mode = null;
       this.b.notify('Đã đặt điểm tập kết');
     } else if (this.army && (this.mode === 'rush' || this.right)) {
-      this.order(p, found?.side ? found : null);
+      this.order(p);
     } else if (found && !found.side) {
       if (this.adding && found.spec.speed && this.army) {
         this.select(this.selected.includes(found) ? this.selected.filter(a => a !== found) : [...this.selected, found]);
@@ -320,15 +341,17 @@ export class Commander {
           this.previousTap = { at: now, cursor, unit: found };
       }
     } else if (found) {
-      if (this.army) this.order(found,found);
-      else this.select([found]);
+      this.select([found]);
     } else {
       // Do not send a partial squad away on the first half of a double tap.
       if (this.army) {
+        // Remember combat at the instant of the tap even if the current
+        // target is destroyed during the double-tap window.
+        const rush = this.prioritizeMove;
         this.pendingMove = window.setTimeout(() => {
           this.pendingMove = undefined;
           this.previousTap = null;
-          if (!this.paused && this.army) this.order(p);
+          if (!this.paused && this.army) this.order(p,null,rush);
         },DOUBLE_TAP_MS);
       } else this.cancel();
       if (!this.right && !this.adding) this.previousTap = { at: now, cursor, unit: null };
@@ -352,6 +375,7 @@ export class Commander {
     this.releasePreview();
     this.touches.clear();
     this.start = this.box = null;
+    this.pressedEnemy = null;
     this.holding = false;
   };
 
@@ -378,7 +402,8 @@ export class Commander {
       this.touches.set(e.pointerId, point);
       canvas.setPointerCapture(e.pointerId);
       if (this.touches.size === 2) {
-        this.forgetTap();
+        this.previousTap = null;
+        this.pressedEnemy = null;
         this.releasePreview();
         this.pinched = true;
         this.pinch = span();
@@ -394,8 +419,10 @@ export class Commander {
       this.adding = e.shiftKey;
       this.right = e.button === 2;
       if (this.placement && !this.right) this.grabPreview(point);
+      const hit = !this.placement && !this.menu && this.mode !== 'skill' ? this.pick(point) : null;
+      this.pressedEnemy = this.army && hit?.side ? hit : null;
       this.holding = this.mode === 'box' || (e.pointerType === 'mouse' && !this.placement &&
-        !this.right && (this.adding || !!this.pick(point)?.spec.speed));
+        !this.right && !this.pressedEnemy && (this.adding || !!hit?.spec.speed));
     }, opts);
     canvas.addEventListener('pointermove', e => {
       if (this.paused || !this.touches.has(e.pointerId) || !this.start) return;
@@ -411,7 +438,8 @@ export class Commander {
       }
       const dx = point.x - this.start.x, dy = point.y - this.start.y;
       if (!this.dragged && Math.hypot(dx,dy) > 6) {
-        this.forgetTap();
+        // Panning or zooming ends the double tap, not a pending move.
+        this.previousTap = null;
         if (!this.grip) this.releasePreview();
         this.dragged = true;
       }
@@ -429,16 +457,17 @@ export class Commander {
       else if (!this.dragged) this.tap(cursor(e));
       this.releasePreview();
       this.start = null;
+      this.pressedEnemy = null;
     }, opts);
     canvas.addEventListener('pointercancel', this.clearGesture, opts);
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
-      this.forgetTap();
+      this.previousTap = null;
       if (!this.paused) v.updateZoom(v.zoom * Math.exp(-e.deltaY * .00125), e.offsetX, e.offsetY);
     }, { ...opts, passive: false });
     const jump = (e: PointerEvent) => {
       if (this.paused) return;
-      this.forgetTap();
+      this.previousTap = null;
       const rect = mini.getBoundingClientRect();
       const p = { x: clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1) * X,
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };

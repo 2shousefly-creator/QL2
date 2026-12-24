@@ -326,7 +326,13 @@ export class Battle {
       };
       a.hold = false;
       a.order = { ...(a.spec.air ? point : this.paths.snap(point)), focus: focus && canHit(a, focus) ? focus : null, rush, approach };
-      a.target = null;
+      // Discard the previous path and aiming setup when switching orders.
+      // Repeating the same attack must not restart artillery deployment.
+      a.next = null;
+      if (!focus || a.target !== focus) {
+        a.target = null;
+        a.locked = 0;
+      }
       a.navigateAt = a.scanAt = 0;
     }
   }
@@ -452,14 +458,20 @@ export class Battle {
       a.order!.focus = null;
       a.target = null;
     }
-    const airFirst = isAA(a.kind) || (a.kind === 'atlas' && !!a.order?.rush);
+    const rush = !!a.order?.rush;
+    const airFirst = isAA(a.kind) || (a.kind === 'atlas' && rush);
     const fighter = a.spec.group === 4;
-    if (a.order?.rush && !a.spec.mobile && a.kind !== 'atlas') return null;
-    if (a.order?.focus && !airFirst) return a.order.focus;
-    const range = rangeOf(a);
-    const reach = a.spec.speed && !a.hold && !a.order?.rush ? Math.max(sightOf(a,moving), range) : range;
-    if (a.target && (!alive(a.target) || !seenBy(a.target,a.side) || dist2(a, a.target) > (reach + a.target.radius) ** 2)) {
+    // A player's explicit target outranks automatic anti-air preferences.
+    if (a.order?.focus && (!a.side || !airFirst)) return a.order.focus;
+    if (rush && !a.spec.mobile) return null;
+    // Movement is resolved after acquisition. Use moving range now so a
+    // Jaguar cannot lock onto a target only its stationary gun could hit.
+    const range = rangeOf(a,undefined,rush);
+    const reach = a.spec.speed && !a.hold && !rush ? Math.max(sightOf(a,moving), range) : range;
+    if (a.target && (!alive(a.target) || !seenBy(a.target,a.side) ||
+        dist2(a,a.target) > ((rush ? rangeOf(a,a.target,true) : reach) + a.target.radius) ** 2)) {
       a.target = null;
+      if (rush) a.scanAt = 0;
     }
     if (a.scanAt <= this.time) {
       a.scanAt = this.time + .2 + (a.id % 5) * .023;
@@ -473,9 +485,8 @@ export class Battle {
             dist2(a.guardPost,b) > world(8)**2) continue;
         const d = dist2(a, b);
         if (d > (reach + b.radius) ** 2) continue;
-        const inRange = d <= (rangeOf(a,b) + b.radius) ** 2;
-        if (a.order?.rush && !a.spec.mobile && !b.spec.air) continue;
-        if (!inRange && (a.hold || a.order?.rush)) continue;
+        const inRange = d <= (rangeOf(a,b,rush) + b.radius) ** 2;
+        if (!inRange && (a.hold || rush)) continue;
         const score = d / (CELL * CELL) + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
           - (airFirst && b.spec.air && inRange ? 2000 : 0)
           - (fighter ? b.spec.air ? 1200 : b.spec.group === 1 || b.spec.group === 2 ? 550 : 0 : 0);
@@ -595,9 +606,8 @@ export class Battle {
     a.target = target;
     if (a.spec.group === 4) { this.sortie(a, target); return; }
     const movingFire = a.spec.mobile || (a.kind === 'atlas' && target?.spec.air);
-    // Keep the original destination while a static gun stops to fight.
-    // A mobile gun tracks targets independently from its marching direction.
-    const siege = a.kind === 'jaguar' && target && dist2(a,target) <= (rangeOf(a,target,false)+target.radius)**2;
+    // A direct move takes precedence even over a Jaguar's siege bonus.
+    const siege = !a.order?.rush && a.kind === 'jaguar' && target && dist2(a,target) <= (rangeOf(a,target,false)+target.radius)**2;
     const travel = a.order && !a.order.focus && (a.order.rush || (movingFire && !a.side && !siege));
     let inRange = target && dist2(a, target) <= (rangeOf(a,target,!!previousMove && !siege) + target.radius) ** 2;
     if (a.spec.speed && !a.hold) {
