@@ -1,4 +1,4 @@
-import { FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { ready, visible, elevation, upgradeOf } from './battle';
@@ -23,6 +23,18 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.lineWidth = width;
     ctx.strokeStyle = color;
     ctx.stroke();
+  };
+  const name = (x: number, y: number, text: string, color: string, troop = false) => {
+    ctx.save();
+    ctx.font = troop ? '900 7px Nunito, sans-serif' : '900 7.7px Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0c1319e8';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
   };
   const label = (x: number, y: number, text: string, color: string) => {
     ctx.font = '800 11px Nunito, sans-serif';
@@ -70,9 +82,6 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     label(x, y, '◆  +5', color);
     bar(x, y + 6, 36, Math.abs(r.control), r.control < 0 ? enemy : ally);
   }
-  // At overview scale give the first unit of each nearby group a callsign.
-  // Avoid stacking text over neighbouring silhouettes.
-  const tags = new Set<number>();
   for (const a of b.actors) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
     const chosen = selected.includes(a);
@@ -80,20 +89,12 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const y = v.screenY(a.z - a.radius * .59, elevation(a) + a.spec.height) - 7;
     const color = colors[a.side];
     const base = !a.spec.speed;
-    if (!base && k < 18 && !placement && !a.cast) {
-      const cell = Math.floor(x/29)+Math.floor(y/19)*4096;
-      if (!tags.has(cell) && !tags.has(cell-1) && !tags.has(cell+1) && !tags.has(cell-4096) && !tags.has(cell+4096)) {
-        tags.add(cell);
-        ctx.fillStyle = '#101a25dc';
-        ctx.fillRect(x-10,y-13,20,12);
-        ctx.font = '900 10px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = color;
-        ctx.fillText(a.spec.name.slice(0,2).toUpperCase(),x,y-3);
-      }
+    if (chosen || (a.side && selected.some(unit => !unit.side && unit.order?.focus === a))) {
+      const above = a.queue.length && !a.side ? clamp(k*.96,16,24)+19 :
+        a.upgrading || a.build || (a.kind === 'super' && !a.side) ? 27 : 5;
+      name(x,y-above,a.spec.name,color,!base);
     }
     if (chosen) {
-      ring(a.x, a.z, a.radius * 1.19 + .39, color, '#00bbca1a');
       if (selected.length === 1 && ready(a)) {
         ctx.setLineDash([4, 5]);
         ring(a.x, a.z, a.spec.sight, '#8bfbffb8', '', 1);
@@ -112,7 +113,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         if (a.rally) ring(goal.x, goal.z, .56, ally);
       }
     }
-    if (a.hidden && !a.side) ring(a.x,a.z,a.radius+.28,a.seen ? '#ffb132' : '#9dea8b','#93c74628',1);
+    if (a.hidden && !a.side) bar(x,y+5,14,1,a.seen ? '#ffb132' : '#9dea8b');
     if (a.shield) bar(x,y+6,32,a.shield/(a.spec.hp*.2),'#71faff');
     if (a.slow>b.time || a.shredUntil>b.time || a.mark>b.time) {
       ctx.fillStyle = a.slow>b.time ? '#8cf6ff' : amber;
@@ -131,8 +132,6 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           label(x,y-12,'↑ ' + (a.tier+1) + ' · ' + Math.ceil(a.upgrading) + 's',amber);
         } else if (a.kind === 'super' && !a.side) {
           label(x,y-6,a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng',amber);
-        } else if (base && !a.side && !a.queue.length && !placement && (k > 14 || chosen || a.kind === 'hq')) {
-          label(x, y - 6, a.spec.name + (a.spec.upgrades ? ' · ' + a.tier : ''), color);
         }
         if (a.queue.length && !a.side) {
           const q = a.queue, n = q.length;
@@ -180,9 +179,8 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     label(v.screenX(p.x), v.screenY(p.z) - 14, '⚑  Tập kết', ally);
   }
   if (marker && b.time < marker.until) {
-    const color = marker.enemy ? enemy : ally;
-    ring(marker.x, marker.z, .45 + (marker.until - b.time) * 1.45, color);
-    ring(marker.x, marker.z, .31, color, color);
+    ring(marker.x, marker.z, .45 + (marker.until - b.time) * 1.45, ally);
+    ring(marker.x, marker.z, .31, ally, ally);
   }
   if (cmd.box) {
     const { start, end } = cmd.box;
@@ -201,15 +199,15 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       const sx = v.screenX(x), sy = v.screenY(z);
       ctx.fillStyle = color;
       ctx.strokeStyle = stroke;
-      ctx.fillRect(sx, sy, k, k * SIN);
-      ctx.strokeRect(sx, sy, k, k * SIN);
+      ctx.fillRect(sx, sy, CELL * k, CELL * k * SIN);
+      ctx.strokeRect(sx, sy, CELL * k, CELL * k * SIN);
     };
     const corner = v.ground(0, 0), end = v.ground(v.width, v.height);
     ctx.beginPath();
-    for (let x = Math.floor(corner.x); x <= end.x; x++) {
+    for (let x = Math.floor(corner.x / CELL) * CELL; x <= end.x; x += CELL) {
       ctx.moveTo(v.screenX(x), 0); ctx.lineTo(v.screenX(x), v.height);
     }
-    for (let z = Math.floor(corner.z); z <= end.z; z++) {
+    for (let z = Math.floor(corner.z / CELL) * CELL; z <= end.z; z += CELL) {
       ctx.moveTo(0, v.screenY(z)); ctx.lineTo(v.width, v.screenY(z));
     }
     ctx.lineWidth = .8;
@@ -217,16 +215,16 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.stroke();
     if (point) {
       const spec = SPECS[kind], size = spec.size;
-      const x = point.x - size / 2, z = point.z - size / 2;
+      const x = point.x - spec.radius, z = point.z - spec.radius;
       const invalid = b.siteError(0, kind, point);
       for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) {
-        const blocked = b.cellError(0, x + i + .5, z + j + .5);
-        cell(x + i, z + j, blocked ? '#ff4029ac' : '#06bc999a', blocked ? enemy : ally);
+        const blocked = b.cellError(0, x + (i+.5)*CELL, z + (j+.5)*CELL);
+        cell(x + i*CELL, z + j*CELL, blocked ? '#ff4029ac' : '#06bc999a', blocked ? '#ff9b81' : '#7afadc');
       }
-      ctx.strokeStyle = invalid ? enemy : white;
+      ctx.strokeStyle = invalid ? '#ff9b81' : white;
       ctx.lineWidth = 2;
-      ctx.strokeRect(v.screenX(x), v.screenY(z), size * k, size * k * SIN);
-      label(v.screenX(point.x), v.screenY(z) - 7, spec.name + '  ' + size + '×' + size, white);
+      ctx.strokeRect(v.screenX(x), v.screenY(z), size * CELL * k, size * CELL * k * SIN);
+      name(v.screenX(point.x), v.screenY(z) - 7, size + ' × ' + size, white);
       if (spec.range && kind !== 'super') ring(point.x, point.z, spec.range, amber, '', 1);
       if (spec.zone) ring(point.x, point.z, spec.zone, amber, '', 1.4);
       if (spec.repairRange) ring(point.x, point.z, spec.repairRange, '#70ff77', '', 1.6);

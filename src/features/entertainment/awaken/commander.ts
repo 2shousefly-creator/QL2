@@ -8,7 +8,7 @@ import type { Career } from './career';
 
 type Mode = 'box' | 'rush' | 'rally' | 'global' | 'skill' | null;
 type Cursor = { x: number; y: number };
-export const armyName = (a: Actor) => a.spec.name + (a.side ? ' địch' : '');
+const DOUBLE_TAP_MS = 285;
 
 export class Commander {
   readonly b: Battle;
@@ -30,9 +30,16 @@ export class Commander {
   menu: 'build' | 'train' | null = null;
   placement: { kind: Base; point: Point | null } | null = null;
   box: { start: Cursor; end: Cursor } | null = null;
-  marker: (Point & { until: number; enemy: boolean }) | null = null;
+  marker: (Point & { until: number }) | null = null;
   paused = true;
-  private lastTap = -1;
+  private previousTap: { at: number; cursor: Cursor; unit: Actor | null } | null = null;
+  private pendingMove?: number;
+
+  private forgetTap() {
+    if (this.pendingMove != null) window.clearTimeout(this.pendingMove);
+    this.pendingMove = undefined;
+    this.previousTap = null;
+  }
   private touches = new Map<number, Cursor>();
   private start: Cursor | null = null;
   private dragged = false;
@@ -51,16 +58,18 @@ export class Commander {
     return a && !a.spec.speed ? a : null;
   }
 
-  get army() { return this.selected.length > 0 && !this.base; }
+  get inspection() { return this.selected[0]?.side ? this.selected[0] : null; }
+  get army() { return this.selected.length > 0 && !this.base && !this.inspection; }
 
   resetTools() {
+    this.forgetTap();
     this.aimPoint = null;
     this.mode = this.menu = this.placement = this.box = null;
   }
 
   cleanup() {
     if (this.mode === 'skill' && (!this.caster || !alive(this.caster))) this.resetTools();
-    if (this.base?.side && !visible(this.base)) this.selected = [];
+    if (this.inspection && !visible(this.inspection)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
       this.selected = this.selected.filter(alive);
       if (!this.selected.length) this.resetTools();
@@ -68,6 +77,7 @@ export class Commander {
   }
 
   cancel() {
+    this.forgetTap();
     if (this.menu || this.placement || this.mode) this.resetTools();
     else this.selected = [];
     this.refresh();
@@ -110,7 +120,7 @@ export class Commander {
     this.resetTools();
     // Prefer the selected construction yard or the closest coverage source.
     const d = (a: Actor) => Math.hypot(a.x - this.view.x, a.z - this.view.z);
-    const home = this.base?.spec.zone && ready(this.base) ? this.base :
+    const home = this.base?.spec.zone && !this.base.side && ready(this.base) ? this.base :
       this.b.actors.filter(a => !a.side && a.spec.zone && ready(a)).sort((a, b) => d(a) - d(b))[0] ?? this.b.hqs[0];
     this.view.pan(home.x, home.z);
     this.placement = { kind, point: null };
@@ -159,6 +169,8 @@ export class Commander {
   }
 
   stop() {
+    if (!this.army) return;
+    this.forgetTap();
     const hold = !this.selected.every(a => a.hold);
     for (const a of this.selected) {
       a.order = a.target = a.next = null;
@@ -171,13 +183,14 @@ export class Commander {
 
   order(point: Point, enemy: Actor | null = null) {
     if (!this.army) return;
+    this.forgetTap();
     if (enemy && !this.selected.some(a => canHit(a, enemy))) {
       this.b.notify('Đơn vị đã chọn không đánh được mục tiêu này');
       this.refresh();
       return;
     }
     this.b.command(this.selected, point, enemy, this.mode === 'rush' && !enemy);
-    this.marker = { x: point.x, z: point.z, until: this.b.time + 1, enemy: !!enemy };
+    this.marker = enemy ? null : { x: point.x, z: point.z, until: this.b.time + 1 };
     this.mode = null;
     this.audio.ping();
     this.refresh();
@@ -190,8 +203,11 @@ export class Commander {
       if (!visible(a)) continue;
       const dy = elevation(a) + a.spec.height * .43;
       const x = view.screenX(a.x), y = view.screenY(a.z, dy);
-      const w = Math.max(18, (a.radius + .38) * view.scale);
-      const h = Math.max(18, (a.radius * SIN + a.spec.height * .34) * view.scale);
+      const {width,length,cos,sin} = a.box;
+      const rx = width*Math.abs(cos) + length*Math.abs(sin);
+      const rz = width*Math.abs(sin) + length*Math.abs(cos);
+      const w = Math.max(14, (rx + .16) * view.scale);
+      const h = Math.max(14, (rz * SIN + a.spec.height * .34) * view.scale);
       const d = ((x - cursor.x) / w) ** 2 + ((y - cursor.y) / h) ** 2;
       if (d < 1 && d < best) { best = d; closest = a; }
     }
@@ -201,7 +217,28 @@ export class Commander {
   private tap(cursor: Cursor) {
     const p = this.view.ground(cursor.x, cursor.y);
     const found = this.pick(cursor);
-    if (this.menu) { this.cancel(); return; }
+    const now = performance.now(), last = this.previousTap;
+    this.forgetTap();
+    if (this.menu || this.mode === 'box') { this.cancel(); return; }
+    if (!this.mode && !this.placement && !this.right && !this.adding && last && now-last.at <= DOUBLE_TAP_MS) {
+      if (!found && !last.unit && Math.hypot(cursor.x-last.cursor.x,cursor.y-last.cursor.y) <= 30) {
+        this.all();
+        return;
+      }
+      if (found && found === last.unit && !found.side && found.spec.speed) {
+        // Rendering includes an overscan margin. Selection uses the actual
+        // projected position, accounting for aircraft height.
+        const v = this.view;
+        const group = this.b.actors.filter(a => {
+          if (a.side || a.kind !== found.kind || !alive(a)) return false;
+          const x = v.screenX(a.x), y = v.screenY(a.z,elevation(a) + a.spec.height*.43);
+          return x >= 0 && x < v.width && y >= 0 && y < v.height;
+        });
+        if (!group.includes(found)) group.push(found);
+        this.select(group);
+        return;
+      }
+    }
     if (this.mode === 'skill') {
       this.aimPoint = p;
     } else if (this.placement) {
@@ -219,17 +256,25 @@ export class Commander {
     } else if (found && !found.side) {
       if (this.adding && found.spec.speed && this.army) {
         this.select(this.selected.includes(found) ? this.selected.filter(a => a !== found) : [...this.selected, found]);
-      } else if (found.spec.speed && this.selected.includes(found) && this.b.time - this.lastTap < .36) {
-        this.select(this.b.actors.filter(a => !a.side && a.kind === found.kind && this.view.inView(a.x, a.z)));
-      } else this.select([found]);
-      this.lastTap = this.b.time;
-    } else if (this.army) {
-      this.order(found ?? p, found);
-    } else if (found && !found.spec.speed) {
-      this.select([found]);
+      } else {
+        this.select([found]);
+        if (found.spec.speed && !this.right && !this.adding)
+          this.previousTap = { at: now, cursor, unit: found };
+      }
     } else if (found) {
-      this.b.notify(armyName(found) + ' • ' + Math.ceil(found.hp) + ' HP');
-    } else this.cancel();
+      if (this.army) this.order(found,found);
+      else this.select([found]);
+    } else {
+      // Do not send a partial squad away on the first half of a double tap.
+      if (this.army) {
+        this.pendingMove = window.setTimeout(() => {
+          this.pendingMove = undefined;
+          this.previousTap = null;
+          if (!this.paused && this.army) this.order(p);
+        },DOUBLE_TAP_MS);
+      } else this.cancel();
+      if (!this.right && !this.adding) this.previousTap = { at: now, cursor, unit: null };
+    }
     this.refresh();
   }
 
@@ -245,6 +290,7 @@ export class Commander {
   }
 
   clearGesture = () => {
+    this.forgetTap();
     this.touches.clear();
     this.start = this.box = null;
     this.holding = false;
@@ -273,6 +319,7 @@ export class Commander {
       this.touches.set(e.pointerId, point);
       canvas.setPointerCapture(e.pointerId);
       if (this.touches.size === 2) {
+        this.forgetTap();
         this.pinched = true;
         this.pinch = span();
         this.zoom = v.zoom;
@@ -302,7 +349,10 @@ export class Commander {
         return;
       }
       const dx = point.x - this.start.x, dy = point.y - this.start.y;
-      if (Math.hypot(dx, dy) > 6) this.dragged = true;
+      if (!this.dragged && Math.hypot(dx,dy) > 6) {
+        this.forgetTap();
+        this.dragged = true;
+      }
       if (!this.dragged) return;
       if (this.holding) this.box = { start: this.start, end: point };
       else v.pan(this.origin.x - dx / v.scale, this.origin.z - dy / v.scale / SIN);
@@ -316,10 +366,12 @@ export class Commander {
     canvas.addEventListener('pointercancel', this.clearGesture, opts);
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
+      this.forgetTap();
       if (!this.paused) v.updateZoom(v.zoom * Math.exp(-e.deltaY * .00125), e.offsetX, e.offsetY);
     }, { ...opts, passive: false });
     const jump = (e: PointerEvent) => {
       if (this.paused) return;
+      this.forgetTap();
       const rect = mini.getBoundingClientRect();
       const p = { x: clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1) * X,
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };

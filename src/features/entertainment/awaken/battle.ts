@@ -1,9 +1,10 @@
 import {
-  BRIDGES, BUILD_LIMIT, CRATES, FORESTS, HOME, HQ_CAP, RELAYS, RIDGES, ROSTER, SPECS, X, Z,
+  BRIDGES, BUILD_LIMIT, CELL, CRATES, FORESTS, HOME, HQ_CAP, RELAYS, RIDGES, ROSTER, SPECS, X, Z,
   altitude, clamp, dist2, heading, hqX, shore, shortTurn, isAA,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, profile, rankOf, statsOf, type Career, type Levels } from './career';
+import { Contacts, footprint, type Footprint } from './contacts';
 import { Paths } from './navigation';
 import { advanceCombat, advanceShots, cast, combatState, fire, rangeOf, type CombatState } from './combat';
 
@@ -13,7 +14,7 @@ type Army = { cash: number; income: number; count: number; kills: number; losses
 export type Relay = Point & { control: number; owner: Side | null };
 export type Order = Point & { focus: Actor | null; rush: boolean; route?: Point[]; approach?: Point };
 export type Actor = Point & CombatState & {
-  id: number; side: Side; faction: Faction; kind: Kind; spec: Profile; radius: number;
+  id: number; side: Side; faction: Faction; kind: Kind; spec: Profile; radius: number; box: Footprint;
   tier: number; hold: boolean; upgrading: number; buildTime: number;
   hp: number; build: number; queue: Unit[]; production: number; rally: Point | null;
   oldX: number; oldZ: number; yaw: number; aim: number; oldYaw: number; oldAim: number; moving: boolean;
@@ -36,11 +37,12 @@ export const visible = (a: Actor) => a.side === 0 || a.seen;
 export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && a.spec.factors[b.spec.group] > 0;
 export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lift;
 export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
-const team = (): Army => ({ cash: 580, income: 80, count: 0, kills: 0, losses: 0 });
+const team = (): Army => ({ cash: 580, income: 160, count: 0, kills: 0, losses: 0 });
 
 export function snapBuilding(kind: Base, point: Point) {
-  const offset = (SPECS[kind].size % 2) / 2;
-  return { x: Math.round(point.x - offset) + offset, z: Math.round(point.z - offset) + offset };
+  const offset = (SPECS[kind].size % 2) * CELL / 2;
+  const snap = (v: number) => Math.round((v - offset) / CELL) * CELL + offset;
+  return { x: snap(point.x), z: snap(point.z) };
 }
 export const upgradeOf = (a: Actor) => a.spec.upgrades?.[a.tier - 1];
 export const requiredHQ = (a: Actor) => a.spec.hq + a.tier;
@@ -59,6 +61,7 @@ export function flight(shot: Shot, delay: number) {
 
 export class Battle {
   readonly paths = new Paths();
+  private contacts = new Contacts();
   readonly armies = [team(), team()];
   readonly hqs: Actor[] = [];
   readonly factions: Faction[];
@@ -94,11 +97,15 @@ export class Battle {
     this.nextWave = this.ai.opening;
     for (const side of [0, 1] as const) {
       const sign = side ? -1 : 1, units = ROSTER[this.factions[side]];
-      const put = (k: Kind, offset: number, z: number) => this.spawn(k, side, (offset - HOME) * sign, z * sign);
+      const put = (k: Kind, offset: number, z: number) => {
+        const p = { x: (offset - HOME) * sign, z: z * sign };
+        const at = SPECS[k].size ? snapBuilding(k as Base,p) : p;
+        return this.spawn(k,side,at.x,at.z);
+      };
       this.hqs.push(put('hq', 0, 0));
       put('barracks', .5, -7.5);
       put('mine', -7, 5);
-      put('tower', 10, 1);
+      put('tower', 10.5, 1.5);
       put(units[3], 6, -2);
       put(units[3], 8, -5);
       put(units[0], 6, 2);
@@ -125,7 +132,7 @@ export class Battle {
     const yaw = side ? -Math.PI / 2 : Math.PI / 2;
     const buildTime = building ? this.buildTime(side, kind) : 0;
     const actor: Actor = {
-      ...combatState(kind, spec), faction, buildTime, upgrading: 0,
+      box: footprint(kind,spec.radius), ...combatState(kind, spec), faction, buildTime, upgrading: 0,
       id: ++this.serial, side, kind, spec, x, z, oldX: x, oldZ: z, radius: spec.radius,
       tier: 1, hold: false, hp: spec.hp * (building ? .2 : 1), build: buildTime,
       yaw, aim: yaw, oldYaw: yaw, oldAim: yaw, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, seen: false,
@@ -138,16 +145,7 @@ export class Battle {
   }
 
   private obstacles() {
-    this.paths.rebuild(this.actors.filter(a => !a.spec.speed && alive(a)));
-    for (const a of this.actors) {
-      a.navigateAt = 0;
-      if (a.spec.speed && !a.spec.air) {
-        // A new foundation may cover a corner of a soldier's cell or a
-        // previously issued destination. Keep both on the walkable grid.
-        if (!this.paths.open(a.x, a.z)) Object.assign(a, this.paths.snap(a));
-        if (a.order && !this.paths.open(a.order.x, a.order.z)) Object.assign(a.order, this.paths.snap(a.order));
-      }
-    }
+    this.contacts.rebuild(this.actors,this.paths);
   }
 
   notify(message: string, duration = 2.4) {
@@ -170,21 +168,26 @@ export class Battle {
   }
 
   // The preview, placement check and occupied cells use the same footprint.
+  // Validate the entire slab, including shore and ridge clearance. Troops
+  // are relocated only once the player pays for a valid foundation.
   cellError(side: Side, x: number, z: number) {
-    if (Math.abs(x) > X - 2 || Math.abs(z) > Z - 2) return 'Ngoài biên chiến trường';
-    if (Math.abs(x) < shore(z) + 2) return 'Không thể xây trên sông hoặc cầu';
-    const p = { x, z };
-    if (RIDGES.some(r => dist2(r, p) < (r.radius + 1.4) ** 2)) return 'Vướng vách núi';
-    if (FORESTS.some(r => dist2(r,p) < (r.radius + .5) ** 2)) return 'Vướng rừng';
-    if (this.crates.some(c => dist2(c,p) < 2.5 ** 2)) return 'Vướng điểm tiếp tế';
-    if (RELAYS.some(r => dist2(r, p) < 5 ** 2)) return 'Cần chừa lối vào trạm tiếp tế';
+    const half = CELL / 2;
+    if (Math.abs(x) + half > X - 1 || Math.abs(z) + half > Z - 1) return 'Ngoài biên chiến trường';
+    for (let j = .5; j < CELL; j++) {
+      if (Math.abs(x) - half < shore(z - half + j) + 1.5) return 'Không thể xây trên sông hoặc cầu';
+    }
+    const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
+    if (RIDGES.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
+    if (FORESTS.some(r => distance(r) < r.radius ** 2)) return 'Vướng rừng';
+    if (this.crates.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
+    if (RELAYS.some(r => distance(r) < 4.5 ** 2)) return 'Cần chừa lối vào trạm tiếp tế';
     let covered = false;
     for (const a of this.actors) {
-      if (a.spec.air) continue;
-      if (a.side === side && a.spec.zone && ready(a) && dist2(a, p) <= a.spec.zone ** 2) covered = true;
-      const distance = Math.max(Math.abs(a.x - x), Math.abs(a.z - z));
-      if (!a.spec.speed && distance < a.radius + 2) return 'Cần cách nhà khác ít nhất 2 ô';
-      if (a.spec.speed && distance < a.radius + .5) return 'Có quân trên nền xây';
+      if (a.spec.speed || !alive(a)) continue;
+      const dx = Math.abs(a.x-x), dz = Math.abs(a.z-z);
+      if (Math.max(dx,dz) < a.radius + half + CELL) return 'Cần cách nhà khác ít nhất 1 ô';
+      if (a.side === side && a.spec.zone && ready(a) &&
+          (dx+half)**2 + (dz+half)**2 <= a.spec.zone**2) covered = true;
     }
     return covered ? '' : 'Đặt toàn bộ nền trong vùng xây';
   }
@@ -197,7 +200,7 @@ export class Battle {
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
     if (this.actors.filter(a => a.side === side && a.build > 0).length >= BUILD_LIMIT) return 'Hai đội xây dựng đang bận';
     for (let i = 0; i < spec.size; i++) for (let j = 0; j < spec.size; j++) {
-      const error = this.cellError(side, p.x - spec.radius + i + .5, p.z - spec.radius + j + .5);
+      const error = this.cellError(side, p.x - spec.radius + (i+.5)*CELL, p.z - spec.radius + (j+.5)*CELL);
       if (error) return error;
     }
     return '';
@@ -288,10 +291,15 @@ export class Battle {
     // A formation shares the long route. Individual destinations become
     // relevant only near arrival, avoiding a full flood per soldier.
     const approach = units.length > 5 ? this.paths.snap(p) : undefined;
-    let index = 0;
+    const spacing = [0,0], counts = [0,0];
+    for (const a of units) if (a.spec.speed) {
+      const layer = Number(a.spec.air);
+      spacing[layer] = Math.max(spacing[layer],Math.max(a.box.width,a.box.length)*1.25 + .18);
+    }
     for (const a of units) {
       if (!a.spec.speed || !alive(a)) continue;
-      const angle = index * 2.4, dist = 1.14 * Math.sqrt(index++);
+      const layer = Number(a.spec.air), index = counts[layer]++;
+      const angle = index * 2.4, dist = spacing[layer] * Math.sqrt(index);
       const point = {
         x: clamp(p.x + Math.cos(angle) * dist, -X + 1.6, X - 1.6),
         z: clamp(p.z + Math.sin(angle) * dist, -Z + 1.6, Z - 1.6),
@@ -307,13 +315,16 @@ export class Battle {
     const k = a.queue[0];
     if (k && SPECS[k].group === 4 && this.count(a.side,k) >= this.capacity(a.side)) return;
     if (!k || a.upgrading || (a.production += STEP * a.spec.production / 100) < SPECS[k].seconds) return;
+    const box = footprint(k,SPECS[k].radius);
+    box.sin = a.side ? -1 : 1;
+    box.cos = 0;
     // Distribute exits around each factory and prefer the front of the base.
-    for (let i = 0; i < 24; i++) {
-      const rad = a.radius + 1.85 + Math.floor(i / 12) * 1.7;
+    for (let i = 0; i < 48; i++) {
+      const rad = a.radius + Math.max(1.85,box.bound) + Math.floor(i / 12) * 1.7;
       const theta = i * 2.4;
       const p = { x: a.x + (a.side ? -1 : 1) * rad * Math.cos(theta), z: a.z + rad * Math.sin(theta) };
       if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.open(p.x, p.z) ||
-          this.actors.some(b => !!b.spec.air === !!SPECS[k].air && dist2(b, p) < (b.radius + SPECS[k].radius) ** 2)) continue;
+          !this.contacts.vacant(this.actors,p,box,SPECS[k].air)) continue;
       const unit = this.spawn(k, a.side, p.x, p.z);
       a.queue.shift();
       a.production = 0;
@@ -426,7 +437,7 @@ export class Battle {
         const inRange = d <= (rangeOf(a,b) + b.radius) ** 2;
         if (a.order?.rush && !a.spec.mobile && !b.spec.air) continue;
         if (!inRange && (a.hold || a.order?.rush)) continue;
-        const score = d + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 160)
+        const score = d + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
           - (airFirst && b.spec.air && inRange ? 2000 : 0)
           - (fighter ? b.spec.air ? 1200 : b.spec.group === 1 || b.spec.group === 2 ? 550 : 0 : 0);
         if (score < best) { best = score; a.target = b; }
@@ -446,8 +457,11 @@ export class Battle {
     }
     if (!target && !a.order?.route?.length && dist2(a, goal) < (.4 + a.radius * .86) ** 2) { a.order = null; return; }
     if (!a.next || a.navigateAt <= this.time || dist2(a, a.next) < .22) {
-      const via = !target && a.order?.approach;
-      const dest = via && dist2(a,via) > 18**2 ? via : goal;
+      // Once the group reaches the approach, let each member spread to its
+      // own destination even if its slot lies outside the approach radius.
+      if (!target && a.order?.approach && dist2(a,a.order.approach) <= 18**2)
+        a.order.approach = undefined;
+      const dest = target ?? a.order?.approach ?? goal;
       a.next = a.spec.air ? goal : this.paths.waypoint(a, dest);
       a.navigateAt = this.time + .35;
     }
@@ -466,43 +480,6 @@ export class Battle {
     a.moving = true;
   }
 
-  private move() {
-    // Soft separation allows vehicles to slide past each other at the bridges.
-    const list = this.actors.filter(a => a.spec.speed && !a.landed && alive(a));
-    list.sort((a,b) => a.x - b.x);
-    let largest = 0;
-    for (const a of list) largest = Math.max(largest,a.radius);
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i];
-      for (let j = i + 1; j < list.length; j++) {
-        const b = list[j];
-        if (b.x - a.x > a.radius + largest + .16) break;
-        if (a.spec.air !== b.spec.air || (a.spec.air && a.spec.group !== b.spec.group)) continue;
-        const r = a.radius + b.radius + .16;
-        const dx = a.x - b.x, dz = a.z - b.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 >= r * r) continue;
-        const d = Math.sqrt(d2) || .01;
-        const f = (r - d) * .21 / d;
-        // Bias head-on traffic to its own right. Opposing flows can pass at
-        // narrow crossings instead of pushing directly against one another.
-        const pass = a.moving && b.moving && Math.cos(a.yaw - b.yaw) < -.4 ? .53 : 0;
-        const x = d2 === 0 ? .1 : (dx - dz * pass) * f, z = (dz + dx * pass) * f;
-        a.pushX += x;
-        a.pushZ += z;
-        b.pushX -= x;
-        b.pushZ -= z;
-      }
-      if (a.cast) continue;
-      const x = clamp(a.x + a.pushX, -X + 1.1, X - 1.1);
-      const z = clamp(a.z + a.pushZ, -Z + 1.1, Z - 1.1);
-      if (a.spec.air || this.paths.open(x, z)) { a.x = x; a.z = z; }
-      else if (this.paths.open(x, a.z)) a.x = x;
-      else if (this.paths.open(a.x, z)) a.z = z;
-      else a.navigateAt = 0;
-    }
-  }
-
   private sortie(a: Actor, target: Actor | null) {
     if (!a.ammo) {
       // Reserve two separate parking spots per surviving runway. An excess
@@ -510,22 +487,31 @@ export class Battle {
       let slot = 0;
       for (const unit of this.actors) {
         if (unit === a) break;
-        if (unit.side === a.side && unit.spec.group === 4 && !unit.ammo) slot++;
+        if (unit.side === a.side && unit.spec.group === 4 && alive(unit)) slot++;
       }
       const strip = this.actors.filter(b => b.kind === 'runway' && b.side === a.side && ready(b))[slot >> 1];
       if (!strip) { a.landed = false; a.lift = 0; a.rearming = 0; return; }
       const point = { x: strip.x + (slot % 2 ? 1.35 : -1.35), z: strip.z };
       const remaining = Math.sqrt(dist2(a, point));
-      a.lift = -4.11 * clamp(1 - remaining / 6,0,1);
+      // Approach along the strip, so a plane returning from the side
+      // doesn't have to taxi through its parked neighbour.
+      const across = (point.x-strip.x)*(a.x-strip.x) < 0;
+      const gate = across
+        ? {x:point.x, z:strip.z + (a.z<strip.z ? -5 : 5)} : point;
+      a.lift = gate === point ? -4.11 * clamp(1 - remaining / 6,0,1) : 0;
       if (remaining > .16) {
         a.landed = false;
-        a.yaw = a.aim = heading(a,point);
-        const rate = Math.min(1,STEP * a.spec.speed / remaining);
-        a.pushX = (point.x-a.x)*rate;
-        a.pushZ = (point.z-a.z)*rate;
+        a.yaw = a.aim = heading(a,gate);
+        const rate = Math.min(1,STEP * a.spec.speed / Math.sqrt(dist2(a,gate)));
+        a.pushX = (gate.x-a.x)*rate;
+        a.pushZ = (gate.z-a.z)*rate;
         a.moving = true;
       } else {
         a.landed = true;
+        a.x = point.x;
+        a.z = point.z;
+        a.lift = -4.11;
+        a.aim = a.yaw = a.side ? Math.PI : 0;
         a.rearming += STEP * strip.spec.heal / SPECS.runway.heal;
         if (a.rearming >= (a.kind === 'hawk' ? 9 : 12)) {
           a.ammo = 4;
@@ -538,7 +524,7 @@ export class Battle {
     }
     a.lift = Math.min(0,a.lift+STEP*3.6);
     if (!target) {
-      if (a.order) this.walk(a, null);
+      if (a.order) this.walk(a,null);
       a.aim = a.yaw;
       return;
     }
@@ -546,9 +532,9 @@ export class Battle {
     // Fly through the attack line, bank out, then turn in for another pass.
     if (d < 2.2 ** 2 && this.time >= a.passUntil) a.passUntil = this.time + 1.25;
     const run = a.passUntil > this.time;
-    const goal = run ? { x: a.x + Math.sin(a.yaw) * 5, z: a.z + Math.cos(a.yaw) * 5 }
-      : a.order?.rush ? a.order : target;
-    this.fly(a,goal);
+    const waypoint = a.order && !a.order.focus && (a.order.rush || !a.side);
+    if (waypoint) this.walk(a,null);
+    else this.fly(a,run ? { x: a.x + Math.sin(a.yaw) * 5, z: a.z + Math.cos(a.yaw) * 5 } : target);
     a.aim = a.yaw;
     if (!run && a.reload <= 0 && d <= (a.spec.range + target.radius) ** 2 &&
         Math.abs(shortTurn(heading(a,target) - a.yaw)) < .48) {
@@ -568,12 +554,15 @@ export class Battle {
     const previous = a.target;
     const target = a.ammo ? this.acquire(a) : null;
     if (previous !== target) {
+      a.next = null;
       a.navigateAt = 0;
       a.locked = 0;
     }
     a.target = target;
     if (a.spec.group === 4) { this.sortie(a, target); return; }
     const movingFire = a.spec.mobile || (a.kind === 'atlas' && target?.spec.air);
+    // Keep the original destination while a static gun stops to fight.
+    // A mobile gun tracks targets independently from its marching direction.
     const travel = a.order && !a.order.focus && (a.order.rush || (movingFire && !a.side));
     let inRange = target && dist2(a, target) <= (rangeOf(a,target,previousMove) + target.radius) ** 2;
     if (a.spec.speed && !a.hold) {
@@ -732,7 +721,7 @@ export class Battle {
       if (a.queue.length) this.produce(a);
       if (a.spec.gun && a.kind !== 'super') this.engage(a,moving);
     }
-    this.move();
+    this.contacts.move(this.actors,this.paths);
     advanceShots(this);
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {

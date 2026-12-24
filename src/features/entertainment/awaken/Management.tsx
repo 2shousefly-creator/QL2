@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ChevronRight, ChevronsUp, Lock, Minus, Plus, Star, Wrench } from 'lucide-react';
-import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, STATS, type Kind, type Unit, type Profile } from './arsenal';
+import { BUILDINGS, FACTIONS, cells, HQ_CAP, ROSTER, SPECS, TARGETS, STATS, type Kind, type Unit, type Profile } from './arsenal';
 import { Portrait } from './CommandBar';
 import {
   RANKS, ability, credits, difficulty, labels, price, profile, rankOf, research, spentLevels, statsOf,
@@ -29,10 +29,10 @@ function Compare({ kind }: { kind: Unit }) {
   const ld = profile(ROSTER.ld[index],levels);
   const rows: [string, (s: Profile) => number][] = [
     ['Máu',s=>s.hp], ['Giáp',s=>s.armor], ['Hỏa lực',s=>s.damage],
-    ['Tầm bắn',s=>s.range], ['Phát/phút',s=>60/s.cycle], ['Ô/phút',s=>s.speed*60],
+    ['Tầm bắn',s=>cells(s.range)], ['Phát/phút',s=>60/s.cycle], ['Ô/phút',s=>cells(s.speed*60)],
     ['DPS',s=>s.damage/s.cycle], ['Máu hiệu dụng',s=>s.hp*(1+s.armor/100)],
   ];
-  const number = (n: number) => n.toLocaleString('vi-VN',{ maximumFractionDigits: 1 });
+  const number = (n: number) => n.toLocaleString('vi-VN',{ maximumFractionDigits: 2 });
   return <details className="aw-compare">
     <summary>So sánh {kc.name} và {ld.name}</summary>
     <label>Cấp nghiên cứu giả định <b>{level}</b>

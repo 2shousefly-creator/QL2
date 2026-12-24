@@ -5,6 +5,8 @@ import type { AudioBus } from './audio';
 import { Canyon } from './terrain';
 import { Effects } from './effects';
 import { model } from './models';
+import { parkingScale } from './contacts';
+import { SelectionStroke } from './selection';
 import { COS, PITCH, SIN, View } from './view';
 
 type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh };
@@ -15,6 +17,8 @@ const building = new T.Color(.75, .92, 1.21);
 
 export class Battlefield {
   private scene = new T.Scene();
+  private stroke = new SelectionStroke();
+  private marked = new Set<Actor>();
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
   private sun = new T.DirectionalLight(0xffe4be, 2.17);
   private landscape: Canyon;
@@ -57,6 +61,7 @@ export class Battlefield {
     // surface. The HUD has its own backing store for crisp text and markers.
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)));
     this.renderer.setDrawingBufferSize(width, height, ratio);
+    this.stroke.resize(width,height,Math.min(ratio,1.25));
   }
 
   private allocate(geo: T.BufferGeometry, max: number) {
@@ -85,8 +90,9 @@ export class Battlefield {
     return batch;
   }
 
-  private commit(mesh: T.InstancedMesh, color: T.Color) {
+  private commit(mesh: T.InstancedMesh, color: T.Color, a: Actor) {
     this.transform.updateMatrix();
+    if (this.marked.has(a)) this.stroke.add(mesh,this.transform.matrix,a);
     mesh.setColorAt(mesh.count, color);
     mesh.setMatrixAt(mesh.count++, this.transform.matrix);
   }
@@ -102,21 +108,21 @@ export class Battlefield {
     const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? Math.PI : 0);
     const scale = a.build ? Math.max(.07, 1 - a.build / a.buildTime) : 1;
     // Readable silhouettes at overview zoom without changing collision or range.
-    const fit = a.kind === 'tower' ? .77 : a.kind === 'barracks' ? .94 :
-      walking ? clamp(17 / this.view.scale,1.1,1.62) : a.spec.speed && !a.spec.air ? clamp(13 / this.view.scale,1,1.19) : 1;
+    const fit = a.spec.size ? Math.min(1,a.radius * 2 / a.spec.modelSize) :
+      walking ? clamp(17 / this.view.scale,1.1,1.62) : a.spec.speed && !a.spec.air ? clamp(13 / this.view.scale,1,1.19) : parkingScale(a);
     m.scale.set(fit, walking ? fit : scale, fit);
     m.position.set(x, y, z);
     m.rotation.set(a.spec.air && a.moving ? (a.spec.group === 4 && a.target ? .19 : .09) : 0, yaw,
       a.spec.group === 4 ? clamp((a.oldYaw - a.yaw) * 5, -.53, .53) : 0, 'YXZ');
     const color = a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
-    this.commit(body, color);
+    this.commit(body, color, a);
     if (!part) return;
     if (walking) {
       for (let sign = -1; sign <= 1; sign += 2) {
         const stride = a.stride - a.spec.speed * STEP * (1 - alpha);
         m.rotation.set(a.moving ? Math.sin(stride * 4.6) * sign * .63 : 0, yaw, 0, 'YXZ');
         m.position.set(x + Math.cos(yaw) * .118 * sign * fit, y + .55 * fit, z - Math.sin(yaw) * .118 * sign * fit);
-        this.commit(part, color);
+        this.commit(part, color, a);
       }
     } else {
       const spinner = a.kind === 'hq' || a.spec.air || a.kind === 'yard' || a.kind === 'super';
@@ -127,13 +133,19 @@ export class Battlefield {
         m.position.x -= Math.sin(aim) * a.kick * .18;
         m.position.z -= Math.cos(aim) * a.kick * .18;
       }
-      this.commit(part, color);
+      this.commit(part, color, a);
     }
   }
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
 
-  render(b: Battle, dt: number, delay: number) {
+  render(b: Battle, dt: number, delay: number, selected: Actor[]) {
+    this.stroke.begin();
+    this.marked.clear();
+    for (const a of selected) {
+      this.marked.add(a);
+      if (!a.side && a.order?.focus) this.marked.add(a.order.focus);
+    }
     const v = this.view;
     const now = b.time + delay;
     this.landscape.update(b, now);
@@ -172,6 +184,7 @@ export class Battlefield {
       if (batch.part) this.upload(batch.part);
     }
     this.renderer.render(this.scene, cam);
+    this.stroke.render(this.renderer,cam);
   }
 
   private upload(mesh: T.InstancedMesh) {
@@ -201,6 +214,7 @@ export class Battlefield {
       mat.dispose();
     }
     for (const geo of geometries) geo.dispose();
+    this.stroke.dispose();
     this.sun.shadow.dispose();
     this.renderer.dispose();
   }

@@ -269,7 +269,7 @@ function aircraft(m: Kit, rotor: Kit, team: number, armor: number, kind: Kind) {
 }
 
 function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
-  const r = SPECS[kind].radius;
+  const r = SPECS[kind].modelSize / 2;
   m.plate(steel, 0, .13, 0, r * 2.14, .26, r * 1.86, .96);
   m.plate(ink, 0, .28, 0, r * 2.02, .1, r * 1.78);
   for (const s of signs) {
@@ -529,7 +529,7 @@ function refit(m: Kit, r: number, tier: number, team: number) {
 }
 
 function decorate(m: Kit, kind: Kind, faction: Faction) {
-  const r = SPECS[kind].radius, h = kind === 'hq' ? 2.4 : kind === 'factory' ? 2 : 1.47;
+  const r = SPECS[kind].modelSize / 2, h = kind === 'hq' ? 2.4 : kind === 'factory' ? 2 : 1.47;
   if (kind === 'super' || kind === 'runway' || (kind === 'yard' && faction === 'ld')) return;
   for (const s of signs) {
     if (faction === 'ld') {
@@ -568,7 +568,7 @@ export function model(kind: Kind, faction: Faction, tier: number): Model {
   else if (spec.air) aircraft(body, part, color, armor, kind);
   else if (kind === 'atlas') walker(body,part,color);
   else vehicle(body, part, kind, color, armor);
-  if (tier > 1) refit(body, spec.radius, tier, color);
+  if (tier > 1) refit(body, spec.modelSize / 2, tier, color);
   const result: Model = { body: body.geometry() };
   if ((spec.speed && spec.group !== 4) || ['hq','yard','tower','sam','bunker'].includes(kind)
       || (kind === 'super' && faction === 'ld')) result.part = part.geometry();

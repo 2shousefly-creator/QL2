@@ -132,19 +132,6 @@ function desert(image: HTMLImageElement | null, m: Kit) {
       const r = .25 + rand() * .47;
       m.tube(i % 3 ? 0x9a6040 : 0xac815e, s * (w + .39), .08, z, r, r * 1.45, 6, r * .79, .21, s * .26, rand());
     }
-    // Graded base pads with expansion joints, access lanes and corner paint.
-    ctx.save();
-    ctx.translate(s * HOME, 0);
-    for (let i = -3; i < 3; i++) for (let j = -4; j < 4; j++) {
-      if (Math.hypot(i + .5, j + .5) > 3.8) continue;
-      const x = i * 3, z = j * 3;
-      ctx.fillStyle = i % 2 ? '#72625299' : '#78695a88';
-      ctx.fillRect(x, z, 2.966, 2.966);
-      ctx.fillStyle = '#ebe1b964';
-      ctx.fillRect(x, z, .09, .44);
-      ctx.fillRect(x, z, .44, .09);
-    }
-    ctx.restore();
   }
   // Far escarpments frame the playable area, leaving all navigation cells clear.
   function bluff(x: number, z: number, r: number, h: number) {

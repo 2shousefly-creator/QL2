@@ -13,6 +13,11 @@ export const TROOPS = [...ROSTER.kc, ...ROSTER.ld] as const;
 export type Base = typeof BUILDINGS[number];
 export type Unit = typeof TROOPS[number];
 export type Kind = Base | Unit;
+// One player-facing square is the pitch of the former concrete slabs.
+// The finer world coordinates stay continuous for motion and ballistics.
+export const CELL = 3;
+export const cells = (world: number) => world / CELL;
+export const cellText = (world: number) => cells(world).toLocaleString('vi-VN', {maximumFractionDigits: 2});
 export const HQ_CAP = [20, 32, 47, 65, 90];
 export const TARGETS = ['Lính','Xe quân sự','Xe đặc biệt','Trực thăng','Tiêm kích','Công trình'] as const;
 type Factors = [number, number, number, number, number, number];
@@ -27,7 +32,7 @@ export interface Profile extends Attributes {
   hq: number; producer?: Base; tier: number; qs: number;
   cost: number; seconds: number; radius: number; height: number;
   gun?: Gun; air: boolean; mobile: boolean; detect: number;
-  limit?: number; size: number; income: number; production: number;
+  limit?: number; size: number; modelSize: number; income: number; production: number;
   zone: number; heal: number; repairRange: number;
   upgrades?: [cost: number, seconds: number][];
 }
@@ -43,18 +48,19 @@ function attributes(values: PairList) {
   return { ...base, growth: read(1), speed: base.speed / 60, cycle: base.cycle ? 60 / base.cycle : 0 };
 }
 const passive = { income: 0, production: 0, zone: 0, heal: 0, repairRange: 0 };
-function structure(name: string, hq: number, size: number, height: number, limit: number,
+function structure(name: string, hq: number, modelSize: number, height: number, limit: number,
   cost: number, seconds: number, values: PairList, extra: Partial<Profile>, detail: string): Profile {
-  return { ...passive, ...attributes(values), name, role: detail, detail, hq, size, height, limit, cost, seconds,
+  const size = Math.max(1, Math.round(modelSize / CELL));
+  return { ...passive, ...attributes(values), name, role: detail, detail, hq, size, modelSize, height, limit, cost, seconds,
     group: 5, factors: [0,0,0,0,0,0], tier: 1, qs: 0, air: false, mobile: false, detect: 0,
-    radius: size / 2, ...extra, ...(extra.gun === 'nuke' ? {cycle: 180} : {}) };
+    radius: size * CELL / 2, ...extra, ...(extra.gun === 'nuke' ? {cycle: 180} : {}) };
 }
 function troop(name: string, role: string, faction: Faction, slot: number, gun: Gun,
   cost: number, qs: number, seconds: number, values: PairList, factors: Factors, detect: number, detail: string): Profile {
   const family = Math.floor(slot / 3), tier = slot % 3 + 1;
   const group = slot === 10 ? 4 : family;
   return { ...passive, ...attributes(values), name, role, detail, faction, gun, group, factors, detect,
-    cost, qs, seconds, size: 0, air: family === 3, tier, hq: tier + Number(family >= 2),
+    cost, qs, seconds, size: 0, modelSize: 0, air: family === 3, tier, hq: tier + Number(family >= 2),
     producer: (['barracks','factory','special','airfield'] as const)[family],
     radius: [.45,.49,.48,.73,.87,1,.94,.99,1.1,1,1.05,1.43][slot],
     height: [1.5,1.5,1.5,1.4,1.5,1.8,1.94,2,2.6,1.65,1,2.25][slot],
@@ -64,13 +70,13 @@ function troop(name: string, role: string, faction: Faction, slot: number, gun: 
 
 export const SPECS: Record<Kind, Profile> = {
   hq: structure('Trung Tâm Chỉ Huy', 1, 6, 5, 1, 0, 0,
-    [6500,250,85,4,0,0,0,0,0,0,12,0.2,0,0,0,0], { zone: 17, income: 15, upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
+    [6500,250,85,4,0,0,0,0,0,0,12,0.2,0,0,0,0], { zone: 17, income: 30, upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
     'Tăng giới hạn quân số và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
   yard: structure('Xưởng Xây Dựng', 1, 4, 3.7, 4, 220, 16,
     [2400,100,45,3,0,0,0,0,0,0,9,0.1,0,0,0,0], { zone: 12, repairRange: 12, heal: 7 },
     'Mở rộng vùng xây và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
   mine: structure('Trung Tâm Tiếp Tế', 1, 4, 3.1, 6, 200, 15,
-    [1900,85,35,2.5,0,0,0,0,0,0,8,0.1,0,0,0,0], { income: 65 },
+    [1900,85,35,2.5,0,0,0,0,0,0,8,0.1,0,0,0,0], { income: 130 },
     'Cung cấp tài nguyên và tăng 20% tốc độ thu gom thùng tiếp tế.'),
   barracks: structure('Doanh Trại', 1, 3, 2.35, 2, 180, 12,
     [2200,95,40,3,0,0,0,0,0,0,8,0.1,0,0,0,0], { production: 100, upgrades: [[220,18],[380,26]] },
@@ -86,10 +92,10 @@ export const SPECS: Record<Kind, Profile> = {
     'Chế tạo trực thăng, tiêm kích và trực thăng hạng nặng.'),
   runway: structure('Sân Bay', 3, 6, 1.7, 4, 300, 18,
     [2500,105,42,3,0,0,0,0,0,0,10,0.1,0,0,0,0], { heal: 36, repairRange: 4 },
-    'Hai chỗ đỗ tiêm kích. Nạp đạn khi hạ cánh và sửa máy bay trong 4 ô.'),
+    'Hai chỗ đỗ tiêm kích. Nạp đạn khi hạ cánh và sửa máy bay trong 1,33 ô.'),
   tower: structure('Tháp Chống Bộ Binh', 1, 2, 3, 4, 160, 11,
     [1850,80,45,3,36,3,7.5,0.12,140,5,10,0.1,0,0,1.2,0.05], { gun: 'burst', detect: 5, factors: [135,40,40,0,0,40] },
-    'Súng máy tự động, phát hiện lính ngụy trang trong 5 ô.'),
+    'Súng máy tự động, phát hiện lính ngụy trang trong 1,67 ô.'),
   bunker: structure('Tháp Chống Tăng', 2, 3, 2.5, 4, 260, 15,
     [2400,100,62,4,270,8,8.5,0.12,24,1.8,10,0.1,0,0,1.8,0.08], { gun: 'cannon', factors: [40,135,135,0,0,100] },
     'Khắc chế xe quân sự và xe đặc biệt.'),
@@ -110,13 +116,13 @@ export const SPECS: Record<Kind, Profile> = {
     'Ngụy trang trong rừng. Sau 6 giây im tiếng, phát đầu tăng 25% sát thương và xuyên 30% giáp.'),
   coyote: troop('Coyote', 'Xe Trinh Sát', 'kc', 3, 'burst', 150, 2, 10,
     [950,35,15,2.5,30,2.5,5.5,0.1,145,5,10,0.1,70,3,1,0.05], [100,50,50,50,0,50], 4,
-    'Phát hiện lính ẩn trong 4 ô. Hai Coyote cùng bắn lính hoặc trực thăng được tăng 15% tốc độ bắn.'),
+    'Phát hiện lính ẩn trong 1,33 ô. Hai Coyote cùng bắn lính hoặc trực thăng được tăng 15% tốc độ bắn.'),
   armadillo: troop('Armadillo', 'Xe Tăng Hạng Nhẹ', 'kc', 4, 'cannon', 280, 3, 15,
     [1660,45,35,3,120,4,6.5,0.1,20,2,8.5,0.1,56,3,1.4,0.06], [30,100,100,0,0,100], 0,
     'Giảm 15% sát thương trực diện khi đang di chuyển.'),
   jaguar: troop('Jaguar', 'Xe Tăng Bao Vây', 'kc', 5, 'cannon', 450, 4, 22,
     [2590,58,60,4,190,5.5,7,0.1,25,2,8.5,0.1,52,3,1.6,0.06], [30,100,100,0,0,100], 0,
-    'Khi đứng yên, bắn nhanh gấp đôi và tăng 2 ô tầm bắn.'),
+    'Khi đứng yên, bắn nhanh gấp đôi và tăng 0,67 ô tầm bắn.'),
   porcupine: troop('Porcupine', 'Xe Phòng Không', 'kc', 6, 'rocket', 300, 3, 16,
     [1420,42,30,2.8,115,4.5,11,0.15,36,2.5,11,0.1,62,3,1.8,0.08], [30,30,30,150,150,30], 0,
     'Ưu tiên diệt máy bay trong tầm, có thể yểm trợ mặt đất.'),
@@ -128,16 +134,16 @@ export const SPECS: Record<Kind, Profile> = {
     'Đốt thêm 40% sát thương trong 4 giây, xuyên 50% giáp, không cộng dồn. Dưới 40% máu chạy nhanh hơn 25% trong 5 giây, hồi 20 giây.'),
   dragonfly: troop('Dragonfly', 'Trực Thăng Tấn Công', 'kc', 9, 'burst', 380, 4, 22,
     [920,30,14,1.8,32,2,7.4,0.1,98,4,12,0.12,92,3.5,1.2,0.05], [120,55,55,100,0,40], 4.5,
-    'Phát hiện lính ẩn trong 4,5 ô. Bay qua địa hình, không cần sân bay.'),
+    'Phát hiện lính ẩn trong 1,5 ô. Bay qua địa hình, không cần sân bay.'),
   hawk: troop('Hawk', 'Tiêm Kích Đánh Chặn', 'kc', 10, 'rocket', 480, 4, 24,
     [1450,44,26,2.6,155,6.5,8.4,0.1,40,2.5,13,0.15,145,4,1.6,0.08], [60,100,100,135,135,60], 0,
     'Bốn tên lửa mỗi lượt. Nạp nhanh hơn 25%, giảm 15% sát thương phòng không khi bay hết tốc lực. Ưu tiên máy bay và xe.'),
   leviathan: troop('Leviathan', 'Pháo Đài Bay', 'kc', 11, 'cannon', 1450, 15, 60,
     [2450,55,58,4.5,210,5.5,9.5,0.12,48,3,12.5,0.15,42,2.5,1.5,0.12], [100,115,115,50,50,115], 0,
-    'Bẫy nhiệt giảm 45% sát thương tên lửa phòng không và tăng 20% tốc độ trong 2,5 giây, hồi 12 giây. Hủy Diệt dừng 2,5 giây rồi đánh đất với 350% hỏa lực trong 4 ô, hồi 35 giây.'),
+    'Bẫy nhiệt giảm 45% sát thương tên lửa phòng không và tăng 20% tốc độ trong 2,5 giây, hồi 12 giây. Hủy Diệt dừng 2,5 giây rồi đánh đất với 350% hỏa lực trong 1,33 ô, hồi 35 giây.'),
   ares: troop('Ares', 'Lính Xung Kích', 'ld', 0, 'burst', 65, 1, 7,
     [640,28,10,2.3,38,3,4.2,0.08,88,3.5,9,0.1,48,2.5,1.3,0.06], [100,50,50,50,0,50], 0,
-    'Mỗi loạt thứ năm kèm lựu đạn, gây thêm 30% sát thương trong 1,8 ô.'),
+    'Mỗi loạt thứ năm kèm lựu đạn, gây thêm 30% sát thương trong 0,6 ô.'),
   tyr: troop('Tyr', 'Lính Chống Tăng Hạng Nặng', 'ld', 1, 'rocket', 120, 2, 10,
     [720,33,15,2.4,246,4.5,5,0.08,17,1.5,8,0.1,33,2.5,1.8,0.08], [50,130,130,30,0,130], 0,
     'Tên lửa chống tăng hạng nặng cũng có thể đánh trực thăng bay thấp.'),
@@ -146,7 +152,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Nhảy áp sát, quét lửa hình nón làm lộ lính ẩn. Giảm 30% sát thương nhận từ lính.'),
   heimdall: troop('Heimdall', 'Xe Thiết Giáp Pháo Đài', 'ld', 3, 'burst', 175, 2, 12,
     [1180,42,22,2.8,48,3.5,4.5,0.08,96,3.8,9,0.1,50,2.5,1.6,0.07], [120,50,50,50,0,50], 3.5,
-    'Phát hiện lính ẩn trong vòng 3,5 ô.'),
+    'Phát hiện lính ẩn trong vòng 1,17 ô.'),
   mars: troop('Mars', 'Xe Tăng Xung Kích', 'ld', 4, 'cannon', 300, 3, 17,
     [1940,52,43,3.5,165,5.5,5.5,0.08,15.5,1.5,8,0.1,46,2.5,1.5,0.06], [30,115,115,0,0,100], 0,
     'Thiết giáp xung kích, chuyên chống xe quân sự và xe đặc biệt.'),
@@ -161,7 +167,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Dừng để triển khai trọng pháo. Nhờ đồng đội trinh sát để bắn ngoài tầm nhìn.'),
   atlas: troop('Atlas', 'Robot Chiến Đấu', 'ld', 8, 'pulse', 740, 6, 32,
     [3350,80,70,4.8,340,9.5,7,0.08,20,1.4,9,0.1,36,2,2.6,0.1], [100,100,100,50,50,100], 4,
-    'Khiên bằng 20% máu, hồi sau 8 giây ngoài giao tranh. Vòm 4 ô giảm 20% sát thương cho đồng minh và phát hiện lính ẩn. Phòng không 5 ô cả khi di chuyển.'),
+    'Khiên bằng 20% máu, hồi sau 8 giây ngoài giao tranh. Vòm 1,33 ô giảm 20% sát thương cho đồng minh và phát hiện lính ẩn. Phòng không 1,67 ô cả khi di chuyển.'),
   horus: troop('Horus', 'Trực Thăng Chiến Đấu', 'ld', 9, 'pulse', 410, 4, 24,
     [1100,36,18,2.2,52,2.8,6.2,0.08,65,2.8,11,0.1,76,3,1.5,0.06], [120,55,55,100,0,40], 0,
     'Mục tiêu mặt đất mất 15% giáp trong 3 giây, không cộng dồn. Không cần sân bay.'),
@@ -170,7 +176,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Bốn tên lửa năng lượng mỗi lượt, hạ cánh để nạp. Ưu tiên máy bay và xe.'),
   seraphim: troop('Seraphim', 'Chiến Cơ Hạng Nặng', 'ld', 11, 'pulse', 1550, 15, 65,
     [2850,65,70,5.2,365,9.5,7.8,0.08,29,1.8,11,0.12,35,2,2.2,0.15], [100,130,130,60,60,130], 0,
-    'Giảm 20% sát thương trực diện trừ tên lửa. Trừng Phạt dừng 1,5 giây rồi phóng 6 đầu đạn, tổng 420% hỏa lực trong 4,5 ô, hồi 35 giây.'),
+    'Giảm 20% sát thương trực diện trừ tên lửa. Trừng Phạt dừng 1,5 giây rồi phóng 6 đầu đạn, tổng 420% hỏa lực trong 1,5 ô, hồi 35 giây.'),
 };
 
 export const nameOf = (k: Kind, f: Faction) => k !== 'super' ? SPECS[k].name
@@ -187,7 +193,7 @@ export const CRATES = [-1, 1].flatMap(s => [-1,1].flatMap(t => [
   {x: s * 9, z: t * 2},
 ]));
 
-// Half-extents in cells, measured from the central bridge.
+// Half-extents in world units, measured from the central bridge.
 export const X = 108;
 export const Z = 80;
 export const HOME = X * 3 / 4;
