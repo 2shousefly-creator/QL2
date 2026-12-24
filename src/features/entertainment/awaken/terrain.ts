@@ -4,7 +4,7 @@ import { Kit, paintCanvas, seed, texture } from './mesh';
 import { ready, type Battle } from './battle';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
-const EXTENT = X + 20, DEPTH = Z + 16;
+const EXTENT = X + 24, DEPTH = Z + 20;
 const dark = 0x414342, slab = 0x9b8c72, sun = 0xe4ac56;
 
 // Shorelines and the walkable grid share the same curve. Bridge decks sit

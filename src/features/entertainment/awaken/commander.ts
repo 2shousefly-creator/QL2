@@ -167,12 +167,6 @@ export class Commander {
     this.refresh();
   }
 
-  assault() {
-    const hq = this.b.hqs[1];
-    this.order(hq, hq.seen ? hq : null);
-    this.b.notify('Tiến công sở chỉ huy địch');
-  }
-
   private pick(cursor: Cursor) {
     const view = this.view;
     let closest: Actor | null = null, best = Infinity;

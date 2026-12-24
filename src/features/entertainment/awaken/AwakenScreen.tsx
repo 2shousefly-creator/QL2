@@ -41,11 +41,11 @@ function Guide({ close }: { close: () => void }) {
       <div className="aw-row"><h2>Sổ tay chỉ huy</h2><button className="aw-icon" aria-label="Đóng sổ tay" onClick={close}><X /></button></div>
       <div className="aw-pages">
         <h3><Target /> Nhiệm vụ</h3>
-        <p>Phá sở chỉ huy đỏ ở phía đông và bảo vệ căn cứ xanh. Địch sẽ xây nhà, sản xuất quân và đánh qua năm cầu. Quân địch chỉ hiện khi vào tầm nhìn.</p>
+        <p>Trinh sát để tìm và phá sở chỉ huy địch, đồng thời bảo vệ căn cứ của bạn. Quân và công trình địch chỉ hiện trong tầm nhìn của quân ta, công trình và trạm tiếp tế đã chiếm.</p>
         <h3><Radar /> Quan sát và chọn quân</h3>
         <p>Kéo để di chuyển bản đồ. Chụm hai ngón hoặc cuộn chuột để thu phóng. Chạm bản đồ nhỏ để nhảy tới một vị trí. Chạm một quân để chọn, chạm đúp để chọn cùng loại. Nhấn <b>Khoanh</b> rồi kéo khung để chọn nhóm. Nhấn biểu tượng binh chủng trong nhóm để lọc.</p>
         <h3><Crosshair /> Đánh hoặc hành quân</h3>
-        <p>Quân tự áp sát mục tiêu lọt vào tầm nhìn. Khi chọn một quân, vòng xanh chỉ tầm nhìn, vòng vàng chỉ tầm bắn. Chạm đất để vừa đi vừa đánh, chạm địch để tập trung hỏa lực. <b>Di chuyển</b> rồi chạm đất để vượt qua giao tranh. <b>Đánh HQ</b> đưa nhóm đến sở chỉ huy địch. <b>Dừng</b> để giữ vị trí và tự bắn trong tầm. Chọn <b>Truy kích</b> để tự đuổi địch trở lại.</p>
+        <p>Quân tự áp sát mục tiêu lọt vào tầm nhìn. Khi chọn một quân, vòng xanh chỉ tầm nhìn, vòng vàng chỉ tầm bắn. Chạm đất để vừa đi vừa đánh, chạm địch để tập trung hỏa lực. <b>Di chuyển</b> rồi chạm đất để vượt qua giao tranh. <b>Dừng</b> để giữ vị trí và tự bắn trong tầm. Chọn <b>Truy kích</b> để tự đuổi địch trở lại.</p>
         <h3><Hammer /> Hậu cần</h3>
         <p>Tiếp tế tự tăng. Giữ quân mặt đất trong vòng tròn trạm vàng 4 giây để chiếm trạm trống và nhận thêm 5 mỗi giây. Nếu có cả hai phe, việc chiếm trạm tạm dừng.</p>
         <p>Bắt đầu bằng việc xây Xưởng xe. Nhấn <b>Xây dựng</b>, chọn nhà, chạm đất rồi xác nhận. Chọn <b>Gọi quân</b> hoặc chạm nhà sản xuất để xếp tối đa 5 đơn. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
@@ -223,7 +223,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
     cmd.mode === 'rally' ? 'Chạm bản đồ để đặt điểm tập kết' :
     b.alertUntil > b.time ? b.alert :
     cmd.army && !cmd.selected.some(a => a.order) && b.time < 35 ? 'Chạm đất để tiến quân • Chạm địch để bắn' :
-    b.time < 8 && !cmd.menu && !cmd.placement && !cmd.selected.length ? 'Xây xưởng xe và phá sở chỉ huy đỏ' : '';
+    b.time < 8 && !cmd.menu && !cmd.placement && !cmd.selected.length ? 'Trinh sát để tìm và phá sở chỉ huy địch' : '';
   return <div className="aw-mission">
     {vertical && phase !== 'leave' && phase !== 'end' && phase !== 'failed' && <div className="aw-shade aw-rotate">
       <section className="aw-dialog aw-panel">

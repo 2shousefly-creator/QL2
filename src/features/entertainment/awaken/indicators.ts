@@ -90,8 +90,8 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander, portrait
         bar(x, y, width, 1 - a.build / a.spec.seconds, amber);
       } else {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
-        if (base && (a.side === 1 || !a.queue.length) && (!a.side || a.kind === 'hq') && !placement && (k > 14 || chosen || a.kind === 'hq')) {
-          label(x, y - 6, a.kind === 'hq' && a.side ? 'MỤC TIÊU' : a.spec.name + ' · ' + a.tier, color);
+        if (base && !a.side && !a.queue.length && !placement && (k > 14 || chosen || a.kind === 'hq')) {
+          label(x, y - 6, a.spec.name + ' · ' + a.tier, color);
         }
         if (a.queue.length && !a.side) {
           const q = a.queue, n = q.length;
@@ -123,11 +123,6 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander, portrait
     const p = b.globalRally;
     ring(p.x, p.z, .67, ally);
     label(v.screenX(p.x), v.screenY(p.z) - 14, '⚑  Tập kết', ally);
-  }
-  const hq = b.hqs[1];
-  if (!visible(hq) && v.inView(hq.x, hq.z) && hq.hp > 0) {
-    ring(hq.x, hq.z, 3.4, enemy);
-    label(v.screenX(hq.x), v.screenY(hq.z), '◆  SỞ CHỈ HUY ĐỊCH', '#ff9478');
   }
   if (marker && b.time < marker.until) {
     const color = marker.enemy ? enemy : ally;
@@ -214,11 +209,12 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.stroke();
   }
   for (const a of b.actors) {
-    if (!visible(a) && a.kind !== 'hq') continue;
-    const size = a.kind === 'hq' ? 5.4 : a.spec.speed ? 2.38 : 3.5;
+    if (!visible(a)) continue;
+    const home = a.kind === 'hq' && !a.side;
+    const size = home ? 5.4 : a.spec.speed ? 2.38 : 3.5;
     ctx.fillStyle = cmd.selected.includes(a) ? '#fff' : colors[a.side];
     ctx.fillRect(a.x - size / 2, a.z - size / 2, size, size);
-    if (a.kind === 'hq') {
+    if (home) {
       ctx.strokeStyle = '#fffa';
       ctx.lineWidth = .74;
       ctx.strokeRect(a.x - 3.4, a.z - 3.4, 6.8, 6.8);

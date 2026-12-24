@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ArrowUpCircle, Building2, Check, Crosshair, Flag, Hammer,
+  ArrowUpCircle, Building2, Check, Flag, Hammer,
   Hand, Package, Scan, Shield, Undo2, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import { BUILDINGS, SPECS, TROOPS, type Base, type Kind, type Unit } from './arsenal';
@@ -116,7 +116,6 @@ function Squad({ cmd }: { cmd: Commander }) {
       </button>) : <><b>{Math.ceil(a.hp)} HP</b><span>Giáp {a.spec.armor} · Nhìn {a.spec.sight} · Bắn {a.spec.range} ô · {a.hold ? 'Giữ chốt' : 'Tự truy kích'}</span></>}
     </div>
     <div className="aw-strip aw-panel">
-      <button className="aw-attack" onClick={() => cmd.assault()}><Crosshair />Đánh HQ</button>
       <button aria-pressed={cmd.mode === 'rush'} onClick={() => cmd.setMode('rush')}><Zap />Di chuyển</button>
       <button aria-pressed={selected.every(a => a.hold)} onClick={() => cmd.stop()}><Hand />{selected.every(a => a.hold) ? 'Truy kích' : 'Dừng'}</button>
       <button onClick={() => cmd.all()}><Users />Tất cả</button>

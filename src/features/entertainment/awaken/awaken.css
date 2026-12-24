@@ -231,7 +231,6 @@
 .aw-strip button + button { border-left: 1px solid #ceedff21; }
 .aw-strip button > svg { width: 23px; height: 23px; color: var(--ice); }
 .aw-strip button.aw-train > svg { width: 31px; height: 23px; }
-.aw-strip .aw-attack, .aw-strip .aw-attack svg { color: #ffb19c; background-color: #6a2b242e; }
 .aw-overline {
   padding: 4px 10px;
   min-height: 33px;
