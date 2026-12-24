@@ -5,14 +5,13 @@ import {
   Plus, Radar, RotateCcw, Shield, Target, Trophy, Users, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
-import { BUILDINGS, SPECS, TROOPS, X as MAP_X, Z as MAP_Z, timer } from './arsenal';
+import { BUILDINGS, SPECS, ROSTER, FACTIONS, nameOf, type Faction, X as MAP_X, Z as MAP_Z, timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP } from './battle';
 import { Commander } from './commander';
 import { CommandBar, Portrait } from './CommandBar';
 import { Grade, Management } from './Management';
 import { credits, difficulty, finish, loadCareer, persist, rankOf, RANKS, type Career, type Report } from './career';
-import { TROOP_ART } from './portraits';
 import { overlays, minimap } from './indicators';
 import { Battlefield } from './scene';
 import './awaken.css';
@@ -35,7 +34,7 @@ function Sound({ audio }: { audio: AudioBus }) {
   </button>;
 }
 
-function Guide({ close }: { close: () => void }) {
+function Guide({ close, faction }: { faction: Faction; close: () => void }) {
   return <div className="aw-shade">
     <section className="aw-guide aw-panel" role="dialog" aria-modal="true" aria-label="Sổ tay chỉ huy">
       <div className="aw-row"><h2>Sổ tay chỉ huy</h2><button className="aw-icon" aria-label="Đóng sổ tay" onClick={close}><X /></button></div>
@@ -47,15 +46,18 @@ function Guide({ close }: { close: () => void }) {
         <h3><Crosshair /> Đánh hoặc hành quân</h3>
         <p>Quân tự áp sát mục tiêu lọt vào tầm nhìn. Khi chọn một quân, vòng xanh chỉ tầm nhìn, vòng vàng chỉ tầm bắn. Chạm đất để vừa đi vừa đánh, chạm địch để tập trung hỏa lực. <b>Di chuyển</b> rồi chạm đất để vượt qua giao tranh. <b>Dừng</b> để giữ vị trí và tự bắn trong tầm. Chọn <b>Truy kích</b> để tự đuổi địch trở lại.</p>
         <h3><Hammer /> Hậu cần</h3>
-        <p>Tiếp tế tự tăng. Giữ quân mặt đất trong vòng tròn trạm vàng 4 giây để chiếm trạm trống và nhận thêm 5 mỗi giây. Nếu có cả hai phe, việc chiếm trạm tạm dừng.</p>
+        <p>HQ tạo 15 tiếp tế/phút, mỗi Trung Tâm Tiếp Tế thêm 65/phút trước nghiên cứu. Đưa quân mặt đất tới thùng vàng trong 2 giây để thu 120 tiếp tế. Giữ quân mặt đất trong vòng tròn trạm vàng 4 giây để chiếm trạm trống và nhận thêm 5 mỗi giây. Nếu có cả hai phe, việc chiếm trạm tạm dừng.</p>
         <p>Bắt đầu bằng việc xây Xưởng xe. Nhấn <b>Xây dựng</b>, chọn nhà, chạm đất rồi xác nhận. Chọn <b>Gọi quân</b> hoặc chạm nhà sản xuất để xếp tối đa 5 đơn. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
-        <p>Xây Xưởng Xây Dựng để mở rộng phạm vi và sửa nhà lân cận. Ô đỏ bị chặn. Mỗi nhà có thể nâng đến cấp III trong trận để tăng máu, giáp, tầm nhìn và hiệu suất. Cấp trong trận kết thúc khi rời chiến trường. Nghiên cứu ở sảnh được giữ lại.</p>
+        <p>Xây Xưởng Xây Dựng để mở rộng phạm vi và sửa nhà lân cận. Ô đỏ bị chặn. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
+        <h3><Radar /> Trinh sát và không chiến</h3>
+        <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Ở chế độ Di chuyển, quân có khả năng vừa đi vừa bắn vẫn khai hỏa trong tầm. Chọn Dừng để triển khai pháo và tận dụng tầm bắn của Jaguar.</p>
+        <p>Mỗi Sân Bay phục vụ 2 tiêm kích. Hết 4 tên lửa, máy bay tự quay về nạp. Trực thăng không cần Sân Bay. Chọn Leviathan, Seraphim hoặc siêu vũ khí đã nạp, nhấn kỹ năng rồi chọn điểm và xác nhận khai hỏa. Có thể ngắm bằng bản đồ nhỏ.</p>
         <h3><Trophy /> Thăng quân hàm</h3>
         <p>Thắng trận nhận 2 sao, chiếm trạm và giữ sở chỉ huy còn từ 60% máu giúp nhận thêm tối đa 2 sao. Mở Quản lý ở sảnh để nâng từng chỉ số và xem giới hạn của các bậc.</p>
         <p>Trên máy tính dùng phím mũi tên để di chuyển, A chọn toàn quân, H về căn cứ và P tạm dừng. Giữ Shift để chọn thêm. Chuột phải trên bản đồ nhỏ ra lệnh từ xa.</p>
         <h3><Shield /> Biên chế</h3>
-        {[...BUILDINGS, ...TROOPS].map(k => <div className="aw-reference" key={k}><Portrait kind={k} />
-          <span><b>{SPECS[k].name}</b> · {SPECS[k].hp} HP<br />{SPECS[k].role}</span></div>)}
+        {[...BUILDINGS, ...ROSTER[faction]].map(k => <div className="aw-reference" key={k}><Portrait kind={k} faction={faction} />
+          <span><b>{nameOf(k,faction)}</b> · {SPECS[k].hp} HP<br />{SPECS[k].detail}</span></div>)}
         <button className="aw-primary" onClick={close}>Đã hiểu <ChevronRight /></button>
       </div>
     </section>
@@ -100,8 +102,6 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
     let scene: Battlefield | undefined;
     let frame = 0, previous = 0, remaining = 0, nextHud = 0, ending = 0, nextPaint = 0;
     let disposed = false, failed = false;
-    const portraits = new Image();
-    portraits.src = TROOP_ART;
     const portrait = window.matchMedia('(orientation: portrait)');
     const rotate = () => {
       setVertical(portrait.matches);
@@ -120,7 +120,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
       hud.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (cmd.paused) {
         scene.render(b, 0, remaining);
-        overlays(hud, cmd, portraits);
+        overlays(hud, cmd);
         minimap(radar, cmd);
       }
     };
@@ -160,7 +160,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
         while (remaining >= STEP) { b.step(); remaining -= STEP; }
         cmd.cleanup();
         scene.render(b, dt, remaining);
-        overlays(hud, cmd, portraits);
+        overlays(hud, cmd);
         if (stamp >= nextHud) {
           nextHud = stamp + 125;
           minimap(radar, cmd);
@@ -217,8 +217,10 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
 
   const ally = b.armies[0], won = b.winner === 0;
   const attack = b.attackUntil > b.time;
-  const message = cmd.mode === 'box' ? 'Kéo khung quanh quân cần chọn' :
-    cmd.mode === 'rush' ? 'Chạm điểm đến để bỏ qua giao tranh' :
+  const incoming = b.actors.find(a => a.side && a.kind === 'super' && a.cast);
+  const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
+    cmd.mode === 'box' ? 'Kéo khung quanh quân cần chọn' :
+    cmd.mode === 'rush' ? 'Chọn điểm hành quân • Quân cơ động vẫn bắn trong tầm' :
     cmd.mode === 'global' ? 'Chạm đất để tập kết quân từ tất cả công trình' :
     cmd.mode === 'rally' ? 'Chạm bản đồ để đặt điểm tập kết' :
     b.alertUntil > b.time ? b.alert :
@@ -238,8 +240,9 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
     <div className="aw-hud" hidden={phase !== 'live' || b.winner != null}>
       <div className="aw-top">
         <div className="aw-stats aw-panel">
-          <span title="Tiếp tế"><Package />{Math.floor(ally.cash)} <small>+{ally.income}/s</small></span>
-          <span title="Quân đã triển khai và đang chờ"><Users />{b.reserved(0)}/{b.cap(0)}</span>
+          <span title="Tiếp tế"><Package />{Math.floor(ally.cash)} <small>+{ally.income}/phút</small></span>
+          <span title="Quân đã triển khai và đang chờ"><Users />{b.reserved(0)}/{b.cap(0)} <small>QS</small></span>
+           <span className="aw-hq-level">HQ {b.hqs[0].tier}{b.hqs[0].upgrading > 0 && ` ↑${Math.ceil(b.hqs[0].upgrading)}s`}</span>
           <span title="Thời gian">{timer(b.time)}</span>
         </div>
         <div className="aw-actions aw-panel">
@@ -262,7 +265,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
       {message && <div className="aw-message" role="status">{message}</div>}
       <CommandBar cmd={cmd} />
     </div>
-    {phase === 'guide' && <Guide close={() => setPhase('pause')} />}
+    {phase === 'guide' && <Guide faction={career.faction} close={() => setPhase('pause')} />}
     {phase !== 'live' && phase !== 'guide' && <div className="aw-shade">
       <section className="aw-dialog aw-panel" role="dialog" aria-modal="true">
         <div className="aw-caption">MÀN {career.wins + (report?.stars ? 0 : 1)} <i /> HẺM CÁT ĐỎ</div>
@@ -344,7 +347,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
     if (window.matchMedia('(pointer: coarse)').matches) void enterFullscreen(surface.current);
     setRound(i => i + 1);
   };
-  return createPortal(<div className="aw-root" ref={surface} data-game-surface="awaken" data-ui-skin="legacy" data-reduced={reducedMotion || undefined}>
+  return createPortal(<div className="aw-root" data-faction={career.faction} ref={surface} data-game-surface="awaken" data-ui-skin="legacy" data-reduced={reducedMotion || undefined}>
     {round ? <Mission key={round} audio={audio} reduced={reducedMotion} restart={start}
       onReturn={() => { audio.suspend(); leaveFullscreen(); setRound(0); }}
       career={career} record={save} fullscreen={() => document.fullscreenElement === surface.current ? leaveFullscreen() : void enterFullscreen(surface.current)} /> :
@@ -360,16 +363,21 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
           <div className="aw-brief">
             <div className="aw-caption">MÀN {career.wins + 1} <i /> MÁY {difficulty(rank.index).label.toLocaleUpperCase('vi')}</div>
             <h2>Hẻm Cát Đỏ</h2>
-            <p>Giành các trạm tiếp tế, vượt sông và phá sở chỉ huy địch.</p>
+            <div className="aw-factions" role="group" aria-label="Chọn phe">
+              {(['kc','ld'] as const).map(f => <button key={f} data-army={f} aria-pressed={career.faction === f}
+                onClick={() => save({...career,faction:f})}>
+                <span>{FACTIONS[f]}</span><small>{f === 'kc' ? 'Cơ động · Tầm xa' : 'Giáp dày · Hỏa lực'}</small>
+              </button>)}
+            </div>
             <div className="aw-landscape-note"><RotateCw size={15} /> Xoay ngang thiết bị để chơi</div>
             <button className="aw-primary" onClick={start}><Crosshair /> Vào trận <ChevronRight /></button>
             <button className="aw-manage" onClick={() => setManage('troops')}><Settings2 size={18} /> Quản lý <b>{credits(career)} điểm</b></button>
             <button className="aw-manual" onClick={() => setGuide(true)}><BookOpen size={17} /> Sổ tay chỉ huy</button>
           </div>
         </main>
-        <footer><span><Trophy /> {career.wins}/{career.games} trận thắng {career.best > 0 && ' · ' + timer(career.best)}</span><span>CAO &nbsp; / &nbsp; V0.2</span></footer>
+        <footer><span><Trophy /> {career.wins}/{career.games} trận thắng {career.best > 0 && ' · ' + timer(career.best)}</span><span>CAO &nbsp; / &nbsp; V0.3</span></footer>
         {manage && <Management data={career} save={save} initial={manage} close={() => setManage(null)} warning={warning} />}
-        {guide && <Guide close={() => setGuide(false)} />}
+        {guide && <Guide faction={career.faction} close={() => setGuide(false)} />}
       </div>}
   </div>, document.body);
 }

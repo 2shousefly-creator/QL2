@@ -1,11 +1,12 @@
-import { altitude, clamp, SPECS, X, Z, type Base, type Point, type Unit } from './arsenal';
-import { alive, Battle, canHit, ready, snapBuilding, visible, type Actor } from './battle';
+import { clamp, SPECS, X, Z, type Base, type Point, type Unit } from './arsenal';
+import { cast, skillName } from './combat';
+import { alive, Battle, elevation, canHit, ready, snapBuilding, visible, type Actor } from './battle';
 import { View, SIN } from './view';
 import type { AudioBus } from './audio';
 
 import type { Career } from './career';
 
-type Mode = 'box' | 'rush' | 'rally' | 'global' | null;
+type Mode = 'box' | 'rush' | 'rally' | 'global' | 'skill' | null;
 type Cursor = { x: number; y: number };
 export const armyName = (a: Actor) => a.spec.name + (a.side ? ' địch' : '');
 
@@ -13,6 +14,18 @@ export class Commander {
   readonly b: Battle;
   readonly view = new View();
   selected: Actor[] = [];
+  aimPoint: Point | null = null;
+
+  get caster() { return this.selected.find(a => !a.side && !!skillName(a) && ready(a) && !a.cast && !a.cooldown); }
+
+  activate() {
+    const a = this.caster;
+    if (!a || !this.aimPoint) return;
+    const error = cast(this.b,a,this.aimPoint);
+    if (error) this.b.notify(error);
+    else this.resetTools();
+    this.refresh();
+  }
   mode: Mode = null;
   menu: 'build' | 'train' | null = null;
   placement: { kind: Base; point: Point | null } | null = null;
@@ -41,10 +54,12 @@ export class Commander {
   get army() { return this.selected.length > 0 && !this.base; }
 
   resetTools() {
+    this.aimPoint = null;
     this.mode = this.menu = this.placement = this.box = null;
   }
 
   cleanup() {
+    if (this.mode === 'skill' && (!this.caster || !alive(this.caster))) this.resetTools();
     if (this.base?.side && !visible(this.base)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
       this.selected = this.selected.filter(alive);
@@ -81,6 +96,7 @@ export class Commander {
     const old = this.mode;
     this.resetTools();
     this.mode = old === mode ? null : mode;
+    if (this.mode === 'skill' && this.caster && this.caster.kind !== 'super') this.view.pan(this.caster.x,this.caster.z);
     this.refresh();
   }
 
@@ -118,7 +134,7 @@ export class Commander {
     if (error) this.b.notify(error);
     else {
       this.select([this.b.actors[this.b.actors.length - 1]]);
-      this.b.notify('Đang xây ' + SPECS[plan.kind].name);
+      this.b.notify('Đang xây ' + this.base!.spec.name);
     }
     this.refresh();
   }
@@ -126,14 +142,14 @@ export class Commander {
   producer(kind: Unit) {
     const time = (a: Actor) => a.queue.length >= 5 ? Infinity :
       (SPECS[kind].seconds + a.queue.reduce((n, k) => n + SPECS[k].seconds, 0) - a.production) / a.spec.production;
-    return this.b.actors.filter(a => !a.side && a.kind === SPECS[kind].producer && ready(a))
+    return this.b.actors.filter(a => !a.side && a.kind === SPECS[kind].producer && ready(a) && a.tier >= SPECS[kind].tier && !a.upgrading)
       .sort((a, b) => time(a) - time(b))[0];
   }
 
   train(kind: Unit, producer?: Actor) {
     const spec = SPECS[kind];
     const found = producer ?? this.producer(kind);
-    if (!found) this.b.notify('Cần ' + SPECS[spec.producer!].name);
+    if (!found) this.b.notify(this.b.trainError(0,kind));
     else {
       const error = this.b.train(found, kind);
       this.b.notify(error || ('Đã xếp hàng • ' + spec.name), 1.4);
@@ -172,7 +188,7 @@ export class Commander {
     let closest: Actor | null = null, best = Infinity;
     for (const a of this.b.actors) {
       if (!visible(a)) continue;
-      const dy = altitude(a.kind) + a.spec.height * .43;
+      const dy = elevation(a) + a.spec.height * .43;
       const x = view.screenX(a.x), y = view.screenY(a.z, dy);
       const w = Math.max(18, (a.radius + .38) * view.scale);
       const h = Math.max(18, (a.radius * SIN + a.spec.height * .34) * view.scale);
@@ -186,7 +202,9 @@ export class Commander {
     const p = this.view.ground(cursor.x, cursor.y);
     const found = this.pick(cursor);
     if (this.menu) { this.cancel(); return; }
-    if (this.placement) {
+    if (this.mode === 'skill') {
+      this.aimPoint = p;
+    } else if (this.placement) {
       this.placement.point = snapBuilding(this.placement.kind, p);
     } else if (this.mode === 'global') {
       this.b.setRally(p);
@@ -219,7 +237,7 @@ export class Commander {
     const { start, end } = this.box!;
     const v = this.view;
     const found = this.b.actors.filter(a => {
-      const x = v.screenX(a.x), y = v.screenY(a.z, altitude(a.kind) + .56);
+      const x = v.screenX(a.x), y = v.screenY(a.z, elevation(a) + .56);
       return !a.side && a.spec.speed && (x - start.x) * (x - end.x) <= 0 && (y - start.y) * (y - end.y) <= 0;
     });
     this.select(this.adding && this.army ? [...new Set([...this.selected, ...found])] : found);
@@ -305,7 +323,11 @@ export class Commander {
       const rect = mini.getBoundingClientRect();
       const p = { x: clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1) * X,
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };
-      if (e.button === 2 && this.army) this.order(p);
+      if (this.mode === 'skill') {
+        this.aimPoint = p;
+        v.pan(p.x,p.z);
+        this.refresh();
+      } else if (e.button === 2 && this.army) this.order(p);
       else v.pan(p.x, p.z);
     };
     mini.addEventListener('contextmenu', e => e.preventDefault(), opts);

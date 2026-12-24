@@ -4,8 +4,8 @@ export const ENTERTAINMENT_GAMES: readonly EntertainmentGameMeta[] = [
   {
     id: "awaken",
     title: "Art Of War Awaken",
-    subtitle: "Chiến thuật thời gian thực · V0.2",
-    description: "Xây căn cứ, chỉ huy thiết giáp và không quân vượt hẻm Cát Đỏ.",
+    subtitle: "Chiến thuật thời gian thực · V0.3",
+    description: "Chọn Kháng Chiến hoặc Liên Đoàn, chỉ huy lực lượng và triển khai siêu vũ khí ở Hẻm Cát Đỏ.",
     status: "available",
     badge: "Mới",
     icon: "radar",

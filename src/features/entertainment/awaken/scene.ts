@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { X, Z, altitude } from './arsenal';
-import { STEP, visible, type Actor, type Battle, type Impact } from './battle';
+import { X, Z, clamp } from './arsenal';
+import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
 import { Canyon } from './terrain';
 import { Effects } from './effects';
@@ -76,8 +76,8 @@ export class Battlefield {
     const key = a.kind + a.side + '-' + a.tier;
     let batch = this.batches.get(key);
     if (!batch) {
-      const parts = model(a.kind, a.side, a.tier);
-      const max = a.spec.limit ?? 32;
+      const parts = model(a.kind, a.faction, a.tier);
+      const max = a.spec.limit ?? Math.ceil(260 / a.spec.qs);
       batch = { body: this.allocate(parts.body, max) };
       if (parts.part) batch.part = this.allocate(parts.part, max * (a.radius < .6 ? 2 : 1));
       this.batches.set(key, batch);
@@ -95,16 +95,19 @@ export class Battlefield {
     const { body, part } = this.batch(a);
     const m = this.transform;
     const x = a.oldX + (a.x - a.oldX) * alpha, z = a.oldZ + (a.z - a.oldZ) * alpha;
-    const y = altitude(a.kind) + (a.spec.air ? Math.sin(now * 2.95 + a.id) * .13 : .16);
+    const y = a.landed ? .49 : elevation(a) + (a.spec.air ? Math.sin(now * 2.95 + a.id) * .13 : .16);
     const walking = a.radius < .6;
     const aim = a.oldAim + (a.aim - a.oldAim) * alpha;
     const hull = a.oldYaw + (a.yaw - a.oldYaw) * alpha;
     const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? Math.PI : 0);
-    const scale = a.build ? Math.max(.07, 1 - a.build / a.spec.seconds) : 1;
-    const fit = a.kind === 'tower' ? .77 : a.kind === 'barracks' ? .94 : 1;
-    m.scale.set(fit, scale, fit);
+    const scale = a.build ? Math.max(.07, 1 - a.build / a.buildTime) : 1;
+    // Readable silhouettes at overview zoom without changing collision or range.
+    const fit = a.kind === 'tower' ? .77 : a.kind === 'barracks' ? .94 :
+      walking ? clamp(17 / this.view.scale,1.1,1.62) : a.spec.speed && !a.spec.air ? clamp(13 / this.view.scale,1,1.19) : 1;
+    m.scale.set(fit, walking ? fit : scale, fit);
     m.position.set(x, y, z);
-    m.rotation.set(a.spec.air && a.moving ? .115 : 0, yaw, 0, 'YXZ');
+    m.rotation.set(a.spec.air && a.moving ? (a.spec.group === 4 && a.target ? .19 : .09) : 0, yaw,
+      a.spec.group === 4 ? clamp((a.oldYaw - a.yaw) * 5, -.53, .53) : 0, 'YXZ');
     const color = a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
     this.commit(body, color);
     if (!part) return;
@@ -112,13 +115,14 @@ export class Battlefield {
       for (let sign = -1; sign <= 1; sign += 2) {
         const stride = a.stride - a.spec.speed * STEP * (1 - alpha);
         m.rotation.set(a.moving ? Math.sin(stride * 4.6) * sign * .63 : 0, yaw, 0, 'YXZ');
-        m.position.set(x + Math.cos(yaw) * .118 * sign, y + .55, z - Math.sin(yaw) * .118 * sign);
+        m.position.set(x + Math.cos(yaw) * .118 * sign * fit, y + .55 * fit, z - Math.sin(yaw) * .118 * sign * fit);
         this.commit(part, color);
       }
     } else {
-      const spinner = a.kind === 'hq' || a.kind === 'heli' || a.kind === 'yard';
-      const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : a.kind === 'yard' ? .42 : 31) : aim;
+      const spinner = a.kind === 'hq' || a.spec.air || a.kind === 'yard' || a.kind === 'super';
+      const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : a.spec.air ? 31 : .42) : aim;
       m.rotation.y = angle;
+      if (a.spec.gun === 'howitzer') m.scale.z *= .65 + .35 * clamp(a.locked / .45,0,1);
       if (!spinner) {
         m.position.x -= Math.sin(aim) * a.kick * .18;
         m.position.z -= Math.cos(aim) * a.kick * .18;
@@ -173,6 +177,10 @@ export class Battlefield {
   private upload(mesh: T.InstancedMesh) {
     mesh.visible = !!mesh.count;
     if (mesh.visible) {
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
+      mesh.instanceColor!.clearUpdateRanges();
+      mesh.instanceColor!.addUpdateRange(0,mesh.count*3);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
     }

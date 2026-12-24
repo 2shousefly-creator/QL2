@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { altitude, type Gun } from './arsenal';
-import { flight, visible, type Battle, type Impact, type Shot } from './battle';
+import { type Gun } from './arsenal';
+import { flight, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 
 const MAX = 1650;
@@ -129,7 +129,53 @@ const fresh = () => ({
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, turn: 0, age: 0, life: 0,
   shape: 0, size: 0, growth: 0, color: 0, opacity: 0, glow: 0, gravity: 0,
 });
-const hot = (g: Gun | undefined) => g === 'burst' || g === 'flak';
+const hot = (g: Gun | undefined) => g === 'burst' || g === 'sniper';
+const energy = (g?: Gun) => g === 'pulse' || g === 'plasma' || g === 'nova';
+
+// One instanced translucent shell per Atlas. The Fresnel rim and animated
+// scan line keep the protected area readable without hiding the units inside.
+class Domes {
+  private mat = new T.ShaderMaterial({
+    uniforms:{clock:{value:0}},
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec3 vN;
+      varying vec2 grid;
+      void main() {
+        vN = normalize(normalMatrix*normal);
+        grid = uv;
+        gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform float clock;
+      varying vec3 vN;
+      varying vec2 grid;
+      void main() {
+        float rim = pow(1.-clamp(vN.z,0.,1.),3.);
+        float sweep = smoothstep(.9,1.,cos(10.*grid.y-clock*3.));
+        vec2 cells = abs(fract(grid*vec2(22.,7.))-.5);
+        float edge = smoothstep(.45,.49,max(cells.x,cells.y));
+        gl_FragColor = vec4(.2,.74,1.,.04+.38*rim+.045*edge+.055*sweep);
+      }`,
+  });
+  private mesh = new T.InstancedMesh(new T.SphereGeometry(4,24,10,0,Math.PI*2,0,Math.PI/2),this.mat,44);
+  private matrix = new T.Matrix4();
+  constructor(scene: T.Scene) {
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    this.mesh.count = 0;
+    scene.add(this.mesh);
+  }
+  reset(t: number) {
+    this.mat.uniforms.clock.value = t;
+    this.mesh.count = 0;
+  }
+  place(x: number,z: number) {
+    this.mesh.setMatrixAt(this.mesh.count++,this.matrix.makeTranslation(x,.21,z));
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 
 export class Effects {
   private sprites: Sprites;
@@ -138,7 +184,11 @@ export class Effects {
   private recycle = 0;
   private last = -1;
   shake = 0;
-  constructor(scene: T.Scene) { this.sprites = new Sprites(scene); }
+  private domes: Domes;
+  constructor(scene: T.Scene) {
+    this.sprites = new Sprites(scene);
+    this.domes = new Domes(scene);
+  }
 
   private emit(shape: number, x: number, y: number, z: number, size: number, growth: number,
     life: number, color: number, opacity: number, glow = 0, vx = 0, vy = 0, vz = 0, gravity = 0) {
@@ -201,13 +251,115 @@ export class Effects {
     this.shake = Math.max(this.shake, Math.min(.21, size * .055));
   }
 
+  private detonate(e: Impact) {
+    const {x,y,z,size:r} = e;
+    const space = e.gun === 'orbital';
+    const tint = space ? 0x63ddff : 0xff9231;
+    this.shake = .38;
+    this.emit(HALO,x,y+1,z,r*3,r,.56,tint,1,1);
+    this.emit(CRATER,x,.24,z,r*2,.5,24,0x231a1a,.88);
+    for (let i=0;i<3;i++) {
+      this.emit(WAVE,x,.31,z,r*.42,r*2.4,.91+i*.34,tint,1,.86).age = -i*.16;
+    }
+    for (let i=0; i<28; i++) {
+      const u = Math.sin(i*2.4), v = Math.cos(i*2.4);
+      this.emit(CLOUD,x+u,.4,z+v,2.7,3.8,2.1,space?0x788998:0xb69471,.69,0,u*r*.63,.53,v*r*.63);
+      this.emit(SPARK,x,y+.6,z,.23,0,1.47,tint,1,1,u*r,Math.random()*10,v*r,8);
+    }
+    if (space) {
+      for (let i=0;i<32;i++) {
+        const u = Math.sin(i*2.4), v = Math.cos(i*2.4), d = Math.random()*r;
+        this.emit(HALO,x+u*d,1,z+v*d,3,1,1.36,0x31a9ff,1,1,-u,3,-v).age = -d*.09;
+        this.emit(SPARK,x+u*d,.4,z+v*d,.26,-.12,1.23,0xb9fcff,1,1,.2,7+Math.random()*7,.2).age = -d*.09;
+      }
+      return;
+    }
+    // A delayed rising column rolls out into a cap, with the hot core
+    // fading first, leaving a longer-lived ash plume.
+    for (let i=0;i<22;i++) {
+      const h = i*.44;
+      this.emit(CLOUD,x+.36*Math.sin(i),h+.3,z,2.55,2.86,3.8,0x55443c,.92,0,.35,.97,.18).age = -i*.046;
+      this.emit(FIRE,x,h+.8,z,2.35,1.6,1.56,0xff8025,.92,.59,0,1.39).age = -i*.046;
+    }
+    for (let i=0;i<34;i++) {
+      const u = Math.cos(i*2.4), v = Math.sin(i*2.4), d = 1.6+Math.random()*2.7;
+      this.emit(CLOUD,x+u*d,9+Math.random()*2,z+v*d,4,3.1,5.2,i%2?0x443632:0x725b4a,.94,
+        0,.46+u*.81,.88,v*.81).age = -.82-d*.08;
+      this.emit(FIRE,x+u*d,8.81,z+v*d,3.7,1.4,1.86,i%2?0xffb439:0xff5919,.97,.54,
+        u*.9,1.4,v*.9).age = -.74-d*.08;
+    }
+  }
+
+  private charging(a: Actor, now: number, dt: number, pitch: number, inView: (x:number,z:number)=>boolean) {
+    const p = a.cast!, t = p.end-now;
+    const cold = a.faction === 'ld', color = cold ? 0x5fe6ff : 0xff9229;
+    if (visible(a) && inView(a.x,a.z)) {
+      const y = elevation(a) + a.spec.height * .77;
+      const radius = 1.43 + .3*Math.sin(now*18);
+      this.sprites.draw(HALO,a.x,y,a.z,4,4,0,color,.91,1);
+      for (let i=0;i<8;i++) {
+        const r = now*5+i*.7854;
+        this.sprites.draw(SPARK,a.x+Math.sin(r)*radius,y,a.z+Math.cos(r)*radius,.34,.13,r,color,.96,1);
+      }
+      if (a.spec.gun === 'nuke' && t>3.65) {
+        const h = 3.55+(5-t)**2*14;
+        this.sprites.draw(BEAM,a.x,h,a.z,3.33,.78,1.57,0xffeddb,1);
+        this.sprites.draw(HALO,a.x,h-2,a.z,3,5,0,color,1,1);
+        if (dt>0) this.emit(CLOUD,a.x,h-2,a.z,1.48,2.63,1.86,0xdad0bf,.83,0,.45,-1.91,.23);
+      }
+    }
+    if (a.kind !== 'super' || !inView(p.x,p.z)) return;
+    if (cold) {
+      const width = t>.68 ? .22 : .52+(1-t/.68)*2.65;
+      for (let i=0;i<3;i++) this.sprites.draw(BEAM,p.x,25,p.z,54*Math.cos(pitch),width*(i*2+1),
+        Math.PI/2,i ? 0x269fff : 0xdcffff,i ? .45 : 1,1);
+      this.sprites.draw(HALO,p.x,.39,p.z,5+width*3,5+width*3,0,color,1,1);
+      if (dt>0 && t<1.3) this.sparks(p.x,.39,p.z,2,6);
+    } else if (t<1.1) {
+      const y=29*t+.45, x=p.x-3*t;
+      this.sprites.draw(BEAM,x,y,p.z,3.96,.93,-1.41,0x443735,1);
+      this.sprites.draw(HALO,x,y+1,p.z,4,6,0,color,1,1);
+      if (dt>0) this.emit(FIRE,x,y+1.3,p.z,1.7,1.81,.53,0xff7026,.99,.81,.2,2.87);
+    }
+  }
+
+  private ion(x: number,y: number,z: number,r: number) {
+    this.emit(HALO,x,y,z,r*3.3,r,.33,0x46baff,1,1);
+    this.emit(FIRE,x,y,z,r*.83,r*.45,.24,0xd9ffff,.95,.91);
+    this.emit(WAVE,x,.27,z,r*.33,r*1.97,.44,0x4fceff,.87,.91);
+    for (let i=0;i<10;i++) {
+      const angle=i*2.4;
+      this.emit(SPARK,x,y,z,.11,0,.51,0x95faff,1,.98,Math.sin(angle)*4,Math.random()*4,Math.cos(angle)*4,8);
+    }
+    this.emit(CLOUD,x,y,z,r,r,1.28,0x555e77,.53,0,.62,.94);
+  }
+
   private trigger(e: Impact) {
     const { x, y, z, gun, type } = e;
-    if (type === 'built') {
+    if (type === 'shield') {
+      this.emit(HALO,x,y,z,3,3,.25,0x53dfff,.97,1);
+      this.emit(WAVE,x,y,z,1.2,4.1,.42,0x99eeff,1,1);
+    } else if (type === 'flare') {
+      for (let i=0;i<14;i++) {
+        const u=Math.cos(i*2.4), v=Math.sin(i*2.4);
+        this.emit(SPARK,x,y,z,.41,0,1.55,0xfff4ae,1,1,u*4,1.7,v*4,6);
+        this.emit(FIRE,x,y,z,.63,-.3,1.1,0xff8a29,.9,.91,u*4,1.7,v*4,6);
+      }
+    } else if (type === 'jump') {
+      this.emit(WAVE,x,.3,z,1,2.4,.49,0xffaf5a,.91,.72);
+      this.sparks(x,y,z,7,3.7);
+    } else if (gun === 'nuke' || gun === 'orbital') {
+      this.detonate(e);
+    } else if (type === 'built') {
       this.emit(WAVE, x, .29, z, e.size * 2.7, 3, .8, 0x56faff, .9, .6);
     } else if (type === 'ruin') {
       this.blast(x, y, z, .54 + e.size * 1.05, true);
     } else if (type === 'shot') {
+      if (energy(gun)) {
+        this.emit(HALO,x,y,z,2.88,0,.22,0x5ecaff,1,1);
+        this.emit(SPARK,x,y,z,.67,.15,.13,0xe1ffff,1,.95);
+        return;
+      }
       const r = hot(gun) ? .62 : 1.44;
       this.emit(HALO, x, y, z, r * 2.5, 0, .16, 0xffa139, 1, 1);
       this.emit(FIRE, x, y, z, r, .3, .13, 0xffefbb, 1, .7);
@@ -218,6 +370,13 @@ export class Effects {
           this.emit(CLOUD, x, .42, z, 1.15, .97, .75, 0xcfaa7e, .49, 0, Math.sin(i * 1.26) * 3, .43, Math.cos(i * 1.26) * 3);
         }
       }
+    } else if (energy(gun)) {
+      this.ion(x,y,z,gun === 'nova' ? e.size*.54 : e.size*.72);
+    } else if (gun === 'flame' || gun === 'napalm') {
+      this.emit(CRATER,x,.22,z,e.size*1.82,1,5,0x4c230b,.73);
+      this.emit(HALO,x,y,z,4,1,.34,0xff8312,1,1);
+      for (let i=0;i<9;i++) this.emit(FIRE,x,y,z,.91,.84,.67+Math.random()*.52,0xff631b,.91,.6,
+        Math.cos(i*2.4)*2,1+Math.random()*1.86,Math.sin(i*2.4)*2);
     } else if (hot(gun)) {
       this.emit(HALO, x, y, z, 1.74, 0, .19, 0xffc561, .91, .85);
       this.emit(CLOUD, x, y, z, .52, .65, .47, 0x8d7464, .66, 0, .15, .9);
@@ -226,21 +385,46 @@ export class Effects {
   }
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number) {
-    const rocket = s.gun === 'rocket', bullet = hot(s.gun);
+    const rocket = s.gun === 'rocket' || s.gun === 'warhead' || s.gun === 'plasma' || s.gun === 'nova';
+    const bullet = hot(s.gun), blue = energy(s.gun);
+    const t = (s.age+delay)/s.duration;
     flight(s, delay);
     const dx = s.toX - s.fromX, dz = s.toZ - s.fromZ;
     const dy = s.toY - s.fromY + 4 * s.arc * (1 - 2 * (s.age + delay) / s.duration);
-    const v = dy * Math.cos(pitch) - dz * Math.sin(pitch);
-    const angle = Math.atan2(v, dx);
+    const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz)||1);
+    const v = dy * Math.cos(pitch) - (dz+dx*bend) * Math.sin(pitch);
+    const angle = Math.atan2(v, dx-dz*bend);
+    if (s.gun === 'flame' || s.gun === 'napalm') {
+      const width = s.gun === 'flame' ? s.splash*t : .32;
+      for (let i=0; i<(s.gun === 'flame' ? 6 : 2); i++) {
+        const k = (Math.random()-.5)*width*1.8/(Math.hypot(dx,dz)||1);
+        this.emit(FIRE,s.x-dz*k,s.y,s.z+dx*k,.56+t,.83,.31+t*.29,
+          i%2 ? 0xff6d14 : 0xffd147,.98,.61,dx*.37,.87,dz*.37);
+      }
+      this.sprites.draw(HALO,s.x,s.y,s.z,2.24+width,2.24+width,0,0xff6d10,.89,1);
+      return;
+    }
     const length = Math.min(2.85, Math.hypot(dx, v) / s.duration * (bullet ? .044 : .065));
-    const color = s.side ? 0xff6c31 : 0xffdd76;
-    if (rocket || s.gun === 'bomb') {
+    const color = blue ? 0x69e2ff : s.gun === 'sniper' ? 0xfff5d7 : s.source.faction === 'kc' ? 0xff9c51 : 0xffdb75;
+    if (s.gun === 'sniper' || s.source.kind === 'zeus') {
+      const projection = dy*Math.cos(pitch)-dz*Math.sin(pitch);
+      const dist = Math.hypot(dx,projection)*t;
+      const offset = s.gun === 'sniper' ? 0 : .25;
+      for (let j=0;j<(offset ? 2 : 1);j++) {
+        const lateral = j ? -offset : offset;
+        this.sprites.draw(BEAM,(s.x+s.fromX)*.5-lateral*Math.sin(angle),(s.y+s.fromY)*.5,
+          (s.z+s.fromZ)*.5-lateral*Math.cos(angle),dist,blue ? .16 : .073,angle,color,.97,1);
+      }
+    }
+    if (rocket || s.gun === 'howitzer') {
       const ux = Math.cos(angle), uy = Math.sin(angle);
       // The body sits ahead of the exhaust. Project its offset onto the
       // camera plane so a descending round turns with its trajectory.
       this.sprites.draw(BEAM, s.x + .3 * ux, s.y + .3 * uy * Math.cos(pitch), s.z - .3 * uy * Math.sin(pitch),
         .83, .36, angle, 0x252528, 1);
-      if (rocket) this.sprites.draw(HALO, s.x, s.y, s.z, 2, 1.1, angle, 0xff7924, .93, 1);
+      if (rocket) this.sprites.draw(HALO, s.x, s.y, s.z, 2, 1.1, angle, blue ? 0x7aeaff : 0xff7924, .93, 1);
+      if (rocket) this.sprites.draw(BEAM,s.x-.34*ux,s.y-.34*uy*Math.cos(pitch),s.z+.34*uy*Math.sin(pitch),
+        1.26,.38,angle,blue ? 0x99fbff : 0xffd986,1,1);
     }
     this.sprites.draw(BEAM, s.x, s.y, s.z, length, bullet ? .115 : .205, angle, color, 1, .89);
     this.sprites.draw(HALO, s.x, s.y, s.z, .9, .9, angle, color, .9, 1);
@@ -250,6 +434,12 @@ export class Effects {
     const n = Math.min(5, Math.ceil(dt * (rocket ? 68 : 40)));
     for (let i = 0; i < n; i++) {
       flight(s, delay - dt * i / n);
+      if (blue) {
+        this.emit(HALO,s.x,s.y,s.z,.81,.51,.41,0x359dff,.87,1);
+        this.emit(SPARK,s.x,s.y,s.z,.18,0,.27,0xa8edff,.76,1,.18,.12);
+        continue;
+      }
+      if (rocket && i===0) this.emit(SPARK,s.x,s.y,s.z,.16,0,.49,0xff9023,.93,.86,.5,1,-.4,5);
       this.emit(CLOUD, s.x, s.y, s.z, rocket ? .45 : .22, rocket ? .95 : .42, rocket ? .9 : .42,
         rocket ? 0xe6e1d7 : 0xb19a86, rocket ? .55 : .39, 0, .34, .34);
     }
@@ -258,14 +448,42 @@ export class Effects {
   update(b: Battle, dt: number, delay: number, pitch: number,
     inView: (x: number, z: number) => boolean, sound: (e: Impact) => void) {
     this.shake *= Math.exp(-11 * dt);
-    for (const e of b.effects) if (inView(e.x, e.z)) { this.trigger(e); sound(e); }
+    for (const e of b.effects) if (inView(e.x, e.z)) {
+      this.trigger(e);
+      if (e.type !== 'shield' && e.type !== 'flare' && e.type !== 'jump') sound(e);
+    }
     b.effects.length = 0;
+    this.domes.reset(b.time);
+    for (const a of b.actors) {
+      if (a.cast) this.charging(a,b.time+delay,dt,pitch,inView);
+      if (!visible(a) || !inView(a.x,a.z)) continue;
+      if (a.kind === 'atlas') {
+        this.domes.place(a.x,a.z);
+        this.sprites.draw(WAVE,a.x,.27,a.z,9.75,9.75,0,0x67dcff,.66,1);
+      }
+      if (a.kind === 'artemis' && a.locked>0 && a.locked<.5 && a.target && visible(a.target)) {
+        const width=2.9-a.locked*3;
+        this.sprites.draw(WAVE,a.target.x,elevation(a.target)+.31,a.target.z,width,width,0,0xff654b,.91,1);
+      }
+    }
     if (b.time - this.last >= .09) {
       this.last = b.time;
       for (const a of b.actors) {
         if (!visible(a) || !inView(a.x, a.z)) continue;
         const { x, z, radius: r } = a;
-        if (a.kind === 'heli' && this.count < MAX * .75) {
+        if (a.burnUntil > b.time) {
+          this.emit(FIRE,x+(Math.random()-.5)*r,.72,z,.92+r*.39,.26,.65,0xff701c,.95,.69,.21,1.86,.18);
+          this.emit(CLOUD,x,1.01,z,.74,1.34,1.3,0x423734,.64,0,.48,1.9,.26);
+        }
+        if (a.spec.group===4 && a.moving && this.count < MAX*.8) {
+          const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw);
+          for (const sign of [-1,1]) {
+            const u=x-dx*1.34+dz*sign*.31, v=z-dz*1.34-dx*sign*.31;
+            this.emit(HALO,u,elevation(a)+.62,v,1.21,.21,.26,a.kind==='hawk' ? 0xff8231 : 0x75deff,1,1,-dx*2,0,-dz*2);
+            this.emit(CLOUD,u,elevation(a)+.58,v,.36,.91,1.08,0xf4faff,.38,0,-dx*.93,.01,-dz*.93);
+          }
+        }
+        if (a.spec.group === 3 && this.count < MAX * .75) {
           const a1 = b.time * 11 + a.id;
           const dx = Math.cos(a1), dz = Math.sin(a1);
           this.emit(CLOUD, x + dx, .35, z + dz, 1.98, 1.94, .77, 0xe4ca98, .33, 0, dx * 3.1, .33, dz * 3.1);
@@ -279,9 +497,9 @@ export class Effects {
           }
         }
         if (a.build > 0) {
-          this.sparks(x + (Math.random() - .5) * r, a.spec.height * (1 - a.build / a.spec.seconds), z + r * .76, 2, 1.7);
+          this.sparks(x + (Math.random() - .5) * r, a.spec.height * (1 - a.build / a.buildTime), z + r * .76, 2, 1.7);
         } else if (a.hp < a.spec.hp * .49 && r > .6) {
-          const y = altitude(a.kind) + a.spec.height * .87;
+          const y = elevation(a) + a.spec.height * .87;
           this.emit(CLOUD, x, y, z, .67 * r, 1.75 * r, 2.4, 0x302e2d, .72, 0, .83, 1.79, .21);
           if (a.hp < a.spec.hp * .3) {
             this.emit(FIRE, x, y, z, r * (1 + Math.random() * .6), .17, .59, 0xff8c1c, .92, .58, .39, 2.14);
@@ -313,7 +531,7 @@ export class Effects {
       } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : r, p.spin, p.color, opacity, p.glow);
     }
     for (const s of b.shots) {
-      if (!s.visible) continue;
+      if (!s.visible || s.age + delay < 0) continue;
       flight(s, delay);
       if (inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
     }

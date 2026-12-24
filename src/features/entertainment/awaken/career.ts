@@ -1,4 +1,4 @@
-import { BUILDINGS, TROOPS, SPECS, type Kind, type Profile, clamp } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -15,7 +15,7 @@ function ranks() {
     for (let i = 1; i <= count; i++) {
       const index = list.length;
       list.push({ name: count === 1 ? title : title + ' ' + i, index, stars,
-        cap: 1 + Math.floor(index / 5), total: 3 + index });
+        cap: Math.min(10, 1 + Math.floor(index / 5)), total: 3 + index });
       stars += 3 + Math.floor(index / 6);
     }
   }
@@ -28,15 +28,20 @@ export const labels = {
   hp: ['Máu', 'HP'], armor: ['Giáp', 'điểm'], damage: ['Hỏa lực', '/phát'],
   range: ['Tầm bắn', 'ô'], cycle: ['Tốc độ bắn', 'lần/phút'], sight: ['Tầm nhìn', 'ô'],
   speed: ['Di chuyển', 'ô/phút'], splash: ['Bán kính nổ', 'ô'],
-  production: ['Sản xuất', '%'], income: ['Tiếp tế', '/giây'], zone: ['Vùng xây', 'ô'],
-  repairRange: ['Tầm sửa', 'ô'], heal: ['Hồi máu', 'HP/giây'],
+  production: ['Giảm thời gian', '%'], income: ['Tiếp tế', '/phút'], zone: ['Vùng xây', 'ô'],
+  heal: ['Sửa chữa', 'HP/giây'],
 };
 export type Stat = keyof typeof labels;
 export type Levels = Partial<Record<Stat, number>>;
-export type Career = { stars: number; upgrades: Partial<Record<Kind, Levels>>; wins: number; games: number; best: number };
+export type Career = { faction: Faction; stars: number; upgrades: Partial<Record<Kind, Levels>>; wins: number; games: number; best: number };
 export type Report = { stars: number; intact: boolean; captured: boolean; before: number; after: number; earned: number };
 
-export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => !!SPECS[kind][key]);
+export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => {
+  const s = SPECS[kind];
+  if (key === 'cycle' && kind === 'super') return true;
+  if (key in s.growth) return !!s.growth[key as keyof Profile['growth']];
+  return key === 'zone' ? kind === 'yard' : !!s[key];
+});
 export const spentLevels = (levels: Levels) => Object.values(levels).reduce((n, l) => n + l, 0);
 export const price = (level: number) => 1 + Math.floor(level / 3);
 export function credits(c: Career) {
@@ -57,38 +62,42 @@ export function research(c: Career, kind: Kind, stat: Stat, delta: 1 | -1): Care
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
-export function profile(kind: Kind, levels: Levels = {}, tier = 1): Profile {
-  const s = SPECS[kind], t = tier - 1;
-  const value = (key: Stat) => levels[key] ?? 0;
-  const result = { ...s,
-    hp: Math.round(s.hp * (1 + .05 * value('hp') + .18 * t)),
-    armor: s.armor + 3 * value('armor') + 7 * t,
-    sight: s.sight + value('sight') * .5 + t,
-    speed: round(s.speed * (1 + .025 * value('speed'))),
-    damage: round(s.damage * (1 + .055 * value('damage') + .15 * t)),
-    range: s.range ? s.range + value('range') * .25 + t : 0,
-    cycle: s.cycle / (1 + .035 * value('cycle') + .08 * t),
-    income: s.income ? round(s.income + .25 * value('income') + t) : 0,
-    production: s.production ? s.production + value('production') * 4 + t * 20 : 0,
-    zone: s.zone ? s.zone + value('zone') * .5 + t * 2 : 0,
-    heal: s.heal ? s.heal + value('heal') + 3 * t : 0,
-    repairRange: s.repairRange ? s.repairRange + value('repairRange') * .5 + t : 0,
-  };
-  if (s.splash) result.splash = round(s.splash + .1 * value('splash'));
-  return result;
+export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'): Profile {
+  const s = SPECS[kind], p = { ...s };
+  const lv = (k: Stat) => Math.min(10, levels[k] ?? 0);
+  for (const key of STATS) {
+    const add = s.growth[key] * lv(key);
+    if (key === 'cycle') {
+      if (kind === 'super') p.cycle = 180 - 5 * lv(key);
+      else if (s.cycle) p.cycle = 60 / (60 / s.cycle + add);
+    } else if (key === 'speed') p.speed += add / 60;
+    else p[key] = round(s[key] + add);
+  }
+  if (kind === 'super') {
+    p.gun = faction === 'kc' ? 'nuke' : 'orbital';
+    p.name = faction === 'kc' ? 'Tên Lửa Hạt Nhân' : 'Hệ Thống Không Gian';
+  }
+  if (kind === 'bunker' && faction === 'ld') p.gun = 'rocket';
+  if (s.income) p.income += (kind === 'hq' ? 2 : 5) * lv('income');
+  if (s.production) p.production = 100 / (1 - .03 * lv('production'));
+  if (kind === 'yard') p.zone = p.repairRange = 12 + .5 * lv('zone');
+  if (s.heal) p.heal = round(s.heal * (1 + (kind === 'yard' ? .05 : .06) * lv('heal')));
+  return p;
 }
 
 export function statText(s: Profile, key: Stat) {
-  const n = s[key] ?? 0;
+  const n = s[key];
+  if (key === 'production') return String(round(100 - 10000 / s.production));
+  if (key === 'cycle' && s.qs === 25) return String(n);
   return round(key === 'cycle' && n ? 60 / n : key === 'speed' ? 60 * n : n).toLocaleString('vi-VN');
 }
 
 export function ability(s: Profile) {
-  const traits: string[] = [];
-  if (s.gun) traits.push(s.antiAir ? 'Đánh đất và không' : 'Chỉ đánh đất');
-  if (s.speed) traits.push(s.air ? 'Vượt sông' : 'Chiếm trạm');
+  const traits: string[] = ['HQ ' + s.hq];
+  if (s.producer) traits.push(SPECS[s.producer].name + ' ' + s.tier, TARGETS[s.group]);
+  if (s.group === 4) traits.push('Cần Sân Bay', 'Bay lướt');
+  else if (s.speed) traits.push(s.mobile ? 'Vừa đi vừa bắn' : 'Dừng để bắn');
   if (s.size) traits.push(s.size + ' × ' + s.size + ' ô', 'Tối đa ' + s.limit);
-  if (s.producer) traits.push(SPECS[s.producer].name);
   return traits.join(' · ');
 }
 
@@ -101,20 +110,27 @@ export function finish(c: Career, won: boolean, seconds: number, captured: boole
   return { next, report };
 }
 
+// Keep v2 saves readable and carry investments over to the corresponding roles.
+// Obsolete stats automatically return their points through credits().
+const legacy: Partial<Record<Kind, string>> = {
+  lynx: 'rifle', scorpion: 'rpg', coyote: 'scout', jaguar: 'tank',
+  mammoth: 'guns', porcupine: 'aa', dragonfly: 'heli', hawk: 'drone',
+};
 const KEY = 'ql2.awaken.career.v2';
 export function loadCareer(): Career {
-  const empty: Career = { stars: 0, upgrades: {}, wins: 0, games: 0, best: 0 };
+  const empty: Career = { faction: 'kc', stars: 0, upgrades: {}, wins: 0, games: 0, best: 0 };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
     const count = (n: number) => Number.isSafeInteger(n) && n >= 0 ? n : 0;
-    const career = { ...empty, stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
+    const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
       best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0 };
     const rank = rankOf(career.stars);
     for (const kind of [...BUILDINGS, ...TROOPS]) {
       const levels: Levels = {};
       for (const stat of statsOf(kind)) {
-        const lv = clamp(count(raw.upgrades?.[kind]?.[stat]), 0, Math.min(rank.cap, rank.total - spentLevels(levels)));
+        const old = legacy[kind];
+        const lv = clamp(count(raw.upgrades?.[kind]?.[stat] ?? (old && raw.upgrades?.[old]?.[stat])), 0, Math.min(rank.cap, rank.total - spentLevels(levels)));
         if (lv) levels[stat] = lv;
       }
       if (spentLevels(levels)) career.upgrades[kind] = levels;

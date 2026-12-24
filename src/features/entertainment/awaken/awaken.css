@@ -673,3 +673,103 @@
 @media (orientation: portrait) {
   .aw-landscape-note { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-bottom: 9px; color: var(--ice); }
 }
+
+/* Kháng Chiến uses field paint and stencil-like edges. Liên Đoàn uses glass and alloy. */
+.aw-root[data-faction="kc"] {
+  --ice: #ffb8ad;
+  --line: #f4c7c341;
+  --army: #e57373;
+  --plate: #352728;
+}
+.aw-root[data-faction="ld"] {
+  --ice: #a5dcff;
+  --line: #cfe2f341;
+  --army: #64b5f6;
+  --plate: #122b45;
+}
+.aw-factions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 12px 0; }
+.aw-root .aw-factions button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: flex-start;
+  font-size: 15px;
+  color: #b7bbc1;
+  border: 1px solid #ffffff38;
+  border-left-width: 4px;
+  background: #091322dd;
+  border-radius: 4px;
+  padding: 9px 12px;
+}
+.aw-factions small { font-size: 11px; font-weight: 700; }
+.aw-factions button[data-army="kc"][aria-pressed="true"] {
+  color: #f4c7c3; border-color: #e57373; background: linear-gradient(115deg,#763b35,#261e21);
+}
+.aw-factions button[data-army="ld"][aria-pressed="true"] {
+  color: #cfe2f3; border-color: #64b5f6; background: linear-gradient(115deg,#205784,#0c2037);
+}
+.aw-root[data-faction="kc"] .aw-panel {
+  background: repeating-linear-gradient(-45deg,#ffffff04 0 2px,transparent 2px 6px),linear-gradient(110deg,#422e2afe,#1c191aef);
+  border-radius: 3px;
+  border-top: 2px solid #bf6855;
+}
+.aw-root[data-faction="kc"] .aw-management { background: radial-gradient(ellipse at 75% 0,#523831,#231b1a 60%,#151718); }
+.aw-root[data-faction="kc"] .aw-card:not([data-locked]),
+.aw-root[data-faction="kc"] .aw-roster button[aria-pressed="true"],
+.aw-root[data-faction="kc"] .aw-tools button[aria-pressed="true"] {
+  background: linear-gradient(135deg,#634039,#392726); border-color: #ad7061;
+}
+.aw-root[data-faction="ld"] .aw-panel {
+  background: linear-gradient(145deg,#233e5af7,#0b192bf7);
+  border-color: #8acaff55;
+  border-radius: 12px;
+  box-shadow: inset 0 1px #cfe2f37a,0 3px 16px #04223a70;
+}
+.aw-root[data-faction="ld"] .aw-management { background: radial-gradient(ellipse at 75% 0,#214f7a,#0c1b32 60%,#09101b); }
+.aw-root[data-faction="ld"] .aw-card:not([data-locked]) {
+  border-radius: 10px; background: linear-gradient(145deg,#375b81,#142a42);
+}
+.aw-root .aw-catalog .aw-row, .aw-root .aw-building .aw-icon { background: var(--plate); }
+.aw-root .aw-portrait { background-size: cover; background-position: center; }
+.aw-root .aw-roster .aw-switch, .aw-root .aw-refund {
+  color: var(--ice); border: 1px solid var(--army); border-radius: 5px; margin: 4px 0 8px;
+}
+.aw-root .aw-roster .aw-switch { background: var(--plate); justify-content: center; }
+.aw-root .aw-refund { font-size: 12px; }
+.aw-root .aw-matchups { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; }
+.aw-matchups span, .aw-upgrades span { background: #0003; color: #e4eaf1; font-size: 11px; padding: 6px; text-align: center; }
+.aw-matchups b { display: block; font-size: 14px; color: #fbb197; }
+.aw-matchups b[data-factor="strong"] { color: #a6efc5; }
+.aw-upgrades { display: flex; flex-wrap: wrap; gap: 4px; }
+.aw-meta { flex-wrap: wrap; gap: 3px 6px; }
+.aw-meta b, .aw-base-strip [data-locked] small { color: var(--sun); }
+.aw-root .aw-strip .aw-skill { color: #ffde90; background: #db8f312e; }
+.aw-strip .aw-skill > svg { color: #ffcf6c; }
+.aw-root .aw-strip button[data-locked] { opacity: .68; }
+.aw-hq-level { color: var(--ice); }
+@media (max-width: 830px) {
+  .aw-root .aw-matchups { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .aw-meta { font-size: 10px; }
+  .aw-root .aw-card .aw-unit b { overflow-wrap: anywhere; }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .aw-factions { margin: 5px 0; }
+  .aw-root .aw-factions button { font-size: 13px; padding: 3px 7px; min-height: 36px; }
+  .aw-factions small { font-size: 10px; }
+  .aw-root .aw-brief h2 { font-size: 17px; }
+  .aw-root .aw-hq-level { padding-inline: 6px; font-size: 11px; }
+}
+.aw-compare { margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; }
+.aw-compare summary { color: var(--ice); cursor: pointer; font-weight: 900; }
+.aw-compare label { display: flex; align-items: center; gap: 9px; margin: 10px 0; }
+.aw-compare label b { color: var(--sun); }
+.aw-compare input { flex: 1; min-width: 55px; accent-color: var(--army); touch-action: pan-y; }
+.aw-compare div { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 4px; padding: 5px 0; text-align: right; border-bottom: 1px solid var(--line); }
+.aw-compare div > :first-child { text-align: left; }
+.aw-compare div > :nth-child(2) { color: #ffb6aa; }
+.aw-compare div > :nth-child(3) { color: #91d6ff; }
+.aw-compare p { font-size: 11px; color: #cfdbdf; margin-top: 7px; }
+@media (max-width: 480px) {
+  .aw-compare { font-size: 10px; padding: 7px; }
+  .aw-compare div { gap: 2px; }
+}

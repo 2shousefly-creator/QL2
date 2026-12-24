@@ -73,7 +73,7 @@ export class AudioBus {
   combat(e: Impact, pan: number) {
     if (e.type === 'built') this.ping();
     else if (e.type === 'ruin') this.play('blast', pan);
-    else if (e.type === 'shot') this.play(e.gun === 'burst' || e.gun === 'flak' ? 'burst' : e.gun === 'rocket' ? 'engine' : 'gun', pan);
+    else if (e.type === 'shot') this.play(e.gun === 'burst' ? 'burst' : e.gun === 'rocket' ? 'engine' : 'gun', pan);
     else if (e.size) this.play('blast', pan);
   }
 

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { HOME, BRIDGES, RELAYS, RIDGES, X, Z, shore } from './arsenal';
+import { HOME, FORESTS, BRIDGES, RELAYS, RIDGES, X, Z, shore } from './arsenal';
 import { Kit, paintCanvas, seed, texture } from './mesh';
 import { ready, type Battle } from './battle';
 
@@ -166,6 +166,28 @@ function desert(image: HTMLImageElement | null, m: Kit) {
   for (const r of RIDGES) {
     bluff(r.x, r.z, r.radius, r.radius * .98);
     bluff(r.x - 1.1, r.z - .4, r.radius * .57, r.radius * 1.29);
+  }
+  // Sparse trees and a low canopy leave sight lines to friendly scouts.
+  for (const grove of FORESTS) {
+    const {x,z,radius:r} = grove;
+    stain(x,z,r*1.6,r*1.6,'#1b3213ff');
+    ctx.beginPath();
+    ctx.arc(x,z,r,0,Math.PI*2);
+    ctx.fillStyle = '#44602b7a';
+    ctx.fill();
+    ctx.setLineDash([.32,.23]);
+    ctx.strokeStyle = '#bdd4779c';
+    ctx.lineWidth = .09;
+    ctx.stroke();
+    for (let j=0;j<24;j++) {
+      const t = j*2.4 + rand()*.31, d = r*Math.sqrt(rand())*.92;
+      const px=x+Math.cos(t)*d, pz=z+Math.sin(t)*d;
+      const tall = j%4===0, h = tall ? 1.32+rand()*.65 : .38+rand()*.43;
+      stain(px+.39,pz+.21,1.78,1.03,'#16200aaf');
+      if (tall) m.tube(0x604531,px,h*.29,pz,.114,h*.63,5,.08);
+      m.tube(j%2 ? 0x455f2a : 0x586a32,px,h*.53,pz,.48+rand()*.24,h*.64,6,.34,0,0,t);
+      m.tube(j%3 ? 0x829542 : 0x698139,px+.09,h*.84,pz-.09,.48,h*.4,6,.18,0,0,t);
+    }
   }
   for (let i = 0; i < 1170; i++) {
     const x = rand() * X * 2 - X, z = rand() * Z * 2 - Z;
