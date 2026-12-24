@@ -5,7 +5,7 @@ import {
   Plus, Radar, RotateCcw, Shield, Target, Trophy, Users, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
-import { BUILDINGS, SPECS, TROOPS, timer } from './arsenal';
+import { BUILDINGS, SPECS, TROOPS, X as MAP_X, Z as MAP_Z, timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP } from './battle';
 import { Commander } from './commander';
@@ -248,7 +248,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
         </div>
       </div>
       <div className="aw-map aw-panel">
-        <canvas width={320} height={216} ref={mini} aria-label="Bản đồ nhỏ" />
+        <canvas width={MAP_X * 4} height={MAP_Z * 4} ref={mini} aria-label="Bản đồ nhỏ" />
         <button onClick={() => cmd.home()} className={attack ? 'aw-alarm' : ''}>
           <Home size={13} />{attack ? 'Bị tấn công' : 'Căn cứ'} <strong>{Math.max(0, Math.ceil(b.hqs[0].hp / b.hqs[0].spec.hp * 100))}%</strong>
         </button>

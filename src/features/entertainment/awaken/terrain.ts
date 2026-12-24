@@ -3,7 +3,8 @@ import { HOME, BRIDGES, RELAYS, RIDGES, X, Z, shore } from './arsenal';
 import { Kit, paintCanvas, seed, texture } from './mesh';
 import { ready, type Battle } from './battle';
 
-const EXTENT = 112, DEPTH = 84;
+// Keep the floor under the camera even at the map edges at minimum zoom.
+const EXTENT = X + 20, DEPTH = Z + 16;
 const dark = 0x414342, slab = 0x9b8c72, sun = 0xe4ac56;
 
 // Shorelines and the walkable grid share the same curve. Bridge decks sit
@@ -64,15 +65,16 @@ function bridge(m: Kit, z: number) {
 }
 
 function desert(image: HTMLImageElement | null, m: Kit) {
-  const ctx = paintCanvas(3360, 2520);
+  const px = 15;
+  const ctx = paintCanvas(EXTENT * 2 * px, DEPTH * 2 * px);
   const rand = seed(409);
-  const px = ctx.canvas.width / (EXTENT * 2);
   ctx.scale(px, px);
   ctx.translate(EXTENT, DEPTH);
   ctx.fillStyle = '#ce9969';
   ctx.fillRect(-EXTENT, -DEPTH, EXTENT * 2, DEPTH * 2);
   if (image) {
-    for (let i = -4; i <= 3; i++) for (let j = -3; j <= 2; j++) {
+    const cols = Math.ceil(EXTENT / 28), rows = Math.ceil(DEPTH / 28);
+    for (let i = -cols; i < cols; i++) for (let j = -rows; j < rows; j++) {
       ctx.save();
       ctx.translate(i * 28 + 14, j * 28 + 14);
       ctx.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
@@ -93,8 +95,9 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
   };
-  for (let i = 0; i < 490; i++) {
-    stain(rand() * 180 - 90, rand() * 128 - 64, rand() * 11 + 1, rand() * 5 + 1, i % 2 ? '#faf0b53d' : '#7136133b');
+  for (let i = 0; i < 900; i++) {
+    stain((rand() * 2 - 1) * (X + 10), (rand() * 2 - 1) * (Z + 10),
+      rand() * 11 + 1, rand() * 5 + 1, i % 2 ? '#faf0b53d' : '#7136133b');
   }
   const road = (x: number, z: number, tx: number, tz: number, size: number) => {
     ctx.save();
@@ -117,12 +120,13 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     ctx.restore();
   };
   for (const s of [-1, 1]) {
+    const junction = s * Math.round(HOME * .65);
     for (const z of BRIDGES) {
-      road(s * 5, z, s * 39, z, 3.5);
-      road(s * 39, z, s * (HOME - 1), 0, 3.5);
+      road(s * 5, z, junction, z, 3.5);
+      road(junction, z, s * (HOME - 1), 0, 3.5);
     }
-    for (let i = 0; i < 165; i++) {
-      const z = i * .72 - 59, w = shore(z);
+    for (let i = 0, z = -Z - 5; z <= Z + 5; i++, z += .72) {
+      const w = shore(z);
       if (BRIDGES.some(b => Math.abs(z - b) < 3.75)) continue;
       stain(s * (w + .4), z, 2.8, 2.16, '#36271895');
       const r = .25 + rand() * .47;

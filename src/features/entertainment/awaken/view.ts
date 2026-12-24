@@ -2,6 +2,7 @@ import { HOME, X, Z, clamp, type Point } from './arsenal';
 
 export const PITCH = Math.PI * .29;
 export const SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
+const CELL_SCALE = 1.65;
 export class View {
   x = -HOME + 4;
   z = -.6;
@@ -21,7 +22,7 @@ export class View {
   updateZoom(value: number, sx = this.width / 2, sy = this.height / 2) {
     const before = this.ground(sx, sy);
     this.zoom = clamp(value, .3, 2.75);
-    this.scale = Math.max(this.width / 100, this.height / (SIN * 76),
+    this.scale = CELL_SCALE * Math.max(this.width / 100, this.height / (SIN * 76),
       this.zoom * Math.min(this.width / 21, this.height / 17.4));
     const after = this.ground(sx, sy);
     this.pan(this.x + before.x - after.x, this.z + before.z - after.z);

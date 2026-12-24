@@ -79,19 +79,23 @@ export const SPECS: Record<Kind, Profile> = {
     235, 8, .93, 1.1, 6.8, 19, 'bomb', 5.75, 125, 18, { splash: 3.2, air: true }),
 };
 
-export const HOME = 60;
-export const X = 80;
-export const Z = 54;
-export const BRIDGES = [-36, -17, 0, 17, 36];
-export const RELAYS = [{ x: -8, z: -17 }, { x: 8, z: 17 }, { x: 21, z: -36 }, { x: -21, z: 36 }];
+// Half-extents in cells, measured from the central bridge.
+export const X = 108;
+export const Z = 80;
+export const HOME = X * 3 / 4;
+export const BRIDGES = [-53, -25, 0, 25, 53];
+export const RELAYS = [
+  { x: -11, z: BRIDGES[1] }, { x: 11, z: BRIDGES[3] },
+  { x: 28, z: BRIDGES[0] }, { x: -28, z: BRIDGES[4] },
+];
 export const RIDGES = [-1, 1].flatMap(s => [-1, 1].flatMap(t => [
-  { x: 15 * s, z: 8.5 * t, radius: 3.8 },
-  { x: 6 * s, z: 26 * t, radius: 2.6 },
-  { x: 30 * s, z: 25 * t, radius: 3.3 },
-  { x: 34 * s, z: 8 * t, radius: 3.7 },
-  { x: 55 * s, z: 32 * t, radius: 5.3 },
-  { x: 13 * s, z: 47 * t, radius: 4.2 },
-  { x: 44 * s, z: 46 * t, radius: 3.1 },
+  { x: 20 * s, z: 12.5 * t, radius: 3.8 },
+  { x: 8 * s, z: 38 * t, radius: 2.6 },
+  { x: 40 * s, z: 37 * t, radius: 3.3 },
+  { x: 46 * s, z: 12 * t, radius: 3.7 },
+  { x: 74 * s, z: 47 * t, radius: 5.3 },
+  { x: 18 * s, z: 70 * t, radius: 4.2 },
+  { x: 59 * s, z: 68 * t, radius: 3.1 },
 ]));
 export const UPGRADE = 380;
 export const BUILD_LIMIT = 2;

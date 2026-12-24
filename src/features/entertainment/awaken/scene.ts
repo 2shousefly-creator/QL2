@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { altitude } from './arsenal';
+import { X, Z, altitude } from './arsenal';
 import { STEP, visible, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
 import { Canyon } from './terrain';
@@ -43,7 +43,7 @@ export class Battlefield {
     this.scene.add(new T.HemisphereLight(0xfff8ed, 0xb9acc4, 1.86), sun, sun.target);
     this.landscape = new Canyon(this.scene, this.material, sand);
     this.vfx = new Effects(this.scene);
-    const shade = new T.Mesh(new T.PlaneGeometry(166, 114).rotateX(-Math.PI / 2),
+    const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
       new T.ShadowMaterial({ color: 0x201923, opacity: .53, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
