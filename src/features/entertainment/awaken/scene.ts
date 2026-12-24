@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { X, Z, clamp } from './arsenal';
+import { SPECS, X, Z, clamp, type Kind, type Side, type Faction } from './arsenal';
+import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
 import { Canyon } from './terrain';
@@ -9,7 +10,7 @@ import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { COS, PITCH, SIN, View } from './view';
 
-type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh };
+type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh; fit: number };
 const normal = new T.Color(1, 1, 1);
 const hit = new T.Color(2.12, 1.38, .91);
 const damaged = new T.Color(.65, .61, .57);
@@ -27,6 +28,10 @@ export class Battlefield {
   private renderer: T.WebGLRenderer;
   private batches = new Map<string, Batch>();
   private transform = new T.Object3D();
+  private preview = new T.Group();
+  private previewPaint = new T.MeshLambertMaterial({
+    vertexColors:true, transparent:true, opacity:.72, depthWrite:false,
+  });
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
     private reduced: boolean, sand: HTMLImageElement | null) {
@@ -51,7 +56,7 @@ export class Battlefield {
       new T.ShadowMaterial({ color: 0x201923, opacity: .53, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
-    this.scene.add(shade);
+    this.scene.add(shade,this.preview);
     this.camera.rotation.x = -PITCH;
   }
 
@@ -77,17 +82,46 @@ export class Battlefield {
     return mesh;
   }
 
-  private batch(a: Actor) {
-    const key = a.kind + a.side + '-' + a.tier;
+  private batch(kind: Kind, side: Side, faction: Faction, tier: number) {
+    const key = kind + side + '-' + tier;
     let batch = this.batches.get(key);
     if (!batch) {
-      const parts = model(a.kind, a.faction, a.tier);
-      const max = a.spec.limit ?? Math.ceil(260 / a.spec.qs);
-      batch = { body: this.allocate(parts.body, max) };
-      if (parts.part) batch.part = this.allocate(parts.part, max * (a.radius < .6 ? 2 : 1));
+      const spec = SPECS[kind], parts = model(kind, faction, tier);
+      const max = spec.limit ?? Math.ceil(260 / spec.qs);
+      // Even protruding base plates and upgrade armour fit inside touching
+      // foundations. The moving turret and barrel are free to overhang.
+      let fit = 1;
+      if (spec.size) {
+        parts.body.computeBoundingBox();
+        const {min,max} = parts.body.boundingBox!;
+        fit = Math.min(1, (spec.radius-.025) / Math.max(-min.x,max.x,-min.z,max.z));
+      }
+      batch = { body: this.allocate(parts.body, max), fit };
+      if (parts.part) batch.part = this.allocate(parts.part, max * (spec.radius < .6 ? 2 : 1));
       this.batches.set(key, batch);
     }
     return batch;
+  }
+
+  private drawPreview(b: Battle, plan: Placement | null) {
+    const ghost = this.preview;
+    ghost.visible = !!plan;
+    if (!plan) return;
+    const {kind,point} = plan;
+    if (ghost.name !== kind) {
+      ghost.clear();
+      ghost.name = kind;
+      const {body,part,fit} = this.batch(kind,0,b.factions[0],1);
+      for (const source of [body,part]) if (source) {
+        const piece = new T.Mesh(source.geometry,this.previewPaint);
+        piece.renderOrder = 2;
+        ghost.add(piece);
+      }
+      ghost.scale.set(fit,1,fit);
+    }
+    const blocked = b.grid.footprintError(0,kind,point);
+    this.previewPaint.color.setHex(blocked ? 0xff705a : 0xa0ffeb);
+    ghost.position.set(point.x,.19,point.z);
   }
 
   private commit(mesh: T.InstancedMesh, color: T.Color, a: Actor) {
@@ -98,7 +132,7 @@ export class Battlefield {
   }
 
   private drawActor(a: Actor, alpha: number, now: number) {
-    const { body, part } = this.batch(a);
+    const { body, part, fit: baseFit } = this.batch(a.kind,a.side,a.faction,a.tier);
     const m = this.transform;
     const x = a.oldX + (a.x - a.oldX) * alpha, z = a.oldZ + (a.z - a.oldZ) * alpha;
     const y = a.landed ? .49 : elevation(a) + (a.spec.air ? Math.sin(now * 2.95 + a.id) * .13 : .16);
@@ -108,7 +142,7 @@ export class Battlefield {
     const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? Math.PI : 0);
     const scale = a.build ? Math.max(.07, 1 - a.build / a.buildTime) : 1;
     // Readable silhouettes at overview zoom without changing collision or range.
-    const fit = a.spec.size ? Math.min(1,a.radius * 2 / a.spec.modelSize) :
+    const fit = a.spec.size ? baseFit :
       walking ? clamp(17 / this.view.scale,1.1,1.62) : a.spec.speed && !a.spec.air ? clamp(13 / this.view.scale,1,1.19) : parkingScale(a);
     m.scale.set(fit, walking ? fit : scale, fit);
     m.position.set(x, y, z);
@@ -139,7 +173,7 @@ export class Battlefield {
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
 
-  render(b: Battle, dt: number, delay: number, selected: Actor[]) {
+  render(b: Battle, dt: number, delay: number, selected: Actor[], plan: Placement | null) {
     this.stroke.begin();
     this.marked.clear();
     for (const a of selected) {
@@ -183,6 +217,7 @@ export class Battlefield {
       this.upload(batch.body);
       if (batch.part) this.upload(batch.part);
     }
+    this.drawPreview(b,plan);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam);
   }

@@ -1,7 +1,8 @@
-import { clamp, SPECS, X, Z, type Base, type Point, type Unit } from './arsenal';
+import { clamp, SPECS, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { cast, skillName } from './combat';
-import { alive, Battle, elevation, canHit, ready, snapBuilding, visible, type Actor } from './battle';
-import { View, SIN } from './view';
+import { alive, Battle, elevation, canHit, ready, visible, type Actor } from './battle';
+import { snapBuilding } from './construction';
+import { View, COS, SIN } from './view';
 import type { AudioBus } from './audio';
 
 import type { Career } from './career';
@@ -9,6 +10,7 @@ import type { Career } from './career';
 type Mode = 'box' | 'rush' | 'rally' | 'global' | 'skill' | null;
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 285;
+export type Placement = { kind: Base; spec: Profile; point: Point };
 
 export class Commander {
   readonly b: Battle;
@@ -28,7 +30,9 @@ export class Commander {
   }
   mode: Mode = null;
   menu: 'build' | 'train' | null = null;
-  placement: { kind: Base; point: Point | null } | null = null;
+  placement: Placement | null = null;
+  private placementHold?: number;
+  private grip: { offset: Point; cursor: Cursor } | null = null;
   box: { start: Cursor; end: Cursor } | null = null;
   marker: (Point & { until: number }) | null = null;
   paused = true;
@@ -63,6 +67,7 @@ export class Commander {
 
   resetTools() {
     this.forgetTap();
+    this.releasePreview();
     this.aimPoint = null;
     this.mode = this.menu = this.placement = this.box = null;
   }
@@ -118,28 +123,71 @@ export class Commander {
 
   plan(kind: Base) {
     this.resetTools();
-    // Prefer the selected construction yard or the closest coverage source.
-    const d = (a: Actor) => Math.hypot(a.x - this.view.x, a.z - this.view.z);
-    const home = this.base?.spec.zone && !this.base.side && ready(this.base) ? this.base :
-      this.b.actors.filter(a => !a.side && a.spec.zone && ready(a)).sort((a, b) => d(a) - d(b))[0] ?? this.b.hqs[0];
-    this.view.pan(home.x, home.z);
-    this.placement = { kind, point: null };
-    // A valid initial site lets small screens place even a large hangar with
-    // one confirmation. Tapping the terrain moves this preview before payment.
-    for (let radius = 8; radius <= home.spec.zone && !this.placement.point; radius += 2) {
-      for (let j = 0; j < 24; j++) {
-        const a = (j + 3) * Math.PI / 12;
-        const p = snapBuilding(kind, { x: home.x + Math.cos(a) * radius, z: home.z + Math.sin(a) * radius });
-        if (!this.b.siteError(0, kind, p)) { this.placement.point = p; break; }
-      }
-    }
-    if (this.placement.point) this.view.pan(this.placement.point.x - 1, this.placement.point.z);
+    const v = this.view;
+    const point = this.b.grid.suggest(kind,v.ground(v.width/2,v.height*.44));
+    this.placement = { kind, spec:this.b.blueprint(kind), point };
+    // Preserve the view when planning at the edge of a new yard's coverage.
+    const padding = Math.min(v.width*.25, this.placement.spec.radius*v.scale + 14);
+    if (v.screenX(point.x) < padding || v.screenX(point.x) > v.width-padding ||
+        v.screenY(point.z) < padding || v.screenY(point.z) > v.height*.7)
+      v.pan(point.x,point.z + v.height*.06/(v.scale*SIN));
     this.refresh();
+  }
+
+  private releasePreview() {
+    if (this.placementHold != null) window.clearTimeout(this.placementHold);
+    this.placementHold = undefined;
+    this.grip = null;
+  }
+
+  private grabPreview(cursor: Cursor) {
+    const plan = this.placement!;
+    const p = this.view.ground(cursor.x,cursor.y);
+    const dx = plan.point.x-p.x, dz = plan.point.z-p.z;
+    // A roof projects above its foundation in the tilted camera.
+    const { radius, height } = plan.spec;
+    if (Math.abs(dx) <= radius && dz >= -radius && dz <= radius + height*COS/SIN) {
+      // Preserve the point the player grabbed on the building.
+      this.grip = {offset:{x:dx,z:dz},cursor};
+    } else {
+      // A quick drag on empty ground pans as usual. Holding first picks up
+      // the preview instead, even if its old position is now off screen.
+      this.placementHold = window.setTimeout(() => {
+        this.placementHold = undefined;
+        if (this.placement !== plan || this.paused || this.dragged || this.touches.size !== 1) return;
+        this.grip = {offset:{x:0,z:0},cursor};
+        this.dragged = true;
+        this.movePreview(cursor);
+        this.refresh();
+      },200);
+    }
+  }
+
+  private movePreview(cursor: Cursor) {
+    if (!this.placement || !this.grip) return;
+    this.grip.cursor = cursor;
+    const p = this.view.ground(cursor.x,cursor.y);
+    p.x += this.grip.offset.x;
+    p.z += this.grip.offset.z;
+    this.placement.point = snapBuilding(this.placement.kind,p);
+  }
+
+  scrollPreview(dt: number) {
+    if (!this.grip || !this.dragged || !this.placement) return;
+    const v = this.view, cursor = this.grip.cursor;
+    const edge = Math.min(48,v.height*.11);
+    const scroll = (n: number, limit: number) =>
+      clamp((n-limit+edge)/edge,0,1) - clamp((edge-n)/edge,0,1);
+    const dx = scroll(cursor.x,v.width), dz = scroll(cursor.y,v.height);
+    if (!dx && !dz) return;
+    const step = dt * Math.min(520,v.width*.54) / v.scale;
+    v.pan(v.x + dx*step,v.z + dz*step/SIN);
+    this.movePreview(cursor);
   }
 
   confirm() {
     const plan = this.placement;
-    if (!plan?.point) return;
+    if (!plan) return;
     const error = this.b.build(0, plan.kind, plan.point);
     if (error) this.b.notify(error);
     else {
@@ -291,6 +339,7 @@ export class Commander {
 
   clearGesture = () => {
     this.forgetTap();
+    this.releasePreview();
     this.touches.clear();
     this.start = this.box = null;
     this.holding = false;
@@ -320,6 +369,7 @@ export class Commander {
       canvas.setPointerCapture(e.pointerId);
       if (this.touches.size === 2) {
         this.forgetTap();
+        this.releasePreview();
         this.pinched = true;
         this.pinch = span();
         this.zoom = v.zoom;
@@ -333,6 +383,7 @@ export class Commander {
       this.dragged = this.pinched = false;
       this.adding = e.shiftKey;
       this.right = e.button === 2;
+      if (this.placement && !this.right) this.grabPreview(point);
       this.holding = this.mode === 'box' || (e.pointerType === 'mouse' && !this.placement &&
         !this.right && (this.adding || !!this.pick(point)?.spec.speed));
     }, opts);
@@ -351,16 +402,22 @@ export class Commander {
       const dx = point.x - this.start.x, dy = point.y - this.start.y;
       if (!this.dragged && Math.hypot(dx,dy) > 6) {
         this.forgetTap();
+        if (!this.grip) this.releasePreview();
         this.dragged = true;
       }
       if (!this.dragged) return;
+      if (this.grip) { this.movePreview(point); return; }
       if (this.holding) this.box = { start: this.start, end: point };
       else v.pan(this.origin.x - dx / v.scale, this.origin.z - dy / v.scale / SIN);
     }, opts);
     canvas.addEventListener('pointerup', e => {
       if (!this.touches.delete(e.pointerId) || this.paused || this.pinched) return;
-      if (this.box) this.finishBox();
+      if (this.grip && this.dragged) {
+        this.movePreview(cursor(e));
+        this.refresh();
+      } else if (this.box) this.finishBox();
       else if (!this.dragged) this.tap(cursor(e));
+      this.releasePreview();
       this.start = null;
     }, opts);
     canvas.addEventListener('pointercancel', this.clearGesture, opts);
@@ -377,6 +434,10 @@ export class Commander {
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };
       if (this.mode === 'skill') {
         this.aimPoint = p;
+        v.pan(p.x,p.z);
+        this.refresh();
+      } else if (this.placement) {
+        this.placement.point = snapBuilding(this.placement.kind,p);
         v.pan(p.x,p.z);
         this.refresh();
       } else if (e.button === 2 && this.army) this.order(p);

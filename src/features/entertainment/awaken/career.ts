@@ -1,4 +1,4 @@
-import { BUILDINGS, TROOPS, SPECS, cells, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, cells, world, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -80,7 +80,7 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   if (kind === 'bunker' && faction === 'ld') p.gun = 'rocket';
   if (s.income) p.income += (kind === 'hq' ? 4 : 10) * lv('income');
   if (s.production) p.production = 100 / (1 - .03 * lv('production'));
-  if (kind === 'yard') p.zone = p.repairRange = 12 + .5 * lv('zone');
+  if (kind === 'yard') p.zone = p.repairRange = s.zone + world(.5) * lv('zone');
   if (s.heal) p.heal = round(s.heal * (1 + (kind === 'yard' ? .05 : .06) * lv('heal')));
   return p;
 }
@@ -100,6 +100,7 @@ export function ability(s: Profile) {
   if (s.group === 4) traits.push('Cần Sân Bay', 'Bay lướt');
   else if (s.speed) traits.push(s.mobile ? 'Vừa đi vừa bắn' : 'Dừng để bắn');
   if (s.size) traits.push(s.size + ' × ' + s.size + ' ô', 'Tối đa ' + s.limit);
+  if (s.zone) traits.push('Vùng xây ' + statText(s,'zone') + ' ô');
   return traits.join(' · ');
 }
 

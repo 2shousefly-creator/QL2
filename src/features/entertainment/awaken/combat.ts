@@ -1,4 +1,4 @@
-import { clamp, dist2, heading, isAA, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
+import { clamp, dist2, heading, isAA, world, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
 import { alive, aimHeight, elevation, flight, ready, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
@@ -11,10 +11,10 @@ export const combatState = (kind: Kind, s: Profile) => ({
 });
 export type CombatState = ReturnType<typeof combatState>;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
-  a.kind === 'atlas' && b?.spec.air ? 5 : a.spec.range + (a.kind === 'jaguar' && !moving ? 2 : 0);
+  a.kind === 'atlas' && b?.spec.air ? world(5) : a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
 export const skillName = (a: Actor) => a.kind === 'leviathan' ? 'Hủy Diệt' :
   a.kind === 'seraphim' ? 'Trừng Phạt' : a.kind === 'super' ? a.spec.name : '';
-export const skillRadius = (a: Actor) => a.kind === 'leviathan' ? 4 : a.kind === 'seraphim' ? 4.5 : a.spec.splash;
+export const skillRadius = (a: Actor) => a.kind === 'leviathan' ? world(4) : a.kind === 'seraphim' ? world(4.5) : a.spec.splash;
 export const markedArmor = (a: Actor, t: number) => a.spec.armor *
   (1 - (a.shredUntil > t ? a.shred * .1 : 0) - (a.mark > t ? .15 : 0));
 
@@ -41,7 +41,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     gun === 'rocket' || gun === 'warhead' || gun === 'nova' ? 19 : gun === 'sniper' ? 87 : long ? 31 : 48;
   const arc = gun === 'howitzer' ? 5.8 : gun === 'grenade' ? 2 : gun === 'rocket' || gun === 'warhead' ? 1.5 :
     gun === 'nova' || gun === 'plasma' ? 1 : gun === 'napalm' || gun === 'cannon' ? .48 : 0;
-  const duration = clamp(Math.sqrt(dist2(a, p)) / speed, .095, 1.6);
+  const duration = clamp(Math.sqrt(dist2(a, p)) / world(speed), .095, 1.6);
   b.shots.push({
     gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX:p.x, toZ:p.z,
     toY:target ? aimHeight(target) : .34, arc, bend, pierce, age:-delay, duration,
@@ -62,7 +62,7 @@ export function fire(b: Battle, a: Actor, target: Actor) {
   a.fired++;
   launch(b,a,target,target,gun,s.damage * (critical ? 1.25 : 1),s.splash,critical ? .3 : 0,
     gun === 'rocket' || gun === 'plasma' ? (a.fired % 2 ? .46 : -.46) : 0);
-  if (a.kind === 'ares' && a.fired % 5 === 0) launch(b,a,target,target,'grenade',s.damage * .3,1.8);
+  if (a.kind === 'ares' && a.fired % 5 === 0) launch(b,a,target,target,'grenade',s.damage * .3,world(1.8));
   a.reload = s.cycle / rate + Math.max(-STEP, a.reload);
   a.kick = 1;
   a.lastFire = b.time;

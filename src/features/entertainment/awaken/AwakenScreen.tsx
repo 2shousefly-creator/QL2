@@ -44,11 +44,12 @@ function Guide({ close, faction }: { faction: Faction; close: () => void }) {
         <h3><Radar /> Quan sát và chọn quân</h3>
         <p>Kéo để di chuyển bản đồ. Chụm hai ngón hoặc cuộn chuột để thu phóng. Chạm bản đồ nhỏ để nhảy tới một vị trí. Chạm một quân để chọn. Chạm đúp vào quân ta để chọn tất cả quân cùng loại trên màn hình. Chạm đúp vào đất trống để chọn toàn quân. Chạm vào địch khi chưa chọn quân ta để xem thông tin. Chạm tên đơn vị trong thanh lệnh để mở thêm chỉ số. Nhấn <b>Khoanh</b> rồi kéo khung để chọn nhóm. Nhấn biểu tượng binh chủng trong nhóm để lọc.</p>
         <h3><Crosshair /> Đánh hoặc hành quân</h3>
-        <p>Quân tự áp sát mục tiêu lọt vào tầm nhìn. Khi chọn một quân, vòng xanh chỉ tầm nhìn, vòng vàng chỉ tầm bắn. Chạm đất để hành quân và giao chiến dọc đường. Quân cơ động vừa đi vừa bắn. Quân cần đứng yên sẽ dừng lại khai hỏa, rồi đi tiếp khi hết mục tiêu. Chạm địch để tập trung hỏa lực. <b>Đi thẳng</b> rồi chạm đất để vượt qua giao tranh. <b>Dừng</b> để giữ vị trí và tự bắn trong tầm. Chọn <b>Truy kích</b> để tự đuổi địch trở lại.</p>
+        <p>Một ô luôn bằng một ô trên lưới xây dựng. Tầm bắn, tầm nhìn, phạm vi kỹ năng và tốc độ di chuyển đều tính theo lưới này. Quân tự áp sát mục tiêu lọt vào tầm nhìn. Khi chọn một quân, vòng xanh chỉ tầm nhìn, vòng vàng chỉ tầm bắn. Chạm đất để hành quân và giao chiến dọc đường. Quân cơ động vừa đi vừa bắn. Quân cần đứng yên sẽ dừng lại khai hỏa, rồi đi tiếp khi hết mục tiêu. Chạm địch để tập trung hỏa lực. <b>Đi thẳng</b> rồi chạm đất để vượt qua giao tranh. <b>Dừng</b> để giữ vị trí và tự bắn trong tầm. Chọn <b>Truy kích</b> để tự đuổi địch trở lại.</p>
         <h3><Hammer /> Hậu cần</h3>
         <p>HQ tạo 30 tiếp tế/phút, mỗi Trung Tâm Tiếp Tế thêm 130/phút trước nghiên cứu. Đưa quân mặt đất tới thùng vàng trong 2 giây để thu 120 tiếp tế. Giữ quân mặt đất trong vòng tròn trạm vàng 4 giây để chiếm trạm trống và nhận thêm 5 mỗi giây. Nếu có cả hai phe, việc chiếm trạm tạm dừng.</p>
-        <p>Bắt đầu bằng việc xây Xưởng xe. Nhấn <b>Xây dựng</b>, chọn nhà, chạm đất rồi xác nhận. Chọn <b>Gọi quân</b> hoặc chạm nhà sản xuất để xếp tối đa 5 đơn. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
-        <p>Xây Xưởng Xây Dựng để mở rộng phạm vi và sửa nhà lân cận. Ô đỏ bị chặn. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
+        <p>Nhấn <b>Xây dựng</b>, chọn nhà rồi chạm đất hoặc kéo mô hình. Giữ chỗ trống rồi kéo để chuyển nền tới đó. Kéo sát mép để cuộn bản đồ. Nhấn <b>Xây</b> để xác nhận. Có thể đặt sát nhà khác nếu các ô nền đều trống và tâm từng ô nằm trong vùng xây.</p>
+        <p>Chọn <b>Gọi quân</b> hoặc chạm vào nhà sản xuất để xếp tối đa 5 đơn. Nhà sản xuất chỉ hiện những quân đã mở khóa. Thẻ mờ cho biết bạn còn thiếu bao nhiêu tiếp tế hoặc lý do chưa thể đào tạo. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
+        <p>Ô xanh là vị trí trống có thể xây. Ô đỏ trên nền bị chặn. Khi đặt <b>Xưởng Xây Dựng</b>, phần màu vàng cho biết các ô mới sẽ mở khi xây xong. Đặt xưởng gần rìa để mở rộng căn cứ. Xưởng sửa các nhà lân cận trong cùng bán kính. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
         <h3><Radar /> Trinh sát và không chiến</h3>
         <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Ở chế độ Đi thẳng, quân có khả năng vừa đi vừa bắn vẫn khai hỏa trong tầm. Chọn Dừng để triển khai pháo và tận dụng tầm bắn của Jaguar.</p>
         <p>Mỗi Sân Bay phục vụ 2 tiêm kích. Hết 4 tên lửa, máy bay tự quay về nạp. Trực thăng không cần Sân Bay. Chọn Leviathan, Seraphim hoặc siêu vũ khí đã nạp, nhấn kỹ năng rồi chọn điểm và xác nhận khai hỏa. Có thể ngắm bằng bản đồ nhỏ.</p>
@@ -119,7 +120,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
       overlay.height = Math.round(h * dpr);
       hud.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (cmd.paused) {
-        scene.render(b, 0, remaining, cmd.selected);
+        scene.render(b, 0, remaining, cmd.selected, cmd.placement);
         overlays(hud, cmd);
         minimap(radar, cmd);
       }
@@ -159,7 +160,8 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
         remaining += dt;
         while (remaining >= STEP) { b.step(); remaining -= STEP; }
         cmd.cleanup();
-        scene.render(b, dt, remaining, cmd.selected);
+        cmd.scrollPreview(dt);
+        scene.render(b, dt, remaining, cmd.selected, cmd.placement);
         overlays(hud, cmd);
         if (stamp >= nextHud) {
           nextHud = stamp + 125;

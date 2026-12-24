@@ -1,10 +1,11 @@
 import {
-  BRIDGES, BUILD_LIMIT, CELL, CRATES, FORESTS, HOME, HQ_CAP, RELAYS, RIDGES, ROSTER, SPECS, X, Z,
-  altitude, clamp, dist2, heading, hqX, shore, shortTurn, isAA,
+  BRIDGES, BUILD_LIMIT, CELL, CRATES, FORESTS, HOME, HQ_CAP, RELAYS, ROSTER, SPECS, X, Z,
+  altitude, cellText, clamp, dist2, heading, hqX, shortTurn, isAA,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, profile, rankOf, statsOf, type Career, type Levels } from './career';
 import { Contacts, footprint, type Footprint } from './contacts';
+import { ConstructionGrid, snapBuilding } from './construction';
 import { Paths } from './navigation';
 import { advanceCombat, advanceShots, cast, combatState, fire, rangeOf, type CombatState } from './combat';
 
@@ -39,11 +40,6 @@ export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lif
 export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
 const team = (): Army => ({ cash: 580, income: 160, count: 0, kills: 0, losses: 0 });
 
-export function snapBuilding(kind: Base, point: Point) {
-  const offset = (SPECS[kind].size % 2) * CELL / 2;
-  const snap = (v: number) => Math.round((v - offset) / CELL) * CELL + offset;
-  return { x: snap(point.x), z: snap(point.z) };
-}
 export const upgradeOf = (a: Actor) => a.spec.upgrades?.[a.tier - 1];
 export const requiredHQ = (a: Actor) => a.spec.hq + a.tier;
 export const productionLeft = (a: Actor) => a.queue.length
@@ -61,6 +57,7 @@ export function flight(shot: Shot, delay: number) {
 
 export class Battle {
   readonly paths = new Paths();
+  readonly grid = new ConstructionGrid();
   private contacts = new Contacts();
   readonly armies = [team(), team()];
   readonly hqs: Actor[] = [];
@@ -146,6 +143,7 @@ export class Battle {
 
   private obstacles() {
     this.contacts.rebuild(this.actors,this.paths);
+    this.grid.rebuild(this.actors);
   }
 
   notify(message: string, duration = 2.4) {
@@ -167,43 +165,22 @@ export class Battle {
     return total;
   }
 
-  // The preview, placement check and occupied cells use the same footprint.
-  // Validate the entire slab, including shore and ridge clearance. Troops
-  // are relocated only once the player pays for a valid foundation.
-  cellError(side: Side, x: number, z: number) {
-    const half = CELL / 2;
-    if (Math.abs(x) + half > X - 1 || Math.abs(z) + half > Z - 1) return 'Ngoài biên chiến trường';
-    for (let j = .5; j < CELL; j++) {
-      if (Math.abs(x) - half < shore(z - half + j) + 1.5) return 'Không thể xây trên sông hoặc cầu';
-    }
-    const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
-    if (RIDGES.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
-    if (FORESTS.some(r => distance(r) < r.radius ** 2)) return 'Vướng rừng';
-    if (this.crates.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
-    if (RELAYS.some(r => distance(r) < 4.5 ** 2)) return 'Cần chừa lối vào trạm tiếp tế';
-    let covered = false;
-    for (const a of this.actors) {
-      if (a.spec.speed || !alive(a)) continue;
-      const dx = Math.abs(a.x-x), dz = Math.abs(a.z-z);
-      if (Math.max(dx,dz) < a.radius + half + CELL) return 'Cần cách nhà khác ít nhất 1 ô';
-      if (a.side === side && a.spec.zone && ready(a) &&
-          (dx+half)**2 + (dz+half)**2 <= a.spec.zone**2) covered = true;
-    }
-    return covered ? '' : 'Đặt toàn bộ nền trong vùng xây';
+  blueprint(kind: Base) {
+    return profile(kind,this.tech[0][kind],this.factions[0]);
   }
 
-  siteError(side: Side, kind: Base, p: Point) {
+  buildError(side: Side, kind: Base) {
     const spec = SPECS[kind];
     if (this.hqs[side].tier < spec.hq) return 'Cần HQ ' + spec.hq;
     if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần 25 QS trống';
-    if (this.count(side, kind) >= spec.limit!) return 'Đã đạt giới hạn công trình này';
+    if (this.count(side, kind) >= spec.limit!) return 'Đã đủ số lượng';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
-    if (this.actors.filter(a => a.side === side && a.build > 0).length >= BUILD_LIMIT) return 'Hai đội xây dựng đang bận';
-    for (let i = 0; i < spec.size; i++) for (let j = 0; j < spec.size; j++) {
-      const error = this.cellError(side, p.x - spec.radius + (i+.5)*CELL, p.z - spec.radius + (j+.5)*CELL);
-      if (error) return error;
-    }
+    if (this.actors.filter(a => a.side === side && a.build > 0).length >= BUILD_LIMIT) return 'Đội xây đang bận';
     return '';
+  }
+
+  siteError(side: Side, kind: Base, p: Point) {
+    return this.buildError(side,kind) || this.grid.footprintError(side,kind,p);
   }
 
   build(side: Side, kind: Base, point: Point) {
@@ -401,7 +378,7 @@ export class Battle {
   private updateVision() {
     const emitters = this.actors.filter(a => a.kind === 'atlas' && ready(a));
     for (const a of this.actors) {
-      a.covered = emitters.some(b => a.side === b.side && a !== b && dist2(a,b) <= 16);
+      a.covered = emitters.some(b => a.side === b.side && a !== b && dist2(a,b) <= b.spec.detect ** 2);
       const hide = a.kind === 'lynx' ? 5 : a.kind === 'owl' ? 6 : 0;
       a.hidden = !!hide && this.time - a.lastFire >= hide && this.time >= a.exposed &&
         FORESTS.some(r => dist2(a,r) <= r.radius ** 2);
@@ -437,7 +414,7 @@ export class Battle {
         const inRange = d <= (rangeOf(a,b) + b.radius) ** 2;
         if (a.order?.rush && !a.spec.mobile && !b.spec.air) continue;
         if (!inRange && (a.hold || a.order?.rush)) continue;
-        const score = d + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
+        const score = d / (CELL * CELL) + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
           - (airFirst && b.spec.air && inRange ? 2000 : 0)
           - (fighter ? b.spec.air ? 1200 : b.spec.group === 1 || b.spec.group === 2 ? 550 : 0 : 0);
         if (score < best) { best = score; a.target = b; }
@@ -705,6 +682,10 @@ export class Battle {
       if (a.build || a.upgrading) {
         if (a.build > 0) {
           a.build = Math.max(0, a.build - STEP);
+          if (!a.build && a.spec.zone) {
+            this.grid.rebuild(this.actors);
+            if (!a.side) this.notify('Xưởng Xây Dựng sẵn sàng • Bán kính ' + cellText(a.spec.zone) + ' ô');
+          }
           a.hp = Math.min(a.spec.hp, a.hp + a.spec.hp * .8 * STEP / a.buildTime);
         } else {
           a.upgrading = Math.max(0, a.upgrading - STEP);

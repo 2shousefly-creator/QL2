@@ -1,4 +1,5 @@
 import { CELL, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
+import { inZone, OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { ready, visible, elevation, upgradeOf } from './battle';
@@ -7,6 +8,28 @@ import { SIN } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
 const palette = { kc: ['#ff9689','#80ccff'], ld: ['#80ccff','#ff9689'] };
+
+// Both canvases use the same grid as the final placement check. Draw only
+// the intersection with the viewport and batch free cells into one fill.
+function paintSites(ctx: CanvasRenderingContext2D, cmd: Commander,
+  left: number, top: number, right: number, bottom: number, mini = false) {
+  const {kind,point,spec} = cmd.placement!;
+  const grid = cmd.b.grid;
+  const preview = spec.zone && !grid.footprintError(0,kind,point);
+  ctx.fillStyle = mini ? '#ffd36d9c' : '#ffc35348';
+  ctx.beginPath();
+  for (let z = Math.floor(top/CELL)*CELL; z < bottom; z += CELL) {
+    for (let x = Math.floor(left/CELL)*CELL; x < right; x += CELL) {
+      const cx = x+CELL/2, cz = z+CELL/2;
+      const error = grid.cellError(0,cx,cz);
+      if (!error) ctx.rect(x,z,CELL,CELL);
+      else if (preview && error === OUTSIDE_ZONE && inZone(point,spec.zone,cx,cz))
+        ctx.fillRect(x,z,CELL,CELL);
+    }
+  }
+  ctx.fillStyle = mini ? '#45e4c15c' : '#08d3ab32';
+  ctx.fill();
+}
 
 export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   const { b, view: v, selected, marker, placement } = cmd;
@@ -94,12 +117,12 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         a.upgrading || a.build || (a.kind === 'super' && !a.side) ? 27 : 5;
       name(x,y-above,a.spec.name,color,!base);
     }
-    if (chosen) {
+    if (chosen && !placement) {
       if (selected.length === 1 && ready(a)) {
         ctx.setLineDash([4, 5]);
         ring(a.x, a.z, a.spec.sight, '#8bfbffb8', '', 1);
-        if (a.spec.zone && !placement) ring(a.x, a.z, a.spec.zone, '#ffdd93ec', '', 1.3);
-        if (a.spec.repairRange) ring(a.x, a.z, a.spec.repairRange, '#70ff77', '#4ff37313', 1.7);
+        if (a.spec.zone) ring(a.x, a.z, a.spec.zone, '#ffdd93ec', '', 1.3);
+        if (a.spec.repairRange && a.spec.repairRange !== a.spec.zone) ring(a.x, a.z, a.spec.repairRange, '#70ff77', '#4ff37313', 1.7);
         ctx.setLineDash([]);
       }
       if (selected.length === 1 && a.spec.range && a.kind !== 'super') {
@@ -191,10 +214,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.strokeRect(start.x, start.y, end.x - start.x, end.y - start.y);
   }
   if (placement) {
-    const { kind, point } = placement;
-    for (const a of b.actors) {
-      if (!a.side && ready(a) && a.spec.zone) ring(a.x, a.z, a.spec.zone, ally, '#10d9f418');
-    }
+    const { kind, spec, point } = placement;
     const cell = (x: number, z: number, color: string, stroke: string) => {
       const sx = v.screenX(x), sy = v.screenY(z);
       ctx.fillStyle = color;
@@ -202,7 +222,12 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       ctx.fillRect(sx, sy, CELL * k, CELL * k * SIN);
       ctx.strokeRect(sx, sy, CELL * k, CELL * k * SIN);
     };
-    const corner = v.ground(0, 0), end = v.ground(v.width, v.height);
+    const corner = v.ground(-k,-k), end = v.ground(v.width+k,v.height+k);
+    ctx.save();
+    ctx.translate(v.screenX(0),v.screenY(0));
+    ctx.scale(k,k*SIN);
+    paintSites(ctx,cmd,corner.x,corner.z,end.x,end.z);
+    ctx.restore();
     ctx.beginPath();
     for (let x = Math.floor(corner.x / CELL) * CELL; x <= end.x; x += CELL) {
       ctx.moveTo(v.screenX(x), 0); ctx.lineTo(v.screenX(x), v.height);
@@ -213,22 +238,19 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.lineWidth = .8;
     ctx.strokeStyle = '#fff4';
     ctx.stroke();
-    if (point) {
-      const spec = SPECS[kind], size = spec.size;
-      const x = point.x - spec.radius, z = point.z - spec.radius;
-      const invalid = b.siteError(0, kind, point);
-      for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) {
-        const blocked = b.cellError(0, x + (i+.5)*CELL, z + (j+.5)*CELL);
-        cell(x + i*CELL, z + j*CELL, blocked ? '#ff4029ac' : '#06bc999a', blocked ? '#ff9b81' : '#7afadc');
-      }
-      ctx.strokeStyle = invalid ? '#ff9b81' : white;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(v.screenX(x), v.screenY(z), size * CELL * k, size * CELL * k * SIN);
-      name(v.screenX(point.x), v.screenY(z) - 7, size + ' × ' + size, white);
-      if (spec.range && kind !== 'super') ring(point.x, point.z, spec.range, amber, '', 1);
-      if (spec.zone) ring(point.x, point.z, spec.zone, amber, '', 1.4);
-      if (spec.repairRange) ring(point.x, point.z, spec.repairRange, '#70ff77', '', 1.6);
+    const {size} = spec;
+    const x = point.x - spec.radius, z = point.z - spec.radius;
+    const invalid = b.grid.footprintError(0,kind,point);
+    for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) {
+      const blocked = b.grid.cellError(0, x + (i+.5)*CELL, z + (j+.5)*CELL);
+      cell(x + i*CELL, z + j*CELL, blocked ? '#ff402965' : '#06bc9939', blocked ? '#ff9b81' : '#7afadc');
     }
+    ctx.strokeStyle = invalid ? '#ff9278' : white;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(v.screenX(x), v.screenY(z), size * CELL * k, size * CELL * k * SIN);
+    if (spec.range && kind !== 'super') ring(point.x, point.z, spec.range, amber, '', 1);
+    if (spec.zone) ring(point.x, point.z, spec.zone, amber, '', 1.4);
+    if (spec.repairRange && !spec.zone) ring(point.x, point.z, spec.repairRange, '#70ff77', '', 1.6);
   }
 }
 
@@ -262,6 +284,13 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.beginPath();
     ctx.arc(a.x, a.z, a.spec.sight, 0, 6.29);
     ctx.fill();
+  }
+  if (cmd.placement) {
+    paintSites(ctx,cmd,-X,-Z,X,Z,true);
+    const {point,spec} = cmd.placement;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(point.x-spec.radius,point.z-spec.radius,spec.radius*2,spec.radius*2);
   }
   for (const r of b.relays) {
     ctx.strokeStyle = r.owner != null ? colors[r.owner] : amber;
