@@ -3,8 +3,9 @@ import {
   ArrowUpCircle, Building2, Check, Clock3, Flag, Hammer, Info, Lock,
   Hand, Package, Scan, Shield, Undo2, Users, Wrench, X, Zap,
 } from 'lucide-react';
-import { cellText, ROSTER, SPECS, TROOPS, HQ_CAP, nameOf, type Faction, type Base, type Kind } from './arsenal';
+import { cellText, ROSTER, SPECS, TROOPS, HQ_CAP, STRIKE_WARNING, nameOf, type Faction, type Base, type Kind } from './arsenal';
 import { portraitStyle } from './portraits';
+import { zoneText } from './construction';
 import { hqIncome, statText } from './career';
 import { skillName, rangeOf } from './combat';
 import { ready, productionLeft, requiredHQ, upgradeOf, repairWait, REPAIR_COST, sightOf, seenBy, type Actor } from './battle';
@@ -105,7 +106,7 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
   const status = a.side === 2 ? 'Phòng thủ cứ điểm' : a.repairing ? 'Đang sửa · 15%/giây' : active ? (a.build ? 'Đang xây' : 'Nâng cấp ' + (a.tier + 1)) + ' · ' + Math.ceil(active) + 's' :
     a.kind === 'hq' ? '+' + hqIncome(s,a.tier) + '/phút' + (upgrade ? ' → +' + hqIncome(s,a.tier+1) : '') :
     s.income ? '+' + s.income + '/phút' :
-    a.kind === 'yard' ? 'Vùng xây ' + cellText(s.zone) + ' ô' :
+    a.kind === 'yard' ? 'Vùng xây ' + zoneText(s.zone) :
     s.heal ? '+' + s.heal + ' HP/s' :
     a.kind === 'super' ? (a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng') :
     s.production ? (a.queue.length ? 'Đang sản xuất' : 'Sẵn sàng') :
@@ -117,7 +118,7 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
       <span>Giáp <b>{armor}</b></span>
       <span>Tầm nhìn <b>{cellText(sightOf(a))} ô</b></span>
       {!!s.detect && <span>Phát hiện <b>{cellText(s.detect)} ô</b></span>}
-      {!!s.zone && <span>Vùng xây <b>{cellText(s.zone)} ô</b></span>}
+      {!!s.zone && <span>Vùng xây <b>{zoneText(s.zone)}</b></span>}
       {a.kind === 'hq' && <span>Quân số <b>{b.cap(a.side)}{upgrade && ' → ' + (HQ_CAP[a.tier] + b.rankBonus)} QS</b></span>}
       {!!s.heal && <span>Hồi <b>{s.heal} HP/s · {cellText(s.repairRange)} ô</b></span>}
       {a.kind === 'runway' && !a.side && <span>Tiêm kích <b>{b.fighters(0)}/{b.capacity(0)}</b></span>}
@@ -241,7 +242,7 @@ export function CommandBar({ cmd }: { cmd: Commander }) {
   const { placement, b } = cmd;
   if (cmd.menu) return <Catalog key={cmd.menu} cmd={cmd} />;
   if (cmd.mode === 'skill' && cmd.caster) return <div className="aw-placement aw-panel">
-    <div><strong>{skillName(cmd.caster)}</strong><p>Chọn điểm trên chiến trường hoặc bản đồ nhỏ</p></div>
+    <div><strong>{skillName(cmd.caster)}</strong><p>{cmd.caster.kind === 'super' ? 'Chọn vùng đã khám phá · Cảnh báo ' + STRIKE_WARNING + ' giây' : 'Chọn điểm trên chiến trường hoặc bản đồ nhỏ'}</p></div>
     <button className="aw-confirm" disabled={!cmd.aimPoint} onClick={() => cmd.activate()}><Zap />Khai hỏa</button>
     <button onClick={() => cmd.cancel()}><X />Hủy</button>
   </div>;
@@ -252,7 +253,7 @@ export function CommandBar({ cmd }: { cmd: Commander }) {
     return <div className="aw-placement aw-panel">
       <div><strong>{spec.name} · {spec.size}×{spec.size} <Cost amount={spec.cost} /></strong>
         <p>{err ? <span className="aw-error">{err}</span> : spec.zone ?
-          <>Bán kính {cellText(spec.zone)} ô · <b className="aw-extension">{gain ? '+' + gain + ' ô mới' : '0 ô mới · Kéo ra rìa'}</b></> :
+          <>Vùng xây {zoneText(spec.zone)} · <b className="aw-extension">{gain ? '+' + gain + ' ô mới' : '0 ô mới · Kéo ra rìa'}</b></> :
           'Chạm đất hoặc giữ và kéo để đổi vị trí'}</p></div>
       <button className="aw-confirm" disabled={!!err} onClick={() => cmd.confirm()}><Check />Xây</button>
       <button onClick={() => cmd.cancel()}><X />Hủy</button>

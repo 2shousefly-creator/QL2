@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { SPECS, type Kind, type Faction } from './arsenal';
+import { fittings } from './fittings';
 import { Kit } from './mesh';
 
 const TEAM = { kc: 0xe57373, ld: 0x64b5f6 };
@@ -58,12 +59,16 @@ function infantry(body: Kit, leg: Kit, team: number, armor: number, kind: Kind) 
   leg.box(ink, 0, -.45, .04, .19, .16, .3);
 }
 
-function walker(m: Kit, t: Kit, team: number) {
+function walker(m: Kit, t: Kit, team: number, leg:Kit) {
   for (const s of signs) {
-    m.plate(steel,.56*s,.24,.06,.78,.36,1.27);
-    m.plate(silver,.59*s,.79,-.04,.57,1,.83,.84,0,.21);
-    m.tube(ink,.59*s,1.14,.21,.34,.6,9,.31,0,halfPi);
-    m.plate(team,.54*s,1.33,.01,.68,.67,.77);
+    if (s===1) {
+      leg.plate(steel,0,-1.09,.06,.78,.36,1.27);
+      leg.plate(silver,0,-.54,-.04,.57,1,.83,.84,0,.21);
+      leg.tube(ink,0,-.19,.21,.34,.6,9,.31,0,halfPi);
+      leg.plate(team,0,0,.01,.68,.67,.77);
+      leg.rod(edge,0,-1,-.46,0,-.08,.11,.108,8);
+      leg.rod(ink,0,-1.01,-.45,0,-.55,-.23,.151,8);
+    }
     t.plate(silver,.96*s,1.88,-.14,.77,1.37,1.32,.88);
     t.plate(team,.96*s,2.59,-.14,.68,.16,1.08);
     t.plate(ink,.96*s,1.85,.59,.62,.63,.89);
@@ -450,9 +455,20 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
       t.tube(lamp,0,3.82,.29,.11,1.42,6,.09,.34);
       t.tube(team,0,4.45,.5,.34,.33,9);
     } else {
-      m.tube(edge,0,1.99,0,.63,1.89,12);
-      m.tube(team,0,3.02,0,.64,.49,12);
-      m.tube(silver,0,3.74,0,.64,1.02,12,.05);
+      m.tube(ink,0,1.34,0,1.01,.18,20);
+      m.tube(0x0d1117,0,1.45,0,.84,.07,20);
+      // The complete missile leaves the silo as a separate rigid part.
+      t.tube(steel,0,1.31,0,.56,.44,12,.4);
+      t.tube(edge,0,2.12,0,.54,1.42,16);
+      t.tube(team,0,3.01,0,.546,.45,16);
+      t.tube(silver,0,3.54,0,.54,.65,16,.32);
+      t.tube(team,0,4.05,0,.32,.4,14,.038);
+      for (let j=0;j<4;j++) {
+        const a=j*halfPi;
+        t.plate(steel,Math.sin(a)*.58,1.73,Math.cos(a)*.58,.109,.71,.62,.32,a);
+        t.box(ink,Math.sin(a)*.53,2.25,Math.cos(a)*.53,.071,.89,.053,a);
+      }
+      for (let j=0;j<12;j++) m.box(j%2 ? ink : gold,Math.sin(j*.5236)*1.19,1.32,Math.cos(j*.5236)*1.19,.56,.09,.21,j*.5236);
       for (const s of signs) {
         m.box(steel,s*1.78,1.63,0,1.21,.35,3.01,0,0,s*.47);
         for (let j=-2;j<=2;j++) m.box(gold,s*1.78,1.81,j*.6,1.15,.06,.19,0,0,s*.47);
@@ -631,7 +647,7 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
   }
 }
 
-export type Model = { body: T.BufferGeometry; part?: T.BufferGeometry };
+export type Model = { body: T.BufferGeometry; part?: T.BufferGeometry; leg?: T.BufferGeometry };
 
 function refit(m: Kit, r: number, tier: number, team: number) {
   // Modular side armour at II, sensor masts and illuminated shielding at III.
@@ -687,7 +703,7 @@ function decorate(m: Kit, kind: Kind, faction: Faction) {
 }
 
 export function model(kind: Kind, faction: Faction, tier: number, neutral = false): Model {
-  const body = new Kit(), part = new Kit();
+  const body = new Kit(), part = new Kit(), leg = kind === 'atlas' ? new Kit() : null;
   const armor = neutral ? 0x676455 : faction === 'kc' ? [0x946e50,0xa35e42,0x834438,0x743b32,0x542925][tier-1]
     : [0x517699,0x41659b,0x284879,0x213659,0x162b53][tier-1];
   const color = neutral ? gold : TEAM[faction], spec = SPECS[kind];
@@ -697,14 +713,16 @@ export function model(kind: Kind, faction: Faction, tier: number, neutral = fals
   } else if (spec.faction === 'ld') {
     if (spec.group === 0) exo(body,part,color,armor,kind);
     else if (spec.air) airframe(body,part,kind,color,armor);
-    else if (kind === 'atlas') walker(body,part,color);
+    else if (kind === 'atlas') walker(body,part,color,leg!);
     else chassis(body,part,kind,color,armor);
   } else if (spec.group === 0) infantry(body, part, color, armor, kind);
   else if (spec.air) aircraft(body, part, color, armor, kind);
   else vehicle(body, part, kind, color, armor);
+  fittings(body,part,kind,faction,color,armor);
   if (tier > 1) refit(body, spec.modelSize / 2, tier, color);
   const result: Model = { body: body.geometry() };
+  if (leg) result.leg = leg.geometry();
   if ((spec.speed && spec.group !== 4) || ['hq','yard','tower','sam','bunker'].includes(kind)
-      || (kind === 'super' && faction === 'ld')) result.part = part.geometry();
+      || kind === 'super') result.part = part.geometry();
   return result;
 }

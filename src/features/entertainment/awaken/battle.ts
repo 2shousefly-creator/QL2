@@ -1,11 +1,12 @@
 import {
   BRIDGES, BUILD_LIMIT, CELL, CRATES, FORESTS, HOME, HQ_CAP, HQ_INCOME, GUARD, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, RELAYS, ROSTER, SPECS, X, Z,
-  altitude, cellText, clamp, dist2, heading, hqX, shortTurn, isAA, world,
+  altitude, clamp, dist2, heading, hqX, shortTurn, isAA, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, hqIncome, profile, rankOf, statsOf, type Career, type Levels } from './career';
 import { Contacts, footprint, type Footprint } from './contacts';
-import { ConstructionGrid, snapBuilding } from './construction';
+import { ConstructionGrid, snapBuilding, zoneText } from './construction';
+import { DARK, LIT, Recon } from './recon';
 import { Paths } from './navigation';
 import { advanceCombat, advanceShots, cast, combatState, fire, rangeOf, type CombatState } from './combat';
 
@@ -33,12 +34,12 @@ export type Actor = Point & CombatState & {
 export type Shot = Point & {
   gun: Gun; side: Side; fromX: number; fromZ: number; fromY: number; y: number;
   toX: number; toZ: number; toY: number; arc: number; age: number; duration: number;
-  damage: number; splash: number; target: Actor | null; visible: boolean;
+  damage: number; splash: number; target: Actor | null;
   source: Actor; pierce: number; bend: number;
-  mode: 'aimed' | 'guided' | 'area'; miss: boolean; speed: number;
+  mode: 'aimed' | 'guided' | 'area'; miss: boolean; speed: number; launchRange: number;
 };
 export type Impact = Point & {
-  type: 'shot' | 'impact' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump'; y: number; gun?: Gun; size: number; side: Side;
+  type: 'shot' | 'impact' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
@@ -66,6 +67,13 @@ export function flight(shot: Shot, delay: number) {
 }
 
 export class Battle {
+  readonly scouts = [new Recon(),new Recon()] as const;
+  readonly recon = this.scouts[0];
+  explored(p: Point, side: Side = 0) {
+    return side !== GUARD && this.scouts[side].state(p) !== DARK;
+  }
+  lit(p: Point) { return this.recon.state(p) === LIT; }
+
   readonly paths = new Paths();
   readonly grid = new ConstructionGrid();
   private contacts = new Contacts();
@@ -112,8 +120,8 @@ export class Battle {
         return this.spawn(k,side,at.x,at.z);
       };
       this.hqs.push(put('hq', 0, 0));
-      put('barracks', .5, -7.5);
-      put('tower', 10.5, 1.5);
+      put('barracks', 0, -6);
+      put('tower', 12, 0);
       put(units[3], 6, -2);
       put(units[3], 8, -5);
       put(units[0], 6, 2);
@@ -203,7 +211,7 @@ export class Battle {
   buildError(side: Side, kind: Base) {
     const spec = SPECS[kind];
     if (this.hqs[side].tier < spec.hq) return 'Cần HQ ' + spec.hq;
-    if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần 25 QS trống';
+    if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần ' + spec.qs + ' QS trống';
     if (this.count(side, kind) >= spec.limit!) return 'Đã đủ số lượng';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
     if (this.actors.filter(a => a.side === side && a.build > 0).length >= BUILD_LIMIT) return 'Đội xây đang bận';
@@ -211,7 +219,13 @@ export class Battle {
   }
 
   siteError(side: Side, kind: Base, p: Point) {
-    return this.buildError(side,kind) || this.grid.footprintError(side,kind,p);
+    const error = this.buildError(side,kind);
+    if (error) return error;
+    const blocked = this.grid.footprintError(side,kind,p);
+    // Dragging the preview through uncharted territory must not report
+    // whether a base, river or forest is underneath the pointer.
+    if (blocked && !this.explored(p,side)) return 'Không thể xây tại đây';
+    return blocked;
   }
 
   build(side: Side, kind: Base, point: Point) {
@@ -424,17 +438,25 @@ export class Battle {
       }
       site.seconds += STEP;
       if (site.seconds < CAPTURE_TIME-1e-6) continue;
+      const observed = this.lit(site) || site.owner === 0;
       site.owner = side;
       this.updateIncome();
+      this.updateVision();
       site.contender = null;
       site.seconds = 0;
       if (side === 0) this.captured = true;
-      this.notify((side ? 'Địch chiếm cứ điểm ' : 'Đã chiếm cứ điểm ') + site.name +
+      if (!side || observed) this.notify((side ? 'Địch chiếm cứ điểm ' : 'Đã chiếm cứ điểm ') + site.name +
         (side ? '' : ' • +' + SITE_INCOME + '/phút'));
     }
   }
 
   private updateVision() {
+    for (const map of this.scouts) map.begin();
+    for (const a of this.actors) if (a.side !== GUARD && ready(a))
+      this.scouts[a.side].reveal(a,sightOf(a));
+    for (const site of this.relays) if (site.owner === 0 || site.owner === 1)
+      this.scouts[site.owner].reveal(site,SITE_SIGHT);
+    const guards = this.actors.filter(a => a.side === GUARD && ready(a));
     const emitters = this.actors.filter(a => a.kind === 'atlas' && ready(a));
     for (const a of this.actors) {
       a.covered = emitters.some(b => a.side === b.side && a !== b && dist2(a,b) <= b.spec.detect ** 2);
@@ -442,14 +464,30 @@ export class Battle {
       a.hidden = !!hide && this.time - a.lastFire >= hide && this.time >= a.exposed &&
         FORESTS.some(r => dist2(a,r) <= r.radius ** 2);
       a.vision = 0;
-      for (const observer of this.actors) {
-        if (observer.side === a.side || seenBy(a,observer.side) || !ready(observer)) continue;
-        const reach = a.hidden ? observer.spec.detect : sightOf(observer)+a.radius;
-        if (reach && dist2(a,observer) <= reach*reach) a.vision |= 1 << observer.side;
+      for (const observer of a.hidden ? this.actors : guards) {
+        if (seenBy(a,observer.side) || !ready(observer)) continue;
+        const reach = a.hidden ? Math.min(observer.spec.detect,sightOf(observer)) : sightOf(observer);
+        if (reach && dist2(a,observer) <= reach*reach &&
+            (observer.side === GUARD || this.scouts[observer.side].state(a) === LIT))
+          a.vision |= 1 << observer.side;
       }
-      if (!a.hidden) for (const site of this.relays)
-        if (site.owner != null && dist2(a,site) <= SITE_SIGHT**2) a.vision |= 1 << site.owner;
     }
+    this.recordSightings();
+  }
+
+  private recordSightings() {
+    // Use the current position between mask refreshes. Fast aircraft can
+    // cross the boundary in a single step and buildings may finish or die.
+    for (const a of this.actors) {
+      if (!this.lit(a)) a.vision &= ~1;
+      else if (!a.hidden) a.vision |= 1;
+      if (this.scouts[1].state(a) !== LIT) a.vision &= ~2;
+      else if (!a.hidden) a.vision |= 2;
+      if (a.side !== 1 || !a.spec.size || !visible(a)) continue;
+      if (alive(a)) this.recon.remember(a,this.time);
+      else this.recon.buildings.delete(a.id);
+    }
+    this.recon.forgetVisible(this.time);
   }
 
   private acquire(a: Actor, moving: boolean) {
@@ -640,8 +678,8 @@ export class Battle {
     const elapsed = this.time * pace;
     const plan: [Base, number, number][] = [
       ['factory', 1, 10], ['yard', 1, 80],
-      ['special', 1, 175], ['bunker', 1, 200], ['airfield', 1, 245],
-      ['sam', 1, 280], ['runway', 1, 390], ['super', 1, 860],
+      ['special', 1, 175], ['yard', 2, 181], ['bunker', 1, 200], ['yard', 3, 220], ['airfield', 1, 245],
+      ['sam', 1, 280], ['yard', 4, 345], ['runway', 1, 390], ['super', 1, 860],
     ];
     let reserve = 0;
     const next = upgradeOf(hq);
@@ -655,13 +693,9 @@ export class Battle {
       if (team.cash < s.cost) { reserve = s.cost; break; }
       if (team.count + s.qs > this.cap(1)) continue;
       if (this.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) break;
-      for (const center of own) if (center.spec.zone) {
-        for (let j = 0; j < 110; j++) {
-          const d = 7 + j % 10;
-          const p = snapBuilding(kind, { x: center.x + Math.sin(j * 2.4) * d, z: center.z + Math.cos(j * 2.4) * d });
-          if (!this.build(1,kind,p)) return;
-        }
-      }
+      const zone = kind === 'yard' ? profile(kind,this.tech[1].yard,this.factions[1]).zone : 0;
+      const p = this.grid.suggest(kind,hq,1,zone);
+      if (!this.build(1,kind,p)) return;
     }
     const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
     if (!reserve) {
@@ -678,7 +712,7 @@ export class Battle {
       const k = roster[j < 0 ? 6 : (j + this.aiChoice) % roster.length];
       const s = SPECS[k], producer = producers.find(a => a.kind === s.producer && a.tier >= s.tier);
       if (!producer || s.group === 4 && this.fighters(1) >= this.capacity(1) ||
-          this.reserved(1) + s.qs > this.cap(1) - (level === 5 && !this.count(1,'super') ? 25 : 0)) continue;
+          this.reserved(1) + s.qs > this.cap(1) - (level === 5 && !this.count(1,'super') ? SPECS.super.qs : 0)) continue;
       if (team.cash < reserve + s.cost) break;
       if (!this.train(producer,k)) this.aiChoice = (this.aiChoice + Math.max(0,j) + 1) % roster.length;
       break;
@@ -686,14 +720,15 @@ export class Battle {
   }
 
   private takeObjective(army: Actor[]) {
-    // The garrison count and flag are public. Use the same information as
-    // the player's HUD, never the positions of opposing troops in the fog.
+    // Send a full patrol to unexplored sites. Only scout reports can
+    // reduce the escort or prioritise a flag held by the other side.
     const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && a.x > HOME-28);
     if (patrol.length < 4) return false;
     const sites = this.relays.filter(site => site.owner !== 1 && !army.some(a =>
       dist2(a,site) <= SITE_RADIUS**2 || (a.order && dist2(a.order,site) <= SITE_RADIUS**2)));
-    const defenders = (r: Relay) => r.guards.filter(alive).length;
-    const score = (r: Relay) => defenders(r)*10 + (r.owner === 0 ? -3 : 0) + Math.abs(r.z)/Z;
+    const observed = (r: Relay) => this.scouts[1].state(r) === LIT;
+    const defenders = (r: Relay) => observed(r) ? r.guards.filter(a => alive(a) && seenBy(a,1)).length : r.guards.length;
+    const score = (r: Relay) => defenders(r)*10 + (observed(r) && r.owner === 0 ? -3 : 0) + Math.abs(r.z)/Z;
     const site = sites.sort((a,b) => score(a)-score(b))[0];
     if (!site) return false;
     const guards = defenders(site);
@@ -779,7 +814,7 @@ export class Battle {
           a.build = Math.max(0, a.build - STEP);
           if (!a.build && a.spec.zone) {
             this.grid.rebuild(this.actors);
-            if (!a.side) this.notify('Xưởng Xây Dựng sẵn sàng • Bán kính ' + cellText(a.spec.zone) + ' ô');
+            if (!a.side) this.notify('Xưởng Xây Dựng sẵn sàng • Vùng xây ' + zoneText(a.spec.zone));
           }
           a.hp = Math.min(a.spec.hp, a.hp + a.spec.hp * .8 * STEP / a.buildTime);
         } else {
@@ -805,13 +840,17 @@ export class Battle {
       a.stepZ = a.z-a.oldZ;
     }
     advanceShots(this);
+    this.recordSightings();
     this.capture();
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {
       dead = true;
       if (!a.spec.speed) changed = true;
     }
-    if (dead) this.actors = this.actors.filter(alive);
+    if (dead) {
+      this.actors = this.actors.filter(alive);
+      this.updateVision();
+    }
     if (changed) this.obstacles();
   }
 }

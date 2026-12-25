@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SPECS, X, Z, clamp, type Kind, type Side, type Faction } from './arsenal';
+import { SPECS, X, Z, STRIKE_WARNING, ascent, descent, clamp, type Kind, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
@@ -10,7 +10,9 @@ import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { COS, PITCH, SIN, View } from './view';
 
-type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh; fit: number };
+type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh; leg?: T.InstancedMesh; fit: number };
+const remembered = new T.Color(.215,.257,.32);
+const charred = new T.Color(.31,.24,.19);
 const normal = new T.Color(1, 1, 1);
 const hit = new T.Color(2.12, 1.38, .91);
 const damaged = new T.Color(.65, .61, .57);
@@ -20,6 +22,7 @@ export class Battlefield {
   private scene = new T.Scene();
   private stroke = new SelectionStroke();
   private marked = new Set<Actor>();
+  private wrecks: {actor:Actor; start:number; duration:number}[] = [];
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
   private sun = new T.DirectionalLight(0xffe4be, 2.17);
   private landscape: Canyon;
@@ -38,7 +41,7 @@ export class Battlefield {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
-    renderer.setClearColor(0x876147);
+    renderer.setClearColor(0x000000);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     const sun = this.sun;
@@ -46,14 +49,14 @@ export class Battlefield {
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -.00045;
     sun.shadow.normalBias = .035;
-    sun.shadow.radius = 1.35;
+    sun.shadow.radius = 2.25;
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(0xfff8ed, 0xb9acc4, 1.86), sun, sun.target);
     this.landscape = new Canyon(this.scene, this.material, sand);
     this.vfx = new Effects(this.scene);
     const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
-      new T.ShadowMaterial({ color: 0x201923, opacity: .53, depthWrite: false }));
+      new T.ShadowMaterial({ color: 0x000000, opacity: .29, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
     this.scene.add(shade,this.preview);
@@ -87,17 +90,18 @@ export class Battlefield {
     let batch = this.batches.get(key);
     if (!batch) {
       const spec = SPECS[kind], parts = model(kind, faction, tier, side === 2);
-      const max = spec.limit ?? Math.ceil(260 / spec.qs);
+      const max = spec.size ? 64 : Math.ceil(260/spec.qs)+24;
       // Even protruding base plates and upgrade armour fit inside touching
       // foundations. The moving turret and barrel are free to overhang.
       let fit = 1;
       if (spec.size) {
         parts.body.computeBoundingBox();
         const {min,max} = parts.body.boundingBox!;
-        fit = Math.min(1, (spec.radius-.025) / Math.max(-min.x,max.x,-min.z,max.z));
+        fit = Math.min(2.9, (spec.radius-.025) / Math.max(-min.x,max.x,-min.z,max.z));
       }
       batch = { body: this.allocate(parts.body, max), fit };
       if (parts.part) batch.part = this.allocate(parts.part, max * (spec.radius < .6 ? 2 : 1));
+      if (parts.leg) batch.leg = this.allocate(parts.leg,max*2);
       this.batches.set(key, batch);
     }
     return batch;
@@ -131,37 +135,85 @@ export class Battlefield {
     mesh.setMatrixAt(mesh.count++, this.transform.matrix);
   }
 
-  private drawActor(a: Actor, alpha: number, now: number) {
-    const { body, part, fit: baseFit } = this.batch(a.kind,a.side,a.faction,a.tier);
+  private drawActor(a: Actor, alpha: number, now: number, frozen = false, death = 0) {
+    const { body, part, leg, fit: baseFit } = this.batch(a.kind,a.side,a.faction,a.tier);
     const m = this.transform;
-    const x = a.oldX + (a.x - a.oldX) * alpha, z = a.oldZ + (a.z - a.oldZ) * alpha;
-    const y = a.landed ? .49 : elevation(a) + (a.spec.air ? Math.sin(now * 2.95 + a.id) * .13 : .16);
-    const walking = a.radius < .6;
+    const air = a.spec.air, walking = a.spec.group === 0;
+    const mobile = !!a.spec.speed && !death;
+    const phase = now*2.6 + a.id*1.748;
+    const gait = (a.stride - (a.moving ? a.spec.speed*STEP*(1-alpha) : 0)) * (walking ? 4.6 : 2.8);
+    const stride = mobile && a.moving ? Math.sin(gait) : 0;
+    const recoil = mobile ? a.kick*a.kick : 0;
+    const drift = death*(2-death)*(air ? 22 : 6);
+    const x = a.oldX + (a.x-a.oldX)*alpha+a.stepX*drift;
+    const z = a.oldZ + (a.z-a.oldZ)*alpha+a.stepZ*drift;
+    const dip = walking ? .024*Math.sin(phase)+.071*Math.abs(stride)-.071*recoil :
+      leg ? .118*Math.abs(stride)-.055*recoil : .024*stride-.033*recoil;
+    const bob = air ? Math.sin(phase)*.132 : dip;
+    const collapse = clamp((death-.53)/.47,0,1);
+    const ground = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-death*death*1.34)) : elevation(a)+.16;
+    const y = ground + (mobile ? bob : 0) - (a.spec.size ? death*death*.64 : 0);
     const aim = a.oldAim + (a.aim - a.oldAim) * alpha;
     const hull = a.oldYaw + (a.yaw - a.oldYaw) * alpha;
     const yaw = walking || a.spec.air ? aim : a.spec.speed ? hull : (a.side ? Math.PI : 0);
-    const scale = a.build ? Math.max(.07, 1 - a.build / a.buildTime) : 1;
+    const scale = (a.build ? Math.max(.07,1-a.build/a.buildTime) : 1) *
+      (a.spec.size ? Math.max(.02,1-death**1.7) : 1-collapse*.86);
     // Readable silhouettes at overview zoom without changing collision or range.
     const fit = a.spec.size ? baseFit :
       walking ? clamp(17 / this.view.scale,1.1,1.62) : a.spec.speed && !a.spec.air ? clamp(13 / this.view.scale,1,1.19) : parkingScale(a);
-    m.scale.set(fit, walking ? fit : scale, fit);
-    m.position.set(x, y, z);
-    m.rotation.set(a.spec.air && a.moving ? (a.spec.group === 4 && a.target ? .19 : .09) : 0, yaw,
-      a.spec.group === 4 ? clamp((a.oldYaw - a.yaw) * 5, -.53, .53) : 0, 'YXZ');
-    const color = a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
+    const footprint = fit*(1-collapse*.67);
+    const bank = air && a.moving ? clamp((a.oldYaw-a.yaw)*4.75,-.55,.55) : 0;
+    const pitch = air ? (a.moving ? a.spec.group===4 && a.target ? .19 : .09 : Math.sin(phase*.57)*.025) - recoil*.035 :
+      walking ? (a.moving ? .109 : .022) - recoil*.101 : stride*.023;
+    const roll = air ? bank+.032*Math.sin(phase*.8) : walking ? stride*.072 : stride*.018;
+    const fall = death ? Math.min(1,death*1.72) : 0;
+    m.scale.set(footprint,(walking ? fit : 1)*scale,footprint);
+    m.position.set(x-Math.sin(aim)*recoil*.082,y,z-Math.cos(aim)*recoil*.082);
+    m.rotation.set(mobile ? pitch : walking ? -fall*1.51 : air ? fall*.91 : -.15*fall,
+      yaw+(air ? death*1.9 : 0),mobile ? roll : fall*(a.id%2 ? 1:-1)*(air ? 1.15 : a.spec.size ? .15 : .35),'YXZ');
+    const color = death ? charred : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
     this.commit(body, color, a);
     if (!part) return;
-    if (walking) {
-      for (let sign = -1; sign <= 1; sign += 2) {
-        const stride = a.stride - a.spec.speed * STEP * (1 - alpha);
-        m.rotation.set(a.moving ? Math.sin(stride * 4.6) * sign * .63 : 0, yaw, 0, 'YXZ');
-        m.position.set(x + Math.cos(yaw) * .118 * sign * fit, y + .55 * fit, z - Math.sin(yaw) * .118 * sign * fit);
-        this.commit(part, color, a);
+    if (walking || leg) {
+      // Feet follow the march heading even when the weapon tracks sideways.
+      const facing = a.moving ? hull : yaw;
+      for (const sign of [-1,1]) {
+        const step = stride*sign, high = Math.max(0,step);
+        const lateral = (walking ? .125 : .57)*sign*footprint;
+        const swing = step*(walking ? .047 : .269);
+        m.rotation.set(step*(walking ? .653 : .197)-fall*(walking ? 1.17 : .49),facing,0,'YXZ');
+        m.position.set(x+Math.cos(facing)*lateral+Math.sin(facing)*swing,
+          y+(walking ? .55*fit : 1.33)*scale+high*(walking ? .068 : .203),
+          z-Math.sin(facing)*lateral+Math.cos(facing)*swing);
+        this.commit(leg ?? part,color,a);
       }
-    } else {
+      if (walking) return;
+      m.rotation.set(0,aim,0,'YXZ');
+      m.position.set(x,y,z);
+    }
+    {
+      if (a.spec.gun === 'nuke') {
+        const t = a.cast ? a.cast.end-now : Infinity;
+        const lift = ascent(t);
+        if (lift >= 60) return;
+        const reload = a.cast ? 1 : clamp(1-a.cooldown/(a.spec.cycle-STRIKE_WARNING),0,1);
+        m.position.y += lift - (1-reload)*3*scale;
+        m.rotation.y = yaw;
+        this.commit(part,color,a);
+        return;
+      }
       const spinner = a.kind === 'hq' || a.spec.air || a.kind === 'yard' || a.kind === 'super';
       const angle = spinner ? now * (a.kind === 'hq' ? 1.28 : a.spec.air ? 31 : .42) : aim;
       m.rotation.y = angle;
+      if (death && !a.spec.size && !air) {
+        m.position.y += 1.27*Math.sin(death*Math.PI);
+        m.rotation.z += death*1.42;
+        m.rotation.y += death*2.1;
+      } else if (!spinner && !frozen && a.spec.speed) {
+        m.rotation.x -= recoil*.068;
+        if (a.target?.spec.air) m.rotation.x -= .127;
+      }
+      if (a.kind === 'yard' && a.faction === 'ld') m.position.y += Math.sin(phase)*.12;
       if (a.spec.gun === 'howitzer') m.scale.z *= .65 + .35 * clamp(a.locked / .45,0,1);
       if (a.kind === 'apollo') {
         // Keep the rack pivot pinned to the two trunnions above the chassis.
@@ -191,6 +243,11 @@ export class Battlefield {
     const v = this.view;
     const now = b.time + delay;
     this.landscape.update(b, now);
+    for (const e of b.effects) if (e.wreck && v.inView(e.x,e.z)) {
+      const a=e.wreck;
+      if (this.wrecks.length>=24) this.wrecks.shift();
+      this.wrecks.push({actor:a,start:now,duration:a.spec.size ? 1.45 : a.spec.air ? 1.17 : a.spec.group===0 ? .79 : 1.1});
+    }
     this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
     const shake = this.reduced ? 0 : this.vfx.shake;
     v.shakeX = shake * Math.sin(now * 171);
@@ -219,11 +276,34 @@ export class Battlefield {
     for (const batch of this.batches.values()) {
       batch.body.count = 0;
       if (batch.part) batch.part.count = 0;
+      if (batch.leg) batch.leg.count = 0;
     }
     for (const a of b.actors) if (visible(a) && v.inView(a.x, a.z)) this.drawActor(a, delay / STEP, now);
+    for (let i=this.wrecks.length-1;i>=0;i--) {
+      const w=this.wrecks[i], age=(now-w.start)/w.duration;
+      if (age>=1) this.wrecks.splice(i,1);
+      else if (v.inView(w.actor.x,w.actor.z) && (!w.actor.side || b.lit(w.actor)))
+        this.drawActor(w.actor,1,now,false,Math.max(.001,age));
+    }
+    // The descending warhead is visible at the target even when the silo
+    // lies outside the camera or the attacker is concealed.
+    for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast && b.explored(a.cast) &&
+        v.inView(a.cast.x,a.cast.z) && a.cast.end-now < 1.65) {
+      const m=this.transform;
+      m.rotation.set(Math.PI,0,0);
+      m.position.set(a.cast.x,descent(a.cast.end-now)+4.26,a.cast.z);
+      m.scale.setScalar(1);
+      m.updateMatrix();
+      const mesh = this.batch(a.kind,a.side,a.faction,a.tier).part!;
+      mesh.setColorAt(mesh.count,normal);
+      mesh.setMatrixAt(mesh.count++,m.matrix);
+    }
+    for (const {actor,time} of b.recon.buildings.values())
+      if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
     for (const batch of this.batches.values()) {
       this.upload(batch.body);
       if (batch.part) this.upload(batch.part);
+      if (batch.leg) this.upload(batch.leg);
     }
     this.drawPreview(b,plan);
     this.renderer.render(this.scene, cam);
@@ -257,6 +337,7 @@ export class Battlefield {
       mat.dispose();
     }
     for (const geo of geometries) geo.dispose();
+    this.landscape.dispose();
     this.stroke.dispose();
     this.sun.shadow.dispose();
     this.renderer.dispose();

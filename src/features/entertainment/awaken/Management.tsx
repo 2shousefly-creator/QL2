@@ -126,7 +126,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
         })}
         <p className="aw-fine">
           {spent >= rank.total && rank.index < RANKS.length - 1 ? 'Hãy thăng bậc hoặc hoàn điểm để đổi hướng nghiên cứu. ' : ''}
-          {spec.damage > 0 && <>DPS cơ bản {(spec.damage*(kind === 'jaguar' ? 2 : 1)/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})} · </>}
+          {spec.damage > 0 && <>DPS cơ bản {(spec.damage/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})} · Chưa tính nội tại · </>}
           Máu hiệu dụng {Math.round(spec.hp*(1+spec.armor/100))}. Nâng cấp áp dụng từ trận kế tiếp.
           Giáp hiện giảm {(spec.armor * 100 / (100 + spec.armor)).toFixed(1).replace('.', ',')}% sát thương nhận vào.
         </p>

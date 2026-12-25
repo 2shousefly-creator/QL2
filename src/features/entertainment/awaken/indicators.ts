@@ -1,9 +1,11 @@
-import { CELL, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, SITE_SIGHT, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
-import { inZone, OUTSIDE_ZONE } from './construction';
+import { CELL, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, shore, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
+import { zoneBounds, OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
-import { alive, ready, visible, seenBy, sightOf, elevation, upgradeOf } from './battle';
+import { alive, ready, visible, seenBy, elevation, upgradeOf } from './battle';
 import type { Commander } from './commander';
+import { FOG_H, FOG_W, LIT, DARK, type Recon } from './recon';
+import { paintCanvas } from './mesh';
 import { SIN } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
@@ -15,15 +17,16 @@ function paintSites(ctx: CanvasRenderingContext2D, cmd: Commander,
   left: number, top: number, right: number, bottom: number, mini = false) {
   const {kind,point,spec} = cmd.placement!;
   const grid = cmd.b.grid;
-  const preview = spec.zone && !grid.footprintError(0,kind,point);
+  const preview = spec.zone && !grid.footprintError(0,kind,point) ? zoneBounds(point,spec.zone,0) : null;
   ctx.fillStyle = mini ? '#ffd36d9c' : '#ffc35348';
   ctx.beginPath();
   for (let z = Math.floor(top/CELL)*CELL; z < bottom; z += CELL) {
     for (let x = Math.floor(left/CELL)*CELL; x < right; x += CELL) {
       const cx = x+CELL/2, cz = z+CELL/2;
+      if (cmd.b.recon.at(cx,cz) === DARK) continue;
       const error = grid.cellError(0,cx,cz);
       if (!error) ctx.rect(x,z,CELL,CELL);
-      else if (preview && error === OUTSIDE_ZONE && inZone(point,spec.zone,cx,cz))
+      else if (preview && error === OUTSIDE_ZONE && cx>preview.left && cx<preview.right && cz>preview.top && cz<preview.bottom)
         ctx.fillRect(x,z,CELL,CELL);
     }
   }
@@ -46,6 +49,12 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.lineWidth = width;
     ctx.strokeStyle = color;
     ctx.stroke();
+  };
+  const zoneOutline = (p: {x:number;z:number},span:number,side:0|1|2,hq=false) => {
+    const bounds = zoneBounds(p,span,side,hq);
+    ctx.strokeStyle = amber;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(v.screenX(bounds.left),v.screenY(bounds.top),span*k,span*k*SIN);
   };
   const name = (x: number, y: number, text: string, color: string, troop = false) => {
     ctx.save();
@@ -85,7 +94,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.setLineDash([]);
   };
 
-  for (const c of b.crates) if (c.respawn <= b.time && v.inView(c.x,c.z)) {
+  for (const c of b.crates) if (c.respawn <= b.time && b.lit(c) && v.inView(c.x,c.z)) {
     const x = v.screenX(c.x), y = v.screenY(c.z,1.1);
     const size = clamp(k*.94,10,26);
     ctx.fillStyle = '#392d21';
@@ -98,7 +107,11 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (c.control) bar(x,y-size*.7,30,Math.abs(c.control),c.control>0 ? ally : enemy);
   }
   for (const r of b.relays) {
-    if (!v.inView(r.x, r.z)) continue;
+    if (!v.inView(r.x,r.z) || !b.explored(r)) continue;
+    if (!b.lit(r)) {
+      label(v.screenX(r.x),v.screenY(r.z),'Cứ điểm '+r.name,'#b8c4cc');
+      continue;
+    }
     const guards = r.guards.filter(alive).length;
     const color = r.owner == null ? amber : colors[r.owner];
     const x = v.screenX(r.x), y = Math.max(23,v.screenY(r.z-SITE_RADIUS)-6);
@@ -108,6 +121,13 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       r.owner == null ? 'Trung lập' : r.owner ? 'Địch giữ' : 'Đã giữ';
     label(x,y,r.name + '  ·  ' + status + '  ·  +' + SITE_INCOME + '/phút',color);
     if (r.contender != null) bar(x,y+6,116,r.seconds/CAPTURE_TIME,colors[r.contender]);
+  }
+  for (const {actor:a} of b.recon.buildings.values()) {
+    if (b.lit(a) || !v.inView(a.x,a.z)) continue;
+    const x=v.screenX(a.x), y=v.screenY(a.z-a.radius*.6,a.spec.height)-8;
+    const status = a.build ? ' · '+Math.floor(100*(1-a.build/a.buildTime))+'%' : a.tier>1 ? ' · '+a.tier : '';
+    name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
+    bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
   }
   for (const a of b.actors) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
@@ -124,8 +144,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (chosen && !placement) {
       if (selected.length === 1 && ready(a)) {
         ctx.setLineDash([4, 5]);
-        ring(a.x, a.z, sightOf(a), '#8bfbffb8', '', 1);
-        if (a.spec.zone) ring(a.x, a.z, a.spec.zone, '#ffdd93ec', '', 1.3);
+        if (a.spec.zone && !a.side) zoneOutline(a,a.spec.zone,a.side,a.kind === 'hq');
         if (a.spec.repairRange && a.spec.repairRange !== a.spec.zone) ring(a.x, a.z, a.spec.repairRange, '#70ff77', '#4ff37313', 1.7);
         ctx.setLineDash([]);
       }
@@ -134,7 +153,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         ring(a.x, a.z, rangeOf(a), '#ffc155ee', '', 1);
         ctx.setLineDash([]);
       }
-      const goal = a.order?.focus ?? a.order ?? a.rally;
+      const goal = a.order?.focus && visible(a.order.focus) ? a.order.focus : a.order ?? a.rally;
       if (!a.side && goal && selected.length <= 5) {
         line(x, v.screenY(a.z), v.screenX(goal.x), v.screenY(goal.z), a.order?.focus ? enemy : '#ddffffbd');
         if (a.rally) ring(goal.x, goal.z, .56, ally);
@@ -194,10 +213,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
   for (const a of b.actors) if (a.cast && (!a.side || visible(a) || a.kind === 'super')) {
     const p = a.cast, t = Math.max(0,p.end - b.time);
-    if (!v.inView(p.x,p.z)) continue;
+    if (!v.inView(p.x,p.z) || !b.explored(p)) continue;
     const color = a.side ? '#ff7457' : '#ffe795';
     ring(p.x,p.z,p.radius,color,'#fd421025',2);
-    ring(p.x,p.z,p.radius * t / (a.kind === 'super' ? 5 : a.kind === 'leviathan' ? 2.5 : 1.5),color);
+    ring(p.x,p.z,p.radius * t / (a.kind === 'super' ? STRIKE_WARNING : a.kind === 'leviathan' ? 2.5 : 1.5),color);
     label(v.screenX(p.x),v.screenY(p.z),'⚠ ' + t.toFixed(1) + 's',color);
   }
   if (b.globalRally && !cmd.base && !placement) {
@@ -253,9 +272,26 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.lineWidth = 2;
     ctx.strokeRect(v.screenX(x), v.screenY(z), size * CELL * k, size * CELL * k * SIN);
     if (spec.range && kind !== 'super') ring(point.x, point.z, spec.range, amber, '', 1);
-    if (spec.zone) ring(point.x, point.z, spec.zone, amber, '', 1.4);
+    if (spec.zone) zoneOutline(point,spec.zone,0);
     if (spec.repairRange && !spec.zone) ring(point.x, point.z, spec.repairRange, '#70ff77', '', 1.6);
   }
+}
+
+const radarMasks = new WeakMap<Recon,{ctx:CanvasRenderingContext2D; pixels:ImageData; version:number}>();
+function radarCover(map: Recon) {
+  let layer = radarMasks.get(map);
+  if (!layer) {
+    const ctx = paintCanvas(FOG_W,FOG_H);
+    layer = {ctx,pixels:ctx.createImageData(FOG_W,FOG_H),version:-1};
+    radarMasks.set(map,layer);
+  }
+  if (layer.version !== map.version) {
+    const data = layer.pixels.data;
+    for (let i=0;i<map.mask.length;i++) data[i*4+3] = map.mask[i] === DARK ? 255 : map.mask[i] === LIT ? 0 : 137;
+    layer.ctx.putImageData(layer.pixels,0,0);
+    layer.version = map.version;
+  }
+  return layer.ctx.canvas;
 }
 
 export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
@@ -266,7 +302,7 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
   ctx.fillStyle = '#3c3934';
   ctx.fillRect(-X, -Z, 2 * X, 2 * Z);
   ctx.fillStyle = '#1f636a';
-  ctx.fillRect(-4, -Z, 8, Z * 2);
+  for (let z=-Z;z<Z;z++) { const width=shore(z); ctx.fillRect(-width,z,2*width,1); }
   ctx.fillStyle = '#ad9675';
   for (const z of BRIDGES) ctx.fillRect(-5, z - 2.4, 10, 4.8);
   for (const r of b.relays) ctx.fillRect(-6,r.z-SITE_RADIUS,12,SITE_RADIUS*2);
@@ -282,19 +318,12 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);
     ctx.fill();
   }
+  ctx.drawImage(radarCover(b.recon),-X,-Z,X*2,Z*2);
   ctx.fillStyle = amber;
-  for (const c of b.crates) if (c.respawn <= b.time) ctx.fillRect(c.x-1.45,c.z-1.45,2.9,2.9);
-  ctx.fillStyle = '#e8faff16';
-  for (const a of b.actors) if (!a.side && ready(a)) {
-    ctx.beginPath();
-    ctx.arc(a.x, a.z, sightOf(a), 0, 6.29);
-    ctx.fill();
-  }
-  for (const r of b.relays) if (r.owner === 0) {
-    ctx.beginPath();
-    ctx.arc(r.x,r.z,SITE_SIGHT,0,Math.PI*2);
-    ctx.fill();
-  }
+  for (const c of b.crates) if (c.respawn <= b.time && b.lit(c)) ctx.fillRect(c.x-1.45,c.z-1.45,2.9,2.9);
+  ctx.fillStyle = '#8493a5';
+  for (const {actor:a} of b.recon.buildings.values())
+    if (!b.lit(a)) ctx.fillRect(a.x-1.85,a.z-1.85,3.7,3.7);
   if (cmd.placement) {
     paintSites(ctx,cmd,-X,-Z,X,Z,true);
     const {point,spec} = cmd.placement;
@@ -303,7 +332,8 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.strokeRect(point.x-spec.radius,point.z-spec.radius,spec.radius*2,spec.radius*2);
   }
   for (const r of b.relays) {
-    ctx.strokeStyle = r.owner != null ? colors[r.owner] : amber;
+    if (!b.explored(r)) continue;
+    ctx.strokeStyle = !b.lit(r) ? '#8798ac' : r.owner != null ? colors[r.owner] : amber;
     ctx.lineWidth = 1.65;
     ctx.beginPath();
     ctx.arc(r.x, r.z, SITE_RADIUS, 0, 6.29);
@@ -325,7 +355,7 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.fillStyle = amber;
     ctx.fillRect(b.globalRally.x - 2, b.globalRally.z - 2, 4, 4);
   }
-  for (const a of b.actors) if (a.kind === 'super' && a.cast) {
+  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) {
     ctx.strokeStyle = '#ffcf77';
     ctx.lineWidth = 2.3;
     ctx.beginPath();

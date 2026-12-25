@@ -28,7 +28,7 @@ export const labels = {
   hp: ['Máu', 'HP'], armor: ['Giáp', 'điểm'], damage: ['Hỏa lực', '/phát'],
   range: ['Tầm bắn', 'ô'], cycle: ['Tốc độ bắn', 'lần/phút'], sight: ['Tầm nhìn', 'ô'],
   speed: ['Di chuyển', 'ô/phút'], splash: ['Bán kính nổ', 'ô'],
-  production: ['Giảm thời gian', '%'], income: ['Tiếp tế', '/phút'], zone: ['Vùng xây', 'ô'],
+  production: ['Giảm thời gian', '%'], income: ['Tiếp tế', '/phút'], zone: ['Cạnh vùng xây', 'ô'],
   heal: ['Sửa chữa', 'HP/giây'],
 };
 export type Stat = keyof typeof labels;
@@ -80,7 +80,10 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   if (kind === 'bunker' && faction === 'ld') p.gun = 'rocket';
   if (kind === 'hq') p.income += INCOME_STEP * lv('income');
   if (s.production) p.production = 100 / (1 - .03 * lv('production'));
-  if (kind === 'yard') p.zone = p.repairRange = s.zone + world(.5) * lv('zone');
+  if (kind === 'yard') {
+    p.zone = s.zone + world(1) * lv('zone');
+    p.repairRange = s.repairRange + world(.5) * lv('zone');
+  }
   if (s.heal) p.heal = round(s.heal * (1 + (kind === 'yard' ? .05 : .06) * lv('heal')));
   return p;
 }
@@ -90,7 +93,7 @@ export const hqIncome = (s: Profile, tier: number) => HQ_INCOME[tier-1] + s.inco
 export function statText(s: Profile, key: Stat) {
   const n = s[key];
   if (key === 'production') return String(round(100 - 10000 / s.production));
-  if (key === 'cycle' && s.qs === 25) return String(n);
+  if (key === 'cycle' && s.size && s.qs) return String(n);
   const value = key === 'cycle' && n ? 60 / n : key === 'speed' ? cells(60 * n) :
     key === 'range' || key === 'sight' || key === 'splash' || key === 'zone' ? cells(n) : n;
   return round(value).toLocaleString('vi-VN');
@@ -102,7 +105,7 @@ export function ability(s: Profile) {
   if (s.group === 4) traits.push('Cần Sân Bay', 'Bay lướt');
   else if (s.speed) traits.push(s.mobile ? 'Vừa đi vừa bắn' : 'Dừng để bắn');
   if (s.size) traits.push(s.size + ' × ' + s.size + ' ô', 'Tối đa ' + s.limit);
-  if (s.zone) traits.push('Vùng xây ' + statText(s,'zone') + ' ô');
+  if (s.zone) traits.push('Vùng xây ' + statText(s,'zone') + '×' + statText(s,'zone') + ' ô');
   return traits.join(' · ');
 }
 

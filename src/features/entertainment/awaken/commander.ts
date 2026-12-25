@@ -25,6 +25,13 @@ export class Commander {
 
   get caster() { return this.selected.find(a => !a.side && !!skillName(a) && ready(a) && !a.cast && !a.cooldown); }
 
+  private aim(p: Point) {
+    if (this.caster?.kind === 'super' && !this.b.explored(p)) {
+      this.aimPoint = null;
+      this.b.notify('Chưa thể ngắm vào sương đen • Hãy trinh sát trước');
+    } else this.aimPoint = p;
+  }
+
   activate() {
     const a = this.caster;
     if (!a || !this.aimPoint) return;
@@ -319,7 +326,7 @@ export class Commander {
       }
     }
     if (this.mode === 'skill') {
-      this.aimPoint = p;
+      this.aim(p);
     } else if (this.placement) {
       this.placement.point = snapBuilding(this.placement.kind, p);
     } else if (this.mode === 'global') {
@@ -472,7 +479,7 @@ export class Commander {
       const p = { x: clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1) * X,
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };
       if (this.mode === 'skill') {
-        this.aimPoint = p;
+        this.aim(p);
         v.pan(p.x,p.z);
         this.refresh();
       } else if (this.placement) {

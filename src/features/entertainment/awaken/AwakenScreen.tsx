@@ -42,20 +42,22 @@ function Guide({ close, faction }: { faction: Faction; close: () => void }) {
         <h3><Target /> Nhiệm vụ</h3>
         <p>Trinh sát để tìm và phá sở chỉ huy địch, đồng thời bảo vệ căn cứ của bạn. Quân và công trình địch chỉ hiện trong tầm nhìn của quân ta, công trình và cứ điểm đã chiếm.</p>
         <h3><Radar /> Quan sát và chọn quân</h3>
+        <p>Sương đen che khu vực chưa khám phá. Trinh sát sẽ soi sáng địa hình và đối phương. Khi rời đi, sương mờ che quân địch. Công trình có dấu ◷ chỉ phản ánh lần quan sát cuối. Trở lại để cập nhật thông tin.</p>
+        <p>Siêu vũ khí cần 40 QS. Chỉ được đặt tâm nổ tại vùng đã khám phá. Sau cảnh báo 10 giây, đòn đánh trúng đích. Quan sát bệ phóng và điểm ngắm trong 5 giây cuối để thấy quá trình khai hỏa.</p>
         <p>Kéo để di chuyển bản đồ. Chụm hai ngón hoặc cuộn chuột để thu phóng. Chạm bản đồ nhỏ để nhảy tới một vị trí. Chạm một quân để chọn. Chạm đúp vào quân ta để chọn tất cả quân cùng loại trên màn hình. Chạm đúp vào đất trống để chọn toàn quân. Chạm vào địch khi chưa chọn quân ta để xem thông tin. Chạm tên đơn vị trong thanh lệnh để mở thêm chỉ số. Nhấn <b>Khoanh</b> rồi kéo khung để chọn nhóm. Nhấn biểu tượng binh chủng trong nhóm để lọc.</p>
         <h3><Crosshair /> Đánh hoặc hành quân</h3>
-        <p>Tầm bắn, tầm nhìn, phạm vi kỹ năng và tốc độ di chuyển đều tính theo ô lưới xây dựng. Khi chọn một quân, vòng xanh chỉ tầm nhìn, vòng vàng chỉ tầm bắn.</p>
+        <p>Tầm bắn, tầm nhìn, phạm vi kỹ năng và tốc độ di chuyển đều tính theo ô lưới xây dựng. Khi chọn một quân, vòng vàng chỉ tầm bắn. Xem tầm nhìn trong bảng chỉ số.</p>
         <p>Chọn quân rồi chạm vào quân hoặc công trình địch để <b>tập trung hỏa lực</b>. Các quân có thể đánh mục tiêu đó sẽ ưu tiên tấn công. Cả nhóm vẫn được chọn để bạn ra lệnh tiếp.</p>
         <p><b>Chạm đất khi đang giao chiến</b> để cả nhóm ngừng truy đuổi và đi tới điểm mới. Quân có thể vừa đi vừa bắn vẫn khai hỏa trong tầm. Các quân khác đợi đến nơi mới bắn.</p>
         <p>Khi chưa giao chiến, chạm đất để hành quân và tự đánh dọc đường. Chọn <b>Đi thẳng</b> trước khi chạm đất để bỏ qua giao tranh ngay từ đầu. Chọn <b>Dừng</b> để giữ vị trí và bắn trong tầm, hoặc <b>Truy kích</b> để tự đuổi địch trở lại.</p>
         <h3><Hammer /> Hậu cần</h3>
         <p>HQ cấp 1 đến 5 tạo lần lượt 600, 900, 1.200, 1.500 và 1.800 tiếp tế mỗi phút. Mỗi cấp nghiên cứu tiếp tế cộng 20/phút. HQ tăng tốc độ thu gom thùng 20%. Đưa quân mặt đất đến thùng để nhận 120 tiếp tế.</p>
-        <p>Chạm <b>A, B, C</b> dưới bản đồ nhỏ để tới ba cứ điểm. Hạ cả 9 quân gác màu vàng rồi giữ quân trong vòng tròn 5 giây liên tục để nhận thêm 250 tiếp tế/phút. Bỏ trống hoặc có cả hai bên trong vòng sẽ đặt lại thời gian chiếm. Có thể chiếm lại điểm địch đang giữ.</p>
+        <p>Các nút <b>A, B, C</b> dưới bản đồ nhỏ hiện khi bạn khám phá từng cứ điểm. Hạ cả 9 quân gác màu vàng rồi giữ quân trong vòng tròn 5 giây liên tục để nhận thêm 250 tiếp tế/phút. Bỏ trống hoặc có cả hai bên trong vòng sẽ đặt lại thời gian chiếm. Có thể chiếm lại điểm địch đang giữ.</p>
         <p>Quân và nhà tự hồi 1% máu tối đa mỗi giây sau 6 giây ngoài giao tranh. Khi nhà không trúng đạn trong 6 giây, chọn <b>Sửa chữa</b> để hồi 15% mỗi giây. Phí tính theo máu đã sửa. Trúng đạn hoặc hết tiếp tế sẽ ngắt sửa chữa.</p>
         <p>Đạn thường nhắm trúng tâm với xác suất 90%. Đổi hướng sau khi đối phương bắn có thể giúp tránh đạn. Tên lửa phòng không bám mục tiêu tối đa 6 giây. Apollo rải 10 hỏa tiễn, mỗi quả mang 10% hỏa lực của loạt.</p>
         <p>Nhấn <b>Xây dựng</b>, chọn nhà rồi chạm đất hoặc kéo mô hình. Giữ chỗ trống rồi kéo để chuyển nền tới đó. Kéo sát mép để cuộn bản đồ. Nhấn <b>Xây</b> để xác nhận. Có thể đặt sát nhà khác nếu các ô nền đều trống và tâm từng ô nằm trong vùng xây.</p>
         <p>Chọn <b>Gọi quân</b> hoặc chạm vào nhà sản xuất để xếp tối đa 5 đơn. Nhà sản xuất chỉ hiện những quân đã mở khóa. Thẻ mờ cho biết bạn còn thiếu bao nhiêu tiếp tế hoặc lý do chưa thể đào tạo. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
-        <p>Ô xanh là vị trí trống có thể xây. Ô đỏ trên nền bị chặn. Khi đặt <b>Xưởng Xây Dựng</b>, phần màu vàng cho biết các ô mới sẽ mở khi xây xong. Đặt xưởng gần rìa để mở rộng căn cứ. Xưởng sửa các nhà lân cận trong cùng bán kính. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
+        <p>Ô xanh là vị trí trống có thể xây. Ô đỏ trên nền bị chặn. Khi đặt <b>Xưởng Xây Dựng</b>, phần màu vàng cho biết các ô mới sẽ mở khi xây xong. HQ cấp vùng xây 6×6 ô. Xưởng mở vùng vuông 5×5 ô về phía ngoài căn cứ, mỗi cấp nghiên cứu tăng một ô mỗi chiều. Xưởng sửa các nhà lân cận trong bán kính 12 ô, tăng 0,5 ô mỗi cấp. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
         <h3><Radar /> Trinh sát và không chiến</h3>
         <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Ở chế độ Đi thẳng, quân có khả năng vừa đi vừa bắn vẫn khai hỏa trong tầm. Chọn Dừng để triển khai pháo và tận dụng tầm bắn của Jaguar.</p>
         <p>Mỗi Sân Bay phục vụ 2 tiêm kích. Hết 4 tên lửa, máy bay tự quay về nạp. Trực thăng không cần Sân Bay. Chọn Leviathan, Seraphim hoặc siêu vũ khí đã nạp, nhấn kỹ năng rồi chọn điểm và xác nhận khai hỏa. Có thể ngắm bằng bản đồ nhỏ.</p>
@@ -262,12 +264,12 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
       <div className="aw-map aw-panel">
         <canvas width={MAP_X * 4} height={MAP_Z * 4} ref={mini} aria-label="Bản đồ nhỏ" />
         <div className="aw-sites">
-          {b.relays.map(site => <button key={site.name} data-owner={site.owner ?? 'free'}
-            data-contested={site.contested || undefined} data-capturing={site.contender ?? undefined}
-            aria-label={'Đến cứ điểm ' + site.name + (site.contested ? ', đang tranh chấp' :
+          {b.relays.filter(site=>b.explored(site)).map(site => <button key={site.name} data-owner={b.lit(site) ? site.owner ?? 'free' : 'fog'}
+            data-contested={(b.lit(site) && site.contested) || undefined} data-capturing={b.lit(site) ? site.contender ?? undefined : undefined}
+            aria-label={'Đến cứ điểm ' + site.name + (!b.lit(site) ? ', khuất tầm nhìn' : site.contested ? ', đang tranh chấp' :
               site.owner == null ? ', trung lập' : site.owner ? ', địch giữ' : ', ta giữ')}
             onClick={()=>view.pan(site.x,site.z)}>{site.name}
-            {site.contender != null && <progress value={site.seconds} max={CAPTURE_TIME} />}
+            {b.lit(site) && site.contender != null && <progress value={site.seconds} max={CAPTURE_TIME} />}
           </button>)}
         </div>
         <button onClick={() => cmd.home()} className={attack ? 'aw-alarm' : ''}>

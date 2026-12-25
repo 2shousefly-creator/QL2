@@ -1,4 +1,4 @@
-import { CELL, CRATES, FORESTS, RELAYS, RIDGES, SITE_RADIUS, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
+import { CELL, hqX, CRATES, FORESTS, RELAYS, RIDGES, SITE_RADIUS, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
 import type { Actor } from './battle';
 
 const half = CELL / 2;
@@ -34,8 +34,21 @@ function terrainError(x: number, z: number) {
 const terrain = Array.from({ length: 4 * cols * rows }, (_,i) =>
   terrainError((i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half));
 
-export const inZone = (center: Point, radius: number, x: number, z: number) =>
-  (x-center.x)**2 + (z-center.z)**2 <= radius**2;
+// Align both edges to grid lines. Offset HQ one tile to leave a free
+// 3-wide strip. A yard opens outwards, away from the home base.
+export function zoneBounds(p: Point, span: number, side: Side, hq = false) {
+  const home = hqX(side), sign = side ? -1 : 1;
+  const dx = p.x-home, dz = p.z;
+  const odd = Math.round(span/CELL)%2;
+  const xMain = Math.abs(dx) >= Math.abs(dz);
+  const offset = (delta: number, main: boolean) =>
+    (Math.sign(delta) || sign) * (main ? 2-odd*.5 : odd*.5) * CELL;
+  const left = p.x + (hq ? -sign*CELL : offset(dx,xMain)) - span/2;
+  const top = p.z + (hq ? 0 : offset(dz,!xMain)) - span/2;
+  return { left, top, right:left+span, bottom:top+span };
+}
+
+export const zoneText = (span: number) => (span/CELL) + '×' + (span/CELL) + ' ô';
 
 // Occupancy and the two sides' coverage are independent bits. Overlapping
 // yards form a union, and losing one never removes another yard's coverage.
@@ -51,13 +64,9 @@ export class ConstructionGrid {
           this.mask[index(x,z)] |= OCCUPIED;
       const r = a.spec.zone;
       if (!r || a.build > 0) continue;
-      const left = Math.max(-cols, Math.ceil((a.x-r-half)/CELL));
-      const top = Math.max(-rows, Math.ceil((a.z-r-half)/CELL));
-      const right = Math.min(cols-1, Math.floor((a.x+r-half)/CELL));
-      const bottom = Math.min(rows-1, Math.floor((a.z+r-half)/CELL));
-      for (let j = top; j <= bottom; j++) for (let i = left; i <= right; i++) {
-        const x = i*CELL+half, z = j*CELL+half;
-        if (inZone(a,r,x,z)) this.mask[index(x,z)] |= 1 << a.side;
+      const zone = zoneBounds(a,r,a.side,a.kind === 'hq');
+      for (let z=zone.top+half;z<zone.bottom;z+=CELL) for (let x=zone.left+half;x<zone.right;x+=CELL) {
+        if (Math.abs(x)+half<=X && Math.abs(z)+half<=Z) this.mask[index(x,z)] |= 1 << a.side;
       }
     }
   }
@@ -79,25 +88,25 @@ export class ConstructionGrid {
     return '';
   }
 
-  addedCells(point: Point, radius: number) {
+  addedCells(point: Point, span: number, side: Side = 0) {
+    const zone = zoneBounds(point,span,side);
     let count = 0;
-    const span = Math.ceil(radius/CELL);
-    for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
-      const x = point.x+i*CELL, z = point.z+j*CELL;
-      if (inZone(point,radius,x,z) && this.cellError(0,x,z) === OUTSIDE_ZONE) count++;
-    }
+    for (let z=zone.top+half;z<zone.bottom;z+=CELL) for (let x=zone.left+half;x<zone.right;x+=CELL)
+      if (this.cellError(side,x,z) === OUTSIDE_ZONE) count++;
     return count;
   }
 
   // Offer the nearest usable grid position to the camera, including yards
   // placed away from HQ. The player can still move it before committing.
-  suggest(kind: Base, center: Point) {
+  suggest(kind: Base, center: Point, side: Side = 0, expand = 0) {
     let best = snapBuilding(kind,center), cost = Infinity;
     const offset = (SPECS[kind].size % 2) * half;
     for (let j = -rows; j < rows; j++) for (let i = -cols; i < cols; i++) {
       const x = i*CELL+offset, z = j*CELL+offset;
-      const d = (x-center.x)**2 + (z-center.z)**2;
-      if (d >= cost || this.footprintError(0,kind,{x,z})) continue;
+      let d = (x-center.x)**2 + (z-center.z)**2;
+      if ((!expand && d >= cost) || this.footprintError(side,kind,{x,z})) continue;
+      if (expand) d -= this.addedCells({x,z},expand,side)*1000;
+      if (d >= cost) continue;
       best = {x,z};
       cost = d;
     }

@@ -25,9 +25,10 @@ function portrait(kind: Kind, faction: Faction, neutral = false) {
     ctx.moveTo(i,0); ctx.lineTo(i+3,0); ctx.lineTo(i+size+3,size); ctx.lineTo(i+size,size);
     ctx.fill();
   }
-  const {body,part} = model(kind, faction, 1, neutral);
+  const {body,part,leg} = model(kind, faction, 1, neutral);
   const infantry = SPECS[kind].group === 0;
   const pieces = [body];
+  if (leg) pieces.push(leg.clone().translate(-.57,1.33,0),leg.translate(.57,1.33,0));
   if (part && infantry) pieces.push(part.clone().translate(-.12,.55,0),part.translate(.12,.55,0));
   else if (part) pieces.push(part);
   const bounds = new T.Box3();

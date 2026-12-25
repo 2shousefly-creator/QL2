@@ -1,7 +1,9 @@
 import * as T from 'three';
-import { HOME, FORESTS, BRIDGES, RELAYS, RIDGES, X, Z, SITE_SIGHT, SITE_RADIUS, crossingWidth, shore } from './arsenal';
+import { HOME, FORESTS, BRIDGES, RELAYS, RIDGES, X, Z, SITE_RADIUS, crossingWidth, shore } from './arsenal';
+import { hamlet, palm, roadside, truss } from './scenery';
 import { Kit, paintCanvas, seed, texture } from './mesh';
-import { ready, sightOf, type Battle } from './battle';
+import type { Battle } from './battle';
+import { FOG_W, FOG_H } from './recon';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
 const EXTENT = X + 24, DEPTH = Z + 20;
@@ -9,7 +11,40 @@ const dark = 0x414342, slab = 0x9b8c72, sun = 0xe4ac56;
 
 // Shorelines and the walkable grid share the same curve. Bridge decks sit
 // at ground level so every moving unit can use the same projection.
-function water() {
+// Sample actual world positions on every surface. A translucent ground
+// plane alone would leave the tops of trees and cliffs in plain view.
+const fogVertex = 'varying vec2 mapXZ;\n';
+const fogFragment = `
+  varying vec2 mapXZ;
+  uniform sampler2D awareness;
+  vec3 veil(vec3 rgb) {
+    vec2 at = mapXZ / vec2(${2*X}.0,${2*Z}.0) + 0.5;
+    if(any(lessThan(at,vec2(0.))) || any(greaterThanEqual(at,vec2(1.)))) return vec3(0.);
+    float state = texture2D(awareness,at).r;
+    if(state < .1) return vec3(0.);
+    vec3 gray = vec3(dot(rgb,vec3(.28,.58,.14)));
+    vec3 remembered = mix(gray,rgb,.43)*vec3(.17,.22,.285);
+    if(state < .7) return remembered;
+    vec2 texel = vec2(1./${FOG_W}.0,1./${FOG_H}.0);
+    float edge = dot(vec4(
+      texture2D(awareness,at+vec2(texel.x,0.)).r,texture2D(awareness,at-vec2(texel.x,0.)).r,
+      texture2D(awareness,at+vec2(0.,texel.y)).r,texture2D(awareness,at-vec2(0.,texel.y)).r),vec4(.25));
+    return mix(remembered,rgb,.26+.74*edge);
+  }
+`;
+
+function cover(material: T.Material, mask: T.DataTexture) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.awareness = { value:mask };
+    shader.vertexShader = fogVertex + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nmapXZ=(modelMatrix*vec4(transformed,1.)).xz;');
+    shader.fragmentShader = fogFragment + shader.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight=veil(outgoingLight);\n#include <opaque_fragment>');
+  };
+  return material;
+}
+
+function water(mask: T.DataTexture) {
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
   for (let i = 0; i <= DEPTH * 4; i++) {
     const z = i / 2 - DEPTH, r = shore(z);
@@ -23,14 +58,15 @@ function water() {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   const mat = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 } },
-    vertexShader: `
+    uniforms: { clock: { value: 0 }, awareness:{value:mask} },
+    vertexShader: fogVertex + `
       varying vec2 river;
       void main(){
         river=uv;
+        mapXZ=position.xz;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader: `
+    fragmentShader: fogFragment + `
       varying vec2 river;
       uniform float clock;
       void main(){
@@ -41,7 +77,14 @@ function water() {
         vec3 deep=mix(vec3(.011,.105,.137),vec3(.026,.29,.305),.47+.36*m+.12*ripples);
         vec3 shade=mix(deep,vec3(.18,.56,.5),smoothstep(.71,1.,edge));
         shade+=vec3(.47,.62,.62)*(smoothstep(.94,.99,edge)+.46*smoothstep(.85,.995,ripples));
-        gl_FragColor=vec4(shade,1.);
+        vec2 drift=vec2(mapXZ.x+sin(p.y*1.76)*.116,mapXZ.y-clock*.84);
+        float ribbons=sin(drift.x*5.+sin(drift.y*2.73+clock)*1.15)+cos(drift.y*4.2-drift.x*.74+clock*.53);
+        float glint=smoothstep(1.69,2.,ribbons);
+        float shallows=smoothstep(.59,.99,edge+.045*ripples);
+        shade=mix(shade,vec3(.33,.48,.32),shallows*.54);
+        shade+=vec3(.44,.61,.68)*(glint*(.27+shallows*.64)+.048*ribbons);
+        shade+=vec3(.55,.8,.76)*smoothstep(.88,.98,edge+.05*ribbons);
+        gl_FragColor=vec4(veil(shade),1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -49,6 +92,7 @@ function water() {
 }
 
 function bridge(m: Kit, z: number) {
+  truss(m,z,crossingWidth(z));
   if (crossingWidth(z) > 3) {
     // Broad, level bridgehead with open approaches on both banks.
     const r = SITE_RADIUS;
@@ -131,6 +175,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
         ctx.fillRect(i, t * size * .298 - .04, .1, .32);
       }
     }
+    roadside(ctx,len,size,rand);
     ctx.restore();
   };
   for (const s of [-1, 1]) {
@@ -143,6 +188,14 @@ function desert(image: HTMLImageElement | null, m: Kit) {
       const w = shore(z);
       if (BRIDGES.some(b => Math.abs(z - b) < crossingWidth(b) + .9)) continue;
       stain(s * (w + .4), z, 2.8, 2.16, '#36271895');
+      if (i%5===0) {
+        const x=s*(w+.47);
+        for (let j=0;j<6;j++) {
+          const a=j*2.4, h=.25+rand()*.62;
+          m.rod(j%2?0x707d34:0xb4a34e,x,.09,z,x+Math.sin(a)*.344,h,z+Math.cos(a)*.31,.046,4,.011);
+        }
+        if (i%20===0) palm(m,s*(w+1.1),z,1.85+rand()*.64,z);
+      }
       const r = .25 + rand() * .47;
       m.tube(i % 3 ? 0x9a6040 : 0xac815e, s * (w + .39), .08, z, r, r * 1.45, 6, r * .79, .21, s * .26, rand());
     }
@@ -166,7 +219,12 @@ function desert(image: HTMLImageElement | null, m: Kit) {
   }
   for (const r of RIDGES) {
     bluff(r.x, r.z, r.radius, r.radius * .98);
-    bluff(r.x - 1.1, r.z - .4, r.radius * .57, r.radius * 1.29);
+    if (r.radius>4.2) hamlet(m,r.x,r.radius*.97,r.z,r.radius);
+    else bluff(r.x - 1.1, r.z - .4, r.radius * .57, r.radius * 1.29);
+    for (let j=0;j<17;j++) {
+      const a=j*2.4, d=r.radius*(.88+rand()*.22), w=.23+rand()*.64;
+      m.plate(j%3 ? 0x9b5e3e : 0xbd845b,r.x+Math.sin(a)*d,w*.27,r.z+Math.cos(a)*d,w,w*.8,w*.82,.57,a,.21);
+    }
   }
   // Sparse trees and a low canopy leave sight lines to friendly scouts.
   for (const grove of FORESTS) {
@@ -185,9 +243,17 @@ function desert(image: HTMLImageElement | null, m: Kit) {
       const px=x+Math.cos(t)*d, pz=z+Math.sin(t)*d;
       const tall = j%4===0, h = tall ? 1.32+rand()*.65 : .38+rand()*.43;
       stain(px+.39,pz+.21,1.78,1.03,'#16200aaf');
-      if (tall) m.tube(0x604531,px,h*.29,pz,.114,h*.63,5,.08);
-      m.tube(j%2 ? 0x455f2a : 0x586a32,px,h*.53,pz,.48+rand()*.24,h*.64,6,.34,0,0,t);
-      m.tube(j%3 ? 0x829542 : 0x698139,px+.09,h*.84,pz-.09,.48,h*.4,6,.18,0,0,t);
+      if (tall && j%8===0) { palm(m,px,pz,h,t); continue; }
+      if (tall) {
+        m.rod(0x604531,px,0,pz,px,h*.89,pz,.116,6,.069);
+        for (const s of [-1,1]) m.rod(0x7f583a,px,h*.43,pz,px+s*.431,h*.839,pz-.25,.061);
+      }
+      m.shell(j%2?0x415828:0x546c32,px,h*.585,pz,1.421,h*.738,1.234,t,0,7);
+      for (let k=0;k<3;k++) {
+        const a=t+k*2.094;
+        m.shell(k===0?0x95a74d:k===1?0x768935:0x647e33,px+.34*Math.cos(a),
+          h*(.94-k*.09),pz+.347*Math.sin(a),.886,h*.464,.832,a,.15,6);
+      }
     }
   }
   for (let i = 0; i < 1170; i++) {
@@ -231,43 +297,31 @@ function desert(image: HTMLImageElement | null, m: Kit) {
 }
 
 export class Canyon {
-  readonly river = water();
-  private shade = paintCanvas(EXTENT * 6, DEPTH * 6);
-  private veil = texture(this.shade);
-  private lastVision = -1;
+  private mask = new T.DataTexture(new Uint8Array(FOG_W*FOG_H),FOG_W,FOG_H,T.RedFormat);
+  readonly river = water(this.mask);
+  private version = -1;
 
   constructor(scene: T.Scene, material: T.Material, sand: HTMLImageElement | null) {
-    const kit = new Kit();
+    const kit = new Kit(32);
     const ground = desert(sand, kit);
     ground.anisotropy = 4;
     const floor = new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2);
-    this.veil.generateMipmaps = false;
-    this.veil.minFilter = T.LinearFilter;
-    const mist = new T.Mesh(floor, new T.MeshBasicMaterial({ map: this.veil, transparent: true, depthWrite: false }));
-    mist.position.y = .18;
-    mist.renderOrder = 1;
-    scene.add(new T.Mesh(floor, new T.MeshBasicMaterial({ map: ground })), this.river, new T.Mesh(kit.geometry(), material), mist);
+    const finish = cover(material.clone(),this.mask);
+    for (const tile of kit.tiles()) {
+      const terrain = new T.Mesh(tile,finish);
+      terrain.castShadow = terrain.receiveShadow = true;
+      scene.add(terrain);
+    }
+    scene.add(new T.Mesh(floor,cover(new T.MeshBasicMaterial({ map:ground }),this.mask)),this.river);
   }
 
   update(battle: Battle, time: number) {
     this.river.material.uniforms.clock.value = time;
-    if (time - this.lastVision < .15) return;
-    this.lastVision = time;
-    const c = this.shade;
-    c.setTransform(3, 0, 0, 3, EXTENT * 3, DEPTH * 3);
-    c.globalCompositeOperation = 'copy';
-    c.fillStyle = '#061321d3';
-    c.fillRect(-EXTENT, -DEPTH, EXTENT * 2, DEPTH * 2);
-    c.globalCompositeOperation = 'destination-out';
-    const clear = (x: number, z: number, r: number) => {
-      const g = c.createRadialGradient(x, z, r - 1.6, x, z, r + 1.6);
-      g.addColorStop(0, '#000');
-      g.addColorStop(1, 'transparent');
-      c.fillStyle = g;
-      c.fillRect(x - r - 2, z - r - 2, r * 2 + 4, r * 2 + 4);
-    };
-    for (const a of battle.actors) if (!a.side && ready(a)) clear(a.x, a.z, sightOf(a));
-    for (const r of battle.relays) if (r.owner === 0) clear(r.x, r.z, SITE_SIGHT);
-    this.veil.needsUpdate = true;
+    if (this.version === battle.recon.version) return;
+    this.version = battle.recon.version;
+    this.mask.image.data.set(battle.recon.mask);
+    this.mask.needsUpdate = true;
   }
+
+  dispose() { this.mask.dispose(); }
 }

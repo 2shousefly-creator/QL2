@@ -1,8 +1,13 @@
-import { clamp, dist2, heading, isAA, world, GUARD, SITE_SIGHT, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
-import { alive, aimHeight, elevation, flight, ready, sightOf, STEP, visible, type Actor, type Battle, type Shot } from './battle';
+import { clamp, dist2, heading, isAA, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
+import { alive, aimHeight, elevation, flight, ready, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 const MISSILE_LIFE = 6;
+// Ground batteries use the same guided round against surface targets.
+// Tyr, Atlas, Leviathan, Seraphim and Hawk/Valkyrie only guide against air.
+const AA_SPEED = world(13 * .85);
+const MAMMOTH_SPEED = world(12 * .65);
+const APOLLO_SPEED = world(19 * .5);
 export const combatState = (kind: Kind, s: Profile) => ({
   fired: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
   hidden: false, covered: false, exposed: 0, shield: kind === 'atlas' ? s.hp * .2 : 0,
@@ -23,11 +28,12 @@ export function cast(b: Battle, a: Actor, p: Point) {
   if (Math.abs(p.x) > X || Math.abs(p.z) > Z) return 'Ngoài biên chiến trường';
   const strategic = a.kind === 'super';
   if (!strategic && dist2(a,p) > a.spec.range ** 2) return 'Chọn điểm trong vòng tầm bắn';
-  const seconds = strategic ? 5 : a.kind === 'leviathan' ? 2.5 : 1.5;
+  if (strategic && !b.explored(p,a.side)) return 'Cần trinh sát vùng tối trước khi khai hỏa';
+  const seconds = strategic ? STRIKE_WARNING : a.kind === 'leviathan' ? 2.5 : 1.5;
   a.cast = { x: p.x, z: p.z, end: b.time + seconds, radius: skillRadius(a) };
   a.cooldown = strategic ? a.spec.cycle : 80;
   a.aim = heading(a,p);
-  if (strategic) b.notify('Cảnh báo • ' + a.spec.name + ' sẽ đánh sau 5 giây', 5);
+  if (strategic) b.notify('Cảnh báo • ' + a.spec.name + ' sẽ đánh sau ' + STRIKE_WARNING + ' giây', STRIKE_WARNING);
   return '';
 }
 
@@ -40,18 +46,29 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   damage: number, radius: number, delay = 0, pierce = 0, tube = 0) {
   const long = gun === 'howitzer' || gun === 'cannon' || gun === 'sniper';
   const salvo = gun === 'salvo';
-  const len = salvo ? .93 : a.radius * (long ? 1.9 : 1.06);
-  const lateral = salvo ? (tube%5-2)*.34 : a.kind === 'jaguar' ? (tube ? .26 : -.26) : 0;
+  const len = salvo ? .93 : gun === 'howitzer' ? 2.94 : a.kind === 'artemis' ? 0 :
+    a.kind === 'zeus' || a.kind === 'jaguar' ? 2.46 : a.kind === 'owl' ? 1.73 :
+    a.kind === 'bunker' ? (gun==='cannon' ? 7.04 : 2.65) : a.kind==='tower' ? 4.58 :
+    a.kind === 'sam' ? 1.61 : a.spec.group===0 ? 1 : a.radius*(long ? 1.9 : 1.06);
+  const lateral = salvo ? (tube%5-2)*.34 : a.kind === 'jaguar' ? (tube ? .26 : -.26) :
+    a.kind === 'tower' || a.kind === 'sam' ? (a.fired%2 ? 1:-1)*.997 :
+    a.kind === 'tyr' ? (a.fired%2 ? .405:-.405) : a.kind==='owl' ? -.234 : 0;
   const x = a.x + Math.sin(a.aim)*len + Math.cos(a.aim)*lateral;
   const z = a.z + Math.cos(a.aim)*len - Math.sin(a.aim)*lateral;
-  const y = salvo ? 2.19 + Math.floor(tube/5)*.28 : elevation(a) + a.spec.height * (gun === 'howitzer' ? .98 : .74);
+  const y = a.kind === 'artemis' ? 2.39 : a.kind==='sam' ? 3.04 :
+    a.kind==='tower' ? 2.76 : salvo ? 2.19 + Math.floor(tube/5)*.28 : elevation(a) + a.spec.height * (gun === 'howitzer' ? 1.49 : .74);
   const guided = !!target && (isAA(a.kind) || (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
   const mode = !target ? 'area' : guided ? 'guided' : 'aimed';
-  const speed = world(guided ? 13 : gun === 'howitzer' ? 12 : gun === 'grenade' ? 10 : gun === 'flame' ? 13 :
-    salvo || gun === 'rocket' || gun === 'warhead' || gun === 'nova' || gun === 'plasma' ? 19 :
-    gun === 'sniper' ? 87 : long ? 31 : 48);
-  const arc = salvo ? 6.8 + Math.random()*1.6 : gun === 'grenade' ? 2 : gun === 'warhead' ? 2.4 : gun === 'nova' ? 1.4 : 0;
-  const duration = clamp(Math.sqrt(dist2(a,p))/speed,.095,1.6);
+  const distance = Math.sqrt(dist2(a,p));
+  const speed = guided ? AA_SPEED : gun === 'howitzer' ? MAMMOTH_SPEED : salvo ? APOLLO_SPEED :
+    world(gun === 'grenade' ? 10 : gun === 'flame' ? 13 :
+      gun === 'rocket' || gun === 'warhead' || gun === 'nova' || gun === 'plasma' ? 19 :
+      gun === 'sniper' ? 87 : long ? 31 : 48);
+  const arc = salvo ? clamp(distance*.34,3,12) + Math.random()*1.5 :
+    gun === 'howitzer' ? clamp(distance*.32,3,15) :
+    gun === 'grenade' ? 2 : gun === 'warhead' ? 2.4 : gun === 'nova' ? 1.4 : 0;
+  // A hard 1.6s flight cap would speed long-range artillery back up.
+  const duration = Math.max(.095,distance/speed);
   let toX = p.x, toZ = p.z;
   const toY = target ? aimHeight(target) : .34;
   const miss = mode === 'aimed' && Math.random() >= .9;
@@ -70,11 +87,8 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   b.shots.push({
     gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
     arc, bend:salvo ? lateral*1.6 : gun === 'nova' ? (tube-2.5)*.84 : 0, pierce, age:-delay,
-    mode, speed, miss, duration:guided ? MISSILE_LIFE : duration,
+    mode, speed, miss, launchRange:distance, duration:guided ? MISSILE_LIFE : duration,
     damage, splash:radius, target,
-    visible:visible(a) || (target ? visible(target) :
-      b.actors.some(u => !u.side && ready(u) && dist2(u,p) <= sightOf(u)**2) ||
-      b.relays.some(r => r.owner === 0 && dist2(r,p) <= SITE_SIGHT**2)),
   });
 }
 
@@ -118,7 +132,7 @@ function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0)
   unit.lastHit = source.lastDamage = b.time;
   if (!unit.side && !unit.spec.speed) b.attackUntil = b.time+4;
   if (unit.hp > 0) return;
-  if (visible(unit)) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius});
+  if (visible(unit)) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius,wreck:unit});
   if (source.side !== GUARD) b.armies[source.side].kills++;
   if (unit.side !== GUARD) {
     b.armies[unit.side].losses++;
@@ -140,7 +154,7 @@ function resolve(b: Battle, s: Shot) {
   const flame = s.gun === 'flame';
   // A miss must never trigger splash, burn, slow or a direct damage shortcut.
   if (s.miss || (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target)))) return;
-  if (s.visible) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash});
+  if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash});
   for (const u of b.actors) {
     if (s.side === u.side || !alive(u)) continue;
     if (strategic ? u.spec.group === 4 && !u.landed : u.spec.air !== !!s.target?.spec.air) continue;
@@ -227,7 +241,7 @@ export function advanceCombat(b: Battle, a: Actor) {
   if (a.kind === 'super') {
     resolve(b,{x:p.x,z:p.z,y:.25,gun:a.spec.gun!,source:a,side:a.side,
       fromX:a.x,fromY:0,fromZ:a.z,toX:p.x,toY:0,toZ:p.z,duration:5,age:5,bend:0,arc:0,
-      mode:'area',speed:0,miss:false,damage:a.spec.damage,splash:p.radius,target:null,visible:true,pierce:0});
+      mode:'area',speed:0,miss:false,launchRange:0,damage:a.spec.damage,splash:p.radius,target:null,pierce:0});
   } else if (a.kind === 'leviathan') {
     launch(b,a,p,null,'warhead',a.spec.damage*2,p.radius);
   } else {
@@ -251,6 +265,10 @@ function guide(b: Battle, s: Shot) {
     dx = target.x-s.fromX;
     dy = aimHeight(target)-s.fromY;
     dz = target.z-s.fromZ;
+    // Pitch above the line of sight on launch. The bias falls quadratically
+    // with distance, so the final approach converges on the moving model.
+    const horizontal = Math.hypot(dx,dz);
+    dy += Math.min(12, .54 * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
   }
   const d = Math.hypot(dx,dy,dz);
   const step = s.speed*STEP;
@@ -260,7 +278,7 @@ function guide(b: Battle, s: Shot) {
   s.z = s.toZ = s.fromZ+dz*travel;
   if (target && d <= step) { resolve(b,s); return true; }
   if (s.age < MISSILE_LIFE-1e-6) return false;
-  if (s.visible) b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash});
+  if (b.lit(s)) b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash});
   return true;
 }
 
@@ -272,7 +290,7 @@ export function advanceShots(b: Battle) {
     if (s.age <= 0) continue;
     if (launchFrame) s.source.lastFire = b.time;
     if (launchFrame && visible(s.source)) {
-      b.effects.push({type:'shot',x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,size:1});
+      b.effects.push({type:'shot',x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,size:1,bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     }
     if (s.mode === 'guided') {
       if (!guide(b,s)) continue;
