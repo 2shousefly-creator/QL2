@@ -58,7 +58,8 @@ function image(source: TexImageSource, repeat: boolean) {
 }
 
 // Three independent layers of smooth noise that repeat without a seam. They
-// break up the tiles, fray every boundary and move the river.
+// break up the tiles, fray every boundary and move the river. The second one
+// doubles as the lie of the land, and alpha holds its slope towards the sun.
 function cloud() {
   const size = 256, data = new Uint8Array(size*size*4), rand = seed(51);
   for (let k=0;k<3;k++) {
@@ -74,6 +75,9 @@ function cloud() {
     }
     for (let i=0;i<sum.length;i++) data[i*4+k] = Math.max(0,Math.min(255,127.5+sum[i]*190));
   }
+  const height = (x: number, y: number) => data[((y+size)%size*size+(x+size)%size)*4+1];
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++)
+    data[(y*size+x)*4+3] = Math.max(0,Math.min(255,127.5+(height(x+4,y+3)-height(x-4,y-3))*2.5));
   const map = new T.DataTexture(data,size,size,T.RGBAFormat);
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.magFilter = T.LinearFilter;
@@ -103,7 +107,8 @@ type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform }
 
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
-function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared, {lawn,dry,leaves,earth,thin,shade}: Look['floor']) {
+function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
+  {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump}: Look['floor']) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
   return new T.ShaderMaterial({
@@ -126,24 +131,38 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared, 
         vec3 wide=texture2D(noise,p/61.).rgb, close=texture2D(noise,p/9.7+.3).rgb;
         // Bend the painted patches out of shape, but keep shadows in place.
         vec2 bend=(texture2D(noise,p/14.3).gb-.5)*vec2(${(4.6/(EXTENT*2)).toFixed(5)},${(4.6/(DEPTH*2)).toFixed(5)});
+        // Half a step towards the sun, which stands low in the west.
+        vec2 sunward=vec2(${(-.34/(EXTENT*2)).toFixed(6)},${(-.25/(DEPTH*2)).toFixed(6)});
         vec3 plan=vec3(texture2D(guide,sheet+bend).rg,texture2D(guide,sheet).b);
         float fray=(close.r-.5)*.85+(texture2D(noise,p/2.3).g-.5)*.4;
         // The same turf at two sizes and angles hides the repeat.
         vec3 lawn=texture2D(field,p/8.).rgb;
         vec3 other=texture2D(field,mat2(.8,.6,-.6,.8)*p/10.9+.41).rgb;
         lawn=mix(lawn,other,smoothstep(.36,.64,close.g+(wide.b-.5)*.4));
-        lawn*=mix(${glsl(lawn[0])},${glsl(lawn[1])},smoothstep(.22,.78,wide.r*.72+close.b*.28));
+        // Gentle swells and hollows. Lush turf collects low down and pales
+        // towards the top, and the sides facing the sun catch its light.
+        vec4 swell=texture2D(noise,p/52.+.17), knoll=texture2D(noise,p/21.+.5);
+        vec3 tussock=texture2D(noise,p/4.7+.6).rgb;
+        float lit=clamp((swell.a-.5)*2.5+(knoll.a-.5)*2.6,-1.,1.);
+        float rise=swell.g*.7+knoll.g*.3+(close.b-.5)*.34+(tussock.g-.5)*.2+fray*.16;
+        lawn*=mix(mix(${glsl(lush)},${glsl(lawn[0])},smoothstep(.3,.47,rise)),${glsl(lawn[1])},smoothstep(.47,.68,rise));
         // Drier turf on open ground.
-        lawn=mix(lawn,lawn*${glsl(dry)},smoothstep(.55,.85,wide.g+fray*.2)*.6);
+        lawn=mix(lawn,lawn*${glsl(dry)},smoothstep(.52,.76,wide.g+fray*.25)*.8);
+        lawn*=1.+${clump.toFixed(3)}*(tussock.r-.5);
         vec3 leaves=texture2D(grove,p/7.3).rgb*${glsl(leaves)};
         vec3 earth=texture2D(track,p/8.).rgb;
-        earth*=mix(${glsl(earth[0])},${glsl(earth[1])},smoothstep(.25,.8,close.g*.55+wide.b*.45));
+        earth*=mix(${glsl(earth[0])},${glsl(earth[1])},smoothstep(.3,.7,close.g*.55+wide.b*.45));
         float wood=smoothstep(.34,.66,plan.g+fray*.55);
         float bare=smoothstep(.36,.68,plan.r+fray*.6);
+        // Turf stands a little above the earth it borders. It throws a shadow
+        // on the near side and shows a bright edge on the far one.
+        float lee=smoothstep(.36,.68,texture2D(guide,sheet+bend+sunward).r+fray*.6);
+        float brink=(max(0.,lee-bare)*.5-max(0.,bare-lee))*(1.-wood);
         vec3 c=mix(lawn,leaves,wood);
         // Grass thins out before the earth is quite bare.
         c=mix(c,c*${glsl(thin)},smoothstep(.12,.5,plan.r+fray*.5)*.55);
         c=mix(c,earth,bare*(1.-.35*wood));
+        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;
         c*=mix(vec3(1.),${glsl(shade)},min(.94,plan.b*1.06));
         gl_FragColor=vec4(veil(c),1.);
         #include <colorspace_fragment>

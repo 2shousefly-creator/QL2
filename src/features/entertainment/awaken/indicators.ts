@@ -365,6 +365,11 @@ export function radarTerrain(land: Landscape) {
     ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);
     ctx.fill();
   }
+  for (const t of land.trees) {
+    ctx.beginPath();
+    ctx.arc(t.x,t.z,1,0,Math.PI*2);
+    ctx.fill();
+  }
   charts.set(land,ctx.canvas);
   return ctx.canvas;
 }

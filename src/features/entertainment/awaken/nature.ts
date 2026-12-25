@@ -122,7 +122,7 @@ export function plant(land: Landscape): Card[] {
         const x = p.x+Math.cos(a)*d, z = p.z+Math.sin(a)*d;
         if (!inside(x,z,margin) || near(x,z,gap)) continue;
         claim(x,z);
-        put(choose(),x,z,low+rand()*(high-low),.84+rand()*.3,kind);
+        put(choose(),x,z,low+rand()*(high-low),.68+rand()*.42,kind);
       }
     };
     const palms = flora.crowns[0]+rand()*flora.crowns[1];
@@ -139,10 +139,34 @@ export function plant(land: Landscape): Card[] {
     }
   }
   rand = seed(7331+field.seed);
+  // Undergrowth gives way to buildings by itself. Only the middle of a base
+  // is trodden bare.
   const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.inForest(x,z) &&
-    !field.homes.some(h => Math.abs(x-h.x) < 13 && Math.abs(z-h.z) < 12) &&
+    !field.homes.some(h => Math.abs(x-h.x) < 5 && Math.abs(z-h.z) < 5) &&
     !land.ridges.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !field.crossings.some(c => Math.abs(x-c.x) < 13 && Math.abs(z-c.z) < field.span(c)+.8) &&
     !field.crates.some(c => dist2(c,{x,z}) < 2.5);
+  // Trees in the open, with bushes and long grass in their shade.
+  const exotic = flora.crowns[0]+rand()*flora.crowns[1]*.6;
+  for (const t of land.trees) {
+    claim(t.x,t.z);
+    put(rand() < exotic ? pick(crowns,rand()) : pick(canopy,rand()),t.x,t.z,.95+rand()*.35,.7+rand()*.36,TALL);
+    for (let i=0;i<5;i++) {
+      const a = rand()*6.283, d = .8+rand()*2.2, x = t.x+Math.cos(a)*d, z = t.z+Math.sin(a)*d, roll = rand();
+      if (!open(x,z) || near(x,z,.6)) continue;
+      claim(x,z);
+      put(roll < .55 ? pick(edge,rand()) : roll < .66 ? pick(middle,rand()) : pick(tufts,rand()),x,z,.6+rand()*.42,.66+rand()*.3,SMALL);
+    }
+  }
+  // Thickets of a few bushes break up the wide meadows.
+  for (let i=0;i<flora.scrub;i++) {
+    const cx = (rand()*2-1)*(X-2), cz = (rand()*2-1)*(Z-2), count = 2+Math.floor(rand()*4);
+    for (let j=0;j<count;j++) {
+      const a = rand()*6.283, d = rand()*1.8, x = cx+Math.cos(a)*d, z = cz+Math.sin(a)*d;
+      if (!open(x,z) || near(x,z,.6)) continue;
+      claim(x,z);
+      put(pick(edge,rand()),x,z,.55+rand()*.5,.66+rand()*.32,SMALL);
+    }
+  }
   // Meadows grow in drifts, never as an even sprinkle.
   for (let i=0;i<flora.meadow;i++) {
     const cx = (rand()*2-1)*(X-1), cz = (rand()*2-1)*(Z-1), roll = rand();
@@ -153,7 +177,7 @@ export function plant(land: Landscape): Card[] {
       claim(x,z);
       const sprite: Sprite = roll < .62 ? pick(tufts,rand()) : roll < .7 ? 'flower0' : roll < .75 ? 'flower1' :
         roll < .86 ? pick(['fern0','shrub2','grass1','grass0'] as const,rand()) : pick(['pebble0','pebble1','boulder2','boulder0','grass2'] as const,rand());
-      put(sprite,x,z,.62+rand()*.48,.88+rand()*.24,SMALL);
+      put(sprite,x,z,.62+rand()*.48,.7+rand()*.24,SMALL);
     }
   }
   for (let i=0;i<flora.rocks;i++) {
@@ -175,7 +199,7 @@ export function plant(land: Landscape): Card[] {
     if (wet(x,z,1.6)) return;
     if (depth === 1 && roll < flora.rim[0]) { put(pick(cliffs,rand()),x,z,.66+rand()*.5,.92+rand()*.12,SOLID); return; }
     if (flora.rim[1] < 1 && rand() > flora.rim[1]) return;
-    put(roll < .32 ? pick(crowns,rand()) : roll < .82 ? pick(canopy,rand()) : pick(middle,rand()),x,z,.82+rand()*.3,.82+rand()*.26,TALL);
+    put(roll < .32 ? pick(crowns,rand()) : roll < .82 ? pick(canopy,rand()) : pick(middle,rand()),x,z,.82+rand()*.3,.68+rand()*.38,TALL);
   };
   for (let depth=0;depth<4;depth++) {
     const out = .9+depth*1.7;
@@ -269,8 +293,11 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     blot(r.x,r.z,r.radius*1.55,r.radius*1.5,EARTH,.72,.4);
     blot(r.x,r.z,r.radius*1.3,r.radius*1.25,WOOD,.7,.5);
   }
-  for (const grove of land.groves) for (const p of grove.patches)
+  for (const grove of land.groves) for (const p of grove.patches) {
     blot(p.x,p.z,p.radius*1.32,p.radius*1.28,WOOD,.95,.55);
+    // The mass of a wood darkens the grass around it, most of all in its lee.
+    blot(p.x+.7,p.z-.5,p.radius*1.8,p.radius*1.7,SHADE,.14);
+  }
   ctx.fillStyle = `rgba(${WOOD},1)`;
   ctx.beginPath();
   ctx.rect(-halfW,-halfH,halfW*2,halfH*2);

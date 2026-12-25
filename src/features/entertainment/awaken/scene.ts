@@ -167,11 +167,6 @@ export class Battlefield {
       if (parts.part) batch.part = this.allocate(parts.part, max, paint);
       if (parts.leg) batch.leg = this.allocate(parts.leg,max*2,paint);
       if (parts.tubes) batch.tubes = {mesh:this.allocate(parts.tubes.geometry,max*2,paint), offset:parts.tubes.offset};
-      if (spec.speed) {
-        // A spinning rotor needs no outline.
-        for (const mesh of [batch.body,batch.leg,batch.tubes?.mesh,spec.air ? null : batch.part])
-          if (mesh) this.emphasis.outline(mesh,armyOf(side,faction));
-      }
       this.batches.set(key, batch);
     }
     return batch;

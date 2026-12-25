@@ -59,18 +59,27 @@ export class Ground {
   // New floods that can still wait their turn in this step.
   budget = 0;
 
-  constructor(private terrain: Uint8Array) {
+  constructor(private terrain: Uint8Array, private trees: readonly Point[] = []) {
     for (let i=0;i<SIZE;i++) {
       if (terrain[i] === SOLID) continue;
       for (const step of AROUND) if (terrain[i+step] === SOLID) { terrain[i] = TIGHT; break; }
     }
-    this.solid.set(terrain);
+    this.rebuild([]);
   }
 
   rebuild(bases: Obstacle[]) {
     for (const field of this.fields.values()) spare.push(field);
     this.fields.clear();
     this.solid.set(this.terrain);
+    for (const t of this.trees) {
+      // A foundation has cleared the trees it covers.
+      if (bases.some(b => Math.max(Math.abs(t.x-b.x),Math.abs(t.z-b.z)) < b.radius+1)) continue;
+      for (let z=Math.floor(t.z-2);z<=t.z+2;z++) for (let x=Math.floor(t.x-2);x<=t.x+2;x++) {
+        const d = Math.hypot(x+.5-t.x,z+.5-t.z), i = cell(x,z);
+        if (d < 1) this.solid[i] = SOLID;
+        else if (d < 2 && !this.solid[i]) this.solid[i] = TIGHT;
+      }
+    }
     for (const b of bases) {
       const r = b.radius + .85, edge = r + 1;
       for (let z = Math.floor(b.z - edge); z <= b.z + edge; z++) {
@@ -307,7 +316,7 @@ export class Paths {
       if (!reach[i]) wooded[i] = SOLID;
     }
     this.ranger = new Ground(bare);
-    this.common = new Ground(wooded);
+    this.common = new Ground(wooded,land.trees);
   }
 
   of(kind: Kind) { return woodsman(kind) ? this.ranger : this.common; }

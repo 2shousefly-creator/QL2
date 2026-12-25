@@ -1,4 +1,5 @@
-import { dist2, type Point } from './arsenal';
+import { X, Z, dist2, type Point } from './arsenal';
+import { LOOKS } from './biomes';
 import type { Field, Patch } from './fields';
 import { seed } from './mesh';
 
@@ -12,6 +13,9 @@ export type Grove = {
 export class Landscape {
   readonly ridges: Patch[];
   readonly groves: Grove[] = [];
+  // Trees out in the open, alone or up to three together. They offer no
+  // cover. Vehicles go round them and a foundation clears them away.
+  readonly trees: Point[] = [];
 
   constructor(readonly field: Field, start: number, rocky = true) {
     this.ridges = [...field.ridges];
@@ -50,6 +54,24 @@ export class Landscape {
         minX:Math.min(...patches.map(p=>p.x-p.radius)), maxX:Math.max(...patches.map(p=>p.x+p.radius)),
         minZ:Math.min(...patches.map(p=>p.z-p.radius)), maxZ:Math.max(...patches.map(p=>p.z+p.radius)),
       });
+    }
+    this.scatter(seed(start*7+61));
+  }
+
+  // A free lane stays open on every side, so they never close a passage.
+  // They roll their own dice and leave the woods of a saved match alone.
+  private scatter(rand: () => number) {
+    const spots: Patch[] = [];
+    for (let i=0;i<LOOKS[this.field.biome].flora.solo;i++) {
+      const p: Patch = { x:(rand()*2-1)*(X-5), z:(rand()*2-1)*(Z-5), radius:1.9 };
+      const n = 1+Math.floor(rand()*3), turn = rand()*6.283;
+      if (this.field.blocked(p,1.2,.6) || spots.some(s => dist2(s,p) < 81) || this.nearRidge(p,6.6) ||
+          this.groves.some(g => g.patches.some(q => dist2(q,p) < (q.radius+6.6)**2))) continue;
+      spots.push(p);
+      for (let j=0;j<n;j++) {
+        const d = j ? 1.5+rand()*.5 : 0, a = turn+j*2.3;
+        this.trees.push({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d });
+      }
     }
   }
 

@@ -5,51 +5,27 @@ import type { View } from './view';
 
 type Army = Faction | 'guard';
 export const armyOf = (side: Side, faction: Faction): Army => side === 2 ? 'guard' : faction;
-// Ink round a silhouette, light along its edge and the ring at its feet.
-const COLOURS: Record<Army, { ink: number[]; rim: number[]; ring: number[] }> = {
-  kc: { ink:[.1,.03,.015], rim:[1,.66,.42], ring:[1,.42,.3] },
-  ld: { ink:[.015,.045,.1], rim:[.5,.78,1], ring:[.36,.76,1] },
-  guard: { ink:[.095,.065,.01], rim:[1,.84,.42], ring:[1,.8,.32] },
+// Light along the edge of a silhouette and the ring at its feet.
+const COLOURS: Record<Army, { rim: number[]; ring: number[] }> = {
+  kc: { rim:[1,.66,.42], ring:[1,.42,.3] },
+  ld: { rim:[.5,.78,1], ring:[.36,.76,1] },
+  guard: { rim:[1,.84,.42], ring:[1,.8,.32] },
 };
 const vector = (c: number[]) => new T.Vector3(...c as [number, number, number]);
-// Close up the models speak for themselves, so the extra passes are skipped.
+// Close up the models speak for themselves, so the rings are skipped.
 const NEAR = .15;
 
-// Panels keep hard edges, which would tear the outline open at every corner.
-// Give all vertices in one place the same direction.
-function shell(source: T.BufferGeometry) {
-  const at = source.getAttribute('position'), facing = source.getAttribute('normal'), n = at.count;
-  const first = new Map<number, number>(), twin = new Uint16Array(n), out = new Float32Array(n*3);
-  const grid = (v: number) => Math.round(v*400)+8192;
-  for (let i=0;i<n;i++) {
-    const key = (grid(at.getX(i))*16384+grid(at.getY(i)))*16384+grid(at.getZ(i));
-    let k = first.get(key);
-    if (k == null) first.set(key,k=i);
-    twin[i] = k;
-    out[k*3] += facing.getX(i); out[k*3+1] += facing.getY(i); out[k*3+2] += facing.getZ(i);
-  }
-  for (let i=0;i<n;i++) if (twin[i] !== i) out.copyWithin(i*3,twin[i]*3,twin[i]*3+3);
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position',at);
-  geo.setAttribute('normal',new T.BufferAttribute(out,3));
-  geo.setIndex(source.index);
-  return geo;
-}
-
 // Lifts troops off the ground as the camera pulls back: brighter paint with
-// a lit edge, a dark outline and a ring in the colour of the army.
+// a lit edge, a soft shadow and a ring in the colour of the army.
 export class Emphasis {
   // 0 close to the ground, 1 in the overview.
   private far = { value:0 };
-  private width = { value:new T.Vector2() };
-  private inks = new Map<Army, T.ShaderMaterial>();
-  private outlines: { mesh: T.InstancedMesh; source: T.InstancedMesh }[] = [];
   private rings: T.InstancedMesh;
   private spot = new T.Matrix4();
   private tint = new T.Color();
 
   // `lift` says how badly the paint needs help against this climate's soil.
-  constructor(private scene: T.Scene, private lift: number) {
+  constructor(scene: T.Scene, private lift: number) {
     const paint = new T.ShaderMaterial({
       transparent:true, depthWrite:false, uniforms:{ far:this.far },
       vertexShader: `
@@ -67,9 +43,8 @@ export class Emphasis {
         void main(){
           float d=length(at), px=fwidth(d);
           float ring=1.-smoothstep(px*.4,px*1.4,abs(d-.84)-.03);
-          float edge=1.-smoothstep(px*.8,px*2.4,abs(d-.84)-.03);
-          float pool=1.-smoothstep(.5,.96,d);
-          float alpha=max(max(pool*.4,edge*.38),ring*.72)*far;
+          float pool=1.-smoothstep(.3,1.,d);
+          float alpha=max(pool*.42,ring*.72)*far;
           if(alpha<.01) discard;
           gl_FragColor=vec4(mix(vec3(.02,.024,.03),tint,ring),alpha);
         }`,
@@ -83,38 +58,6 @@ export class Emphasis {
     // Over the shadows and under the leaves.
     rings.renderOrder = -1.5;
     scene.add(rings);
-  }
-
-  private ink(army: Army) {
-    let ink = this.inks.get(army);
-    if (!ink) {
-      ink = new T.ShaderMaterial({
-        side:T.BackSide, uniforms:{ width:this.width, tone:{ value:vector(COLOURS[army].ink) } },
-        vertexShader: `
-          uniform vec2 width;
-          void main(){
-            mat4 view=modelViewMatrix*instanceMatrix;
-            vec2 away=(mat3(view)*normal).xy;
-            gl_Position=projectionMatrix*view*vec4(position,1.);
-            gl_Position.xy+=away/max(length(away),.0001)*width;
-            gl_Position.z+=.0012;
-          }`,
-        fragmentShader: 'uniform vec3 tone;\nvoid main(){ gl_FragColor=vec4(tone,1.); }',
-      });
-      this.inks.set(army,ink);
-    }
-    return ink;
-  }
-
-  // The outline follows the instances of the mesh it surrounds.
-  outline(source: T.InstancedMesh, army: Army) {
-    const mesh = new T.InstancedMesh(shell(source.geometry),this.ink(army),1);
-    mesh.instanceMatrix = source.instanceMatrix;
-    mesh.frustumCulled = false;
-    mesh.count = 0;
-    mesh.visible = false;
-    this.scene.add(mesh);
-    this.outlines.push({mesh,source});
   }
 
   // Dark paint gains the most, so white panels keep their detail.
@@ -140,8 +83,6 @@ export class Emphasis {
 
   begin(view: View) {
     this.far.value = clamp((46-view.scale)/24,0,1);
-    const width = .15+1.25*this.far.value;
-    this.width.value.set(2*width/view.width,2*width/view.height);
     this.rings.count = 0;
   }
 
@@ -155,11 +96,7 @@ export class Emphasis {
 
   // Call once every unit of the frame has been placed.
   finish() {
-    const {rings} = this, shown = this.far.value >= NEAR;
-    for (const {mesh,source} of this.outlines) {
-      mesh.count = source.count;
-      mesh.visible = shown && !!source.count;
-    }
+    const {rings} = this;
     rings.visible = !!rings.count;
     if (rings.visible) {
       rings.instanceMatrix.needsUpdate = true;

@@ -318,17 +318,18 @@ export class Field {
     });
   }
 
-  // Keep hills and trees off anything the armies need.
-  blocked(p: Patch, gap = 0) {
+  // Keep hills and trees off anything the armies need. `yard` scales the
+  // ground kept free for a base.
+  blocked(p: Patch, gap = 0, yard = 1) {
     const r = p.radius+gap;
-    return Math.abs(p.x)+r > X-2 || Math.abs(p.z)+r > Z-2 || this.clips(p,gap);
+    return Math.abs(p.x)+r > X-2 || Math.abs(p.z)+r > Z-2 || this.clips(p,gap,yard);
   }
 
-  private clips(p: Patch, gap = 0) {
+  private clips(p: Patch, gap = 0, yard = 1) {
     const r = p.radius+gap;
     if (this.crossings.length && this.bank(p.x,p.z) < r+2) return true;
     if (this.crossings.some(c => Math.abs(p.x-c.x) < r+11 && Math.abs(p.z-c.z) < this.span(c)+r)) return true;
-    if (this.homes.some(h => Math.abs(p.x-h.x) < r+21 && Math.abs(p.z-h.z) < r+20)) return true;
+    if (this.homes.some(h => Math.abs(p.x-h.x) < r+21*yard && Math.abs(p.z-h.z) < r+20*yard)) return true;
     if (this.sites.some(s => dist2(s,p) < (r+SITE_RADIUS+1)**2)) return true;
     if (this.camps.some(c => dist2(c,p) < (r+9)**2)) return true;
     if (this.entries.some(e => dist2(e,p) < (r+6)**2)) return true;
