@@ -1,4 +1,4 @@
-import { clamp, dist2, heading, isAA, MAMMOTH_SPEED, APOLLO_SPEED, mounts, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
+import { clamp, dist2, heading, isAA, JET_ENERGY, VOLLEY_COST, MAMMOTH_SPEED, APOLLO_SPEED, mounts, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
 import { alive, aimHeight, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
@@ -12,7 +12,9 @@ export const combatState = (kind: Kind, s: Profile) => ({
   hidden: false, exposed: 0, shield: kind === 'atlas' ? s.hp * .2 : 0,
   burnUntil: 0, burn: 0, nextBurn: 0, burner: null as Actor | null, slow: 0,
   flameNext: 6, flameEnd: 0, flameTick: 0,
-  boost: 0, boostReady: 0, lift: 0, ammo: 4, rearming: 0, landed: false, passUntil: 0,
+  boost: 0, boostReady: 0, lift: 0, energy: JET_ENERGY, returning: false, landed: false,
+  runway: null as Actor | null, bay: 0, patrol: null as Point | null, lastVictim: null as Actor | null, passUntil: 0,
+  noFire: false, skillPoint: null as Point | null,
   cast: null as Cast | null, cooldown: kind === 'super' ? s.cycle : 0,
 });
 export type CombatState = ReturnType<typeof combatState>;
@@ -28,16 +30,27 @@ export const skillName = (a: Actor) => a.kind === 'leviathan' ? 'Hủy Diệt' :
 export const skillRadius = (a: Actor) => a.kind === 'super' ? a.spec.splash : world(3);
 
 export function cast(b: Battle, a: Actor, p: Point) {
+  if (a.noFire) return 'Hãy tắt Ngừng bắn trước';
   if (a.stance === 'silent') return 'Đang im lặng';
   if (!ready(a) || a.cast || a.cooldown > 0 || !skillName(a)) return 'Kỹ năng chưa sẵn sàng';
   if (Math.abs(p.x) > X || Math.abs(p.z) > Z) return 'Ngoài biên chiến trường';
   const strategic = a.kind === 'super';
-  if (!strategic && dist2(a,p) > a.spec.range ** 2) return 'Chọn điểm trong vòng tầm bắn';
+  if (!strategic) {
+    const approach = dist2(a,p) > a.spec.range ** 2;
+    if (a.side && approach) return 'Chọn điểm trong vòng tầm bắn';
+    if (!a.side) {
+      a.order = a.next = a.target = null;
+      a.stance = 'free';
+      a.skillPoint = approach ? { x:p.x, z:p.z } : null;
+      if (approach) return '';
+    }
+  }
   if (strategic && !b.explored(p,a.side)) return 'Cần trinh sát vùng tối trước khi khai hỏa';
   const seconds = strategic ? STRIKE_WARNING : a.kind === 'leviathan' ? 2.5 : 1.5;
   a.cast = { x: p.x, z: p.z, end: b.time + seconds, radius: skillRadius(a) };
   a.cooldown = strategic ? a.spec.cycle : 80;
   a.aim = heading(a,p);
+  if (strategic && !a.side) b.readyUntil = 0;
   if (strategic) b.notify('Cảnh báo • ' + a.spec.name + ' sẽ đánh sau ' + STRIKE_WARNING + ' giây', STRIKE_WARNING);
   return '';
 }
@@ -56,31 +69,32 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     a.kind === 'atlas' && gun === 'burst' ? mounts.atlas : null);
   const heavyGun = gun === 'burst' && (a.kind === 'leviathan' || a.kind === 'seraphim');
   const len = mount ? mount.forward : heavyGun ? 2.04 :
-    salvo ? .93 : gun === 'howitzer' ? 2.94 : a.kind === 'artemis' ? 0 :
+    gun === 'fusion' ? 2.23 : salvo ? .93 : gun === 'howitzer' ? 2.94 : a.kind === 'artemis' ? 0 :
     a.kind === 'zeus' || a.kind === 'jaguar' ? 2.46 : a.kind === 'owl' ? 1.73 :
     a.kind === 'sam' ? 1.61 : a.spec.group===0 ? 1 : a.radius*(long ? 1.9 : 1.06);
   const lateral = mount ? (rack ? a.missileBarrel : a.barrel) * mount.offset :
     heavyGun ? a.barrel * (a.kind === 'leviathan' ? .73 : .35) :
+    gun === 'plasma' ? (tube%2 ? 1 : -1)*(.68+.42*Math.floor(tube/2)) :
     salvo ? (tube%5-2)*.34 : a.kind === 'jaguar' ? (tube ? .26 : -.26) :
     a.kind === 'sam' ? (a.fired%2 ? 1:-1)*.997 :
     a.kind === 'tyr' ? (a.fired%2 ? .405:-.405) : a.kind==='owl' ? -.234 : 0;
   const x = a.x + Math.sin(a.aim)*len + Math.cos(a.aim)*lateral;
   const z = a.z + Math.cos(a.aim)*len - Math.sin(a.aim)*lateral;
   const y = mount ? mount.height + (a.spec.air ? elevation(a) : .16) : heavyGun ? elevation(a)+.61 :
-    a.kind === 'artemis' ? 2.39 : a.kind==='sam' ? 3.04 :
+    gun === 'fusion' ? 1.73 : a.kind === 'artemis' ? 2.39 : a.kind==='sam' ? 3.04 :
     salvo ? 2.19 + Math.floor(tube/5)*.28 : elevation(a) + a.spec.height * (gun === 'howitzer' ? 1.49 : .74);
   const guided = !!target && (isAA(a.kind) || (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
   const mode = !target ? 'area' : guided ? 'guided' : 'aimed';
-  const distance = Math.sqrt(dist2(a,p));
+  const distance = gun === 'warhead' ? Math.hypot(x-p.x,z-p.z) : Math.sqrt(dist2(a,p));
   const speed = guided ? AA_SPEED : gun === 'burst' ? BULLET_SPEED : gun === 'howitzer' ? MAMMOTH_SPEED : salvo ? APOLLO_SPEED :
-    world(gun === 'grenade' ? 10 : gun === 'flame' ? 13 :
-      gun === 'rocket' || gun === 'warhead' || gun === 'nova' || gun === 'plasma' ? 19 :
+    world(gun === 'warhead' ? 4 : gun === 'grenade' ? 10 : gun === 'flame' ? 13 :
+      gun === 'rocket' || gun === 'nova' || gun === 'plasma' ? 19 :
       gun === 'sniper' ? 87 : long ? 31 : 48);
   const arc = salvo ? clamp(distance*.34,3,12) + Math.random()*1.5 :
     gun === 'howitzer' ? clamp(distance*.32,3,15) :
     gun === 'grenade' ? 2 : gun === 'warhead' ? 2.4 : gun === 'nova' ? 1.4 : 0;
   // A hard 1.6s flight cap would speed long-range artillery back up.
-  const duration = Math.max(.095,distance/speed);
+  const duration = Math.max(gun === 'warhead' ? STEP : .095,distance/speed);
   let toX = p.x, toZ = p.z;
   const toY = target ? aimHeight(target) : .34;
   const miss = mode === 'aimed' && Math.random() >= .9;
@@ -132,7 +146,7 @@ export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
 function intercept(b: Battle, a: Actor) {
   const rack = a.spec.airDefense!;
   a.missileReload = a.missileReload > 0 ? a.missileReload-STEP : 0;
-  if (a.stance === 'silent' || a.missileReload > 1e-6) return;
+  if (a.noFire || a.stance === 'silent' || a.missileReload > 1e-6) return;
   const target = batteryTarget(b,a,true);
   if (!target) return;
   a.missileBarrel *= -1;
@@ -143,6 +157,7 @@ function intercept(b: Battle, a: Actor) {
 
 export function fire(b: Battle, a: Actor, target: Actor) {
   const s = a.spec;
+  if (a.noFire || (s.group === 4 && a.energy < VOLLEY_COST)) return;
   const critical = a.kind === 'owl' && b.time - a.lastFire >= 6;
   const gun = s.gun!;
   let rate = a.kind === 'jaguar' && !a.moving ? 2 : 1;
@@ -152,7 +167,10 @@ export function fire(b: Battle, a: Actor, target: Actor) {
   a.fired++;
   a.gunKick = gun === 'burst' || a.kind === 'bunker';
   if (a.gunKick) a.barrel *= -1;
-  if (gun === 'salvo') {
+  if (s.group === 4) {
+    a.energy -= VOLLEY_COST;
+    for (let i=0;i<6;i++) launch(b,a,target,target,gun,s.damage/6,s.splash,i*.01,0,i);
+  } else if (gun === 'salvo') {
     a.salvoEnd = b.time + 9 * .075;
     for (let i=0;i<10;i++)
       launch(b,a,scatter(target,world(.8)),null,gun,s.damage/10,s.splash,i*.075,0,i);
@@ -183,8 +201,13 @@ function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0)
   unit.lastHit = source.lastDamage = b.time;
   if (!unit.side && unit.spec.size) b.attacked.add(unit);
   if (unit.hp > 0) return;
+  destroy(b,unit,source);
+}
+
+export function destroy(b: Battle, unit: Actor, source?: Actor) {
+  unit.hp = 0;
   if (visible(unit)) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius,wreck:unit});
-  if (source.side !== GUARD) b.armies[source.side].kills++;
+  if (source && source.side !== GUARD) b.armies[source.side].kills++;
   if (unit.side !== GUARD) {
     b.armies[unit.side].losses++;
     b.armies[unit.side].count -= unit.spec.qs;
@@ -237,13 +260,14 @@ function resolve(b: Battle, s: Shot) {
       if (u.boost > b.time) factor *= .55;
     }
     hurt(b,u,a,s.damage * factor,s.pierce);
+    if (direct && a.spec.group === 4 && !a.returning && !a.landed) a.lastVictim = u;
     if (a.kind === 'zeus' && (u.spec.group === 1 || u.spec.group === 2)) u.slow = b.time+1.5;
-    if (s.gun === 'napalm' && alive(u) && !u.spec.air) {
-      // Refresh duration without postponing the next tick. The chemical
+    if (s.gun === 'fusion' && alive(u) && !u.spec.air) {
+      // Refresh duration without postponing the next tick. The burn
       // damage is uniform across the blast even at its outer edge.
       if (!u.burner || u.burnUntil < b.time-1e-6) u.nextBurn = b.time + .5;
-      u.burnUntil = b.time + 4;
-      u.burn = s.damage * .4;
+      u.burnUntil = b.time + 5;
+      u.burn = s.damage * .2;
       u.burner = a;
     }
   }
@@ -275,7 +299,7 @@ function flameJet(b: Battle, a: Actor) {
 export function advanceBurn(b: Battle, a: Actor) {
   if (!a.burner) return;
   if (a.nextBurn <= b.time+1e-6 && a.nextBurn <= a.burnUntil+1e-6) {
-    hurt(b,a,a.burner,a.burn,.5);
+    hurt(b,a,a.burner,a.burn,.25);
     a.nextBurn += .5;
   }
   if (b.time+1e-6 >= a.burnUntil) { a.burn = 0; a.burner = null; }
@@ -284,11 +308,17 @@ export function advanceBurn(b: Battle, a: Actor) {
 export function advanceCombat(b: Battle, a: Actor) {
   if (a.spec.airDefense) intercept(b,a);
   if (a.kind === 'atlas' && b.time-Math.max(a.lastHit,a.lastFire,a.lastDamage) >= 8) a.shield = a.spec.hp*.2;
-  if (a.kind === 'heimdall' && a.stance !== 'silent') flameJet(b,a);
+  if (a.kind === 'heimdall' && !a.noFire && a.stance !== 'silent') flameJet(b,a);
   if (a.kind === 'vulcan') {
     a.lift = a.boost > b.time ? 1.65 * Math.sin(Math.PI * (a.boost - b.time) / .55) : 0;
   }
-  a.cooldown = Math.max(0,a.cooldown-STEP);
+  if (a.cooldown > 0) {
+    a.cooldown = a.cooldown <= STEP+1e-6 ? 0 : a.cooldown-STEP;
+    if (!a.cooldown && !a.side && a.kind === 'super') {
+      b.readyMessage = a.faction === 'kc' ? 'Tên lửa hạt nhân sẵn sàng phóng' : 'Hệ thống không gian sẵn sàng kích hoạt';
+      b.readyUntil = b.time + 4;
+    }
+  }
   const p = a.cast;
   if (!p) return false;
   if (p.end > b.time) return true;
@@ -333,7 +363,8 @@ function guide(b: Battle, s: Shot) {
     }
   }
   const d = Math.hypot(dx,dy,dz);
-  const step = s.speed*STEP;
+  // First step may be fractional (10 ms between fighter missiles).
+  const step = s.speed*Math.min(s.age,STEP);
   const travel = target && d <= step ? 1 : step/Math.max(d,1e-6);
   s.x = s.toX = s.fromX+dx*travel;
   s.y = s.toY = s.fromY+dy*travel;
@@ -355,6 +386,7 @@ export function advanceShots(b: Battle) {
       if (s.target?.kind === 'atlas') s.target.lastTargeted = b.time;
     }
     if (launchFrame && visible(s.source)) {
+      // One muzzle flash per launch, even for a multi-missile volley.
       b.effects.push({type:'shot',x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,size:1,
         vertical: s.gun === 'rocket' && !!s.source.spec.airDefense, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     }

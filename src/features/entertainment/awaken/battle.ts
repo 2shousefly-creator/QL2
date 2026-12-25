@@ -3,8 +3,9 @@ import {
   altitude, artillery, ARTILLERY_AIM, SUPPORT_RANGE, clamp, dist2, heading, hqX, shortTurn, isAA, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
-import { difficulty, hqIncome, profile, rankOf, statsOf, type Career, type Levels } from './career';
-import { Contacts, footprint, type Footprint } from './contacts';
+import { difficulty, hqIncome, profile, rankOf, statsOf, type Career, type Research, type Levels } from './career';
+import { canCease, canCommand, flightCost, park, reserveBay, sortie } from './aviation';
+import { Contacts, footprint, formation, layerOf, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { Paths } from './navigation';
@@ -23,7 +24,7 @@ export const PEACE_TIME = 6;
 export const repairWait = (a: Actor, time: number) => Math.max(0,Math.ceil(a.lastHit+PEACE_TIME-time-1e-6));
 export const sightOf = (a: Actor, moving = a.moving) => a.spec.sight + (a.kind === 'dragonfly' && !moving ? world(3) : 0);
 export type StopOrder = 'hold' | 'silent';
-export type Order = Point & { focus: Actor | null; rush: boolean; route?: Point[]; approach?: Point };
+export type Order = Point & { focus: Actor | null; rush: boolean; route?: Point[]; approach?: Point; center?: Point };
 export type Actor = Point & CombatState & {
   id: number; side: Side; faction: Faction; kind: Kind; spec: Profile; radius: number; box: Footprint;
   tier: number; stance: 'free' | StopOrder; assisting: boolean; guardPost: Point | null; upgrading: number; buildTime: number;
@@ -32,6 +33,7 @@ export type Actor = Point & CombatState & {
   stride: number; kick: number; hit: number; reload: number; vision: number; repairing: boolean;
   order: Order | null; target: Actor | null; next: Point | null; navigateAt: number;
   scanAt: number; pushX: number; pushZ: number;
+  dodge: number; stuck: number; detour: Point | null; detourUntil: number;
 };
 export type Shot = Point & {
   gun: Gun; side: Side; fromX: number; fromZ: number; fromY: number; y: number;
@@ -59,7 +61,9 @@ export const productionLeft = (a: Actor) => a.queue.length
 
 export function flight(shot: Shot, delay: number) {
   // Guided rounds interpolate only the last fixed simulation step.
-  const t = clamp(shot.mode === 'guided' ? delay/STEP : (shot.age + delay) / shot.duration, 0, 1);
+  const span = clamp(shot.age,1e-6,STEP);
+  const elapsed = shot.age + delay - (shot.gun === 'plasma' ? STEP : 0);
+  const t = clamp(shot.mode === 'guided' ? 1+(delay-STEP)/span : elapsed/shot.duration, 0, 1);
   const dx = shot.toX - shot.fromX, dz = shot.toZ - shot.fromZ;
   const curve = 4 * t * (1 - t);
   const turn = shot.bend ? shot.bend * curve / (Math.hypot(dx, dz) || 1) : 0;
@@ -95,6 +99,8 @@ export class Battle {
   winner: Side | null = null;
   alert = '';
   alertUntil = 0;
+  readyMessage = '';
+  readyUntil = 0;
   readonly attacked = new Set<Actor>();
   private spotters: Actor[] = [];
   private serial = 0;
@@ -103,7 +109,7 @@ export class Battle {
   private firstLane: number;
   private nextWave: number;
   readonly ai: ReturnType<typeof difficulty>;
-  private tech: Career['upgrades'][];
+  private tech: Research[];
   captured = false;
   globalRally: Point | null = null;
   private aiChoice = 0;
@@ -114,7 +120,7 @@ export class Battle {
     const rank = rankOf(career.stars).index;
     this.rankBonus = rank * 3;
     this.ai = difficulty(rank);
-    this.tech = [career.upgrades, {}];
+    this.tech = [career.upgrades[career.faction], {}];
     this.nextWave = this.ai.opening;
     for (const side of [0, 1] as const) {
       const sign = side ? -1 : 1, units = ROSTER[this.factions[side]];
@@ -177,7 +183,7 @@ export class Battle {
       tier: 1, stance: 'free', assisting: false, guardPost: null, hp: spec.hp * (building ? .2 : 1), build: buildTime,
       yaw, aim: yaw, oldYaw: yaw, oldAim: yaw, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0, repairing: false,
       rally: !side && spec.production ? this.globalRally : null, queue: [], production: 0, target: null, order: null, next: null,
-      navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0,
+      navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0, dodge: 0, stuck: 0, detour: null, detourUntil: 0,
     };
     this.actors.push(actor);
     if (side !== GUARD) {
@@ -328,6 +334,7 @@ export class Battle {
   }
 
   private recover(a: Actor) {
+    if (a.landed) return;
     if (a.hp >= a.spec.hp) { a.repairing = false; return; }
     // Check before ordinary regeneration, including the first step after
     // cooldown if health has stayed below the threshold.
@@ -350,22 +357,48 @@ export class Battle {
     }
   }
 
-  upgrade(a: Actor) {
+  upgradeError(a: Actor) {
     const job = upgradeOf(a);
     if (!ready(a) || !job || a.upgrading) return 'Không thể nâng cấp';
     if (a.kind !== 'hq' && this.hqs[a.side].tier < requiredHQ(a)) return 'Cần HQ ' + requiredHQ(a);
     if (a.queue.length) return 'Chờ sản xuất xong hoặc hủy hàng chờ';
     if (this.armies[a.side].cash < job[0]) return 'Thiếu tiếp tế';
+    return '';
+  }
+
+  upgrade(a: Actor) {
+    const error = this.upgradeError(a);
+    if (error) return error;
+    const job = upgradeOf(a)!;
     this.armies[a.side].cash -= job[0];
     a.upgrading = job[1];
     return '';
   }
 
+  private disarm(a: Actor) {
+    if (a.cast) { a.cast = null; a.cooldown = 0; }
+    a.skillPoint = a.target = a.next = a.detour = null;
+    a.assisting = a.gunElevated = false;
+    a.locked = a.flameEnd = a.flameTick = a.salvoEnd = a.kick = 0;
+  }
+
+  ceasefire(units: Actor[], enable: boolean) {
+    for (const a of units) {
+      if (a.side || !a.spec.speed || (enable && !canCease(a))) continue;
+      a.noFire = enable;
+      a.scanAt = 0;
+      if (!enable) continue;
+      if (a.order?.focus) a.order = null;
+      this.disarm(a);
+    }
+    if (enable) this.shots = this.shots.filter(s => s.age > 0 || !s.source.noFire);
+  }
+
   halt(units: Actor[], stance: StopOrder) {
     for (const a of units) {
-      if (a.side || !a.spec.speed || !alive(a)) continue;
+      if (a.side || !a.spec.speed || !alive(a) || a.spec.group === 4) continue;
       a.stance = stance;
-      a.order = a.next = null;
+      a.skillPoint = a.detour = a.order = a.next = null;
       a.assisting = a.moving = false;
       a.oldX = a.x; a.oldZ = a.z;
       a.pushX = a.pushZ = a.stepX = a.stepZ = 0;
@@ -375,18 +408,15 @@ export class Battle {
         a.target = null;
         a.locked = 0;
       }
-      if (stance === 'silent') {
-        if (a.cast) { a.cast = null; a.cooldown = 0; }
-        a.flameEnd = a.flameTick = a.salvoEnd = 0;
-        a.kick = 0;
-        a.gunElevated = false;
-      }
+      if (stance === 'silent') this.disarm(a);
     }
     // A queued rocket can still be stopped. A projectile in flight cannot.
     if (stance === 'silent') this.shots = this.shots.filter(s => s.age > 0 || s.source.stance !== 'silent');
   }
 
   command(units: Actor[], p: Point, focus: Actor | null = null, rush = false) {
+    units = units.filter(a => a.side !== GUARD && a.spec.speed && canCommand(a) && !(focus && a.noFire));
+    if (!units.length) return;
     // A formation shares the long route. Individual destinations become
     // relevant only near arrival, avoiding a full flood per soldier.
     const approach = units.length > 5 ? this.paths.snap(p) : undefined;
@@ -396,26 +426,20 @@ export class Battle {
       this.shots = this.shots.filter(s => s.age > 0 || s.source !== a);
       a.salvoEnd = 0;
     }
-    const spacing = [0,0], counts = [0,0];
-    for (const a of units) if (a.spec.speed) {
-      const layer = Number(a.spec.air);
-      spacing[layer] = Math.max(spacing[layer],Math.max(a.box.width,a.box.length)*1.25 + .18);
-    }
+    const destinations = formation(units,p,this.paths,this.actors);
     for (const a of units) {
-      if (a.side === GUARD || !a.spec.speed || !alive(a)) continue;
-      const layer = Number(a.spec.air), index = counts[layer]++;
-      const angle = index * 2.4, dist = spacing[layer] * Math.sqrt(index);
-      const point = {
-        x: clamp(p.x + Math.cos(angle) * dist, -X + 1.6, X - 1.6),
-        z: clamp(p.z + Math.sin(angle) * dist, -Z + 1.6, Z - 1.6),
-      };
+      const point = destinations.get(a)!;
+      a.skillPoint = a.detour = null;
+      a.stuck = a.dodge = a.passUntil = 0;
+      if (a.spec.group === 4) a.patrol = { x:p.x, z:p.z };
       if (!a.side && a.cast && a.stance === 'hold') {
         a.cast = null;
         a.cooldown = 0;
       }
       a.stance = 'free';
       a.assisting = false;
-      a.order = { ...(a.spec.air ? point : this.paths.snap(point)), focus: focus && canHit(a, focus) ? focus : null, rush, approach };
+      a.order = { x:point.x, z:point.z, focus: focus && canHit(a, focus) ? focus : null, rush, approach,
+        center: focus ? undefined : { x:p.x, z:p.z } };
       // Discard the previous path and aiming setup when switching orders.
       // Repeating the same attack must not restart artillery deployment.
       a.next = null;
@@ -431,6 +455,16 @@ export class Battle {
     const k = a.queue[0];
     if (k && SPECS[k].group === 4 && this.count(a.side,k) >= this.capacity(a.side)) return;
     if (!k || a.upgrading || (a.production += STEP * a.spec.production / 100) < SPECS[k].seconds) return;
+    if (SPECS[k].group === 4) {
+      const slot = reserveBay(this,a.side,a);
+      if (!slot) return;
+      const jet = this.spawn(k,a.side,slot.runway.x,slot.runway.z);
+      park(jet,slot.runway,slot.bay);
+      a.queue.shift();
+      a.production = 0;
+      if (!a.side) this.notify(jet.spec.name + ' sẵn sàng tại Sân Bay');
+      return;
+    }
     const box = footprint(k,SPECS[k].radius);
     box.sin = a.side ? -1 : 1;
     box.cos = 0;
@@ -440,7 +474,7 @@ export class Battle {
       const theta = i * 2.4;
       const p = { x: a.x + (a.side ? -1 : 1) * rad * Math.cos(theta), z: a.z + rad * Math.sin(theta) };
       if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.open(p.x, p.z) ||
-          !this.contacts.vacant(this.actors,p,box,SPECS[k].air)) continue;
+          !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[k]))) continue;
       const unit = this.spawn(k, a.side, p.x, p.z);
       a.queue.shift();
       a.production = 0;
@@ -468,7 +502,7 @@ export class Battle {
       const workshops = this.actors.filter(a => a.side === side && a.spec.heal && ready(a));
       for (const a of this.actors) {
         if (a.side !== side || !ready(a)) continue;
-        if (a.repairing || a.hp >= a.spec.hp || (a.spec.speed && !a.spec.air)) continue;
+        if (a.spec.group === 4 || a.repairing || a.hp >= a.spec.hp || (a.spec.speed && !a.spec.air)) continue;
         let heal = 0;
         for (const w of workshops) {
           if (a === w || (a.spec.air ? w.kind !== 'runway' : w.kind !== 'yard')) continue;
@@ -585,7 +619,6 @@ export class Battle {
     const rush = !!a.order?.rush;
     const pursue = !!a.spec.speed && a.stance === 'free' && !rush;
     const airFirst = isAA(a.kind);
-    const fighter = a.spec.group === 4;
     if (a.order?.focus && (!a.side || !airFirst)) return a.order.focus;
     if (rush && !a.spec.mobile) return null;
     const sight = sightOf(a,moving);
@@ -627,8 +660,7 @@ export class Battle {
         }
         const score = d / (CELL * CELL) + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
           + (a.spec.airDefense && b.spec.group === 4 ? 1000 : 0)
-          - (airFirst && b.spec.air && inRange ? 2000 : 0)
-          - (fighter ? b.spec.air ? 1200 : b.spec.group === 1 || b.spec.group === 2 ? 550 : 0 : 0);
+          - (airFirst && b.spec.air && inRange ? 2000 : 0);
         if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
       }
       a.target = chosen;
@@ -646,7 +678,7 @@ export class Battle {
       Object.assign(a.order, a.spec.air ? dest : this.paths.snap(dest));
       a.navigateAt = 0;
     }
-    if (!target && !a.order?.route?.length && dist2(a, goal) < (.4 + a.radius * .86) ** 2) { a.order = null; return; }
+    if (!target && !a.order?.route?.length && dist2(a, goal) < .55 ** 2) { a.order = a.detour = null; return; }
     if (!a.next || a.navigateAt <= this.time || dist2(a, a.next) < .22) {
       // Once the group reaches the approach, let each member spread to its
       // own destination even if its slot lies outside the approach radius.
@@ -656,115 +688,52 @@ export class Battle {
       a.next = a.spec.air ? goal : this.paths.waypoint(a, dest);
       a.navigateAt = this.time + .35;
     }
-    const turn = heading(a, a.next);
+    if (a.detour && (this.time >= a.detourUntil || dist2(a,a.detour)<.36)) {
+      a.detour = null;
+      a.navigateAt = 0;
+    }
+    const next = a.detour ?? a.next;
+    const turn = heading(a, next);
     a.yaw += clamp(shortTurn(turn - a.yaw), -STEP * 6, STEP * 6);
     const boost = a.boost > this.time+1e-6 ? a.kind === 'vulcan' ? 12 : a.kind === 'salamander' ? 1.25 : 1.2 : 1;
-    const speed = Math.min(a.spec.speed * boost * (a.slow > this.time ? .85 : 1) * STEP, Math.sqrt(dist2(a, a.next)));
+    const speed = Math.min(a.spec.speed * boost * (a.slow > this.time ? .85 : 1) * STEP, Math.sqrt(dist2(a, next)));
     a.pushX += Math.sin(turn) * speed;
     a.pushZ += Math.cos(turn) * speed;
     a.stride += speed;
     a.moving = true;
   }
 
-  private sortie(a: Actor, target: Actor | null) {
-    if (a.stance !== 'free' && !a.landed) {
-      // Stationary fighters can pivot but cannot start an attack pass
-      // or leave for a runway until given a new order.
-      if (target && a.ammo && a.stance === 'hold') {
-        const turn = shortTurn(heading(a,target)-a.yaw);
-        a.yaw += clamp(turn,-STEP*3,STEP*3);
-        a.aim = a.yaw;
-        if (Math.abs(turn) < .21 && a.reload <= 0 && dist2(a,target) <= (a.spec.range+target.radius)**2) {
-          fire(this,a,target);
-          a.ammo--;
-        }
-      }
-      return;
-    }
-    if (!a.ammo) {
-      // Reserve two separate parking spots per surviving runway. An excess
-      // fighter waits until a strip is rebuilt or another slot is released.
-      let slot = 0;
-      for (const unit of this.actors) {
-        if (unit === a) break;
-        if (unit.side === a.side && unit.spec.group === 4 && alive(unit)) slot++;
-      }
-      const strip = this.actors.filter(b => b.kind === 'runway' && b.side === a.side && ready(b))[slot >> 1];
-      if (!strip) { a.landed = false; a.lift = 0; a.rearming = 0; return; }
-      const point = { x: strip.x + (slot % 2 ? 1.35 : -1.35), z: strip.z };
-      const remaining = Math.sqrt(dist2(a, point));
-      // Approach along the strip, so a plane returning from the side
-      // doesn't have to taxi through its parked neighbour.
-      const across = (point.x-strip.x)*(a.x-strip.x) < 0;
-      const gate = across
-        ? {x:point.x, z:strip.z + (a.z<strip.z ? -5 : 5)} : point;
-      a.lift = gate === point ? -4.11 * clamp(1 - remaining / 6,0,1) : 0;
-      if (remaining > .16) {
-        a.landed = false;
-        a.yaw = a.aim = heading(a,gate);
-        const rate = Math.min(1,STEP * a.spec.speed / Math.sqrt(dist2(a,gate)));
-        a.pushX = (gate.x-a.x)*rate;
-        a.pushZ = (gate.z-a.z)*rate;
-        a.moving = true;
-      } else {
-        a.landed = true;
-        a.x = point.x;
-        a.z = point.z;
-        a.lift = -4.11;
-        a.aim = a.yaw = a.side ? Math.PI : 0;
-        a.rearming += STEP * strip.spec.heal / SPECS.runway.heal;
-        if (a.rearming >= 12) {
-          a.ammo = 4;
-          a.landed = false;
-          a.rearming = 0;
-          a.scanAt = 0;
-        }
-      }
-      return;
-    }
-    a.lift = Math.min(0,a.lift+STEP*3.6);
-    if (!target) {
+  private engage(a: Actor, previousMove: boolean): void {
+    if (a.spec.group === 4) { sortie(this,a); return; }
+    if (a.stance === 'silent') return;
+    if (a.noFire) {
       if (a.order) this.walk(a,null);
       a.aim = a.yaw;
       return;
     }
-    const d = dist2(a,target);
-    // Fly through the attack line, bank out, then turn in for another pass.
-    if (d < 2.2 ** 2 && this.time >= a.passUntil) a.passUntil = this.time + 1.25;
-    const run = a.passUntil > this.time;
-    const waypoint = a.order && !a.order.focus && (a.order.rush || (!a.side && !a.assisting));
-    if (waypoint) this.walk(a,null);
-    else this.fly(a,run ? { x: a.x + Math.sin(a.yaw) * 5, z: a.z + Math.cos(a.yaw) * 5 } : target);
-    a.aim = a.yaw;
-    if (!run && a.reload <= 0 && d <= (a.spec.range + target.radius) ** 2 &&
-        Math.abs(shortTurn(heading(a,target) - a.yaw)) < .48) {
-      fire(this,a,target);
-      a.ammo--;
-    }
-  }
-
-  private fly(a: Actor, p: Point) {
-    a.yaw += clamp(shortTurn(heading(a,p) - a.yaw), -STEP * 3, STEP * 3);
-    a.pushX += Math.sin(a.yaw) * a.spec.speed * STEP;
-    a.pushZ += Math.cos(a.yaw) * a.spec.speed * STEP;
-    a.moving = true;
-  }
-
-  private engage(a: Actor, previousMove: boolean) {
-    if (a.stance === 'silent') {
-      if (a.landed) this.sortie(a,null);
+    if (a.skillPoint) {
+      const p = a.skillPoint, d = Math.sqrt(dist2(a,p));
+      if (d <= a.spec.range) cast(this,a,p);
+      else {
+        if (a.detour && (this.time >= a.detourUntil || dist2(a,a.detour)<.36)) a.detour = null;
+        const toward = a.detour ?? p;
+        const step = Math.min(a.spec.speed*STEP,d-a.spec.range+.001);
+        a.aim = a.yaw = heading(a,toward);
+        a.pushX = Math.sin(a.yaw)*step;
+        a.pushZ = Math.cos(a.yaw)*step;
+        a.moving = true;
+      }
       return;
     }
     if (a.salvoEnd > this.time) return;
     const previous = a.target;
-    const target = a.ammo ? this.acquire(a,previousMove) : null;
+    const target = this.acquire(a,previousMove);
     if (previous !== target) {
-      a.next = null;
+      a.next = a.detour = null;
       a.navigateAt = 0;
       a.locked = 0;
     }
     a.target = target;
-    if (a.spec.group === 4) { this.sortie(a, target); return; }
     const movingFire = a.spec.mobile;
     // A direct move takes precedence even over a Jaguar's siege bonus.
     const siege = !a.order?.rush && a.kind === 'jaguar' && target && dist2(a,target) <= (rangeOf(a,target,false)+target.radius)**2;
@@ -887,7 +856,7 @@ export class Battle {
         if (target) cast(this, a, target);
       } else if (a.spec.qs === 15 && a.target && !a.target.spec.air) cast(this, a, a.target);
     }
-    const army = this.actors.filter(a => a.side === 1 && a.spec.speed);
+    const army = this.actors.filter(a => a.side === 1 && a.spec.speed && canCommand(a));
     const intruder = this.actors.find(a => !a.side && seenBy(a,1) && a.x > HOME - 22);
     if (intruder) {
       const defense = army.filter(a => a.x > HOME - 31 && !a.order?.focus && canHit(a, intruder));
@@ -967,10 +936,11 @@ export class Battle {
       if (a.queue.length) this.produce(a);
       if (a.spec.gun && a.kind !== 'super') this.engage(a,moving);
     }
-    this.contacts.move(this.actors,this.paths);
+    this.contacts.move(this.actors,this.paths,this.time,STEP);
     for (const a of this.actors) {
       a.stepX = a.x-a.oldX;
       a.stepZ = a.z-a.oldZ;
+      if (a.spec.group === 4) flightCost(a);
     }
     advanceShots(this);
     this.recordSightings();

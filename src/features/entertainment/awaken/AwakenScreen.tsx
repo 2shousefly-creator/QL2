@@ -10,6 +10,7 @@ import { AudioBus } from './audio';
 import { STEP } from './battle';
 import { Commander } from './commander';
 import { zoneText } from './construction';
+import { QuickActions } from './QuickActions';
 import { CommandBar, Portrait } from './CommandBar';
 import { Grade, Management } from './Management';
 import { credits, difficulty, finish, loadCareer, persist, rankOf, RANKS, type Career, type Report } from './career';
@@ -45,12 +46,12 @@ function Guide({ close, faction }: { faction: Faction; close: () => void }) {
         <h3><Radar /> Quan sát và chọn quân</h3>
         <p>Sương đen che khu vực chưa khám phá. Trinh sát sẽ soi sáng địa hình và đối phương. Khi rời đi, sương mờ che quân địch. Công trình có dấu ◷ chỉ phản ánh lần quan sát cuối. Trở lại để cập nhật thông tin.</p>
         <p>Siêu vũ khí cần 40 QS. Chỉ được đặt tâm nổ tại vùng đã khám phá. Sau cảnh báo 10 giây, đòn đánh trúng đích. Quan sát bệ phóng và điểm ngắm trong 5 giây cuối để thấy quá trình khai hỏa.</p>
-        <p>Kéo để di chuyển bản đồ. Chụm hai ngón hoặc cuộn chuột để thu phóng. Chạm bản đồ nhỏ để nhảy tới một vị trí. Chạm một quân để chọn. Chạm đúp vào quân ta để chọn tất cả quân cùng loại trên màn hình. Chạm đúp vào đất trống để chọn toàn quân. Chạm vào địch khi chưa chọn quân ta để xem thông tin. Chạm tên đơn vị trong thanh lệnh để mở thêm chỉ số. Nhấn <b>Khoanh</b> rồi kéo khung để chọn nhóm. Nhấn biểu tượng binh chủng trong nhóm để lọc.</p>
+        <p>Kéo để di chuyển bản đồ. Chụm hai ngón hoặc cuộn chuột để thu phóng. Chạm bản đồ nhỏ để nhảy tới một vị trí. Chạm một quân để chọn. Chạm đúp vào quân ta để chọn tất cả quân cùng loại trên màn hình. Chạm đúp vào đất trống để chọn toàn quân. Chạm vào địch khi chưa chọn quân ta để xem thông tin. Chạm tên đơn vị trong thanh lệnh để mở thêm chỉ số. Nhấn <b>Khoanh</b> hoặc giữ một giây trên bản đồ rồi kéo khung để chọn nhóm. Nhấn biểu tượng binh chủng trong nhóm để lọc.</p>
         <h3><Crosshair /> Đánh hoặc hành quân</h3>
         <p>Tầm bắn, tầm nhìn, phạm vi kỹ năng và tốc độ di chuyển đều tính theo ô lưới xây dựng. Khi chọn một quân, vòng vàng chỉ tầm bắn. Xem tầm nhìn trong bảng chỉ số.</p>
         <p>Chọn quân rồi chạm vào quân hoặc công trình địch để <b>tập trung hỏa lực</b>. Các quân có thể đánh mục tiêu đó sẽ ưu tiên tấn công. Cả nhóm vẫn được chọn để bạn ra lệnh tiếp.</p>
         <p><b>Chạm đất khi đang giao chiến</b> để cả nhóm ngừng truy đuổi và đi tới điểm mới. Quân có thể vừa đi vừa bắn vẫn khai hỏa trong tầm. Các quân khác đợi đến nơi mới bắn.</p>
-        <p>Khi chưa giao chiến, chạm đất để hành quân và tự đánh dọc đường. Chọn <b>Đi thẳng</b> trước khi chạm đất để bỏ qua giao tranh ngay từ đầu. Đồng đội trong vòng 5 ô quanh người phát hiện địch sẽ tới yểm trợ nếu không có lệnh ưu tiên.</p>
+        <p>Khi chưa giao chiến, chạm đất để hành quân và tự đánh dọc đường. Bật <b>Ngừng bắn</b> để chỉ di chuyển, kể cả khi bị đánh. Bấm lại để hủy hoặc dùng nút dưới bản đồ nhỏ để cho toàn quân khai hỏa trở lại. Đồng đội trong vòng 5 ô quanh người phát hiện địch sẽ tới yểm trợ nếu không có lệnh ưu tiên.</p>
         <p><b>Giữ vị trí</b> cho quân đứng yên và chỉ bắn mục tiêu trong tầm. <b>Im lặng</b> dừng cả di chuyển và khai hỏa, kể cả khi bị đánh. Chạm đất để di chuyển hoặc chạm mục tiêu địch để thay lệnh.</p>
         <h3><Hammer /> Hậu cần</h3>
         <p>HQ cấp 1 đến 5 tạo lần lượt 600, 900, 1.200, 1.500 và 1.800 tiếp tế mỗi phút. Mỗi cấp nghiên cứu tiếp tế cộng 20/phút. HQ tăng tốc độ thu gom thùng 20%. Đưa quân mặt đất đến thùng để nhận 120 tiếp tế.</p>
@@ -59,12 +60,14 @@ function Guide({ close, faction }: { faction: Faction; close: () => void }) {
         <p>Đạn thường nhắm trúng tâm với xác suất 90%. Đổi hướng sau khi đối phương bắn có thể giúp tránh đạn. Tên lửa phòng không bám mục tiêu tối đa 6 giây. Apollo rải 10 hỏa tiễn, mỗi quả mang 10% hỏa lực của loạt.</p>
         <p>Nhấn <b>Xây dựng</b>, chọn nhà rồi chạm đất hoặc kéo mô hình. Giữ chỗ trống rồi kéo để chuyển nền tới đó. Kéo sát mép để cuộn bản đồ. Nhấn <b>Xây</b> để xác nhận. Có thể đặt sát nhà khác nếu các ô nền đều trống và tâm từng ô nằm trong vùng xây.</p>
         <p>Chọn <b>Gọi quân</b> hoặc chạm vào nhà sản xuất để xếp tối đa 5 đơn. Nhà sản xuất chỉ hiện những quân đã mở khóa. Thẻ mờ cho biết bạn còn thiếu bao nhiêu tiếp tế hoặc lý do chưa thể đào tạo. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
-        <p>Ô xanh là vị trí trống có thể xây. Ô đỏ trên nền bị chặn. Khi đặt <b>Xưởng Xây Dựng</b>, phần màu vàng cho biết các ô mới sẽ mở khi xây xong. HQ cấp vùng xây {zoneText(SPECS.hq.zone)}. Xưởng mở vùng vuông {zoneText(SPECS.yard.zone)} về phía ngoài căn cứ, mỗi cấp nghiên cứu tăng một ô mỗi chiều. Xưởng sửa các nhà lân cận trong bán kính 12 ô, tăng 0,5 ô mỗi cấp. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
+        <p>Ô xanh là vị trí trống có thể xây. Ô đỏ trên nền bị chặn. Khi đặt <b>Xưởng Xây Dựng</b>, phần màu vàng cho biết các ô mới sẽ mở khi xây xong. HQ cấp vùng xây {zoneText(SPECS.hq.zone)}. Xưởng mở vùng vuông {zoneText(SPECS.yard.zone)} về phía ngoài căn cứ, mỗi cấp nghiên cứu tăng một ô mỗi chiều. Xưởng sửa các nhà lân cận trong bán kính 12 ô, tăng 0,5 ô mỗi cấp. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Mở <b>Nâng cấp</b> để nâng nhà từ xa. HQ có 5 cấp, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
         <h3><Radar /> Trinh sát và không chiến</h3>
-        <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Ở chế độ Đi thẳng, quân có khả năng vừa đi vừa bắn vẫn khai hỏa trong tầm. Chọn Giữ vị trí để triển khai pháo và tận dụng tầm bắn của Jaguar. Mammoth và Apollo cần ngắm 1,25 giây trước khi bắn.</p>
-        <p>Mỗi Sân Bay phục vụ 2 tiêm kích. Hết 4 tên lửa, máy bay tự quay về nạp. Trực thăng không cần Sân Bay. Chọn Leviathan, Seraphim hoặc siêu vũ khí đã nạp, nhấn kỹ năng rồi chọn điểm và xác nhận khai hỏa. Có thể ngắm bằng bản đồ nhỏ.</p>
+        <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Chọn Giữ vị trí để triển khai pháo và tận dụng tầm bắn của Jaguar. Mammoth và Apollo cần ngắm 1,25 giây trước khi bắn.</p>
+        <p>Sân Bay có 2 chỗ đỗ. Ra lệnh để Hawk và Valkyrie cất cánh. Tiêm kích luôn bay, không nhận Giữ vị trí hay Im lặng. Chúng ưu tiên mục tiêu chỉ định, tiếp đến là tiêm kích, trực thăng rồi mặt đất.</p>
+        <p>Mỗi 20 ô bay hoặc một loạt 6 tên lửa tốn 5 năng lượng. Dưới 5, máy bay tự quay về và sẽ rơi nếu hết chỗ đáp. Mỗi giây đỗ nạp 5 năng lượng và hồi 5% máu. Cần đầy cả hai để xuất kích lại.</p>
+        <p>Dùng nút dưới bản đồ nhỏ để ngắm và xác nhận khai hỏa siêu vũ khí, Hủy Diệt hoặc Trừng Phạt. Leviathan và Seraphim tự bay vào tầm nếu cần.</p>
         <h3><Trophy /> Thăng quân hàm</h3>
-        <p>Thắng trận nhận 2 sao, chiếm cứ điểm và giữ sở chỉ huy còn từ 60% máu giúp nhận thêm tối đa 2 sao. Mở Quản lý ở sảnh để nâng từng chỉ số và xem giới hạn của các bậc.</p>
+        <p>Thắng trận nhận 2 sao, chiếm cứ điểm và giữ sở chỉ huy còn từ 60% máu giúp nhận thêm tối đa 2 sao. Mở Quản lý ở sảnh để nâng từng chỉ số và xem giới hạn của các bậc. Mỗi phe có quỹ điểm nghiên cứu riêng.</p>
         <p>Trên máy tính dùng phím mũi tên để di chuyển, A chọn toàn quân, H về căn cứ và P tạm dừng. Giữ Shift để chọn thêm. Chuột phải trên bản đồ nhỏ ra lệnh từ xa.</p>
         <h3><Shield /> Biên chế</h3>
         {[...BUILDINGS, ...ROSTER[faction]].map(k => <div className="aw-reference" key={k}><Portrait kind={k} faction={faction} />
@@ -239,7 +242,6 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
   const incoming = b.actors.find(a => a.side && a.kind === 'super' && a.cast);
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
     cmd.mode === 'box' ? 'Kéo khung quanh quân cần chọn' :
-    cmd.mode === 'rush' ? 'Chọn điểm hành quân • Quân cơ động vẫn bắn trong tầm' :
     cmd.mode === 'global' ? 'Chạm đất để tập kết quân từ tất cả công trình' :
     cmd.mode === 'rally' ? 'Chạm bản đồ để đặt điểm tập kết' :
     b.alertUntil > b.time ? b.alert :
@@ -269,8 +271,11 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
           <button className="aw-icon" aria-label="Tạm dừng" onClick={pause}><Pause fill="currentColor" /></button>
         </div>
       </div>
-      <div className={attack ? 'aw-map aw-panel aw-alarm' : 'aw-map aw-panel'}>
-        <canvas width={MAP_X * 4} height={MAP_Z * 4} ref={mini} aria-label="Bản đồ nhỏ" />
+      <div className="aw-radar">
+        <div className={attack ? 'aw-map aw-panel aw-alarm' : 'aw-map aw-panel'}>
+          <canvas width={MAP_X * 4} height={MAP_Z * 4} ref={mini} aria-label="Bản đồ nhỏ" />
+        </div>
+        <QuickActions cmd={cmd}/>
       </div>
       <div className="aw-zoom aw-panel">
         <button className="aw-icon" onClick={() => view.updateZoom(view.zoom * 1.22)} aria-label="Phóng to"><Plus /></button>
@@ -278,8 +283,9 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
         {cmd.selected.length > 0 && <button className="aw-icon" aria-label="Tới đơn vị đang chọn"
           onClick={() => view.pan(cmd.selected[0].x, cmd.selected[0].z)}><Target /></button>}
       </div>
-      {(attack || message) && <div className="aw-message" role="status">
+      {(attack || message || b.readyUntil > b.time) && <div className="aw-message" role="status">
         {attack && <strong className="aw-threat">Căn cứ đang bị tấn công</strong>}
+        {b.readyUntil > b.time && <strong className="aw-ready">{b.readyMessage}</strong>}
         {message}
       </div>}
       <CommandBar cmd={cmd} />
@@ -311,7 +317,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
           <p>{won ? 'Đã phá sở chỉ huy địch.' : 'Sở chỉ huy của bạn đã bị phá hủy.'}</p>
           <div className="aw-results"><span><b>{timer(b.time)}</b>Thời gian</span><span><b>{ally.kills}</b>Đã hạ</span><span><b>{ally.losses}</b>Tổn thất</span></div>
           {report && won && <div className="aw-reward">
-            <b>+{report.stars} ★ · +{report.earned} điểm nghiên cứu</b>
+            <b>+{report.stars} ★ · +{report.earned} điểm mỗi phe</b>
             <p>Thắng +2 · Chiếm cứ điểm +{Number(report.captured)} · Bảo toàn HQ +{Number(report.intact)}</p>
             <strong>{report.after !== report.before ? 'Thăng cấp • ' : ''}{RANKS[report.after].name}</strong>
           </div>}

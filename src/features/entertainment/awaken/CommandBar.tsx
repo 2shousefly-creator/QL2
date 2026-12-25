@@ -3,7 +3,8 @@ import {
   ArrowUpCircle, Ban, Building2, Check, Clock3, Flag, Hammer, Info, Lock,
   Hand, Package, Scan, Shield, Undo2, Users, Wrench, X, Zap,
 } from 'lucide-react';
-import { cellText, ROSTER, SPECS, TROOPS, HQ_CAP, STRIKE_WARNING, nameOf, type Faction, type Base, type Kind } from './arsenal';
+import { cellText, dist2, JET_ENERGY, ROSTER, SPECS, TROOPS, HQ_CAP, STRIKE_WARNING, nameOf, type Faction, type Base, type Kind } from './arsenal';
+import { canCease } from './aviation';
 import { portraitStyle } from './portraits';
 import { zoneText } from './construction';
 import { hqIncome, missileStats, statText } from './career';
@@ -50,16 +51,19 @@ function BuildingTiles({ cmd, kinds }: {cmd: Commander; kinds: readonly Base[]})
 
 function Catalog({ cmd }: {cmd: Commander}) {
   const {b} = cmd;
-  const [tab,setTab] = React.useState(() => cmd.menu === 'build' && construction[cmd.buildTab] ? cmd.buildTab : 0);
   const build = cmd.menu === 'build', faction = b.factions[0];
   const title = build ? 'Xây dựng' : 'Gọi quân';
   const tabs = build ? construction.map(row=>row[0]) : divisions;
+  const [tab,setTab] = React.useState(() => {
+    const saved = build ? cmd.buildTab : cmd.trainTab;
+    return tabs[saved] ? saved : 0;
+  });
   const troops = ROSTER[faction].slice(tab*3,tab*3+3);
   return <section className="aw-picker aw-panel" aria-label={title}>
     <header>
       <strong>{build ? <Hammer /> : <Users />}{title}</strong>
       <nav aria-label="Phân loại">
-        {tabs.map((text,i) => <button key={text} aria-pressed={tab===i} onClick={()=>{ setTab(i); if (build) cmd.rememberTab(i); }}>{text}</button>)}
+        {tabs.map((text,i) => <button key={text} aria-pressed={tab===i} onClick={()=>{ setTab(i); cmd.rememberTab(i); }}>{text}</button>)}
       </nav>
       <button aria-label="Đóng" onClick={()=>cmd.cancel()}><X /></button>
     </header>
@@ -87,12 +91,56 @@ function Catalog({ cmd }: {cmd: Commander}) {
   </section>;
 }
 
+function UpgradeMenu({ cmd }: { cmd: Commander }) {
+  const { b } = cmd;
+  const buildings = b.actors.filter(a => !a.side && ready(a) && upgradeOf(a))
+    .sort((a,c)=> Number(!!b.upgradeError(a))-Number(!!b.upgradeError(c)) || a.id-c.id);
+  return <section className="aw-picker aw-panel aw-renovate" aria-label="Nâng cấp công trình">
+    <header>
+      <strong><ArrowUpCircle/>Nâng cấp</strong>
+      <Cost amount={Math.floor(b.armies[0].cash)}/>
+      <button aria-label="Đóng" onClick={()=>cmd.cancel()}><X/></button>
+    </header>
+    <div className="aw-structures">
+      {!buildings.length && <p>Các công trình đã hoàn thành đều đạt cấp tối đa.</p>}
+      {buildings.map(a => {
+        const [cost,seconds] = upgradeOf(a)!;
+        const error = b.upgradeError(a);
+        const number = b.actors.filter(u=>u.kind===a.kind && !u.side && u.id<=a.id).length;
+        const name = a.spec.name + (b.count(0,a.kind) > 1 ? ' #' + number : '');
+        const reason = a.upgrading ? 'Còn '+Math.ceil(a.upgrading)+'s' : a.queue.length ? 'Đang sản xuất' :
+          error === 'Thiếu tiếp tế' ? 'Thiếu '+Math.ceil(cost-b.armies[0].cash) : error;
+        return <div key={a.id} className="aw-structure">
+          <Portrait kind={a.kind} faction={a.faction}/>
+          <span><strong>{name}</strong>
+            <small>Cấp {a.tier} → {a.tier+1} · {seconds}s</small>
+            {!!a.upgrading && <progress max={seconds} value={seconds-a.upgrading}/>}
+          </span>
+          <button disabled={!!error} aria-label={'Nâng cấp '+name+', '+cost+' tiếp tế. '+reason}
+            onClick={()=>{
+              const result = b.upgrade(a);
+              b.notify(result || 'Đang nâng cấp '+name);
+              cmd.refresh();
+            }}>
+            <b>{reason || 'Nâng cấp'}</b>
+            {!a.upgrading && <Cost amount={cost}/>}
+          </button>
+        </div>;
+      })}
+    </div>
+  </section>;
+}
+
+function Upgrades({cmd}: {cmd: Commander}) {
+  return <button onClick={()=>cmd.setMenu('upgrade')}><ArrowUpCircle/>Nâng cấp</button>;
+}
+
 function SkillButton({cmd}: {cmd: Commander}) {
   const unit = cmd.caster ?? cmd.selected.find(a => a.stance !== 'silent' && skillName(a));
   if (!unit || !ready(unit)) return null;
   return <button className="aw-skill" disabled={!cmd.caster}
     onClick={() => cmd.setMode('skill')}><Zap /><span>{skillName(unit)}</span>
-    <small>{unit.cast ? 'Đang phóng' : unit.cooldown ? Math.ceil(unit.cooldown) + 's' : 'Sẵn sàng'}</small>
+    <small>{unit.noFire ? 'Ngừng bắn' : unit.skillPoint ? 'Tiếp cận' : unit.cast ? 'Đang phóng' : unit.cooldown ? Math.ceil(unit.cooldown) + 's' : 'Sẵn sàng'}</small>
   </button>;
 }
 
@@ -103,16 +151,17 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
   const total = a.build ? a.buildTime : upgrade?.[1] ?? 1;
   const armor = s.armor;
   const air = s.group === 4;
-  const status = a.side === 2 ? 'Phòng thủ cứ điểm' : a.repairing ? 'Đang sửa · 15%/giây' : active ? (a.build ? 'Đang xây' : 'Nâng cấp ' + (a.tier + 1)) + ' · ' + Math.ceil(active) + 's' :
-    a.kind === 'hq' ? '+' + hqIncome(s,a.tier) + '/phút' + (upgrade ? ' → +' + hqIncome(s,a.tier+1) : '') :
+  const status = a.side === 2 ? 'Phòng thủ cứ điểm' : a.repairing ? 'Đang sửa' : active ? (a.build ? 'Đang xây' : 'Nâng cấp ' + (a.tier + 1)) + ' · ' + Math.ceil(active) + 's' :
+    a.kind === 'hq' ? '+' + hqIncome(s,a.tier) + '/phút' :
     s.income ? '+' + s.income + '/phút' :
     a.kind === 'yard' ? 'Vùng xây ' + zoneText(s.zone) :
     s.heal ? '+' + s.heal + ' HP/s' :
     a.kind === 'super' ? (a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng') :
-    s.production ? (a.queue.length ? 'Đang sản xuất' : 'Sẵn sàng') :
-    air ? (a.ammo ? a.ammo + '/4 đạn' : a.landed ? 'Nạp đạn' : b.capacity(a.side) ? 'Về sân bay' : 'Cần Sân Bay') :
+    a.skillPoint ? 'Đang tiếp cận' : a.noFire ? 'Ngừng bắn' :
+    air ? (a.landed ? a.returning ? 'Đang nạp' : 'Sẵn sàng' : a.returning ? 'Về sân bay' : 'Đang bay') :
+    a.stance === 'hold' ? 'Giữ vị trí' : a.stance === 'silent' ? 'Im lặng' :
     a.hidden && !a.side ? seenBy(a,1) ? 'Bị phát hiện' : 'Ẩn mình' :
-    s.speed ? '' : 'Tầm bắn ' + cellText(s.range) + ' ô';
+    s.speed || !s.range ? '' : 'Tầm bắn ' + cellText(s.range) + ' ô';
   return <section className="aw-info aw-panel">
     {expanded && <div className="aw-details">
       <span>Giáp <b>{armor}</b></span>
@@ -128,7 +177,7 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
       {a.kind === 'runway' && !a.side && <span>Tiêm kích <b>{b.fighters(0)}/{b.capacity(0)}</b></span>}
       {!!s.production && <span>Giảm thời gian <b>{statText(s,'production')}%</b></span>}
       {s.gun && <>
-        <span>Hỏa lực <b>{s.damage}{a.kind === 'apollo' ? '/loạt · 10 quả' : '/phát'}</b></span>
+        <span>Hỏa lực <b>{s.damage}{air ? '/loạt · 6 quả' : a.kind === 'apollo' ? '/loạt · 10 quả' : '/phát'}</b></span>
         {a.kind === 'super' ? <span>Vùng nổ <b>{cellText(s.splash)} ô</b></span> :
           <span className={s.airDefense ? 'aw-gun-range' : undefined}>{s.airDefense ? 'Súng' : 'Tầm bắn'} <b>{cellText(rangeOf(a))} ô · {a.kind === 'jaguar' && !a.moving ? (120/s.cycle).toLocaleString('vi-VN',{maximumFractionDigits:2}) : statText(s,'cycle')}/phút</b></span>}
       </>}
@@ -142,8 +191,9 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
         <Portrait kind={a.kind} faction={a.faction} neutral={a.side === 2} />
         <span>
           <strong>{a.side === 2 ? 'Trung lập · ' : a.side ? 'Địch · ' : ''}{s.name}{s.upgrades && ' · Cấp ' + a.tier}</strong>
-          <small>{Math.ceil(a.hp)} / {s.hp} HP</small>
-          <progress value={a.hp} max={s.hp} />
+          <small>{Math.ceil(a.hp)} / {s.hp} HP{air && <b className="aw-charge"><Zap size={10}/>{Math.floor(a.energy)}</b>}</small>
+          <progress aria-label="Máu" value={a.hp} max={s.hp} />
+          {air && <progress className="aw-battery" aria-label="Năng lượng" value={a.energy} max={JET_ENERGY}/>}
         </span>
         <Info size={15}/>
       </button>
@@ -201,7 +251,7 @@ function BaseActions({ a, cmd }: { a: Actor; cmd: Commander }) {
     {!a.side && ready(a) && <div className="aw-strip aw-panel aw-base-strip" data-production={production || undefined}>
       {production && <TrainingTiles a={a} cmd={cmd}/>}
       {production && <button aria-pressed={cmd.mode === 'rally'} onClick={() => cmd.setMode('rally')}><Flag />Tập kết</button>}
-      {upgrade && !a.upgrading && <button className="aw-upgrade" disabled={locked || b.armies[0].cash < upgrade[0]}
+      {upgrade && !a.upgrading && <button className="aw-upgrade" disabled={!!b.upgradeError(a)} title={b.upgradeError(a) || 'Nâng cấp'}
         onClick={() => action(b.upgrade(a), 'Đang nâng cấp ' + s.name)}>
         <ArrowUpCircle /><span>{locked ? 'Cần HQ ' + needed : 'Nâng ' + (a.tier + 1) + ' · ' + upgrade[1] + 's'}</span>
         <Cost amount={upgrade[0]} /></button>}
@@ -223,6 +273,8 @@ function Squad({ cmd }: { cmd: Commander }) {
   const { selected } = cmd;
   const group = selected.length > 1;
   const a = selected[0];
+  const groundAndHeli = selected.filter(a => a.spec.group !== 4);
+  const candidates = selected.filter(a => a.noFire || canCease(a));
   const types = TROOPS.filter(k => selected.some(unit => unit.kind === k));
   return <>
     {group ? <div className="aw-overline aw-panel">
@@ -234,9 +286,13 @@ function Squad({ cmd }: { cmd: Commander }) {
     </div> : <UnitInfo key={a.id} a={a} cmd={cmd} />}
     <div className="aw-strip aw-panel aw-squad">
       <SkillButton cmd={cmd} />
-      <button aria-pressed={cmd.mode === 'rush'} onClick={() => cmd.setMode('rush')}><Zap />Đi thẳng</button>
-      <button aria-pressed={selected.every(a => a.stance === 'hold')} onClick={() => cmd.stop('hold')}><Hand />Giữ vị trí</button>
-      <button aria-pressed={selected.every(a => a.stance === 'silent')} onClick={() => cmd.stop('silent')}><Ban />Im lặng</button>
+      <button className="aw-cease" disabled={!candidates.length} aria-pressed={!!candidates.length && candidates.every(a=>a.noFire)}
+        onClick={()=>cmd.toggleCease()}><Ban />Ngừng bắn</button>
+      {!!groundAndHeli.length && <>
+        <button aria-pressed={groundAndHeli.every(a => a.stance === 'hold')} onClick={() => cmd.stop('hold')}><Hand />Giữ vị trí</button>
+        <button aria-pressed={groundAndHeli.every(a => a.stance === 'silent')} onClick={() => cmd.stop('silent')}><Shield />Im lặng</button>
+      </>}
+      <Upgrades cmd={cmd}/>
       <button onClick={() => cmd.all()}><Users />Tất cả</button>
       <button aria-pressed={cmd.mode === 'box'} onClick={() => cmd.setMode('box')}><Scan />Khoanh</button>
       {group && <button onClick={() => cmd.cancel()}><X />Bỏ chọn</button>}
@@ -246,9 +302,10 @@ function Squad({ cmd }: { cmd: Commander }) {
 
 export function CommandBar({ cmd }: { cmd: Commander }) {
   const { placement, b } = cmd;
+  if (cmd.menu === 'upgrade') return <UpgradeMenu cmd={cmd}/>;
   if (cmd.menu) return <Catalog key={cmd.menu} cmd={cmd} />;
   if (cmd.mode === 'skill' && cmd.caster) return <div className="aw-placement aw-panel">
-    <div><strong>{skillName(cmd.caster)}</strong><p>{cmd.caster.kind === 'super' ? 'Chọn vùng đã khám phá · Cảnh báo ' + STRIKE_WARNING + ' giây' : 'Chọn điểm trên chiến trường hoặc bản đồ nhỏ'}</p></div>
+    <div><strong>{skillName(cmd.caster)}</strong><p>{cmd.caster.kind === 'super' ? 'Chọn vùng đã khám phá · Cảnh báo ' + STRIKE_WARNING + ' giây' : cmd.aimPoint && dist2(cmd.aimPoint,cmd.caster)>cmd.caster.spec.range**2 ? 'Sẽ tự bay vào tầm rồi khai hỏa' : 'Chọn điểm trên chiến trường hoặc bản đồ nhỏ'}</p></div>
     <button className="aw-confirm" disabled={!cmd.aimPoint} onClick={() => cmd.activate()}><Zap />Khai hỏa</button>
     <button onClick={() => cmd.cancel()}><X />Hủy</button>
   </div>;
@@ -270,6 +327,7 @@ export function CommandBar({ cmd }: { cmd: Commander }) {
       <div className="aw-strip aw-panel">
         <button onClick={() => cmd.setMenu('build')}><Hammer />Xây dựng</button>
         <button onClick={() => cmd.setMenu('train')}><Shield />Gọi quân</button>
+        <Upgrades cmd={cmd}/>
         <button onClick={() => cmd.all()}><Users />Tất cả</button>
         <button aria-pressed={cmd.mode === 'box'} onClick={() => cmd.setMode('box')}><Scan />Khoanh</button>
         <button aria-pressed={cmd.mode === 'global'} onClick={() => cmd.setMode('global')}><Flag />Tập kết tất cả</button>

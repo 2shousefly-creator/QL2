@@ -33,7 +33,8 @@ export const labels = {
 };
 export type Stat = keyof typeof labels;
 export type Levels = Partial<Record<Stat, number>>;
-export type Career = { faction: Faction; stars: number; upgrades: Partial<Record<Kind, Levels>>; wins: number; games: number; best: number };
+export type Research = Partial<Record<Kind, Levels>>;
+export type Career = { faction: Faction; stars: number; researchVersion: 1; upgrades: Record<Faction, Research>; wins: number; games: number; best: number };
 export type Report = { stars: number; intact: boolean; captured: boolean; before: number; after: number; earned: number };
 
 export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => {
@@ -46,19 +47,23 @@ export const spentLevels = (levels: Levels) => Object.values(levels).reduce((n, 
 export const price = (level: number) => 1 + Math.floor(level / 3);
 export function credits(c: Career) {
   let points = 12 + c.stars * 2 + rankOf(c.stars).index * 2;
-  for (const levels of Object.values(c.upgrades)) {
+  for (const levels of Object.values(c.upgrades[c.faction])) {
     for (const level of Object.values(levels)) for (let i = 0; i < level; i++) points -= price(i);
   }
   return points;
 }
 
+export function withLevels(c: Career, kind: Kind, levels: Levels): Career {
+  return { ...c, upgrades: { ...c.upgrades, [c.faction]: { ...c.upgrades[c.faction], [kind]: levels } } };
+}
+
 export function research(c: Career, kind: Kind, stat: Stat, delta: 1 | -1): Career {
-  const levels = c.upgrades[kind] ?? {};
+  const levels = c.upgrades[c.faction][kind] ?? {};
   const current = levels[stat] ?? 0;
   const rank = rankOf(c.stars);
   if (!statsOf(kind).includes(stat) || current + delta < 0 || current + delta > rank.cap ||
       (delta > 0 && (spentLevels(levels) >= rank.total || credits(c) < price(current)))) return c;
-  return { ...c, upgrades: { ...c.upgrades, [kind]: { ...levels, [stat]: current + delta } } };
+  return withLevels(c,kind,{ ...levels, [stat]: current + delta });
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -124,30 +129,28 @@ export function finish(c: Career, won: boolean, seconds: number, captured: boole
   return { next, report };
 }
 
-// Keep v2 saves readable and carry investments over to the corresponding roles.
-// Obsolete stats automatically return their points through credits().
-const legacy: Partial<Record<Kind, string>> = {
-  lynx: 'rifle', scorpion: 'rpg', coyote: 'scout', jaguar: 'tank',
-  mammoth: 'guns', porcupine: 'aa', dragonfly: 'heli', hawk: 'drone',
-};
 const KEY = 'ql2.awaken.career.v2';
 export function loadCareer(): Career {
-  const empty: Career = { faction: 'kc', stars: 0, upgrades: {}, wins: 0, games: 0, best: 0 };
+  const empty: Career = { faction: 'kc', stars: 0, researchVersion: 1, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0 };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
     const count = (n: number) => Number.isSafeInteger(n) && n >= 0 ? n : 0;
     const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
       best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0 };
+    // The old shared pool is refunded once. Rank and match history stay in the same save.
+    if (raw.researchVersion !== 1) {
+      persist(career);
+      return career;
+    }
     const rank = rankOf(career.stars);
-    for (const kind of [...BUILDINGS, ...TROOPS]) {
+    for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) {
       const levels: Levels = {};
       for (const stat of statsOf(kind)) {
-        const old = legacy[kind];
-        const lv = clamp(count(raw.upgrades?.[kind]?.[stat] ?? (old && raw.upgrades?.[old]?.[stat])), 0, Math.min(rank.cap, rank.total - spentLevels(levels)));
+        const lv = clamp(count(raw.upgrades?.[faction]?.[kind]?.[stat]), 0, Math.min(rank.cap, rank.total - spentLevels(levels)));
         if (lv) levels[stat] = lv;
       }
-      if (spentLevels(levels)) career.upgrades[kind] = levels;
+      if (spentLevels(levels)) career.upgrades[faction][kind] = levels;
     }
     return career;
   } catch { return empty; }

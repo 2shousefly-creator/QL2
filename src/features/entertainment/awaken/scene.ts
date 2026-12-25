@@ -161,7 +161,7 @@ export class Battlefield {
     const z = a.oldZ + (a.z-a.oldZ)*alpha+a.stepZ*drift;
     const dip = walking ? .024*Math.sin(phase)+.071*Math.abs(stride)-.071*recoil :
       leg ? .118*Math.abs(stride)-.055*recoil : .024*stride;
-    const bob = air ? Math.sin(phase)*.132 : dip;
+    const bob = a.landed ? 0 : air ? Math.sin(phase)*.132 : dip;
     const collapse = clamp((death-.53)/.47,0,1);
     const ground = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-death*death*1.34)) : elevation(a)+.16;
     const y = ground + (mobile ? bob : 0) - (a.spec.size ? death*death*.64 : 0);
@@ -175,9 +175,9 @@ export class Battlefield {
       walking ? clamp(17 / this.view.scale,1.1,1.62) : a.spec.speed && !a.spec.air ? clamp(13 / this.view.scale,1,1.19) : parkingScale(a);
     const footprint = fit*(1-collapse*.67);
     const bank = air && a.moving ? clamp((a.oldYaw-a.yaw)*4.75,-.55,.55) : 0;
-    const pitch = air ? (a.moving ? a.spec.group===4 && a.target ? .19 : .09 : Math.sin(phase*.57)*.025) - recoil*.035 :
+    const pitch = a.landed ? 0 : air ? (a.moving ? a.spec.group===4 && a.target ? .19 : .09 : Math.sin(phase*.57)*.025) - recoil*.035 :
       walking ? (a.moving ? .109 : .022) - recoil*.101 : stride*.023;
-    const roll = air ? bank+.032*Math.sin(phase*.8) : walking ? stride*.072 : stride*.018;
+    const roll = a.landed ? 0 : air ? bank+.032*Math.sin(phase*.8) : walking ? stride*.072 : stride*.018;
     const fall = death ? Math.min(1,death*1.72) : 0;
     m.scale.set(footprint,(walking ? fit : 1)*scale,footprint);
     // Recoil acts on the weapon, never the vehicle's contact point.

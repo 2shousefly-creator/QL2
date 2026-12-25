@@ -1,6 +1,8 @@
+import type { Actor } from './battle';
 import type { Landscape } from './landscape';
 import { BRIDGES, X, Z, clamp, crossingWidth, dist2, shore, type Point } from './arsenal';
 
+const LOCAL = 25, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID;
 const W = X * 2, H = Z * 2, SIZE = W * H;
 const cell = (x: number, z: number) =>
   clamp(Math.floor(x + X), 0, W - 1) + W * clamp(Math.floor(z + Z), 0, H - 1);
@@ -69,6 +71,57 @@ export class Paths {
   snap(p: Point): Point {
     const i = this.nearest(p);
     return { x: cx(i), z: cz(i) };
+  }
+
+  // Local occupancy is scratch space, separate from the shared terrain
+  // fields. Rebuild only for a stalled actor, never per unit per frame.
+  private local = new Int16Array(LOCAL*LOCAL);
+  private frontier = new Uint16Array(LOCAL*LOCAL);
+
+  detour(a: Actor, goal: Point, nearby: Actor[]): Point | null {
+    const prev = this.local, queue = this.frontier;
+    const px = (n:number) => a.x+n%LOCAL-MID;
+    const pz = (n:number) => a.z+Math.floor(n/LOCAL)-MID;
+    prev.fill(-1);
+    for (let n=0;n<prev.length;n++) {
+      const x = px(n), z = pz(n);
+      if (Math.abs(x)>X-1.2 || Math.abs(z)>Z-1.2 || (!a.spec.air && !this.open(x,z))) prev[n]=-2;
+    }
+    for (const u of nearby) {
+      const dx = u.x-a.x+MID, dz = u.z-a.z+MID;
+      const r = Math.min(a.box.width,a.box.length)+Math.min(u.box.width,u.box.length);
+      for (let z=Math.max(0,Math.ceil(dz-r));z<=Math.min(LOCAL-1,dz+r);z++)
+        for (let x=Math.max(0,Math.ceil(dx-r));x<=Math.min(LOCAL-1,dx+r);x++)
+          if ((x-dx)**2+(z-dz)**2<r*r) prev[z*LOCAL+x]=-2;
+    }
+    let head=0, tail=1, best=ORIGIN, score=Infinity;
+    queue[0]=prev[ORIGIN]=ORIGIN;
+    const offsets = [-1,1,-LOCAL,LOCAL];
+    const field = a.spec.air ? null : this.fields.get(this.nearest(goal));
+    while (head<tail) {
+      const n = queue[head++], x = px(n), z = pz(n);
+      const cost = field?.[cell(x,z)] || Math.hypot(x-goal.x,z-goal.z);
+      if (n!==ORIGIN && cost<score) { best=n; score=cost; }
+      for (const d of offsets) {
+        const j=n+d;
+        if (prev[j]!==-1 || Math.abs(j%LOCAL-n%LOCAL)>1) continue;
+        prev[j]=n;
+        queue[tail++]=j;
+      }
+    }
+    if (best===ORIGIN) return null;
+    // Return the furthest waypoint we can see without cutting a corner.
+    for (let n=best;n!==ORIGIN;n=prev[n]) {
+      const dx=px(n)-a.x, dz=pz(n)-a.z, samples=Math.ceil(Math.hypot(dx,dz)*2);
+      let clear=true;
+      for (let i=1;i<samples;i++) {
+        if (prev[ORIGIN+Math.round(dx*i/samples)+LOCAL*Math.round(dz*i/samples)]===-2) {
+          clear=false; break;
+        }
+      }
+      if (clear) return { x:px(n), z:pz(n) };
+    }
+    return null;
   }
 
   private distances(goal: number) {

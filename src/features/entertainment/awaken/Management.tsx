@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, ChevronsUp, Lock, Minus, Plus, Star, Wrench } 
 import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, TARGETS, nameOf, type Kind } from './arsenal';
 import { Portrait } from './CommandBar';
 import {
-  RANKS, ability, credits, difficulty, labels, missileStats, price, hqIncome, profile, rankOf, research, spentLevels, statsOf,
+  RANKS, ability, credits, difficulty, labels, missileStats, price, hqIncome, profile, rankOf, research, withLevels, spentLevels, statsOf,
   statText, type Career,
 } from './career';
 
@@ -48,7 +48,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const roster = ROSTER[data.faction];
   const [kind, select] = useState<Kind>(initial === 'structures' ? 'hq' : roster[0]);
   const list: readonly Kind[] = tab === 'troops' ? roster : BUILDINGS;
-  const levels = data.upgrades[kind] ?? {};
+  const levels = data.upgrades[data.faction][kind] ?? {};
   const rank = rankOf(data.stars), spec = profile(kind, levels, data.faction);
   const spent = spentLevels(levels), remaining = credits(data);
   const changeTab = (value: Tab) => {
@@ -74,7 +74,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
           save({...data, faction});
         }}>⇄ {FACTIONS[data.faction]}</button>
         {list.map(k => <button key={k} onClick={() => select(k)} aria-pressed={kind === k}>
-          <Portrait kind={k} faction={data.faction} /><span>{nameOf(k,data.faction)}<small>{spentLevels(data.upgrades[k] ?? {})} / {rank.total} cấp</small></span>
+          <Portrait kind={k} faction={data.faction} /><span>{nameOf(k,data.faction)}<small>{spentLevels(data.upgrades[data.faction][k] ?? {})} / {rank.total} cấp</small></span>
           <ChevronRight size={16} />
         </button>)}
       </aside>
@@ -87,8 +87,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
             {spec.speed > 0 && <strong>{spec.role} · </strong>}
             <b>{ability(spec)}</b>
             {spec.airDefense && <p>Súng bắn mặt đất và trực thăng. Tên lửa tự dẫn bắn độc lập vào trực thăng và tiêm kích, với tốc độ bắn bằng {Math.round(spec.airDefense.rate*100)}% tốc độ bắn của súng.</p>}
-            <p>{spec.detail}
-              {kind === 'runway' && ' Mỗi cấp sửa chữa cũng tăng 6% tốc độ nạp đạn.'}</p>
+            <p>{spec.detail}</p>
             {spec.cost > 0 && <small>{spec.cost} tiếp tế · {spec.seconds} giây cơ bản{spec.qs > 0 && ` · ${spec.qs} QS`}</small>}
           </div>
         </div>
@@ -108,7 +107,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
         </div>}
         <div className="aw-tech-title">
           <strong>Nâng cấp chỉ số</strong>
-          <span>Trần cấp {rank.cap} · Nút trừ hoàn đủ điểm</span>
+          <span>Trần cấp {rank.cap} · Điểm riêng từng phe</span>
         </div>
         {statsOf(kind).map(stat => {
           const lv = levels[stat] ?? 0, cost = price(lv);
@@ -137,7 +136,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
           Máu hiệu dụng {Math.round(spec.hp*(1+spec.armor/100))}. Nâng cấp áp dụng từ trận kế tiếp.
           Giáp hiện giảm {(spec.armor * 100 / (100 + spec.armor)).toFixed(1).replace('.', ',')}% sát thương nhận vào.
         </p>
-        {spent > 0 && <button className="aw-refund" onClick={() => save({...data,upgrades:{...data.upgrades,[kind]:{}}})}>
+        {spent > 0 && <button className="aw-refund" onClick={() => save(withLevels(data,kind,{}))}>
           Hoàn toàn bộ điểm của {spec.name}</button>}
       </div>
     </div>}

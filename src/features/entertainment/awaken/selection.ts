@@ -58,7 +58,7 @@ export class SelectionStroke {
 
   resize(w: number, h: number, dpr: number) {
     this.mask.setSize(Math.max(1,Math.floor(w*dpr)),Math.max(1,Math.floor(h*dpr)));
-    this.line.uniforms.stepUV.value.set(1.8/w,1.8/h);
+    this.line.uniforms.stepUV.value.set(1.08/w,1.08/h);
   }
 
   begin() {

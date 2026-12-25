@@ -1,4 +1,5 @@
 import { clamp, SPECS, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { canCease, canCommand } from './aviation';
 import { cast, skillName } from './combat';
 import { alive, Battle, elevation, canHit, ready, visible, type StopOrder, type Actor } from './battle';
 import { snapBuilding } from './construction';
@@ -7,12 +8,14 @@ import type { AudioBus } from './audio';
 
 import type { Career } from './career';
 
-type Mode = 'box' | 'rush' | 'rally' | 'global' | 'skill' | null;
+type Mode = 'box' | 'rally' | 'global' | 'skill' | null;
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 285;
 const TAB_KEY = 'ql2.awaken.buildTab';
-function savedTab() {
-  try { return Number(localStorage.getItem(TAB_KEY)) || 0; }
+const TRAIN_KEY = 'ql2.awaken.trainTab';
+type Menu = 'build' | 'train' | 'upgrade';
+function savedTab(key: string) {
+  try { return Number(localStorage.getItem(key)) || 0; }
   catch { return 0; }
 }
 export type Placement = { kind: Base; spec: Profile; point: Point };
@@ -23,7 +26,22 @@ export class Commander {
   selected: Actor[] = [];
   aimPoint: Point | null = null;
 
-  get caster() { return this.selected.find(a => !a.side && a.stance !== 'silent' && !!skillName(a) && ready(a) && !a.cast && !a.cooldown); }
+  private quickCaster: Actor | null = null;
+  get caster() {
+    const available = (a: Actor) => !a.side && !a.noFire && a.stance !== 'silent' &&
+      !!skillName(a) && ready(a) && !a.cast && !a.cooldown && !a.skillPoint;
+    if (this.quickCaster) return available(this.quickCaster) ? this.quickCaster : undefined;
+    return this.selected.find(available);
+  }
+
+  quickSkill(a: Actor) {
+    if (this.mode === 'skill' && this.caster === a) { this.cancel(); return; }
+    this.resetTools();
+    this.quickCaster = a;
+    if (this.caster) this.mode = 'skill';
+    else this.quickCaster = null;
+    this.refresh();
+  }
 
   private aim(p: Point) {
     if (this.caster?.kind === 'super' && !this.b.explored(p)) {
@@ -37,18 +55,46 @@ export class Commander {
     if (!a || !this.aimPoint) return;
     const error = cast(this.b,a,this.aimPoint);
     if (error) this.b.notify(error);
-    else this.resetTools();
+    else {
+      this.resetTools();
+      if (a.skillPoint) this.b.notify(a.spec.name + ' đang tiếp cận để khai hỏa');
+    }
     this.refresh();
   }
   mode: Mode = null;
-  buildTab = savedTab();
+  buildTab = savedTab(TAB_KEY);
+  trainTab = savedTab(TRAIN_KEY);
   rememberTab(tab: number) {
-    this.buildTab = tab;
-    try { localStorage.setItem(TAB_KEY,String(tab)); } catch { /* Keep it for this battle. */ }
+    const train = this.menu === 'train';
+    if (train) this.trainTab = tab;
+    else this.buildTab = tab;
+    try { localStorage.setItem(train ? TRAIN_KEY : TAB_KEY,String(tab)); } catch { /* Keep it for this battle. */ }
   }
-  menu: 'build' | 'train' | null = null;
+  menu: Menu | null = null;
   placement: Placement | null = null;
   private placementHold?: number;
+  private boxHold?: number;
+  private longPressed = false;
+
+  private cancelHold() {
+    if (this.boxHold != null) window.clearTimeout(this.boxHold);
+    this.boxHold = undefined;
+  }
+
+  private holdForBox() {
+    this.cancelHold();
+    this.boxHold = window.setTimeout(() => {
+      this.boxHold = undefined;
+      if (this.paused || this.dragged || this.pinched || this.touches.size !== 1 ||
+          this.placement || this.menu || this.mode) return;
+      this.forgetTap();
+      this.pressedEnemy = null;
+      this.holding = this.longPressed = true;
+      this.mode = 'box';
+      this.audio.ping();
+      this.refresh();
+    },1000);
+  }
   private grip: { offset: Point; cursor: Cursor } | null = null;
   box: { start: Cursor; end: Cursor } | null = null;
   marker: (Point & { until: number }) | null = null;
@@ -86,6 +132,8 @@ export class Commander {
   resetTools() {
     this.forgetTap();
     this.releasePreview();
+    this.cancelHold();
+    this.quickCaster = null;
     this.aimPoint = null;
     this.mode = this.menu = this.placement = this.box = null;
   }
@@ -95,7 +143,7 @@ export class Commander {
     if (this.inspection && !visible(this.inspection)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
       this.selected = this.selected.filter(alive);
-      if (!this.selected.length) this.resetTools();
+      if (!this.selected.length && !this.quickCaster && !this.menu) this.resetTools();
     }
   }
 
@@ -133,7 +181,7 @@ export class Commander {
     this.refresh();
   }
 
-  setMenu(menu: 'build' | 'train') {
+  setMenu(menu: Menu) {
     this.resetTools();
     this.menu = menu;
     this.refresh();
@@ -234,6 +282,16 @@ export class Commander {
     this.refresh();
   }
 
+  toggleCease(all = false) {
+    const units = (all ? this.b.actors : this.selected).filter(a => a.noFire || canCease(a));
+    if (!units.length) return;
+    const enable = !all && !units.every(a => a.noFire);
+    this.resetTools();
+    this.b.ceasefire(units,enable);
+    this.b.notify(enable ? 'Ngừng bắn · Vẫn nhận lệnh di chuyển' : 'Đã cho phép khai hỏa');
+    this.refresh();
+  }
+
   stop(stance: StopOrder) {
     if (!this.army) return;
     this.resetTools();
@@ -246,7 +304,7 @@ export class Commander {
   // A retreat applies to the whole selection, including units that have
   // not acquired a target yet. Redirecting it must not resume pursuit.
   private get prioritizeMove() {
-    return this.mode === 'rush' || this.selected.some(a => a.stance !== 'free' || a.target || a.order?.focus || a.order?.rush || a.cast);
+    return this.selected.some(a => a.stance !== 'free' || a.target || a.order?.focus || a.order?.rush || a.cast);
   }
 
   order(point: Point, enemy: Actor | null = null, rush = false) {
@@ -258,9 +316,11 @@ export class Commander {
       a.stance = 'free';
       a.scanAt = 0;
     }
-    const units = enemy ? this.selected.filter(a => canHit(a,enemy)) : this.selected;
+    const available = this.selected.filter(canCommand);
+    const units = enemy ? available.filter(a => !a.noFire && canHit(a,enemy)) : available;
     if (!units.length) {
-      this.b.notify('Đơn vị đã chọn không đánh được mục tiêu này');
+      this.b.notify(!available.length ? 'Tiêm kích đang trở về hoặc tiếp năng lượng' :
+        available.some(a => a.noFire) ? 'Tắt Ngừng bắn để tấn công' : 'Đơn vị đã chọn không đánh được mục tiêu này');
       this.refresh();
       return;
     }
@@ -287,7 +347,7 @@ export class Commander {
       const d = ((x - cursor.x) / w) ** 2 + ((y - cursor.y) / h) ** 2;
       // Prefer hostiles on overlapping touch targets without enlarging
       // their hit areas into the empty ground used for retreat orders.
-      const score = targeting && a.side ? d - .15 : d;
+      const score = a.landed ? d - 1 : targeting && a.side ? d - .15 : d;
       if (d < 1 && score < best) { best = score; closest = a; }
     }
     return closest;
@@ -300,7 +360,7 @@ export class Commander {
     this.forgetTap();
     if (this.pressedEnemy && !this.army) return;
     if (this.army && found?.side && !this.menu && !this.placement &&
-        (!this.mode || this.mode === 'rush' || this.mode === 'box')) {
+        (!this.mode || this.mode === 'box')) {
       // The target may have moved under the pointer between press and
       // release. A lost target must not turn the tap into a new selection.
       if (alive(found) && visible(found)) this.order(found,found);
@@ -338,7 +398,7 @@ export class Commander {
       this.b.setRally(p, this.base);
       this.mode = null;
       this.b.notify('Đã đặt điểm tập kết');
-    } else if (this.army && (this.mode === 'rush' || this.right)) {
+    } else if (this.army && this.right) {
       this.order(p);
     } else if (found && !found.side) {
       if (this.adding && found.spec.speed && this.army) {
@@ -381,6 +441,7 @@ export class Commander {
   clearGesture = () => {
     this.forgetTap();
     this.releasePreview();
+    this.cancelHold();
     this.touches.clear();
     this.start = this.box = null;
     this.pressedEnemy = null;
@@ -410,6 +471,7 @@ export class Commander {
       this.touches.set(e.pointerId, point);
       canvas.setPointerCapture(e.pointerId);
       if (this.touches.size === 2) {
+        this.cancelHold();
         this.previousTap = null;
         this.pressedEnemy = null;
         this.releasePreview();
@@ -426,6 +488,8 @@ export class Commander {
       this.dragged = this.pinched = false;
       this.adding = e.shiftKey;
       this.right = e.button === 2;
+      this.longPressed = false;
+      if (!this.mode && !this.placement && !this.menu && !this.right) this.holdForBox();
       if (this.placement && !this.right) this.grabPreview(point);
       const hit = !this.placement && !this.menu && this.mode !== 'skill' ? this.pick(point) : null;
       this.pressedEnemy = this.army && hit?.side ? hit : null;
@@ -446,6 +510,7 @@ export class Commander {
       }
       const dx = point.x - this.start.x, dy = point.y - this.start.y;
       if (!this.dragged && Math.hypot(dx,dy) > 6) {
+        this.cancelHold();
         // Panning or zooming ends the double tap, not a pending move.
         this.previousTap = null;
         if (!this.grip) this.releasePreview();
@@ -457,12 +522,13 @@ export class Commander {
       else v.pan(this.origin.x - dx / v.scale, this.origin.z - dy / v.scale / SIN);
     }, opts);
     canvas.addEventListener('pointerup', e => {
+      this.cancelHold();
       if (!this.touches.delete(e.pointerId) || this.paused || this.pinched) return;
       if (this.grip && this.dragged) {
         this.movePreview(cursor(e));
         this.refresh();
       } else if (this.box) this.finishBox();
-      else if (!this.dragged) this.tap(cursor(e));
+      else if (!this.dragged && !this.longPressed) this.tap(cursor(e));
       this.releasePreview();
       this.start = null;
       this.pressedEnemy = null;
@@ -470,6 +536,7 @@ export class Commander {
     canvas.addEventListener('pointercancel', this.clearGesture, opts);
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
+      this.cancelHold();
       this.previousTap = null;
       if (!this.paused) v.updateZoom(v.zoom * Math.exp(-e.deltaY * .00125), e.offsetX, e.offsetY);
     }, { ...opts, passive: false });

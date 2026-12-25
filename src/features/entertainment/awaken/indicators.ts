@@ -1,4 +1,4 @@
-import { CELL, artillery, ARTILLERY_AIM, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, shore, BRIDGES, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, JET_ENERGY, artillery, ARTILLERY_AIM, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, shore, BRIDGES, SPECS, X, Z, clamp } from './arsenal';
 import { zoneBounds, OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
@@ -129,6 +129,15 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
     bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
   }
+  // The displayed line ends at the command marker. Individual formation
+  // offsets are used only by navigation. Include units outside the camera.
+  if (!placement && cmd.mode !== 'skill') for (const a of selected) {
+    if (a.side) continue;
+    const focus = a.order?.focus;
+    const goal = focus && visible(focus) ? focus : a.skillPoint ?? a.order?.center ?? a.order ?? a.rally;
+    if (goal) line(v.screenX(a.x),v.screenY(a.z),v.screenX(goal.x),v.screenY(goal.z),
+      focus ? enemy : selected.length > 5 ? '#ddffff65' : '#ddffffbd');
+  }
   for (const a of b.actors) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
     const chosen = selected.includes(a);
@@ -154,12 +163,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         if (a.spec.airDefense) ring(a.x,a.z,a.spec.airDefense.range,'#75e3ffee','',1);
         ctx.setLineDash([]);
       }
-      const goal = a.order?.focus && visible(a.order.focus) ? a.order.focus : a.order ?? a.rally;
-      if (!a.side && goal && selected.length <= 5) {
-        line(x, v.screenY(a.z), v.screenX(goal.x), v.screenY(goal.z), a.order?.focus ? enemy : '#ddffffbd');
-        if (a.rally) ring(goal.x, goal.z, .56, ally);
-      }
+      if (!a.side && a.rally) ring(a.rally.x, a.rally.z, .56, ally);
     }
+    if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
     if (a.shield) bar(x,y+6,32,a.shield/(a.spec.hp*.2),'#71faff');
     if (a.slow>b.time || a.repairing) {
@@ -212,7 +218,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
   if (cmd.mode === 'skill' && cmd.aimPoint && cmd.caster) {
     const p = cmd.aimPoint;
-    if (cmd.caster.kind !== 'super' && selected.length>1) ring(cmd.caster.x,cmd.caster.z,cmd.caster.spec.range,amber);
+    if (cmd.caster.kind !== 'super' && (selected.length!==1 || selected[0]!==cmd.caster)) ring(cmd.caster.x,cmd.caster.z,cmd.caster.spec.range,amber);
     ring(p.x,p.z,skillRadius(cmd.caster),amber,'#ffa43331',2.5);
     ring(p.x,p.z,.35,white);
   }
