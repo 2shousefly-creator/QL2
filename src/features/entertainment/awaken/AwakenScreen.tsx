@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronsUp, Flag, FlaskConical, House, Maximize, Medal, Play, RotateCcw, RotateCw, Settings2, Skull, Swords, Timer, Trophy, Volume2, VolumeX,
+  ArrowLeft, ArrowRight, Check, ChevronsUp, Flag, FlaskConical, House, Maximize, Medal, Play, RotateCcw, Settings2, Skull, Smartphone, Swords, Timer, Trophy, Volume2, VolumeX,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
 import { timer } from './arsenal';
@@ -28,7 +28,7 @@ type Start = { setup: Setup; saved?: Saved };
 type Session = {
   audio: AudioBus; reduced: boolean; start: Start; career: Career;
   leave: () => void; play: (mission: number) => void;
-  record: (career: Career) => boolean; fullscreen: () => void;
+  record: (career: Career) => boolean; fullscreen: () => void; turn?: () => void;
 };
 // Seconds of play between automatic saves.
 const AUTOSAVE = 15;
@@ -50,7 +50,7 @@ function Restart({ start }: { start: () => void }) {
 
 type Phase = 'loading' | 'live' | 'pause' | 'failed' | 'end';
 
-function Mission({ audio, start, leave, play, record, career, reduced, fullscreen }: Session) {
+function Mission({ audio, start, leave, play, record, career, reduced, fullscreen, turn }: Session) {
   const [, refresh] = useReducer(n => n + 1, 0);
   const [cmd] = useState(() => {
     // A save that no longer fits the game restarts its mission.
@@ -65,7 +65,6 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const [stored, setStored] = useState(true);
   const [kept, setKept] = useState(true);
   const [report, setReport] = useState<Report>();
-  const [vertical, setVertical] = useState(() => window.matchMedia('(orientation: portrait)').matches);
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
@@ -98,17 +97,13 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     let scene: Battlefield | undefined;
     let frame = 0, previous = 0, remaining = 0, nextHud = 0, nextRadar = 0, ending = 0, nextPaint = 0, nextSave = b.time + AUTOSAVE;
     let disposed = false, failed = false;
-    const portrait = window.matchMedia('(orientation: portrait)');
-    const rotate = () => {
-      setVertical(portrait.matches);
-      if (portrait.matches) pause();
-    };
-    portrait.addEventListener('change', rotate);
     const unbind = cmd.bind(overlay, map, pause);
     const resize = () => {
       if (!scene || disposed || failed) return;
       const w = Math.max(surface.clientWidth, 1), h = Math.max(surface.clientHeight, 1);
+      const {upright} = view;
       view.resize(w, h);
+      if (upright !== view.upright) cmd.turned();
       scene.resize();
       const dpr = Math.min(devicePixelRatio || 1, 2);
       overlay.width = Math.round(w * dpr);
@@ -198,7 +193,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       if (disposed || failed) return;
       scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins);
       resize();
-      cmd.paused = document.hidden || portrait.matches;
+      cmd.paused = document.hidden;
       setPhase(cmd.paused ? 'pause' : 'live');
       if (!cmd.paused) wake.current();
     }).catch(fail);
@@ -207,7 +202,6 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       cmd.paused = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
-      portrait.removeEventListener('change', rotate);
       unbind();
       surface.removeEventListener('webglcontextlost', lost);
       document.removeEventListener('visibilitychange', visibility);
@@ -229,16 +223,9 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const next = MISSIONS[plan.index+1];
   const promoted = report && report.after > report.before;
   return <div className="aw-mission">
-    {vertical && phase !== 'end' && phase !== 'failed' && <div className="aw-shade aw-rotate">
-      <section className="aw-dialog">
-        <RotateCw size={45}/><h2>Xoay ngang để chơi</h2>
-        <button className="aw-primary" onClick={fullscreen}><Maximize/>Toàn màn hình</button>
-        <button className="aw-link" onClick={quit}>Về sảnh</button>
-      </section>
-    </div>}
     <canvas key={attempt} className="aw-field" ref={canvas} aria-label={'Chiến trường ' + plan.name}/>
     <canvas className="aw-field aw-overlay" ref={layer} aria-label="Bản đồ điều quân"/>
-    <div className="aw-hud" hidden={phase !== 'live' || b.winner != null}>
+    <div className="aw-hud" data-nomad={!b.hqs[0] || undefined} hidden={phase !== 'live' || b.winner != null}>
       <RadarPanel cmd={cmd} alarm={attack} menu={pause} ref={mini}><QuickActions cmd={cmd}/></RadarPanel>
       <Stats cmd={cmd}/>
       <Squads cmd={cmd}/>
@@ -262,7 +249,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <button className="aw-primary" onClick={() => { setPhase('loading'); setAttempt(i => i + 1); }}><RotateCcw/>Thử lại</button>
       <button className="aw-link" onClick={quit}>Về sảnh</button>
     </section></div>}
-    {phase === 'pause' && !vertical && <div className="aw-shade"><section className="aw-dialog" role="dialog" aria-modal="true" aria-label="Tạm dừng">
+    {phase === 'pause' && <div className="aw-shade"><section className="aw-dialog" role="dialog" aria-modal="true" aria-label="Tạm dừng">
       <small>Màn {plan.index+1} · {timer(b.time)}</small>
       <h2>{plan.name}</h2>
       <p className="aw-target"><GoalIcon type={plan.goal.type}/>{goalText(plan.goal)}</p>
@@ -270,6 +257,8 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <div className="aw-menu-row">
         <Sound audio={audio}/>
         <button className="aw-tile" aria-label="Toàn màn hình" onClick={fullscreen}><Maximize/></button>
+        {turn && <button className="aw-tile" aria-label={view.upright ? 'Xoay ngang màn hình' : 'Xoay dọc màn hình'} onClick={turn}>
+          <Smartphone style={view.upright ? { transform: 'rotate(90deg)' } : undefined}/></button>}
         <Restart start={() => play(plan.index)}/>
         <button className="aw-tile" aria-label="Lưu và về sảnh" onClick={quit}><House/></button>
       </div>
@@ -296,11 +285,19 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
 
 async function enterFullscreen(node: HTMLElement | null) {
   try {
-    if (!node || document.fullscreenElement === node) return;
-    await node.requestFullscreen({ navigationUI: 'hide' });
-    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
-    if (document.fullscreenElement === node) await orientation?.lock?.('landscape');
-  } catch { /* Manual rotation works without the Fullscreen API. */ }
+    if (node && document.fullscreenElement !== node) await node.requestFullscreen({ navigationUI: 'hide' });
+  } catch { /* The game also fits inside the browser's own bars. */ }
+}
+
+// The game follows the way the device is held. Players who keep rotation
+// switched off on their phone can turn it by hand where the browser allows.
+const screenLock = () => window.screen.orientation as (ScreenOrientation & { lock?: (mode: string) => Promise<void> }) | undefined;
+const canTurn = () => window.matchMedia('(pointer: coarse)').matches && !!document.fullscreenEnabled && !!screenLock()?.lock;
+async function turnScreen(node: HTMLElement | null) {
+  const next = window.matchMedia('(orientation: portrait)').matches ? 'landscape' : 'portrait';
+  await enterFullscreen(node);
+  try { await screenLock()?.lock?.(next); }
+  catch { /* Turning the device still works. */ }
 }
 
 export default function AwakenScreen({ reducedMotion = false, soundEnabled = true, onBack }: Props) {
@@ -348,7 +345,8 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   return createPortal(<div className="aw-root" data-faction={faction} ref={surface} data-game-surface="awaken" data-ui-skin="legacy" data-reduced={reducedMotion || undefined}>
     {match ? <Mission key={match.id} audio={audio} reduced={reducedMotion} start={match} play={play}
       leave={() => { audio.suspend(); leaveFullscreen(); setLast(match.setup.mission); setSaved(readMatch()); setMatch(null); }}
-      career={career} record={save} fullscreen={() => document.fullscreenElement === surface.current ? leaveFullscreen() : void enterFullscreen(surface.current)}/> :
+      career={career} record={save} fullscreen={() => document.fullscreenElement === surface.current ? leaveFullscreen() : void enterFullscreen(surface.current)}
+      turn={canTurn() ? () => void turnScreen(surface.current) : undefined}/> :
       <div className="aw-lobby">
         <header>
           <button className="aw-tile" aria-label="Về Giải Trí" onClick={onBack}><ArrowLeft/></button>

@@ -297,7 +297,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
 // A bobbing arrow over a place to go. Off screen it slides to the edge.
 function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: number; radius: number }, time: number) {
   const x = v.screenX(t.x), y = v.screenY(t.z), w = v.width, h = v.height;
-  const inside = x > 40 && x < w-40 && y > 60 && y < h-50;
+  // Upright the controls line the top and the bottom instead of the sides.
+  const [side,top,bottom] = v.upright ? [24,182,86] : [84,72,72], middle = (top+h-bottom)/2;
+  const inside = v.upright ? x > side && x < w-side && y > top && y < h-bottom : x > 40 && x < w-40 && y > 60 && y < h-50;
   ctx.save();
   if (inside) {
     ctx.setLineDash([9,7]);
@@ -310,8 +312,8 @@ function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: nu
     ctx.setLineDash([]);
     ctx.translate(x,y-34-Math.abs(Math.sin(time*2.6))*7);
   } else {
-    const dx = x-w/2, dy = y-h/2, k = Math.min((w/2-84)/Math.max(1,Math.abs(dx)),(h/2-72)/Math.max(1,Math.abs(dy)));
-    ctx.translate(w/2+dx*k,h/2+dy*k);
+    const dx = x-w/2, dy = y-middle, k = Math.min((w/2-side)/Math.max(1,Math.abs(dx)),(middle-top)/Math.max(1,Math.abs(dy)));
+    ctx.translate(w/2+dx*k,middle+dy*k);
     ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
   }
   ctx.beginPath();

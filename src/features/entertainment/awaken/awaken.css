@@ -392,8 +392,6 @@
 .aw-dialog .aw-hint { font-size: 12px; color: #8fa1aa; }
 .aw-dialog > .aw-second { width: 100%; }
 .aw-menu-row { display: flex; justify-content: center; gap: 10px; width: 100%; }
-.aw-rotate { z-index: 12; background: #071419f5; }
-.aw-rotate .aw-dialog > svg { color: var(--ice); }
 .aw-loading { flex-direction: column; gap: 10px; background: linear-gradient(#060b0fd9,#060b0ff2), url('/games/awaken/canyon.webp') center/cover; }
 .aw-loading h2 { font-size: clamp(24px,6vh,40px); }
 .aw-loading p { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--sun); }
@@ -594,24 +592,115 @@
   .aw-grade progress { display: none; }
   .aw-stats > * { padding: 0 5px !important; }
 }
-/* The lobby also works upright. A match asks for the device to be turned. */
+/* Held upright: readouts on top with the map below them, and every control in
+   one bar along the bottom, within reach of a thumb. */
 @media (orientation: portrait) {
+  .aw-root {
+    --tile: 42px;
+    --span: calc(100vw - var(--left) - var(--right));
+    --map: min(56vw,340px);
+    --wide: min(var(--span) - var(--tile) - 6px,680px);
+    --slot: min((var(--span) - 38px) / 8,64px);
+    --under: calc(var(--top) + 38px);
+    --dock: calc(var(--bottom) + 58px);
+  }
+  .aw-hud::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(#060b0fb3,#060b0f00) top/100% calc(var(--top) + 52px) no-repeat,
+      linear-gradient(#060b0f00,#060b0fe0 55%) bottom/100% calc(var(--bottom) + 80px) no-repeat;
+  }
+
+  .aw-stats { left: var(--left); right: var(--right); gap: 4px; }
+  .aw-stats > * { flex: 1 1 auto; justify-content: center; gap: 3px !important; padding: 0 3px !important; font-size: clamp(11px,3.4vw,16px) !important; }
+  .aw-stats svg { width: 16px; height: 16px; }
+  .aw-stats .aw-gain { gap: 0 !important; }
+  .aw-stats .aw-gain::before { content: "+"; }
+  .aw-stats .aw-gain svg { display: none; }
+
+  .aw-radar { top: var(--under); display: grid; grid-template-columns: var(--map) var(--tile); gap: 4px 6px; }
+  .aw-radar[data-wide] { --map: var(--wide); }
+  .aw-radar-row { display: contents; }
+  .aw-map { grid-area: 1 / 1 / 4 / 2; align-self: start; }
+  .aw-root .aw-radar .aw-tile { width: 100%; height: auto; min-height: 30px; }
+  .aw-quick {
+    position: absolute; top: 0; left: calc(100% + 6px); width: calc(var(--span) - 100% - 6px);
+    display: grid; grid-template-columns: repeat(auto-fill,minmax(40px,1fr));
+  }
+  .aw-quick .aw-shortcut { width: 100%; height: 52px; font-size: 9.5px !important; }
+  .aw-quick .aw-shortcut svg { width: 26px; height: 26px; }
+  .aw-quick .aw-release { grid-column: 1 / -1; }
+  .aw-quick .aw-release span { display: none; }
+
+  .aw-notes { top: calc(var(--under) + var(--map) / 2.02 + 14px); max-width: calc(var(--span) - 8px); }
+  .aw-radar[data-wide] ~ .aw-notes { top: calc(var(--under) + var(--wide) / 2.02 + 14px); }
+
+  /* Eight equal slots in three clusters. Without an HQ the first is absent. */
+  .aw-corner, .aw-squads, .aw-tools-right { top: auto; bottom: var(--bottom); display: flex; gap: 4px; }
+  .aw-corner { flex-direction: row-reverse; }
+  .aw-squads { left: calc(var(--left) + 2 * var(--slot) + 13px); right: auto; }
+  .aw-hud[data-nomad] { --slot: min((var(--span) - 25px) / 6,64px); }
+  .aw-hud[data-nomad] .aw-squads { left: var(--left); }
+  .aw-squads > div { position: relative; }
+  .aw-root :is(.aw-corner,.aw-squads > div,.aw-tools-right) > .aw-tile { width: var(--slot); height: 50px; }
+  .aw-root .aw-squads > div > .aw-keep { position: absolute; left: 0; bottom: calc(100% + 5px); height: 28px; }
+  .aw-squads .aw-tile:disabled > svg { display: none; }
+  .aw-squads .aw-tile:disabled > i { position: static; font-size: 17px; }
+  .aw-root .aw-crane svg { width: 31px; height: 31px; }
+
+  .aw-tray, .aw-tactics { left: var(--left); right: var(--right); bottom: var(--dock); max-width: 560px; margin-inline: auto; }
+  .aw-tray nav { padding: 0 6px; }
+  .aw-tray nav button { flex: 1; height: 38px; }
+  .aw-shelf {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); max-height: 44vh; overflow: hidden auto; touch-action: pan-y; border-radius: 12px;
+  }
+  .aw-card .aw-portrait { width: 58px; }
+  .aw-tactics { flex-direction: column; align-items: center; gap: 6px; }
+  .aw-squads[data-keep] ~ .aw-tactics { bottom: calc(var(--dock) + 33px); }
+  .aw-tactics.aw-aim { flex-flow: row wrap; }
+  .aw-aim strong { white-space: nowrap; }
+  .aw-roll { max-width: 100%; }
+  .aw-commands { width: 100%; justify-content: center; }
+  .aw-commands button { flex: 1 1 0; width: auto; min-width: 0; max-width: 130px; height: 48px; }
+  .aw-commands svg { width: 22px; height: 22px; }
+  .aw-unitcard small span:nth-child(n+4) { display: inline-flex; }
+
+  /* As wide as its row of troops, so none of them end up off screen. */
+  .aw-around { width: max-content; grid-template-columns: minmax(58px,1fr) var(--hole-w) minmax(58px,1fr); }
+  .aw-plate + .aw-side { justify-self: end; }
+  .aw-hole + .aw-side { justify-self: start; }
+  .aw-barrack { flex-wrap: wrap; justify-content: center; max-width: var(--span); }
+
+  .aw-loading { text-align: center; }
+  .aw-loading h2 { font-size: clamp(24px,8vw,40px); }
+  .aw-loading .aw-goals { justify-content: center; }
+
   .aw-lobby { overflow-y: auto; }
-  .aw-lobby h1 { font-size: 18px; }
-  .aw-campaign { flex: none; grid-template-columns: 1fr; align-content: start; }
-  .aw-node { width: 54px; }
+  .aw-lobby h1 { font-size: 19px; line-height: 1.05; }
+  .aw-lobby h1 em { display: block; }
+  .aw-root .aw-grade { gap: 7px; padding: 0 10px 0 5px; }
+  .aw-grade > span:nth-child(2) { font-size: 12.5px; }
+  .aw-grade small { display: none; }
+  .aw-campaign { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-evenly; }
+  .aw-journey { gap: clamp(8px,2vh,24px); }
+  .aw-node { width: clamp(50px,14vw,78px); }
   .aw-path::before { top: 27px; }
   .aw-briefing { width: 100%; }
-  .aw-lobby > footer { flex-wrap: wrap; margin-top: auto; }
-  .aw-factions, .aw-manage { flex: 1; }
-  .aw-factions button { flex: 1; padding: 0 6px; }
+  .aw-chart-frame { height: clamp(96px,100vh - 560px,46vw); height: clamp(96px,100dvh - 560px,46vw); }
+  .aw-preview { object-fit: contain; }
+  .aw-lobby > footer { flex-wrap: wrap; gap: 8px; }
+  .aw-factions, .aw-manage { flex: 1 1 auto; }
+  .aw-factions button { flex: 1; padding: 0 8px; font-size: 13px; }
+  .aw-lobby > footer .aw-factions svg, .aw-manage > svg { display: none; }
+  .aw-root .aw-manage { padding: 0 6px 0 10px; font-size: 14px; }
   .aw-research, .aw-ranks { display: flex; flex-direction: column; }
   .aw-roster { display: flex; flex: none; overflow-x: auto; touch-action: pan-x; }
   .aw-roster button { flex: 0 0 76px; }
   .aw-ranks > aside { flex: none; }
   .aw-sheet { flex: 1; }
   .aw-stat { grid-template-columns: 20px minmax(0,1fr) minmax(0,.9fr) 38px 54px; gap: 6px; padding-left: 8px; }
-  .aw-grade small { display: none; }
 }
 .aw-root[data-reduced] *, .aw-root[data-reduced] *::before, .aw-root[data-reduced] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {

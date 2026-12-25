@@ -15,6 +15,9 @@ export class View {
   shakeX = 0;
   shakeZ = 0;
 
+  // Matches the portrait media query of the stylesheet.
+  get upright() { return this.height >= this.width; }
+
   resize(width: number, height: number) {
     this.width = width;
     this.height = height;
@@ -24,7 +27,10 @@ export class View {
   updateZoom(value: number, sx = this.width / 2, sy = this.height / 2) {
     const before = this.ground(sx, sy);
     const baseScale = Math.min(this.width / 21, this.height / 17.4);
-    const overviewScale = Math.max(this.width / 100, this.height / (SIN * 76), .3 * baseScale) / OVERVIEW_FACTOR;
+    // An upright screen trades width for depth. Under the limit meant for wide
+    // screens it could never zoom out far enough to be of use.
+    const overviewScale = (this.upright ? Math.max(this.height / (SIN * 140), .4 * baseScale) :
+      Math.max(this.width / 100, this.height / (SIN * 76), .3 * baseScale)) / OVERVIEW_FACTOR;
     this.zoom = clamp(value, overviewScale / baseScale, 2.75);
     this.scale = CELL_SCALE * this.zoom * baseScale;
     const after = this.ground(sx, sy);
@@ -33,7 +39,8 @@ export class View {
 
   pan(x: number, z: number) {
     const xMax = X - this.width / this.scale * .21;
-    const zMax = Z - this.height / (this.scale * SIN) * .21;
+    // Tall views stop short of the end of the modelled ground.
+    const depth = this.height / (this.scale * SIN), zMax = Z - Math.max(depth * .21, depth / 2 - 18);
     this.x = clamp(x, -xMax, xMax);
     this.z = clamp(z, -zMax, zMax);
   }

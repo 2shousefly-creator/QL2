@@ -160,12 +160,24 @@ export class Commander {
 
   // Leave space around a building for the menu that opens there.
   private makeRoom(a: Actor) {
-    const v = this.view, x = v.screenX(a.x), y = v.screenY(a.z), side = Math.min(190,v.width*.3);
-    const dx = x-clamp(x,side,v.width-side), dy = y-clamp(y,Math.min(150,v.height*.38),v.height-Math.min(170,v.height*.42));
+    const v = this.view, x = v.screenX(a.x), y = v.screenY(a.z);
+    // Upright the menu spans the screen, between the map and the bottom bar.
+    const [side,top,bottom] = v.upright ? [v.width*.48,Math.min(320,v.height*.42),Math.min(230,v.height*.36)] :
+      [Math.min(190,v.width*.3),Math.min(150,v.height*.38),Math.min(170,v.height*.42)];
+    const dx = x-clamp(x,side,v.width-side), dy = y-clamp(y,top,v.height-bottom);
     if (dx || dy) this.look({ x:v.x+dx/v.scale, z:v.z+dy/(v.scale*SIN) });
   }
 
   look(p: Point) { this.glide = { x:p.x, z:p.z }; }
+
+  // The device was turned. Drop any half-made gesture and keep what the
+  // player was working on inside the reshaped view.
+  turned() {
+    this.clearGesture();
+    if (this.placement) this.look(this.placement.point);
+    else if (this.base && !this.inspection) this.makeRoom(this.base);
+    this.refresh();
+  }
 
   // Everything on order across all workshops, soonest first.
   get orders() {
@@ -331,7 +343,7 @@ export class Commander {
       clamp((n-limit+edge)/edge,0,1) - clamp((edge-n)/edge,0,1);
     const dx = scroll(cursor.x,v.width), dz = scroll(cursor.y,v.height);
     if (!dx && !dz) return;
-    const step = dt * Math.min(520,v.width*.54) / v.scale;
+    const step = dt * Math.min(520,Math.max(v.width,v.height)*.54) / v.scale;
     v.pan(v.x + dx*step,v.z + dz*step/SIN);
     this.movePreview(cursor);
   }

@@ -11,7 +11,7 @@ import { productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, upgradeOf, 
 import { goalText } from './campaign';
 import { hqIncome } from './career';
 import { rangeOf, skillName } from './combat';
-import { GROUPS, type Commander } from './commander';
+import type { Commander } from './commander';
 import { Crane, Dial, Dozer, Force, GoalIcon, Ingot, Rally, Rise } from './icons';
 import { useSure } from './Lobby';
 import { Portrait } from './Portrait';
@@ -60,12 +60,15 @@ export const RadarPanel = React.forwardRef<HTMLCanvasElement, Props & { alarm: b
 // Tap a slot to call its squad. While troops are selected every slot also
 // offers a plus that stores them there.
 export function Squads({ cmd }: Props) {
-  return <div className="aw-squads" role="group" aria-label="Nhóm quân">
-    {Array.from({length:GROUPS},(_,i) => {
-      const group = cmd.groups[i], lead = group[0];
-      const on = cmd.army && group.length > 0 && group.length === cmd.selected.length && group.every(a => cmd.selected.includes(a));
+  const slots = cmd.groups.map(group => {
+    const on = cmd.army && group.length > 0 && group.length === cmd.selected.length && group.every(a => cmd.selected.includes(a));
+    return { group, on, spare: cmd.army && !on && group.length > 0 };
+  });
+  return <div className="aw-squads" role="group" aria-label="Nhóm quân" data-keep={slots.some(s => s.spare) || undefined}>
+    {slots.map(({group,on,spare},i) => {
+      const lead = group[0];
       return <div key={i}>
-        {cmd.army && !on && group.length > 0 && <button className="aw-tile aw-keep" aria-label={'Lưu quân đang chọn vào nhóm ' + (i+1)}
+        {spare && <button className="aw-tile aw-keep" aria-label={'Lưu quân đang chọn vào nhóm ' + (i+1)}
           onClick={() => cmd.saveGroup(i)}><Plus/></button>}
         <button className="aw-tile" disabled={!lead && !cmd.army} aria-pressed={on}
           aria-label={lead ? `Nhóm ${i+1}, ${group.length} quân` : 'Lưu nhóm ' + (i+1)} onClick={() => cmd.callGroup(i)}>
@@ -132,8 +135,10 @@ function usePin(cmd: Commander, anchor: () => { x: number; y: number }, middle: 
     const el = box.current!;
     let w = 0, h = 0, mid = 0;
     const place = () => {
-      const {x,y} = latest.current(), {width,height} = cmd.view;
-      el.style.transform = `translate(${Math.round(clamp(x-w/2,8,Math.max(8,width-w-8)))}px,${Math.round(clamp(y-mid,8,Math.max(8,height-h-8)))}px)`;
+      const {x,y} = latest.current(), {width,height,upright} = cmd.view;
+      // Stay clear of the bars along the top and bottom of an upright screen.
+      const top = upright ? 46 : 8, bottom = upright ? 92 : 8;
+      el.style.transform = `translate(${Math.round(clamp(x-w/2,8,Math.max(8,width-w-8)))}px,${Math.round(clamp(y-mid,top,Math.max(top,height-h-bottom)))}px)`;
     };
     const measure = () => { w = el.offsetWidth; h = el.offsetHeight; mid = middle(el); place(); };
     const watch = new ResizeObserver(measure);
@@ -170,7 +175,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
   const poor = !!job && b.armies[0].cash < job[0], blocked = done && !!b.upgradeError(a);
   const fire = a.kind === 'super' && done;
   return <div className="aw-around" ref={pin} style={{
-    '--hole-w': clamp(2*s.radius*v.scale,76,210)+'px', '--hole-h': clamp((2*s.radius*SIN+s.height*COS)*v.scale*.86,64,150)+'px',
+    '--hole-w': clamp(2*s.radius*v.scale,76,Math.min(210,v.width-150))+'px', '--hole-h': clamp((2*s.radius*SIN+s.height*COS)*v.scale*.86,64,150)+'px',
   } as React.CSSProperties}>
     <div className="aw-plate">
       <strong>{s.name}{s.upgrades && <b>LVL {a.tier}</b>}</strong>
