@@ -1,15 +1,15 @@
 import { clamp, dist2, heading, isAA, MAMMOTH_SPEED, APOLLO_SPEED, mounts, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
-import { alive, aimHeight, elevation, flight, ready, STEP, visible, type Actor, type Battle, type Shot } from './battle';
+import { alive, aimHeight, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 const MISSILE_LIFE = 6;
-// Ground batteries use the same guided round against surface targets.
-// Atlas, Leviathan and Seraphim reserve their guided rounds for fighters.
+// Dedicated air defense batteries also use their guided round against ground targets.
 const AA_SPEED = world(13 * .85);
 const BULLET_SPEED = world(48);
 export const combatState = (kind: Kind, s: Profile) => ({
-  fired: 0, barrel: 1, gunKick: false, salvoEnd: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
-  hidden: false, covered: false, exposed: 0, shield: kind === 'atlas' ? s.hp * .2 : 0,
+  fired: 0, barrel: 1, gunKick: false, gunElevated: false, salvoEnd: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
+  missileReload: 0, missileBarrel: 1, lastTargeted: -Infinity,
+  hidden: false, exposed: 0, shield: kind === 'atlas' ? s.hp * .2 : 0,
   burnUntil: 0, burn: 0, nextBurn: 0, burner: null as Actor | null, slow: 0,
   flameNext: 6, flameEnd: 0, flameTick: 0,
   boost: 0, boostReady: 0, lift: 0, ammo: 4, rearming: 0, landed: false, passUntil: 0,
@@ -17,7 +17,12 @@ export const combatState = (kind: Kind, s: Profile) => ({
 });
 export type CombatState = ReturnType<typeof combatState>;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
-  a.kind === 'atlas' && b?.spec.group === 4 ? world(5) : a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
+  a.spec.airDefense && b?.spec.group === 4 ? a.spec.airDefense.range :
+    a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
+export const domeActive = (a: Actor, now: number) => a.kind === 'atlas' && alive(a) &&
+  now - Math.max(a.lastFire,a.lastHit,a.lastTargeted) < 5-1e-6;
+export const detectionOf = (a: Actor, now: number) =>
+  a.kind === 'atlas' && !domeActive(a,now) ? 0 : a.spec.detect;
 export const skillName = (a: Actor) => a.kind === 'leviathan' ? 'Hủy Diệt' :
   a.kind === 'seraphim' ? 'Trừng Phạt' : a.kind === 'super' ? a.spec.name : '';
 export const skillRadius = (a: Actor) => a.kind === 'super' ? a.spec.splash : world(3);
@@ -46,21 +51,22 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   damage: number, radius: number, delay = 0, pierce = 0, tube = 0) {
   const long = gun === 'howitzer' || gun === 'cannon' || gun === 'sniper';
   const salvo = gun === 'salvo';
-  const mount = a.kind === 'tower' || a.kind === 'bunker' ? mounts[a.kind][a.faction] :
-    a.kind === 'atlas' && gun === 'burst' ? mounts.atlas : null;
+  const rack = gun === 'rocket' ? a.spec.airDefense : undefined;
+  const mount = rack ?? (a.kind === 'tower' || a.kind === 'bunker' ? mounts[a.kind][a.faction] :
+    a.kind === 'atlas' && gun === 'burst' ? mounts.atlas : null);
   const heavyGun = gun === 'burst' && (a.kind === 'leviathan' || a.kind === 'seraphim');
   const len = mount ? mount.forward : heavyGun ? 2.04 :
     salvo ? .93 : gun === 'howitzer' ? 2.94 : a.kind === 'artemis' ? 0 :
     a.kind === 'zeus' || a.kind === 'jaguar' ? 2.46 : a.kind === 'owl' ? 1.73 :
     a.kind === 'sam' ? 1.61 : a.spec.group===0 ? 1 : a.radius*(long ? 1.9 : 1.06);
-  const lateral = mount ? a.barrel * mount.offset :
+  const lateral = mount ? (rack ? a.missileBarrel : a.barrel) * mount.offset :
     heavyGun ? a.barrel * (a.kind === 'leviathan' ? .73 : .35) :
     salvo ? (tube%5-2)*.34 : a.kind === 'jaguar' ? (tube ? .26 : -.26) :
     a.kind === 'sam' ? (a.fired%2 ? 1:-1)*.997 :
     a.kind === 'tyr' ? (a.fired%2 ? .405:-.405) : a.kind==='owl' ? -.234 : 0;
   const x = a.x + Math.sin(a.aim)*len + Math.cos(a.aim)*lateral;
   const z = a.z + Math.cos(a.aim)*len - Math.sin(a.aim)*lateral;
-  const y = mount ? mount.height+.16 : heavyGun ? elevation(a)+.61 :
+  const y = mount ? mount.height + (a.spec.air ? elevation(a) : .16) : heavyGun ? elevation(a)+.61 :
     a.kind === 'artemis' ? 2.39 : a.kind==='sam' ? 3.04 :
     salvo ? 2.19 + Math.floor(tube/5)*.28 : elevation(a) + a.spec.height * (gun === 'howitzer' ? 1.49 : .74);
   const guided = !!target && (isAA(a.kind) || (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
@@ -98,17 +104,52 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   });
 }
 
+// Navigation follows the ordered target. Each weapon can still pick a
+// different visible target in its own range, even during a direct move.
+export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
+  const range = missile ? a.spec.airDefense!.range : a.spec.range;
+  let best: Actor | null = null, bestScore = Infinity, fallback = true;
+  for (const u of b.actors) {
+    if (u.side === a.side || !alive(u) || !seenBy(u,a.side)) continue;
+    if (missile ? !u.spec.air : u.spec.group === 4) continue;
+    const d = dist2(a,u);
+    if (d > (range+u.radius)**2) continue;
+    if (u === a.order?.focus) return u;
+    // Reserve the guns for ground threats and intercept fighters first.
+    // Helicopters can be engaged by both batteries at once.
+    const heli = u.spec.group === 3;
+    if (heli && !fallback) continue;
+    const score = d + (u.spec.gun ? 0 : world(5)**2);
+    if ((!heli && fallback) || score < bestScore) {
+      best = u;
+      bestScore = score;
+      fallback = heli;
+    }
+  }
+  return best;
+}
+
+function intercept(b: Battle, a: Actor) {
+  const rack = a.spec.airDefense!;
+  a.missileReload = a.missileReload > 0 ? a.missileReload-STEP : 0;
+  if (a.stance === 'silent' || a.missileReload > 1e-6) return;
+  const target = batteryTarget(b,a,true);
+  if (!target) return;
+  a.missileBarrel *= -1;
+  launch(b,a,target,target,'rocket',a.spec.damage,a.spec.splash);
+  a.missileReload += a.spec.cycle / rack.rate;
+  a.lastFire = b.time;
+}
+
 export function fire(b: Battle, a: Actor, target: Actor) {
   const s = a.spec;
   const critical = a.kind === 'owl' && b.time - a.lastFire >= 6;
-  const gun = target.spec.group === 4 && (a.kind === 'atlas' || a.kind === 'leviathan' || a.kind === 'seraphim')
-    ? 'rocket' : s.gun!;
+  const gun = s.gun!;
   let rate = a.kind === 'jaguar' && !a.moving ? 2 : 1;
   if (a.kind === 'coyote' && (target.spec.group === 0 || target.spec.group === 3) &&
       b.actors.some(c => c !== a && c.side === a.side && c.kind === 'coyote' && c.target === target &&
         dist2(c,target) <= (c.spec.range + target.radius) ** 2)) rate = 1.15;
   a.fired++;
-  // A fighter interception consumes no turn in the alternating gun sequence.
   a.gunKick = gun === 'burst' || a.kind === 'bunker';
   if (a.gunKick) a.barrel *= -1;
   if (gun === 'salvo') {
@@ -129,7 +170,7 @@ export function fire(b: Battle, a: Actor, target: Actor) {
 
 function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0) {
   if (amount <= 0 || !alive(unit)) return;
-  let damage = amount * 100/(100 + unit.spec.armor*(1-pierce)) * (unit.covered ? .8 : 1);
+  let damage = amount * 100/(100 + unit.spec.armor*(1-pierce)) * (b.covered(unit) ? .8 : 1);
   if (unit.shield > 0) {
     const absorb = Math.min(damage,unit.shield);
     unit.shield -= absorb;
@@ -168,6 +209,8 @@ function resolve(b: Battle, s: Shot) {
   for (const u of b.actors) {
     if (s.side === u.side || !alive(u)) continue;
     if (strategic ? u.spec.group === 4 && !u.landed : u.spec.air !== !!s.target?.spec.air) continue;
+    // A gun burst at a helicopter cannot splash a passing fighter.
+    if (a.spec.airDefense && s.gun === 'burst' && u.spec.group === 4) continue;
     const direct = s.target === u;
     let factor = special ? 1 : a.spec.factors[u.spec.group] / 100;
     if (!factor) continue;
@@ -186,7 +229,7 @@ function resolve(b: Battle, s: Shot) {
     }
     if (u.kind === 'vulcan' && a.spec.group === 0) factor *= .7;
     if (u.kind === 'seraphim' && direct && !['rocket','plasma','salvo'].includes(s.gun)) factor *= .8;
-    if (u.kind === 'leviathan' && isAA(a.kind)) {
+    if (u.kind === 'leviathan' && (isAA(a.kind) || (a.spec.airDefense && s.gun === 'rocket'))) {
       if (u.boostReady <= b.time) {
         u.boostReady = b.time + 12; u.boost = b.time + 2.5;
         if (visible(u)) b.effects.push({type:'flare',x:u.x,z:u.z,y:3.6,size:1,side:u.side});
@@ -195,10 +238,12 @@ function resolve(b: Battle, s: Shot) {
     }
     hurt(b,u,a,s.damage * factor,s.pierce);
     if (a.kind === 'zeus' && (u.spec.group === 1 || u.spec.group === 2)) u.slow = b.time+1.5;
-    if (a.kind === 'salamander' && alive(u)) {
-      if (u.burnUntil <= b.time) u.nextBurn = b.time + 1;
+    if (s.gun === 'napalm' && alive(u) && !u.spec.air) {
+      // Refresh duration without postponing the next tick. The chemical
+      // damage is uniform across the blast even at its outer edge.
+      if (!u.burner || u.burnUntil < b.time-1e-6) u.nextBurn = b.time + .5;
       u.burnUntil = b.time + 4;
-      u.burn = s.damage * factor * .1;
+      u.burn = s.damage * .4;
       u.burner = a;
     }
   }
@@ -226,22 +271,22 @@ function flameJet(b: Battle, a: Actor) {
   }
 }
 
-export function advanceCombat(b: Battle, a: Actor) {
-  if (a.burner && a.nextBurn <= b.time) {
-    if (a.nextBurn <= a.burnUntil + .001) {
-      hurt(b,a,a.burner,a.burn,.5);
-      a.nextBurn += 1;
-      if (!alive(a)) return true;
-    } else { a.burn = 0; a.burner = null; }
+// Construction sites can burn too, before they have an active weapon.
+export function advanceBurn(b: Battle, a: Actor) {
+  if (!a.burner) return;
+  if (a.nextBurn <= b.time+1e-6 && a.nextBurn <= a.burnUntil+1e-6) {
+    hurt(b,a,a.burner,a.burn,.5);
+    a.nextBurn += .5;
   }
+  if (b.time+1e-6 >= a.burnUntil) { a.burn = 0; a.burner = null; }
+}
+
+export function advanceCombat(b: Battle, a: Actor) {
+  if (a.spec.airDefense) intercept(b,a);
   if (a.kind === 'atlas' && b.time-Math.max(a.lastHit,a.lastFire,a.lastDamage) >= 8) a.shield = a.spec.hp*.2;
   if (a.kind === 'heimdall' && a.stance !== 'silent') flameJet(b,a);
   if (a.kind === 'vulcan') {
     a.lift = a.boost > b.time ? 1.65 * Math.sin(Math.PI * (a.boost - b.time) / .55) : 0;
-  }
-  if (a.kind === 'salamander' && a.hp < a.spec.hp * .4 && a.boostReady <= b.time) {
-    a.boostReady = b.time + 20;
-    a.boost = b.time + 5;
   }
   a.cooldown = Math.max(0,a.cooldown-STEP);
   const p = a.cast;
@@ -279,6 +324,13 @@ function guide(b: Battle, s: Shot) {
     // with distance, so the final approach converges on the moving model.
     const horizontal = Math.hypot(dx,dz);
     dy += Math.min(12, .54 * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
+    // Clear the launcher vertically, then turn onto the homing path.
+    if (s.source.spec.airDefense && s.age < .14) {
+      const t = clamp((s.age-STEP)/.1,0,1);
+      const lift = Math.hypot(dx,dy,dz) || 1;
+      dx *= t; dz *= t;
+      dy = lift*(1-t)+dy*t;
+    }
   }
   const d = Math.hypot(dx,dy,dz);
   const step = s.speed*STEP;
@@ -298,9 +350,13 @@ export function advanceShots(b: Battle) {
     const launchFrame = s.age <= 0;
     s.age += STEP;
     if (s.age <= 0) continue;
-    if (launchFrame) s.source.lastFire = b.time;
+    if (launchFrame) {
+      s.source.lastFire = b.time;
+      if (s.target?.kind === 'atlas') s.target.lastTargeted = b.time;
+    }
     if (launchFrame && visible(s.source)) {
-      b.effects.push({type:'shot',x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,size:1,bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+      b.effects.push({type:'shot',x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,size:1,
+        vertical: s.gun === 'rocket' && !!s.source.spec.airDefense, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     }
     if (s.mode === 'guided') {
       if (!guide(b,s)) continue;

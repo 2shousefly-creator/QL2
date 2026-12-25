@@ -756,6 +756,8 @@
   color: #b7c9d1; font-size: 11px; border-bottom: 1px solid var(--line);
 }
 .aw-details b { color: #f4f7fc; }
+.aw-details .aw-gun-range { color: #ffc155; }
+.aw-details .aw-aa-range { color: #75e3ff; }
 .aw-current progress::-webkit-progress-value { background: var(--sun); }
 .aw-hud .aw-overline { gap: 5px; font-size: 11px; }
 .aw-hud .aw-overline button { padding: 0 6px; }

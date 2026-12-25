@@ -6,8 +6,8 @@ import {
 import { cellText, ROSTER, SPECS, TROOPS, HQ_CAP, STRIKE_WARNING, nameOf, type Faction, type Base, type Kind } from './arsenal';
 import { portraitStyle } from './portraits';
 import { zoneText } from './construction';
-import { hqIncome, statText } from './career';
-import { skillName, rangeOf } from './combat';
+import { hqIncome, missileStats, statText } from './career';
+import { skillName, rangeOf, domeActive } from './combat';
 import { ready, productionLeft, requiredHQ, upgradeOf, repairWait, REPAIR_COST, sightOf, seenBy, type Actor } from './battle';
 import type { Commander } from './commander';
 
@@ -74,7 +74,7 @@ function Catalog({ cmd }: {cmd: Commander}) {
             <Portrait kind={k} faction={faction} />
             <span className="aw-option-copy">
               <b>{spec.name}</b>
-              <small>{lock ? <><Lock size={11} /> {lock}</> : spec.role}</small>
+              <small>{lock ? <><Lock size={11} /> {lock}</> : spec.limit ? spec.role + ' · Tối đa ' + spec.limit : spec.role}</small>
             </span>
             <span className="aw-option-price">
               <Cost amount={spec.cost} />
@@ -117,7 +117,11 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
     {expanded && <div className="aw-details">
       <span>Giáp <b>{armor}</b></span>
       <span>Tầm nhìn <b>{cellText(sightOf(a))} ô</b></span>
-      {!!s.detect && <span>Phát hiện <b>{cellText(s.detect)} ô</b></span>}
+      {a.kind === 'atlas' ? <span>Vòm Bảo Hộ <b>{domeActive(a,b.time) ? cellText(s.detect) + ' ô' : 'Đang tắt'}</b></span> :
+        !!s.detect && <span>Phát hiện <b>{cellText(s.detect)} ô</b></span>}
+      {b.covered(a) && <span>Vòm Bảo Hộ <b>−20% sát thương nhận</b></span>}
+      {a.kind === 'salamander' && <span>Bản Năng Sinh Tồn <b>{a.boost > b.time ? 'Đang hồi máu' :
+        a.boostReady > b.time ? Math.ceil(a.boostReady-b.time) + 's' : 'Sẵn sàng'}</b></span>}
       {!!s.zone && <span>Vùng xây <b>{zoneText(s.zone)}</b></span>}
       {a.kind === 'hq' && <span>Quân số <b>{b.cap(a.side)}{upgrade && ' → ' + (HQ_CAP[a.tier] + b.rankBonus)} QS</b></span>}
       {!!s.heal && <span>Hồi <b>{s.heal} HP/s · {cellText(s.repairRange)} ô</b></span>}
@@ -126,8 +130,9 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
       {s.gun && <>
         <span>Hỏa lực <b>{s.damage}{a.kind === 'apollo' ? '/loạt · 10 quả' : '/phát'}</b></span>
         {a.kind === 'super' ? <span>Vùng nổ <b>{cellText(s.splash)} ô</b></span> :
-          <span>Tầm bắn <b>{cellText(rangeOf(a))} ô · {a.kind === 'jaguar' && !a.moving ? (120/s.cycle).toLocaleString('vi-VN',{maximumFractionDigits:2}) : statText(s,'cycle')}/phút</b></span>}
+          <span className={s.airDefense ? 'aw-gun-range' : undefined}>{s.airDefense ? 'Súng' : 'Tầm bắn'} <b>{cellText(rangeOf(a))} ô · {a.kind === 'jaguar' && !a.moving ? (120/s.cycle).toLocaleString('vi-VN',{maximumFractionDigits:2}) : statText(s,'cycle')}/phút</b></span>}
       </>}
+      {s.airDefense && <span className="aw-aa-range">Tên lửa phòng không <b>{missileStats(s)}</b></span>}
       {!!s.splash && a.kind !== 'super' && <span>Bán kính nổ <b>{cellText(s.splash)} ô</b></span>}
       {!!s.speed && <span>Tốc độ <b>{statText(s,'speed')} ô/phút</b></span>}
     </div>}
@@ -169,13 +174,13 @@ function TrainingTiles({ a, cmd }: { a: Actor; cmd: Commander }) {
     const missing = Math.max(0,s.cost-Math.floor(b.armies[0].cash));
     const queued = a.queue.filter(job=>job===k).length;
     const duration = Math.ceil(s.seconds*100/a.spec.production);
-    const reason = missing ? 'Thiếu ' + missing : lock;
+    const reason = lock === 'Thiếu tiếp tế' ? 'Thiếu ' + missing : lock;
     return <button className="aw-enlist" key={k} onClick={()=>cmd.train(k,a)}
       disabled={!!lock} title={lock || s.role}
       aria-label={`Đào tạo ${s.name}, ${s.cost} tiếp tế, ${duration} giây, ${s.qs} QS. ${reason}`}>
       <Portrait kind={k} faction={a.faction}/>
       {queued > 0 && <span className="aw-queued">×{queued}</span>}
-      {lock && <span className="aw-block">{missing > 0 && <Package size={11}/>}{reason}</span>}
+      {lock && <span className="aw-block">{lock === 'Thiếu tiếp tế' && <Package size={11}/>}{reason}</span>}
       <b>{s.name}</b>
       <span className="aw-fee"><Cost amount={s.cost}/><Clock3 size={11}/>{duration}s</span>
     </button>;

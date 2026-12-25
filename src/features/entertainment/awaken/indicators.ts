@@ -151,6 +151,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       if (selected.length === 1 && a.spec.range && a.kind !== 'super') {
         ctx.setLineDash([5, 6]);
         ring(a.x, a.z, rangeOf(a), '#ffc155ee', '', 1);
+        if (a.spec.airDefense) ring(a.x,a.z,a.spec.airDefense.range,'#75e3ffee','',1);
         ctx.setLineDash([]);
       }
       const goal = a.order?.focus && visible(a.order.focus) ? a.order.focus : a.order ?? a.rally;

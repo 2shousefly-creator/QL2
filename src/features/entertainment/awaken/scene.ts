@@ -224,7 +224,7 @@ export class Battlefield {
         m.rotation.y += death*2.1;
       } else if (!spinner && !frozen && a.spec.speed) {
         m.rotation.x -= recoil*.068;
-        if (a.target?.spec.air) m.rotation.x -= .127;
+        if (a.gunElevated) m.rotation.x -= .127;
       }
       if (a.kind === 'yard' && a.faction === 'ld') m.position.y += Math.sin(phase)*.12;
       if (a.spec.gun === 'howitzer') m.scale.z *= .65 + .35 * clamp(a.locked/ARTILLERY_AIM,0,1);

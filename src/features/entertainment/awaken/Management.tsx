@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, ChevronsUp, Lock, Minus, Plus, Star, Wrench } 
 import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, TARGETS, nameOf, type Kind } from './arsenal';
 import { Portrait } from './CommandBar';
 import {
-  RANKS, ability, credits, difficulty, labels, price, hqIncome, profile, rankOf, research, spentLevels, statsOf,
+  RANKS, ability, credits, difficulty, labels, missileStats, price, hqIncome, profile, rankOf, research, spentLevels, statsOf,
   statText, type Career,
 } from './career';
 
@@ -86,11 +86,16 @@ export function Management({ data, save, close, initial, warning }: Props) {
             <h2>{spec.name}</h2>
             {spec.speed > 0 && <strong>{spec.role} · </strong>}
             <b>{ability(spec)}</b>
+            {spec.airDefense && <p>Súng bắn mặt đất và trực thăng. Tên lửa tự dẫn bắn độc lập vào trực thăng và tiêm kích, với tốc độ bắn bằng {Math.round(spec.airDefense.rate*100)}% tốc độ bắn của súng.</p>}
             <p>{spec.detail}
               {kind === 'runway' && ' Mỗi cấp sửa chữa cũng tăng 6% tốc độ nạp đạn.'}</p>
             {spec.cost > 0 && <small>{spec.cost} tiếp tế · {spec.seconds} giây cơ bản{spec.qs > 0 && ` · ${spec.qs} QS`}</small>}
           </div>
         </div>
+        {spec.airDefense && <div className="aw-upgrades">
+          <span>Súng · {statText(spec,'range')} ô · {statText(spec,'cycle')}/phút</span>
+          <span>Tên lửa phòng không · {missileStats(spec)}</span>
+        </div>}
         {spec.upgrades && <div className="aw-upgrades">
           {kind === 'hq' && <span>Cấp 1 · 20 QS · +{hqIncome(spec,1)}/phút</span>}
           {spec.upgrades.map(([cost,seconds], i) => <span key={i}>Cấp {i+2} · {cost} TN · {seconds}s · {kind === 'hq' ?
@@ -112,6 +117,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
           const [name, unit] = stat === 'income' ? ['Tiếp tế HQ cấp 1','/phút'] :
             stat === 'damage' && kind === 'apollo' ? ['Hỏa lực','/loạt 10 quả'] :
             stat === 'damage' && kind === 'jaguar' ? ['Hỏa lực','/viên'] :
+            stat === 'range' && spec.airDefense ? ['Tầm súng','ô'] :
             stat === 'cycle' && kind === 'super' ? ['Thời gian nạp','giây'] : labels[stat];
           return <div className="aw-stat" key={stat}>
             <span>{name}<small>Cấp {lv}/{rank.cap}</small></span>
@@ -126,7 +132,8 @@ export function Management({ data, save, close, initial, warning }: Props) {
         })}
         <p className="aw-fine">
           {spent >= rank.total && rank.index < RANKS.length - 1 ? 'Hãy thăng bậc hoặc hoàn điểm để đổi hướng nghiên cứu. ' : ''}
-          {spec.damage > 0 && <>DPS cơ bản {(spec.damage/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})} · Chưa tính nội tại · </>}
+          {spec.damage > 0 && <>{spec.airDefense ? 'DPS súng' : 'DPS cơ bản'} {(spec.damage/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})}
+            {spec.airDefense && <> · DPS tên lửa {(spec.damage*spec.airDefense.rate/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})}</>} · Chưa tính nội tại · </>}
           Máu hiệu dụng {Math.round(spec.hp*(1+spec.armor/100))}. Nâng cấp áp dụng từ trận kế tiếp.
           Giáp hiện giảm {(spec.armor * 100 / (100 + spec.armor)).toFixed(1).replace('.', ',')}% sát thương nhận vào.
         </p>

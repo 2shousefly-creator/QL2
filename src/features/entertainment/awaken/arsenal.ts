@@ -48,12 +48,15 @@ type Attributes = Record<typeof STATS[number], number>;
 type PairList = [number,number, number,number, number,number, number,number,
   number,number, number,number, number,number, number,number];
 
+// The launcher sits on the upper hull. Its range is fixed, while its
+// firing period follows the researched gun rate.
+type AirDefense = { range: number; rate: number; offset: number; height: number; forward: number };
 export interface Profile extends Attributes {
   name: string; role: string; detail: string;
   faction?: Faction; group: number; factors: Factors; growth: Attributes;
   hq: number; producer?: Base; tier: number; qs: number;
   cost: number; seconds: number; radius: number; height: number;
-  gun?: Gun; air: boolean; mobile: boolean; detect: number;
+  gun?: Gun; airDefense?: AirDefense; air: boolean; mobile: boolean; detect: number;
   limit?: number; size: number; modelSize: number; income: number; production: number;
   zone: number; heal: number; repairRange: number;
   upgrades?: [cost: number, seconds: number][];
@@ -79,10 +82,11 @@ function structure(name: string, hq: number, size: number, modelSize: number, he
     ...(extra.gun === 'nuke' ? {cycle: 180} : {}) };
 }
 function troop(name: string, role: string, faction: Faction, slot: number, gun: Gun,
-  cost: number, qs: number, seconds: number, values: PairList, factors: Factors, detect: number, detail: string): Profile {
+  cost: number, qs: number, seconds: number, values: PairList, factors: Factors, detect: number, detail: string,
+  equipment: Pick<Profile,'airDefense' | 'limit'> = {}): Profile {
   const family = Math.floor(slot / 3), tier = slot % 3 + 1;
   const group = slot === 10 ? 4 : family;
-  return { ...passive, ...attributes(values), name, role, detail, faction, gun, group, factors, detect: world(detect),
+  return { ...passive, ...attributes(values), ...equipment, name, role, detail, faction, gun, group, factors, detect: world(detect),
     cost, qs, seconds, size: 0, modelSize: 0, air: family === 3, tier, hq: tier + Number(family >= 2),
     producer: (['barracks','factory','special','airfield'] as const)[family],
     radius: [.45,.49,.48,.73,.87,1,.94,.99,1.1,1,1.05,1.43][slot],
@@ -150,8 +154,9 @@ export const SPECS: Record<Kind, Profile> = {
     [1100,39,25,2.5,790,12,12.5,0.15,8,1,14.5,0.1,35,2.5,2,0.08], [100,100,100,0,0,100], 0,
     `Dừng lại ngắm trong ${ARTILLERY_AIM.toLocaleString('vi-VN')} giây. Đạn bay theo đường vòng cung với tốc độ ${cellText(MAMMOTH_SPEED)} ô/giây. Thu nòng ngay khi di chuyển.`),
   salamander: troop('Salamander', 'Xe Thiêu Đốt', 'kc', 8, 'napalm', 495, 10, 39,
-    [2350,59,52,3.8,260,10,7.5,0.12,38,2.6,8.5,0.1,68,2.5,1.5,0.1], [100,100,100,0,0,100], 0,
-    'Đốt thêm 40% sát thương trong 4 giây, xuyên 50% giáp và chỉ làm mới thời gian. Dưới 40% máu chạy nhanh hơn 25% trong 5 giây, hồi 20 giây.'),
+    [2350,59,52,3.8,310,10,7.5,0.12,38,2.6,8.5,0.1,68,2.5,2.5,0.1], [100,100,100,0,0,100], 0,
+    'Thiêu Đốt gây 40% hỏa lực mỗi 0,5 giây trong 4 giây lên mọi mục tiêu mặt đất trong vụ nổ, bỏ qua 50% giáp. Trúng lại chỉ làm mới thời gian. Dưới 40% máu, Bản Năng Sinh Tồn tăng 25% tốc độ và hồi tổng cộng 35% máu tối đa trong 5 giây, hồi chiêu 60 giây.',
+    { limit: 1 }),
   dragonfly: troop('Dragonfly', 'Trực Thăng Tấn Công', 'kc', 9, 'burst', 185, 4, 18,
     [920,30,14,1.8,52,2,6,0.1,68,4,8.5,0.12,100,3.5,1.2,0.05], [100,30,30,100,0,30], 0,
     'Đứng yên tăng 3 ô tầm nhìn. Bay qua địa hình, không cần sân bay.'),
@@ -160,7 +165,8 @@ export const SPECS: Record<Kind, Profile> = {
     'Bốn tên lửa năng lượng mỗi lượt, ưu tiên không quân và xe. Hạ cánh tại Sân Bay để nạp đạn.'),
   leviathan: troop('Leviathan', 'Pháo Đài Bay', 'kc', 11, 'burst', 1500, 15, 45,
     [2450,55,58,4.5,235,8.5,6.5,0.12,48,1.8,8.5,0.15,42,2,1.5,0.12], [100,100,100,100,100,100], 0,
-    'Dùng súng đánh mặt đất và trực thăng, dùng tên lửa đánh tiêm kích. Bẫy nhiệt giảm 45% sát thương tên lửa phòng không và tăng 20% tốc độ trong 2,5 giây, hồi 12 giây. Hủy Diệt dừng 2,5 giây rồi gây 200% hỏa lực lên mặt đất trong bán kính 3 ô, hồi 80 giây.'),
+    'Bẫy nhiệt giảm 45% sát thương tên lửa phòng không và tăng 20% tốc độ trong 2,5 giây, hồi 12 giây. Hủy Diệt dừng 2,5 giây rồi gây 200% hỏa lực lên mặt đất trong bán kính 3 ô, hồi 80 giây.',
+    { limit: 1, airDefense: { range: world(8.5), rate: .9, offset: .93, height: 1.46, forward: -1.08 } }),
   ares: troop('Ares', 'Lính Xung Kích', 'ld', 0, 'burst', 50, 1, 7,
     [580,25,12,2,27,2,3.5,0.1,118,3.5,4.5,0.1,48,2.5,1,0.05], [100,30,30,30,0,50], 0,
     'Mỗi loạt thứ năm kèm lựu đạn, gây thêm 30% sát thương trong 1,8 ô.'),
@@ -187,7 +193,8 @@ export const SPECS: Record<Kind, Profile> = {
     `Dừng lại ngắm trong ${ARTILLERY_AIM.toLocaleString('vi-VN')} giây rồi phóng 10 hỏa tiễn theo vòng cung với tốc độ ${cellText(APOLLO_SPEED)} ô/giây. Mỗi quả gây 10% hỏa lực của cả loạt, cùng bán kính nổ.`),
   atlas: troop('Atlas', 'Robot Chiến Đấu', 'ld', 8, 'burst', 500, 10, 39,
     [3090,75,70,4.8,455,11,4.5,0.08,22,2,6,0.1,30,2,2,0.1], [100,100,100,50,50,100], 4,
-    'Khiên bằng 20% máu, hồi sau 8 giây ngoài giao tranh. Vòm 4 ô giảm 20% sát thương cho đồng minh và phát hiện lính ẩn. Hai nòng súng luân phiên bắn mặt đất và trực thăng. Tên lửa tầm 5 ô chỉ đánh tiêm kích.'),
+    'Hai nòng súng bắn luân phiên. Khiên cá nhân bằng 20% máu, hồi sau 8 giây ngoài giao tranh. Khi khai hỏa hoặc bị tấn công, Vòm Bảo Hộ giảm 20% sát thương cho đồng minh và phát hiện lính ẩn trong 4 ô. Vòm tắt sau 5 giây ngoài giao tranh.',
+    { limit: 1, airDefense: { range: world(6), rate: 2, offset: .52, height: 2.94, forward: -.78 } }),
   horus: troop('Horus', 'Trực Thăng Chiến Đấu', 'ld', 9, 'pulse', 190, 4, 18,
     [990,31,15,1.8,28,2,5.5,0.1,130,4,8.5,0.12,88,3.5,1.2,0.05], [100,30,30,100,0,30], 4.5,
     'Bay thấp vượt địa hình, phát hiện lính ngụy trang trong 4,5 ô.'),
@@ -196,7 +203,8 @@ export const SPECS: Record<Kind, Profile> = {
     'Bốn tên lửa năng lượng mỗi lượt, ưu tiên không quân và xe. Hạ cánh tại Sân Bay để nạp đạn.'),
   seraphim: troop('Seraphim', 'Chiến Cơ Hạng Nặng', 'ld', 11, 'burst', 1550, 15, 45,
     [2550,57,60,4.6,142,6.5,6.5,0.08,80,2.5,8.5,0.12,50,2,1.2,0.1], [100,100,100,100,100,100], 0,
-    'Dùng súng đánh mặt đất và trực thăng, dùng tên lửa đánh tiêm kích. Giảm 20% sát thương trực diện từ đạn thường. Trừng Phạt dừng 1,5 giây rồi bắn 6 đầu đạn cách nhau 0,15 giây trong vùng 3 ô. Mỗi quả nổ 1,2 ô, tổng 200% hỏa lực, hồi 80 giây.'),
+    'Giảm 20% sát thương trực diện từ đạn thường. Trừng Phạt dừng 1,5 giây rồi bắn 6 đầu đạn cách nhau 0,15 giây trong vùng 3 ô. Mỗi quả nổ 1,2 ô, tổng 200% hỏa lực, hồi 80 giây.',
+    { limit: 1, airDefense: { range: world(7.5), rate: .5, offset: .83, height: 1.82, forward: -.96 } }),
 };
 
 export function nameOf(k: Kind, f: Faction) {

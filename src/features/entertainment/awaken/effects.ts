@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { LIT } from './recon';
+import { domeActive } from './combat';
 import { ascent, descent, LAUNCH_TIME, cells, clamp, type Gun } from './arsenal';
-import { flight, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 
 const MAX = 1650;
@@ -133,35 +134,46 @@ const fresh = () => ({
 const hot = (g: Gun | undefined) => g === 'burst' || g === 'sniper';
 const energy = (g?: Gun) => g === 'pulse' || g === 'plasma' || g === 'nova';
 
-// One instanced translucent shell per Atlas. The Fresnel rim and animated
-// scan line keep the protected area readable without hiding the units inside.
+// Atlas and the smaller shields of protected allies share one draw call.
 class Domes {
+  private ward = new T.InstancedBufferAttribute(new Float32Array(320),1).setUsage(T.DynamicDrawUsage);
   private mat = new T.ShaderMaterial({
     uniforms:{clock:{value:0}},
     transparent:true, depthWrite:false, blending:T.AdditiveBlending,
     vertexShader:`
+      attribute float ward;
+      varying float protection;
       varying vec3 vN;
       varying vec2 grid;
       void main() {
-        vN = normalize(normalMatrix*normal);
+        vec3 axes = vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
+        vN = normalize(normalMatrix*(normal/axes));
+        protection = ward;
         grid = uv;
         gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
       uniform float clock;
+      varying float protection;
       varying vec3 vN;
       varying vec2 grid;
       void main() {
         float rim = pow(1.-clamp(vN.z,0.,1.),3.);
         float sweep = smoothstep(.9,1.,cos(10.*grid.y-clock*3.));
-        vec2 cells = abs(fract(grid*vec2(22.,7.))-.5);
+        float small = step(.5,protection);
+        vec2 cells = abs(fract(grid*mix(vec2(22.,7.),vec2(10.,3.),small))-.5);
         float edge = smoothstep(.45,.49,max(cells.x,cells.y));
-        gl_FragColor = vec4(.2,.74,1.,.018+.31*rim+.024*edge+.036*sweep);
+        float flash = max(0.,protection-1.);
+        float alpha = .018+.31*rim+.024*edge+.036*sweep;
+        alpha += small*(.035+.36*rim+.054*sweep)+flash*(.13+.2*edge);
+        gl_FragColor = vec4(.2+.33*flash,.74+.19*small,1.,alpha);
       }`,
   });
-  private mesh = new T.InstancedMesh(new T.SphereGeometry(1,24,10,0,Math.PI*2,0,Math.PI/2).scale(1,.42,1),this.mat,44);
+  private mesh = new T.InstancedMesh(new T.SphereGeometry(1,24,10,0,Math.PI*2,0,Math.PI/2),this.mat,this.ward.count);
   private matrix = new T.Matrix4();
   constructor(scene: T.Scene) {
+    this.mesh.geometry.setAttribute('ward',this.ward);
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
     this.mesh.count = 0;
@@ -171,9 +183,16 @@ class Domes {
     this.mat.uniforms.clock.value = t;
     this.mesh.count = 0;
   }
-  place(x: number,z: number,radius: number) {
-    this.mesh.setMatrixAt(this.mesh.count++,this.matrix.makeScale(radius,radius,radius).setPosition(x,.21,z));
-    this.mesh.instanceMatrix.needsUpdate = true;
+  place(x: number,z: number,radius: number,y = .21,height = radius*.42,ward = 0) {
+    const index = this.mesh.count;
+    if (index >= this.ward.count) return;
+    this.mesh.setMatrixAt(index,this.matrix.makeScale(radius,height,radius).setPosition(x,y,z));
+    this.ward.setX(index,ward);
+    if (!index) {
+      this.ward.needsUpdate = true;
+      this.mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.mesh.count++;
   }
 }
 
@@ -420,6 +439,15 @@ export class Effects {
         this.emit(HALO,x+dx,.81,z+dz,9,3,.42,0xff7c1a,1,1).age=-1;
       }
     } else if (type === 'shot') {
+      if (e.vertical) {
+        this.emit(HALO,x,y,z,1.87,.36,.2,0xffac40,1,1);
+        this.emit(FIRE,x,y+.12,z,.59,.24,.19,0xfff6c9,1,.91,0,2.17);
+        for (let i=0;i<4;i++) {
+          const angle = i*1.57;
+          this.emit(CLOUD,x,y,z,.36,.82,.61,0xe3dfd4,.69,0,1.29*Math.sin(angle),.65,1.29*Math.cos(angle));
+        }
+        return;
+      }
       const angle=e.bearing ?? 0, dx=Math.sin(angle), dz=Math.cos(angle);
       const rear=gun==='rocket'||gun==='salvo'||gun==='plasma';
       const width=hot(gun) ? .23 : rear ? .38 : .61;
@@ -467,6 +495,14 @@ export class Effects {
     } else if (energy(gun)) {
       this.ion(x,y,z,cells(e.size)*(gun === 'nova' ? .54 : .72));
     } else if (gun === 'flame' || gun === 'napalm') {
+      if (gun === 'napalm') {
+        this.emit(WAVE,x,.3,z,.6,e.size*2.44,.53,0xff9537,.91,.72);
+        for (let i=0;i<12;i++) {
+          const angle = i*2.4, r = e.size*Math.sqrt((i+1)/12);
+          this.emit(FIRE,x+Math.cos(angle)*r,.48,z+Math.sin(angle)*r,.85,.58,.76,
+            i%3 ? 0xff6022 : 0xffb43c,.84,.63,0,1.76).age = -.22*r/e.size;
+        }
+      }
       this.emit(CRATER,x,.22,z,cells(e.size)*1.82,1,5,0x4c230b,.73);
       this.emit(HALO,x,y,z,4,1,.34,0xff8312,1,1);
       for (let i=0;i<9;i++) this.emit(FIRE,x,y,z,.91,.84,.67+Math.random()*.52,0xff631b,.91,.6,
@@ -563,13 +599,20 @@ export class Effects {
     for (const a of b.actors) {
       if (a.cast) this.charging(a,b.time+delay,dt,pitch,inView,b.explored(a.cast));
       if (!visible(a)) continue;
-      if (a.kind === 'atlas') {
+      if (domeActive(a,b.time)) {
         const radius = a.spec.detect, span = radius*2.44;
         this.domes.place(a.x,a.z,radius);
         this.sprites.draw(WAVE,a.x,.27,a.z,span,span*Math.sin(pitch),0,0x67dcff,.54,1);
       }
       if (!inView(a.x,a.z)) continue;
       const now = b.time + delay;
+      if (b.covered(a)) {
+        const t = clamp(delay/STEP,0,1);
+        const x = a.oldX+(a.x-a.oldX)*t, z = a.oldZ+(a.z-a.oldZ)*t;
+        const radius = Math.max(1,a.radius*(a.spec.size ? 1.34 : 1.64));
+        const height = (a.spec.height+.23)*(a.spec.group === 0 ? 1.63 : 1.24);
+        this.domes.place(x,z,radius,elevation(a)+.17,height,1+a.hit*2);
+      }
       if (a.flameEnd > now) {
         const dx = Math.sin(a.aim), dz = Math.cos(a.aim);
         const fade = Math.min(1,(a.flameEnd-now)*7);
@@ -593,6 +636,10 @@ export class Effects {
       for (const a of b.actors) {
         if (!visible(a) || !inView(a.x, a.z)) continue;
         const { x, z, radius: r } = a;
+        if (a.kind === 'salamander' && a.boost > b.time && this.count < MAX*.85) {
+          const angle = b.time*7;
+          this.emit(SPARK,x+Math.sin(angle)*1.4,.5,z+Math.cos(angle)*1.4,.28,-.16,.94,0x66ffbc,1,.74,0,2.1);
+        }
         if (a.burnUntil > b.time) {
           this.emit(FIRE,x+(Math.random()-.5)*r,.72,z,.92+r*.39,.26,.65,0xff701c,.95,.69,.21,1.86,.18);
           this.emit(CLOUD,x,1.01,z,.74,1.34,1.3,0x423734,.64,0,.48,1.9,.26);

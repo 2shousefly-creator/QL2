@@ -1,4 +1,4 @@
-import { BUILDINGS, TROOPS, SPECS, HQ_INCOME, INCOME_STEP, cells, world, nameOf, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -98,12 +98,19 @@ export function statText(s: Profile, key: Stat) {
   return round(value).toLocaleString('vi-VN');
 }
 
+export function missileStats(s: Profile) {
+  if (!s.airDefense) return '';
+  const rpm = round(60 * s.airDefense.rate / s.cycle);
+  return cellText(s.airDefense.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';
+}
+
 export function ability(s: Profile) {
   const traits: string[] = ['HQ ' + s.hq];
   if (s.producer) traits.push(SPECS[s.producer].name + ' ' + s.tier, TARGETS[s.group]);
   if (s.group === 4) traits.push('Cần Sân Bay', 'Bay lướt');
   else if (s.speed) traits.push(s.mobile ? 'Vừa đi vừa bắn' : 'Dừng để bắn');
-  if (s.size) traits.push(s.size + ' × ' + s.size + ' ô', 'Tối đa ' + s.limit);
+  if (s.size) traits.push(s.size + ' × ' + s.size + ' ô');
+  if (s.limit) traits.push('Tối đa ' + s.limit);
   if (s.zone) traits.push('Vùng xây ' + statText(s,'zone') + '×' + statText(s,'zone') + ' ô');
   return traits.join(' · ');
 }

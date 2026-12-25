@@ -60,6 +60,30 @@ function infantry(body: Kit, leg: Kit, team: number, armor: number, kind: Kind) 
   leg.box(ink, 0, -.45, .04, .19, .16, .3);
 }
 
+// Paired vertical cells on the rotating Atlas torso or the fixed upper
+// fuselage. The missile simulation reads the same outlet coordinates.
+function launchers(m: Kit, kind: Kind, team: number, armor: number) {
+  const rack = SPECS[kind].airDefense;
+  if (!rack) return;
+  const {height:y, forward:z, offset} = rack;
+  for (const side of signs) {
+    const x = side*offset;
+    if (kind === 'leviathan') {
+      m.tube(steel,x,y-.23,z,.31,.34,8,.28);
+      m.tube(team,x,y-.12,z,.286,.09,8);
+    } else {
+      const h = kind === 'atlas' ? .94 : .62;
+      m.plate(ink,x,y-h*.55,z,.58,h,.65);
+      m.plate(armor,x,y-h*.46,z,.6,h*.71,.71);
+      m.plate(silver,x,y-.108,z,.57,.092,.61);
+      m.box(team,x+side*.245,y-h*.44,z,.088,.19,.64);
+    }
+    m.tube(ink,x,y-.045,z,.217,.11,10);
+    m.tube(steel,x,y+.009,z,.155,.037,10);
+    m.tube(kind === 'leviathan' ? gold : lamp,x,y+.038,z,.112,.067,8,.038);
+  }
+}
+
 function walker(m: Kit, t: Kit, team: number, leg: Kit, tube: Kit) {
   const gun = mounts.atlas;
   barrel(tube,0,gun.height,.82,gun.forward-.82,.152);
@@ -719,6 +743,7 @@ export function model(kind: Kind, faction: Faction, tier: number, neutral = fals
   else if (spec.air) aircraft(body, part, color, armor, kind);
   else vehicle(body, part, kind, color, armor);
   if (kind !== 'tower' && kind !== 'bunker') fittings(body,part,kind,faction,color,armor);
+  if (spec.airDefense) launchers(leg ? part : body,kind,color,armor);
   if (tier > 1) refit(body, spec.modelSize / 2, tier, color);
   const result: Model = { body: body.geometry() };
   if (leg) result.leg = leg.geometry();
