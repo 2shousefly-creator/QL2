@@ -95,6 +95,20 @@ function troop(name: string, role: string, faction: Faction, slot: number, gun: 
   };
 }
 
+// Both factions keep the same construction and research slot. Select the
+// weapon stats before applying the levels saved for that slot.
+type StatPair = [base: number, perLevel: number];
+function tower(name: string, height: number, damage: StatPair, range: StatPair, rpm: StatPair, sight: StatPair) {
+  return structure(name, 1, 2, 6, height, 4, 160, 11,
+    [1250,100,20,2,...damage,...range,...rpm,...sight,0,0,1.2,0.05],
+    { gun: 'burst', detect: 5, factors: [100,30,30,30,0,30] },
+    'Tự động bắn mục tiêu mặt đất và trực thăng, phát hiện lính ngụy trang trong 5 ô.');
+}
+export const TOWERS: Record<Faction, Profile> = {
+  kc: tower('Tháp Canh', 5.3, [415,20], [11,0.15], [15,1], [12,0.15]),
+  ld: tower('Lô Cốt', 2.6, [36,1], [6,0.15], [180,4], [5,0.1]),
+};
+
 export const SPECS: Record<Kind, Profile> = {
   hq: structure('Trung Tâm Chỉ Huy', 1, 2, 6, 5, 1, 0, 0,
     [10000,250,85,4,0,0,0,0,0,0,5,0.2,0,0,0,0], { zone: 8, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
@@ -117,9 +131,7 @@ export const SPECS: Record<Kind, Profile> = {
   runway: structure('Sân Bay', 3, 3, 6, 1.7, 4, 300, 18,
     [1300,100,28,2,0,0,0,0,0,0,5,0.1,0,0,0,0], { heal: 36, repairRange: 4 },
     'Hai chỗ đỗ tiêm kích. Nạp đạn khi hạ cánh và sửa máy bay trong 4 ô.'),
-  tower: structure('Tháp Canh', 1, 2, 6, 5.3, 4, 160, 11,
-    [1250,100,20,2,36,3,6,0.15,140,5,5,0.1,0,0,1.2,0.05], { gun: 'burst', detect: 5, factors: [100,30,30,30,0,30] },
-    'Súng máy tự động bắn cả trực thăng, phát hiện lính ngụy trang trong 5 ô.'),
+  tower: TOWERS.kc,
   bunker: structure('Tháp Chống Tăng', 2, 3, 9, 3.35, 4, 260, 15,
     [1800,100,35,2,315,8,7,0.15,24,2,5,0.1,0,0,1.8,0.08], { gun: 'cannon', factors: [20,100,100,0,0,100] },
     'Hai nòng pháo luân phiên bắn từng phát, chuyên chống xe quân sự và xe đặc biệt.'),
@@ -208,7 +220,7 @@ export const SPECS: Record<Kind, Profile> = {
 };
 
 export function nameOf(k: Kind, f: Faction) {
-  if (k === 'tower') return f === 'kc' ? 'Tháp Canh' : 'Lô Cốt';
+  if (k === 'tower') return TOWERS[f].name;
   if (k === 'super') return f === 'kc' ? 'Tên Lửa Hạt Nhân' : 'Hệ Thống Không Gian';
   return SPECS[k].name;
 }
