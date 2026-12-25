@@ -93,6 +93,7 @@
 }
 .aw-root .aw-tile svg { width: 22px; height: 22px; }
 .aw-root .aw-tile[aria-pressed="true"] { background: var(--wash); border-color: var(--army); color: var(--ice); }
+.aw-root button[data-sure] { background: #b12c1c !important; border-color: #ff9d8f; color: #fff; }
 .aw-root .aw-tile:not(:disabled):active { transform: scale(.94); }
 .aw-root .aw-primary {
   width: 100%;

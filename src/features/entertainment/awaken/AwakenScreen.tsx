@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, ArrowRight, ChevronsUp, Flag, FlaskConical, House, Maximize, Medal, Play, RotateCcw, RotateCw, Settings2, Skull, Swords, Timer, Trophy, Volume2, VolumeX,
+  ArrowLeft, ArrowRight, Check, ChevronsUp, Flag, FlaskConical, House, Maximize, Medal, Play, RotateCcw, RotateCw, Settings2, Skull, Swords, Timer, Trophy, Volume2, VolumeX,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
 import { timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP, type Setup } from './battle';
-import { Campaign, Factions, Goals, Grade } from './Lobby';
+import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
 import { MISSIONS, goalText, medalText, type MissionPlan } from './campaign';
 import { Commander } from './commander';
 import { Controls, RadarPanel, Squads, Stats } from './Hud';
@@ -41,6 +41,13 @@ function Sound({ audio, className = 'aw-tile' }: { audio: AudioBus; className?: 
   </button>;
 }
 
+// Restarting throws the current match away, so it takes a second tap.
+function Restart({ start }: { start: () => void }) {
+  const [sure, ask] = useSure();
+  return <button className="aw-tile" data-sure={sure || undefined} aria-label={sure ? 'Xác nhận chơi lại từ đầu' : 'Chơi lại từ đầu'}
+    onClick={() => sure ? start() : ask()}>{sure ? <Check/> : <RotateCcw/>}</button>;
+}
+
 type Phase = 'loading' | 'live' | 'pause' | 'failed' | 'end';
 
 function Mission({ audio, start, leave, play, record, career, reduced, fullscreen }: Session) {
@@ -56,6 +63,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(0);
   const [stored, setStored] = useState(true);
+  const [kept, setKept] = useState(true);
   const [report, setReport] = useState<Report>();
   const [vertical, setVertical] = useState(() => window.matchMedia('(orientation: portrait)').matches);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -68,7 +76,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     if (cmd.paused || b.winner != null) return;
     cmd.paused = true;
     cmd.clearGesture();
-    cmd.save();
+    setKept(cmd.save());
     audio.suspend();
     setPhase('pause');
   };
@@ -262,10 +270,10 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <div className="aw-menu-row">
         <Sound audio={audio}/>
         <button className="aw-tile" aria-label="Toàn màn hình" onClick={fullscreen}><Maximize/></button>
-        <button className="aw-tile" aria-label="Chơi lại từ đầu" onClick={() => play(plan.index)}><RotateCcw/></button>
+        <Restart start={() => play(plan.index)}/>
         <button className="aw-tile" aria-label="Lưu và về sảnh" onClick={quit}><House/></button>
       </div>
-      <p className="aw-hint">Trận được lưu tự động</p>
+      {kept ? <p className="aw-hint">Trận được lưu tự động</p> : <p role="alert">Thiết bị không lưu được trận này.</p>}
     </section></div>}
     {phase === 'end' && report && <div className="aw-shade"><section className="aw-dialog aw-verdict" data-won={won || undefined} role="dialog" aria-modal="true" aria-label="Kết quả">
       {won ? <Trophy className="aw-award"/> : <Flag className="aw-award"/>}

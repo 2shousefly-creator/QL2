@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, Mountain, Plane, Play, Scale, ShieldHalf, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
+  Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, Mountain, Plane, Play, Scale, ShieldHalf, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
 import { FACTIONS, X, Z, timer } from './arsenal';
 import { CHAPTERS, GOAL_NAMES, MISSIONS, STYLES, fieldOf, goalText, medalText, type MissionPlan, type Style } from './campaign';
@@ -10,6 +10,17 @@ import { GoalIcon } from './icons';
 import { radarTerrain } from './indicators';
 import { Landscape } from './landscape';
 import type { Saved } from './snapshot';
+
+// Two taps for anything that cannot be undone. The first one lapses.
+export function useSure() {
+  const [sure,setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const id = window.setTimeout(() => setSure(false),3000);
+    return () => window.clearTimeout(id);
+  }, [sure]);
+  return [sure,() => setSure(true)] as const;
+}
 
 const climates: Record<Biome, typeof Trees> = { jungle: Trees, desert: Sun, snow: Snowflake, plains: Wheat };
 const styles: Record<Style, typeof Zap> = { steady: Scale, rush: Zap, turtle: ShieldHalf, air: Plane };
@@ -74,6 +85,7 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
   const [index,setIndex] = useState(focus ?? open);
   const [page,setPage] = useState(MISSIONS[index].chapter);
   const [asking,setAsking] = useState(false);
+  const [sure,ask] = useSure();
   const plan = MISSIONS[index], chapter = CHAPTERS[page];
   const bits = data.medals[index] ?? 0, Climate = climates[plan.biome], Foe = styles[plan.style];
   const earned = useMemo(() => chapter.missions.reduce((n,m) => n+medalCount(data.medals[m.index]),0), [chapter,data.medals]);
@@ -90,7 +102,8 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
     <section className="aw-journey">
       {old && <div className="aw-saved">
         <button className="aw-resume" onClick={resume}><Play fill="currentColor"/><span><b>Tiếp tục trận</b><small>Màn {old.index+1} · {old.name} · {timer(Number(saved.battle.battle.time) || 0)}</small></span></button>
-        <button aria-label="Bỏ trận đang lưu" onClick={discard}><Close/></button>
+        <button data-sure={sure || undefined} aria-label={sure ? 'Xác nhận bỏ trận đang lưu' : 'Bỏ trận đang lưu'}
+          onClick={() => sure ? discard() : ask()}>{sure ? <Check/> : <Close/>}</button>
       </div>}
       <header>
         <button aria-label="Chương trước" disabled={!page} onClick={() => turn(-1)}><ChevronLeft/></button>

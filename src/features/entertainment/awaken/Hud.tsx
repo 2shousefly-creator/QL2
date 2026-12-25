@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Ban, Check, ChevronDown, ChevronUp, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Plus, Radiation, Scan, Shield,
   ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
@@ -13,6 +13,7 @@ import { hqIncome } from './career';
 import { rangeOf, skillName } from './combat';
 import { GROUPS, type Commander } from './commander';
 import { Crane, Dial, Dozer, Force, GoalIcon, Ingot, Rally, Rise } from './icons';
+import { useSure } from './Lobby';
 import { Portrait } from './Portrait';
 import { progressOf } from './rules';
 import { COS, SIN } from './view';
@@ -160,12 +161,7 @@ function UnitTile({ cmd, a, kind }: Props & { a: Actor; kind: typeof TROOPS[numb
 
 function Around({ cmd, a }: Props & { a: Actor }) {
   const {b, view:v} = cmd, s = a.spec, done = ready(a), job = upgradeOf(a);
-  const [sure,setSure] = useState(false);
-  useEffect(() => {
-    if (!sure) return;
-    const id = window.setTimeout(() => setSure(false),3000);
-    return () => window.clearTimeout(id);
-  }, [sure]);
+  const [sure,ask] = useSure();
   const pin = usePin(cmd,() => ({x:v.screenX(a.x), y:v.screenY(a.z,s.height*.42)}),
     el => { const hole = el.querySelector<HTMLElement>('.aw-hole')!; return hole.offsetTop+hole.offsetHeight/2; });
   const units = ROSTER[a.faction].filter(k => SPECS[k].producer === a.kind);
@@ -201,7 +197,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
     <div className="aw-hole"/>
     <div className="aw-side">
       {a.kind !== 'hq' && <button className="aw-tile" data-tone="raze" aria-pressed={sure} aria-label={sure ? 'Xác nhận phá dỡ' : 'Phá dỡ'}
-        onClick={() => sure ? cmd.demolish(a) : setSure(true)}>
+        onClick={() => sure ? cmd.demolish(a) : ask()}>
         {sure ? <Check/> : <Dozer/>}{sure && <small><Ingot size={11}/>+{b.salvage(a)}</small>}</button>}
       {done && s.production > 0 && <button className="aw-tile" data-tone="rally" aria-label="Đặt điểm tập kết" onClick={() => cmd.setMode('rally')}><Rally/></button>}
       {done && a.kind === 'hq' && <button className="aw-tile" data-tone="rally" aria-label="Đặt điểm tập kết cho mọi nhà" onClick={() => cmd.setMode('global')}><Rally/></button>}
