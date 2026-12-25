@@ -4,6 +4,7 @@ import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
 import { Canyon } from './terrain';
+import type { Nature } from './nature';
 import { Effects } from './effects';
 import { model, type Model } from './models';
 import { parkingScale } from './contacts';
@@ -37,7 +38,7 @@ function skylight(renderer: T.WebGLRenderer) {
       void main(){
         vec3 d=normalize(ray);
         vec3 c=mix(vec3(1.5,1.12,.74),vec3(.34,.56,.95),smoothstep(0.,.62,d.y));
-        c=mix(c,vec3(.42,.25,.13),smoothstep(.03,-.12,d.y));
+        c=mix(c,vec3(.2,.24,.09),smoothstep(.03,-.12,d.y));
         c+=vec3(9.,6.7,4.1)*smoothstep(.93,.99,dot(d,normalize(vec3(${SUN_X}.,${SUN_Y}.,${SUN_Z}.))));
         gl_FragColor=vec4(c,1.);
       }`,
@@ -72,7 +73,7 @@ export class Battlefield {
   });
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
-    private reduced: boolean, sand: HTMLImageElement | null, land: Battle['land'],
+    private reduced: boolean, nature: Nature, land: Battle['land'],
     private skins: Skins = new Map()) {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
@@ -93,13 +94,15 @@ export class Battlefield {
     sun.shadow.radius = 2.25;
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
-    this.scene.add(new T.HemisphereLight(0xb9d0f0, 0xa77448, 1.05), sun, sun.target);
-    this.landscape = new Canyon(this.scene, this.material, sand, land);
+    this.scene.add(new T.HemisphereLight(0xb9d0f0, 0x77784a, 1.1), sun, sun.target);
+    this.landscape = new Canyon(this.scene, this.material, nature, land, reduced);
     this.vfx = new Effects(this.scene);
     const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
       new T.ShadowMaterial({ color: 0x140d18, opacity: .43, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
+    // Drawn after the river and before the leaves that stand above it.
+    shade.renderOrder = -2;
     this.scene.add(shade,this.preview);
     this.camera.rotation.x = -PITCH;
   }

@@ -17,6 +17,7 @@ import { credits, difficulty, finish, loadCareer, persist, rankOf, RANKS, type C
 import { overlays, minimap } from './indicators';
 import { Battlefield } from './scene';
 import { loadSkins, preloadSkins } from './skins';
+import { loadNature } from './nature';
 import './awaken.css';
 
 type Props = { reducedMotion?: boolean; soundEnabled?: boolean; onBack: () => void };
@@ -206,27 +207,18 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
       frame = requestAnimationFrame(loop);
     };
 
-    const image = new Image();
-    const models = loadSkins();
-    const init = async (sand: HTMLImageElement | null) => {
-      const skins = await models;
+    void Promise.all([loadNature(), loadSkins()]).then(([nature, skins]) => {
       if (disposed || failed) return;
-      try {
-        scene = new Battlefield(surface, view, audio, reduced, sand, b.land, skins);
-        resize();
-        cmd.paused = document.hidden || portrait.matches;
-        setPhase(cmd.paused ? 'pause' : 'live');
-        if (!cmd.paused) wake.current();
-      } catch (reason) { fail(reason); }
-    };
-    image.onload = () => void init(image);
-    image.onerror = () => void init(null);
-    image.src = '/games/awaken/sand.webp';
+      scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins);
+      resize();
+      cmd.paused = document.hidden || portrait.matches;
+      setPhase(cmd.paused ? 'pause' : 'live');
+      if (!cmd.paused) wake.current();
+    }).catch(fail);
     return () => {
       disposed = true;
       cmd.paused = true;
       cancelAnimationFrame(frame);
-      image.onload = image.onerror = null;
       observer.disconnect();
       portrait.removeEventListener('change', rotate);
       unbind();
@@ -352,7 +344,10 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   const rank = rankOf(career.stars);
   const [round, setRound] = useState(0);
   const [guide, setGuide] = useState(false);
-  useEffect(() => { void preloadSkins(); }, []);
+  useEffect(() => {
+    void preloadSkins();
+    loadNature().catch(() => {});
+  }, []);
   useEffect(() => {
     const node = surface.current;
     return () => {

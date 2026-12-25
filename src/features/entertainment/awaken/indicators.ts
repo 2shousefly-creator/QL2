@@ -8,6 +8,7 @@ import { DARK } from './recon';
 import type { FogFade } from './fog';
 import type { Landscape } from './landscape';
 import { paintCanvas } from './mesh';
+import { roads } from './nature';
 import { SIN } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
@@ -296,19 +297,26 @@ function radarTerrain(land: Landscape) {
   if (cached) return cached;
   const ctx = paintCanvas(X*4,Z*4);
   ctx.setTransform(2,0,0,2,X*2,Z*2);
-  ctx.fillStyle = '#3c3934';
+  ctx.fillStyle = '#4a5630';
   ctx.fillRect(-X, -Z, 2 * X, 2 * Z);
-  ctx.fillStyle = '#1f636a';
+  ctx.strokeStyle = '#8a7650';
+  ctx.lineWidth = 2;
+  for (const {points} of roads()) {
+    ctx.beginPath();
+    for (const p of points) ctx.lineTo(p.x, p.z);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#24525a';
   for (let z=-Z;z<Z;z++) { const width=shore(z); ctx.fillRect(-width,z,2*width,1); }
   ctx.fillStyle = '#ad9675';
   for (const z of BRIDGES) ctx.fillRect(-5, z - 2.4, 10, 4.8);
-  ctx.fillStyle = '#191f23';
+  ctx.fillStyle = '#77705f';
   for (const r of land.ridges) {
     ctx.beginPath();
     ctx.arc(r.x, r.z, r.radius, 0, 6.29);
     ctx.fill();
   }
-  ctx.fillStyle = '#365c39';
+  ctx.fillStyle = '#22381c';
   for (const grove of land.groves) for (const r of grove.patches) {
     ctx.beginPath();
     ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);

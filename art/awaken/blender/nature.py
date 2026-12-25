@@ -1,0 +1,864 @@
+"""Plants, stones and cliffs for the Awaken map.
+
+The game camera never turns and never tilts, so scenery is path traced once
+from that exact angle under the game's own sun and shown on cut-out cards.
+Each card also gets a top-down shadow for the painted ground. The ground
+itself is three seamless tiles, photographed from the same angle.
+
+    python nature.py --out=<folder> [--only=palm,cliff2] [--fast]
+"""
+import json, math, os, sys
+import bpy, bmesh
+import numpy as np
+from mathutils import Vector, noise
+
+TAU = math.tau
+FAST = '--fast' in sys.argv
+OUT = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--out=')), '/tmp/awaken-nature')
+ONLY = next((a.split('=', 1)[1].split(',') for a in sys.argv if a.startswith('--only=')), None)
+os.makedirs(OUT, exist_ok=True)
+# View direction and sunlight copied from view.ts and scene.ts.
+PITCH = math.pi * .29
+SIN, COS = math.sin(PITCH), math.cos(PITCH)
+SUN = Vector((-46, -34, 54)).normalized()
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'CPU'
+scene.cycles.use_adaptive_sampling = True
+scene.cycles.adaptive_threshold = .03
+scene.cycles.max_bounces = 6
+scene.cycles.transparent_max_bounces = 4
+scene.cycles.use_denoising = False
+scene.render.film_transparent = True
+scene.render.image_settings.file_format = 'PNG'
+scene.render.image_settings.color_mode = 'RGBA'
+scene.view_settings.view_transform = 'AgX'
+scene.view_settings.look = 'AgX - Medium High Contrast'
+scene.view_settings.exposure = .55
+
+sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+sun.data.energy, sun.data.color, sun.data.angle = 5.2, (1, .88, .68), math.radians(1.2)
+sun.rotation_euler = SUN.to_track_quat('Z', 'Y').to_euler()
+scene.collection.objects.link(sun)
+world = bpy.data.worlds.new('sky')
+world.use_nodes = True
+world.node_tree.nodes['Background'].inputs[0].default_value = (.5, .66, .9, 1)
+world.node_tree.nodes['Background'].inputs[1].default_value = .75
+scene.world = world
+camera = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
+camera.data.type = 'ORTHO'
+camera.data.clip_end = 400
+camera.rotation_euler = (math.pi / 2 - PITCH, 0, 0)
+scene.collection.objects.link(camera)
+scene.camera = camera
+
+
+def linear(hexa):
+    c = np.array([(hexa >> s & 255) / 255 for s in (16, 8, 0)])
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+# ---------------------------------------------------------------- materials
+def leaf_material(name='leaf', gloss=.55, through=.38):
+    """Painted leaf that lets the sun through, coloured per vertex."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    n.clear()
+    out, mix = n.new('ShaderNodeOutputMaterial'), n.new('ShaderNodeMixShader')
+    body, glow = n.new('ShaderNodeBsdfPrincipled'), n.new('ShaderNodeBsdfTranslucent')
+    paint = n.new('ShaderNodeAttribute')
+    paint.attribute_name = 'tint'
+    warm = n.new('ShaderNodeMix')
+    warm.data_type, warm.blend_type = 'RGBA', 'MULTIPLY'
+    warm.inputs[0].default_value = 1
+    warm.inputs[7].default_value = (1.5, 1.45, .45, 1)
+    l.new(paint.outputs[0], warm.inputs[6])
+    l.new(paint.outputs[0], body.inputs['Base Color'])
+    l.new(warm.outputs[2], glow.inputs[0])
+    body.inputs['Roughness'].default_value = gloss
+    body.inputs['Specular IOR Level'].default_value = .22
+    mix.inputs[0].default_value = through
+    l.new(body.outputs[0], mix.inputs[1])
+    l.new(glow.outputs[0], mix.inputs[2])
+    l.new(mix.outputs[0], out.inputs[0])
+    return m
+
+
+def solid_material(name, dark, light, scale=6, rough=.9, stretch=(1, 1, 1), bump=.4):
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    body = n['Principled BSDF']
+    place, wave, ramp, relief = (n.new(k) for k in ('ShaderNodeTexCoord', 'ShaderNodeTexNoise', 'ShaderNodeValToRGB', 'ShaderNodeBump'))
+    move = n.new('ShaderNodeMapping')
+    move.inputs['Scale'].default_value = stretch
+    l.new(place.outputs['Object'], move.inputs[0])
+    l.new(move.outputs[0], wave.inputs['Vector'])
+    wave.inputs['Scale'].default_value, wave.inputs['Detail'].default_value = scale, 8
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = .32, .7
+    ramp.color_ramp.elements[0].color = (*linear(dark), 1)
+    ramp.color_ramp.elements[1].color = (*linear(light), 1)
+    l.new(wave.outputs[0], ramp.inputs[0])
+    l.new(ramp.outputs[0], body.inputs['Base Color'])
+    l.new(wave.outputs[0], relief.inputs['Height'])
+    relief.inputs['Strength'].default_value = bump
+    relief.inputs['Distance'].default_value = .08
+    l.new(relief.outputs[0], body.inputs['Normal'])
+    body.inputs['Roughness'].default_value = rough
+    return m
+
+
+bark = lambda: solid_material('bark', 0x4b3b2c, 0x9b8364, 9, stretch=(1, 1, 3))
+wood = lambda: solid_material('wood', 0x3f3126, 0x8a7053, 7, stretch=(2.5, 2.5, .6))
+
+
+# ---------------------------------------------------------------- geometry
+def mesh(name, verts, faces, mat, tint=None):
+    """Build an object from arrays. `tint` is one linear colour per vertex."""
+    data = bpy.data.meshes.new(name)
+    verts, faces = np.asarray(verts, np.float32), np.asarray(faces, np.int32)
+    data.vertices.add(len(verts))
+    data.vertices.foreach_set('co', verts.ravel())
+    k = faces.shape[1]
+    data.loops.add(faces.size)
+    data.loops.foreach_set('vertex_index', faces.ravel())
+    data.polygons.add(len(faces))
+    data.polygons.foreach_set('loop_start', np.arange(0, faces.size, k, dtype=np.int32))
+    data.update(calc_edges=True)
+    data.validate()
+    if tint is not None:
+        layer = data.attributes.new('tint', 'FLOAT_COLOR', 'POINT')
+        layer.data.foreach_set('color', np.concatenate([tint, np.ones((len(tint), 1))], 1).astype(np.float32).ravel())
+    data.shade_smooth()
+    data.materials.append(mat)
+    obj = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(obj)
+    return obj
+
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def blades(p, d, side, length, width, droop, color, seg=4, fold=.25, shape='leaf', tip=1.0, twist=None):
+    """Many folded leaves at once. Every argument is an array over leaves."""
+    n = len(p)
+    length, width, droop = (np.broadcast_to(np.asarray(v, float), n)[:, None] for v in (length, width, droop))
+    up = np.cross(side, d)
+    up *= np.where(up[:, 2:] < 0, -1, 1)
+    rows = []
+    for i in range(seg + 1):
+        t = i / seg
+        w = {'leaf': math.sin(math.pi * min(1, t * .93 + .07)) ** .8, 'grass': (1 - t) ** .7, 'strap': min(1, t * 7 + .35) * min(1, (1.02 - t) * 4)}[shape]
+        c = p + d * length * t
+        c = c + np.array([0, 0, -1]) * droop * length * t * t
+        rows.append(np.stack([c - side * width * w + up * fold * width * w, c, c + side * width * w + up * fold * width * w], 1))
+    v = np.stack(rows, 1).reshape(n, -1, 3)
+    m = v.shape[1]
+    quads = []
+    for i in range(seg):
+        for j in range(2):
+            a = i * 3 + j
+            quads.append((a, a + 1, a + 4, a + 3))
+    faces = (np.array(quads)[None] + (np.arange(n) * m)[:, None, None]).reshape(-1, 4)
+    shade = np.linspace(.8, 1.12 * tip, seg + 1)[None, :, None, None] * np.array([1, .86, 1])[None, None, :, None]
+    tint = (np.asarray(color)[:, None, None, :] * shade).reshape(-1, 3)
+    return v.reshape(-1, 3), faces, np.clip(tint, 0, 1)
+
+
+def join(parts):
+    v, f, c, k = [], [], [], 0
+    for a, b, t in parts:
+        v.append(a), f.append(b + k), c.append(t)
+        k += len(a)
+    return np.concatenate(v), np.concatenate(f), np.concatenate(c)
+
+
+def tube(points, radii, mat, sides=9, name='tube'):
+    points, rows = np.asarray(points, float), []
+    for i, p in enumerate(points):
+        axis = unit(points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)])
+        u = unit(np.cross(axis, [.31, .95, .02]))
+        w = np.cross(axis, u)
+        a = np.arange(sides) * TAU / sides
+        rows.append(p + (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w) * radii[i])
+    faces = [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j)
+             for i in range(len(points) - 1) for j in range(sides)]
+    return mesh(name, np.concatenate(rows), faces, mat)
+
+
+def palette(rng, n, colors, spread=.16):
+    """Pick from a few leaf colours and jitter each pick slightly."""
+    c = np.array([linear(h) for h in colors])[rng.integers(0, len(colors), n)]
+    c = c * rng.uniform(1 - spread, 1 + spread, (n, 1))
+    c[:, 0] *= rng.uniform(.86, 1.2, n)
+    return c
+
+
+JUNGLE = (0x4f7030, 0x5d7f34, 0x6f8f3a, 0x476a2f)
+SUNLIT = (0x7f9a3c, 0x93a645, 0x6f8f3a, 0xa3ad4e)
+
+
+# ---------------------------------------------------------------- plants
+def fronds(rng, crown, count, length, colors, up=78, down=-34, pairs=42, leaflet=.52, width=.034, droop=.62, fold=.35, stalk=.12):
+    """A whorl of feather leaves. Older leaves sit lower and hang further."""
+    parts, stems = [], []
+    for i in range(count):
+        age = (i + .5) / count
+        a = i * 2.39996 + rng.uniform(-.2, .2)
+        rise = math.radians(up + (down - up) * age ** .9 + rng.uniform(-7, 7))
+        out = np.array([math.cos(a), math.sin(a), 0])
+        d = out * math.cos(rise) + np.array([0, 0, math.sin(rise)])
+        L = length * rng.uniform(.85, 1.1) * (.72 + .28 * math.sin(math.pi * min(1, age + .25)))
+        sag = droop * (.5 + .7 * age)
+        t = np.linspace(stalk, 1, pairs)
+        rib = crown + d * (L * t)[:, None] + np.array([0, 0, -1]) * (sag * L * t * t)[:, None]
+        run = unit(d + np.array([0, 0, -1]) * (2 * sag * t)[:, None])
+        side = unit(np.cross(run, [0, 0, 1]))
+        lift = np.cross(side, run)
+        size = leaflet * L / length * np.sin(np.pi * np.clip(t * .88 + .1, 0, 1)) ** .75
+        shade = np.array([linear(colors[int(rng.integers(0, len(colors)))])]) * rng.uniform(.85, 1.15)
+        if age > .9 and rng.random() < .6:
+            shade = linear(0x9a7c42)[None] * rng.uniform(.8, 1.1)
+        for s in (-1, 1):
+            dirs = unit(side * s + run * (.55 + .5 * t[:, None]) + lift * fold + rng.normal(0, .07, (pairs, 3)))
+            across = unit(np.cross(dirs, lift + rng.normal(0, .2, (pairs, 3))))
+            parts.append(blades(rib, dirs, across, size * rng.uniform(.88, 1.1, pairs), width, .38, shade * rng.uniform(.88, 1.12, (pairs, 1)), 3, .2))
+        stems.append((np.concatenate([[crown], rib]), L))
+    v, f, c = join(parts)
+    mesh('fronds', v, f, leaf_material('palm', .5, .3), c)
+    rib_mat = solid_material('rib', 0x6d7a35, 0x9da24c, 4)
+    for line, L in stems:
+        tube(line[::4], np.linspace(.035, .008, len(line[::4])), rib_mat, 5, 'rib')
+
+
+def palm(seed, height, spread, lean):
+    rng = np.random.default_rng(seed)
+    a = rng.uniform(0, TAU)
+    t = np.linspace(0, 1, 22)
+    line = np.stack([lean * t ** 1.8 * math.cos(a), lean * t ** 1.8 * math.sin(a), height * t], 1)
+    r = .105 - .035 * t + .06 * np.exp(-t * 12) + .008 * (np.arange(22) % 2)
+    tube(line, r, bark(), 11, 'trunk')
+    top = line[-1]
+    fronds(rng, top, 21, spread, (0x5f8236, 0x6e8f3b, 0x54762f, 0x86a041))
+    for i in range(5):
+        b = rng.uniform(0, TAU)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.09, location=top + np.array([math.cos(b) * .13, math.sin(b) * .13, -.1]))
+        bpy.context.object.data.materials.append(solid_material('nut', 0x6b5a2e, 0x8f8a3f, 5))
+
+
+def areca(seed, size):
+    """Several slim stems from one root, feathery and light."""
+    rng = np.random.default_rng(seed)
+    for i in range(4):
+        a, d = i * 1.7 + rng.uniform(-.3, .3), rng.uniform(.08, .26) * size
+        base = np.array([d * math.cos(a), d * math.sin(a), 0])
+        top = base * 2.2 + np.array([0, 0, rng.uniform(.5, 1.15) * size])
+        tube(np.linspace(base, top, 7), np.linspace(.045, .03, 7) * size, solid_material('cane', 0x8a8a4a, 0xb4ab62, 5), 7)
+        fronds(rng, top, 8, 1.25 * size, (0x7d9a3d, 0x92a848, 0x6b8c38), 80, 8, 26, .42 * size, .03 * size, .5)
+
+
+def fern(seed, size, colors=(0x5f8536, 0x7a9b40, 0x4d7430)):
+    rng = np.random.default_rng(seed)
+    fronds(rng, np.array([0, 0, .06]), 17, size, colors, 72, 6, 34, .27 * size, .03 * size, .55, .15, .05)
+
+
+def banana(seed, size):
+    rng = np.random.default_rng(seed)
+    top = np.array([rng.uniform(-.1, .1), rng.uniform(-.1, .1), .75 * size])
+    tube(np.linspace([0, 0, 0], top, 6), np.linspace(.11, .07, 6) * size, solid_material('stem', 0x6f7f3a, 0xa7a75a, 4), 9)
+    parts = []
+    for i in range(10):
+        age, a = (i + .5) / 10, i * 2.4 + rng.uniform(-.2, .2)
+        rise = math.radians(82 - 70 * age)
+        d = np.array([math.cos(a) * math.cos(rise), math.sin(a) * math.cos(rise), math.sin(rise)])
+        side = unit(np.cross(d, [0, 0, 1]))
+        # Wind tears the blade into strips along its veins.
+        L, n, sag = 1.45 * size * rng.uniform(.85, 1.1), 26, .5 + .35 * age
+        t = np.linspace(.1, 1, n)
+        rib = top + d * (L * t)[:, None] + np.array([0, 0, -1]) * (sag * L * t * t)[:, None]
+        run = unit(d + np.array([0, 0, -1]) * (2 * sag * t)[:, None])
+        w = .3 * size * np.sin(np.pi * np.clip(t * .9 + .06, 0, 1)) ** .6
+        shade = linear((0x7f9f3e, 0x93ad48, 0x6a9038)[i % 3])[None] * rng.uniform(.88, 1.12)
+        for s in (-1, 1):
+            tear = np.cumsum(rng.normal(0, .05, n))[:, None]
+            dirs = unit(side * s + run * .35 + np.array([0, 0, -1]) * (.18 + np.abs(tear)))
+            parts.append(blades(rib, dirs, run, w * 1.02, L / n * .62, .25, np.repeat(shade, n, 0), 4, .02, 'strap'))
+        tube(np.concatenate([[top], rib[::3]]), np.linspace(.03, .008, len(rib[::3]) + 1) * size, solid_material('rib', 0x6d7a35, 0x9da24c, 4), 5)
+    v, f, c = join(parts)
+    mesh('banana', v, f, leaf_material('broad', .45, .42), c)
+
+
+def puffs(rng, blobs, density, leaf, colors, gloss='canopy'):
+    """Cover ellipsoid clumps in individual leaves that face outwards."""
+    parts = []
+    for (c, r) in blobs:
+        c, r = np.array(c, float), np.array(r, float)
+        area = 4 * math.pi * ((r[0] * r[1]) ** 1.6 / 3 + (r[0] * r[2]) ** 1.6 / 3 + (r[1] * r[2]) ** 1.6 / 3) ** (1 / 1.6)
+        n = int(area * density * 11 / leaf ** 2)
+        q = unit(rng.normal(0, 1, (n, 3)))
+        q = q[q[:, 2] > -.55]
+        n = len(q)
+        depth = rng.uniform(.62, 1.06, (n, 1)) ** .7
+        # Broken noise keeps the outline from reading as a ball.
+        lump = 1 + .13 * np.sin(q[:, :1] * 5 + c[0] * 3) + .11 * np.sin(q[:, 1:2] * 6 + c[1] * 5 + 1) + .08 * np.sin(q[:, 2:] * 9)
+        p = c + q * r * depth * lump
+        out = unit(q / r)
+        d = unit(np.cross(out, rng.normal(0, 1, (n, 3))) + out * rng.uniform(.0, .8, (n, 1)) + np.array([0, 0, -.25]))
+        side = unit(np.cross(d, out + rng.normal(0, .35, (n, 3))))
+        tone = palette(rng, n, colors) * (.3 + .75 * np.clip(depth, .6, 1.1) ** 2) * rng.uniform(.88, 1.12)
+        parts.append(blades(p, d, side, leaf * rng.uniform(.7, 1.35, n), leaf * .27, .35, tone, 2, .22))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=9, radius=1, location=c)
+        core = bpy.context.object
+        core.scale = r * .56
+        core.data.materials.append(solid_material('gloom', 0x1c2a13, 0x2c3d1b, 5))
+    v, f, c = join(parts)
+    mesh('leaves', v, f, leaf_material(gloss), c)
+
+
+def tree(seed, height, spread, colors, leaf=.1, clumps=17):
+    rng = np.random.default_rng(seed)
+    blobs, fork = [], height * .42
+    bend = rng.uniform(-.2, .2, 2)
+    trunk = np.array([[0, 0, 0], [bend[0] * .3, bend[1] * .3, fork * .5], [bend[0], bend[1], fork]])
+    tube(trunk, [.17, .115, .1], bark(), 9)
+    for i in range(clumps):
+        a = i * 2.39996 + rng.uniform(-.25, .25)
+        d = spread * math.sqrt((i + .3) / clumps) * .74
+        z = height * (1 - .42 * (d / spread) ** 1.5) - rng.uniform(.1, .62) * spread * .42
+        c = np.array([bend[0] + d * math.cos(a), bend[1] + d * math.sin(a), max(z, fork + .15)])
+        size = spread * rng.uniform(.24, .38)
+        blobs.append((c, (size, size * rng.uniform(.8, 1), size * .56)))
+        tube([trunk[-1], (trunk[-1] + c) / 2 + [0, 0, .1], c], [.07, .045, .02], bark(), 6)
+    puffs(rng, blobs, .62, leaf, colors)
+    for i in range(5):
+        a = i * 1.26 + .3
+        tube([[0, 0, .2], [.18 * math.cos(a), .18 * math.sin(a), .06], [.42 * math.cos(a), .42 * math.sin(a), -.04]], [.09, .06, .015], bark(), 6)
+
+
+def shrub(seed, size, leaf, colors, clumps=5):
+    rng = np.random.default_rng(seed)
+    blobs = []
+    for i in range(clumps):
+        a, d = i * 2.4, size * math.sqrt(i / clumps) * .8
+        s = size * rng.uniform(.3, .5)
+        blobs.append(((d * math.cos(a), d * math.sin(a), s * .62), (s, s, s * .78)))
+    puffs(rng, blobs, .55, leaf, colors, 'shrub')
+
+
+def grass(seed, count, height, radius, colors, seeds=0):
+    rng = np.random.default_rng(seed)
+    a, d = rng.uniform(0, TAU, count), radius * np.sqrt(rng.random(count))
+    p = np.stack([d * np.cos(a), d * np.sin(a), np.zeros(count)], 1)
+    lean = np.stack([np.cos(a), np.sin(a), np.zeros(count)], 1) * (.25 + d / radius * .55)[:, None]
+    up = unit(lean + rng.normal(0, .14, (count, 3)) + [0, 0, 1])
+    side = unit(np.cross(up, rng.normal(0, 1, (count, 3))))
+    v, f, c = blades(p, up, side, height * rng.uniform(.55, 1.1, count), .017 + .012 * height, .42, palette(rng, count, colors), 5, .1, 'grass', 1.25)
+    mesh('grass', v, f, leaf_material('grass', .5, .45), c)
+    for i in range(seeds):
+        q = p[i] * .8
+        tip = q + np.array([rng.uniform(-.12, .12), rng.uniform(-.12, .12), height * rng.uniform(1, 1.25)])
+        tube([q, (q + tip) / 2, tip], [.01, .009, .008], solid_material('cane', 0x8a8a4a, 0xb4ab62, 5), 4)
+        tube([tip - [0, 0, .16], tip - [0, 0, .08], tip], [.02, .032, .015], solid_material('cattail', 0x5d3f26, 0x8a6238, 8), 7)
+
+
+def flowers(seed, hue):
+    grass(seed, 60, .24, .26, (0x5f8236, 0x7a953f))
+    rng = np.random.default_rng(seed)
+    n = 16
+    a, d = rng.uniform(0, TAU, n), .27 * np.sqrt(rng.random(n))
+    c = np.stack([d * np.cos(a), d * np.sin(a), rng.uniform(.17, .3, n)], 1)
+    parts = []
+    for k in range(5):
+        b = a + k * TAU / 5
+        out = np.stack([np.cos(b), np.sin(b), np.full(n, .35)], 1)
+        out = unit(out)
+        parts.append(blades(c, out, unit(np.cross(out, [0, 0, 1])), .075, .026, .3, np.repeat(linear(hue)[None], n, 0), 2, .1))
+    v, f, t = join(parts)
+    mesh('petals', v, f, leaf_material('petal', .6, .3), t)
+
+
+# ---------------------------------------------------------------- stone
+def rock_material(name, dark, mid, light, moss=.55, top=0x5a6b2c, floor=0x5d4a2e, strata=1.0, moss_from=.62):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    body = n['Principled BSDF']
+    geo, coord = n.new('ShaderNodeNewGeometry'), n.new('ShaderNodeTexCoord')
+    split, face = n.new('ShaderNodeSeparateXYZ'), n.new('ShaderNodeSeparateXYZ')
+    l.new(coord.outputs['Object'], split.inputs[0])
+    l.new(geo.outputs['Normal'], face.inputs[0])
+
+    def noise(scale, detail=8, rough=.6, stretch=None):
+        t = n.new('ShaderNodeTexNoise')
+        t.inputs['Scale'].default_value, t.inputs['Detail'].default_value, t.inputs['Roughness'].default_value = scale, detail, rough
+        src = coord.outputs['Object']
+        if stretch:
+            k = n.new('ShaderNodeMapping')
+            k.inputs['Scale'].default_value = stretch
+            l.new(src, k.inputs[0])
+            src = k.outputs[0]
+        l.new(src, t.inputs['Vector'])
+        return t.outputs[0]
+
+    def ramp(v, stops):
+        r = n.new('ShaderNodeValToRGB')
+        e = r.color_ramp.elements
+        while len(e) < len(stops):
+            e.new(.5)
+        for q, (at, c) in zip(e, stops):
+            q.position, q.color = at, (*((c,) * 3 if isinstance(c, (int, float)) and c <= 1 else linear(c)), 1)
+        l.new(v, r.inputs[0])
+        return r.outputs[0]
+
+    def math_(op, a, b=0.0):
+        k = n.new('ShaderNodeMath')
+        k.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                k.inputs[i].default_value = v
+            else:
+                l.new(v, k.inputs[i])
+        return k.outputs[0]
+
+    def mix(f, a, b, blend='MIX'):
+        k = n.new('ShaderNodeMix')
+        k.data_type, k.blend_type = 'RGBA', blend
+        for i, v in ((0, f), (6, a), (7, b)):
+            if isinstance(v, (int, float)) and i == 0:
+                k.inputs[i].default_value = v
+            elif isinstance(v, int):
+                k.inputs[i].default_value = (*linear(v), 1)
+            else:
+                l.new(v, k.inputs[i])
+        return k.outputs[2]
+
+    base = ramp(noise(.7, 10, .62), [(.3, dark), (.5, mid), (.7, light)])
+    bands = noise(1.5, 6, .6, (.35, .35, 3.2))
+    base = mix(.55 * strata, base, ramp(bands, [(.35, .42), (.5, .62), (.62, .95)]), 'OVERLAY')
+    base = mix(.5, base, ramp(noise(9, 6, .7), [(.32, .3), (.6, .62)]), 'OVERLAY')
+    # Rust stains, then dark weathering in every crevice.
+    base = mix(math_('MULTIPLY', ramp(noise(1.1, 5), [(.52, 0.0), (.68, 1.0)]), .32), base, 0x8a6238)
+    edge = ramp(geo.outputs['Pointiness'], [(.44, .22), (.5, .56), (.56, .92)])
+    base = mix(.8, base, edge, 'OVERLAY')
+    damp = n.new('ShaderNodeAmbientOcclusion')
+    damp.samples = 8
+    damp.inputs['Distance'].default_value = .9
+    base = mix(.75, base, ramp(damp.outputs['AO'], [(.25, .2), (.8, 1.0)]), 'MULTIPLY')
+    # Soil dust climbs from the ground and moss settles on anything flat.
+    rise = math_('ADD', split.outputs[2], math_('MULTIPLY', noise(1.7), -.9))
+    base = mix(math_('MULTIPLY', ramp(rise, [(0.0, 1.0), (.55, 0.0)]), .6), base, floor)
+    flat = math_('ADD', face.outputs[2], math_('MULTIPLY', math_('SUBTRACT', noise(1.6, 9, .7), .5), .9))
+    cover = math_('MULTIPLY', ramp(flat, [(moss_from, 0.0), (min(.99, moss_from + .16), 1.0)]), moss)
+    base = mix(cover, base, ramp(noise(7, 7, .7), [(.32, 0x35451c), (.5, top), (.68, 0x808a3c)]))
+    l.new(base, body.inputs['Base Color'])
+    body.inputs['Roughness'].default_value = .88
+    body.inputs['Specular IOR Level'].default_value = .25
+    relief = n.new('ShaderNodeBump')
+    relief.inputs['Strength'].default_value, relief.inputs['Distance'].default_value = .85, .1
+    l.new(math_('ADD', noise(7, 10, .68), math_('MULTIPLY', noise(26, 6, .7), .35)), relief.inputs['Height'])
+    l.new(relief.outputs[0], body.inputs['Normal'])
+    return m
+
+
+def chunks(rng, radius, height, count, slim=.34, crown=.35):
+    """Overlapping split columns, tallest near the middle."""
+    pieces = []
+    for i in range(count):
+        a = i * 2.39996 + rng.uniform(-.3, .3)
+        d = radius * .86 * math.sqrt((i + .2) / count)
+        fall = 1 - (d / radius) ** 2.1 * (1 - crown)
+        h = height * fall * rng.uniform(.72, 1.08)
+        w = radius * slim * rng.uniform(.75, 1.25) * (1.15 - .35 * d / radius)
+        n = 18
+        q = rng.uniform(-1, 1, (n, 3))
+        q[:, :2] = unit(q[:, :2]) * rng.uniform(.72, 1, (n, 1))
+        q *= [w, w * rng.uniform(.6, 1), 1]
+        top = q[:, 2] > 0
+        q[:, 2] = np.where(top, h * rng.uniform(.86, 1, n), -.5)
+        q[top, :2] *= rng.uniform(.55, .9)
+        turn = rng.uniform(0, TAU)
+        rot = np.array([[math.cos(turn), -math.sin(turn)], [math.sin(turn), math.cos(turn)]])
+        q[:, :2] = q[:, :2] @ rot.T
+        lean = np.array([math.cos(a), math.sin(a)]) * -.12 * h * d / radius
+        q[top, :2] += lean + rng.normal(0, .05, 2) * h
+        q[:, :2] += [d * math.cos(a), d * math.sin(a)]
+        pieces.append(q)
+    return pieces
+
+
+def fracture(obj, rng, radius, rough):
+    """Split the surface into blocks along Voronoi joints and bedding planes."""
+    data, shift = obj.data, Vector(rng.uniform(-40, 40, 3))
+    n = len(data.vertices)
+    co, nor = np.empty(n * 3), np.empty(n * 3)
+    data.vertices.foreach_get('co', co)
+    data.vertices.foreach_get('normal', nor)
+    co, nor = co.reshape(-1, 3), nor.reshape(-1, 3)
+    move = np.empty(n)
+    octaves = [(radius * .3, .058, .036), (radius * .12, .026, .02)]
+    for i in range(n):
+        x, y, z = co[i]
+        p = Vector((x, y, z)) + shift
+        warp = noise.noise_vector(p * (1.4 / radius ** .5)) * .22 * radius ** .5
+        total = 0
+        for size, step, crack in octaves:
+            q = p + warp
+            near, spots = noise.voronoi(Vector((q.x / size, q.y / size, q.z / size * .5)))
+            total += radius * step * noise.cell(spots[0] * 7.3) - radius * crack * math.exp(-(near[1] - near[0]) / .07)
+        # Harder beds stick out as thin ledges round the whole formation.
+        bed = (z + .3 * noise.noise(p * .5)) / (radius * .19)
+        total += radius * .028 * (abs((bed % 1) - .5) * 2) ** .6 * (1 - abs(nor[i, 2]))
+        total += .05 * noise.ridged_multi_fractal(p * 2.6, 1, 2.1, 5, 1, 2) * radius ** .3
+        move[i] = (total - radius * .05) * rough
+    co += nor * move[:, None]
+    data.vertices.foreach_set('co', co.ravel())
+    data.update()
+
+
+def stone(seed, radius, height, count, voxel, mat, rough=1.0, slim=.34, crown=.35, squash=1.0):
+    """Fuse the columns into one body and break its surface."""
+    rng = np.random.default_rng(seed)
+    bm = bmesh.new()
+    for q in chunks(rng, radius, height, count, slim, crown):
+        verts = [bm.verts.new((x, y * squash, z)) for x, y, z in q]
+        got = bmesh.ops.convex_hull(bm, input=verts)
+        bmesh.ops.delete(bm, geom=[v for v in verts if not v.link_faces], context='VERTS')
+    data = bpy.data.meshes.new('stone')
+    bm.to_mesh(data)
+    bm.free()
+    obj = bpy.data.objects.new('stone', data)
+    scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    mod = obj.modifiers.new('fuse', 'REMESH')
+    mod.mode, mod.voxel_size = 'VOXEL', voxel * (2 if FAST else 1)
+
+    bpy.ops.object.convert(target='MESH')
+    obj = bpy.context.object
+    fracture(obj, rng, radius, rough)
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    obj.data.shade_smooth()
+    return obj
+
+
+def ledge_plants(obj, seed, count, low):
+    """Root grass tufts and small bushes on the flat tops of a cliff."""
+    rng = np.random.default_rng(seed)
+    data = obj.data
+    n = len(data.polygons)
+    normal, centre = np.empty(n * 3), np.empty(n * 3)
+    data.polygons.foreach_get('normal', normal)
+    data.polygons.foreach_get('center', centre)
+    normal, centre = normal.reshape(-1, 3), centre.reshape(-1, 3)
+    good = np.nonzero((normal[:, 2] > .8) & (centre[:, 2] > low))[0]
+    if not len(good):
+        return
+    pick = centre[rng.choice(good, count * 26)]
+    k = len(pick)
+    up = unit(rng.normal(0, .34, (k, 3)) + [0, 0, 1])
+    v, f, c = blades(pick - [0, 0, .02], up, unit(np.cross(up, rng.normal(0, 1, (k, 3)))), rng.uniform(.14, .36, k), .02, .5, palette(rng, k, (0x6f8436, 0x8f9a45, 0x57702f, 0xa39c50)), 4, .1, 'grass')
+    mesh('ledge', v, f, leaf_material('grass', .5, .45), c)
+    blobs = []
+    for q in centre[rng.choice(good, count)]:
+        s = rng.uniform(.14, .3) * (1.7 if rng.random() < .2 else 1)
+        blobs.append((q + [0, 0, s * .25], (s, s, s * .66)))
+    puffs(rng, blobs, .5, .075, JUNGLE + SUNLIT[:1], 'shrub')
+    # Creepers hang over the edges.
+    drop = centre[rng.choice(good, count * 5)]
+    k = len(drop)
+    out = unit(drop * [1, 1, 0] + rng.normal(0, .8, (k, 3)) * [1, 1, 0] + [0, -.6, 0])
+    v, f, c = blades(drop + out * .1, unit(out + [0, 0, .25]), unit(np.cross(out, [0, 0, 1.])), rng.uniform(.3, .75, k), .05, 1.5, palette(rng, k, JUNGLE), 6, .15, 'strap')
+    mesh('creeper', v, f, leaf_material('shrub'), c)
+
+
+GREY = dict(dark=0x3f3930, mid=0x6f6555, light=0x9c8f77)
+
+
+def cliff(seed, radius, height, count, squash=1.0, slim=.32, crown=.42):
+    obj = stone(seed, radius, height, count, .042 * radius / 4, rock_material('cliff', **GREY, moss=.85), slim=slim, crown=crown, squash=squash)
+    ledge_plants(obj, seed, 60, height * .3)
+
+
+def outcrop(seed, radius, height, count):
+    obj = stone(seed, radius, height, count, .026, rock_material('outcrop', **GREY, moss=.7), .75, .42, .3)
+    ledge_plants(obj, seed, 24, height * .2)
+
+
+def boulder(seed, size, count=3):
+    stone(seed, size, size * .85, count, .014, rock_material('boulder', **GREY, moss=.6, strata=.4), .5, .62, .55)
+
+
+def pebbles(seed):
+    rng = np.random.default_rng(seed)
+    mat = rock_material('pebble', **GREY, moss=.2, strata=.2)
+    for i in range(7):
+        a, d = i * 2.4, .1 * math.sqrt(i) * 1.4
+        s = rng.uniform(.05, .14)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=s, location=(d * math.cos(a), d * math.sin(a), s * .35))
+        o = bpy.context.object
+        o.scale = (1, rng.uniform(.7, 1), rng.uniform(.55, .8))
+        o.rotation_euler = (0, 0, rng.uniform(0, 6))
+        o.data.materials.append(mat)
+
+
+def log(seed):
+    rng = np.random.default_rng(seed)
+    line = np.array([[-.95, -.1, .15], [-.4, .03, .17], [.2, .02, .165], [.9, .16, .14]])
+    tube(line, [.17, .155, .15, .125], wood(), 14)
+    tube([[.2, .02, .2], [.42, -.2, .42]], [.05, .025], wood(), 7)
+    n = 260
+    p = line[0] + (line[-1] - line[0]) * rng.random((n, 1)) + np.stack([np.zeros(n), rng.normal(0, .07, n), np.full(n, .13)], 1)
+    up = unit(rng.normal(0, .5, (n, 3)) + [0, 0, .7])
+    v, f, c = blades(p, up, unit(np.cross(up, rng.normal(0, 1, (n, 3)))), .07, .03, .4, palette(rng, n, (0x5f7a30, 0x7d9340)), 2, .1)
+    mesh('moss', v, f, leaf_material('grass', .5, .45), c)
+    fern(seed + 1, .42)
+
+
+# ---------------------------------------------------------------- output
+def shadow(name, reach):
+    """Shade cast on level ground, for painting into the map."""
+    size = math.ceil(2 * reach * 24)
+    plane = bpy.data.meshes.new('ground')
+    plane.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
+    ground = bpy.data.objects.new('ground', plane)
+    ground.is_shadow_catcher = True
+    scene.collection.objects.link(ground)
+    shown = [o for o in scene.objects if o.type == 'MESH' and o != ground]
+    for o in shown:
+        o.visible_camera = False
+    scene.render.resolution_x = scene.render.resolution_y = size
+    camera.data.ortho_scale = 2 * reach
+    camera.location, camera.rotation_euler = (0, 0, 90), (0, 0, 0)
+    # Bounced light only softens a shadow, so skip it here.
+    scene.cycles.samples, scene.cycles.max_bounces = 14, 0
+    scene.render.filepath = f'{OUT}/{name}-shade.png'
+    bpy.ops.render.render(write_still=True)
+    scene.cycles.max_bounces = 6
+    camera.rotation_euler = (math.pi / 2 - PITCH, 0, 0)
+    for o in shown:
+        o.visible_camera = True
+    bpy.data.objects.remove(ground, do_unlink=True)
+
+
+def capture(name, base, samples):
+    """Render everything visible, cropped, and note where the root sits."""
+    lo, hi, top = np.array([1e9, 1e9]), np.array([-1e9, -1e9]), 0
+    for o in scene.objects:
+        if o.type != 'MESH' or o.hide_render:
+            continue
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get('co', co)
+        w = np.array(o.matrix_world)
+        co = co.reshape(-1, 3) @ w[:3, :3].T + w[:3, 3]
+        co = co[co[:, 2] > -.03]
+        top = max(top, float(co[:, 2].max()))
+        s = np.stack([co[:, 0], co[:, 1] * SIN + co[:, 2] * COS], 1)
+        lo, hi = np.minimum(lo, s.min(0)), np.maximum(hi, s.max(0))
+    # Final renders are denser than the atlas and get reduced when packed.
+    fold = 1 if FAST else 1.5
+    density = base * fold
+    pad = 3 / density
+    lo, hi = lo - pad, hi + pad
+    w, h = (math.ceil(v * density) for v in hi - lo)
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+    camera.data.ortho_scale = max(w, h) / density
+    mid = (lo + np.array([w, h]) / density / 2)
+    right, up, back = Vector((1, 0, 0)), Vector((0, SIN, COS)), Vector((0, -COS, SIN))
+    camera.location = right * mid[0] + up * mid[1] + back * 90
+    # Nothing below the ground line may show through.
+    hide = bpy.data.meshes.new('floor')
+    hide.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
+    floor = bpy.data.objects.new('floor', hide)
+    floor.is_holdout = True
+    earth = bpy.data.materials.new('earth')
+    earth.use_nodes = True
+    earth.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.12, .13, .05, 1)
+    hide.materials.append(earth)
+    scene.collection.objects.link(floor)
+    scene.cycles.samples = 24 if FAST else samples
+    scene.render.filepath = f'{OUT}/{name}.png'
+    bpy.ops.render.render(write_still=True)
+    info = {'name': name, 'fold': fold, 'top': top, 'x0': float(lo[0]), 'y0': float(lo[1]), 'w': w / density, 'h': h / density}
+    json.dump(info, open(f'{OUT}/{name}.json', 'w'))
+    print(f'{name}: {w}x{h}', flush=True)
+    bpy.data.objects.remove(floor, do_unlink=True)
+    shadow(name, math.ceil(max(abs(lo[0]), hi[0]) + top * 1.1 + .3))
+
+
+TILE = 8
+
+
+def wrap(p, extra=.7):
+    """Repeat everything near an edge so the tile meets itself seamlessly."""
+    keep = [np.arange(len(p))]
+    out = [p]
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            if i or j:
+                q = p + [i * TILE, j * TILE, 0]
+                k = np.nonzero((np.abs(q[:, :2] - TILE / 2) < TILE / 2 + extra).all(1))[0]
+                keep.append(k), out.append(q[k])
+    return np.concatenate(out), np.concatenate(keep)
+
+
+def swell(x, y, seed, octaves=(1, 2, 3, 5, 8)):
+    """Smooth noise that repeats every tile."""
+    rng, total = np.random.default_rng(seed), 0
+    for f in octaves:
+        for _ in range(4):
+            i, j = rng.integers(-f, f + 1, 2)
+            total = total + np.sin(TAU * (i * x + j * y) / TILE + rng.uniform(0, TAU)) / f ** .8
+    return total / 3
+
+
+def soil(dark, light, bump, seed):
+    """Earth relief as real geometry, so it lights and repeats exactly."""
+    n = 900 if not FAST else 420
+    g = np.linspace(-.5, TILE + .5, n)
+    x, y = np.meshgrid(g, g, indexing='ij')
+    z = swell(x, y, seed) * bump + swell(x, y, seed + 1, (13, 21, 34)) * bump * .55 + swell(x, y, seed + 2, (55, 80, 110)) * bump * .5
+    tone = np.clip(.5 + swell(x, y, seed + 3) * .28 + swell(x, y, seed + 4, (21, 34, 60, 90)) * .3 + z / bump * .1, 0, 1)
+    tint = linear(dark) + (linear(light) - linear(dark)) * tone.reshape(-1, 1)
+    k = np.arange((n - 1) ** 2).reshape(n - 1, n - 1)
+    k = (k + k // (n - 1)).ravel()
+    m = leaf_material('soil', .95, 0)
+    mesh('soil', np.stack([x, y, z - bump], -1).reshape(-1, 3), np.stack([k, k + n, k + n + 1, k + 1], 1), m, tint)
+
+
+def turf(seed, count, size, colors, patch=0.0, dry=0.0, width=.0075):
+    rng = np.random.default_rng(seed)
+    p = np.concatenate([rng.uniform(0, TILE, (count, 2)), np.zeros((count, 1))], 1)
+    lush = swell(p[:, 0], p[:, 1], seed + 5)
+    keep = lush > np.quantile(lush, patch) if patch else np.ones(count, bool)
+    p, lush = p[keep], lush[keep]
+    n = len(p)
+    up = unit(rng.normal(0, .55, (n, 3)) * [1, 1, .2] + [0, 0, 1])
+    side = unit(np.cross(up, rng.normal(0, 1, (n, 3))))
+    c = palette(rng, n, colors, .2) * (1 + .16 * lush[:, None])
+    old = rng.random(n) < dry
+    c[old] = palette(rng, int(old.sum()), (0xa79a58, 0x8c7f42, 0xb8a86a))
+    h = size * rng.uniform(.5, 1.25, n) * (1 + .22 * lush)
+    q, k = wrap(p)
+    v, f, t = blades(q, up[k], side[k], h[k], width, .7, c[k], 2, .1, 'grass', 1.25)
+    mesh('turf', v, f, leaf_material('grass', .6, .4), t)
+
+
+def litter(seed, count, size, colors, flat=.25, shape=.3):
+    """Small leaves lying about: clover in the grass, dead leaves in the wood."""
+    rng = np.random.default_rng(seed)
+    p = np.concatenate([rng.uniform(0, TILE, (count, 2)), rng.uniform(.0, .05, (count, 1))], 1)
+    a = rng.uniform(0, TAU, count)
+    d = unit(np.stack([np.cos(a), np.sin(a), rng.normal(.1, flat, count)], 1))
+    side = unit(np.cross(d, unit(rng.normal(0, flat, (count, 3)) + [0, 0, 1])))
+    c, s = palette(rng, count, colors, .25), size * rng.uniform(.6, 1.3, count)
+    q, k = wrap(p)
+    v, f, t = blades(q, d[k], side[k], s[k], size * shape, .2, c[k], 3, .2)
+    mesh('litter', v, f, leaf_material('dead', .7, .15), t)
+
+
+def gravel(seed, count, lo, hi, colors):
+    rng = np.random.default_rng(seed)
+    p = np.concatenate([rng.uniform(0, TILE, (count, 2)), np.zeros((count, 1))], 1)
+    size = lo + (hi - lo) * rng.random(count) ** 3
+    c = palette(rng, count, colors, .18)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+    ball = np.array([v.co for v in bm.verts])
+    tri = np.array([[v.index for v in f.verts] for f in bm.faces])
+    bm.free()
+    q, k = wrap(p)
+    m = len(ball)
+    shape = ball[None] * (1 + rng.normal(0, .12, (count, m, 1))) * rng.uniform(.6, 1, (count, 1, 3)) * [1, 1, .7]
+    v = q[:, None] + shape[k] * size[k][:, None, None]
+    f = tri[None] + (np.arange(len(q)) * m)[:, None, None]
+    mesh('gravel', v.reshape(-1, 3), f.reshape(-1, 3), leaf_material('stone', .85, 0), np.repeat(c[k], m, 0))
+
+
+def field():
+    soil(0x2d2917, 0x4b4425, .02, 3)
+    many = 90000 if FAST else 430000
+    turf(1, many, .105, (0x5d7030, 0x6b7d35, 0x51662c, 0x7a873c), 0, .07)
+    turf(7, many // 9, .2, (0x6b7d35, 0x82903f, 0x5a6f2f), .55, .12, .009)
+    litter(4, 2600, .045, (0x5c7a35, 0x62803a, 0x4c692e), .3, .42)
+    litter(5, 260, .06, (0x8f7440, 0x6f5630), .3)
+
+
+def track():
+    soil(0x71583a, 0xa88a5f, .03, 11)
+    gravel(2, 5200, .008, .05, (0x9a8465, 0x7b6a52, 0xb7a383, 0x67543c))
+    turf(12, 9000 if FAST else 26000, .1, (0x6b7135, 0x838445, 0x98905a), .72, .4)
+    litter(6, 260, .08, (0x8f7440, 0x5f4a2b), .3)
+
+
+def grove():
+    soil(0x211b11, 0x43351f, .05, 21)
+    litter(3, 26000, .13, (0x5e4626, 0x74582f, 0x463520, 0x8a6c3b, 0x4f4a25), .32, .34)
+    turf(22, 14000 if FAST else 60000, .13, (0x42552a, 0x526731, 0x38491f), .5, .1)
+    litter(8, 5200, .12, (0x3f5a28, 0x55722f, 0x4a6630), .45, .36)
+    gravel(5, 420, .015, .06, (0x5c5140, 0x74685a))
+
+
+def capture_tile(name, build, pixels=1024):
+    build()
+    # The floor squeezes this image back by the same tilt.
+    w, h = pixels, round(pixels * SIN)
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+    camera.data.ortho_scale = TILE
+    camera.location = Vector((TILE / 2, TILE / 2, 0)) + Vector((0, -COS, SIN)) * 60
+    scene.cycles.samples = 24 if FAST else 36
+    scene.render.filepath = f'{OUT}/{name}.png'
+    bpy.ops.render.render(write_still=True)
+    print(f'{name}: {w}x{h}', flush=True)
+
+
+TILES = {'tile-field': field, 'tile-track': track, 'tile-grove': grove}
+
+
+def clear():
+    for o in list(scene.objects):
+        if o not in (sun, camera):
+            bpy.data.objects.remove(o, do_unlink=True)
+    for group in (bpy.data.meshes, bpy.data.materials, bpy.data.textures):
+        for d in list(group):
+            group.remove(d)
+
+
+ITEMS = {
+    'palm0': (lambda: palm(3, 2.5, 1.95, .5), 96), 'palm1': (lambda: palm(8, 3.0, 2.1, .85), 96), 'palm2': (lambda: palm(15, 1.7, 1.8, .25), 96),
+    'areca0': (lambda: areca(4, 1.0), 96), 'areca1': (lambda: areca(9, 1.25), 96),
+    'banana0': (lambda: banana(2, 1.0), 96), 'banana1': (lambda: banana(7, 1.2), 96),
+    'tree0': (lambda: tree(1, 2.9, 1.75, JUNGLE, .1, 17), 96), 'tree1': (lambda: tree(5, 3.3, 1.95, JUNGLE + SUNLIT[:2], .125, 19), 96),
+    'tree2': (lambda: tree(11, 2.5, 1.5, SUNLIT, .095, 15), 96), 'tree3': (lambda: tree(19, 2.7, 1.65, (0x3f6130, 0x4d7434, 0x5b823a), .15, 15), 96),
+    'shrub0': (lambda: shrub(2, .78, .1, JUNGLE, 8), 96), 'shrub1': (lambda: shrub(6, .95, .17, JUNGLE + SUNLIT[:1], 8), 96), 'shrub2': (lambda: shrub(12, .6, .085, SUNLIT, 7), 96),
+    'fern0': (lambda: fern(1, .8), 96), 'fern1': (lambda: fern(5, 1.05, (0x7a9b40, 0x93ad48, 0x64893a)), 96),
+    'grass0': (lambda: grass(1, 150, .42, .24, (0x7b8f3c, 0x93a048, 0x64803a)), 96), 'grass1': (lambda: grass(2, 220, .62, .32, (0x8a9640, 0xa9a653, 0x6f8638)), 96),
+    'grass2': (lambda: grass(3, 90, .3, .2, (0x6f8a39, 0x88a044)), 96), 'reed0': (lambda: grass(4, 150, 1.05, .34, (0x6f8a3c, 0x8a9c48, 0xa7a35a), 9), 96),
+    'flower0': (lambda: flowers(3, 0xe9d9a0), 96), 'flower1': (lambda: flowers(4, 0xd9772f), 96),
+    'boulder0': (lambda: boulder(2, .55), 96), 'boulder1': (lambda: boulder(7, .8, 4), 96), 'boulder2': (lambda: boulder(13, .38, 2), 96),
+    'pebble0': (lambda: pebbles(1), 96), 'pebble1': (lambda: pebbles(6), 96), 'log0': (lambda: log(1), 96),
+    'cliff0': (lambda: cliff(1, 4.4, 4.6, 30), 70), 'cliff1': (lambda: cliff(4, 4.4, 5.6, 26, slim=.36, crown=.3), 70), 'cliff2': (lambda: cliff(9, 4.4, 3.9, 34, slim=.3, crown=.55), 70),
+    'cliff3': (lambda: cliff(23, 4.4, 5.0, 22, slim=.4, crown=.36), 70),
+    'outcrop0': (lambda: outcrop(3, 2.0, 1.9, 13), 70), 'outcrop1': (lambda: outcrop(8, 2.0, 2.4, 11), 70), 'outcrop2': (lambda: outcrop(14, 2.0, 1.6, 15), 70),
+}
+
+if __name__ == '__main__':
+    for name, (build, density) in ITEMS.items():
+        if ONLY and not any(name.startswith(o) for o in ONLY):
+            continue
+        clear()
+        build()
+        capture(name, density, 44)
+    for name, build in TILES.items():
+        if ONLY and not any(name.startswith(o) for o in ONLY):
+            continue
+        clear()
+        capture_tile(name, build, 512 if FAST else 1152)
