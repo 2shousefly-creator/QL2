@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SPECS, X, Z, STRIKE_WARNING, ascent, descent, clamp, type Kind, type Side, type Faction } from './arsenal';
+import { SPECS, X, Z, ARTILLERY_AIM, STRIKE_WARNING, ascent, descent, clamp, type Kind, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
@@ -10,7 +10,10 @@ import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { COS, PITCH, SIN, View } from './view';
 
-type Batch = { body: T.InstancedMesh; part?: T.InstancedMesh; leg?: T.InstancedMesh; fit: number };
+type Batch = {
+  body: T.InstancedMesh; part?: T.InstancedMesh; leg?: T.InstancedMesh; fit: number;
+  tubes?: { mesh: T.InstancedMesh; offset: number };
+};
 const remembered = new T.Color(.215,.257,.32);
 const charred = new T.Color(.31,.24,.19);
 const normal = new T.Color(1, 1, 1);
@@ -37,7 +40,7 @@ export class Battlefield {
   });
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
-    private reduced: boolean, sand: HTMLImageElement | null) {
+    private reduced: boolean, sand: HTMLImageElement | null, land: Battle['land']) {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
@@ -53,7 +56,7 @@ export class Battlefield {
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(0xfff8ed, 0xb9acc4, 1.86), sun, sun.target);
-    this.landscape = new Canyon(this.scene, this.material, sand);
+    this.landscape = new Canyon(this.scene, this.material, sand, land);
     this.vfx = new Effects(this.scene);
     const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
       new T.ShadowMaterial({ color: 0x000000, opacity: .29, depthWrite: false }));
@@ -62,6 +65,8 @@ export class Battlefield {
     this.scene.add(shade,this.preview);
     this.camera.rotation.x = -PITCH;
   }
+
+  get fog() { return this.landscape.fog; }
 
   resize() {
     const { width, height } = this.view;
@@ -94,7 +99,7 @@ export class Battlefield {
       // Even protruding base plates and upgrade armour fit inside touching
       // foundations. The moving turret and barrel are free to overhang.
       let fit = 1;
-      if (spec.size) {
+      if (spec.size && kind !== 'tower' && kind !== 'bunker') {
         parts.body.computeBoundingBox();
         const {min,max} = parts.body.boundingBox!;
         fit = Math.min(2.9, (spec.radius-.025) / Math.max(-min.x,max.x,-min.z,max.z));
@@ -102,6 +107,7 @@ export class Battlefield {
       batch = { body: this.allocate(parts.body, max), fit };
       if (parts.part) batch.part = this.allocate(parts.part, max * (spec.radius < .6 ? 2 : 1));
       if (parts.leg) batch.leg = this.allocate(parts.leg,max*2);
+      if (parts.tubes) batch.tubes = {mesh:this.allocate(parts.tubes.geometry,max*2), offset:parts.tubes.offset};
       this.batches.set(key, batch);
     }
     return batch;
@@ -115,11 +121,17 @@ export class Battlefield {
     if (ghost.name !== kind) {
       ghost.clear();
       ghost.name = kind;
-      const {body,part,fit} = this.batch(kind,0,b.factions[0],1);
+      const {body,part,fit,tubes} = this.batch(kind,0,b.factions[0],1);
       for (const source of [body,part]) if (source) {
         const piece = new T.Mesh(source.geometry,this.previewPaint);
         piece.renderOrder = 2;
         ghost.add(piece);
+      }
+      if (tubes) for (const s of [-1,1]) {
+        const tube = new T.Mesh(tubes.mesh.geometry,this.previewPaint);
+        tube.position.x = s*tubes.offset;
+        tube.renderOrder = 2;
+        ghost.add(tube);
       }
       ghost.scale.set(fit,1,fit);
     }
@@ -136,7 +148,7 @@ export class Battlefield {
   }
 
   private drawActor(a: Actor, alpha: number, now: number, frozen = false, death = 0) {
-    const { body, part, leg, fit: baseFit } = this.batch(a.kind,a.side,a.faction,a.tier);
+    const { body, part, leg, tubes, fit: baseFit } = this.batch(a.kind,a.side,a.faction,a.tier);
     const m = this.transform;
     const air = a.spec.air, walking = a.spec.group === 0;
     const mobile = !!a.spec.speed && !death;
@@ -148,7 +160,7 @@ export class Battlefield {
     const x = a.oldX + (a.x-a.oldX)*alpha+a.stepX*drift;
     const z = a.oldZ + (a.z-a.oldZ)*alpha+a.stepZ*drift;
     const dip = walking ? .024*Math.sin(phase)+.071*Math.abs(stride)-.071*recoil :
-      leg ? .118*Math.abs(stride)-.055*recoil : .024*stride-.033*recoil;
+      leg ? .118*Math.abs(stride)-.055*recoil : .024*stride;
     const bob = air ? Math.sin(phase)*.132 : dip;
     const collapse = clamp((death-.53)/.47,0,1);
     const ground = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-death*death*1.34)) : elevation(a)+.16;
@@ -168,7 +180,8 @@ export class Battlefield {
     const roll = air ? bank+.032*Math.sin(phase*.8) : walking ? stride*.072 : stride*.018;
     const fall = death ? Math.min(1,death*1.72) : 0;
     m.scale.set(footprint,(walking ? fit : 1)*scale,footprint);
-    m.position.set(x-Math.sin(aim)*recoil*.082,y,z-Math.cos(aim)*recoil*.082);
+    // Recoil acts on the weapon, never the vehicle's contact point.
+    m.position.set(x,y,z);
     m.rotation.set(mobile ? pitch : walking ? -fall*1.51 : air ? fall*.91 : -.15*fall,
       yaw+(air ? death*1.9 : 0),mobile ? roll : fall*(a.id%2 ? 1:-1)*(air ? 1.15 : a.spec.size ? .15 : .35),'YXZ');
     const color = death ? charred : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
@@ -214,20 +227,29 @@ export class Battlefield {
         if (a.target?.spec.air) m.rotation.x -= .127;
       }
       if (a.kind === 'yard' && a.faction === 'ld') m.position.y += Math.sin(phase)*.12;
-      if (a.spec.gun === 'howitzer') m.scale.z *= .65 + .35 * clamp(a.locked / .45,0,1);
+      if (a.spec.gun === 'howitzer') m.scale.z *= .65 + .35 * clamp(a.locked/ARTILLERY_AIM,0,1);
       if (a.kind === 'apollo') {
         // Keep the rack pivot pinned to the two trunnions above the chassis.
-        const lift = .61 * clamp(a.locked/.45,0,1);
+        const lift = .61 * clamp(a.locked/ARTILLERY_AIM,0,1);
         m.rotation.x = -lift;
         m.position.y += 1.5*(1-Math.cos(lift));
         m.position.x += Math.sin(aim)*1.5*Math.sin(lift);
         m.position.z += Math.cos(aim)*1.5*Math.sin(lift);
       }
-      if (!spinner) {
+      if (!spinner && !tubes) {
         m.position.x -= Math.sin(aim) * a.kick * .18;
         m.position.z -= Math.cos(aim) * a.kick * .18;
       }
       this.commit(part, color, a);
+      if (tubes) {
+        const {x:cx,y:cy,z:cz} = m.position;
+        for (const s of [-1,1]) {
+          m.position.set(cx,cy,cz);
+          m.translateX(s*tubes.offset*footprint);
+          if (a.gunKick && a.barrel === s) m.translateZ(-a.kick*(leg ? .22 : .51));
+          this.commit(tubes.mesh,color,a);
+        }
+      }
     }
   }
 
@@ -277,6 +299,7 @@ export class Battlefield {
       batch.body.count = 0;
       if (batch.part) batch.part.count = 0;
       if (batch.leg) batch.leg.count = 0;
+      if (batch.tubes) batch.tubes.mesh.count = 0;
     }
     for (const a of b.actors) if (visible(a) && v.inView(a.x, a.z)) this.drawActor(a, delay / STEP, now);
     for (let i=this.wrecks.length-1;i>=0;i--) {
@@ -304,6 +327,7 @@ export class Battlefield {
       this.upload(batch.body);
       if (batch.part) this.upload(batch.part);
       if (batch.leg) this.upload(batch.leg);
+      if (batch.tubes) this.upload(batch.tubes.mesh);
     }
     this.drawPreview(b,plan);
     this.renderer.render(this.scene, cam);

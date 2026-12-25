@@ -1,10 +1,12 @@
-import { CELL, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, shore, FORESTS, BRIDGES, RIDGES, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, artillery, ARTILLERY_AIM, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, shore, BRIDGES, SPECS, X, Z, clamp } from './arsenal';
 import { zoneBounds, OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { ready, visible, seenBy, elevation, upgradeOf } from './battle';
 import type { Commander } from './commander';
-import { FOG_H, FOG_W, LIT, DARK, type Recon } from './recon';
+import { DARK } from './recon';
+import type { FogFade } from './fog';
+import type { Landscape } from './landscape';
 import { paintCanvas } from './mesh';
 import { SIN } from './view';
 
@@ -170,6 +172,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         bar(x, y, width, 1 - a.build / a.buildTime, amber);
       } else {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
+        if (chosen && artillery(a.kind) && a.locked > 0 && a.reload < ARTILLERY_AIM) {
+          const aim = Math.min(a.locked,ARTILLERY_AIM - Math.max(0,a.reload));
+          bar(x,y+5,width,aim/ARTILLERY_AIM,amber);
+        }
         const job = upgradeOf(a);
         if (a.upgrading && job && !a.side) {
           bar(x,y-6,width,1-a.upgrading/job[1],amber);
@@ -275,28 +281,14 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
 }
 
-const radarMasks = new WeakMap<Recon,{ctx:CanvasRenderingContext2D; pixels:ImageData; version:number}>();
-function radarCover(map: Recon) {
-  let layer = radarMasks.get(map);
-  if (!layer) {
-    const ctx = paintCanvas(FOG_W,FOG_H);
-    layer = {ctx,pixels:ctx.createImageData(FOG_W,FOG_H),version:-1};
-    radarMasks.set(map,layer);
-  }
-  if (layer.version !== map.version) {
-    const data = layer.pixels.data;
-    for (let i=0;i<map.mask.length;i++) data[i*4+3] = map.mask[i] === DARK ? 255 : map.mask[i] === LIT ? 0 : 137;
-    layer.ctx.putImageData(layer.pixels,0,0);
-    layer.version = map.version;
-  }
-  return layer.ctx.canvas;
-}
-
-export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
-  const { b, view: v } = cmd;
-  const colors = palette[b.factions[0]];
-  const scale = ctx.canvas.width / (X * 2);
-  ctx.setTransform(scale, 0, 0, scale, ctx.canvas.width / 2, ctx.canvas.height / 2);
+// The terrain is static for a match. Cache the curved forest footprints
+// so animating fog doesn't redraw hundreds of paths on each radar update.
+const charts = new WeakMap<Landscape,HTMLCanvasElement>();
+function radarTerrain(land: Landscape) {
+  const cached = charts.get(land);
+  if (cached) return cached;
+  const ctx = paintCanvas(X*4,Z*4);
+  ctx.setTransform(2,0,0,2,X*2,Z*2);
   ctx.fillStyle = '#3c3934';
   ctx.fillRect(-X, -Z, 2 * X, 2 * Z);
   ctx.fillStyle = '#1f636a';
@@ -304,18 +296,28 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander) {
   ctx.fillStyle = '#ad9675';
   for (const z of BRIDGES) ctx.fillRect(-5, z - 2.4, 10, 4.8);
   ctx.fillStyle = '#191f23';
-  for (const r of RIDGES) {
+  for (const r of land.ridges) {
     ctx.beginPath();
     ctx.arc(r.x, r.z, r.radius, 0, 6.29);
     ctx.fill();
   }
   ctx.fillStyle = '#365c39';
-  for (const r of FORESTS) {
+  for (const grove of land.groves) for (const r of grove.patches) {
     ctx.beginPath();
     ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);
     ctx.fill();
   }
-  ctx.drawImage(radarCover(b.recon),-X,-Z,X*2,Z*2);
+  charts.set(land,ctx.canvas);
+  return ctx.canvas;
+}
+
+export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogFade) {
+  const { b, view: v } = cmd;
+  const colors = palette[b.factions[0]];
+  const scale = ctx.canvas.width / (X * 2);
+  ctx.setTransform(scale, 0, 0, scale, ctx.canvas.width / 2, ctx.canvas.height / 2);
+  ctx.drawImage(radarTerrain(b.land),-X,-Z,X*2,Z*2);
+  ctx.drawImage(fog.radar(),-X,-Z,X*2,Z*2);
   ctx.fillStyle = amber;
   for (const c of b.crates) if (c.respawn <= b.time && b.lit(c)) ctx.fillRect(c.x-1.45,c.z-1.45,2.9,2.9);
   ctx.fillStyle = '#8493a5';

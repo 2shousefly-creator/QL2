@@ -1,6 +1,6 @@
 import {
-  BRIDGES, BUILD_LIMIT, CELL, CRATES, FORESTS, HOME, HQ_CAP, HQ_INCOME, GUARD, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, RELAYS, ROSTER, SPECS, X, Z,
-  altitude, clamp, dist2, heading, hqX, shortTurn, isAA, world,
+  BRIDGES, BUILD_LIMIT, CELL, CRATES, HOME, HQ_CAP, HQ_INCOME, GUARD, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, RELAYS, ROSTER, SPECS, X, Z,
+  altitude, artillery, ARTILLERY_AIM, SUPPORT_RANGE, clamp, dist2, heading, hqX, shortTurn, isAA, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, hqIncome, profile, rankOf, statsOf, type Career, type Levels } from './career';
@@ -8,6 +8,7 @@ import { Contacts, footprint, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { Paths } from './navigation';
+import { Landscape } from './landscape';
 import { advanceCombat, advanceShots, cast, combatState, fire, rangeOf, type CombatState } from './combat';
 
 export const STEP = 1 / 30;
@@ -21,10 +22,11 @@ export const REPAIR_COST = .16;
 export const PEACE_TIME = 6;
 export const repairWait = (a: Actor, time: number) => Math.max(0,Math.ceil(a.lastHit+PEACE_TIME-time-1e-6));
 export const sightOf = (a: Actor, moving = a.moving) => a.spec.sight + (a.kind === 'dragonfly' && !moving ? world(3) : 0);
+export type StopOrder = 'hold' | 'silent';
 export type Order = Point & { focus: Actor | null; rush: boolean; route?: Point[]; approach?: Point };
 export type Actor = Point & CombatState & {
   id: number; side: Side; faction: Faction; kind: Kind; spec: Profile; radius: number; box: Footprint;
-  tier: number; hold: boolean; guardPost: Point | null; upgrading: number; buildTime: number;
+  tier: number; stance: 'free' | StopOrder; assisting: boolean; guardPost: Point | null; upgrading: number; buildTime: number;
   hp: number; build: number; queue: Unit[]; production: number; rally: Point | null;
   oldX: number; oldZ: number; stepX: number; stepZ: number; yaw: number; aim: number; oldYaw: number; oldAim: number; moving: boolean;
   stride: number; kick: number; hit: number; reload: number; vision: number; repairing: boolean;
@@ -74,8 +76,9 @@ export class Battle {
   }
   lit(p: Point) { return this.recon.state(p) === LIT; }
 
-  readonly paths = new Paths();
-  readonly grid = new ConstructionGrid();
+  readonly land = new Landscape();
+  readonly paths = new Paths(this.land);
+  readonly grid = new ConstructionGrid(this.land);
   private contacts = new Contacts();
   readonly armies = [team(), team()];
   readonly hqs: Actor[] = [];
@@ -92,7 +95,8 @@ export class Battle {
   winner: Side | null = null;
   alert = '';
   alertUntil = 0;
-  attackUntil = 0;
+  readonly attacked = new Set<Actor>();
+  private spotters: Actor[] = [];
   private serial = 0;
   private tick = 0;
   private wave = 0;
@@ -133,7 +137,7 @@ export class Battle {
     for (const site of this.relays) {
       const guard = (kind: Unit,x: number,z: number) => {
         const a = this.spawn(kind,GUARD,x,site.z+z);
-        a.hold = true;
+        a.stance = 'hold';
         a.guardPost = site;
         a.aim = a.oldAim = a.yaw = a.oldYaw = x < 0 ? -Math.PI/2 : Math.PI/2;
         site.guards.push(a);
@@ -170,7 +174,7 @@ export class Battle {
     const actor: Actor = {
       box: footprint(kind,spec.radius), ...combatState(kind, spec), faction, buildTime, upgrading: 0,
       id: ++this.serial, side, kind, spec, x, z, oldX: x, oldZ: z, stepX:0, stepZ:0, radius: spec.radius,
-      tier: 1, hold: false, guardPost: null, hp: spec.hp * (building ? .2 : 1), build: buildTime,
+      tier: 1, stance: 'free', assisting: false, guardPost: null, hp: spec.hp * (building ? .2 : 1), build: buildTime,
       yaw, aim: yaw, oldYaw: yaw, oldAim: yaw, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0, repairing: false,
       rally: !side && spec.production ? this.globalRally : null, queue: [], production: 0, target: null, order: null, next: null,
       navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0,
@@ -321,10 +325,40 @@ export class Battle {
     return '';
   }
 
+  halt(units: Actor[], stance: StopOrder) {
+    for (const a of units) {
+      if (a.side || !a.spec.speed || !alive(a)) continue;
+      a.stance = stance;
+      a.order = a.next = null;
+      a.assisting = a.moving = false;
+      a.oldX = a.x; a.oldZ = a.z;
+      a.pushX = a.pushZ = a.stepX = a.stepZ = 0;
+      a.scanAt = a.navigateAt = a.passUntil = 0;
+      if (a.kind === 'vulcan') a.boost = a.lift = 0;
+      if (stance === 'silent' || !a.target || dist2(a,a.target) > (rangeOf(a,a.target)+a.target.radius)**2) {
+        a.target = null;
+        a.locked = 0;
+      }
+      if (stance === 'silent') {
+        if (a.cast) { a.cast = null; a.cooldown = 0; }
+        a.flameEnd = a.flameTick = a.salvoEnd = 0;
+        a.kick = 0;
+      }
+    }
+    // A queued rocket can still be stopped. A projectile in flight cannot.
+    if (stance === 'silent') this.shots = this.shots.filter(s => s.age > 0 || s.source.stance !== 'silent');
+  }
+
   command(units: Actor[], p: Point, focus: Actor | null = null, rush = false) {
     // A formation shares the long route. Individual destinations become
     // relevant only near arrival, avoiding a full flood per soldier.
     const approach = units.length > 5 ? this.paths.snap(p) : undefined;
+    // A relocation or a new focus cancels only the unlaunched part of
+    // an Apollo volley. Never emit rockets from the old launch position.
+    for (const a of units) if (a.salvoEnd > this.time && (!focus || focus !== a.target)) {
+      this.shots = this.shots.filter(s => s.age > 0 || s.source !== a);
+      a.salvoEnd = 0;
+    }
     const spacing = [0,0], counts = [0,0];
     for (const a of units) if (a.spec.speed) {
       const layer = Number(a.spec.air);
@@ -338,7 +372,12 @@ export class Battle {
         x: clamp(p.x + Math.cos(angle) * dist, -X + 1.6, X - 1.6),
         z: clamp(p.z + Math.sin(angle) * dist, -Z + 1.6, Z - 1.6),
       };
-      a.hold = false;
+      if (!a.side && a.cast && a.stance === 'hold') {
+        a.cast = null;
+        a.cooldown = 0;
+      }
+      a.stance = 'free';
+      a.assisting = false;
       a.order = { ...(a.spec.air ? point : this.paths.snap(point)), focus: focus && canHit(a, focus) ? focus : null, rush, approach };
       // Discard the previous path and aiming setup when switching orders.
       // Repeating the same attack must not restart artillery deployment.
@@ -461,7 +500,7 @@ export class Battle {
       a.covered = emitters.some(b => a.side === b.side && a !== b && dist2(a,b) <= b.spec.detect ** 2);
       const hide = a.kind === 'lynx' ? 5 : a.kind === 'owl' ? 6 : 0;
       a.hidden = !!hide && this.time - a.lastFire >= hide && this.time >= a.exposed &&
-        FORESTS.some(r => dist2(a,r) <= r.radius ** 2);
+        this.land.inForest(a.x,a.z);
       a.vision = 0;
       for (const observer of a.hidden ? this.actors : guards) {
         if (seenBy(a,observer.side) || !ready(observer)) continue;
@@ -489,48 +528,77 @@ export class Battle {
     this.recon.forgetVisible(this.time);
   }
 
+  // Share only first-hand sightings. Hearing a report does not turn the
+  // recipient into a new scout five cells farther down the line.
+  private nearbySpotters(a: Actor) {
+    const list = this.spotters;
+    list.length = 0;
+    for (const ally of this.actors) {
+      if (ally !== a && ally.side === a.side && ready(ally) && dist2(a,ally) <= SUPPORT_RANGE**2)
+        list.push(ally);
+    }
+    return list;
+  }
+
   private acquire(a: Actor, moving: boolean) {
     const focus = a.order?.focus;
     if (focus && (!alive(focus) || !seenBy(focus,a.side))) {
       a.order!.focus = null;
       a.target = null;
+      a.scanAt = 0;
     }
     const rush = !!a.order?.rush;
+    const pursue = !!a.spec.speed && a.stance === 'free' && !rush;
     const airFirst = isAA(a.kind) || (a.kind === 'atlas' && rush);
     const fighter = a.spec.group === 4;
-    // A player's explicit target outranks automatic anti-air preferences.
     if (a.order?.focus && (!a.side || !airFirst)) return a.order.focus;
     if (rush && !a.spec.mobile) return null;
-    // Movement is resolved after acquisition. Use moving range now so a
-    // Jaguar cannot lock onto a target only its stationary gun could hit.
-    const range = rangeOf(a,undefined,rush);
-    const reach = a.spec.speed && !a.hold && !rush ? Math.max(sightOf(a,moving), range) : range;
-    if (a.target && (!alive(a.target) || !seenBy(a.target,a.side) ||
-        dist2(a,a.target) > ((rush ? rangeOf(a,a.target,true) : reach) + a.target.radius) ** 2)) {
-      a.target = null;
-      if (rush) a.scanAt = 0;
+    const sight = sightOf(a,moving);
+    const current = a.target;
+    if (current) {
+      const range = rangeOf(a,current,rush);
+      const reach = pursue ? Math.max(sight,range) : range;
+      const d = dist2(a,current);
+      if (!alive(current) || !seenBy(current,a.side) ||
+          (!(pursue && a.assisting) && d > (reach + current.radius)**2)) {
+        a.target = null;
+        a.assisting = false;
+        a.scanAt = 0;
+      } else if (artillery(a.kind) && d <= (range+current.radius)**2) {
+        // Do not keep resetting a valid firing solution as enemies cross.
+        return current;
+      }
     }
     if (a.scanAt <= this.time) {
       a.scanAt = this.time + .2 + (a.id % 5) * .023;
-      let best = Infinity;
-      a.target = null;
+      let best = Infinity, chosen: Actor | null = null, assist = false;
+      let spotters: Actor[] | undefined;
       for (const b of this.actors) {
-        if (a.side === b.side || !seenBy(b,a.side) || !alive(b) || !canHit(a, b)) continue;
-        // A guard stays on its post. Passing the next bridge is safe
-        // unless the column itself opens fire on this garrison.
+        if (a.side === b.side || !seenBy(b,a.side) || !alive(b) || !canHit(a,b)) continue;
         if (a.guardPost && b.target?.guardPost !== a.guardPost &&
             dist2(a.guardPost,b) > world(8)**2) continue;
-        const d = dist2(a, b);
-        if (d > (reach + b.radius) ** 2) continue;
-        const inRange = d <= (rangeOf(a,b,rush) + b.radius) ** 2;
-        if (!inRange && (a.hold || rush)) continue;
+        const d = dist2(a,b);
+        const inRange = d <= (rangeOf(a,b,rush) + b.radius)**2;
+        if (!inRange && !pursue) continue;
+        const ownSight = b.hidden ? Math.min(sight,a.spec.detect) : sight;
+        const needsScout = !inRange && d > ownSight**2;
+        if (needsScout && !(a.assisting && a.target === b)) {
+          spotters ??= this.nearbySpotters(a);
+          if (!spotters.some(u => {
+            const r = b.hidden ? Math.min(sightOf(u),u.spec.detect) : sightOf(u);
+            return r > 0 && dist2(u,b) <= r*r;
+          }) && (b.hidden || !this.relays.some(r => r.owner === a.side &&
+            dist2(a,r) <= SUPPORT_RANGE**2 && dist2(r,b) <= SITE_SIGHT**2))) continue;
+        }
         const score = d / (CELL * CELL) + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
           - (airFirst && b.spec.air && inRange ? 2000 : 0)
           - (fighter ? b.spec.air ? 1200 : b.spec.group === 1 || b.spec.group === 2 ? 550 : 0 : 0);
-        if (score < best) { best = score; a.target = b; }
+        if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
       }
+      a.target = chosen;
+      a.assisting = assist;
     }
-    if (a.order?.focus && !(a.target?.spec.air && dist2(a,a.target) <= (range + a.target.radius) ** 2))
+    if (a.order?.focus && !(a.target?.spec.air && dist2(a,a.target) <= (rangeOf(a,a.target,rush) + a.target.radius) ** 2))
       return a.order.focus;
     return a.target;
   }
@@ -563,6 +631,20 @@ export class Battle {
   }
 
   private sortie(a: Actor, target: Actor | null) {
+    if (a.stance !== 'free' && !a.landed) {
+      // Stationary fighters can pivot but cannot start an attack pass
+      // or leave for a runway until given a new order.
+      if (target && a.ammo && a.stance === 'hold') {
+        const turn = shortTurn(heading(a,target)-a.yaw);
+        a.yaw += clamp(turn,-STEP*3,STEP*3);
+        a.aim = a.yaw;
+        if (Math.abs(turn) < .21 && a.reload <= 0 && dist2(a,target) <= (a.spec.range+target.radius)**2) {
+          fire(this,a,target);
+          a.ammo--;
+        }
+      }
+      return;
+    }
     if (!a.ammo) {
       // Reserve two separate parking spots per surviving runway. An excess
       // fighter waits until a strip is rebuilt or another slot is released.
@@ -614,7 +696,7 @@ export class Battle {
     // Fly through the attack line, bank out, then turn in for another pass.
     if (d < 2.2 ** 2 && this.time >= a.passUntil) a.passUntil = this.time + 1.25;
     const run = a.passUntil > this.time;
-    const waypoint = a.order && !a.order.focus && (a.order.rush || !a.side);
+    const waypoint = a.order && !a.order.focus && (a.order.rush || (!a.side && !a.assisting));
     if (waypoint) this.walk(a,null);
     else this.fly(a,run ? { x: a.x + Math.sin(a.yaw) * 5, z: a.z + Math.cos(a.yaw) * 5 } : target);
     a.aim = a.yaw;
@@ -633,6 +715,11 @@ export class Battle {
   }
 
   private engage(a: Actor, previousMove: boolean) {
+    if (a.stance === 'silent') {
+      if (a.landed) this.sortie(a,null);
+      return;
+    }
+    if (a.salvoEnd > this.time) return;
     const previous = a.target;
     const target = a.ammo ? this.acquire(a,previousMove) : null;
     if (previous !== target) {
@@ -642,12 +729,12 @@ export class Battle {
     }
     a.target = target;
     if (a.spec.group === 4) { this.sortie(a, target); return; }
-    const movingFire = a.spec.mobile || (a.kind === 'atlas' && target?.spec.air);
+    const movingFire = a.spec.mobile;
     // A direct move takes precedence even over a Jaguar's siege bonus.
     const siege = !a.order?.rush && a.kind === 'jaguar' && target && dist2(a,target) <= (rangeOf(a,target,false)+target.radius)**2;
-    const travel = a.order && !a.order.focus && (a.order.rush || (movingFire && !a.side && !siege));
+    const travel = a.order && !a.order.focus && (a.order.rush || (movingFire && !a.side && !siege && !a.assisting));
     let inRange = target && dist2(a, target) <= (rangeOf(a,target,!!previousMove && !siege) + target.radius) ** 2;
-    if (a.spec.speed && !a.hold) {
+    if (a.spec.speed && a.stance === 'free') {
       if (travel) this.walk(a,null);
       else if (!inRange && (target || a.order)) {
         if (target && a.kind === 'vulcan' && a.boostReady <= this.time && dist2(a,target) <= (a.spec.sight + target.radius) ** 2) {
@@ -666,7 +753,8 @@ export class Battle {
       return;
     }
     a.locked += STEP;
-    const setup = a.kind === 'artemis' ? .5 : (a.spec.gun === 'howitzer' || a.kind === 'apollo') ? .45 : a.kind === 'owl' ? .25 : 0;
+    // A stable target can be aimed at during the last part of a reload.
+    const setup = artillery(a.kind) ? ARTILLERY_AIM : a.kind === 'artemis' ? .5 : a.kind === 'owl' ? .25 : 0;
     if (a.reload <= 0 && a.locked >= setup && Math.abs(turn) < .21) fire(this,a,target);
   }
 
@@ -790,6 +878,7 @@ export class Battle {
   step() {
     if (this.winner != null) return;
     this.time += STEP;
+    for (const building of this.attacked) if (this.time - building.lastHit >= 4) this.attacked.delete(building);
     if (++this.tick % 6 === 0) {
       this.gather();
       this.supportHealing();

@@ -1,4 +1,4 @@
-import { BUILDINGS, TROOPS, SPECS, HQ_INCOME, INCOME_STEP, cells, world, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, HQ_INCOME, INCOME_STEP, cells, world, nameOf, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -63,7 +63,7 @@ export function research(c: Career, kind: Kind, stat: Stat, delta: 1 | -1): Care
 
 const round = (n: number) => Math.round(n * 100) / 100;
 export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'): Profile {
-  const s = SPECS[kind], p = { ...s };
+  const s = SPECS[kind], p = { ...s, name: nameOf(kind,faction) };
   const lv = (k: Stat) => Math.min(10, levels[k] ?? 0);
   for (const key of STATS) {
     const add = s.growth[key] * lv(key);
@@ -75,9 +75,8 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   }
   if (kind === 'super') {
     p.gun = faction === 'kc' ? 'nuke' : 'orbital';
-    p.name = faction === 'kc' ? 'Tên Lửa Hạt Nhân' : 'Hệ Thống Không Gian';
   }
-  if (kind === 'bunker' && faction === 'ld') p.gun = 'rocket';
+  if (kind === 'tower' && faction === 'ld') p.height = 2.6;
   if (kind === 'hq') p.income += INCOME_STEP * lv('income');
   if (s.production) p.production = 100 / (1 - .03 * lv('production'));
   if (kind === 'yard') {

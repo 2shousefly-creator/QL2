@@ -1,6 +1,6 @@
 import { clamp, SPECS, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { cast, skillName } from './combat';
-import { alive, Battle, elevation, canHit, ready, visible, type Actor } from './battle';
+import { alive, Battle, elevation, canHit, ready, visible, type StopOrder, type Actor } from './battle';
 import { snapBuilding } from './construction';
 import { View, COS, SIN } from './view';
 import type { AudioBus } from './audio';
@@ -23,7 +23,7 @@ export class Commander {
   selected: Actor[] = [];
   aimPoint: Point | null = null;
 
-  get caster() { return this.selected.find(a => !a.side && !!skillName(a) && ready(a) && !a.cast && !a.cooldown); }
+  get caster() { return this.selected.find(a => !a.side && a.stance !== 'silent' && !!skillName(a) && ready(a) && !a.cast && !a.cooldown); }
 
   private aim(p: Point) {
     if (this.caster?.kind === 'super' && !this.b.explored(p)) {
@@ -234,30 +234,31 @@ export class Commander {
     this.refresh();
   }
 
-  stop() {
+  stop(stance: StopOrder) {
     if (!this.army) return;
-    this.forgetTap();
-    const hold = !this.selected.every(a => a.hold);
-    for (const a of this.selected) {
-      a.order = a.target = a.next = null;
-      a.hold = hold;
-    }
-    this.mode = null;
-    this.b.notify(hold ? 'Giữ vị trí' : 'Tự động truy kích');
+    this.resetTools();
+    this.marker = null;
+    this.b.halt(this.selected,stance);
+    this.b.notify(stance === 'silent' ? 'Im lặng' : 'Giữ vị trí');
     this.refresh();
   }
 
   // A retreat applies to the whole selection, including units that have
   // not acquired a target yet. Redirecting it must not resume pursuit.
   private get prioritizeMove() {
-    return this.mode === 'rush' || this.selected.some(a => a.target || a.order?.focus || a.order?.rush || a.cast);
+    return this.mode === 'rush' || this.selected.some(a => a.stance !== 'free' || a.target || a.order?.focus || a.order?.rush || a.cast);
   }
 
   order(point: Point, enemy: Actor | null = null, rush = false) {
     if (!this.army) return;
     this.forgetTap();
-    // Filter the recipients of the command, never the player's selection.
-    const units = enemy ? this.selected.filter(a => canHit(a, enemy)) : this.selected;
+    // The attack replaces a stop order for the whole selection. Units
+    // without a suitable weapon must not march up to an invalid target.
+    if (enemy) for (const a of this.selected) if (a.stance !== 'free' && !canHit(a,enemy)) {
+      a.stance = 'free';
+      a.scanAt = 0;
+    }
+    const units = enemy ? this.selected.filter(a => canHit(a,enemy)) : this.selected;
     if (!units.length) {
       this.b.notify('Đơn vị đã chọn không đánh được mục tiêu này');
       this.refresh();

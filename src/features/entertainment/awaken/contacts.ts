@@ -63,6 +63,11 @@ function intersect(a: Footprint,b: Footprint,dx: number,dz: number,out: Point, m
   return true;
 }
 
+// Stopped units and crews working a stationary weapon absorb no part
+// of a collision correction. Their neighbours must go around them.
+const anchored = (a: Actor) => a.stance !== 'free' || a.landed || !!a.cast ||
+  (!a.spec.mobile && !a.moving && (a.locked > 0 || a.kick > 0));
+
 export class Contacts {
   private delta = {x:0,z:0};
   private bodies: Actor[] = [];
@@ -91,7 +96,7 @@ export class Contacts {
         const p = this.exit(a,actors,paths);
         a.oldX = a.x = p.x;
         a.oldZ = a.z = p.z;
-        a.pushX = a.pushZ = 0;
+        a.pushX = a.pushZ = a.stepX = a.stepZ = a.locked = 0;
       }
       if (a.order && !paths.open(a.order.x,a.order.z)) Object.assign(a.order,paths.snap(a.order));
     }
@@ -131,7 +136,7 @@ export class Contacts {
     for (const a of actors) {
       if (a.hp <= 0 || !a.spec.speed) continue;
       orient(a);
-      if (!a.cast && !a.landed) this.shift(a,a.pushX,a.pushZ,paths);
+      if (!anchored(a) && (a.pushX || a.pushZ)) this.shift(a,a.pushX,a.pushZ,paths);
       list.push(a);
       largest = Math.max(largest,a.box.bound);
     }
@@ -140,12 +145,12 @@ export class Contacts {
       let moved = false;
       list.sort((a,b)=>a.x-b.x);
       for (let i=0;i<list.length;i++) {
-        const a = list[i];
+        const a = list[i], fixedA = anchored(a);
         for (let j=i+1;j<list.length;j++) {
           const b = list[j];
           if (b.x-a.x > a.box.bound+largest+.06) break;
           if (a.spec.air !== b.spec.air || (a.spec.air && Math.abs(a.lift-b.lift)>1.2)) continue;
-          const fixedA = a.side === 2 || a.cast || a.landed, fixedB = b.side === 2 || b.cast || b.landed;
+          const fixedB = anchored(b);
           if (fixedA && fixedB) continue;
           if (!intersect(a.box,b.box,a.x-b.x,a.z-b.z,push)) continue;
           const share = fixedA ? 0 : fixedB ? 1 : .5;
@@ -158,7 +163,7 @@ export class Contacts {
             this.shift(a,dx*rest,dz*rest,paths);
           moved = true;
         }
-        if (!a.spec.air) for (const base of this.buildings) {
+        if (!fixedA && !a.spec.air) for (const base of this.buildings) {
           if (intersect(a.box,base.box,a.x-base.x,a.z-base.z,push)) {
             this.shift(a,push.x,push.z,paths);
             moved = true;

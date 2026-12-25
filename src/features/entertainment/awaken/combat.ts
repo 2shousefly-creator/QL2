@@ -1,14 +1,14 @@
-import { clamp, dist2, heading, isAA, MAMMOTH_SPEED, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
+import { clamp, dist2, heading, isAA, MAMMOTH_SPEED, APOLLO_SPEED, mounts, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
 import { alive, aimHeight, elevation, flight, ready, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 const MISSILE_LIFE = 6;
 // Ground batteries use the same guided round against surface targets.
-// Tyr, Atlas, Leviathan, Seraphim and Hawk/Valkyrie only guide against air.
+// Atlas, Leviathan and Seraphim reserve their guided rounds for fighters.
 const AA_SPEED = world(13 * .85);
-const APOLLO_SPEED = world(19 * .5);
+const BULLET_SPEED = world(48);
 export const combatState = (kind: Kind, s: Profile) => ({
-  fired: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
+  fired: 0, barrel: 1, gunKick: false, salvoEnd: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
   hidden: false, covered: false, exposed: 0, shield: kind === 'atlas' ? s.hp * .2 : 0,
   burnUntil: 0, burn: 0, nextBurn: 0, burner: null as Actor | null, slow: 0,
   flameNext: 6, flameEnd: 0, flameTick: 0,
@@ -17,12 +17,13 @@ export const combatState = (kind: Kind, s: Profile) => ({
 });
 export type CombatState = ReturnType<typeof combatState>;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
-  a.kind === 'atlas' && b?.spec.air ? world(5) : a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
+  a.kind === 'atlas' && b?.spec.group === 4 ? world(5) : a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
 export const skillName = (a: Actor) => a.kind === 'leviathan' ? 'Hủy Diệt' :
   a.kind === 'seraphim' ? 'Trừng Phạt' : a.kind === 'super' ? a.spec.name : '';
 export const skillRadius = (a: Actor) => a.kind === 'super' ? a.spec.splash : world(3);
 
 export function cast(b: Battle, a: Actor, p: Point) {
+  if (a.stance === 'silent') return 'Đang im lặng';
   if (!ready(a) || a.cast || a.cooldown > 0 || !skillName(a)) return 'Kỹ năng chưa sẵn sàng';
   if (Math.abs(p.x) > X || Math.abs(p.z) > Z) return 'Ngoài biên chiến trường';
   const strategic = a.kind === 'super';
@@ -45,21 +46,27 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   damage: number, radius: number, delay = 0, pierce = 0, tube = 0) {
   const long = gun === 'howitzer' || gun === 'cannon' || gun === 'sniper';
   const salvo = gun === 'salvo';
-  const len = salvo ? .93 : gun === 'howitzer' ? 2.94 : a.kind === 'artemis' ? 0 :
+  const mount = a.kind === 'tower' || a.kind === 'bunker' ? mounts[a.kind][a.faction] :
+    a.kind === 'atlas' && gun === 'burst' ? mounts.atlas : null;
+  const heavyGun = gun === 'burst' && (a.kind === 'leviathan' || a.kind === 'seraphim');
+  const len = mount ? mount.forward : heavyGun ? 2.04 :
+    salvo ? .93 : gun === 'howitzer' ? 2.94 : a.kind === 'artemis' ? 0 :
     a.kind === 'zeus' || a.kind === 'jaguar' ? 2.46 : a.kind === 'owl' ? 1.73 :
-    a.kind === 'bunker' ? (gun==='cannon' ? 7.04 : 2.65) : a.kind==='tower' ? 4.58 :
     a.kind === 'sam' ? 1.61 : a.spec.group===0 ? 1 : a.radius*(long ? 1.9 : 1.06);
-  const lateral = salvo ? (tube%5-2)*.34 : a.kind === 'jaguar' ? (tube ? .26 : -.26) :
-    a.kind === 'tower' || a.kind === 'sam' ? (a.fired%2 ? 1:-1)*.997 :
+  const lateral = mount ? a.barrel * mount.offset :
+    heavyGun ? a.barrel * (a.kind === 'leviathan' ? .73 : .35) :
+    salvo ? (tube%5-2)*.34 : a.kind === 'jaguar' ? (tube ? .26 : -.26) :
+    a.kind === 'sam' ? (a.fired%2 ? 1:-1)*.997 :
     a.kind === 'tyr' ? (a.fired%2 ? .405:-.405) : a.kind==='owl' ? -.234 : 0;
   const x = a.x + Math.sin(a.aim)*len + Math.cos(a.aim)*lateral;
   const z = a.z + Math.cos(a.aim)*len - Math.sin(a.aim)*lateral;
-  const y = a.kind === 'artemis' ? 2.39 : a.kind==='sam' ? 3.04 :
-    a.kind==='tower' ? 2.76 : salvo ? 2.19 + Math.floor(tube/5)*.28 : elevation(a) + a.spec.height * (gun === 'howitzer' ? 1.49 : .74);
+  const y = mount ? mount.height+.16 : heavyGun ? elevation(a)+.61 :
+    a.kind === 'artemis' ? 2.39 : a.kind==='sam' ? 3.04 :
+    salvo ? 2.19 + Math.floor(tube/5)*.28 : elevation(a) + a.spec.height * (gun === 'howitzer' ? 1.49 : .74);
   const guided = !!target && (isAA(a.kind) || (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
   const mode = !target ? 'area' : guided ? 'guided' : 'aimed';
   const distance = Math.sqrt(dist2(a,p));
-  const speed = guided ? AA_SPEED : gun === 'howitzer' ? MAMMOTH_SPEED : salvo ? APOLLO_SPEED :
+  const speed = guided ? AA_SPEED : gun === 'burst' ? BULLET_SPEED : gun === 'howitzer' ? MAMMOTH_SPEED : salvo ? APOLLO_SPEED :
     world(gun === 'grenade' ? 10 : gun === 'flame' ? 13 :
       gun === 'rocket' || gun === 'warhead' || gun === 'nova' || gun === 'plasma' ? 19 :
       gun === 'sniper' ? 87 : long ? 31 : 48);
@@ -94,14 +101,18 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
 export function fire(b: Battle, a: Actor, target: Actor) {
   const s = a.spec;
   const critical = a.kind === 'owl' && b.time - a.lastFire >= 6;
-  const gun = target.spec.air && (a.kind === 'atlas' || a.kind === 'leviathan' || a.kind === 'seraphim')
+  const gun = target.spec.group === 4 && (a.kind === 'atlas' || a.kind === 'leviathan' || a.kind === 'seraphim')
     ? 'rocket' : s.gun!;
   let rate = a.kind === 'jaguar' && !a.moving ? 2 : 1;
   if (a.kind === 'coyote' && (target.spec.group === 0 || target.spec.group === 3) &&
       b.actors.some(c => c !== a && c.side === a.side && c.kind === 'coyote' && c.target === target &&
         dist2(c,target) <= (c.spec.range + target.radius) ** 2)) rate = 1.15;
   a.fired++;
+  // A fighter interception consumes no turn in the alternating gun sequence.
+  a.gunKick = gun === 'burst' || a.kind === 'bunker';
+  if (a.gunKick) a.barrel *= -1;
   if (gun === 'salvo') {
+    a.salvoEnd = b.time + 9 * .075;
     for (let i=0;i<10;i++)
       launch(b,a,scatter(target,world(.8)),null,gun,s.damage/10,s.splash,i*.075,0,i);
   } else {
@@ -129,7 +140,7 @@ function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0)
   unit.hit = .5;
   unit.repairing = false;
   unit.lastHit = source.lastDamage = b.time;
-  if (!unit.side && !unit.spec.speed) b.attackUntil = b.time+4;
+  if (!unit.side && unit.spec.size) b.attacked.add(unit);
   if (unit.hp > 0) return;
   if (visible(unit)) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius,wreck:unit});
   if (source.side !== GUARD) b.armies[source.side].kills++;
@@ -198,7 +209,7 @@ function resolve(b: Battle, s: Shot) {
 function flameJet(b: Battle, a: Actor) {
   const target = a.target;
   if (a.flameNext <= b.time && target && alive(target) && !target.spec.air &&
-      dist2(a,target) <= (world(5)+target.radius)**2) {
+      dist2(a,target) <= (a.spec.range+target.radius)**2) {
     a.flameNext = b.time+6;
     a.flameEnd = b.time+2;
     a.flameTick = b.time;
@@ -210,8 +221,8 @@ function flameJet(b: Battle, a: Actor) {
   for (const u of b.actors) {
     if (u.side === a.side || !alive(u) || u.spec.air) continue;
     const dx = u.x-a.x, dz = u.z-a.z, along = dx*fx+dz*fz;
-    if (along <= 0 || along > world(5)+u.radius || Math.abs(dx*fz-dz*fx) > .56+along*.065+u.radius) continue;
-    hurt(b,u,a,a.spec.damage*2*(u.spec.group === 0 ? 1 : .3));
+    if (along <= 0 || dist2(a,u) > (a.spec.range+u.radius)**2 || Math.abs(dx*fz-dz*fx) > .56+along*.065+u.radius) continue;
+    hurt(b,u,a,a.spec.damage * a.spec.factors[u.spec.group] / 100);
   }
 }
 
@@ -224,7 +235,7 @@ export function advanceCombat(b: Battle, a: Actor) {
     } else { a.burn = 0; a.burner = null; }
   }
   if (a.kind === 'atlas' && b.time-Math.max(a.lastHit,a.lastFire,a.lastDamage) >= 8) a.shield = a.spec.hp*.2;
-  if (a.kind === 'heimdall') flameJet(b,a);
+  if (a.kind === 'heimdall' && a.stance !== 'silent') flameJet(b,a);
   if (a.kind === 'vulcan') {
     a.lift = a.boost > b.time ? 1.65 * Math.sin(Math.PI * (a.boost - b.time) / .55) : 0;
   }

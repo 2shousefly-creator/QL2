@@ -1,5 +1,6 @@
-import { CELL, hqX, CRATES, FORESTS, RELAYS, RIDGES, SITE_RADIUS, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
+import { CELL, hqX, CRATES, RELAYS, SITE_RADIUS, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
 import type { Actor } from './battle';
+import type { Landscape } from './landscape';
 
 const half = CELL / 2;
 const cols = Math.floor(X / CELL), rows = Math.floor(Z / CELL);
@@ -18,21 +19,18 @@ export function snapBuilding(kind: Base, point: Point) {
 
 // Terrain must clear the entire square. Access, in contrast, is measured
 // from a completed building to the centre of each square of the foundation.
-function terrainError(x: number, z: number) {
+function terrainError(land: Landscape, x: number, z: number) {
   if (Math.abs(x) + half > X - 1 || Math.abs(z) + half > Z - 1) return OUT_OF_BOUNDS;
   for (let j = .5; j < CELL; j++) {
     if (Math.abs(x) - half < shore(z - half + j) + 1.5) return 'Không thể xây trên sông hoặc cầu';
   }
   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
-  if (RIDGES.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
-  if (FORESTS.some(r => distance(r) < r.radius ** 2)) return 'Vướng rừng';
+  if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
+  if (land.inForest(x,z,half)) return 'Vướng rừng';
   if (CRATES.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
   if (RELAYS.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối đi';
   return '';
 }
-
-const terrain = Array.from({ length: 4 * cols * rows }, (_,i) =>
-  terrainError((i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half));
 
 // An 8×8 zone leaves three rows on each side of the centred 2×2 HQ.
 // Yards still extend outwards, with both edges aligned to the grid.
@@ -53,7 +51,13 @@ export const zoneText = (span: number) => (span/CELL) + '×' + (span/CELL) + ' �
 // Occupancy and the two sides' coverage are independent bits. Overlapping
 // yards form a union, and losing one never removes another yard's coverage.
 export class ConstructionGrid {
-  private mask = new Uint8Array(terrain.length);
+  private mask = new Uint8Array(4*cols*rows);
+  private readonly terrain: string[];
+
+  constructor(land: Landscape) {
+    this.terrain = Array.from({length:this.mask.length},(_,i) =>
+      terrainError(land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half));
+  }
 
   rebuild(actors: Actor[]) {
     this.mask.fill(0);
@@ -74,7 +78,7 @@ export class ConstructionGrid {
   cellError(side: Side, x: number, z: number) {
     if (Math.abs(x) + half > X || Math.abs(z) + half > Z) return OUT_OF_BOUNDS;
     const i = index(x,z);
-    if (terrain[i]) return terrain[i];
+    if (this.terrain[i]) return this.terrain[i];
     if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
     return this.mask[i] & (1 << side) ? '' : OUTSIDE_ZONE;
   }

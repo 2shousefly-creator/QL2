@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ArrowUpCircle, Building2, Check, Clock3, Flag, Hammer, Info, Lock,
+  ArrowUpCircle, Ban, Building2, Check, Clock3, Flag, Hammer, Info, Lock,
   Hand, Package, Scan, Shield, Undo2, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import { cellText, ROSTER, SPECS, TROOPS, HQ_CAP, STRIKE_WARNING, nameOf, type Faction, type Base, type Kind } from './arsenal';
@@ -88,7 +88,7 @@ function Catalog({ cmd }: {cmd: Commander}) {
 }
 
 function SkillButton({cmd}: {cmd: Commander}) {
-  const unit = cmd.caster ?? cmd.selected.find(a => skillName(a));
+  const unit = cmd.caster ?? cmd.selected.find(a => a.stance !== 'silent' && skillName(a));
   if (!unit || !ready(unit)) return null;
   return <button className="aw-skill" disabled={!cmd.caster}
     onClick={() => cmd.setMode('skill')}><Zap /><span>{skillName(unit)}</span>
@@ -111,8 +111,8 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
     a.kind === 'super' ? (a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng') :
     s.production ? (a.queue.length ? 'Đang sản xuất' : 'Sẵn sàng') :
     air ? (a.ammo ? a.ammo + '/4 đạn' : a.landed ? 'Nạp đạn' : b.capacity(a.side) ? 'Về sân bay' : 'Cần Sân Bay') :
-    a.hidden ? seenBy(a,1) ? 'Bị phát hiện' : 'Ẩn mình' : s.speed && a.hold ? 'Giữ chốt' :
-    s.mobile ? 'Bắn khi di chuyển' : s.speed ? 'Dừng để bắn' : 'Tầm bắn ' + cellText(s.range) + ' ô';
+    a.hidden && !a.side ? seenBy(a,1) ? 'Bị phát hiện' : 'Ẩn mình' :
+    s.speed ? '' : 'Tầm bắn ' + cellText(s.range) + ' ô';
   return <section className="aw-info aw-panel">
     {expanded && <div className="aw-details">
       <span>Giáp <b>{armor}</b></span>
@@ -142,7 +142,7 @@ function UnitInfo({ a, cmd }: { a: Actor; cmd: Commander }) {
         </span>
         <Info size={15}/>
       </button>
-      {(!a.queue.length || !!a.side) && <div className="aw-current"><b>{status}</b>
+      {status && (!a.queue.length || !!a.side) && <div className="aw-current"><b>{status}</b>
         {!!active && <progress value={total-active} max={total} />}
       </div>}
       {a.queue.length>0 && !a.side && <div className="aw-lineup">
@@ -227,10 +227,11 @@ function Squad({ cmd }: { cmd: Commander }) {
         <Portrait kind={k}/>{selected.filter(a=>a.kind===k).length}
       </button>)}
     </div> : <UnitInfo key={a.id} a={a} cmd={cmd} />}
-    <div className="aw-strip aw-panel">
+    <div className="aw-strip aw-panel aw-squad">
       <SkillButton cmd={cmd} />
       <button aria-pressed={cmd.mode === 'rush'} onClick={() => cmd.setMode('rush')}><Zap />Đi thẳng</button>
-      <button aria-pressed={selected.every(a => a.hold)} onClick={() => cmd.stop()}><Hand />{selected.every(a => a.hold) ? 'Truy kích' : 'Dừng'}</button>
+      <button aria-pressed={selected.every(a => a.stance === 'hold')} onClick={() => cmd.stop('hold')}><Hand />Giữ vị trí</button>
+      <button aria-pressed={selected.every(a => a.stance === 'silent')} onClick={() => cmd.stop('silent')}><Ban />Im lặng</button>
       <button onClick={() => cmd.all()}><Users />Tất cả</button>
       <button aria-pressed={cmd.mode === 'box'} onClick={() => cmd.setMode('box')}><Scan />Khoanh</button>
       {group && <button onClick={() => cmd.cancel()}><X />Bỏ chọn</button>}

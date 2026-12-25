@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { SPECS, type Kind, type Faction } from './arsenal';
+import { SPECS, mounts, type Kind, type Faction } from './arsenal';
 import { fittings } from './fittings';
+import { antiTank, pillbox, watchtower } from './fortifications';
 import { Kit } from './mesh';
 
 const TEAM = { kc: 0xe57373, ld: 0x64b5f6 };
@@ -59,7 +60,9 @@ function infantry(body: Kit, leg: Kit, team: number, armor: number, kind: Kind) 
   leg.box(ink, 0, -.45, .04, .19, .16, .3);
 }
 
-function walker(m: Kit, t: Kit, team: number, leg:Kit) {
+function walker(m: Kit, t: Kit, team: number, leg: Kit, tube: Kit) {
+  const gun = mounts.atlas;
+  barrel(tube,0,gun.height,.82,gun.forward-.82,.152);
   for (const s of signs) {
     if (s===1) {
       leg.plate(steel,0,-1.09,.06,.78,.36,1.27);
@@ -72,7 +75,6 @@ function walker(m: Kit, t: Kit, team: number, leg:Kit) {
     t.plate(silver,.96*s,1.88,-.14,.77,1.37,1.32,.88);
     t.plate(team,.96*s,2.59,-.14,.68,.16,1.08);
     t.plate(ink,.96*s,1.85,.59,.62,.63,.89);
-    barrel(t,.96*s,1.89,.82,.82,.152);
     t.box(lamp,.96*s,2.16,.78,.42,.08,.39);
   }
   m.plate(rubber,0,1.36,0,1.52,.41,.98);
@@ -429,6 +431,7 @@ function airframe(m: Kit, rotor: Kit, kind: Kind, team: number, armor: number) {
       m.tube(steel,x,.58,1.39,.143,1.14,8,.12,halfPi);
       m.tube(lamp,x,.58,1.98,.1,.14,7,.047,halfPi);
     }
+    barrel(m,s*.35,.61,1.08,.96,.088);
     rotor.box(silver,s*.76,1.81,0,.79,.083,.22);
     rotor.box(team,s*1.13,1.86,0,.23,.1,.24);
   }
@@ -490,13 +493,12 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
     m.plate(team,0,1.71,-2.13,1.16,.18,1.09);
     return;
   }
-  if (kind === 'sam' || kind === 'bunker') {
+  if (kind === 'sam') {
     m.tube(armor,0,.86,0,1.42,1.04,8,1.1);
     m.tube(team,0,1.29,0,1.19,.17,8);
     t.plate(steel,0,1.72,-.1,1.97,.72,1.75);
-    if (kind === 'bunker' && !advanced) barrel(t,0,1.84,.68,2.27,.19,.08);
-    else for (const s of signs) {
-      const angle = kind === 'sam' ? .76 : .17;
+    for (const s of signs) {
+      const angle = .76;
       t.box(team,s*.63,2.14,0,.82,.74,1.87,0,-angle);
       for (const j of signs) t.tube(ink,s*.63+.19*j,2.22,0,.17,2.13,8,.17,halfPi-angle);
       if (!advanced) for (const j of signs) barrel(t,.63*s+.14*j,1.81,.03,1.64,.062,.48);
@@ -553,17 +555,6 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
       t.box(team,0,3.6,s*1.23,.36,.07,.49);
       for (const j of signs) t.tube(ink,.44*j,3.48,s*1.23,.23,.1,8);
     }
-    return;
-  }
-  if (kind === 'tower') {
-    m.tube(armor, 0, .98, 0, 1.08, 1.43, 8, .68);
-    m.tube(team, 0, 1.58, 0, .83, .21, 8);
-    m.tube(ink, 0, 1.81, 0, .99, .25, 10);
-    t.plate(armor, 0, 2.26, -.18, 1.9, .76, 1.71, .72);
-    t.box(team, 0, 2.66, -.33, 1.22, .09, .42);
-    t.tube(steel, 0, 2.78, -.33, .34, .23, 9);
-    t.box(lamp, 0, 2.45, .57, .49, .15, .2);
-    for (const s of signs) barrel(t, .47 * s, 2.34, .49, 1.42, .11, .15);
     return;
   }
   if (kind === 'yard') {
@@ -647,7 +638,10 @@ function building(m: Kit, t: Kit, kind: Kind, team: number, armor: number) {
   }
 }
 
-export type Model = { body: T.BufferGeometry; part?: T.BufferGeometry; leg?: T.BufferGeometry };
+export type Model = {
+  body: T.BufferGeometry; part?: T.BufferGeometry; leg?: T.BufferGeometry;
+  tubes?: { geometry: T.BufferGeometry; offset: number };
+};
 
 function refit(m: Kit, r: number, tier: number, team: number) {
   // Modular side armour at II, sensor masts and illuminated shielding at III.
@@ -707,21 +701,30 @@ export function model(kind: Kind, faction: Faction, tier: number, neutral = fals
   const armor = neutral ? 0x676455 : faction === 'kc' ? [0x946e50,0xa35e42,0x834438,0x743b32,0x542925][tier-1]
     : [0x517699,0x41659b,0x284879,0x213659,0x162b53][tier-1];
   const color = neutral ? gold : TEAM[faction], spec = SPECS[kind];
-  if (spec.size) {
+  const tube = kind === 'atlas' || kind === 'bunker' ? new Kit() : null;
+  if (kind === 'tower') {
+    if (faction === 'ld') pillbox(body,part,color);
+    else watchtower(body,part,color);
+  } else if (kind === 'bunker') {
+    antiTank(body,part,tube!,faction,color);
+  } else if (spec.size) {
     building(body, part, kind, color, armor);
     decorate(body,kind,faction);
   } else if (spec.faction === 'ld') {
     if (spec.group === 0) exo(body,part,color,armor,kind);
     else if (spec.air) airframe(body,part,kind,color,armor);
-    else if (kind === 'atlas') walker(body,part,color,leg!);
+    else if (kind === 'atlas') walker(body,part,color,leg!,tube!);
     else chassis(body,part,kind,color,armor);
   } else if (spec.group === 0) infantry(body, part, color, armor, kind);
   else if (spec.air) aircraft(body, part, color, armor, kind);
   else vehicle(body, part, kind, color, armor);
-  fittings(body,part,kind,faction,color,armor);
+  if (kind !== 'tower' && kind !== 'bunker') fittings(body,part,kind,faction,color,armor);
   if (tier > 1) refit(body, spec.modelSize / 2, tier, color);
   const result: Model = { body: body.geometry() };
   if (leg) result.leg = leg.geometry();
+  if (tube) result.tubes = {
+    geometry:tube.geometry(), offset:kind === 'atlas' ? mounts.atlas.offset : mounts.bunker[faction].offset,
+  };
   if ((spec.speed && spec.group !== 4) || ['hq','yard','tower','sam','bunker'].includes(kind)
       || kind === 'super') result.part = part.geometry();
   return result;

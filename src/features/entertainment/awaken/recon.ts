@@ -45,6 +45,8 @@ export class Recon {
       copy.upgrading = a.upgrading;
       copy.aim = copy.oldAim = a.aim;
       copy.kick = a.kick;
+      copy.gunKick = a.gunKick;
+      copy.barrel = a.barrel;
       copy.cooldown = a.cooldown;
       copy.cast = a.cast ? {...a.cast} : null;
       previous.time = time;

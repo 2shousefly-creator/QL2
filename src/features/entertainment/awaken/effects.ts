@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { LIT } from './recon';
-import { ascent, descent, LAUNCH_TIME, cells, clamp, world, type Gun } from './arsenal';
+import { ascent, descent, LAUNCH_TIME, cells, clamp, type Gun } from './arsenal';
 import { flight, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 
@@ -574,7 +574,7 @@ export class Effects {
         const dx = Math.sin(a.aim), dz = Math.cos(a.aim);
         const fade = Math.min(1,(a.flameEnd-now)*7);
         for (let i=0;i<16;i++) {
-          const t = (i+(now*8)%1)/16, d = 1.05+t*(world(5)-1.05);
+          const t = (i+(now*8)%1)/16, d = 1.05+t*(a.spec.range-1.05);
           const r = .72+2.3*t, sway = Math.sin(now*19+i*2.7)*.36*t;
           const x = a.x+dx*d+dz*sway, z = a.z+dz*d-dx*sway;
           if (b.recon.at(x,z) !== LIT) continue;

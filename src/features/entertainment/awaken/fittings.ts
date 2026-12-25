@@ -138,20 +138,15 @@ function compound(m:Kit,t:Kit,k:Kind,tech:boolean,paint:number) {
     m.tube(zinc,x,.477,z,.051*r,.105,6);
     m.tube(light,x,.551,z,.032*r,.058,6);
   }
-  if (k==='bunker'||k==='sam'||k==='tower') {
-    const y=k==='tower'?1.71:1.29;
+  if (k==='sam') {
+    const y=1.29;
     for (let i=0;i<12;i++) {
       const a=i*Math.PI/6;
       m.box(i%3?metal:paint,Math.sin(a)*1.037,y,Math.cos(a)*1.037,.329,.212,.188,a);
     }
     for (const s of sides) {
       t.rod(tech?ceramic:metal,s*.694,y+.041,-.37,s*.793,y+.72,.023,.068);
-      if (k==='tower') {
-        t.tube(dark,.47*s,2.506,1.58,.159,.54,9,.144,rad-.15);
-        for (let j=0;j<3;j++) t.tube(zinc,.47*s,2.474+j*.024,1.429+j*.146,.164,.047,9,.163,rad-.15);
-      } else if (k==='sam'||tech) {
-        for (const j of sides) t.tube(light,.641*s+j*.19,k==='sam'?3.012:2.458,k==='sam' ? .816:1.163,.135,.341,7,.033,rad-(k==='sam' ? .76:.17));
-      }
+      for (const j of sides) t.tube(light,.641*s+j*.19,3.012,.816,.135,.341,7,.033,rad-.76);
     }
     t.shell(tech?ceramic:metal,0,y+.912,-.346,.663,.327,.56);
     t.tube(light,0,y+.938,-.018,.098,.104,9,.071,rad);

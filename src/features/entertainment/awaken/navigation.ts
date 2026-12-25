@@ -1,4 +1,5 @@
-import { BRIDGES, RIDGES, X, Z, clamp, crossingWidth, dist2, shore, type Point } from './arsenal';
+import type { Landscape } from './landscape';
+import { BRIDGES, X, Z, clamp, crossingWidth, dist2, shore, type Point } from './arsenal';
 
 const W = X * 2, H = Z * 2, SIZE = W * H;
 const cell = (x: number, z: number) =>
@@ -16,12 +17,19 @@ export class Paths {
   private fields = new Map<number, Uint16Array>();
   private spare: Uint16Array[] = [];
 
-  constructor() {
+  constructor(land: Landscape) {
     for (let i = 0; i < SIZE; i++) {
       const x = cx(i), z = cz(i);
       if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 ||
-          (Math.abs(x) < shore(z) + 1 && !BRIDGES.some(b => Math.abs(b - z) < crossingWidth(b))) ||
-          RIDGES.some(r => dist2({ x, z }, r) < (r.radius + .9) ** 2)) this.terrain[i] = 1;
+          (Math.abs(x) < shore(z) + 1 && !BRIDGES.some(b => Math.abs(b - z) < crossingWidth(b)))) this.terrain[i] = 1;
+    }
+    for (const h of land.ridges) {
+      const r = h.radius+.9;
+      for (let x=Math.floor(h.x-r)+.5;x<h.x+r;x++) {
+        for (let z=Math.floor(h.z-r)+.5;z<h.z+r;z++) {
+          if (dist2({x,z},h)<r*r) this.terrain[cell(x,z)] = 1;
+        }
+      }
     }
     this.solid.set(this.terrain);
   }

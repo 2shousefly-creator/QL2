@@ -1,7 +1,7 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, BookOpen, ChevronRight, Crosshair, Flag, Hammer, Home, Maximize, Minus, Package, Pause, Play, RotateCw, Settings2,
+  ArrowLeft, BookOpen, ChevronRight, Crosshair, Flag, Hammer, Maximize, Minus, Package, Pause, Play, RotateCw, Settings2,
   Plus, Radar, RotateCcw, Shield, Target, Trophy, Users, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
@@ -50,7 +50,8 @@ function Guide({ close, faction }: { faction: Faction; close: () => void }) {
         <p>Tầm bắn, tầm nhìn, phạm vi kỹ năng và tốc độ di chuyển đều tính theo ô lưới xây dựng. Khi chọn một quân, vòng vàng chỉ tầm bắn. Xem tầm nhìn trong bảng chỉ số.</p>
         <p>Chọn quân rồi chạm vào quân hoặc công trình địch để <b>tập trung hỏa lực</b>. Các quân có thể đánh mục tiêu đó sẽ ưu tiên tấn công. Cả nhóm vẫn được chọn để bạn ra lệnh tiếp.</p>
         <p><b>Chạm đất khi đang giao chiến</b> để cả nhóm ngừng truy đuổi và đi tới điểm mới. Quân có thể vừa đi vừa bắn vẫn khai hỏa trong tầm. Các quân khác đợi đến nơi mới bắn.</p>
-        <p>Khi chưa giao chiến, chạm đất để hành quân và tự đánh dọc đường. Chọn <b>Đi thẳng</b> trước khi chạm đất để bỏ qua giao tranh ngay từ đầu. Chọn <b>Dừng</b> để giữ vị trí và bắn trong tầm, hoặc <b>Truy kích</b> để tự đuổi địch trở lại.</p>
+        <p>Khi chưa giao chiến, chạm đất để hành quân và tự đánh dọc đường. Chọn <b>Đi thẳng</b> trước khi chạm đất để bỏ qua giao tranh ngay từ đầu. Đồng đội trong vòng 5 ô quanh người phát hiện địch sẽ tới yểm trợ nếu không có lệnh ưu tiên.</p>
+        <p><b>Giữ vị trí</b> cho quân đứng yên và chỉ bắn mục tiêu trong tầm. <b>Im lặng</b> dừng cả di chuyển và khai hỏa, kể cả khi bị đánh. Chạm đất để di chuyển hoặc chạm mục tiêu địch để thay lệnh.</p>
         <h3><Hammer /> Hậu cần</h3>
         <p>HQ cấp 1 đến 5 tạo lần lượt 600, 900, 1.200, 1.500 và 1.800 tiếp tế mỗi phút. Mỗi cấp nghiên cứu tiếp tế cộng 20/phút. HQ tăng tốc độ thu gom thùng 20%. Đưa quân mặt đất đến thùng để nhận 120 tiếp tế.</p>
         <p>Đưa quân đi trinh sát để tìm cột cờ của cứ điểm trung lập. Hạ cả 9 quân gác màu vàng rồi giữ quân gần cột cờ trong {CAPTURE_TIME} giây liên tục để nhận thêm {SITE_INCOME} tiếp tế/phút. Rời khỏi khu vực hoặc để quân địch tiến vào sẽ đặt lại thời gian chiếm. Có thể chiếm lại điểm địch đang giữ.</p>
@@ -60,7 +61,7 @@ function Guide({ close, faction }: { faction: Faction; close: () => void }) {
         <p>Chọn <b>Gọi quân</b> hoặc chạm vào nhà sản xuất để xếp tối đa 5 đơn. Nhà sản xuất chỉ hiện những quân đã mở khóa. Thẻ mờ cho biết bạn còn thiếu bao nhiêu tiếp tế hoặc lý do chưa thể đào tạo. Chọn <b>Tập kết</b> rồi chạm bản đồ để đặt điểm đến cho quân mới. <b>Tập kết tất cả</b> thay đổi điểm đến cho mọi nhà hiện tại và cả nhà xây sau đó.</p>
         <p>Ô xanh là vị trí trống có thể xây. Ô đỏ trên nền bị chặn. Khi đặt <b>Xưởng Xây Dựng</b>, phần màu vàng cho biết các ô mới sẽ mở khi xây xong. HQ cấp vùng xây {zoneText(SPECS.hq.zone)}. Xưởng mở vùng vuông {zoneText(SPECS.yard.zone)} về phía ngoài căn cứ, mỗi cấp nghiên cứu tăng một ô mỗi chiều. Xưởng sửa các nhà lân cận trong bán kính 12 ô, tăng 0,5 ô mỗi cấp. Quân đứng trên nền xây sẽ tự dạt ra khi xác nhận. Chọn HQ để nâng từ cấp 1 đến 5, mở công nghệ và tăng quân số. Nâng doanh trại và các xưởng sản xuất đến cấp 3 để mở từng loại quân. Các cấp này chỉ có hiệu lực trong trận. Nghiên cứu ở sảnh được giữ lại.</p>
         <h3><Radar /> Trinh sát và không chiến</h3>
-        <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Ở chế độ Đi thẳng, quân có khả năng vừa đi vừa bắn vẫn khai hỏa trong tầm. Chọn Dừng để triển khai pháo và tận dụng tầm bắn của Jaguar.</p>
+        <p>Lynx và Owl có thể ẩn trong rừng. Đưa trinh sát đến gần để phát hiện. Ở chế độ Đi thẳng, quân có khả năng vừa đi vừa bắn vẫn khai hỏa trong tầm. Chọn Giữ vị trí để triển khai pháo và tận dụng tầm bắn của Jaguar. Mammoth và Apollo cần ngắm 1,25 giây trước khi bắn.</p>
         <p>Mỗi Sân Bay phục vụ 2 tiêm kích. Hết 4 tên lửa, máy bay tự quay về nạp. Trực thăng không cần Sân Bay. Chọn Leviathan, Seraphim hoặc siêu vũ khí đã nạp, nhấn kỹ năng rồi chọn điểm và xác nhận khai hỏa. Có thể ngắm bằng bản đồ nhỏ.</p>
         <h3><Trophy /> Thăng quân hàm</h3>
         <p>Thắng trận nhận 2 sao, chiếm cứ điểm và giữ sở chỉ huy còn từ 60% máu giúp nhận thêm tối đa 2 sao. Mở Quản lý ở sảnh để nâng từng chỉ số và xem giới hạn của các bậc.</p>
@@ -110,7 +111,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
     const surface = canvas.current!, overlay = layer.current!, map = mini.current!;
     const hud = overlay.getContext('2d')!, radar = map.getContext('2d')!;
     let scene: Battlefield | undefined;
-    let frame = 0, previous = 0, remaining = 0, nextHud = 0, ending = 0, nextPaint = 0;
+    let frame = 0, previous = 0, remaining = 0, nextHud = 0, nextRadar = 0, ending = 0, nextPaint = 0;
     let disposed = false, failed = false;
     const portrait = window.matchMedia('(orientation: portrait)');
     const rotate = () => {
@@ -131,7 +132,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
       if (cmd.paused) {
         scene.render(b, 0, remaining, cmd.selected, cmd.placement);
         overlays(hud, cmd);
-        minimap(radar, cmd);
+        minimap(radar, cmd, scene.fog);
       }
     };
     const fail = (reason: unknown) => {
@@ -172,9 +173,12 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
         cmd.scrollPreview(dt);
         scene.render(b, dt, remaining, cmd.selected, cmd.placement);
         overlays(hud, cmd);
+        if (stamp >= nextRadar) {
+          nextRadar = stamp + 50;
+          minimap(radar, cmd, scene.fog);
+        }
         if (stamp >= nextHud) {
           nextHud = stamp + 125;
-          minimap(radar, cmd);
           refresh();
         }
         if (b.winner != null && (ending += dt) > 1.22) {
@@ -202,7 +206,7 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
     const init = (sand: HTMLImageElement | null) => {
       if (disposed || failed) return;
       try {
-        scene = new Battlefield(surface, view, audio, reduced, sand);
+        scene = new Battlefield(surface, view, audio, reduced, sand, b.land);
         resize();
         cmd.paused = document.hidden || portrait.matches;
         setPhase(cmd.paused ? 'pause' : 'live');
@@ -228,7 +232,10 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
 
   const ally = b.armies[0], won = b.winner === 0;
   const siteIncome = b.relays.filter(site => site.owner === 0).length * SITE_INCOME;
-  const attack = b.attackUntil > b.time;
+  const attack = [...b.attacked].some(a => {
+    const x = view.screenX(a.x), y = view.screenY(a.z,a.spec.height*.5);
+    return x < 0 || x >= view.width || y < 0 || y >= view.height;
+  });
   const incoming = b.actors.find(a => a.side && a.kind === 'super' && a.cast);
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
     cmd.mode === 'box' ? 'Kéo khung quanh quân cần chọn' :
@@ -262,11 +269,8 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
           <button className="aw-icon" aria-label="Tạm dừng" onClick={pause}><Pause fill="currentColor" /></button>
         </div>
       </div>
-      <div className="aw-map aw-panel">
+      <div className={attack ? 'aw-map aw-panel aw-alarm' : 'aw-map aw-panel'}>
         <canvas width={MAP_X * 4} height={MAP_Z * 4} ref={mini} aria-label="Bản đồ nhỏ" />
-        <button onClick={() => cmd.home()} className={attack ? 'aw-alarm' : ''}>
-          <Home size={13} />{attack ? 'Bị tấn công' : 'Căn cứ'} <strong>{Math.max(0, Math.ceil(b.hqs[0].hp / b.hqs[0].spec.hp * 100))}%</strong>
-        </button>
       </div>
       <div className="aw-zoom aw-panel">
         <button className="aw-icon" onClick={() => view.updateZoom(view.zoom * 1.22)} aria-label="Phóng to"><Plus /></button>
@@ -274,7 +278,10 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
         {cmd.selected.length > 0 && <button className="aw-icon" aria-label="Tới đơn vị đang chọn"
           onClick={() => view.pan(cmd.selected[0].x, cmd.selected[0].z)}><Target /></button>}
       </div>
-      {message && <div className="aw-message" role="status">{message}</div>}
+      {(attack || message) && <div className="aw-message" role="status">
+        {attack && <strong className="aw-threat">Căn cứ đang bị tấn công</strong>}
+        {message}
+      </div>}
       <CommandBar cmd={cmd} />
     </div>
     {phase === 'guide' && <Guide faction={career.faction} close={() => setPhase('pause')} />}

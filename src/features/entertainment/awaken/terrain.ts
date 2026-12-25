@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { HOME, FORESTS, BRIDGES, RELAYS, RIDGES, X, Z, SITE_RADIUS, crossingWidth, shore } from './arsenal';
-import { hamlet, palm, roadside, truss } from './scenery';
+import { HOME, BRIDGES, RELAYS, X, Z, SITE_RADIUS, crossingWidth, shore } from './arsenal';
+import { hamlet, palm, roadside, truss, woodland } from './scenery';
 import { Kit, paintCanvas, seed, texture } from './mesh';
 import type { Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
+import { FogFade } from './fog';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
 const EXTENT = X + 24, DEPTH = Z + 20;
@@ -17,25 +18,22 @@ const fogVertex = 'varying vec2 mapXZ;\n';
 const fogFragment = `
   varying vec2 mapXZ;
   uniform sampler2D awareness;
+  uniform float fogBlend;
   vec3 veil(vec3 rgb) {
     vec2 at = mapXZ / vec2(${2*X}.0,${2*Z}.0) + 0.5;
     if(any(lessThan(at,vec2(0.))) || any(greaterThanEqual(at,vec2(1.)))) return vec3(0.);
-    float state = texture2D(awareness,at).r;
-    if(state < .1) return vec3(0.);
+    vec4 frames = texture2D(awareness,at);
+    vec2 fog = mix(frames.rg,frames.ba,fogBlend);
     vec3 gray = vec3(dot(rgb,vec3(.28,.58,.14)));
     vec3 remembered = mix(gray,rgb,.43)*vec3(.17,.22,.285);
-    if(state < .7) return remembered;
-    vec2 texel = vec2(1./${FOG_W}.0,1./${FOG_H}.0);
-    float edge = dot(vec4(
-      texture2D(awareness,at+vec2(texel.x,0.)).r,texture2D(awareness,at-vec2(texel.x,0.)).r,
-      texture2D(awareness,at+vec2(0.,texel.y)).r,texture2D(awareness,at-vec2(0.,texel.y)).r),vec4(.25));
-    return mix(remembered,rgb,.26+.74*edge);
+    return fog.x*mix(remembered,rgb,fog.y);
   }
 `;
 
-function cover(material: T.Material, mask: T.DataTexture) {
+function cover(material: T.Material, mask: T.DataTexture, fade: FogFade) {
   material.onBeforeCompile = shader => {
     shader.uniforms.awareness = { value:mask };
+    shader.uniforms.fogBlend = fade.mix;
     shader.vertexShader = fogVertex + shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nmapXZ=(modelMatrix*vec4(transformed,1.)).xz;');
     shader.fragmentShader = fogFragment + shader.fragmentShader.replace('#include <opaque_fragment>',
@@ -44,7 +42,7 @@ function cover(material: T.Material, mask: T.DataTexture) {
   return material;
 }
 
-function water(mask: T.DataTexture) {
+function water(mask: T.DataTexture, fade: FogFade) {
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
   for (let i = 0; i <= DEPTH * 4; i++) {
     const z = i / 2 - DEPTH, r = shore(z);
@@ -58,7 +56,7 @@ function water(mask: T.DataTexture) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   const mat = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 }, awareness:{value:mask} },
+    uniforms: { clock: { value: 0 }, awareness:{value:mask}, fogBlend:fade.mix },
     vertexShader: fogVertex + `
       varying vec2 river;
       void main(){
@@ -142,7 +140,7 @@ function flagPost() {
   return m.geometry();
 }
 
-function desert(image: HTMLImageElement | null, m: Kit) {
+function desert(image: HTMLImageElement | null, m: Kit, land: Battle['land']) {
   const px = Math.min(15, Math.floor(4096 / (EXTENT*2)));
   const ctx = paintCanvas(EXTENT * 2 * px, DEPTH * 2 * px);
   const rand = seed(409);
@@ -237,7 +235,19 @@ function desert(image: HTMLImageElement | null, m: Kit) {
     for (let x = -X - 5; x <= X + 5; x += 5) if (Math.abs(x) > 6) bluff(x, s * (Z + 5 + rand() * 2), 4 + rand() * 2.5, 2.3 + rand() * 3);
     for (let z = -Z; z <= Z; z += 5) bluff(s * (X + 5), z, 4.6 + rand(), 2.3 + rand() * 2.4);
   }
-  for (const r of RIDGES) {
+  for (const r of land.ridges) {
+    if (r.radius < 2.5) {
+      const {x,z,radius:d}=r, turn=rand()*Math.PI;
+      stain(x+.61,z+.49,d*1.72,d*1.49,'#291a0fb8');
+      m.tube(0x814a30,x,d*.331,z,d,d*.75,7,d*.743,.083,.131,turn);
+      for (let k=0;k<5;k++) {
+        const a=turn+k*2.41, h=d*(.49+rand()*.57);
+        const u=x+d*.51*Math.sin(a), v=z+d*.49*Math.cos(a), w=d*(.44+rand()*.161);
+        m.tube(k%2 ? 0xb77142 : 0x995432,u,h*.467,v,w,h,6,w*.503,.127,.16,a);
+        m.tube(0xd89c61,u-.096,h*.918,v+.086,w*.55,.183,6,w*.41,.128,.16,a);
+      }
+      continue;
+    }
     bluff(r.x, r.z, r.radius, r.radius * .98);
     if (r.radius>4.2) hamlet(m,r.x,r.radius*.97,r.z,r.radius);
     else bluff(r.x - 1.1, r.z - .4, r.radius * .57, r.radius * 1.29);
@@ -246,36 +256,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
       m.plate(j%3 ? 0x9b5e3e : 0xbd845b,r.x+Math.sin(a)*d,w*.27,r.z+Math.cos(a)*d,w,w*.8,w*.82,.57,a,.21);
     }
   }
-  // Sparse trees and a low canopy leave sight lines to friendly scouts.
-  for (const grove of FORESTS) {
-    const {x,z,radius:r} = grove;
-    stain(x,z,r*1.6,r*1.6,'#1b3213ff');
-    ctx.beginPath();
-    ctx.arc(x,z,r,0,Math.PI*2);
-    ctx.fillStyle = '#44602b7a';
-    ctx.fill();
-    ctx.setLineDash([.32,.23]);
-    ctx.strokeStyle = '#bdd4779c';
-    ctx.lineWidth = .09;
-    ctx.stroke();
-    for (let j=0;j<24;j++) {
-      const t = j*2.4 + rand()*.31, d = r*Math.sqrt(rand())*.92;
-      const px=x+Math.cos(t)*d, pz=z+Math.sin(t)*d;
-      const tall = j%4===0, h = tall ? 1.32+rand()*.65 : .38+rand()*.43;
-      stain(px+.39,pz+.21,1.78,1.03,'#16200aaf');
-      if (tall && j%8===0) { palm(m,px,pz,h,t); continue; }
-      if (tall) {
-        m.rod(0x604531,px,0,pz,px,h*.89,pz,.116,6,.069);
-        for (const s of [-1,1]) m.rod(0x7f583a,px,h*.43,pz,px+s*.431,h*.839,pz-.25,.061);
-      }
-      m.shell(j%2?0x415828:0x546c32,px,h*.585,pz,1.421,h*.738,1.234,t,0,7);
-      for (let k=0;k<3;k++) {
-        const a=t+k*2.094;
-        m.shell(k===0?0x95a74d:k===1?0x768935:0x647e33,px+.34*Math.cos(a),
-          h*(.94-k*.09),pz+.347*Math.sin(a),.886,h*.464,.832,a,.15,6);
-      }
-    }
-  }
+  for (const grove of land.groves) woodland(ctx,m,grove);
   for (let i = 0; i < 1170; i++) {
     const x = rand() * X * 2 - X, z = rand() * Z * 2 - Z;
     if (Math.abs(x) < shore(z) + .38 || (Math.abs(x) > HOME - 19 && Math.abs(z) < 16) ||
@@ -301,14 +282,15 @@ function desert(image: HTMLImageElement | null, m: Kit) {
 }
 
 export class Canyon {
-  private mask = new T.DataTexture(new Uint8Array(FOG_W*FOG_H),FOG_W,FOG_H,T.RedFormat);
+  readonly fog = new FogFade();
+  private mask = new T.DataTexture(this.fog.pixels,FOG_W,FOG_H,T.RGBAFormat);
   private readonly flags: T.Mesh[];
-  readonly river = water(this.mask);
-  private version = -1;
+  readonly river = water(this.mask,this.fog);
 
-  constructor(scene: T.Scene, material: T.Material, sand: HTMLImageElement | null) {
+  constructor(scene: T.Scene, material: T.Material, sand: HTMLImageElement | null, land: Battle['land']) {
+    this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const kit = new Kit(32);
-    const ground = desert(sand, kit);
+    const ground = desert(sand, kit, land);
     ground.anisotropy = 4;
     const floor = new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2);
     const post = flagPost();
@@ -320,21 +302,19 @@ export class Canyon {
       scene.add(flag);
       return flag;
     });
-    const finish = cover(material.clone(),this.mask);
+    const finish = cover(material.clone(),this.mask,this.fog);
     for (const tile of kit.tiles()) {
       const terrain = new T.Mesh(tile,finish);
       terrain.castShadow = terrain.receiveShadow = true;
       scene.add(terrain);
     }
-    scene.add(new T.Mesh(floor,cover(new T.MeshBasicMaterial({ map:ground }),this.mask)),this.river);
+    scene.add(new T.Mesh(floor,cover(new T.MeshBasicMaterial({ map:ground }),this.mask,this.fog)),this.river);
   }
 
   update(battle: Battle, time: number) {
     this.river.material.uniforms.clock.value = time;
-    if (this.version === battle.recon.version) return;
-    this.version = battle.recon.version;
+    if (!this.fog.update(battle.recon,time)) return;
     for (const flag of this.flags) flag.visible = battle.lit(flag.position);
-    this.mask.image.data.set(battle.recon.mask);
     this.mask.needsUpdate = true;
   }
 

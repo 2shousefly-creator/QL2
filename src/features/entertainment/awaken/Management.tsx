@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ChevronRight, ChevronsUp, Lock, Minus, Plus, Star, Wrench } from 'lucide-react';
-import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, type Kind } from './arsenal';
+import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, TARGETS, nameOf, type Kind } from './arsenal';
 import { Portrait } from './CommandBar';
 import {
   RANKS, ability, credits, difficulty, labels, price, hqIncome, profile, rankOf, research, spentLevels, statsOf,
@@ -74,7 +74,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
           save({...data, faction});
         }}>⇄ {FACTIONS[data.faction]}</button>
         {list.map(k => <button key={k} onClick={() => select(k)} aria-pressed={kind === k}>
-          <Portrait kind={k} faction={data.faction} /><span>{k === 'super' ? profile(k,{},data.faction).name : SPECS[k].name}<small>{spentLevels(data.upgrades[k] ?? {})} / {rank.total} cấp</small></span>
+          <Portrait kind={k} faction={data.faction} /><span>{nameOf(k,data.faction)}<small>{spentLevels(data.upgrades[k] ?? {})} / {rank.total} cấp</small></span>
           <ChevronRight size={16} />
         </button>)}
       </aside>
