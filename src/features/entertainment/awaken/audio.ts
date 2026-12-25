@@ -4,6 +4,7 @@ const sounds = {
   burst: [.15, 180, .41, .66],
   gun: [.38, 102, .78, .32],
   blast: [1.14, 77, 1, .24],
+  thud: [.42, 64, .6, .3],
   engine: [.45, 235, .36, .38],
   ping: [.12, 752, .28, 0],
 } as const;
@@ -71,6 +72,7 @@ export class AudioBus {
 
   ping() { this.play('ping', 0); }
   combat(e: Impact, pan: number) {
+    if (e.type === 'ground') { this.play(e.gun === 'burst' || e.gun === 'pulse' || e.gun === 'sniper' ? 'burst' : 'thud', pan); return; }
     if (e.type === 'built') this.ping();
     else if (e.type === 'ruin') this.play('blast', pan);
     else if (e.type === 'shot') this.play(e.gun === 'burst' ? 'burst' : e.gun === 'rocket' ? 'engine' : 'gun', pan);

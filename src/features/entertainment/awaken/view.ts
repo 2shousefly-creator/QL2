@@ -1,15 +1,16 @@
-import { HOME, X, Z, clamp, type Point } from './arsenal';
+import { X, Z, clamp, type Point } from './arsenal';
 
 export const PITCH = Math.PI * .29;
 export const SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 const CELL_SCALE = 1.65;
 const OVERVIEW_FACTOR = 1.3;
 export class View {
-  x = -HOME + 4;
-  z = -.6;
+  x = 0;
+  z = 0;
   width = 1;
   height = 1;
-  zoom = 1;
+  // Opens wide enough to show the whole base and what comes at it.
+  zoom = .42;
   scale = 1;
   shakeX = 0;
   shakeZ = 0;

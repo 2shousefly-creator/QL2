@@ -21,15 +21,19 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWeb
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 fs.mkdirSync(target, { recursive: true });
 
-// Garrison units share the models and wear amber where the army wears red.
-const guards = new Set(['kc-armadillo', 'kc-dragonfly']);
+// Garrison units share the models and wear amber where an army wears its own
+// colour. The game recolours the texture; only the portraits need a copy.
+const guards = new Set(['ld-ares', 'kc-scorpion', 'kc-armadillo', 'ld-zeus', 'kc-porcupine', 'kc-dragonfly']);
+const buildings = /-(hq|yard|barracks|factory|special|airfield|runway|tower|bunker|sam|super)$/;
 async function amber(file) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
     const [r, g, b] = data.subarray(i, i + 3);
-    const m = Math.min(1, Math.max(0, (r - 1.75 * Math.max(g, b)) / 40));
-    data[i + 1] = g + (r * .72 - g) * m;
-    data[i + 2] = b + (r * .2 - b) * m;
+    const red = r - 1.75 * Math.max(g, b), blue = b - 1.45 * Math.max(r, g * .92);
+    const m = Math.min(1, Math.max(0, Math.max(red, blue) / 40)), v = Math.min(255, Math.max(r, b) * 1.08);
+    data[i] = r + (v - r) * m;
+    data[i + 1] = g + (v * .72 - g) * m;
+    data[i + 2] = b + (v * .2 - b) * m;
   }
   return sharp(data, { raw: info });
 }
@@ -37,7 +41,8 @@ async function amber(file) {
 for (const file of fs.readdirSync(source).filter(f => f.endsWith('.glb'))) {
   const name = path.basename(file, '.glb');
   const doc = await io.read(path.join(source, file));
-  const webp = await sharp(path.join(source, name + '.png')).webp({ quality: 84, alphaQuality: 60, effort: 6, exact: true }).toBuffer();
+  const side = buildings.test(name) ? 1024 : 768;
+  const webp = await sharp(path.join(source, name + '.png')).resize(side, side).webp({ quality: 80, alphaQuality: 55, effort: 6, exact: true }).toBuffer();
   const texture = doc.createTexture(name).setImage(webp).setMimeType('image/webp');
   doc.createExtension(EXTTextureWebP).setRequired(true);
   for (const mat of doc.getRoot().listMaterials()) mat.setBaseColorTexture(texture);

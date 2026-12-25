@@ -1,23 +1,18 @@
-import { clamp, SPECS, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { clamp, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { canCease, canCommand } from './aviation';
 import { cast, skillName } from './combat';
-import { alive, Battle, elevation, canHit, ready, visible, type StopOrder, type Actor } from './battle';
+import { alive, Battle, elevation, canHit, productionLeft, ready, visible, type Setup, type StopOrder, type Actor } from './battle';
+import { goalText } from './campaign';
 import { snapBuilding } from './construction';
+import { targetsOf } from './rules';
 import { View, COS, SIN } from './view';
 import type { AudioBus } from './audio';
-
-import type { Career } from './career';
+import { freeze, storeMatch, type Saved } from './snapshot';
 
 type Mode = 'box' | 'rally' | 'global' | 'skill' | null;
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 285;
-const TAB_KEY = 'ql2.awaken.buildTab';
-const TRAIN_KEY = 'ql2.awaken.trainTab';
-type Menu = 'build' | 'train' | 'upgrade';
-function savedTab(key: string) {
-  try { return Number(localStorage.getItem(key)) || 0; }
-  catch { return 0; }
-}
+export const GROUPS = 3;
 export type Placement = { kind: Base; spec: Profile; point: Point };
 
 export class Commander {
@@ -62,15 +57,14 @@ export class Commander {
     this.refresh();
   }
   mode: Mode = null;
-  buildTab = savedTab(TAB_KEY);
-  trainTab = savedTab(TRAIN_KEY);
-  rememberTab(tab: number) {
-    const train = this.menu === 'train';
-    if (train) this.trainTab = tab;
-    else this.buildTab = tab;
-    try { localStorage.setItem(train ? TRAIN_KEY : TAB_KEY,String(tab)); } catch { /* Keep it for this battle. */ }
-  }
-  menu: Menu | null = null;
+  buildTab = 0;
+  menu: 'build' | null = null;
+  // Numbered squads the player saved.
+  readonly groups: Actor[][] = Array.from({length:GROUPS},() => []);
+  // Where the camera is easing to. Any hand on the map takes over.
+  private glide: Point | null = null;
+  // Keeps floating menus pinned to the ground between HUD refreshes.
+  pin: (() => void) | null = null;
   placement: Placement | null = null;
   private placementHold?: number;
   private boxHold?: number;
@@ -119,7 +113,81 @@ export class Commander {
   private right = false;
   private holding = false;
 
-  constructor(private audio: AudioBus, readonly refresh: () => void, career: Career) { this.b = new Battle(career); }
+  constructor(private audio: AudioBus, readonly refresh: () => void, setup: Setup, saved?: Saved) {
+    this.b = new Battle(setup,saved?.battle);
+    if (saved) {
+      const {x,z,zoom} = saved.view;
+      Object.assign(this.view,{x,z,zoom});
+      saved.groups.forEach((ids,i) => { if (i < GROUPS) this.groups[i] = this.b.actors.filter(a => ids.includes(a.id)); });
+    } else {
+      const {homes} = this.b.field;
+      this.view.x = homes[0].x+5*this.b.field.facing(0);
+      this.view.z = homes[0].z;
+    }
+  }
+
+  save() {
+    const {b,view} = this;
+    if (b.winner != null) return false;
+    return storeMatch({ battle:freeze(b), view:{x:view.x,z:view.z,zoom:view.zoom}, groups:this.groups.map(g => g.map(a => a.id)) });
+  }
+
+  saveGroup(i: number) {
+    if (!this.army) return;
+    this.groups[i] = [...this.selected];
+    this.b.notify('Đã lưu nhóm ' + (i+1),1.4);
+    this.audio.ping();
+    this.refresh();
+  }
+
+  // First tap selects the squad and a second one brings the camera to it.
+  callGroup(i: number) {
+    const group = this.groups[i];
+    if (!group.length) { this.saveGroup(i); return; }
+    const again = this.army && group.length === this.selected.length && group.every(a => this.selected.includes(a));
+    if (again) this.look(group[0]);
+    else this.select([...group]);
+  }
+
+  // Show the objective in words and bring its next place into view.
+  private tourAt = 0;
+  tour() {
+    this.b.notify(goalText(this.b.goal),3);
+    const open = targetsOf(this.b).filter(t => !t.done);
+    if (open.length) this.look(open[this.tourAt++ % open.length]);
+    this.refresh();
+  }
+
+  // Leave space around a building for the menu that opens there.
+  private makeRoom(a: Actor) {
+    const v = this.view, x = v.screenX(a.x), y = v.screenY(a.z), side = Math.min(190,v.width*.3);
+    const dx = x-clamp(x,side,v.width-side), dy = y-clamp(y,Math.min(150,v.height*.38),v.height-Math.min(170,v.height*.42));
+    if (dx || dy) this.look({ x:v.x+dx/v.scale, z:v.z+dy/(v.scale*SIN) });
+  }
+
+  look(p: Point) { this.glide = { x:p.x, z:p.z }; }
+
+  // Everything on order across all workshops, soonest first.
+  get orders() {
+    return this.b.actors.filter(a => !a.side && a.queue.length).sort((a,b) => productionLeft(a)-productionLeft(b));
+  }
+
+  // Step through workshops, busy ones first, without searching the map.
+  nextWorkshop() {
+    const busy = this.orders, idle = this.b.actors.filter(a => !a.side && a.spec.production && ready(a) && !a.queue.length);
+    const list = [...busy,...idle];
+    if (!list.length) return;
+    const a = list[(list.indexOf(this.selected[0])+1) % list.length];
+    this.select([a]);
+    this.look(a);
+  }
+
+  demolish(a: Actor) {
+    const refund = this.b.salvage(a), error = this.b.demolish(a);
+    this.b.notify(error || 'Đã phá dỡ • +' + refund);
+    this.cleanup();
+    this.refresh();
+  }
 
   get base() {
     const a = this.selected[0];
@@ -139,6 +207,7 @@ export class Commander {
   }
 
   cleanup() {
+    for (let i=0;i<GROUPS;i++) if (this.groups[i].some(a => !alive(a))) this.groups[i] = this.groups[i].filter(alive);
     if (this.mode === 'skill' && (!this.caster || !alive(this.caster))) this.resetTools();
     if (this.inspection && !visible(this.inspection)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
@@ -158,9 +227,8 @@ export class Commander {
     this.resetTools();
     this.selected = group;
     if (center && group.length) {
-      const a = group[0];
-      this.view.pan(a.x, a.z);
-    }
+      this.look(group[0]);
+    } else if (this.base && !this.inspection) this.makeRoom(this.base);
     this.audio.ping();
     this.refresh();
   }
@@ -171,19 +239,24 @@ export class Commander {
     this.select(group);
   }
 
-  home() { this.select([this.b.hqs[0]], true); }
+  home() {
+    const a = this.b.hqs[0] ?? this.b.actors.find(a => !a.side);
+    if (a) this.select([a],true);
+  }
 
   setMode(mode: Mode) {
     const old = this.mode;
     this.resetTools();
     this.mode = old === mode ? null : mode;
-    if (this.mode === 'skill' && this.caster && this.caster.kind !== 'super') this.view.pan(this.caster.x,this.caster.z);
+    if (this.mode === 'skill' && this.caster && this.caster.kind !== 'super') this.look(this.caster);
     this.refresh();
   }
 
-  setMenu(menu: Menu) {
+  toggleBuild() {
+    const open = this.menu === 'build';
     this.resetTools();
-    this.menu = menu;
+    this.selected = [];
+    this.menu = open ? null : 'build';
     this.refresh();
   }
 
@@ -238,7 +311,19 @@ export class Commander {
     this.placement.point = snapBuilding(this.placement.kind,p);
   }
 
-  scrollPreview(dt: number) {
+  // Camera easing and edge scrolling, once per frame.
+  drive(dt: number) {
+    const v = this.view, goal = this.glide;
+    if (this.touches.size) this.glide = null;
+    else if (goal) {
+      const step = 1-Math.exp(-dt*9), x = v.x, z = v.z;
+      v.pan(x+(goal.x-x)*step,z+(goal.z-z)*step);
+      if (Math.hypot(v.x-x,v.z-z) < .02) this.glide = null;
+    }
+    this.scrollPreview(dt);
+  }
+
+  private scrollPreview(dt: number) {
     if (!this.grip || !this.dragged || !this.placement) return;
     const v = this.view, cursor = this.grip.cursor;
     const edge = Math.min(48,v.height*.11);
@@ -257,28 +342,17 @@ export class Commander {
     const error = this.b.build(0, plan.kind, plan.point);
     if (error) this.b.notify(error);
     else {
-      this.select([this.b.actors[this.b.actors.length - 1]]);
-      this.b.notify('Đang xây ' + this.base!.spec.name);
+      // Leave the map clear. The site shows its own progress.
+      this.select([]);
+      this.b.notify('Đang xây ' + plan.spec.name);
     }
     this.refresh();
   }
 
-  producer(kind: Unit) {
-    const time = (a: Actor) => a.queue.length >= 5 ? Infinity :
-      (SPECS[kind].seconds + a.queue.reduce((n, k) => n + SPECS[k].seconds, 0) - a.production) / a.spec.production;
-    return this.b.actors.filter(a => !a.side && a.kind === SPECS[kind].producer && ready(a) && a.tier >= SPECS[kind].tier && !a.upgrading)
-      .sort((a, b) => time(a) - time(b))[0];
-  }
-
-  train(kind: Unit, producer?: Actor) {
-    const spec = SPECS[kind];
-    const found = producer ?? this.producer(kind);
-    if (!found) this.b.notify(this.b.trainError(0,kind));
-    else {
-      const error = this.b.train(found, kind);
-      this.b.notify(error || ('Đã xếp hàng • ' + spec.name), 1.4);
-      if (!error) this.audio.ping();
-    }
+  train(kind: Unit, producer: Actor) {
+    const error = this.b.train(producer,kind);
+    if (error) this.b.notify(error,1.4);
+    else this.audio.ping();
     this.refresh();
   }
 
@@ -537,13 +611,14 @@ export class Commander {
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
       this.cancelHold();
-      this.previousTap = null;
+      this.previousTap = this.glide = null;
       if (!this.paused) v.updateZoom(v.zoom * Math.exp(-e.deltaY * .00125), e.offsetX, e.offsetY);
     }, { ...opts, passive: false });
     const jump = (e: PointerEvent) => {
       if (this.paused) return;
       this.previousTap = null;
       const rect = mini.getBoundingClientRect();
+      this.glide = null;
       const p = { x: clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1) * X,
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };
       if (this.mode === 'skill') {
@@ -573,6 +648,9 @@ export class Commander {
       if (e.key.toLowerCase() === 'a') this.all();
       if (e.key.toLowerCase() === 'h') this.home();
       if (e.key.toLowerCase() === 'p') pause();
+      if (e.key.toLowerCase() === 'b' && this.b.hqs[0]) this.toggleBuild();
+      const digit = Number(e.code.match(/^Digit([1-9])$/)?.[1]) - 1;
+      if (digit >= 0 && digit < GROUPS) { if (e.shiftKey) this.saveGroup(digit); else this.callGroup(digit); }
     }, opts);
     return () => { this.clearGesture(); controller.abort(); };
   }

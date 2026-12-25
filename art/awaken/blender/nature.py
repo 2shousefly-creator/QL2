@@ -5,7 +5,10 @@ from that exact angle under the game's own sun and shown on cut-out cards.
 Each card also gets a top-down shadow for the painted ground. The ground
 itself is three seamless tiles, photographed from the same angle.
 
-    python nature.py --out=<folder> [--only=palm,cliff2] [--fast]
+    python nature.py --out=<folder> [--biome=desert] [--only=palm,cliff2] [--fast]
+
+Every biome fills the same list of sprite names, so the map code can plant
+any of them. A "tree1" is a kapok in the jungle and a fir in the snow.
 """
 import json, math, os, sys
 import bpy, bmesh
@@ -16,6 +19,8 @@ TAU = math.tau
 FAST = '--fast' in sys.argv
 OUT = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--out=')), '/tmp/awaken-nature')
 ONLY = next((a.split('=', 1)[1].split(',') for a in sys.argv if a.startswith('--only=')), None)
+BIOME = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--biome=')), 'jungle')
+SNOWY, DRY = BIOME == 'snow', BIOME == 'desert'
 os.makedirs(OUT, exist_ok=True)
 # View direction and sunlight copied from view.ts and scene.ts.
 PITCH = math.pi * .29
@@ -296,8 +301,11 @@ def banana(seed, size):
     mesh('banana', v, f, leaf_material('broad', .45, .42), c)
 
 
-def puffs(rng, blobs, density, leaf, colors, gloss='canopy'):
-    """Cover ellipsoid clumps in individual leaves that face outwards."""
+def puffs(rng, blobs, density, leaf, colors, gloss='canopy', cap=0.0, slim=.27, core=.56):
+    """Cover ellipsoid clumps in individual leaves that face outwards.
+
+    `cap` buries the upward side of each clump in snow.
+    """
     parts = []
     for (c, r) in blobs:
         c, r = np.array(c, float), np.array(r, float)
@@ -314,16 +322,21 @@ def puffs(rng, blobs, density, leaf, colors, gloss='canopy'):
         d = unit(np.cross(out, rng.normal(0, 1, (n, 3))) + out * rng.uniform(.0, .8, (n, 1)) + np.array([0, 0, -.25]))
         side = unit(np.cross(d, out + rng.normal(0, .35, (n, 3))))
         tone = palette(rng, n, colors) * (.3 + .75 * np.clip(depth, .6, 1.1) ** 2) * rng.uniform(.88, 1.12)
-        parts.append(blades(p, d, side, leaf * rng.uniform(.7, 1.35, n), leaf * .27, .35, tone, 2, .22))
+        broad = leaf * slim
+        if cap:
+            white = rng.random(n) < np.clip((q[:, 2] + .12) * 2.1, 0, 1) * cap
+            tone[white] = linear(0xe9eff6) * rng.uniform(.86, 1.04, (int(white.sum()), 1))
+            broad = np.where(white, leaf * .42, broad)
+        parts.append(blades(p, d, side, leaf * rng.uniform(.7, 1.35, n), broad, .35, tone, 2, .22))
         bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=9, radius=1, location=c)
-        core = bpy.context.object
-        core.scale = r * .56
-        core.data.materials.append(solid_material('gloom', 0x1c2a13, 0x2c3d1b, 5))
+        heart = bpy.context.object
+        heart.scale = r * core
+        heart.data.materials.append(solid_material('gloom', 0x1c2a13, 0x2c3d1b, 5))
     v, f, c = join(parts)
     mesh('leaves', v, f, leaf_material(gloss), c)
 
 
-def tree(seed, height, spread, colors, leaf=.1, clumps=17):
+def tree(seed, height, spread, colors, leaf=.1, clumps=17, dense=.62):
     rng = np.random.default_rng(seed)
     blobs, fork = [], height * .42
     bend = rng.uniform(-.2, .2, 2)
@@ -337,20 +350,20 @@ def tree(seed, height, spread, colors, leaf=.1, clumps=17):
         size = spread * rng.uniform(.24, .38)
         blobs.append((c, (size, size * rng.uniform(.8, 1), size * .56)))
         tube([trunk[-1], (trunk[-1] + c) / 2 + [0, 0, .1], c], [.07, .045, .02], bark(), 6)
-    puffs(rng, blobs, .62, leaf, colors)
+    puffs(rng, blobs, dense, leaf, colors)
     for i in range(5):
         a = i * 1.26 + .3
         tube([[0, 0, .2], [.18 * math.cos(a), .18 * math.sin(a), .06], [.42 * math.cos(a), .42 * math.sin(a), -.04]], [.09, .06, .015], bark(), 6)
 
 
-def shrub(seed, size, leaf, colors, clumps=5):
+def shrub(seed, size, leaf, colors, clumps=5, dense=.55):
     rng = np.random.default_rng(seed)
     blobs = []
     for i in range(clumps):
         a, d = i * 2.4, size * math.sqrt(i / clumps) * .8
         s = size * rng.uniform(.3, .5)
         blobs.append(((d * math.cos(a), d * math.sin(a), s * .62), (s, s, s * .78)))
-    puffs(rng, blobs, .55, leaf, colors, 'shrub')
+    puffs(rng, blobs, dense, leaf, colors, 'shrub', .42 if SNOWY else 0)
 
 
 def grass(seed, count, height, radius, colors, seeds=0):
@@ -385,8 +398,140 @@ def flowers(seed, hue):
     mesh('petals', v, f, leaf_material('petal', .6, .3), t)
 
 
+# ---------------------------------------------------------------- cold and dry country
+def conifer(seed, height, spread, colors=(0x2f4a35, 0x3a573f, 0x27402f), tiers=10, snow=.62):
+    """Fir built from drooping whorls of needled branches under fresh snow."""
+    rng = np.random.default_rng(seed)
+    tube([[0, 0, 0], [0, 0, height * .5], [0, 0, height * .97]], [.11, .075, .015], bark(), 9)
+    needles, drifts = [], []
+    for i in range(tiers):
+        t = (i + .35) / tiers
+        z, reach = height * (.14 + .82 * t), spread * (1 - t) ** .85 + .07
+        n = max(4, round(11 * (1 - .55 * t)))
+        for k in range(n):
+            a = k * TAU / n + i * 1.3 + rng.uniform(-.16, .16)
+            out, L = np.array([math.cos(a), math.sin(a), 0]), reach * rng.uniform(.82, 1.12)
+            m = max(8, round(L * 26))
+            s = np.linspace(.04, 1, m)[:, None]
+            rib = np.array([0, 0, z]) + out * L * s + np.array([0, 0, 1]) * L * (.1 * s - .5 * s ** 2)
+            run = unit(out + np.array([0, 0, 1]) * (.1 - 1.0 * s))
+            side = unit(np.cross(run, [0, 0, 1]))
+            lift = np.cross(side, run)
+            size = (.1 + .3 * L) * np.sin(np.pi * np.clip(s[:, 0] * .8 + .2, 0, 1)) ** .6
+            for sign in (-1, 1):
+                for tilt in (-.5, -.05, .4):
+                    d = unit(side * sign + run * rng.uniform(.5, .95, (m, 1)) + lift * tilt + rng.normal(0, .1, (m, 3)))
+                    tone = palette(rng, m, colors, .2) * (.62 + .5 * s) * (1 if tilt > -.4 else .6)
+                    needles.append(blades(rib, d, unit(np.cross(d, lift + rng.normal(0, .3, (m, 3)))), size * rng.uniform(.75, 1.15, m), .02, .3, tone, 2, .1))
+            # Snow settles in clumps along the shoulder of each branch.
+            keep = rng.random(m) < snow * (.55 + .6 * s[:, 0])
+            if keep.any():
+                q = rib[keep] + lift[keep] * .035 + rng.normal(0, .012, (int(keep.sum()), 3))
+                j = len(q)
+                for sign in (-1, 1):
+                    d = unit(side[keep] * sign + run[keep] * rng.uniform(.2, .8, (j, 1)) + rng.normal(0, .12, (j, 3)))
+                    drifts.append(blades(q, d, unit(np.cross(d, lift[keep])), size[keep] * rng.uniform(.4, .8, j), .05 + .03 * L, .3, np.repeat(linear(0xe6edf5)[None], j, 0) * rng.uniform(.9, 1.04, (j, 1)), 3, .35, 'strap', .9))
+    v, f, c = join(needles)
+    mesh('needles', v, f, leaf_material('needle', .6, .15), c)
+    v, f, c = join(drifts)
+    mesh('drifts', v, f, leaf_material('drift', .8, .2), c)
+
+
+def limbs(seed, height, reach, mat, start=.3, depth=3, thick=.055, frost=False):
+    """Bare branching wood."""
+    rng = np.random.default_rng(seed)
+
+    def grow(base, d, length, r, level):
+        mid = base + d * length * .5 + rng.normal(0, .04 * length, 3)
+        end = base + d * length + [0, 0, .06 * length]
+        tube([base, mid, end], [r, r * .78, r * .55], mat, 7 if level else 9)
+        if frost:
+            tube([base + [0, 0, r * .5], mid + [0, 0, r * .55], end + [0, 0, r * .4]], [r * .72, r * .62, r * .42], solid_material('frost', 0xd9e2ec, 0xf4f8fc, 5), 6)
+        if level >= depth:
+            return
+        for k in range(3 if level else 5):
+            turn = rng.uniform(0, TAU) if level else k * TAU / 5
+            q = unit(d * .75 + np.array([math.cos(turn), math.sin(turn), rng.uniform(-.05, .5)]) * .75)
+            at = base + d * length * (rng.uniform(.45, 1) if level else start + (1 - start) * (k + 1) / 5)
+            grow(at, q, length * rng.uniform(.5, .68) * (reach if not level else 1), r * .56, level + 1)
+    grow(np.zeros(3), np.array([0, 0, 1.0]), height, thick, 0)
+
+
+def acacia(seed, height, spread, colors):
+    """Flat umbrella crown on a forked trunk."""
+    rng = np.random.default_rng(seed)
+    blobs, fork = [], np.array([rng.uniform(-.15, .15), 0, height * .4])
+    tube([[0, 0, 0], fork * [.4, 1, .5], fork], [.13, .1, .09], bark(), 9)
+    for i in range(13):
+        a, d = i * 2.39996 + rng.uniform(-.3, .3), spread * math.sqrt((i + .4) / 13) * .85
+        c = np.array([fork[0] + d * math.cos(a), d * math.sin(a), height * rng.uniform(.88, 1.0) - .12 * d])
+        r = spread * rng.uniform(.22, .33)
+        blobs.append((c, (r, r, r * .36)))
+        tube([fork, (fork + c) / 2 + [0, 0, -.1], c], [.055, .035, .015], bark(), 6)
+    puffs(rng, blobs, .3, .075, colors, 'canopy', 0, .3, .3)
+
+
+def cactus(seed, height, arms):
+    """Ribbed columns with pale spines along each rib."""
+    rng = np.random.default_rng(seed)
+    skin = leaf_material('cactus', .6, 0)
+
+    def column(line, r):
+        line, sides, rows, tints = np.asarray(line, float), 48, [], []
+        n = len(line)
+        for i, p in enumerate(line):
+            axis = unit(line[min(i + 1, n - 1)] - line[max(i - 1, 0)])
+            u = unit(np.cross(axis, [.31, .95, .02]))
+            w, a, t = np.cross(axis, u), np.arange(sides) * TAU / sides, i / (n - 1)
+            rib = np.cos(a * 12)
+            size = r * min(1, math.sqrt(max(0, 1 - ((t - .86) / .14) ** 2)) if t > .86 else 1) * (.9 + .1 * min(1, t * 6))
+            rows.append(p + (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w) * (size * (1 + .1 * rib))[:, None])
+            lit = np.clip(rib, 0, 1)[:, None] ** 6
+            tints.append((linear(0x4b6638) * (1 - lit) + linear(0xb9b783) * lit) * rng.uniform(.94, 1.06))
+        faces = [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for i in range(n - 1) for j in range(sides)]
+        mesh('cactus', np.concatenate(rows), faces, skin, np.concatenate(tints))
+
+    column(np.linspace([0, 0, -.05], [.04, 0, height], 28), .17)
+    for i in range(arms):
+        a, z = i * 2.6 + rng.uniform(-.3, .3), height * rng.uniform(.3, .5)
+        out = np.array([math.cos(a), math.sin(a) * .6, 0])
+        top = height * rng.uniform(.62, .86)
+        bend = [out * .1 + [0, 0, z], out * .3 + [0, 0, z + .02], out * .42 + [0, 0, z + .14]]
+        column(bend + [out * .45 + [0, 0, q] for q in np.linspace(z + .3, top, 12)], .115)
+
+
+def agave(seed, size, colors, count=34, thick=.085):
+    rng = np.random.default_rng(seed)
+    age = (np.arange(count) + .5) / count
+    a, rise = np.arange(count) * 2.39996, np.radians(80 - 66 * age)
+    d = np.stack([np.cos(a) * np.cos(rise), np.sin(a) * np.cos(rise), np.sin(rise)], 1)
+    side = unit(np.cross(d, [0, 0, 1]))
+    v, f, c = blades(np.repeat([[0, 0, .04]], count, 0), d, side, size * rng.uniform(.8, 1.1, count) * (.7 + .3 * age), thick * size, .12, palette(rng, count, colors, .1), 6, .45, 'leaf', 1.3)
+    mesh('agave', v, f, leaf_material('agave', .5, .1), c)
+
+
+def pears(seed, size):
+    """Prickly pear: flat pads that grow out of one another."""
+    rng = np.random.default_rng(seed)
+    skin = solid_material('pear', 0x4d6a38, 0x7b9150, 6, .7)
+
+    def pad(base, a, tilt, r, level):
+        c = base + np.array([math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), math.cos(tilt)]) * r * .85
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1, location=c)
+        o = bpy.context.object
+        o.scale, o.rotation_euler = (r * .78, r * .2, r), (0, tilt * math.cos(a), a + rng.uniform(.6, 2.4))
+        o.data.materials.append(skin)
+        o.data.shade_smooth()
+        if level < 2:
+            for _ in range(2):
+                pad(c + [0, 0, r * .55], rng.uniform(0, TAU), rng.uniform(.25, .8), r * rng.uniform(.68, .86), level + 1)
+    for i in range(4):
+        b = i * 1.7
+        pad(np.array([math.cos(b) * size * .28, math.sin(b) * size * .28, 0]), b, .4, size * .3, 0)
+
+
 # ---------------------------------------------------------------- stone
-def rock_material(name, dark, mid, light, moss=.55, top=0x5a6b2c, floor=0x5d4a2e, strata=1.0, moss_from=.62):
+def rock_material(name, dark, mid, light, moss=.55, top=0x5a6b2c, floor=0x5d4a2e, strata=1.0, moss_from=.62, cover=(0x35451c, None, 0x808a3c), rust=0x8a6238):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     n, l = m.node_tree.nodes, m.node_tree.links
@@ -445,7 +590,7 @@ def rock_material(name, dark, mid, light, moss=.55, top=0x5a6b2c, floor=0x5d4a2e
     base = mix(.55 * strata, base, ramp(bands, [(.35, .42), (.5, .62), (.62, .95)]), 'OVERLAY')
     base = mix(.5, base, ramp(noise(9, 6, .7), [(.32, .3), (.6, .62)]), 'OVERLAY')
     # Rust stains, then dark weathering in every crevice.
-    base = mix(math_('MULTIPLY', ramp(noise(1.1, 5), [(.52, 0.0), (.68, 1.0)]), .32), base, 0x8a6238)
+    base = mix(math_('MULTIPLY', ramp(noise(1.1, 5), [(.52, 0.0), (.68, 1.0)]), .32), base, rust)
     edge = ramp(geo.outputs['Pointiness'], [(.44, .22), (.5, .56), (.56, .92)])
     base = mix(.8, base, edge, 'OVERLAY')
     damp = n.new('ShaderNodeAmbientOcclusion')
@@ -456,8 +601,8 @@ def rock_material(name, dark, mid, light, moss=.55, top=0x5a6b2c, floor=0x5d4a2e
     rise = math_('ADD', split.outputs[2], math_('MULTIPLY', noise(1.7), -.9))
     base = mix(math_('MULTIPLY', ramp(rise, [(0.0, 1.0), (.55, 0.0)]), .6), base, floor)
     flat = math_('ADD', face.outputs[2], math_('MULTIPLY', math_('SUBTRACT', noise(1.6, 9, .7), .5), .9))
-    cover = math_('MULTIPLY', ramp(flat, [(moss_from, 0.0), (min(.99, moss_from + .16), 1.0)]), moss)
-    base = mix(cover, base, ramp(noise(7, 7, .7), [(.32, 0x35451c), (.5, top), (.68, 0x808a3c)]))
+    spread = math_('MULTIPLY', ramp(flat, [(moss_from, 0.0), (min(.99, moss_from + .16), 1.0)]), moss)
+    base = mix(spread, base, ramp(noise(7, 7, .7), [(.32, cover[0]), (.5, cover[1] or top), (.68, cover[2])]))
     l.new(base, body.inputs['Base Color'])
     body.inputs['Roughness'].default_value = .88
     body.inputs['Specular IOR Level'].default_value = .25
@@ -553,6 +698,8 @@ def stone(seed, radius, height, count, voxel, mat, rough=1.0, slim=.34, crown=.3
 def ledge_plants(obj, seed, count, low):
     """Root grass tufts and small bushes on the flat tops of a cliff."""
     rng = np.random.default_rng(seed)
+    if SNOWY:
+        return
     data = obj.data
     n = len(data.polygons)
     normal, centre = np.empty(n * 3), np.empty(n * 3)
@@ -565,13 +712,16 @@ def ledge_plants(obj, seed, count, low):
     pick = centre[rng.choice(good, count * 26)]
     k = len(pick)
     up = unit(rng.normal(0, .34, (k, 3)) + [0, 0, 1])
-    v, f, c = blades(pick - [0, 0, .02], up, unit(np.cross(up, rng.normal(0, 1, (k, 3)))), rng.uniform(.14, .36, k), .02, .5, palette(rng, k, (0x6f8436, 0x8f9a45, 0x57702f, 0xa39c50)), 4, .1, 'grass')
+    tufts = {'desert': (0xb59a5a, 0x9c8347, 0xc7b074), 'plains': (0x7d9440, 0xa3a24d, 0x67823a)}.get(BIOME, (0x6f8436, 0x8f9a45, 0x57702f, 0xa39c50))
+    v, f, c = blades(pick - [0, 0, .02], up, unit(np.cross(up, rng.normal(0, 1, (k, 3)))), rng.uniform(.14, .36, k), .02, .5, palette(rng, k, tufts), 4, .1, 'grass')
     mesh('ledge', v, f, leaf_material('grass', .5, .45), c)
     blobs = []
     for q in centre[rng.choice(good, count)]:
         s = rng.uniform(.14, .3) * (1.7 if rng.random() < .2 else 1)
         blobs.append((q + [0, 0, s * .25], (s, s, s * .66)))
-    puffs(rng, blobs, .5, .075, JUNGLE + SUNLIT[:1], 'shrub')
+    puffs(rng, blobs[::4] if DRY else blobs, .5, .075, (0x8b8a55, 0x77804a) if DRY else JUNGLE + SUNLIT[:1], 'shrub')
+    if BIOME != 'jungle':
+        return
     # Creepers hang over the edges.
     drop = centre[rng.choice(good, count * 5)]
     k = len(drop)
@@ -580,26 +730,36 @@ def ledge_plants(obj, seed, count, low):
     mesh('creeper', v, f, leaf_material('shrub'), c)
 
 
-GREY = dict(dark=0x3f3930, mid=0x6f6555, light=0x9c8f77)
+STONE = {
+    'jungle': dict(dark=0x3f3930, mid=0x6f6555, light=0x9c8f77),
+    'plains': dict(dark=0x4a4740, mid=0x7d786c, light=0xaaa593),
+    'desert': dict(dark=0x7a4a2e, mid=0xb0774a, light=0xd9ab74, floor=0xb68a58, rust=0x9a4f2c),
+    'snow': dict(dark=0x2f3640, mid=0x59626d, light=0x8d97a1, floor=0xd5dde6, rust=0x6d6a62, cover=(0xcfdae6, 0xe8eef5, 0xf7fafd), moss_from=.76),
+}[BIOME]
+
+
+def lichen(amount):
+    """Moss in the wet, bare rock in the desert and deep snow in the north."""
+    return 1.0 if SNOWY else 0.0 if DRY else amount
 
 
 def cliff(seed, radius, height, count, squash=1.0, slim=.32, crown=.42):
-    obj = stone(seed, radius, height, count, .042 * radius / 4, rock_material('cliff', **GREY, moss=.85), slim=slim, crown=crown, squash=squash)
+    obj = stone(seed, radius, height, count, (.042 if BIOME == 'jungle' else .055) * radius / 4, rock_material('cliff', **STONE, moss=lichen(.85)), slim=slim, crown=crown, squash=squash)
     ledge_plants(obj, seed, 60, height * .3)
 
 
 def outcrop(seed, radius, height, count):
-    obj = stone(seed, radius, height, count, .026, rock_material('outcrop', **GREY, moss=.7), .75, .42, .3)
+    obj = stone(seed, radius, height, count, .026, rock_material('outcrop', **STONE, moss=lichen(.7)), .75, .42, .3)
     ledge_plants(obj, seed, 24, height * .2)
 
 
 def boulder(seed, size, count=3):
-    stone(seed, size, size * .85, count, .014, rock_material('boulder', **GREY, moss=.6, strata=.4), .5, .62, .55)
+    stone(seed, size, size * .85, count, .014, rock_material('boulder', **STONE, moss=lichen(.6), strata=.4), .5, .62, .55)
 
 
 def pebbles(seed):
     rng = np.random.default_rng(seed)
-    mat = rock_material('pebble', **GREY, moss=.2, strata=.2)
+    mat = rock_material('pebble', **STONE, moss=lichen(.2) * .6, strata=.2)
     for i in range(7):
         a, d = i * 2.4, .1 * math.sqrt(i) * 1.4
         s = rng.uniform(.05, .14)
@@ -619,8 +779,11 @@ def log(seed):
     p = line[0] + (line[-1] - line[0]) * rng.random((n, 1)) + np.stack([np.zeros(n), rng.normal(0, .07, n), np.full(n, .13)], 1)
     up = unit(rng.normal(0, .5, (n, 3)) + [0, 0, .7])
     v, f, c = blades(p, up, unit(np.cross(up, rng.normal(0, 1, (n, 3)))), .07, .03, .4, palette(rng, n, (0x5f7a30, 0x7d9340)), 2, .1)
-    mesh('moss', v, f, leaf_material('grass', .5, .45), c)
-    fern(seed + 1, .42)
+    if BIOME in ('jungle', 'plains'):
+        mesh('moss', v, f, leaf_material('grass', .5, .45), c)
+        fern(seed + 1, .42)
+    elif SNOWY:
+        tube(line + [0, 0, .1], [.12, .13, .12, .08], solid_material('frost', 0xd9e2ec, 0xf4f8fc, 5), 12)
 
 
 # ---------------------------------------------------------------- output
@@ -720,14 +883,24 @@ def swell(x, y, seed, octaves=(1, 2, 3, 5, 8)):
     return total / 3
 
 
-def soil(dark, light, bump, seed):
-    """Earth relief as real geometry, so it lights and repeats exactly."""
+def soil(dark, light, bump, seed, snow=0.0):
+    """Earth relief as real geometry, so it lights and repeats exactly.
+
+    `snow` is the share of the tile buried under soft drifts.
+    """
     n = 900 if not FAST else 420
     g = np.linspace(-.5, TILE + .5, n)
     x, y = np.meshgrid(g, g, indexing='ij')
     z = swell(x, y, seed) * bump + swell(x, y, seed + 1, (13, 21, 34)) * bump * .55 + swell(x, y, seed + 2, (55, 80, 110)) * bump * .5
     tone = np.clip(.5 + swell(x, y, seed + 3) * .28 + swell(x, y, seed + 4, (21, 34, 60, 90)) * .3 + z / bump * .1, 0, 1)
     tint = linear(dark) + (linear(light) - linear(dark)) * tone.reshape(-1, 1)
+    if snow:
+        lie = swell(x, y, seed + 6, (2, 3, 5, 8)) + .35 * swell(x, y, seed + 7, (13, 21, 34)) - .6 * z / bump * .2
+        deep = np.clip((lie - np.quantile(lie, 1 - snow)) * 3.2 + .5, 0, 1)
+        deep = deep * deep * (3 - 2 * deep)
+        z = z * (1 - .75 * deep) + bump * 1.6 * deep
+        white = linear(0xdfe8f1) * (.93 + .06 * swell(x, y, seed + 8).reshape(-1, 1))
+        tint = tint + (white - tint) * deep.reshape(-1, 1)
     k = np.arange((n - 1) ** 2).reshape(n - 1, n - 1)
     k = (k + k // (n - 1)).ravel()
     m = leaf_material('soil', .95, 0)
@@ -783,28 +956,74 @@ def gravel(seed, count, lo, hi, colors):
     mesh('gravel', v.reshape(-1, 3), f.reshape(-1, 3), leaf_material('stone', .85, 0), np.repeat(c[k], m, 0))
 
 
+def ripples(dark, light, height, seed):
+    """Wind-combed sand. Every wave repeats across the tile."""
+    n = 900 if not FAST else 420
+    g = np.linspace(-.5, TILE + .5, n)
+    x, y = np.meshgrid(g, g, indexing='ij')
+    phase = TAU * (3 * x + 17 * y) / TILE + 1.5 * swell(x, y, seed, (1, 2, 3))
+    fade = np.clip(.62 + .5 * swell(x, y, seed + 1, (1, 2, 3)), .1, 1)
+    z = height * fade * (np.sin(phase) + .28 * np.sin(2 * phase + .7)) + swell(x, y, seed + 2, (55, 80, 110)) * .003
+    tone = np.clip(.52 + .2 * swell(x, y, seed + 3) + .22 * swell(x, y, seed + 4, (60, 90, 120)) + .12 * np.sin(phase), 0, 1)
+    tint = linear(dark) + (linear(light) - linear(dark)) * tone.reshape(-1, 1)
+    k = np.arange((n - 1) ** 2).reshape(n - 1, n - 1)
+    k = (k + k // (n - 1)).ravel()
+    mesh('sand', np.stack([x, y, z - height], -1).reshape(-1, 3), np.stack([k, k + n, k + n + 1, k + 1], 1), leaf_material('soil', .95, 0), tint)
+
+
 def field():
-    soil(0x2d2917, 0x4b4425, .02, 3)
     many = 90000 if FAST else 430000
-    turf(1, many, .105, (0x5d7030, 0x6b7d35, 0x51662c, 0x7a873c), 0, .07)
-    turf(7, many // 9, .2, (0x6b7d35, 0x82903f, 0x5a6f2f), .55, .12, .009)
-    litter(4, 2600, .045, (0x5c7a35, 0x62803a, 0x4c692e), .3, .42)
-    litter(5, 260, .06, (0x8f7440, 0x6f5630), .3)
+    if DRY:
+        ripples(0xb98d57, 0xe0bb84, .018, 3)
+        gravel(2, 900, .006, .03, (0xa98256, 0x8f6b45, 0xcfae7f))
+    elif SNOWY:
+        soil(0xbccada, 0xe9f0f7, .055, 3)
+        turf(7, 900, .13, (0xa79a6a, 0x8c7f52), .5, .3, .006)
+    elif BIOME == 'plains':
+        soil(0x4d4226, 0x6d5e38, .02, 3)
+        turf(1, many, .12, (0x7f9440, 0x92a24a, 0x6e8a3a, 0xa5a852), 0, .14)
+        turf(7, many // 8, .22, (0xa8a552, 0xbdb163, 0x86984a), .5, .3, .009)
+        litter(4, 1500, .045, (0x74903f, 0x86a04a), .3, .42)
+        litter(5, 420, .05, (0xe3d9a4, 0xd9b23f, 0xc9d0e0), .3, .5)
+    else:
+        soil(0x2d2917, 0x4b4425, .02, 3)
+        turf(1, many, .105, (0x5d7030, 0x6b7d35, 0x51662c, 0x7a873c), 0, .07)
+        turf(7, many // 9, .2, (0x6b7d35, 0x82903f, 0x5a6f2f), .55, .12, .009)
+        litter(4, 2600, .045, (0x5c7a35, 0x62803a, 0x4c692e), .3, .42)
+        litter(5, 260, .06, (0x8f7440, 0x6f5630), .3)
 
 
 def track():
-    soil(0x71583a, 0xa88a5f, .03, 11)
-    gravel(2, 5200, .008, .05, (0x9a8465, 0x7b6a52, 0xb7a383, 0x67543c))
-    turf(12, 9000 if FAST else 26000, .1, (0x6b7135, 0x838445, 0x98905a), .72, .4)
-    litter(6, 260, .08, (0x8f7440, 0x5f4a2b), .3)
+    if DRY:
+        soil(0x9a6f45, 0xc99a66, .03, 11)
+        gravel(2, 6200, .008, .055, (0xb58a5d, 0x8f6540, 0xd3ac7c, 0x7d573a))
+    elif SNOWY:
+        soil(0x6b645d, 0x958e86, .045, 11, .34)
+        gravel(2, 2600, .008, .045, (0x6d6a66, 0x8c8a86, 0x56524e))
+    else:
+        plains = BIOME == 'plains'
+        soil(0x86683f if plains else 0x71583a, 0xbc9a68 if plains else 0xa88a5f, .03, 11)
+        gravel(2, 5200, .008, .05, (0x9a8465, 0x7b6a52, 0xb7a383, 0x67543c))
+        turf(12, 9000 if FAST else 26000, .1, (0x6b7135, 0x838445, 0x98905a), .72, .4)
+        litter(6, 260, .08, (0x8f7440, 0x5f4a2b), .3)
 
 
 def grove():
-    soil(0x211b11, 0x43351f, .05, 21)
-    litter(3, 26000, .13, (0x5e4626, 0x74582f, 0x463520, 0x8a6c3b, 0x4f4a25), .32, .34)
-    turf(22, 14000 if FAST else 60000, .13, (0x42552a, 0x526731, 0x38491f), .5, .1)
-    litter(8, 5200, .12, (0x3f5a28, 0x55722f, 0x4a6630), .45, .36)
-    gravel(5, 420, .015, .06, (0x5c5140, 0x74685a))
+    if DRY:
+        soil(0x8f6a41, 0xc0935f, .05, 21)
+        gravel(5, 3000, .01, .07, (0xa67c52, 0x7d5a3b, 0xc49b6c))
+        turf(22, 9000 if FAST else 30000, .13, (0xb09a59, 0x958048, 0xc4ae70), .6, .3)
+        litter(3, 2600, .08, (0x8c6a3e, 0x6d5230), .3, .3)
+    elif SNOWY:
+        soil(0x5a5249, 0x7d7467, .06, 21, .6)
+        litter(8, 9000, .09, (0x4a3d2c, 0x5d4a33, 0x34432f), .35, .09)
+    else:
+        plains = BIOME == 'plains'
+        soil(0x211b11, 0x43351f, .05, 21)
+        litter(3, 26000, .13, (0x8a6a34, 0xa07c3c, 0x6b5229, 0xb08e4a, 0x6a7034) if plains else (0x5e4626, 0x74582f, 0x463520, 0x8a6c3b, 0x4f4a25), .32, .34)
+        turf(22, 14000 if FAST else 60000, .13, (0x6b8038, 0x7f9043, 0x587031) if plains else (0x42552a, 0x526731, 0x38491f), .5, .1)
+        litter(8, 5200, .12, (0x3f5a28, 0x55722f, 0x4a6630), .45, .36)
+        gravel(5, 420, .015, .06, (0x5c5140, 0x74685a))
 
 
 def capture_tile(name, build, pixels=1024):
@@ -849,6 +1068,59 @@ ITEMS = {
     'cliff3': (lambda: cliff(23, 4.4, 5.0, 22, slim=.4, crown=.36), 70),
     'outcrop0': (lambda: outcrop(3, 2.0, 1.9, 13), 70), 'outcrop1': (lambda: outcrop(8, 2.0, 2.4, 11), 70), 'outcrop2': (lambda: outcrop(14, 2.0, 1.6, 15), 70),
 }
+
+OAK, GOLD = (0x5f7f35, 0x6f8f3c, 0x54742f), (0xb58a34, 0xc79d3f, 0x9a7a30)
+SAGE, STRAW = (0x8a8f62, 0x9ca074, 0x777d50), (0xc4ab68, 0xb09654, 0xd6c083)
+frosty = lambda: solid_material('birch', 0x8f8a82, 0xd9d6d0, 5, stretch=(1, 1, 4))
+dead = lambda: solid_material('dead', 0x6a5238, 0xb5976c, 6, stretch=(2, 2, .8))
+ITEMS.update({
+    'desert': {
+        'palm0': (lambda: palm(3, 2.6, 1.6, .4), 96), 'palm1': (lambda: palm(8, 3.2, 1.7, .7), 96), 'palm2': (lambda: palm(15, 1.8, 1.5, .2), 96),
+        'areca0': (lambda: cactus(4, 1.9, 2), 96), 'areca1': (lambda: cactus(9, 2.4, 3), 96),
+        'banana0': (lambda: agave(2, 1.0, (0x7f9a78, 0x91a784, 0x6d8a68)), 96), 'banana1': (lambda: pears(7, 1.15), 96),
+        'tree0': (lambda: acacia(1, 2.5, 1.7, SAGE + (0x7e8c46,)), 96), 'tree1': (lambda: acacia(5, 2.9, 1.95, (0x7e8c46, 0x909a50, 0x6d7c3d)), 96),
+        'tree2': (lambda: limbs(11, 1.35, 1.0, dead(), .35, 3, .1), 96), 'tree3': (lambda: acacia(19, 2.2, 1.5, SAGE), 96),
+        'shrub0': (lambda: shrub(2, .62, .07, SAGE, 7, .34), 96), 'shrub1': (lambda: shrub(6, .78, .08, (0x8c9358, 0xa3a566, 0x757f48), 7, .34), 96),
+        'shrub2': (lambda: limbs(12, .5, 1.4, dead(), .1, 2, .035), 96),
+        'fern0': (lambda: agave(1, .6, (0x8aa07a, 0x9fb08a)), 96), 'fern1': (lambda: agave(5, .78, (0x9aa35f, 0xb0b374, 0x7f8f55), 44, .05), 96),
+        'grass0': (lambda: grass(1, 110, .38, .22, STRAW), 96), 'grass1': (lambda: grass(2, 160, .56, .28, STRAW), 96), 'grass2': (lambda: grass(3, 60, .26, .18, STRAW), 96),
+        'reed0': (lambda: grass(4, 130, .95, .32, (0x8f9a50, 0xb0a75e, 0x7d8a45), 7), 96),
+        'flower0': (lambda: pears(3, .5), 96), 'flower1': (lambda: agave(4, .34, (0xb0a36a, 0x98905a)), 96),
+    },
+    'snow': {
+        'palm0': (lambda: conifer(3, 3.9, 1.15), 96), 'palm1': (lambda: conifer(8, 4.4, 1.3, tiers=10), 96), 'palm2': (lambda: conifer(15, 2.9, 1.0, tiers=8), 96),
+        'areca0': (lambda: limbs(4, 1.5, .85, frosty(), .35, 3, .075, True), 96), 'areca1': (lambda: limbs(9, 1.9, .8, frosty(), .4, 3, .085, True), 96),
+        'banana0': (lambda: conifer(2, 1.5, .72, tiers=6), 96), 'banana1': (lambda: conifer(7, 1.9, .85, tiers=6), 96),
+        'tree0': (lambda: conifer(1, 3.5, 1.3), 96), 'tree1': (lambda: conifer(5, 3.9, 1.5, tiers=10), 96),
+        'tree2': (lambda: conifer(11, 3.0, 1.2, tiers=8), 96), 'tree3': (lambda: conifer(19, 3.3, 1.35, (0x3b5240, 0x446049, 0x31483a)), 96),
+        'shrub0': (lambda: shrub(2, .7, .09, (0x3b4f36, 0x4a5d3e), 7), 96), 'shrub1': (lambda: shrub(6, .85, .1, (0x33492f, 0x455a3b), 7), 96),
+        'shrub2': (lambda: limbs(12, .5, 1.3, dead(), .1, 2, .035, True), 96),
+        'fern0': (lambda: limbs(1, .42, 1.5, dead(), .1, 2, .03, True), 96), 'fern1': (lambda: conifer(5, .85, .5, tiers=5), 96),
+        'grass0': (lambda: grass(1, 60, .34, .22, (0xa8966a, 0xc0b088)), 96), 'grass1': (lambda: grass(2, 90, .5, .28, (0xa8966a, 0xc0b088)), 96),
+        'grass2': (lambda: grass(3, 36, .24, .18, (0xb5a57c, 0xcabd9a)), 96), 'reed0': (lambda: grass(4, 110, .9, .32, (0xa39468, 0xc0b083), 8), 96),
+        'flower0': (lambda: boulder(3, .24, 2), 96), 'flower1': (lambda: grass(4, 26, .2, .16, (0xa8966a, 0xc9bb95)), 96),
+    },
+    'plains': {
+        'palm0': (lambda: tree(3, 3.9, .8, OAK, .1, 13), 96), 'palm1': (lambda: tree(8, 4.4, .9, OAK, .1, 14), 96), 'palm2': (lambda: tree(15, 3.2, .75, GOLD, .1, 12), 96),
+        'areca0': (lambda: tree(4, 1.9, .8, SUNLIT, .085, 9), 96), 'areca1': (lambda: tree(9, 2.3, 1.0, GOLD, .085, 10), 96),
+        'banana0': (lambda: shrub(2, 1.0, .1, OAK, 9), 96), 'banana1': (lambda: shrub(7, 1.15, .1, OAK + SUNLIT[:1], 9), 96),
+        'tree0': (lambda: tree(1, 2.9, 1.8, OAK, .11, 17), 96), 'tree1': (lambda: tree(5, 3.3, 2.0, OAK + SUNLIT[:1], .12, 19), 96),
+        'tree2': (lambda: tree(11, 2.6, 1.55, SUNLIT, .1, 15), 96), 'tree3': (lambda: tree(19, 2.8, 1.65, GOLD + OAK[:1], .11, 15), 96),
+        'shrub0': (lambda: shrub(2, .78, .09, OAK, 8), 96), 'shrub1': (lambda: shrub(6, .9, .1, SUNLIT, 8), 96), 'shrub2': (lambda: shrub(12, .6, .08, GOLD, 7), 96),
+        'fern0': (lambda: grass(11, 260, .62, .42, (0xb7a552, 0xcbb768, 0x9a9548), 0), 96), 'fern1': (lambda: grass(15, 340, .8, .5, (0xc0ab58, 0xd4c078, 0xa09a4c), 12), 96),
+        'grass0': (lambda: grass(1, 150, .42, .24, (0x92a048, 0xb0a755, 0x7a9040)), 96), 'grass1': (lambda: grass(2, 220, .62, .32, (0xa9a653, 0xc4b566, 0x8a9a48)), 96),
+        'grass2': (lambda: grass(3, 90, .3, .2, (0x8a9f44, 0xa3a94f)), 96), 'reed0': (lambda: grass(4, 150, 1.05, .34, (0x7f933f, 0xa09c4c, 0xb8ad62), 9), 96),
+        'flower0': (lambda: flowers(3, 0xe8c33f), 96), 'flower1': (lambda: flowers(4, 0xc9484a), 96),
+    },
+}.get(BIOME, {}))
+if BIOME != 'jungle':
+    # Drier rock breaks into broader, lower tables.
+    ITEMS.update({
+        'cliff0': (lambda: cliff(1, 4.4, 4.2, 22, slim=.4, crown=.62) if DRY else cliff(31, 4.4, 5.6, 24, slim=.36, crown=.24), 70),
+        'cliff1': (lambda: cliff(4, 4.4, 5.0, 18, slim=.44, crown=.7) if DRY else cliff(34, 4.4, 6.0, 22, slim=.38, crown=.2), 70),
+        'cliff2': (lambda: cliff(9, 4.4, 3.5, 24, slim=.38, crown=.78) if DRY else cliff(39, 4.4, 4.2, 28, slim=.32, crown=.4), 70),
+        'cliff3': (lambda: cliff(23, 4.4, 4.6, 16, slim=.46, crown=.6) if DRY else cliff(43, 4.4, 5.2, 20, slim=.4, crown=.3), 70),
+    })
 
 if __name__ == '__main__':
     for name, (build, density) in ITEMS.items():

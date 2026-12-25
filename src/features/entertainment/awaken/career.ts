@@ -1,4 +1,5 @@
-import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, STATS, TARGETS, type Faction, type Kind, type Profile, clamp } from './arsenal';
+import { MISSIONS } from './campaign';
+import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, STATS, type Faction, type Kind, type Profile, clamp } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -34,8 +35,11 @@ export const labels = {
 export type Stat = keyof typeof labels;
 export type Levels = Partial<Record<Stat, number>>;
 export type Research = Partial<Record<Kind, Levels>>;
-export type Career = { faction: Faction; stars: number; researchVersion: 1; upgrades: Record<Faction, Research>; wins: number; games: number; best: number };
-export type Report = { stars: number; intact: boolean; captured: boolean; before: number; after: number; earned: number };
+export type Career = { faction: Faction; stars: number; researchVersion: 1; upgrades: Record<Faction, Research>; wins: number; games: number; best: number;
+  // Medals per campaign mission, and research points from bonus objectives,
+  // replays and lost battles. Both are absent in older saves.
+  medals: number[]; merit: number };
+export type Report = { won: boolean; medals: [boolean, boolean, boolean]; before: number; after: number; earned: number };
 
 export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => {
   const s = SPECS[kind];
@@ -46,7 +50,7 @@ export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(ke
 export const spentLevels = (levels: Levels) => Object.values(levels).reduce((n, l) => n + l, 0);
 export const price = (level: number) => 1 + Math.floor(level / 3);
 export function credits(c: Career) {
-  let points = 12 + c.stars * 2 + rankOf(c.stars).index * 2;
+  let points = 12 + c.merit + c.stars * 2 + rankOf(c.stars).index * 2;
   for (const levels of Object.values(c.upgrades[c.faction])) {
     for (const level of Object.values(levels)) for (let i = 0; i < level; i++) points -= price(i);
   }
@@ -109,35 +113,38 @@ export function missileStats(s: Profile) {
   return cellText(s.airDefense.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';
 }
 
-export function ability(s: Profile) {
-  const traits: string[] = ['HQ ' + s.hq];
-  if (s.producer) traits.push(SPECS[s.producer].name + ' ' + s.tier, TARGETS[s.group]);
-  if (s.group === 4) traits.push('Cần Sân Bay', 'Bay lướt');
-  else if (s.speed) traits.push(s.mobile ? 'Vừa đi vừa bắn' : 'Dừng để bắn');
-  if (s.size) traits.push(s.size + ' × ' + s.size + ' ô');
-  if (s.limit) traits.push('Tối đa ' + s.limit);
-  if (s.zone) traits.push('Vùng xây ' + statText(s,'zone') + '×' + statText(s,'zone') + ' ô');
-  return traits.join(' · ');
-}
+// A medal is one bit, so a later run can add the ones missed before.
+export const medalCount = (bits = 0) => (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1);
+// Each mission leads from one rank to the next. Players promoted before the
+// campaign existed keep every mission up to their rank open.
+export const unlocked = (c: Career) => Math.min(rankOf(c.stars).index,MISSIONS.length-1);
 
-export function finish(c: Career, won: boolean, seconds: number, captured: boolean, intact: boolean) {
-  const stars = won ? 2 + Number(captured) + Number(intact) : 0;
-  const next: Career = { ...c, games: c.games + 1, wins: c.wins + Number(won), stars: c.stars + stars,
+export function finish(c: Career, mission: number, won: boolean, medals: [boolean, boolean, boolean], seconds: number) {
+  const old = c.medals[mission] ?? 0, bits = medals.reduce((n,got,i) => n | Number(got) << i,0);
+  const list = MISSIONS.map((_,i) => c.medals[i] ?? 0);
+  list[mission] = old | bits;
+  // The first victory always reaches the next rank.
+  const stars = won ? Math.max(c.stars,RANKS[Math.min(mission+1,RANKS.length-1)].stars) : c.stars;
+  const extra = medalCount(list[mission] & ~old & 6);
+  // Holding out longer against defeat teaches more, but never much.
+  const merit = won ? extra*2 + Number(stars === c.stars) : seconds < 90 ? 0 : Math.min(3,1+Math.floor(seconds/300));
+  const next: Career = { ...c, stars, medals: list, merit: c.merit + merit, games: c.games + 1, wins: c.wins + Number(won),
     best: won ? Math.min(c.best || Infinity, seconds) : c.best };
-  const report: Report = { stars, captured, intact, before: rankOf(c.stars).index,
-    after: rankOf(next.stars).index, earned: credits(next) - credits(c) };
+  const report: Report = { won, medals, before: rankOf(c.stars).index, after: rankOf(stars).index, earned: credits(next) - credits(c) };
   return { next, report };
 }
 
 const KEY = 'ql2.awaken.career.v2';
 export function loadCareer(): Career {
-  const empty: Career = { faction: 'kc', stars: 0, researchVersion: 1, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0 };
+  const empty: Career = { faction: 'kc', stars: 0, researchVersion: 1, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
+    medals: [], merit: 0 };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
     const count = (n: number) => Number.isSafeInteger(n) && n >= 0 ? n : 0;
     const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
-      best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0 };
+      best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, merit: count(raw.merit),
+      medals: MISSIONS.map((_,i) => Math.min(7,count(raw.medals?.[i]))) };
     // The old shared pool is refunded once. Rank and match history stay in the same save.
     if (raw.researchVersion !== 1) {
       persist(career);
@@ -164,7 +171,6 @@ export function persist(c: Career) {
 export function difficulty(rank: number) {
   const fraction = rank / (RANKS.length - 1);
   return {
-    label: ['Tân binh', 'Tuần tra', 'Thiện chiến', 'Tinh nhuệ', 'Chỉ huy', 'Tổng lực'][Math.floor(rank / 10)],
     opening: 65 - fraction * 33,
     interval: 57 - fraction * 31,
     size: 4 + Math.floor(fraction * 7),

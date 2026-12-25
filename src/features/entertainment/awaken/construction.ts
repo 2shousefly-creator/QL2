@@ -1,4 +1,4 @@
-import { CELL, hqX, CRATES, RELAYS, SITE_RADIUS, SPECS, X, Z, shore, type Base, type Point, type Side } from './arsenal';
+import { CELL, SITE_RADIUS, SPECS, X, Z, type Base, type Point, type Side } from './arsenal';
 import type { Actor } from './battle';
 import type { Landscape } from './landscape';
 
@@ -20,23 +20,24 @@ export function snapBuilding(kind: Base, point: Point) {
 // Terrain must clear the entire square. Access, in contrast, is measured
 // from a completed building to the centre of each square of the foundation.
 function terrainError(land: Landscape, x: number, z: number) {
+  const {field} = land;
   if (Math.abs(x) + half > X - 1 || Math.abs(z) + half > Z - 1) return OUT_OF_BOUNDS;
   for (let j = .5; j < CELL; j++) {
-    if (Math.abs(x) - half < shore(z - half + j) + 1.5) return 'Không thể xây trên sông hoặc cầu';
+    if (field.bank(x,z - half + j) < half + 1.5) return 'Không thể xây trên sông hoặc cầu';
   }
   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
   if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
   if (land.inForest(x,z,half)) return 'Vướng rừng';
-  if (CRATES.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
-  if (RELAYS.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối đi';
+  if (field.crates.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
+  if (field.sites.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối đi';
   return '';
 }
 
 // An 8×8 zone leaves three rows on each side of the centred 2×2 HQ.
 // Yards still extend outwards, with both edges aligned to the grid.
-export function zoneBounds(p: Point, span: number, side: Side, hq = false) {
-  const home = hqX(side), sign = side ? -1 : 1;
-  const dx = p.x-home, dz = p.z;
+function zoneBounds(p: Point, span: number, side: Side, home: Point, hq = false) {
+  const sign = side ? -1 : 1;
+  const dx = p.x-home.x, dz = p.z-home.z;
   const odd = Math.round(span/CELL)%2;
   const xMain = Math.abs(dx) >= Math.abs(dz);
   const offset = (delta: number, main: boolean) =>
@@ -54,9 +55,13 @@ export class ConstructionGrid {
   private mask = new Uint8Array(4*cols*rows);
   private readonly terrain: string[];
 
-  constructor(land: Landscape) {
+  constructor(private land: Landscape) {
     this.terrain = Array.from({length:this.mask.length},(_,i) =>
       terrainError(land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half));
+  }
+
+  zone(p: Point, span: number, side: Side, hq = false) {
+    return zoneBounds(p,span,side,this.land.field.homes[side ? 1 : 0],hq);
   }
 
   rebuild(actors: Actor[]) {
@@ -68,7 +73,7 @@ export class ConstructionGrid {
           this.mask[index(x,z)] |= OCCUPIED;
       const r = a.spec.zone;
       if (!r || a.build > 0) continue;
-      const zone = zoneBounds(a,r,a.side,a.kind === 'hq');
+      const zone = this.zone(a,r,a.side,a.kind === 'hq');
       for (let z=zone.top+half;z<zone.bottom;z+=CELL) for (let x=zone.left+half;x<zone.right;x+=CELL) {
         if (Math.abs(x)+half<=X && Math.abs(z)+half<=Z) this.mask[index(x,z)] |= 1 << a.side;
       }
@@ -92,8 +97,27 @@ export class ConstructionGrid {
     return '';
   }
 
+  // Nearest open foundation outside any build zone, for camps and silos.
+  // Tracks stay clear so a post can never seal a pass.
+  clearing(kind: Base, near: Point) {
+    let best = snapBuilding(kind,near), cost = Infinity;
+    const offset = (SPECS[kind].size % 2) * half, r = SPECS[kind].radius;
+    const reach = (r+2.2)**2;
+    for (let j = -rows; j < rows; j++) for (let i = -cols; i < cols; i++) {
+      const x = i*CELL+offset, z = j*CELL+offset, d = (x-near.x)**2 + (z-near.z)**2;
+      if (d >= cost) continue;
+      let free = true;
+      for (let v = z-r+half; free && v < z+r; v += CELL) for (let u = x-r+half; free && u < x+r; u += CELL)
+        free = Math.abs(u)+half <= X && Math.abs(v)+half <= Z && !this.terrain[index(u,v)] && !(this.mask[index(u,v)] & OCCUPIED);
+      if (!free || this.land.field.roads.some(road => road.points.some(p => (p.x-x)**2+(p.z-z)**2 < reach))) continue;
+      best = {x,z};
+      cost = d;
+    }
+    return best;
+  }
+
   addedCells(point: Point, span: number, side: Side = 0) {
-    const zone = zoneBounds(point,span,side);
+    const zone = this.zone(point,span,side);
     let count = 0;
     for (let z=zone.top+half;z<zone.bottom;z+=CELL) for (let x=zone.left+half;x<zone.right;x+=CELL)
       if (this.cellError(side,x,z) === OUTSIDE_ZONE) count++;

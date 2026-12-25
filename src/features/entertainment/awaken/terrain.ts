@@ -1,10 +1,11 @@
 import * as T from 'three';
-import { BRIDGES, RELAYS, X, Z, SITE_RADIUS, crossingWidth, shore } from './arsenal';
+import { X, Z, SITE_RADIUS } from './arsenal';
+import { LOOKS, glsl, type Look } from './biomes';
+import type { Crossing, Field } from './fields';
 import { truss } from './scenery';
 import { Kit, seed } from './mesh';
 import { COS, SIN } from './view';
-import { SPRITES } from './sprites';
-import { atlasRect, plant, roads, survey, type Card, type Nature } from './nature';
+import { atlasRect, plant, survey, type Card, type Nature } from './nature';
 import { visible, type Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
@@ -102,7 +103,7 @@ type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform }
 
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
-function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared) {
+function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared, {lawn,dry,leaves,earth,thin,shade}: Look['floor']) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
   return new T.ShaderMaterial({
@@ -131,30 +132,30 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared) 
         vec3 lawn=texture2D(field,p/8.).rgb;
         vec3 other=texture2D(field,mat2(.8,.6,-.6,.8)*p/10.9+.41).rgb;
         lawn=mix(lawn,other,smoothstep(.36,.64,close.g+(wide.b-.5)*.4));
-        lawn*=mix(vec3(.6,.74,.56),vec3(.98,1.,.76),smoothstep(.22,.78,wide.r*.72+close.b*.28));
+        lawn*=mix(${glsl(lawn[0])},${glsl(lawn[1])},smoothstep(.22,.78,wide.r*.72+close.b*.28));
         // Drier turf on open ground.
-        lawn=mix(lawn,lawn*vec3(1.26,1.05,.74),smoothstep(.55,.85,wide.g+fray*.2)*.6);
-        vec3 leaves=texture2D(grove,p/7.3).rgb*vec3(.78,.82,.72);
+        lawn=mix(lawn,lawn*${glsl(dry)},smoothstep(.55,.85,wide.g+fray*.2)*.6);
+        vec3 leaves=texture2D(grove,p/7.3).rgb*${glsl(leaves)};
         vec3 earth=texture2D(track,p/8.).rgb;
-        earth*=mix(vec3(.5,.43,.34),vec3(.78,.7,.57),smoothstep(.25,.8,close.g*.55+wide.b*.45));
+        earth*=mix(${glsl(earth[0])},${glsl(earth[1])},smoothstep(.25,.8,close.g*.55+wide.b*.45));
         float wood=smoothstep(.34,.66,plan.g+fray*.55);
         float bare=smoothstep(.36,.68,plan.r+fray*.6);
         vec3 c=mix(lawn,leaves,wood);
         // Grass thins out before the earth is quite bare.
-        c=mix(c,c*vec3(1.08,.92,.72),smoothstep(.12,.5,plan.r+fray*.5)*.55);
+        c=mix(c,c*${glsl(thin)},smoothstep(.12,.5,plan.r+fray*.5)*.55);
         c=mix(c,earth,bare*(1.-.35*wood));
-        c*=mix(vec3(1.),vec3(.2,.255,.34),min(.94,plan.b*1.06));
+        c*=mix(vec3(1.),${glsl(shade)},min(.94,plan.b*1.06));
         gl_FragColor=vec4(veil(c),1.);
         #include <colorspace_fragment>
       }`,
   });
 }
 
-function water(shared: Shared) {
+function water(shared: Shared, field: Field, look: Look['water']) {
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
   for (let i = 0; i <= DEPTH * 4; i++) {
-    const z = i / 2 - DEPTH, r = shore(z);
-    pos.push(-r, .031, z, r, .031, z);
+    const z = i / 2 - DEPTH, x = field.course(z), r = field.shore(z);
+    pos.push(x-r, .031, z, x+r, .031, z);
     // Distance to either bank in world units.
     uv.push(-r, r, r, r);
     const j = i * 2;
@@ -189,18 +190,18 @@ function water(shared: Shared) {
         vec2 slope=vec2(h-swell(p+vec2(.16,0.)),h-swell(p+vec2(0.,.16)));
         float bank=river.y-abs(river.x)+(texture2D(noise,p/3.7).g-.5)*.9;
         float deep=smoothstep(.1,3.2,bank);
-        // Silty green shallows over a dark bed.
-        vec3 c=mix(vec3(.105,.1,.038),vec3(.013,.036,.022),deep);
+        // Clear or silty shallows over a dark bed.
+        vec3 c=mix(${glsl(look.shallow)},${glsl(look.bed)},deep);
         // The far canopy and a strip of sky mirror on gentle slopes.
         float sky=clamp(.3+slope.y*1.9+(texture2D(noise,p/23.).b-.5)*.9,0.,1.);
-        c+=mix(vec3(.008,.02,.008),vec3(.075,.12,.125),sky*sky)*(.3+.7*deep);
+        c+=mix(${glsl(look.far)},${glsl(look.sky)},sky*sky)*(.3+.7*deep);
         float glint=slope.y*.62-slope.x*.5;
-        c+=vec3(.8,.72,.5)*smoothstep(.115,.2,glint)*.34;
+        c+=${glsl(look.glint)}*smoothstep(.115,.2,glint)*.34;
         // Clouds of silt drift with the current.
-        c+=vec3(.022,.024,.01)*smoothstep(.42,.8,texture2D(noise,p/vec2(8.,14.)-vec2(0.,clock*.015)).g);
+        c+=${glsl(look.silt)}*smoothstep(.42,.8,texture2D(noise,p/vec2(8.,14.)-vec2(0.,clock*.015)).g);
         float lap=bank-.14-.08*sin(clock*.9+p.y*.8+h*4.);
         float foam=smoothstep(.13,0.,abs(lap))*smoothstep(.4,.75,texture2D(noise,p/1.1+vec2(0.,clock*.05)).r);
-        c=mix(c,vec3(.27,.28,.19),foam*.4);
+        c=mix(c,${glsl(look.foam)},foam*${look.lap.toFixed(2)});
         gl_FragColor=vec4(veil(c),smoothstep(-.12,.55,bank)*(.66+.32*deep));
         #include <colorspace_fragment>
       }`,
@@ -220,8 +221,8 @@ function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture)
   const position = new Float32Array(n*12), uv = new Float32Array(n*8), root = new Float32Array(n*8), mood = new Float32Array(n*12);
   const index = new Uint32Array(n*6);
   cards.forEach((card,i) => {
-    const [,,,,left,bottom,width,height,tall] = SPRITES[card.sprite], s = card.size;
-    const [u0,v0,u1,v1] = atlasRect(card.sprite);
+    const [,,,,left,bottom,width,height,tall] = nature.atlas.sprites[card.sprite], s = card.size;
+    const [u0,v0,u1,v1] = atlasRect(nature.atlas,card.sprite);
     const top = Math.min(tall*s*.95,LOW_FLIGHT), low = Math.min(0,bottom*s), high = (bottom+height)*s;
     for (let k=0;k<4;k++) {
       const right = k%2, up = k > 1 ? 1 : 0, y = up ? top : .035;
@@ -329,9 +330,11 @@ class Clearing {
   }
 }
 
-function bridge(m: Kit, z: number) {
-  truss(m,z,crossingWidth(z));
-  if (crossingWidth(z) > 3) {
+function bridge(m: Kit, {x:at,z,wide}: Crossing) {
+  // Drawn around x = 0 and moved to its place on the river.
+  m.offset = at;
+  truss(m,z,wide ? SITE_RADIUS : 2.9);
+  if (wide) {
     // Broad, level bridgehead with open approaches on both banks.
     const r = SITE_RADIUS;
     m.box(dark,0,.046,z,12,.16,r*2+.64);
@@ -387,16 +390,16 @@ export class Canyon {
   private clearing = new Clearing();
   private readonly flags: T.Mesh[];
   private readonly plants: ReturnType<typeof foliage>;
-  private readonly river: ReturnType<typeof water>;
+  private readonly river: ReturnType<typeof water> | null;
 
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean) {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
-    const tracks = roads(), cards = plant(land,tracks);
+    const {field} = land, look = LOOKS[field.biome], cards = plant(land);
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),
-      floorMaterial(nature,survey(nature,land,tracks,cards,EXTENT,DEPTH),shared));
+      floorMaterial(nature,survey(nature,land,cards,EXTENT,DEPTH),shared,look.floor));
     const post = flagPost();
-    this.flags = RELAYS.map(({x,z}) => {
+    this.flags = field.sites.map(({x,z}) => {
       const flag = new T.Mesh(post,material);
       flag.position.set(x,0,z);
       flag.castShadow = flag.receiveShadow = true;
@@ -405,19 +408,20 @@ export class Canyon {
       return flag;
     });
     const kit = new Kit(32), finish = deckMaterial(material,this.noise,this.mask,this.fog);
-    for (const z of BRIDGES) bridge(kit,z);
+    for (const crossing of field.crossings) bridge(kit,crossing);
     for (const tile of kit.tiles()) {
       const deck = new T.Mesh(tile,finish);
       deck.castShadow = deck.receiveShadow = true;
       scene.add(deck);
     }
-    this.river = water(shared);
+    this.river = field.crossings.length ? water(shared,field,look.water) : null;
     this.plants = foliage(cards,nature,shared,this.clearing.map);
-    scene.add(ground,this.river,this.plants);
+    scene.add(ground,this.plants);
+    if (this.river) scene.add(this.river);
   }
 
   update(battle: Battle, time: number) {
-    this.river.material.uniforms.clock.value = time;
+    if (this.river) this.river.material.uniforms.clock.value = time;
     if (!this.still) this.plants.material.uniforms.clock.value = time;
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;

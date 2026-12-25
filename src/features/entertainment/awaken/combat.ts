@@ -1,4 +1,4 @@
-import { clamp, dist2, heading, isAA, JET_ENERGY, VOLLEY_COST, MAMMOTH_SPEED, APOLLO_SPEED, mounts, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
+import { BURN_SHARE, clamp, dist2, heading, isAA, JET_ENERGY, VOLLEY_COST, MAMMOTH_SPEED, APOLLO_SPEED, mounts, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
 import { alive, aimHeight, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
@@ -210,8 +210,10 @@ export function destroy(b: Battle, unit: Actor, source?: Actor) {
   if (source && source.side !== GUARD) b.armies[source.side].kills++;
   if (unit.side !== GUARD) {
     b.armies[unit.side].losses++;
-    b.armies[unit.side].count -= unit.spec.qs;
+    // Garrisons and mission targets never took part in the population.
+    if (!unit.guardPost) b.armies[unit.side].count -= unit.spec.qs;
     if (unit.kind === 'hq') b.winner = unit.side ? 0 : 1;
+    else if (unit === b.prize) b.winner = 0;
   }
 }
 
@@ -227,7 +229,12 @@ function resolve(b: Battle, s: Shot) {
   const special = strategic || s.gun === 'warhead' || s.gun === 'nova';
   const flame = s.gun === 'flame';
   // A miss must never trigger splash, burn, slow or a direct damage shortcut.
-  if (s.miss || (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target)))) return;
+  if (s.miss || (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target)))) {
+    // It still lands somewhere. Rounds fired at aircraft fly on into the sky.
+    if (!s.target?.spec.air && b.lit(s)) b.effects.push({type:'ground', x:s.x,y:.3,z:s.z,gun:s.gun,side:s.side,size:s.splash,
+      wet:b.field.bank(s.x,s.z) < 0 && !b.field.crossed(s.z), bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+    return;
+  }
   if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash});
   for (const u of b.actors) {
     if (s.side === u.side || !alive(u)) continue;
@@ -267,7 +274,7 @@ function resolve(b: Battle, s: Shot) {
       // damage is uniform across the blast even at its outer edge.
       if (!u.burner || u.burnUntil < b.time-1e-6) u.nextBurn = b.time + .5;
       u.burnUntil = b.time + 5;
-      u.burn = s.damage * .2;
+      u.burn = s.damage * BURN_SHARE;
       u.burner = a;
     }
   }

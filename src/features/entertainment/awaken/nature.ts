@@ -1,34 +1,60 @@
-import { ATLAS_H, ATLAS_W, SPRITES, type Sprite } from './sprites';
-import { BRIDGES, CRATES, HOME, X, Z, crossingWidth, dist2, shore, type Point } from './arsenal';
+import { X, Z, dist2, type Point } from './arsenal';
+import { LOOKS } from './biomes';
+import type { Biome, Road } from './fields';
 import { paintCanvas, seed } from './mesh';
 import type { Landscape } from './landscape';
 
-// Path-traced scenery. Sources are in art/awaken/blender/nature.py.
+// Path-traced scenery. Sources are in art/awaken/blender/nature.py, which
+// draws the same list of names for every climate.
 const FOLDER = '/games/awaken/nature/';
 const files = ['plants', 'shade', 'field', 'track', 'grove'] as const;
-export type Nature = Record<typeof files[number], HTMLImageElement>;
+const names = ['palm0','palm1','palm2','areca0','areca1','banana0','banana1','tree0','tree1','tree2','tree3','shrub0','shrub1','shrub2',
+  'fern0','fern1','grass0','grass1','grass2','reed0','flower0','flower1','boulder0','boulder1','boulder2','pebble0','pebble1','log0',
+  'cliff0','cliff1','cliff2','cliff3','outcrop0','outcrop1','outcrop2'] as const;
+export type Sprite = typeof names[number];
+// Atlas rectangle in pixels, then the card in world units relative to its
+// root (left, bottom, width, height), its true height, and the matching
+// square in the shadow sheet followed by half its size in world units.
+type Cut = readonly number[];
+type Atlas = { width: number; height: number; sprites: Record<Sprite, Cut> };
+export type Nature = Record<typeof files[number], HTMLImageElement> & { atlas: Atlas };
 
-async function fetchImage(name: string) {
+async function retry<V>(load: () => Promise<V>) {
   for (let attempt = 0; ; attempt++) {
-    const image = new Image();
-    image.src = FOLDER + name + '.webp';
-    try {
-      await image.decode();
-      return image;
-    } catch {
+    try { return await load(); }
+    catch {
       if (attempt === 2) throw new Error('Không tải được cảnh vật. Hãy kiểm tra mạng rồi thử lại.');
       await new Promise(done => setTimeout(done, 400 + attempt * 900));
     }
   }
 }
+const fetchImage = (path: string) => retry(async () => {
+  const image = new Image();
+  image.src = path;
+  await image.decode();
+  return image;
+});
+const fetchAtlas = (path: string) => retry(async () => {
+  const reply = await fetch(path);
+  if (!reply.ok) throw new Error(String(reply.status));
+  const atlas = await reply.json() as Atlas;
+  if (names.some(name => !atlas.sprites?.[name])) throw new Error('Incomplete atlas');
+  return atlas;
+});
 
-// The lobby starts the download. A failed attempt is forgotten so that the
-// next match can try again.
-let pending: Promise<Nature> | null = null;
-export function loadNature(): Promise<Nature> {
-  return pending ??= Promise.all(files.map(fetchImage))
-    .then(images => Object.fromEntries(files.map((name,i) => [name,images[i]])) as Nature)
-    .catch(reason => { pending = null; throw reason; });
+// Only the climate of the next mission is downloaded. A failed attempt is
+// forgotten so that the next match can try again. The last two stay in
+// memory, which covers a replay and the following mission.
+const loaded = new Map<Biome, Promise<Nature>>();
+export function loadNature(biome: Biome): Promise<Nature> {
+  let set = loaded.get(biome);
+  if (set) loaded.delete(biome);
+  else set = Promise.all([fetchAtlas(FOLDER+biome+'/atlas.json'), ...files.map(name => fetchImage(FOLDER+biome+'/'+name+'.webp'))] as const)
+    .then(([atlas,...images]) => ({ atlas, ...Object.fromEntries(files.map((name,i) => [name,images[i]])) }) as Nature)
+    .catch(reason => { loaded.delete(biome); throw reason; });
+  loaded.set(biome,set);
+  if (loaded.size > 2) loaded.delete(loaded.keys().next().value!);
+  return set;
 }
 
 // How a card reacts to the troops around it.
@@ -44,33 +70,9 @@ const tufts: Sprite[] = ['grass0','grass1','grass2','grass2','grass0'];
 const cliffs: Sprite[] = ['cliff0','cliff1','cliff2','cliff3'];
 const outcrops: Sprite[] = ['outcrop0','outcrop1','outcrop2'];
 
-// Track centre lines. They wander between the points they must connect.
-export type Road = { points: Point[]; width: number };
-export function roads(): Road[] {
-  const out: Road[] = [];
-  const line = (a: Point, b: Point, width: number, phase: number, swing: number) => {
-    const length = Math.hypot(b.x-a.x,b.z-a.z), n = Math.ceil(length/1.1), points: Point[] = [];
-    for (let i=0;i<=n;i++) {
-      const t = i/n, ease = Math.min(1,t*5,(1-t)*5);
-      const off = ease*swing*(Math.sin(t*length*.13+phase)+.45*Math.sin(t*length*.31+phase*2.3));
-      points.push({x:a.x+(b.x-a.x)*t-(b.z-a.z)/length*off, z:a.z+(b.z-a.z)*t+(b.x-a.x)/length*off});
-    }
-    out.push({points,width});
-  };
-  for (const s of [-1,1]) {
-    const fork = Math.round(HOME*.65);
-    BRIDGES.forEach((z,i) => {
-      // Opposite sides are point reflections, like the rest of the map.
-      const phase = s*z*.21+1.3;
-      line({x:s*5,z},{x:s*fork,z},i%2 ? 1.35 : 1.75,phase,s*.85);
-      line({x:s*fork,z},{x:s*(HOME-7),z:z*.06},i%2 ? 1.35 : 1.75,phase+1.7,s*1.5);
-    });
-  }
-  return out;
-}
-
 // Everything that stands on the map, already in painter's order.
-export function plant(land: Landscape, tracks: Road[]): Card[] {
+export function plant(land: Landscape): Card[] {
+  const {field} = land, tracks = field.roads, {flora} = LOOKS[field.biome];
   const cards: Card[] = [];
   const cell = 2, stride = Math.ceil(2*X/cell)+12, busy = new Map<number,Point[]>();
   const key = (x: number, z: number) => Math.floor((z+Z)/cell+6)*stride+Math.floor((x+X)/cell+6);
@@ -89,10 +91,9 @@ export function plant(land: Landscape, tracks: Road[]): Card[] {
     for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) paved.add(key(p.x+i*road.width,p.z+j*road.width));
   const put = (sprite: Sprite, x: number, z: number, size: number, tint: number, kind: number) =>
     cards.push({sprite,x,z,size,tint,kind});
-  const wet = (x: number, z: number, gap: number) => Math.abs(x) < shore(z)+gap;
-  const crossing = (z: number, gap: number) => BRIDGES.some(b => Math.abs(z-b) < crossingWidth(b)+gap);
+  const wet = (x: number, z: number, gap: number) => field.bank(x,z) < gap;
 
-  let rand = seed(409);
+  let rand = seed(409+field.seed);
   // Undergrowth hides the foot of a cliff and roots it in the ground.
   const skirt = (x: number, z: number, r: number) => {
     const n = Math.round(r*5.2);
@@ -124,12 +125,12 @@ export function plant(land: Landscape, tracks: Road[]): Card[] {
         put(choose(),x,z,low+rand()*(high-low),.84+rand()*.3,kind);
       }
     };
-    const palms = .16+rand()*.3;
-    fill(3,.45,1.16,() => rand() < palms ? pick(crowns,rand()) : pick(canopy,rand()),.74,1.06,TALL);
-    fill(2.2,.3,.8,() => pick(middle,rand()),.78,1.16,TALL);
-    fill(3.4,-.1,.5,() => pick(edge,rand()),.66,1.08,SMALL);
+    const palms = flora.crowns[0]+rand()*flora.crowns[1];
+    fill(flora.canopy,.45,1.16,() => rand() < palms ? pick(crowns,rand()) : pick(canopy,rand()),.74,1.06,TALL);
+    fill(flora.middle,.3,.8,() => pick(middle,rand()),.78,1.16,TALL);
+    fill(flora.edge,-.1,.5,() => pick(edge,rand()),.66,1.08,SMALL);
     // Grass and seedlings soften the line where the wood meets the meadow.
-    for (const p of grove.patches) for (let i=0;i<p.radius*9;i++) {
+    for (const p of grove.patches) for (let i=0;i<p.radius*flora.fringe;i++) {
       const a = rand()*6.283, d = p.radius+rand()*rand()*1.7-.15;
       const x = p.x+Math.cos(a)*d, z = p.z+Math.sin(a)*d;
       if (inside(x,z,.2) || wet(x,z,.2) || paved.has(key(x,z)) || near(x,z,.4)) continue;
@@ -137,13 +138,13 @@ export function plant(land: Landscape, tracks: Road[]): Card[] {
       put(rand() < .14 ? pick(edge,rand()) : pick(tufts,rand()),x,z,.6+rand()*.5,.86+rand()*.26,SMALL);
     }
   }
-  rand = seed(7331);
+  rand = seed(7331+field.seed);
   const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.inForest(x,z) &&
-    !(Math.abs(x) > HOME-13 && Math.abs(x) < HOME+13 && Math.abs(z) < 12) &&
-    !land.ridges.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !(Math.abs(x) < 13 && crossing(z,.8)) &&
-    !CRATES.some(c => dist2(c,{x,z}) < 2.5);
+    !field.homes.some(h => Math.abs(x-h.x) < 13 && Math.abs(z-h.z) < 12) &&
+    !land.ridges.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !field.crossings.some(c => Math.abs(x-c.x) < 13 && Math.abs(z-c.z) < field.span(c)+.8) &&
+    !field.crates.some(c => dist2(c,{x,z}) < 2.5);
   // Meadows grow in drifts, never as an even sprinkle.
-  for (let i=0;i<1500;i++) {
+  for (let i=0;i<flora.meadow;i++) {
     const cx = (rand()*2-1)*(X-1), cz = (rand()*2-1)*(Z-1), roll = rand();
     const count = 2+Math.floor(rand()*7), spread = .7+rand()*2.2;
     for (let j=0;j<count;j++) {
@@ -155,15 +156,15 @@ export function plant(land: Landscape, tracks: Road[]): Card[] {
       put(sprite,x,z,.62+rand()*.48,.88+rand()*.24,SMALL);
     }
   }
-  for (let i=0;i<60;i++) {
+  for (let i=0;i<flora.rocks;i++) {
     const x = (rand()*2-1)*(X-4), z = (rand()*2-1)*(Z-4);
     if (open(x,z)) put(i%3 ? 'boulder1' : 'log0',x,z,.7+rand()*.35,.9+rand()*.2,SMALL);
   }
   // River banks: reeds in the shallows, palms and ferns above them.
-  for (const s of [-1,1]) for (let z=-Z-2;z<Z+2;z+=.46+rand()*.5) {
-    if (crossing(z,1.1)) continue;
-    const w = shore(z), roll = rand();
-    const x = s*(w+(roll < .4 ? rand()*.35-.2 : .3+rand()*1.3));
+  if (field.crossings.length) for (const s of [-1,1]) for (let z=-Z-2;z<Z+2;z+=.46+rand()*.5) {
+    if (field.crossed(z,1.1)) continue;
+    const w = field.shore(z), roll = rand();
+    const x = field.course(z)+s*(w+(roll < .4 ? rand()*.35-.2 : .3+rand()*1.3));
     const sprite: Sprite = roll < .4 ? 'reed0' : roll < .54 ? pick(tufts,rand()) : roll < .7 ? pick(edge,rand()) :
       roll < .8 ? pick(['boulder0','boulder1','boulder2'] as const,rand()) : roll < .93 ? 'pebble1' : pick(crowns,rand());
     put(sprite,x,z,.62+rand()*.42,.88+rand()*.24,sprite.startsWith('palm') ? TALL : SMALL);
@@ -171,8 +172,9 @@ export function plant(land: Landscape, tracks: Road[]): Card[] {
   // Jungle and cliffs wall in the arena without touching a walkable cell.
   const wall = (x: number, z: number, depth: number) => {
     const roll = rand();
-    if (Math.abs(x) < shore(z)+1.6) return;
-    if (depth === 1 && roll < .16) { put(pick(cliffs,rand()),x,z,.66+rand()*.5,.92+rand()*.12,SOLID); return; }
+    if (wet(x,z,1.6)) return;
+    if (depth === 1 && roll < flora.rim[0]) { put(pick(cliffs,rand()),x,z,.66+rand()*.5,.92+rand()*.12,SOLID); return; }
+    if (flora.rim[1] < 1 && rand() > flora.rim[1]) return;
     put(roll < .32 ? pick(crowns,rand()) : roll < .82 ? pick(canopy,rand()) : pick(middle,rand()),x,z,.82+rand()*.3,.82+rand()*.26,TALL);
   };
   for (let depth=0;depth<4;depth++) {
@@ -187,17 +189,18 @@ export function plant(land: Landscape, tracks: Road[]): Card[] {
   return cards.sort((a,b) => a.z-b.z);
 }
 
-export const atlasRect = (sprite: Sprite) => {
-  const [x,y,w,h] = SPRITES[sprite];
-  return [x/ATLAS_W,y/ATLAS_H,(x+w)/ATLAS_W,(y+h)/ATLAS_H];
+export const atlasRect = ({width,height,sprites}: Atlas, sprite: Sprite) => {
+  const [x,y,w,h] = sprites[sprite];
+  return [x/width,y/height,(x+w)/width,(y+h)/height];
 };
 
 // One map-wide sheet steers the ground shader. Red is bare earth, green is
 // forest floor and blue is baked shade. Screen blending keeps them apart.
-export function survey(nature: Nature, land: Landscape, tracks: Road[], cards: Card[], halfW: number, halfH: number) {
+export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: number, halfH: number) {
+  const {field} = land, tracks: Road[] = field.roads;
   // Phones get a smaller sheet to spare memory and loading time.
   const px = window.matchMedia('(pointer: coarse)').matches ? 8 : Math.min(12,Math.floor(4096/(halfW*2)));
-  const ctx = paintCanvas(halfW*2*px,halfH*2*px), rand = seed(97);
+  const ctx = paintCanvas(halfW*2*px,halfH*2*px), rand = seed(97+field.seed);
   ctx.fillStyle = '#000';
   ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
   ctx.setTransform(px,0,0,px,halfW*px,halfH*px);
@@ -239,20 +242,26 @@ export function survey(nature: Nature, land: Landscape, tracks: Road[], cards: C
     for (const p of points) if (rand() < .3)
       blot(p.x+(rand()-.5)*width*2.4,p.z+(rand()-.5)*width*2.4,.8+rand()*1.6,.6+rand(),EARTH,.3+rand()*.3);
   }
-  for (const s of [-1,1]) {
-    // Traffic has worn the yard bare in places, with turf left between.
-    for (let i=0;i<20;i++) {
-      const a = i*2.4, d = 2+Math.sqrt(i/20)*11;
-      blot(s*HOME+Math.cos(a)*d,Math.sin(a)*d*.85,2+rand()*2.6,1.4+rand()*1.9,EARTH,.22+rand()*.42);
+  // Traffic has worn every yard and post bare in places, with turf between.
+  const yard = (p: Point, reach: number, n: number) => {
+    for (let i=0;i<n;i++) {
+      const a = i*2.4, d = 2+Math.sqrt(i/n)*reach;
+      blot(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d*.85,2+rand()*2.6,1.4+rand()*1.9,EARTH,.22+rand()*.42);
     }
-    for (const z of BRIDGES) blot(s*7.4,z,5.4,crossingWidth(z)+1.8,EARTH,.95,.35);
+  };
+  for (const h of field.homes) yard(h,11,20);
+  for (const s of field.sites) yard(s,8,14);
+  for (const c of field.camps) yard(c,10,16);
+  if (field.exit) yard(field.exit,8,14);
+  if (field.crossings.length) for (const s of [-1,1]) {
+    for (const c of field.crossings) blot(c.x+s*7.4,c.z,5.4,field.span(c)+1.8,EARTH,.95,.35);
     for (let z=-halfH;z<halfH;z+=.5) {
-      const w = shore(z);
-      blot(s*(w-.4),z,2.2+rand()*.8,1.1,EARTH,.62);
-      blot(s*(w-.5),z,1.35,.95,SHADE,.34);
+      const x = field.course(z), w = field.shore(z);
+      blot(x+s*(w-.4),z,2.2+rand()*.8,1.1,EARTH,.62);
+      blot(x+s*(w-.5),z,1.35,.95,SHADE,.34);
     }
   }
-  for (const c of CRATES) blot(c.x,c.z,2.7,2.2,EARTH,.7);
+  for (const c of field.crates) blot(c.x,c.z,2.7,2.2,EARTH,.7);
   for (let i=0;i<330;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,1.2+rand()*4.8,.9+rand()*3,EARTH,.24+rand()*.46);
   // Damp hollows and rises keep wide meadows from looking flat.
   for (let i=0;i<260;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,3+rand()*8,2+rand()*5,SHADE,.08+rand()*.2);
@@ -274,7 +283,7 @@ export function survey(nature: Nature, land: Landscape, tracks: Road[], cards: C
   stamp.fillStyle = '#00f';
   stamp.fillRect(0,0,stamp.canvas.width,stamp.canvas.height);
   for (const card of cards) {
-    const [,,,,,,,,,u,v,side,reach] = SPRITES[card.sprite], r = reach*card.size;
+    const [,,,,,,,,,u,v,side,reach] = nature.atlas.sprites[card.sprite], r = reach*card.size;
     if (Math.abs(card.x) > X+5 || Math.abs(card.z) > Z+5) continue;
     ctx.drawImage(stamp.canvas,u,v,side,side,card.x-r,card.z-r,2*r,2*r);
   }

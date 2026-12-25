@@ -1,6 +1,6 @@
 import type { Actor } from './battle';
 import type { Landscape } from './landscape';
-import { BRIDGES, X, Z, clamp, crossingWidth, dist2, shore, type Point } from './arsenal';
+import { X, Z, clamp, dist2, type Point } from './arsenal';
 
 const LOCAL = 25, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID;
 const W = X * 2, H = Z * 2, SIZE = W * H;
@@ -20,10 +20,10 @@ export class Paths {
   private spare: Uint16Array[] = [];
 
   constructor(land: Landscape) {
+    const {field} = land;
     for (let i = 0; i < SIZE; i++) {
       const x = cx(i), z = cz(i);
-      if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 ||
-          (Math.abs(x) < shore(z) + 1 && !BRIDGES.some(b => Math.abs(b - z) < crossingWidth(b)))) this.terrain[i] = 1;
+      if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 || (field.bank(x,z) < 1 && !field.crossed(z))) this.terrain[i] = 1;
     }
     for (const h of land.ridges) {
       const r = h.radius+.9;
@@ -49,6 +49,9 @@ export class Paths {
       }
     }
   }
+
+  // Can troops on foot get from one place to the other at all?
+  joined(a: Point, b: Point) { return !!this.distances(this.nearest(a))[this.nearest(b)]; }
 
   open(x: number, z: number) { return !this.solid[cell(x, z)]; }
 

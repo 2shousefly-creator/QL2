@@ -234,7 +234,7 @@ export class Effects {
   private last = -1;
   shake = 0;
   private domes: Domes;
-  constructor(scene: T.Scene) {
+  constructor(scene: T.Scene, private soil: { dust: number; dirt: number; scar: number }) {
     this.sprites = new Sprites(scene);
     this.domes = new Domes(scene);
   }
@@ -286,7 +286,7 @@ export class Effects {
         ruin ? 3 + rand() * 1.2 : 1.75, dark, .84, 0, .63 + vx * .39, .6 + rand() * 1.12, vz * .46);
       this.emit(FIRE, x, y + .16, z, size * (.57 + rand()), size * .53, life,
         i % 2 ? 0xff6717 : 0xffb524, .98, .4, vx * .96, rand() * 2.3, vz * .96);
-      if (y <= 2) this.emit(CLOUD, x, .49, z, size * 1.15, size * 1.7, .94, 0xbd936d, .46, 0, vx * 2, .21, vz * 2);
+      if (y <= 2) this.emit(CLOUD, x, .49, z, size * 1.15, size * 1.7, .94, this.soil.dust, .46, 0, vx * 2, .21, vz * 2);
       if (ruin) {
         this.emit(SPARK, x, y + .3, z, .29, .11, 1.51, 0x342822, 1, 0, vx * 2.4, 3 + rand() * 5, vz * 2.4, 13);
         // Secondary detonations start after the pressure wave has passed.
@@ -455,6 +455,38 @@ export class Effects {
     this.emit(CLOUD,x,y,z,r,r,1.28,0x555e77,.53,0,.62,.94);
   }
 
+  // A round that found no target throws up dirt, or a spout over the river.
+  // The size follows the calibre, so a stray shell reads as a near miss.
+  private splash(e: Impact) {
+    const {x,z,gun} = e, heading = e.bearing ?? 0, fx = Math.sin(heading), fz = Math.cos(heading);
+    const shell = gun === 'cannon' || gun === 'howitzer' || gun === 'rocket' || gun === 'fusion' || gun === 'warhead';
+    const n = shell ? 11 : energy(gun) || gun === 'grenade' ? 6 : 3;
+    const size = shell ? 1 : n === 6 ? .72 : .38;
+    if (e.wet) {
+      this.emit(WAVE,x,.2,z,size*.7,size*3.4,.8,0xd7f3ff,.66,.2);
+      for (let i=0;i<n;i++) {
+        const a = i*2.4, u = Math.cos(a), v = Math.sin(a);
+        this.emit(CLOUD,x+u*.2,.4,z+v*.2,size*.62,size*.9,.62+Math.random()*.3,0xe4f6ff,.74,0,u*size*1.1,size*(4.2+Math.random()*3),v*size*1.1,11);
+      }
+      return;
+    }
+    if (shell) {
+      this.emit(HALO,x,.7,z,3.1,1.2,.2,0xffa04a,.9,1);
+      this.emit(FIRE,x,.5,z,1.15,.9,.24,0xffc65a,.96,.6,0,1.4);
+      this.emit(WAVE,x,.25,z,.6,3.1,.4,0xe9cfa0,.5,.3);
+      this.shake = Math.max(this.shake,.045);
+    } else if (energy(gun)) this.emit(HALO,x,.5,z,2.1,.5,.2,0x6bd2ff,.9,1);
+    this.emit(CRATER,x,.224,z,size*2,.2,shell ? 7 : 3.4,this.soil.scar,shell ? .72 : .5);
+    for (let i=0;i<n;i++) {
+      // Clods fly on along the line of fire, the lighter dust hangs behind.
+      const a = i*2.4, u = Math.cos(a)*.8+fx*.7, v = Math.sin(a)*.8+fz*.7, up = .5+Math.random();
+      this.emit(CLOUD,x+u*.24,.34,z+v*.24,size*.74,size*1.5,.8+Math.random()*.5,i%2 ? this.soil.dust : this.soil.dirt,.72,0,
+        u*size*1.5,size*(1.5+up*1.6),v*size*1.5,1.6);
+      if (shell || i<2) this.emit(SPARK,x,.4,z,.09+Math.random()*.1,0,.62+Math.random()*.4,this.soil.dirt,1,0,
+        u*size*3.4,size*(3.4+up*3.4),v*size*3.4,13);
+    }
+  }
+
   private trigger(e: Impact) {
     const { x, y, z, gun, type } = e;
     if (type === 'shield') {
@@ -469,6 +501,8 @@ export class Effects {
     } else if (type === 'jump') {
       this.emit(WAVE,x,.3,z,1,2.4,.49,0xffaf5a,.91,.72);
       this.sparks(x,y,z,7,3.7);
+    } else if (type === 'ground') {
+      this.splash(e);
     } else if (gun === 'nuke' || gun === 'orbital') {
       this.detonate(e);
     } else if (type === 'built') {
@@ -749,13 +783,13 @@ export class Effects {
         if (a.spec.group === 3 && this.count < MAX * .75) {
           const a1 = b.time * 11 + a.id;
           const dx = Math.cos(a1), dz = Math.sin(a1);
-          this.emit(CLOUD, x + dx, .35, z + dz, 1.98, 1.94, .77, 0xe4ca98, .33, 0, dx * 3.1, .33, dz * 3.1);
+          this.emit(CLOUD, x + dx, .35, z + dz, 1.98, 1.94, .77, this.soil.dust, .33, 0, dx * 3.1, .33, dz * 3.1);
         }
         if (a.moving && !a.spec.air && r > .6 && this.count < MAX * .8) {
           const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw);
-          this.emit(CLOUD, x - dx * r, .36, z - dz * r, r, r * 1.8, .91, 0xd5ae7d, .53, 0, -dx * .8, .37, -dz * .8);
+          this.emit(CLOUD, x - dx * r, .36, z - dz * r, r, r * 1.8, .91, this.soil.dust, .53, 0, -dx * .8, .37, -dz * .8);
           for (const t of [-.74, .74]) {
-            const p = this.emit(TRACK, x + t * r * dz, .211, z - t * r * dx, r * .38, 0, 4.3, 0x4a3121, .23);
+            const p = this.emit(TRACK, x + t * r * dz, .211, z - t * r * dx, r * .38, 0, 4.3, this.soil.scar, .23);
             p.spin = -a.yaw; p.turn = 0;
           }
         }

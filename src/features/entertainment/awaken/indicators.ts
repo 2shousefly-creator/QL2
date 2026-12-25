@@ -1,5 +1,6 @@
-import { CELL, JET_ENERGY, artillery, ARTILLERY_AIM, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, shore, BRIDGES, SPECS, X, Z, clamp } from './arsenal';
-import { zoneBounds, OUTSIDE_ZONE } from './construction';
+import { CELL, JET_ENERGY, artillery, ARTILLERY_AIM, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, SPECS, X, Z, clamp } from './arsenal';
+import { LOOKS } from './biomes';
+import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { ready, visible, seenBy, elevation, upgradeOf } from './battle';
@@ -8,8 +9,8 @@ import { DARK } from './recon';
 import type { FogFade } from './fog';
 import type { Landscape } from './landscape';
 import { paintCanvas } from './mesh';
-import { roads } from './nature';
-import { SIN } from './view';
+import { targetsOf } from './rules';
+import { SIN, type View } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
 const palette = { kc: ['#ff9689','#80ccff',amber], ld: ['#80ccff','#ff9689',amber] };
@@ -20,7 +21,7 @@ function paintSites(ctx: CanvasRenderingContext2D, cmd: Commander,
   left: number, top: number, right: number, bottom: number, mini = false) {
   const {kind,point,spec} = cmd.placement!;
   const grid = cmd.b.grid;
-  const preview = spec.zone && !grid.footprintError(0,kind,point) ? zoneBounds(point,spec.zone,0) : null;
+  const preview = spec.zone && !grid.footprintError(0,kind,point) ? grid.zone(point,spec.zone,0) : null;
   ctx.fillStyle = mini ? '#ffd36d9c' : '#ffc35348';
   ctx.beginPath();
   for (let z = Math.floor(top/CELL)*CELL; z < bottom; z += CELL) {
@@ -54,7 +55,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.stroke();
   };
   const zoneOutline = (p: {x:number;z:number},span:number,side:0|1|2,hq=false) => {
-    const bounds = zoneBounds(p,span,side,hq);
+    const bounds = b.grid.zone(p,span,side,hq);
     ctx.strokeStyle = amber;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(v.screenX(bounds.left),v.screenY(bounds.top),span*k,span*k*SIN);
@@ -120,7 +121,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const status = r.contested ? 'Tranh chấp' :
       r.contender != null ? (r.contender ? 'Địch chiếm ' : 'Đang chiếm ') + Math.ceil(CAPTURE_TIME-r.seconds) + 's' :
       r.owner ? 'Địch giữ' : 'Đã giữ';
-    label(x,y,status + '  ·  +' + SITE_INCOME + '/phút',color);
+    label(x,y,status + (b.hqs[0] ? '  ·  +' + SITE_INCOME : ''),color);
     if (r.contender != null) bar(x,y+6,116,r.seconds/CAPTURE_TIME,colors[r.contender]);
   }
   for (const {actor:a} of b.recon.buildings.values()) {
@@ -146,7 +147,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const y = v.screenY(a.z - a.radius * .59, elevation(a) + a.spec.height) - 7;
     const color = colors[a.side];
     const base = !a.spec.speed;
-    if (chosen || (a.side && selected.some(unit => !unit.side && unit.order?.focus === a))) {
+    // The open menu of a building already shows its name and progress.
+    const framed = a === cmd.base && !a.side && !cmd.mode;
+    if ((chosen && !framed) || (a.side && selected.some(unit => !unit.side && unit.order?.focus === a))) {
       const above = a.queue.length && !a.side ? clamp(k*.96,16,24)+19 :
         a.upgrading || a.build || (a.kind === 'super' && !a.side) ? 27 : 5;
       name(x,y-above,a.spec.name,color,!base);
@@ -166,6 +169,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
       if (!a.side && a.rally) ring(a.rally.x, a.rally.z, .56, ally);
     }
+    if (framed) continue;
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
     if (a.shield) bar(x,y+6,32,a.shield/(a.spec.hp*.2),'#71faff');
@@ -203,7 +207,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           ctx.textAlign = 'center';
           kinds.forEach((kind, index) => {
             const start = left + index * span;
-            drawPortrait(ctx, kind, start, top, size);
+            drawPortrait(ctx, kind, a.faction, start, top, size);
             ctx.fillStyle = index === 0 ? amber : white;
             ctx.fillText('×' + q.filter(k => k === kind).length, start + size + 9, top + size / 2 + 4);
           });
@@ -236,6 +240,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ring(p.x, p.z, .67, ally);
     label(v.screenX(p.x), v.screenY(p.z) - 14, '⚑  Tập kết', ally);
   }
+  if (!placement) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time);
   if (marker && b.time < marker.until) {
     ring(marker.x, marker.z, .45 + (marker.until - b.time) * 1.45, ally);
     ring(marker.x, marker.z, .31, ally, ally);
@@ -289,34 +294,70 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
 }
 
+// A bobbing arrow over a place to go. Off screen it slides to the edge.
+function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: number; radius: number }, time: number) {
+  const x = v.screenX(t.x), y = v.screenY(t.z), w = v.width, h = v.height;
+  const inside = x > 40 && x < w-40 && y > 60 && y < h-50;
+  ctx.save();
+  if (inside) {
+    ctx.setLineDash([9,7]);
+    ctx.lineDashOffset = -time*14;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffd06ed0';
+    ctx.beginPath();
+    ctx.ellipse(x,y,t.radius*v.scale,t.radius*v.scale*SIN,0,0,Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(x,y-34-Math.abs(Math.sin(time*2.6))*7);
+  } else {
+    const dx = x-w/2, dy = y-h/2, k = Math.min((w/2-84)/Math.max(1,Math.abs(dx)),(h/2-72)/Math.max(1,Math.abs(dy)));
+    ctx.translate(w/2+dx*k,h/2+dy*k);
+    ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
+  }
+  ctx.beginPath();
+  ctx.moveTo(-11,-9);
+  ctx.lineTo(0,-4);
+  ctx.lineTo(11,-9);
+  ctx.lineTo(0,12);
+  ctx.closePath();
+  ctx.fillStyle = amber;
+  ctx.strokeStyle = '#3a2508';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
+
 // The terrain is static for a match. Cache the curved forest footprints
 // so animating fog doesn't redraw hundreds of paths on each radar update.
 const charts = new WeakMap<Landscape,HTMLCanvasElement>();
-function radarTerrain(land: Landscape) {
+export function radarTerrain(land: Landscape) {
   const cached = charts.get(land);
   if (cached) return cached;
   const ctx = paintCanvas(X*4,Z*4);
   ctx.setTransform(2,0,0,2,X*2,Z*2);
-  ctx.fillStyle = '#4a5630';
+  const {field} = land, {radar} = LOOKS[field.biome];
+  ctx.fillStyle = radar.ground;
   ctx.fillRect(-X, -Z, 2 * X, 2 * Z);
-  ctx.strokeStyle = '#8a7650';
+  ctx.strokeStyle = radar.road;
   ctx.lineWidth = 2;
-  for (const {points} of roads()) {
+  for (const {points} of field.roads) {
     ctx.beginPath();
     for (const p of points) ctx.lineTo(p.x, p.z);
     ctx.stroke();
   }
-  ctx.fillStyle = '#24525a';
-  for (let z=-Z;z<Z;z++) { const width=shore(z); ctx.fillRect(-width,z,2*width,1); }
-  ctx.fillStyle = '#ad9675';
-  for (const z of BRIDGES) ctx.fillRect(-5, z - 2.4, 10, 4.8);
-  ctx.fillStyle = '#77705f';
+  ctx.fillStyle = radar.water;
+  if (field.crossings.length) for (let z=-Z;z<Z;z++) { const width = field.shore(z); ctx.fillRect(field.course(z)-width,z,2*width,1.2); }
+  ctx.fillStyle = '#c3ae8c';
+  for (const c of field.crossings) ctx.fillRect(c.x-6,c.z-(c.wide ? 4 : 2.4),12,c.wide ? 8 : 4.8);
+  ctx.fillStyle = radar.hill;
   for (const r of land.ridges) {
     ctx.beginPath();
     ctx.arc(r.x, r.z, r.radius, 0, 6.29);
     ctx.fill();
   }
-  ctx.fillStyle = '#22381c';
+  ctx.fillStyle = radar.wood;
   for (const grove of land.groves) for (const r of grove.patches) {
     ctx.beginPath();
     ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);
@@ -356,6 +397,26 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
       ctx.lineWidth = .74;
       ctx.strokeRect(a.x - 3.4, a.z - 3.4, 6.8, 6.8);
     }
+  }
+  for (const r of b.relays) {
+    // Neutral flags appear once scouted. Objectives are always known.
+    const open = b.goal.type === 'storm' || b.goal.type === 'hold';
+    if (!open && !b.explored(r)) continue;
+    ctx.fillStyle = r.owner != null && (open || r.owner === 0 || b.lit(r)) ? colors[r.owner] : '#f3e2b0';
+    ctx.beginPath();
+    ctx.moveTo(r.x,r.z-4.4); ctx.lineTo(r.x+4.4,r.z); ctx.lineTo(r.x,r.z+4.4); ctx.lineTo(r.x-4.4,r.z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#141b20';
+    ctx.stroke();
+  }
+  for (const t of targetsOf(b)) if (!t.done) {
+    ctx.strokeStyle = amber;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(t.x,t.z,6.5+Math.sin(b.time*4)*1.3,0,Math.PI*2);
+    ctx.stroke();
   }
   if (b.globalRally) {
     ctx.fillStyle = amber;

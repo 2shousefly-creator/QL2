@@ -6,6 +6,8 @@ export class Kit {
   // Static scenery is split into culled sectors. Rigid actor parts keep
   // a single geometry for instancing and portrait rendering.
   private sectors = new Map<number,Kit>();
+  // Moves everything added next along the river to its own bridge.
+  offset = 0;
   constructor(private tile = 0) {}
 
   private sector(x: number,z: number) {
@@ -39,7 +41,7 @@ export class Kit {
   private prism(c: number, x: number, y: number, z: number, h: number,
     rim: number[], top: number, ry: number, rx: number, rz: number) {
     if (this.tile) {
-      this.sector(x,z).prism(c,x,y,z,h,rim,top,ry,rx,rz);
+      this.sector(x+this.offset,z).prism(c,x+this.offset,y,z,h,rim,top,ry,rx,rz);
       return this;
     }
     this.paint.setHex(c);
@@ -83,7 +85,7 @@ export class Kit {
   // Rounded profiles for canopies, helmets, tyres, fuel cells and foliage.
   shell(c:number,x:number,y:number,z:number,w:number,h:number,d:number,ry=0,rx=0,sides=9) {
     if (this.tile) {
-      this.sector(x,z).shell(c,x,y,z,w,h,d,ry,rx,sides);
+      this.sector(x+this.offset,z).shell(c,x+this.offset,y,z,w,h,d,ry,rx,sides);
       return this;
     }
     this.paint.setHex(c);

@@ -3,10 +3,10 @@ import { SPECS, X, Z, ARTILLERY_AIM, STRIKE_WARNING, ascent, descent, clamp, typ
 import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
 import type { AudioBus } from './audio';
+import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
 import type { Nature } from './nature';
 import { Effects } from './effects';
-import { model, type Model } from './models';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { skinGhost, skinKey, skinMaterial, skinModel, type Skins } from './skins';
@@ -28,7 +28,8 @@ const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
 
 // Soft sky for reflections on steel, glass and glossy paint. It is filtered
 // once at start, so no image has to be downloaded for it.
-function skylight(renderer: T.WebGLRenderer) {
+function skylight(renderer: T.WebGLRenderer, [horizon,zenith,floor]: Look['dome']) {
+  const tone = (c: readonly number[]) => `vec3(${c.map(n => n.toFixed(3)).join(',')})`;
   const sky = new T.Scene();
   const dome = new T.Mesh(new T.SphereGeometry(10,24,16), new T.ShaderMaterial({
     side:T.BackSide,
@@ -37,8 +38,8 @@ function skylight(renderer: T.WebGLRenderer) {
       varying vec3 ray;
       void main(){
         vec3 d=normalize(ray);
-        vec3 c=mix(vec3(1.5,1.12,.74),vec3(.34,.56,.95),smoothstep(0.,.62,d.y));
-        c=mix(c,vec3(.2,.24,.09),smoothstep(.03,-.12,d.y));
+        vec3 c=mix(${tone(horizon)},${tone(zenith)},smoothstep(0.,.62,d.y));
+        c=mix(c,${tone(floor)},smoothstep(.03,-.12,d.y));
         c+=vec3(9.,6.7,4.1)*smoothstep(.93,.99,dot(d,normalize(vec3(${SUN_X}.,${SUN_Y}.,${SUN_Z}.))));
         gl_FragColor=vec4(c,1.);
       }`,
@@ -58,7 +59,7 @@ export class Battlefield {
   private marked = new Set<Actor>();
   private wrecks: {actor:Actor; start:number; duration:number}[] = [];
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
-  private sun = new T.DirectionalLight(0xffdfb8, 3.7);
+  private sun = new T.DirectionalLight();
   private landscape: Canyon;
   private vfx: Effects;
   private material = new T.MeshLambertMaterial({ vertexColors: true });
@@ -69,12 +70,12 @@ export class Battlefield {
   private transform = new T.Object3D();
   private preview = new T.Group();
   private previewPaint = new T.MeshLambertMaterial({
-    vertexColors:true, transparent:true, opacity:.72, depthWrite:false,
+    transparent:true, opacity:.72, depthWrite:false,
   });
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
     private reduced: boolean, nature: Nature, land: Battle['land'],
-    private skins: Skins = new Map()) {
+    private skins: Skins) {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
@@ -82,9 +83,12 @@ export class Battlefield {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
-    this.sky = skylight(renderer);
+    const {light,dome,soil} = LOOKS[land.field.biome];
+    renderer.toneMappingExposure = light.exposure;
+    this.sky = skylight(renderer,dome);
     const sun = this.sun;
+    sun.color.setHex(light.sun);
+    sun.intensity = light.power;
     sun.castShadow = true;
     // Phones keep the smaller shadow map to protect their fill rate.
     const detail = window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048;
@@ -94,11 +98,11 @@ export class Battlefield {
     sun.shadow.radius = 2.25;
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
-    this.scene.add(new T.HemisphereLight(0xb9d0f0, 0x77784a, 1.1), sun, sun.target);
+    this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
     this.landscape = new Canyon(this.scene, this.material, nature, land, reduced);
-    this.vfx = new Effects(this.scene);
+    this.vfx = new Effects(this.scene,soil);
     const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
-      new T.ShadowMaterial({ color: 0x140d18, opacity: .43, depthWrite: false }));
+      new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
     // Drawn after the river and before the leaves that stand above it.
@@ -118,7 +122,7 @@ export class Battlefield {
     this.stroke.resize(width,height,Math.min(ratio,1.25));
   }
 
-  private allocate(geo: T.BufferGeometry, max: number, material: T.Material = this.material) {
+  private allocate(geo: T.BufferGeometry, max: number, material: T.Material) {
     const mesh = new T.InstancedMesh(geo, material, max);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.setColorAt(0, normal);
@@ -135,20 +139,16 @@ export class Battlefield {
     const key = kind + side + '-' + tier;
     let batch = this.batches.get(key);
     if (!batch) {
-      const spec = SPECS[kind], name = skinKey(kind,faction), skin = this.skins.get(name);
-      const parts: Model = skin ? skinModel(skin,tier) : model(kind, faction, tier, side === 2);
-      let paint: T.Material = this.material;
-      if (skin) {
-        // Every tier and both armies share one material per texture.
-        const id = name + (side === 2 ? '-guard' : '');
-        let mat = this.paints.get(id);
-        if (!mat) {
-          mat = skinMaterial(skin,side === 2);
-          mat.envMap = this.sky.texture;
-          mat.envMapIntensity = .5;
-          this.paints.set(id,mat);
-        }
-        paint = mat;
+      const spec = SPECS[kind], name = skinKey(kind,faction), skin = this.skins.get(name)!;
+      const parts = skinModel(skin,kind,faction,tier);
+      // Every tier and both armies share one material per texture.
+      const id = name + (side === 2 ? '-guard' : '');
+      let paint = this.paints.get(id);
+      if (!paint) {
+        paint = skinMaterial(skin,side);
+        paint.envMap = this.sky.texture;
+        paint.envMapIntensity = .5;
+        this.paints.set(id,paint);
       }
       const max = spec.size ? 64 : Math.ceil(260/spec.qs)+24;
       // Even protruding base plates and upgrade armour fit inside touching
@@ -160,9 +160,9 @@ export class Battlefield {
         fit = Math.min(2.9, (spec.radius-.025) / Math.max(-min.x,max.x,-min.z,max.z));
       }
       batch = { body: this.allocate(parts.body, max, paint), fit };
-      if (parts.part) batch.part = this.allocate(parts.part, max * (spec.radius < .6 ? 2 : 1), paint);
-      if (parts.leg) batch.leg = this.allocate(parts.leg,max*2);
-      if (parts.tubes) batch.tubes = {mesh:this.allocate(parts.tubes.geometry,max*2), offset:parts.tubes.offset};
+      if (parts.part) batch.part = this.allocate(parts.part, max, paint);
+      if (parts.leg) batch.leg = this.allocate(parts.leg,max*2,paint);
+      if (parts.tubes) batch.tubes = {mesh:this.allocate(parts.tubes.geometry,max*2,paint), offset:parts.tubes.offset};
       this.batches.set(key, batch);
     }
     return batch;
@@ -174,20 +174,18 @@ export class Battlefield {
     if (!plan) return;
     const {kind,point} = plan;
     if (ghost.name !== kind) {
-      for (const old of ghost.children)
-        if (old instanceof T.Mesh && old.material !== this.previewPaint) old.material.dispose();
+      for (const old of ghost.children) if (old instanceof T.Mesh) old.material.dispose();
       ghost.clear();
       ghost.name = kind;
       const {body,part,fit,tubes} = this.batch(kind,0,b.factions[0],1);
-      const skin = this.skins.get(skinKey(kind,b.factions[0]));
-      const paint = skin ? skinGhost(skin,this.previewPaint) : this.previewPaint;
+      const paint = skinGhost(this.skins.get(skinKey(kind,b.factions[0]))!,this.previewPaint);
       for (const source of [body,part]) if (source) {
         const piece = new T.Mesh(source.geometry,paint);
         piece.renderOrder = 2;
         ghost.add(piece);
       }
       if (tubes) for (const s of [-1,1]) {
-        const tube = new T.Mesh(tubes.mesh.geometry,this.previewPaint);
+        const tube = new T.Mesh(tubes.mesh.geometry,paint);
         tube.position.x = s*tubes.offset;
         tube.renderOrder = 2;
         ghost.add(tube);
@@ -245,8 +243,7 @@ export class Battlefield {
       yaw+(air ? death*1.9 : 0),mobile ? roll : fall*(a.id%2 ? 1:-1)*(air ? 1.15 : a.spec.size ? .15 : .35),'YXZ');
     const color = death ? charred : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
     this.commit(body, color, a);
-    if (!part) return;
-    if (walking || leg) {
+    if (leg) {
       // Feet follow the march heading even when the weapon tracks sideways.
       const facing = a.moving ? hull : yaw;
       for (const sign of [-1,1]) {
@@ -257,13 +254,12 @@ export class Battlefield {
         m.position.set(x+Math.cos(facing)*lateral+Math.sin(facing)*swing,
           y+(walking ? .55*fit : 1.33)*scale+high*(walking ? .068 : .203),
           z-Math.sin(facing)*lateral+Math.cos(facing)*swing);
-        this.commit(leg ?? part,color,a);
+        this.commit(leg,color,a);
       }
-      if (walking) return;
       m.rotation.set(0,aim,0,'YXZ');
       m.position.set(x,y,z);
     }
-    {
+    if (part) {
       if (a.spec.gun === 'nuke') {
         const t = a.cast ? a.cast.end-now : Infinity;
         const lift = ascent(t);

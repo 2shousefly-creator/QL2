@@ -1,0 +1,220 @@
+import { BUILD_LIMIT, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, type Point, type Unit } from './arsenal';
+import { canCommand } from './aviation';
+import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type Battle, type Relay } from './battle';
+import { STYLES } from './campaign';
+import { profile } from './career';
+import { cast } from './combat';
+import { LIT } from './recon';
+
+// The commander of side 1. With a base it develops, scouts and attacks under
+// the same rules as the player. Without one it sends columns from the edge.
+export class Enemy {
+  wave = 0;
+  choice = 0;
+  nextWave: number;
+  private readonly style: typeof STYLES[keyof typeof STYLES];
+
+  constructor(private b: Battle) {
+    this.style = STYLES[b.plan.style];
+    const {type} = b.goal;
+    this.nextWave = type === 'survive' ? 22 : type === 'storm' ? 110 : type === 'trek' ? 75 : b.ai.opening*this.style.opening;
+  }
+
+  think() {
+    const {b} = this, hq = b.hqs[1];
+    if (hq) this.lead(hq);
+    else this.assault();
+  }
+
+  private develop(hq: Actor) {
+    const {b,style} = this, team = b.armies[1];
+    const own = b.actors.filter(a => a.side === 1 && ready(a));
+    const level = hq.tier, pace = 1 + b.ai.tech * .09;
+    const elapsed = b.time * pace + (level > 1 && b.plan.index >= 18 ? 70 : 0);
+    let reserve = 0;
+    const next = upgradeOf(hq);
+    if (next && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
+      reserve = next[0];
+      if (!b.upgrade(hq)) return;
+    }
+    if (!reserve) for (const [kind, count, after] of style.plan) {
+      const s = SPECS[kind];
+      if (elapsed < after || level < s.hq || b.count(1,kind) >= Math.min(count,s.limit!)) continue;
+      if (team.cash < s.cost) { reserve = s.cost; break; }
+      if (team.count + s.qs > b.cap(1)) continue;
+      if (b.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) break;
+      const zone = kind === 'yard' ? profile(kind,b.tech[1].yard,b.factions[1]).zone : 0;
+      // Guns go up on the side the player comes from.
+      const ahead = s.gun && kind !== 'super' ? 11 : 0;
+      const p = b.grid.suggest(kind,{x:hq.x+ahead*b.field.facing(1),z:hq.z},1,zone);
+      if (!b.build(1,kind,p)) return;
+    }
+    const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
+    if (!reserve) {
+      const workshop = producers.filter(a => upgradeOf(a) && level >= requiredHQ(a)).sort((a,b) => a.tier - b.tier)[0];
+      if (workshop) {
+        reserve = upgradeOf(workshop)![0];
+        if (!b.upgrade(workshop)) return;
+      }
+    }
+    if (team.count >= Math.min(b.cap(1), b.ai.reserve*style.reserve + Math.floor(b.time / 10))) return;
+    const units = ROSTER[b.factions[1]], n = style.roster.length;
+    const aa = b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,units[6]) < 3;
+    const menu = style.roster.map((_,j) => style.roster[(this.choice + j) % n]);
+    if (aa) menu.unshift(6);
+    // The first troops of each kind keep any style moving before it tiers up.
+    menu.push(0,3);
+    for (const [j,slot] of menu.entries()) {
+      const k = units[slot], s = SPECS[k], producer = producers.find(a => a.kind === s.producer && a.tier >= s.tier);
+      if (!producer || b.unitLimit(1,k) || s.group === 4 && b.fighters(1) >= b.capacity(1) ||
+          b.reserved(1) + s.qs > b.cap(1) - (level === 5 && !b.count(1,'super') ? SPECS.super.qs : 0)) continue;
+      if (team.cash < reserve + s.cost) break;
+      if (!b.train(producer,k)) this.choice = (this.choice + Math.max(0,j - Number(aa)) + 1) % n;
+      break;
+    }
+  }
+
+  private near(p: Point, radius: number) { return dist2(p,this.b.field.homes[1]) < radius*radius; }
+
+  // Crates decide a supply mission, so idle pairs go and fetch them.
+  private forage(army: Actor[]) {
+    const {b} = this, idle = army.filter(a => !a.order && !a.target && !a.spec.air);
+    for (const c of b.crates) {
+      if (idle.length < 2) return;
+      if (c.respawn > b.time || army.some(a => a.order && dist2(a.order,c) < 9)) continue;
+      // Leave the crates around the player's base to the attack waves.
+      if (dist2(c,b.field.homes[0]) < 48**2) continue;
+      const team = idle.sort((x,y) => dist2(x,c)-dist2(y,c)).splice(0,2);
+      b.command(team,c);
+    }
+  }
+
+  private takeObjective(army: Actor[]) {
+    const {b} = this;
+    // Send a full patrol to unexplored sites. Only scout reports can
+    // reduce the escort or prioritise a flag held by the other side.
+    const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && this.near(a,42));
+    if (patrol.length < 4) return false;
+    const sites = b.relays.filter(site => site.owner !== 1 && !army.some(a =>
+      dist2(a,site) <= SITE_RADIUS**2 || (a.order && dist2(a.order,site) <= SITE_RADIUS**2)));
+    const observed = (r: Relay) => b.scouts[1].state(r) === LIT;
+    const defenders = (r: Relay) => observed(r) ? r.guards.filter(a => alive(a) && seenBy(a,1)).length : r.guards.length;
+    const score = (r: Relay) => defenders(r)*10 + (observed(r) && r.owner === 0 ? -3 : 0) + Math.abs(r.z)/Z;
+    const site = sites.sort((a,b) => score(a)-score(b))[0];
+    if (!site) return false;
+    const guards = defenders(site);
+    const size = guards ? Math.max(4,guards-1) : site.owner === 0 ? 4 : 2;
+    if (patrol.length < size+2) return false;
+    // Include anti-air and anti-vehicle fire before filling in the squad.
+    const escort = patrol.find(a => isAA(a.kind)) ?? patrol.find(a => a.spec.factors[3]);
+    const armor = patrol.find(a => a.spec.factors[1] >= 100 && a !== escort);
+    if (guards && (!escort || !armor)) return false;
+    const squad = new Set<Actor>();
+    if (escort) squad.add(escort);
+    if (armor) squad.add(armor);
+    for (const unit of patrol) {
+      if (squad.size >= size) break;
+      squad.add(unit);
+    }
+    b.command([...squad],site);
+    return true;
+  }
+
+  private lead(hq: Actor) {
+    const {b,style} = this, ai = b.ai, [target,home] = b.field.homes;
+    this.develop(hq);
+    for (const a of b.actors) if (a.side === 1 && a !== b.prize && ready(a) && !a.cast && a.cooldown <= 0) {
+      if (a.kind === 'super') {
+        const mark = b.actors.find(u => !u.side && seenBy(u,1) && !u.spec.speed)
+          ?? b.actors.find(u => !u.side && seenBy(u,1) && !u.spec.air);
+        if (mark) cast(b, a, mark);
+      } else if (a.spec.qs === 15 && a.target && !a.target.spec.air) cast(b, a, a.target);
+    }
+    const army = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && canCommand(a));
+    const intruder = b.actors.find(a => !a.side && seenBy(a,1) && this.near(a,30));
+    if (intruder) {
+      const defense = army.filter(a => this.near(a,46) && !a.order?.focus && canHit(a, intruder));
+      b.command(defense, intruder, intruder);
+      return;
+    }
+    if (b.goal.type === 'supply' && b.time > 12) this.forage(army);
+    if (b.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
+    if (b.time < this.nextWave || army.length < 4) return;
+    const limit = Math.round((ai.size + this.wave * 2) * style.size);
+    const group = army.filter(a => dist2(a,home) < dist2(a,target) && !a.order && !a.cast)
+      .slice(0, Math.min(army.length - 2, limit));
+    // A cautious commander waits until the column is worth sending.
+    if (group.length < Math.max(2,Math.min(10,limit*(style.size > 1 ? .6 : .25)))) return;
+    const lanes = b.field.lanes;
+    for (const [index, unit] of group.entries()) {
+      // Seasoned armies split off a second approach. Sight-driven combat
+      // interrupts the route without overwriting the next waypoint.
+      const flank = ai.tech >= 3 && index % 3 === 2 ? 1 : 0;
+      const lane = [...lanes[(b.setup.seed + this.wave + flank) % lanes.length]].reverse();
+      const z = (index % 3 - 1) * 1.45;
+      const [first,...rest] = lane.map(p => ({ x:p.x, z:p.z+z }));
+      b.command([unit], first);
+      unit.order!.route = [...rest, { ...target }];
+    }
+    this.wave++;
+    this.nextWave = b.time + Math.max(20, (ai.interval - this.wave * 2) * style.interval);
+  }
+
+  // Draw a column from this commander's roster, within a population budget.
+  private muster(budget: number) {
+    const {b} = this, units = ROSTER[b.factions[1]], {roster} = this.style;
+    const level = 1 + Math.floor(b.plan.index/14) + Math.floor(b.time/150);
+    const column: Unit[] = [];
+    for (let tries = 0, left = budget; left >= 1 && tries < 60; tries++) {
+      const kind = units[roster[this.choice++ % roster.length]], s = SPECS[kind];
+      if (s.group === 4 || s.hq > level || s.qs > left+1) {
+        if (tries % 3 !== 2) continue;
+        // Never let a picky roster leave the column short.
+        const spare = units[tries % 2 ? 0 : 3];
+        column.push(spare);
+        left -= SPECS[spare].qs;
+        continue;
+      }
+      if (s.limit && (b.count(1,kind) >= s.limit || column.includes(kind))) continue;
+      column.push(kind);
+      left -= s.qs;
+    }
+    return column;
+  }
+
+  // What a column marches on: the nearest flag it lost, or the player's base.
+  private prey(a: Actor): Point | null {
+    const {b} = this, hq = b.hqs[0];
+    const marks: Point[] = b.goal.type === 'storm' ? b.relays.filter(r => r.owner === 0) : [];
+    if (hq) marks.push(hq);
+    else marks.push(...b.actors.filter(u => !u.side && alive(u)));
+    let best: Point | null = null;
+    for (const p of marks) if (!best || dist2(p,a) < dist2(best,a)) best = p;
+    return best;
+  }
+
+  private assault() {
+    const {b,style} = this, i = b.plan.index, {type} = b.goal;
+    for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && canCommand(a)) {
+      const goal = this.prey(a);
+      if (goal) b.command([a],goal);
+    }
+    if (b.time < this.nextWave) return;
+    const siege = type === 'survive', fraction = i/54;
+    if (b.armies[1].count > 40+i*.7) { this.nextWave = b.time+6; return; }
+    const budget = siege ? 3 + i*.08 + this.wave*(.45 + i*.014) : 3.5 + i*.13 + this.wave*.35;
+    const {entries} = b.field, fronts = siege ? clamp(1+Math.floor(this.wave/3),1,3) : 1;
+    for (const [n,kind] of this.muster(budget*style.size).entries()) {
+      const gate = entries[(b.setup.seed + this.wave + n % fronts) % entries.length];
+      const p = b.vacancy(kind,gate,0,1);
+      if (!p) continue;
+      const unit = b.spawn(kind,1,p.x,p.z), goal = this.prey(unit);
+      unit.yaw = unit.oldYaw = unit.aim = unit.oldAim = Math.atan2(-p.x,-p.z);
+      if (goal) b.command([unit],goal);
+    }
+    this.wave++;
+    const pause = siege ? 40-fraction*13 : type === 'storm' ? 78-fraction*24 : 58-fraction*16;
+    this.nextWave = b.time + pause*style.interval;
+    if (siege) b.notify('Đợt tấn công ' + this.wave);
+  }
+}

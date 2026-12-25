@@ -1,0 +1,125 @@
+import { GUARD, SPECS, type Point } from './arsenal';
+import type { Actor, Battle, Relay, Setup, Shot } from './battle';
+import { MISSIONS } from './campaign';
+import { profile } from './career';
+import { footprint } from './contacts';
+
+// A paused match as plain JSON. Actors point at each other, so every link is
+// written as an index. Profiles are left out and rebuilt from the research,
+// which keeps an old save in step with later balance changes.
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+type Fields = { [key: string]: Json };
+export type Frozen = {
+  version: 1; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
+  relays: Fields[]; camps: Fields[]; crates: Fields[]; shots: Json[]; enemy: [number, number, number];
+  fog: string[]; memories: [number, number, number][];
+};
+
+const plain = ['time','serial','tick','captured','globalRally','score','armies'] as const;
+
+function squeeze(mask: Uint8Array) {
+  const runs: string[] = [];
+  for (let i=0;i<mask.length;) {
+    let j = i;
+    while (j < mask.length && mask[j] === mask[i]) j++;
+    runs.push(mask[i].toString(36)+'.'+(j-i).toString(36));
+    i = j;
+  }
+  return runs.join(' ');
+}
+function unsqueeze(text: string, mask: Uint8Array) {
+  let i = 0;
+  for (const run of text.split(' ')) {
+    const [value,length] = run.split('.').map(n => parseInt(n,36));
+    mask.fill(value,i,i += length);
+  }
+}
+
+export function freeze(b: Battle): Frozen {
+  const index = new Map<Actor, number>(), queue: Actor[] = [];
+  const ref = (a: Actor) => {
+    let i = index.get(a);
+    if (i == null) { i = queue.length; index.set(a,i); queue.push(a); }
+    return i;
+  };
+  const pack = (v: unknown): Json => {
+    if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v*1e4)/1e4 : { $n: v > 0 ? 1 : -1 };
+    if (v == null) return null;
+    if (typeof v !== 'object') return v as Json;
+    if ('spec' in v && 'hp' in v) return { $a: ref(v as Actor) };
+    const site = b.relays.indexOf(v as Relay), camp = b.camps.indexOf(v as Battle['camps'][number]);
+    if (site >= 0) return { $r: site };
+    if (camp >= 0) return { $c: camp };
+    return Array.isArray(v) ? v.map(pack) : fields(v);
+  };
+  const fields = (v: object, skip: readonly string[] = []): Fields =>
+    Object.fromEntries(Object.entries(v).filter(([key,value]) => !skip.includes(key) && value !== undefined)
+      .map(([key,value]) => [key,pack(value)]));
+  const field = b.actors.map(ref);
+  const frozen: Frozen = {
+    version: 1, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
+    battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
+    relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
+    crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)),
+    enemy: [b.enemy.wave,b.enemy.choice,b.enemy.nextWave], fog: b.scouts.map(s => squeeze(s.mask)),
+    memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
+  };
+  // Writing one actor can reveal others that are gone but still referenced.
+  for (let i=0;i<queue.length;i++) frozen.actors.push(fields(queue[i],['spec','box']));
+  return frozen;
+}
+
+export function thaw(b: Battle, f: Frozen) {
+  const actors = f.actors.map(() => ({}) as Actor);
+  const unpack = (v: Json): unknown => {
+    if (!v || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map(unpack);
+    if ('$n' in v) return (v.$n as number)*Infinity;
+    if ('$a' in v) return actors[v.$a as number];
+    if ('$r' in v) return b.relays[v.$r as number];
+    if ('$c' in v) return b.camps[v.$c as number];
+    return Object.fromEntries(Object.entries(v).map(([key,value]) => [key,unpack(value)]));
+  };
+  const fill = (target: object, source: Fields) => {
+    for (const [key,value] of Object.entries(source)) (target as Record<string, unknown>)[key] = unpack(value);
+  };
+  const {armies,...rest} = f.battle;
+  fill(b,rest);
+  f.actors.forEach((source,i) => {
+    const a = actors[i];
+    fill(a,source);
+    if (!SPECS[a.kind]) throw new Error('Unknown unit');
+    a.spec = profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction);
+    a.box = footprint(a.kind,a.spec.radius);
+    a.hp = Math.min(a.hp,a.spec.hp);
+    a.radius = a.spec.radius;
+  });
+  (armies as Fields[]).forEach((army,i) => fill(b.armies[i],army));
+  b.actors = f.field.map(i => actors[i]);
+  f.hqs.forEach((i,side) => { b.hqs[side] = i == null ? null : actors[i]; });
+  b.prize = f.prize == null ? null : actors[f.prize];
+  f.relays.forEach((r,i) => fill(b.relays[i],r));
+  f.camps.forEach((c,i) => fill(b.camps[i],c));
+  f.crates.forEach((c,i) => fill(b.crates[i],c));
+  b.shots = f.shots.map(s => unpack(s) as Shot);
+  [b.enemy.wave,b.enemy.choice,b.enemy.nextWave] = f.enemy;
+  f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
+  for (const [id,actor,time] of f.memories) b.recon.buildings.set(id,{ actor:actors[actor], time });
+}
+
+// One saved match per device, with the camera and the numbered groups.
+export type Saved = { battle: Frozen; view: Point & { zoom: number }; groups: number[][] };
+const KEY = 'ql2.awaken.match.v1';
+export function storeMatch(saved: Saved) {
+  try { localStorage.setItem(KEY,JSON.stringify(saved)); return true; }
+  catch { return false; }
+}
+export function readMatch(): Saved | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null') as Saved | null;
+    return saved?.battle?.version === 1 && MISSIONS[saved.battle.setup?.mission] ? saved : null;
+  } catch { return null; }
+}
+export function dropMatch() {
+  try { localStorage.removeItem(KEY); } catch { /* Nothing was stored. */ }
+}

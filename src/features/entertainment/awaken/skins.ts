@@ -2,31 +2,19 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Faction, Kind } from './arsenal';
+import { BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
 
-// Units and buildings modelled in Blender. Sources and the export steps are
-// in art/awaken/blender. Everything missing from this list, or any file that
-// fails to load, keeps the geometry built in models.ts.
+// Every unit and building is modelled in Blender. Sources and the export
+// steps are in art/awaken/blender.
 const FOLDER = '/games/awaken/models/';
-const painted: Record<Faction, Partial<Record<Kind, { metal: number; guard?: boolean }>>> = {
-  kc: {
-    lynx: { metal: 0 }, coyote: { metal: .12 }, armadillo: { metal: .14, guard: true },
-    dragonfly: { metal: .16, guard: true }, hq: { metal: .04 }, factory: { metal: .06 },
-  },
-  ld: {
-    ares: { metal: .08 }, heimdall: { metal: .12 }, mars: { metal: .12 }, horus: { metal: .14 },
-    hq: { metal: .05 }, factory: { metal: .05 },
-  },
-};
+// Garrison units wear amber in place of their army's livery.
+const GARRISON = new Set<Kind>(['ares','scorpion','armadillo','zeus','porcupine','dragonfly']);
 
 export type Skin = { groups: Map<string, T.BufferGeometry>; map: T.Texture; metal: number };
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
-
-export function skinPortrait(kind: Kind, faction: Faction, neutral: boolean) {
-  const entry = painted[faction][kind];
-  return entry ? FOLDER + skinKey(kind, faction) + (neutral && entry.guard ? '-guard' : '') + '.webp' : '';
-}
+export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
+  FOLDER + skinKey(kind,faction) + (neutral && GARRISON.has(kind) ? '-guard' : '') + '.webp';
 
 // Quantised attributes become plain floats, so parts can be merged, scaled
 // and drawn by the silhouette pass without tracking a node transform.
@@ -42,8 +30,22 @@ function unpack(mesh: T.Mesh) {
   return geo;
 }
 
-async function fetchSkin(loader: GLTFLoader, key: string, metal: number): Promise<Skin> {
-  const { scene } = await loader.loadAsync(FOLDER + key + '.glb');
+// Phones draw every army from half-size sheets. The full set would take
+// more video memory than some of them have.
+const compact = () => window.matchMedia('(pointer: coarse)').matches;
+async function reduce(map: T.Texture) {
+  const image = map.image as ImageBitmap, side = 512;
+  if (!compact() || image.width <= side) return;
+  try {
+    map.image = await createImageBitmap(image, { resizeWidth: side, resizeHeight: side,
+      resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    image.close?.();
+    map.needsUpdate = true;
+  } catch { /* The full image still works. */ }
+}
+
+async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Promise<Skin> {
+  const { scene } = await loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb');
   scene.updateMatrixWorld(true);
   const groups = new Map<string, T.BufferGeometry>();
   let map: T.Texture | null = null;
@@ -53,61 +55,81 @@ async function fetchSkin(loader: GLTFLoader, key: string, metal: number): Promis
     map = (node.material as T.MeshStandardMaterial).map;
     node.geometry.dispose();
   });
-  if (!map || !groups.has('body')) throw new Error('Incomplete model ' + key);
+  if (!map || !groups.has('body')) throw new Error('Incomplete model ' + kind);
+  await reduce(map);
   (map as T.Texture).anisotropy = 4;
-  return { groups, map, metal };
+  return { groups, map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13 };
 }
 
+const wanted = (['kc', 'ld'] as const).flatMap(faction =>
+  [...ROSTER[faction], ...BUILDINGS].map(kind => ({ kind: kind as Kind, faction })));
 const ready: Skins = new Map();
-let pending: Promise<unknown> | null = null;
+const listeners = new Set<(done: number) => void>();
+let pending: Promise<void> | null = null;
 
-// The lobby starts the download, and later matches reuse the parsed result.
-export function preloadSkins() {
-  return pending ??= (async () => {
+// The lobby starts the download and a match waits for the rest of it.
+export function preloadSkins(): Promise<void> {
+  if (pending) return pending;
+  const run = async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    let failed = false;
-    await Promise.all((['kc', 'ld'] as const).flatMap(faction => (Object.keys(painted[faction]) as Kind[]).map(async kind => {
-      const key = skinKey(kind, faction);
-      if (ready.has(key)) return;
-      try { ready.set(key, await fetchSkin(loader, key, painted[faction][kind]!.metal)); }
-      catch { failed = true; }
-    })));
-    // Try again next match if the connection dropped part of the set.
-    if (failed) pending = null;
-  })();
+    const queue = wanted.filter(w => !ready.has(skinKey(w.kind,w.faction)));
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { kind, faction } = next;
+        for (let attempt = 0; ; attempt++) {
+          try { ready.set(skinKey(kind,faction), await fetchSkin(loader,kind,faction)); break; }
+          catch (reason) {
+            if (attempt === 2) throw reason;
+            await new Promise(done => setTimeout(done, 400 + attempt * 900));
+          }
+        }
+        for (const tell of listeners) tell(ready.size / wanted.length);
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+  };
+  return pending = run().catch(reason => { pending = null; throw reason; });
 }
 
-// A slow connection must never hold up a battle, so whatever has not arrived
-// in time falls back to the built-in geometry for that match.
-export async function loadSkins(patience = 9000): Promise<Skins> {
-  let timer = 0;
-  await Promise.race([preloadSkins(), new Promise(done => { timer = window.setTimeout(done, patience); })]);
-  clearTimeout(timer);
-  return new Map(ready);
+export async function loadSkins(progress: (done: number) => void): Promise<Skins> {
+  listeners.add(progress);
+  progress(ready.size / wanted.length);
+  try { await preloadSkins(); }
+  catch { throw new Error('Không tải được mô hình. Hãy kiểm tra mạng rồi thử lại.'); }
+  finally { listeners.delete(progress); }
+  return ready;
 }
 
-// Building upgrades are cumulative groups on top of the first tier.
-export function skinModel(skin: Skin, tier: number) {
+// Soldiers and the walker mirror one leg. Twin guns mirror one barrel, and
+// building upgrades are cumulative groups on top of the first tier.
+export type Model = {
+  body: T.BufferGeometry; part?: T.BufferGeometry; leg?: T.BufferGeometry;
+  tubes?: { geometry: T.BufferGeometry; offset: number };
+};
+export function skinModel(skin: Skin, kind: Kind, faction: Faction, tier: number): Model {
+  const copy = (name: string) => skin.groups.get(name)?.clone();
   const pieces = [skin.groups.get('body')!];
   for (let i = 2; i <= tier; i++) {
     const extra = skin.groups.get('tier' + i);
     if (extra) pieces.push(extra);
   }
-  return {
-    body: pieces.length > 1 ? mergeGeometries(pieces) : pieces[0].clone(),
-    part: (skin.groups.get('part') ?? skin.groups.get('leg'))?.clone(),
-  };
+  const body = pieces.length > 1 ? mergeGeometries(pieces) : pieces[0].clone();
+  const barrel = copy('tubes');
+  const offset = kind === 'atlas' ? mounts.atlas.offset : mounts.bunker[faction].offset;
+  return { body, part: copy('part'), leg: copy('leg'), tubes: barrel && { geometry: barrel, offset } };
 }
 
 // The texture stores roughness in alpha, saving a second lookup and image.
-export function skinMaterial(skin: Skin, neutral: boolean) {
+export function skinMaterial(skin: Skin, side: Side) {
   const mat = new T.MeshStandardMaterial({ map: skin.map, metalness: skin.metal });
+  const neutral = side === GUARD;
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=diffuseColor.a;');
     if (neutral) shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      float badge=clamp((diffuseColor.r-2.6*max(diffuseColor.g,diffuseColor.b))*7.,0.,1.);
-      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.r*vec3(1.25,.62,.07),badge);`);
+      float red=clamp((diffuseColor.r-2.6*max(diffuseColor.g,diffuseColor.b))*7.,0.,1.);
+      float blue=clamp((diffuseColor.b-1.9*max(diffuseColor.r,diffuseColor.g))*7.,0.,1.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,max(diffuseColor.r,diffuseColor.b)*vec3(1.25,.62,.07),max(red,blue));`);
   };
   mat.customProgramCacheKey = () => 'awaken-skin' + neutral;
   return mat;

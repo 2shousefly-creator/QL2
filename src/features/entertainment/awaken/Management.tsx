@@ -1,43 +1,50 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronRight, ChevronsUp, Lock, Minus, Plus, Star, Wrench } from 'lucide-react';
-import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, TARGETS, nameOf, type Kind } from './arsenal';
-import { Portrait } from './CommandBar';
 import {
-  RANKS, ability, credits, difficulty, labels, missileStats, price, hqIncome, profile, rankOf, research, withLevels, spentLevels, statsOf,
-  statText, type Career,
+  ArrowLeft, Bomb, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Footprints, Gauge, Heart, Info, Lock, Minus, Plus, RotateCcw, Scan,
+  Shield, Swords, Timer, Users, Wrench,
+} from 'lucide-react';
+import { BUILDINGS, HQ_CAP, ROSTER, SPECS, TARGETS, nameOf, type Kind } from './arsenal';
+import { MISSIONS } from './campaign';
+import {
+  RANKS, credits, hqIncome, labels, missileStats, price, profile, rankOf, research, spentLevels, statText, statsOf, withLevels, type Career, type Stat,
 } from './career';
+import { Force, Ingot } from './icons';
+import { Factions } from './Lobby';
+import { Portrait } from './Portrait';
 
-type Tab = 'troops' | 'structures' | 'rank';
+export type Tab = 'troops' | 'structures' | 'rank';
 type Props = { data: Career; save: (data: Career) => void; close: () => void; initial: Tab; warning: boolean };
 
-export function Grade({ data, open }: { data: Career; open: () => void }) {
-  const rank = rankOf(data.stars), next = RANKS[rank.index + 1];
-  return <button className="aw-grade" onClick={open}>
-    <span className="aw-emblem"><ChevronsUp size={24} /></span>
-    <span><b>{rank.name}</b>
-      <progress max={next ? next.stars - rank.stars : 1} value={next ? data.stars - rank.stars : 1} />
-    </span>
-    <Star size={15} fill="currentColor" />{next ? (data.stars - rank.stars) + '/' + (next.stars - rank.stars) : data.stars}
-  </button>;
+const tabs = [['troops','Binh chủng',Users],['structures','Công trình',Factory],['rank','Quân hàm',ChevronsUp]] as const;
+const icons: Record<Stat, typeof Heart> = {
+  hp: Heart, armor: Shield, damage: Swords, range: Crosshair, cycle: Gauge, sight: Eye, speed: Footprints, splash: Bomb,
+  production: Timer, income: Plus, zone: Scan, heal: Wrench,
+};
+
+function Pips({ level, cap }: { level: number; cap: number }) {
+  return <span className="aw-pips" role="img" aria-label={`Cấp ${level} trên ${cap}`}>
+    {Array.from({length:10},(_,i) => <i key={i} data-on={i < level || undefined} data-shut={i >= cap || undefined}/>)}
+  </span>;
 }
 
 function RankChart({ data }: { data: Career }) {
-  const rank = rankOf(data.stars), next = RANKS[rank.index + 1];
+  const rank = rankOf(data.stars), next = RANKS[rank.index+1];
   return <div className="aw-ranks">
     <aside>
-      <div className="aw-caption">QUÂN HÀM · {rank.index + 1}/{RANKS.length}</div>
+      <span className="aw-emblem"><ChevronsUp size={44}/></span>
       <h2>{rank.name}</h2>
-      <b>★ {data.stars} sao · Máy {difficulty(rank.index).label}</b>
-      <p>{next ? 'Cần thêm ' + (next.stars - data.stars) + ' sao để lên ' + next.name + '.' : 'Đã đạt quân hàm cao nhất.'}</p>
-      <p>Thắng một trận nhận 2 sao. Chiếm ít nhất một cứ điểm và giữ sở chỉ huy còn từ 60% máu trở lên, mỗi mục tiêu thêm 1 sao khi thắng.</p>
-      <p>Quân số mỗi trận bằng giới hạn HQ cộng 3 QS mỗi lần thăng bậc. Hiện tại bạn có thêm {3 * rank.index} QS.</p>
-      <p>Mỗi sao cho 2 điểm nghiên cứu. Mỗi lần thăng bậc thêm 2 điểm và tăng giới hạn tổng nâng cấp của từng loại. Sau mỗi 5 bậc, giới hạn từng chỉ số tăng 1, tối đa 10.</p>
-      <p>Đối thủ sẽ tập hợp lực lượng nhanh hơn, điều thêm quân và nâng công nghệ theo quân hàm của bạn.</p>
+      <progress max={RANKS.length-1} value={rank.index}/>
+      <p>{next ? <>Thắng màn {rank.index+1} để lên <b>{next.name}</b></> : 'Quân hàm cao nhất'}</p>
+      <ul>
+        <li><Force size={16}/>+{3*rank.index} quân số</li>
+        <li><FlaskConical size={16}/>{rank.cap}/10 cấp mỗi chỉ số</li>
+        <li><Users size={16}/>{rank.total} cấp mỗi loại</li>
+      </ul>
     </aside>
-    <div className="aw-chart">
-      <div className="aw-chart-row"><span>Bậc</span><span>Quân hàm</span><span>Tổng ★</span><span>Mỗi chỉ số</span><span>Mỗi loại</span></div>
-      {RANKS.map(r => <div className="aw-chart-row" key={r.index} aria-current={rank === r ? 'step' : undefined}>
-        <span>{r.index + 1}</span><strong>{r.name}</strong><span>{r.stars}</span><span>{r.cap}</span><span>{r.total}</span>
+    <div className="aw-ladder">
+      <div><span>#</span><span>Quân hàm</span><span title="Màn cần thắng">Màn</span><span title="Cấp tối đa mỗi chỉ số"><FlaskConical size={14}/></span><span title="Tổng cấp mỗi loại"><Users size={14}/></span></div>
+      {RANKS.map(r => <div key={r.index} data-done={r.index < rank.index || undefined} aria-current={rank === r ? 'step' : undefined}>
+        <span>{r.index+1}</span><strong>{r.name}</strong><span>{r.index ? Math.min(r.index,MISSIONS.length) : '—'}</span><span>{r.cap}</span><span>{r.total}</span>
       </div>)}
     </div>
   </div>;
@@ -45,99 +52,73 @@ function RankChart({ data }: { data: Career }) {
 
 export function Management({ data, save, close, initial, warning }: Props) {
   const [tab, setTab] = useState<Tab>(initial);
-  const roster = ROSTER[data.faction];
-  const [kind, select] = useState<Kind>(initial === 'structures' ? 'hq' : roster[0]);
-  const list: readonly Kind[] = tab === 'troops' ? roster : BUILDINGS;
-  const levels = data.upgrades[data.faction][kind] ?? {};
-  const rank = rankOf(data.stars), spec = profile(kind, levels, data.faction);
+  const [about, setAbout] = useState(false);
+  const [slots, setSlots] = useState({ troops: 0, structures: 0 });
+  const faction = data.faction, list: readonly Kind[] = tab === 'structures' ? BUILDINGS : ROSTER[faction];
+  const slot = tab === 'structures' ? slots.structures : slots.troops, kind = list[slot];
+  const levels = data.upgrades[faction][kind] ?? {}, rank = rankOf(data.stars), spec = profile(kind,levels,faction);
   const spent = spentLevels(levels), remaining = credits(data);
-  const changeTab = (value: Tab) => {
-    if (value === tab) return;
-    if (value !== 'rank') select(value === 'troops' ? roster[0] : 'hq');
-    setTab(value);
-  };
+  const full = spent >= rank.total;
   return <section className="aw-management" role="dialog" aria-modal="true" aria-label="Quản lý lực lượng">
-    <header className="aw-tools">
-      <button onClick={close}><ArrowLeft size={19} />Sảnh</button>
-      <nav>
-        {([['troops', 'Binh chủng'], ['structures', 'Công trình'], ['rank', 'Quân hàm']] as const).map(([id, label]) =>
-          <button key={id} aria-pressed={tab === id} onClick={() => changeTab(id)}>{label}</button>)}
-      </nav>
-      <span className="aw-points"><Wrench size={16} />{remaining} điểm</span>
+    <header>
+      <button className="aw-tile" aria-label="Về sảnh" onClick={close}><ArrowLeft/></button>
+      <nav>{tabs.map(([id,label,Icon]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Icon/><span>{label}</span></button>)}</nav>
+      <Factions data={data} save={save}/>
+      <span className="aw-points" title="Điểm nghiên cứu"><FlaskConical/>{remaining}</span>
     </header>
-    {warning && <p className="aw-warning">Không lưu được trên thiết bị. Thay đổi chỉ có hiệu lực trong phiên này.</p>}
-    {tab === 'rank' ? <RankChart data={data} /> : <div className="aw-research">
-      <aside key={tab} className="aw-roster">
-        <button className="aw-switch" onClick={() => {
-          const faction = data.faction === 'kc' ? 'ld' : 'kc';
-          if (tab === 'troops') select(ROSTER[faction][roster.findIndex(k => k === kind)] ?? ROSTER[faction][0]);
-          save({...data, faction});
-        }}>⇄ {FACTIONS[data.faction]}</button>
-        {list.map(k => <button key={k} onClick={() => select(k)} aria-pressed={kind === k}>
-          <Portrait kind={k} faction={data.faction} /><span>{nameOf(k,data.faction)}<small>{spentLevels(data.upgrades[data.faction][k] ?? {})} / {rank.total} cấp</small></span>
-          <ChevronRight size={16} />
-        </button>)}
-      </aside>
-      <div className="aw-sheet" key={kind}>
+    {warning && <p className="aw-warning">Thiết bị không cho phép lưu. Thay đổi chỉ giữ trong phiên này.</p>}
+    {tab === 'rank' ? <RankChart data={data}/> : <div className="aw-research">
+      <div className="aw-roster" key={tab}>
+        {list.map((k,i) => {
+          const used = spentLevels(data.upgrades[faction][k] ?? {});
+          return <button key={k} aria-pressed={kind === k} onClick={() => setSlots({...slots,[tab]:i})}>
+            <Portrait kind={k} faction={faction}/><span>{nameOf(k,faction)}</span>{used > 0 && <i>{used}</i>}
+          </button>;
+        })}
+      </div>
+      <div className="aw-sheet" key={faction+kind}>
         <div className="aw-file">
-          <Portrait kind={kind} faction={data.faction} />
+          <Portrait kind={kind} faction={faction}/>
           <div>
-            <span className="aw-caption">{rank.name} · {spent}/{rank.total} cấp</span>
             <h2>{spec.name}</h2>
-            {spec.speed > 0 && <strong>{spec.role} · </strong>}
-            <b>{ability(spec)}</b>
-            {spec.airDefense && <p>Súng bắn mặt đất và trực thăng. Tên lửa tự dẫn bắn độc lập vào trực thăng và tiêm kích, với tốc độ bắn bằng {Math.round(spec.airDefense.rate*100)}% tốc độ bắn của súng.</p>}
-            <p>{spec.detail}</p>
-            {spec.cost > 0 && <small>{spec.cost} tiếp tế · {spec.seconds} giây cơ bản{spec.qs > 0 && ` · ${spec.qs} QS`}</small>}
+            <p>{spec.role}</p>
+            <div className="aw-chips">
+              {spec.cost > 0 && <span><Ingot size={14}/>{spec.cost}</span>}
+              {spec.qs > 0 && <span><Force size={14}/>{spec.qs}</span>}
+              {spec.seconds > 0 && <span><Clock3/>{spec.seconds}s</span>}
+              {kind !== 'hq' && <span>HQ {spec.hq}</span>}
+              {spec.producer && <span>{SPECS[spec.producer].name} LVL {spec.tier}</span>}
+              {spec.airDefense && <span title="Tên lửa phòng không">SAM {missileStats(spec)}</span>}
+              {spec.damage > 0 && kind !== 'super' && <span title="Sát thương mỗi giây, chưa trừ giáp">DPS {Math.round(spec.damage/spec.cycle*(kind === 'jaguar' ? 2 : 1))}</span>}
+              <button aria-label="Mô tả" aria-expanded={about} onClick={() => setAbout(!about)}><Info/></button>
+            </div>
           </div>
         </div>
-        {spec.airDefense && <div className="aw-upgrades">
-          <span>Súng · {statText(spec,'range')} ô · {statText(spec,'cycle')}/phút</span>
-          <span>Tên lửa phòng không · {missileStats(spec)}</span>
-        </div>}
-        {spec.upgrades && <div className="aw-upgrades">
-          {kind === 'hq' && <span>Cấp 1 · 20 QS · +{hqIncome(spec,1)}/phút</span>}
-          {spec.upgrades.map(([cost,seconds], i) => <span key={i}>Cấp {i+2} · {cost} TN · {seconds}s · {kind === 'hq' ?
-            HQ_CAP[i+1] + ' QS · +' + hqIncome(spec,i+2) + '/phút' : 'HQ ' + (spec.hq + i + 1)}</span>)}
-        </div>}
+        {about && <p className="aw-about">{spec.detail}</p>}
         {spec.gun && <div className="aw-matchups" aria-label="Hệ số sát thương theo mục tiêu">
-          {TARGETS.map((group,i) => <span key={group}>{group}
-            <b data-factor={spec.factors[i] >= 100 ? 'strong' : 'weak'}>{spec.factors[i] ? spec.factors[i] + '%' : '—'}</b>
-          </span>)}
+          {TARGETS.map((group,i) => <span key={group} data-level={!spec.factors[i] ? 'none' : spec.factors[i] >= 100 ? 'strong' : 'weak'}>
+            <b>{spec.factors[i] ? spec.factors[i]+'%' : '—'}</b>{group}</span>)}
         </div>}
-        <div className="aw-tech-title">
-          <strong>Nâng cấp chỉ số</strong>
-          <span>Trần cấp {rank.cap} · Điểm riêng từng phe</span>
-        </div>
+        {spec.upgrades && <div className="aw-tiers">
+          {kind === 'hq' && <span><b>LVL 1</b><Force size={12}/>{HQ_CAP[0]}<Ingot size={12}/>+{hqIncome(spec,1)}</span>}
+          {spec.upgrades.map(([cost,seconds],i) => <span key={i}><b>LVL {i+2}</b><Ingot size={12}/>{cost}<Clock3 size={12}/>{seconds}s
+            {kind === 'hq' && <><Force size={12}/>{HQ_CAP[i+1]}</>}</span>)}
+        </div>}
+        <div className="aw-budget"><FlaskConical/><progress max={rank.total} value={spent}/><b>{spent}/{rank.total}</b>
+          <button className="aw-tile" aria-label={'Hoàn toàn bộ điểm của ' + spec.name} disabled={!spent} onClick={() => save(withLevels(data,kind,{}))}><RotateCcw/></button></div>
         {statsOf(kind).map(stat => {
-          const lv = levels[stat] ?? 0, cost = price(lv);
-          const next = profile(kind, { ...levels, [stat]: lv + 1 },data.faction);
-          const blocked = lv >= rank.cap || spent >= rank.total;
-          const [name, unit] = stat === 'income' ? ['Tiếp tế HQ cấp 1','/phút'] :
-            stat === 'damage' && kind === 'apollo' ? ['Hỏa lực','/loạt 10 quả'] :
-            stat === 'damage' && kind === 'jaguar' ? ['Hỏa lực','/viên'] :
-            stat === 'range' && spec.airDefense ? ['Tầm súng','ô'] :
-            stat === 'cycle' && kind === 'super' ? ['Thời gian nạp','giây'] : labels[stat];
+          const lv = levels[stat] ?? 0, cost = price(lv), Icon = icons[stat];
+          const next = profile(kind,{...levels,[stat]:lv+1},faction), shut = lv >= rank.cap || full;
+          const [label,unit] = stat === 'cycle' && kind === 'super' ? ['Nạp đạn','giây'] : labels[stat];
           return <div className="aw-stat" key={stat}>
-            <span>{name}<small>Cấp {lv}/{rank.cap}</small></span>
-            <span><b>{statText(spec, stat)}</b>{!blocked && <em> → {statText(next, stat)}</em>}<small>{unit}</small></span>
-            <button disabled={!lv} onClick={() => save(research(data, kind, stat, -1))}
-              aria-label={'Hoàn điểm ' + name}><Minus size={15} /></button>
-            <button disabled={blocked || remaining < cost} onClick={() => save(research(data, kind, stat, 1))}
-              aria-label={'Nâng ' + name + ' tốn ' + cost + ' điểm'}>
-              {blocked ? <><Lock size={13} />Trần</> : <><Plus size={14} />{cost} đ</>}
-            </button>
+            <Icon size={20}/>
+            <span className="aw-stat-name">{label}<Pips level={lv} cap={rank.cap}/></span>
+            <span className="aw-stat-value" title={unit}><b>{statText(spec,stat)}</b>{!shut && <em>{statText(next,stat)}</em>}</span>
+            <button disabled={!lv} aria-label={'Hoàn điểm ' + label} onClick={() => save(research(data,kind,stat,-1))}><Minus/></button>
+            <button className="aw-buy" disabled={shut || remaining < cost} aria-label={shut ? label + ' đã tới trần' : `Nâng ${label}, ${cost} điểm`}
+              onClick={() => save(research(data,kind,stat,1))}>{shut ? <Lock/> : <><Plus/>{cost}</>}</button>
           </div>;
         })}
-        <p className="aw-fine">
-          {spent >= rank.total && rank.index < RANKS.length - 1 ? 'Hãy thăng bậc hoặc hoàn điểm để đổi hướng nghiên cứu. ' : ''}
-          {spec.damage > 0 && <>{spec.airDefense ? 'DPS súng' : 'DPS cơ bản'} {(spec.damage/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})}
-            {spec.airDefense && <> · DPS tên lửa {(spec.damage*spec.airDefense.rate/spec.cycle).toLocaleString('vi-VN',{maximumFractionDigits:1})}</>} · Chưa tính nội tại · </>}
-          Máu hiệu dụng {Math.round(spec.hp*(1+spec.armor/100))}. Nâng cấp áp dụng từ trận kế tiếp.
-          Giáp hiện giảm {(spec.armor * 100 / (100 + spec.armor)).toFixed(1).replace('.', ',')}% sát thương nhận vào.
-        </p>
-        {spent > 0 && <button className="aw-refund" onClick={() => save(withLevels(data,kind,{}))}>
-          Hoàn toàn bộ điểm của {spec.name}</button>}
       </div>
     </div>}
   </section>;

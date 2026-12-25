@@ -1,16 +1,21 @@
 import {
-  BRIDGES, BUILD_LIMIT, CELL, CRATES, HOME, HQ_CAP, HQ_INCOME, GUARD, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, RELAYS, ROSTER, SPECS, X, Z,
-  altitude, artillery, ARTILLERY_AIM, SUPPORT_RANGE, clamp, dist2, heading, hqX, shortTurn, isAA, world,
+  BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
+  altitude, artillery, ARTILLERY_AIM, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
-import { difficulty, hqIncome, profile, rankOf, statsOf, type Career, type Research, type Levels } from './career';
+import { difficulty, hqIncome, profile, statsOf, type Research, type Levels } from './career';
+import { fieldOf, MISSIONS, type Goal, type MissionPlan } from './campaign';
+import { Enemy } from './enemy';
+import type { Field } from './fields';
+import { deploy, judge } from './rules';
+import { thaw, type Frozen } from './snapshot';
 import { canCease, canCommand, flightCost, park, reserveBay, sortie } from './aviation';
 import { Contacts, footprint, formation, layerOf, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { Paths } from './navigation';
 import { Landscape } from './landscape';
-import { advanceBurn, advanceCombat, advanceShots, batteryTarget, cast, combatState, detectionOf, domeActive, fire, rangeOf, type CombatState } from './combat';
+import { advanceBurn, advanceCombat, advanceShots, batteryTarget, cast, combatState, destroy, detectionOf, domeActive, fire, rangeOf, type CombatState } from './combat';
 
 export const STEP = 1 / 30;
 const MAX_QUEUE = 5;
@@ -19,6 +24,11 @@ export type Relay = Point & {
   guards: Actor[]; owner: Side | null;
   contender: Side | null; seconds: number; contested: boolean;
 };
+// A fortified post away from the enemy base. It is cleared once its troops
+// and guns are gone.
+export type Camp = Point & { garrison: Actor[]; cleared: boolean };
+// Everything needed to rebuild the same match.
+export type Setup = { mission: number; seed: number; faction: Faction; rank: number; research: Research };
 export const REPAIR_COST = .16;
 export const PEACE_TIME = 6;
 export const repairWait = (a: Actor, time: number) => Math.max(0,Math.ceil(a.lastHit+PEACE_TIME-time-1e-6));
@@ -43,7 +53,7 @@ export type Shot = Point & {
   mode: 'aimed' | 'guided' | 'area'; miss: boolean; speed: number; launchRange: number;
 };
 export type Impact = Point & {
-  type: 'shot' | 'impact' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean;
+  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean; wet?: boolean;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
@@ -80,18 +90,21 @@ export class Battle {
   }
   lit(p: Point) { return this.recon.state(p) === LIT; }
 
-  readonly land = new Landscape();
-  readonly paths = new Paths(this.land);
-  readonly grid = new ConstructionGrid(this.land);
+  readonly plan: MissionPlan;
+  readonly goal: Goal;
+  readonly field: Field;
+  readonly land: Landscape;
+  readonly paths: Paths;
+  readonly grid: ConstructionGrid;
   private contacts = new Contacts();
   readonly armies = [team(), team()];
-  readonly hqs: Actor[] = [];
-  readonly factions: Faction[];
+  // A raid has no headquarters, and some missions have no enemy base.
+  readonly hqs: (Actor | null)[] = [null,null];
+  readonly factions: readonly [Faction, Faction];
   readonly rankBonus: number;
-  readonly relays: Relay[] = RELAYS.map(p => ({
-    ...p, guards: [], owner: null, contender:null, seconds:0, contested:false,
-  }));
-  readonly crates = CRATES.map(p => ({ ...p, control: 0, respawn: 0 }));
+  readonly relays: Relay[];
+  readonly camps: Camp[];
+  readonly crates: (Point & { control: number; respawn: number })[];
   actors: Actor[] = [];
   shots: Shot[] = [];
   effects: Impact[] = [];
@@ -102,64 +115,39 @@ export class Battle {
   readyMessage = '';
   readyUntil = 0;
   readonly attacked = new Set<Actor>();
+  // Seconds in control, crates gathered or units evacuated.
+  score: [number, number] = [0,0];
+  // The enemy superweapon in a hunt.
+  prize: Actor | null = null;
   private spotters: Actor[] = [];
-  private serial = 0;
-  private tick = 0;
-  private wave = 0;
-  private firstLane: number;
-  private nextWave: number;
+  serial = 0;
+  tick = 0;
   readonly ai: ReturnType<typeof difficulty>;
-  private tech: Research[];
+  readonly enemy: Enemy;
+  tech: Research[];
   captured = false;
   globalRally: Point | null = null;
-  private aiChoice = 0;
 
-  constructor(career: Career) {
-    this.firstLane = career.wins % BRIDGES.length;
-    this.factions = [career.faction, career.faction === 'kc' ? 'ld' : 'kc'];
-    const rank = rankOf(career.stars).index;
-    this.rankBonus = rank * 3;
-    this.ai = difficulty(rank);
-    this.tech = [career.upgrades[career.faction], {}];
-    this.nextWave = this.ai.opening;
-    for (const side of [0, 1] as const) {
-      const sign = side ? -1 : 1, units = ROSTER[this.factions[side]];
-      const put = (k: Kind, offset: number, z: number) => {
-        const p = { x: (offset - HOME) * sign, z: z * sign };
-        const at = SPECS[k].size ? snapBuilding(k as Base,p) : p;
-        return this.spawn(k,side,at.x,at.z);
-      };
-      this.hqs.push(put('hq', 0, 0));
-      put('barracks', 0, -6);
-      put('tower', 12, 0);
-      put(units[3], 6, -2);
-      put(units[3], 8, -5);
-      put(units[0], 6, 2);
-      put(units[0], 5, 3.5);
-      put(units[0], 7, 4);
-    }
-    // A mirrored garrison per objective. These units share neither
-    // population nor upgrades nor orders with either army.
-    for (const site of this.relays) {
-      const guard = (kind: Unit,x: number,z: number) => {
-        const a = this.spawn(kind,GUARD,x,site.z+z);
-        a.stance = 'hold';
-        a.guardPost = site;
-        a.aim = a.oldAim = a.yaw = a.oldYaw = x < 0 ? -Math.PI/2 : Math.PI/2;
-        site.guards.push(a);
-      };
-      for (const dir of [-1,1]) {
-        guard('ares',dir*5.3,-3.3);
-        guard('scorpion',dir*5.3,3.3);
-        guard('armadillo',dir*4,0);
-      }
-      guard('zeus',0,-4.8);
-      guard('porcupine',0,4.8);
-      guard('dragonfly',0,0);
-    }
+  constructor(readonly setup: Setup, saved?: Frozen) {
+    const plan = this.plan = MISSIONS[setup.mission];
+    this.goal = plan.goal;
+    this.field = fieldOf(plan);
+    this.land = new Landscape(this.field,setup.seed);
+    this.paths = new Paths(this.land);
+    this.grid = new ConstructionGrid(this.land);
+    this.relays = this.field.sites.map(p => ({ ...p, guards: [], owner: null, contender: null, seconds: 0, contested: false }));
+    this.camps = this.field.camps.map(p => ({ ...p, garrison: [], cleared: false }));
+    this.crates = this.field.crates.map(p => ({ ...p, control: 0, respawn: 0 }));
+    this.factions = [setup.faction, setup.faction === 'kc' ? 'ld' : 'kc'];
+    this.rankBonus = setup.rank * 3;
+    this.ai = difficulty(plan.index);
+    this.tech = [setup.research, {}];
+    this.enemy = new Enemy(this);
+    if (saved) thaw(this,saved);
+    else deploy(this);
     this.obstacles();
     this.updateVision();
-    this.updateIncome();
+    if (!saved) this.updateIncome();
   }
 
   buildTime(side: Side, kind: Kind) {
@@ -167,15 +155,20 @@ export class Battle {
     return SPECS[kind].seconds * (1 - .15 * Math.min(3, yards));
   }
 
-  private spawn(kind: Kind, side: Side, x: number, z: number, building = false) {
-    if (side === 1 && !this.tech[side][kind]) {
+  // The player brings lobby research. The enemy has every stat at one level.
+  levels(side: 0 | 1, kind: Kind) {
+    if (side && !this.tech[1][kind]) {
       const levels: Levels = {};
       for (const key of statsOf(kind)) levels[key] = this.ai.tech;
-      this.tech[side][kind] = levels;
+      this.tech[1][kind] = levels;
     }
+    return this.tech[side][kind];
+  }
+
+  spawn(kind: Kind, side: Side, x: number, z: number, building = false) {
     const faction = side === GUARD ? SPECS[kind].faction! : this.factions[side];
-    const spec = profile(kind, this.tech[side]?.[kind], faction);
-    const yaw = side ? -Math.PI / 2 : Math.PI / 2;
+    const spec = profile(kind, side === GUARD ? undefined : this.levels(side,kind), faction);
+    const yaw = (side === GUARD ? -1 : this.field.facing(side)) * Math.PI / 2;
     const buildTime = building ? this.buildTime(side, kind) : 0;
     const actor: Actor = {
       box: footprint(kind,spec.radius), ...combatState(kind, spec), faction, buildTime, upgrading: 0,
@@ -200,7 +193,7 @@ export class Battle {
     return !!atlas && atlas !== a && domeActive(atlas,this.time) && dist2(a,atlas) <= atlas.spec.detect**2;
   }
 
-  private obstacles() {
+  obstacles() {
     this.contacts.rebuild(this.actors,this.paths);
     this.grid.rebuild(this.actors);
   }
@@ -210,7 +203,7 @@ export class Battle {
     this.alertUntil = this.time + duration;
   }
 
-  cap(side: Side) { return HQ_CAP[this.hqs[side].tier - 1] + this.rankBonus; }
+  cap(side: Side) { return HQ_CAP[(this.hqs[side]?.tier ?? 1) - 1] + this.rankBonus; }
 
   count(side: Side, kind: Kind) {
     let total = 0;
@@ -230,7 +223,7 @@ export class Battle {
 
   buildError(side: Side, kind: Base) {
     const spec = SPECS[kind];
-    if (this.hqs[side].tier < spec.hq) return 'Cần HQ ' + spec.hq;
+    if ((this.hqs[side]?.tier ?? 0) < spec.hq) return 'Cần HQ ' + spec.hq;
     if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần ' + spec.qs + ' QS trống';
     if (this.count(side, kind) >= spec.limit!) return 'Đã đủ số lượng';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
@@ -282,7 +275,7 @@ export class Battle {
 
   // A live unit or a reservation at any factory consumes the same slot.
   // Queue cancellation and destroyed factories release it automatically.
-  private unitLimit(side: Side, kind: Unit) {
+  unitLimit(side: Side, kind: Unit) {
     const limit = SPECS[kind].limit;
     if (!limit) return '';
     let active = 0, queued = 0;
@@ -299,7 +292,7 @@ export class Battle {
     if (spec.faction !== this.factions[side]) return 'Khác phe';
     const limit = this.unitLimit(side,kind);
     if (limit) return limit;
-    if (spec.hq > this.hqs[side].tier) return 'Cần HQ ' + spec.hq;
+    if (spec.hq > (this.hqs[side]?.tier ?? 0)) return 'Cần HQ ' + spec.hq;
     if (!a || a.side !== side || a.kind !== spec.producer || !ready(a) || a.tier < spec.tier)
       return 'Cần ' + SPECS[spec.producer!].name + ' ' + spec.tier;
     if (spec.group === 4 && this.fighters(side) >= this.capacity(side)) return 'Cần thêm Sân Bay';
@@ -318,11 +311,31 @@ export class Battle {
     return '';
   }
 
-  cancel(a: Actor) {
-    const k = a.queue.pop();
+  cancel(a: Actor, index = a.queue.length-1) {
+    const [k] = a.queue.splice(index,1);
     if (!k) return;
     this.armies[a.side].cash += SPECS[k].cost;
-    if (!a.queue.length) a.production = 0;
+    if (!index) a.production = 0;
+  }
+
+  // Half of the price of a building and its upgrades, scaled by its health.
+  salvage(a: Actor) {
+    let paid = a.spec.cost;
+    for (let i = 0; i < a.tier-1; i++) paid += a.spec.upgrades?.[i]?.[0] ?? 0;
+    return Math.round(paid * .5 * clamp(a.hp/a.spec.hp,0,1));
+  }
+
+  demolish(a: Actor) {
+    if (a.side || a.spec.speed || a.kind === 'hq' || !alive(a)) return 'Không thể phá dỡ';
+    const refund = this.salvage(a);
+    while (a.queue.length) this.cancel(a);
+    this.armies[0].cash += refund;
+    destroy(this,a);
+    this.armies[0].losses--;
+    this.actors = this.actors.filter(alive);
+    this.obstacles();
+    this.updateVision();
+    return '';
   }
 
   repair(a: Actor) {
@@ -360,7 +373,7 @@ export class Battle {
   upgradeError(a: Actor) {
     const job = upgradeOf(a);
     if (!ready(a) || !job || a.upgrading) return 'Không thể nâng cấp';
-    if (a.kind !== 'hq' && this.hqs[a.side].tier < requiredHQ(a)) return 'Cần HQ ' + requiredHQ(a);
+    if (a.kind !== 'hq' && (this.hqs[a.side]?.tier ?? 0) < requiredHQ(a)) return 'Cần HQ ' + requiredHQ(a);
     if (a.queue.length) return 'Chờ sản xuất xong hoặc hủy hàng chờ';
     if (this.armies[a.side].cash < job[0]) return 'Thiếu tiếp tế';
     return '';
@@ -465,33 +478,41 @@ export class Battle {
       if (!a.side) this.notify(jet.spec.name + ' sẵn sàng tại Sân Bay');
       return;
     }
-    const box = footprint(k,SPECS[k].radius);
-    box.sin = a.side ? -1 : 1;
-    box.cos = 0;
+    const face = this.field.facing(a.side ? 1 : 0);
     // Distribute exits around each factory and prefer the front of the base.
-    for (let i = 0; i < 48; i++) {
-      const rad = a.radius + Math.max(1.85,box.bound) + Math.floor(i / 12) * 1.7;
-      const theta = i * 2.4;
-      const p = { x: a.x + (a.side ? -1 : 1) * rad * Math.cos(theta), z: a.z + rad * Math.sin(theta) };
-      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.open(p.x, p.z) ||
-          !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[k]))) continue;
-      const unit = this.spawn(k, a.side, p.x, p.z);
-      a.queue.shift();
-      a.production = 0;
-      if (a.rally) this.command([unit], a.rally);
-      else {
-        const dz = (unit.id % 9 - 4) * 1.85;
-        this.command([unit], { x: hqX(a.side) + (a.side ? -13 : 13), z: dz });
-      }
-      if (a.side === 0) this.notify(SPECS[k].name + ' đã sẵn sàng', 1.5);
-      return;
+    const p = this.vacancy(k,a,a.radius,face);
+    if (!p) return;
+    const unit = this.spawn(k, a.side, p.x, p.z);
+    a.queue.shift();
+    a.production = 0;
+    if (a.rally) this.command([unit], a.rally);
+    else {
+      const home = this.field.homes[a.side ? 1 : 0];
+      this.command([unit], { x: home.x + face*13, z: home.z + (unit.id % 9 - 4) * 1.85 });
     }
+    if (a.side === 0) this.notify(SPECS[k].name + ' đã sẵn sàng', 1.5);
   }
 
-  private updateIncome() {
+  // Nearest free ground around a point for a new unit.
+  vacancy(kind: Unit, from: Point, clear = 0, face = 1) {
+    const box = footprint(kind,SPECS[kind].radius);
+    box.sin = face;
+    box.cos = 0;
+    for (let i = 0; i < 72; i++) {
+      const rad = clear + Math.max(1.85,box.bound) + Math.floor(i / 12) * 1.7;
+      const theta = i * 2.4;
+      const p = { x: from.x + face * rad * Math.cos(theta), z: from.z + rad * Math.sin(theta) };
+      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.open(p.x, p.z) ||
+          !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[kind]))) continue;
+      return p;
+    }
+    return null;
+  }
+
+  updateIncome() {
     for (const side of [0, 1] as const) {
       const hq = this.hqs[side];
-      let income = ready(hq) ? hqIncome(hq.spec,hq.tier) : 0;
+      let income = hq && ready(hq) ? hqIncome(hq.spec,hq.tier) : 0;
       for (const r of this.relays) if (r.owner === side) income += SITE_INCOME;
       this.armies[side].income = income;
     }
@@ -522,12 +543,21 @@ export class Battle {
       if (!mask) c.control = 0;
       if (mask !== 1 && mask !== 2) continue;
       const side = mask === 1 ? 0 : 1;
-      c.control += (side ? -1 : 1) * (ready(this.hqs[side]) ? 1.2 : 1) * .1;
+      const hq = this.hqs[side];
+      c.control += (side ? -1 : 1) * (hq && ready(hq) ? 1.2 : 1) * .1;
       if (Math.abs(c.control) < 1 - 1e-6) continue;
-      this.armies[side].cash += 120;
       c.control = 0;
       c.respawn = this.time + 120;
-      if (!side) this.notify('Thu gom thùng • +120 tiếp tế');
+      if (this.goal.type === 'supply') this.score[side]++;
+      if (!hq) {
+        // A raid cannot spend supplies. Its crates patch up the column.
+        for (const a of this.actors) if (a.side === side && a.spec.speed && dist2(a,c) < 16**2)
+          a.hp = Math.min(a.spec.hp,a.hp+a.spec.hp*.3);
+        if (!side) this.notify('Thùng quân y • +30% máu');
+        continue;
+      }
+      this.armies[side].cash += 120;
+      if (!side) this.notify('Thu gom thùng • +120');
     }
   }
 
@@ -555,11 +585,11 @@ export class Battle {
       site.contender = null;
       site.seconds = 0;
       if (side === 0) this.captured = true;
-      if (!side || observed) this.notify(side ? 'Địch chiếm cứ điểm' : 'Đã chiếm cứ điểm • +' + SITE_INCOME + '/phút');
+      if (!side || observed) this.notify(side ? 'Địch chiếm cứ điểm' : 'Đã chiếm cứ điểm' + (this.hqs[0] ? ' • +' + SITE_INCOME + '/phút' : ''));
     }
   }
 
-  private updateVision() {
+  updateVision() {
     for (const map of this.scouts) map.begin();
     for (const a of this.actors) if (a.side !== GUARD && ready(a))
       this.scouts[a.side].reveal(a,sightOf(a));
@@ -768,123 +798,6 @@ export class Battle {
     if (a.reload <= 0 && a.locked >= setup && Math.abs(turn) < .21) fire(this,a,gunTarget);
   }
 
-  private develop() {
-    const hq = this.hqs[1], team = this.armies[1];
-    const own = this.actors.filter(a => a.side === 1 && ready(a));
-    const level = hq.tier, pace = 1 + this.ai.tech * .09;
-    const elapsed = this.time * pace;
-    const plan: [Base, number, number][] = [
-      ['factory', 1, 10], ['yard', 1, 80],
-      ['special', 1, 175], ['yard', 2, 181], ['bunker', 1, 200], ['yard', 3, 220], ['airfield', 1, 245],
-      ['sam', 1, 280], ['yard', 4, 345], ['runway', 1, 390], ['super', 1, 860],
-    ];
-    let reserve = 0;
-    const next = upgradeOf(hq);
-    if (next && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
-      reserve = next[0];
-      if (!this.upgrade(hq)) return;
-    }
-    if (!reserve) for (const [kind, count, after] of plan) {
-      const s = SPECS[kind];
-      if (elapsed < after || level < s.hq || this.count(1,kind) >= count) continue;
-      if (team.cash < s.cost) { reserve = s.cost; break; }
-      if (team.count + s.qs > this.cap(1)) continue;
-      if (this.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) break;
-      const zone = kind === 'yard' ? profile(kind,this.tech[1].yard,this.factions[1]).zone : 0;
-      const p = this.grid.suggest(kind,hq,1,zone);
-      if (!this.build(1,kind,p)) return;
-    }
-    const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
-    if (!reserve) {
-      const workshop = producers.filter(a => upgradeOf(a) && level >= requiredHQ(a)).sort((a,b) => a.tier - b.tier)[0];
-      if (workshop) {
-        reserve = upgradeOf(workshop)![0];
-        if (!this.upgrade(workshop)) return;
-      }
-    }
-    if (team.count >= Math.min(this.cap(1), this.ai.reserve + Math.floor(this.time / 10))) return;
-    const roster = ROSTER[this.factions[1]];
-    const aa = this.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && this.count(1,roster[6]) < 3;
-    for (let j = aa ? -1 : 0; j < roster.length; j++) {
-      const k = roster[j < 0 ? 6 : (j + this.aiChoice) % roster.length];
-      const s = SPECS[k], producer = producers.find(a => a.kind === s.producer && a.tier >= s.tier);
-      if (!producer || this.unitLimit(1,k) || s.group === 4 && this.fighters(1) >= this.capacity(1) ||
-          this.reserved(1) + s.qs > this.cap(1) - (level === 5 && !this.count(1,'super') ? SPECS.super.qs : 0)) continue;
-      if (team.cash < reserve + s.cost) break;
-      if (!this.train(producer,k)) this.aiChoice = (this.aiChoice + Math.max(0,j) + 1) % roster.length;
-      break;
-    }
-  }
-
-  private takeObjective(army: Actor[]) {
-    // Send a full patrol to unexplored sites. Only scout reports can
-    // reduce the escort or prioritise a flag held by the other side.
-    const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && a.x > HOME-28);
-    if (patrol.length < 4) return false;
-    const sites = this.relays.filter(site => site.owner !== 1 && !army.some(a =>
-      dist2(a,site) <= SITE_RADIUS**2 || (a.order && dist2(a.order,site) <= SITE_RADIUS**2)));
-    const observed = (r: Relay) => this.scouts[1].state(r) === LIT;
-    const defenders = (r: Relay) => observed(r) ? r.guards.filter(a => alive(a) && seenBy(a,1)).length : r.guards.length;
-    const score = (r: Relay) => defenders(r)*10 + (observed(r) && r.owner === 0 ? -3 : 0) + Math.abs(r.z)/Z;
-    const site = sites.sort((a,b) => score(a)-score(b))[0];
-    if (!site) return false;
-    const guards = defenders(site);
-    const size = guards ? Math.max(4,guards-1) : site.owner === 0 ? 4 : 2;
-    if (patrol.length < size+2) return false;
-    // Include anti-air and anti-vehicle fire before filling in the squad.
-    const escort = patrol.find(a => isAA(a.kind)) ?? patrol.find(a => a.spec.factors[3]);
-    const armor = patrol.find(a => a.spec.factors[1] >= 100 && a !== escort);
-    if (guards && (!escort || !armor)) return false;
-    const squad = new Set<Actor>();
-    if (escort) squad.add(escort);
-    if (armor) squad.add(armor);
-    for (const unit of patrol) {
-      if (squad.size >= size) break;
-      squad.add(unit);
-    }
-    this.command([...squad],site);
-    return true;
-  }
-
-  private brain() {
-    const ai = this.ai;
-    this.develop();
-    for (const a of this.actors) if (a.side === 1 && ready(a) && !a.cast && a.cooldown <= 0) {
-      if (a.kind === 'super') {
-        const target = this.actors.find(b => !b.side && seenBy(b,1) && !b.spec.speed)
-          ?? this.actors.find(b => !b.side && seenBy(b,1) && !b.spec.air);
-        if (target) cast(this, a, target);
-      } else if (a.spec.qs === 15 && a.target && !a.target.spec.air) cast(this, a, a.target);
-    }
-    const army = this.actors.filter(a => a.side === 1 && a.spec.speed && canCommand(a));
-    const intruder = this.actors.find(a => !a.side && seenBy(a,1) && a.x > HOME - 22);
-    if (intruder) {
-      const defense = army.filter(a => a.x > HOME - 31 && !a.order?.focus && canHit(a, intruder));
-      this.command(defense, intruder, intruder);
-      return;
-    }
-    if (this.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
-    if (this.time >= this.nextWave && army.length >= 4) {
-      const group = army.filter(a => a.x > 5 && !a.order && !a.cast).slice(0, Math.min(army.length - 2, ai.size + this.wave * 2));
-      if (group.length >= 2) {
-        // Alternate crossings between missions and waves. Seasoned armies
-        // split off a second approach. Sight-driven combat interrupts the
-        // route without overwriting the next waypoint.
-        const lanes = [1, 3];
-        for (const [i,site] of this.relays.entries()) if (site.owner === 1) lanes.push(i*2);
-        for (const [index, unit] of group.entries()) {
-          const flank = ai.tech >= 3 && index % 3 === 2 ? 1 : 0;
-          const lane = lanes[(this.firstLane + this.wave + flank) % lanes.length];
-          const z = BRIDGES[lane] + (index % 3 - 1) * 1.45;
-          this.command([unit], { x: 7, z });
-          unit.order!.route = [{ x: -7, z }, { x: -HOME, z: 0 }];
-        }
-        this.wave++;
-        this.nextWave = this.time + Math.max(22, ai.interval - this.wave * 2);
-      }
-    }
-  }
-
   step() {
     if (this.winner != null) return;
     this.time += STEP;
@@ -894,7 +807,7 @@ export class Battle {
       this.supportHealing();
       this.updateVision();
     }
-    if (this.tick % this.ai.cadence === 0) this.brain();
+    if (this.tick % this.ai.cadence === 0) this.enemy.think();
     for (const army of this.armies) army.cash += army.income * STEP / 60;
     for (const a of this.actors) {
       if (this.winner != null) break;
@@ -945,6 +858,7 @@ export class Battle {
     advanceShots(this);
     this.recordSightings();
     this.capture();
+    if (this.tick % 6 === 0) judge(this,6*STEP);
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {
       dead = true;
