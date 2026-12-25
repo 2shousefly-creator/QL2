@@ -1,6 +1,6 @@
 import type { Actor } from './battle';
 import type { Landscape } from './landscape';
-import { X, Z, clamp, dist2, type Point } from './arsenal';
+import { SPECS, X, Z, clamp, dist2, type Kind, type Point } from './arsenal';
 
 const LOCAL = 25, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID;
 const W = X * 2, H = Z * 2, SIZE = W * H;
@@ -10,61 +10,91 @@ const cx = (i: number) => i % W - X + .5;
 const cz = (i: number) => Math.floor(i / W) - Z + .5;
 type Obstacle = Point & { radius: number };
 
-// Reverse distance fields are shared across a formation. Only a change to the
-// building footprints invalidates them. Aircraft bypass the ground grid.
-export class Paths {
-  private terrain = new Uint8Array(SIZE);
-  private solid = new Uint8Array(SIZE);
-  private queue = new Uint16Array(SIZE);
-  private fields = new Map<number, Uint16Array>();
-  private spare: Uint16Array[] = [];
+// Resistance infantry slip between the trees. Every other unit on the
+// ground, on either side, has to go round.
+export const woodsman = (kind: Kind) => SPECS[kind].group === 0 && SPECS[kind].faction === 'kc';
 
-  constructor(land: Landscape) {
-    const {field} = land;
-    for (let i = 0; i < SIZE; i++) {
-      const x = cx(i), z = cz(i);
-      if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 || (field.bank(x,z) < 1 && !field.crossed(z))) this.terrain[i] = 1;
+// Hulls may brush past the outer cells of an obstacle, but a route keeps
+// away from them where there is room to swing wide.
+const TIGHT = 1, SOLID = 2;
+const STRAIGHT = 5, DIAGONAL = 7, SQUEEZE = 3;
+const DX = [1,-1,0,0,1,1,-1,-1], DZ = [0,0,1,-1,1,-1,1,-1];
+const AROUND = DX.map((x,d) => x+W*DZ[d]);
+// How many cells of a route are searched for the furthest one in sight.
+const AHEAD = 26;
+const FIELDS = 48;
+// Waiting lists of a flood, one per cost. The ring outlasts the dearest step.
+const ring: number[][] = Array.from({length:16},() => []);
+const queue = new Uint16Array(SIZE);
+const spare: Uint16Array[] = [];
+
+function block(mask: Uint8Array, p: Point, r: number) {
+  for (let x=Math.floor(p.x-r)+.5;x<p.x+r;x++) for (let z=Math.floor(p.z-r)+.5;z<p.z+r;z++)
+    if (dist2({x,z},p) < r*r) mask[cell(x,z)] = SOLID;
+}
+
+// Steps from one cell to every other that can be reached. 0 is out of reach.
+function survey(mask: Uint8Array, start: number) {
+  const steps = new Uint16Array(SIZE);
+  queue[0] = start;
+  steps[start] = 1;
+  for (let head=0,tail=1;head<tail;head++) {
+    const i = queue[head];
+    for (let d=0;d<4;d++) {
+      const j = i+AROUND[d];
+      if (mask[j] === SOLID || steps[j]) continue;
+      steps[j] = steps[i]+1;
+      queue[tail++] = j;
     }
-    for (const h of land.ridges) {
-      const r = h.radius+.9;
-      for (let x=Math.floor(h.x-r)+.5;x<h.x+r;x++) {
-        for (let z=Math.floor(h.z-r)+.5;z<h.z+r;z++) {
-          if (dist2({x,z},h)<r*r) this.terrain[cell(x,z)] = 1;
-        }
-      }
+  }
+  return steps;
+}
+
+// The ground as one kind of traveller finds it. Reverse distance fields are
+// shared across a formation. Only a change to the building footprints
+// invalidates them.
+export class Ground {
+  private solid = new Uint8Array(SIZE);
+  private fields = new Map<number, Uint16Array>();
+  // New floods that can still wait their turn in this step.
+  budget = 0;
+
+  constructor(private terrain: Uint8Array) {
+    for (let i=0;i<SIZE;i++) {
+      if (terrain[i] === SOLID) continue;
+      for (const step of AROUND) if (terrain[i+step] === SOLID) { terrain[i] = TIGHT; break; }
     }
-    this.solid.set(this.terrain);
+    this.solid.set(terrain);
   }
 
   rebuild(bases: Obstacle[]) {
-    for (const field of this.fields.values()) this.spare.push(field);
+    for (const field of this.fields.values()) spare.push(field);
     this.fields.clear();
     this.solid.set(this.terrain);
     for (const b of bases) {
-      const r = b.radius + .85;
-      for (let z = Math.floor(b.z - r); z <= b.z + r; z++) {
-        for (let x = Math.floor(b.x - r); x <= b.x + r; x++) {
-          if (Math.max(Math.abs(x + .5 - b.x), Math.abs(z + .5 - b.z)) < r) this.solid[cell(x, z)] = 1;
+      const r = b.radius + .85, edge = r + 1;
+      for (let z = Math.floor(b.z - edge); z <= b.z + edge; z++) {
+        for (let x = Math.floor(b.x - edge); x <= b.x + edge; x++) {
+          const d = Math.max(Math.abs(x + .5 - b.x), Math.abs(z + .5 - b.z)), i = cell(x, z);
+          if (d < r) this.solid[i] = SOLID;
+          else if (d < edge && !this.solid[i]) this.solid[i] = TIGHT;
         }
       }
     }
   }
 
-  // Can troops on foot get from one place to the other at all?
-  joined(a: Point, b: Point) { return !!this.distances(this.nearest(a))[this.nearest(b)]; }
+  open(x: number, z: number) { return this.solid[cell(x, z)] !== SOLID; }
 
-  open(x: number, z: number) { return !this.solid[cell(x, z)]; }
-
-  nearest(p: Point) {
+  private nearest(p: Point) {
     const i = cell(p.x, p.z);
-    if (!this.solid[i]) return i;
+    if (this.solid[i] !== SOLID) return i;
     let best = Infinity, k = i;
-    for (let r = 1; r <= 10 && best > (r - 1) ** 2; r++) {
+    for (let r = 1; r <= 24 && best > (r - 1) ** 2; r++) {
       for (let z = -r; z <= r; z++) {
         for (let x = -r; x <= r; x++) {
           if (Math.abs(x) !== r && Math.abs(z) !== r) continue;
           const j = cell(cx(i) + x, cz(i) + z), d = x * x + z * z;
-          if (d < best && !this.solid[j]) { best = d; k = j; }
+          if (d < best && this.solid[j] !== SOLID) { best = d; k = j; }
         }
       }
     }
@@ -97,14 +127,19 @@ export class Paths {
         for (let x=Math.max(0,Math.ceil(dx-r));x<=Math.min(LOCAL-1,dx+r);x++)
           if ((x-dx)**2+(z-dz)**2<r*r) prev[z*LOCAL+x]=-2;
     }
-    let head=0, tail=1, best=ORIGIN, score=Infinity;
+    // Distance along the route where one is known, else as the crow flies.
+    const here = cell(a.x,a.z), known = a.spec.air ? -1 : this.known(this.nearest(goal),here,6);
+    const field = this.fields.get(known);
+    const cost = (x: number, z: number) => field?.[here] ?
+      (field[cell(x,z)] || 0xffff)/STRAIGHT : Math.hypot(x-goal.x,z-goal.z);
+    // Only leave for somewhere closer. A unit already as near as it can get
+    // stays there instead of pacing up and down.
+    let head=0, tail=1, best=ORIGIN, score=cost(a.x,a.z)-.5;
     queue[0]=prev[ORIGIN]=ORIGIN;
     const offsets = [-1,1,-LOCAL,LOCAL];
-    const field = a.spec.air ? null : this.fields.get(this.nearest(goal));
     while (head<tail) {
-      const n = queue[head++], x = px(n), z = pz(n);
-      const cost = field?.[cell(x,z)] || Math.hypot(x-goal.x,z-goal.z);
-      if (n!==ORIGIN && cost<score) { best=n; score=cost; }
+      const n = queue[head++], c = cost(px(n),pz(n));
+      if (n!==ORIGIN && c<score) { best=n; score=c; }
       for (const d of offsets) {
         const j=n+d;
         if (prev[j]!==-1 || Math.abs(j%LOCAL-n%LOCAL)>1) continue;
@@ -127,67 +162,164 @@ export class Paths {
     return null;
   }
 
-  private distances(goal: number) {
-    const cached = this.fields.get(goal);
-    if (cached) return cached;
-    if (this.fields.size >= 48) {
-      const oldest = this.fields.keys().next().value!;
-      this.spare.push(this.fields.get(oldest)!);
-      this.fields.delete(oldest);
+  // A finished field for this goal, or for one close enough to it to serve
+  // a traveller who is still far away. -1 when there is none.
+  private known(goal: number, from: number, slack: number) {
+    if (this.fields.has(goal)) return goal;
+    let best = -1, reach = slack*slack;
+    for (const [g,field] of this.fields) {
+      const d = (cx(g)-cx(goal))**2 + (cz(g)-cz(goal))**2;
+      if (d <= reach && field[from]) { best = g; reach = d; }
     }
-    const field = this.spare.pop() ?? new Uint16Array(SIZE);
-    field.fill(0);
-    this.queue[0] = goal;
-    field[goal] = 1;
-    let head = 0, tail = 1;
-    const steps = [1, -1, W, -W];
-    while (head < tail) {
-      const i = this.queue[head++];
-      for (let d = 0; d < 4; d++) {
-        const j = i + steps[d];
-        if (!this.solid[j] && !field[j]) {
-          field[j] = field[i] + 1;
-          this.queue[tail++] = j;
-        }
-      }
-    }
-    this.fields.set(goal, field);
-    return field;
+    return best;
   }
 
-  private clearPath(p: Point, i: number) {
-    const vx = cx(i) - p.x, vz = cz(i) - p.z;
-    const samples = Math.ceil((Math.abs(vx) + Math.abs(vz)) * 2);
-    for (let s = 1; s <= samples; s++) {
-      if (!this.open(p.x + vx * s / samples, p.z + vz * s / samples)) return false;
+  private corner(i: number, d: number) {
+    return d > 3 && (this.solid[i+DX[d]] === SOLID || this.solid[i+W*DZ[d]] === SOLID);
+  }
+
+  private flood(goal: number) {
+    if (this.fields.size >= FIELDS) {
+      const oldest = this.fields.keys().next().value!;
+      spare.push(this.fields.get(oldest)!);
+      this.fields.delete(oldest);
+    }
+    const field = spare.pop() ?? new Uint16Array(SIZE), {solid} = this;
+    field.fill(0);
+    field[goal] = 1;
+    ring[1].push(goal);
+    for (let cost=1,left=1;left;cost++) {
+      const batch = ring[cost & 15];
+      for (const i of batch) {
+        left--;
+        // A cheaper way here was found after this entry was queued.
+        if (field[i] !== cost) continue;
+        for (let d=0;d<8;d++) {
+          const j = i+AROUND[d];
+          if (solid[j] === SOLID || this.corner(i,d)) continue;
+          const c = cost+(d>3 ? DIAGONAL : STRAIGHT)+(solid[j] ? SQUEEZE : 0);
+          if (field[j] && field[j] <= c) continue;
+          field[j] = c;
+          ring[c & 15].push(j);
+          left++;
+        }
+      }
+      batch.length = 0;
+    }
+    this.fields.set(goal,field);
+  }
+
+  // Is the straight line to a cell free? A limit of TIGHT also keeps it off
+  // the edges of obstacles, apart from any the traveller stands beside.
+  private clear(p: Point, i: number, limit: number) {
+    const vx = cx(i)-p.x, vz = cz(i)-p.z, length = Math.hypot(vx,vz);
+    const samples = Math.ceil(length*2.5);
+    for (let s=1;s<=samples;s++) {
+      const n = this.solid[cell(p.x+vx*s/samples,p.z+vz*s/samples)];
+      if (n >= limit && (n === SOLID || length*s/samples > 1.5)) return false;
     }
     return true;
   }
 
-  waypoint(p: Point, target: Point): Point {
-    const goal = this.nearest(target);
-    let i = cell(p.x, p.z);
-    if (this.solid[i]) return this.snap(p);
-    // A moving contact changes cells often. A direct approach on open
-    // ground avoids flooding the entire map on every retarget.
-    if (this.clearPath(p, goal)) return { x: cx(goal), z: cz(goal) };
-    const field = this.distances(goal);
-    // Skip ahead a few cells when there is line of sight, avoiding stair steps.
-    let best = i;
-    for (let n = 0; n < 7 && i !== goal; n++) {
-      const dx = cx(goal) - cx(i), dz = cz(goal) - cz(i);
-      const towardX = Math.sign(dx), towardZ = Math.sign(dz) * W;
-      let j = i;
-      if (Math.abs(dx) >= Math.abs(dz) && field[i + towardX] === field[i] - 1) j += towardX;
-      else if (field[i + towardZ] === field[i] - 1) j += towardZ;
-      else if (field[i + 1] === field[i] - 1) j++;
-      else if (field[i - 1] === field[i] - 1) j--;
-      else if (field[i + W] === field[i] - 1) j += W;
-      else if (field[i - W] === field[i] - 1) j -= W;
-      if (j === i || !field[j]) break;
-      if (!this.clearPath(p, j)) break;
-      i = best = j;
+  // The next point to steer for. A patient traveller already has one, and
+  // gets null when this step has no time left for another flood.
+  waypoint(p: Point, target: Point, patient = false): Point | null {
+    const from = cell(p.x,p.z);
+    if (this.solid[from] === SOLID) return this.snap(p);
+    const end = this.nearest(target);
+    // A direct approach on open ground needs no field at all.
+    if (this.clear(p,end,SOLID)) return { x:cx(end), z:cz(end) };
+    let goal = this.known(end,from,Math.min(5,.12*Math.sqrt(dist2(p,target))));
+    if (goal < 0) {
+      if (patient && this.budget <= 0) return null;
+      this.budget--;
+      this.flood(goal = end);
     }
-    return { x: cx(best), z: cz(best) };
+    const field = this.fields.get(goal)!;
+    // Keep the busiest fields at the young end of the cache.
+    this.fields.delete(goal);
+    this.fields.set(goal,field);
+    // Follow the route and aim for its furthest point in plain sight, so a
+    // turn starts well ahead of the obstacle instead of against it.
+    let i = from, first = from, far = -1, wide = -1, lost = 0;
+    for (let n=1;n<=AHEAD && i!==goal && lost<6;n++) {
+      const gx = cx(goal)-cx(i), gz = cz(goal)-cz(i);
+      let next = -1, low = Infinity, straight = -Infinity;
+      for (let d=0;d<8;d++) {
+        const j = i+AROUND[d];
+        if (!field[j] || this.corner(i,d)) continue;
+        const c = field[j]+(d>3 ? DIAGONAL : STRAIGHT);
+        const along = (DX[d]*gx+DZ[d]*gz)*(d>3 ? .7071 : 1);
+        if (c<low || (c===low && along>straight)) { next = j; low = c; straight = along; }
+      }
+      if (next < 0 || field[next] >= field[i]) break;
+      i = next;
+      if (n === 1) first = i;
+      if (!this.clear(p,i,SOLID)) { lost++; continue; }
+      far = i;
+      lost = 0;
+      if (n > 2 && this.clear(p,i,TIGHT)) wide = i;
+    }
+    const best = wide >= 0 ? wide : far >= 0 ? far : first;
+    return { x:cx(best), z:cz(best) };
   }
+}
+
+// Aircraft bypass the ground grid.
+export class Paths {
+  private readonly common: Ground;
+  private readonly ranger: Ground;
+
+  constructor(land: Landscape) {
+    const {field} = land, bare = new Uint8Array(SIZE);
+    for (let i = 0; i < SIZE; i++) {
+      const x = cx(i), z = cz(i);
+      if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 || (field.bank(x,z) < 1 && !field.crossed(z))) bare[i] = SOLID;
+    }
+    for (const h of land.ridges) block(bare,h,h.radius+.9);
+    const start = cell(field.homes[0].x,field.homes[0].z), plain = survey(bare,start);
+    const plant = () => {
+      const mask = bare.slice();
+      for (const grove of land.groves) for (const p of grove.patches) block(mask,p,p.radius+.8);
+      return mask;
+    };
+    let wooded = plant(), reach = survey(wooded,start);
+    // Trees must not seal off a place both armies fight over. Fell the ones
+    // across the shortest way in, before anything is drawn.
+    const places = [field.homes[1],...field.sites,...field.crates,...field.camps,...field.entries];
+    if (field.exit) places.push(field.exit);
+    for (const p of places) {
+      let i = cell(p.x,p.z);
+      if (reach[i] || !plain[i]) continue;
+      const track: Point[] = [];
+      while (!reach[i]) {
+        track.push({ x:cx(i), z:cz(i) });
+        for (let d=0;d<4;d++) if (plain[i+AROUND[d]] === plain[i]-1) { i += AROUND[d]; break; }
+      }
+      land.fell(track,2.2);
+      wooded = plant();
+      reach = survey(wooded,start);
+    }
+    // Clearings nobody can walk to count as part of the obstacle round them,
+    // so an order into one leads to the nearest ground outside.
+    for (let i=0;i<SIZE;i++) {
+      if (!plain[i]) bare[i] = SOLID;
+      if (!reach[i]) wooded[i] = SOLID;
+    }
+    this.ranger = new Ground(bare);
+    this.common = new Ground(wooded);
+  }
+
+  of(kind: Kind) { return woodsman(kind) ? this.ranger : this.common; }
+
+  rebuild(bases: Obstacle[]) {
+    this.common.rebuild(bases);
+    this.ranger.rebuild(bases);
+  }
+
+  // Called once per step, so a burst of new orders spreads its work out.
+  refresh() { this.common.budget = 2; this.ranger.budget = 1; }
+
+  // Inside the trees, where only some of the troops can follow.
+  covert(p: Point) { return this.ranger.open(p.x,p.z) && !this.common.open(p.x,p.z); }
 }

@@ -70,10 +70,11 @@ function fortify(b: Battle, post: Point, list: Actor[], guns: number) {
   }
   for (let i=0;i<n;i++) {
     const across = ((i%4)-1.5)*3.1, ahead = 5.6-Math.floor(i/4)*3.4;
-    const p = b.paths.snap({
+    const kind = units[slots[i%slots.length]];
+    const p = b.paths.of(kind).snap({
       x:post.x+Math.sin(aim)*ahead+Math.cos(aim)*across, z:post.z+Math.cos(aim)*ahead-Math.sin(aim)*across,
     });
-    list.push(guard(b,units[slots[i%slots.length]],1,p,post,aim));
+    list.push(guard(b,kind,1,p,post,aim));
   }
 }
 
@@ -85,7 +86,7 @@ export function deploy(b: Battle) {
     const units = ROSTER[b.factions[0]], home = field.homes[0], n = goal.units+4+stage;
     const slots = [0,3,1,4,0,3,1,4,6,0,4,5,2,7,5].slice(0,n);
     slots.forEach((slot,i) => {
-      const p = b.paths.snap({x:home.x+7-Math.floor(i/4)*3.6,z:home.z+(i%4-1.5)*3.6});
+      const p = b.paths.of(units[slot]).snap({x:home.x+7-Math.floor(i/4)*3.6,z:home.z+(i%4-1.5)*3.6});
       b.spawn(units[slot],0,p.x,p.z);
     });
   } else base(b,0);

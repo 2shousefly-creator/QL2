@@ -65,6 +65,16 @@ export class Landscape {
     return false;
   }
 
+  // Clear the trees along a track. Paths does this while a match is set up,
+  // so the ground, the plants and the radar all show the gap.
+  fell(track: Point[], gap: number) {
+    for (let i=this.groves.length-1;i>=0;i--) {
+      const grove = this.groves[i];
+      grove.patches = grove.patches.filter(p => !track.some(q => dist2(p,q) < (p.radius+gap)**2));
+      if (!grove.patches.length) this.groves.splice(i,1);
+    }
+  }
+
   nearRidge(p: Point, gap: number) {
     return this.ridges.some(r => dist2(r,p) < (r.radius+gap)**2);
   }

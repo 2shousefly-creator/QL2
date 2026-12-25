@@ -7,6 +7,7 @@ import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
 import type { Nature } from './nature';
 import { Effects } from './effects';
+import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { skinGhost, skinKey, skinMaterial, skinModel, type Skins } from './skins';
@@ -62,6 +63,7 @@ export class Battlefield {
   private sun = new T.DirectionalLight();
   private landscape: Canyon;
   private vfx: Effects;
+  private emphasis: Emphasis;
   private material = new T.MeshLambertMaterial({ vertexColors: true });
   private paints = new Map<string, T.MeshStandardMaterial>();
   private sky: T.WebGLRenderTarget;
@@ -83,7 +85,7 @@ export class Battlefield {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    const {light,dome,soil} = LOOKS[land.field.biome];
+    const {light,dome,soil,lift} = LOOKS[land.field.biome];
     renderer.toneMappingExposure = light.exposure;
     this.sky = skylight(renderer,dome);
     const sun = this.sun;
@@ -101,6 +103,7 @@ export class Battlefield {
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
     this.landscape = new Canyon(this.scene, this.material, nature, land, reduced);
     this.vfx = new Effects(this.scene,soil);
+    this.emphasis = new Emphasis(this.scene,lift);
     const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
       new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false }));
     shade.position.y = .153;
@@ -148,6 +151,7 @@ export class Battlefield {
         paint = skinMaterial(skin,side);
         paint.envMap = this.sky.texture;
         paint.envMapIntensity = .5;
+        if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction));
         this.paints.set(id,paint);
       }
       const max = spec.size ? 64 : Math.ceil(260/spec.qs)+24;
@@ -163,6 +167,11 @@ export class Battlefield {
       if (parts.part) batch.part = this.allocate(parts.part, max, paint);
       if (parts.leg) batch.leg = this.allocate(parts.leg,max*2,paint);
       if (parts.tubes) batch.tubes = {mesh:this.allocate(parts.tubes.geometry,max*2,paint), offset:parts.tubes.offset};
+      if (spec.speed) {
+        // A spinning rotor needs no outline.
+        for (const mesh of [batch.body,batch.leg,batch.tubes?.mesh,spec.air ? null : batch.part])
+          if (mesh) this.emphasis.outline(mesh,armyOf(side,faction));
+      }
       this.batches.set(key, batch);
     }
     return batch;
@@ -210,7 +219,7 @@ export class Battlefield {
     const air = a.spec.air, walking = a.spec.group === 0;
     const mobile = !!a.spec.speed && !death;
     const phase = now*2.6 + a.id*1.748;
-    const gait = (a.stride - (a.moving ? a.spec.speed*STEP*(1-alpha) : 0)) * (walking ? 4.6 : 2.8);
+    const gait = (a.stride - (a.moving ? a.pace*(1-alpha) : 0)) * (walking ? 4.6 : 2.8);
     const stride = mobile && a.moving ? Math.sin(gait) : 0;
     const recoil = mobile ? a.kick*a.kick : 0;
     const drift = death*(2-death)*(air ? 22 : 6);
@@ -243,6 +252,7 @@ export class Battlefield {
       yaw+(air ? death*1.9 : 0),mobile ? roll : fall*(a.id%2 ? 1:-1)*(air ? 1.15 : a.spec.size ? .15 : .35),'YXZ');
     const color = death ? charred : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < a.spec.hp * .35 ? damaged : normal;
     this.commit(body, color, a);
+    if (mobile && !air) this.emphasis.mark(a,x,z,footprint*a.box.bound*1.2);
     if (leg) {
       // Feet follow the march heading even when the weapon tracks sideways.
       const facing = a.moving ? hull : yaw;
@@ -356,6 +366,7 @@ export class Battlefield {
       if (batch.leg) batch.leg.count = 0;
       if (batch.tubes) batch.tubes.mesh.count = 0;
     }
+    this.emphasis.begin(v);
     for (const a of b.actors) if (visible(a) && v.inView(a.x, a.z)) this.drawActor(a, delay / STEP, now);
     for (let i=this.wrecks.length-1;i>=0;i--) {
       const w=this.wrecks[i], age=(now-w.start)/w.duration;
@@ -384,6 +395,7 @@ export class Battlefield {
       if (batch.leg) this.upload(batch.leg);
       if (batch.tubes) this.upload(batch.tubes.mesh);
     }
+    this.emphasis.finish();
     this.drawPreview(b,plan);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam);

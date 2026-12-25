@@ -1,5 +1,5 @@
 import {
-  BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
+  BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
   altitude, artillery, ARTILLERY_AIM, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
@@ -44,6 +44,8 @@ export type Actor = Point & CombatState & {
   order: Order | null; target: Actor | null; next: Point | null; navigateAt: number;
   scanAt: number; pushX: number; pushZ: number;
   dodge: number; stuck: number; detour: Point | null; detourUntil: number;
+  // Ground covered in the last step, and how fast the hull is turning.
+  pace: number; spin: number;
 };
 export type Shot = Point & {
   gun: Gun; side: Side; fromX: number; fromZ: number; fromY: number; y: number;
@@ -176,7 +178,7 @@ export class Battle {
       tier: 1, stance: 'free', assisting: false, guardPost: null, hp: spec.hp * (building ? .2 : 1), build: buildTime,
       yaw, aim: yaw, oldYaw: yaw, oldAim: yaw, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0, repairing: false,
       rally: !side && spec.production ? this.globalRally : null, queue: [], production: 0, target: null, order: null, next: null,
-      navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0, dodge: 0, stuck: 0, detour: null, detourUntil: 0,
+      navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0, dodge: 0, stuck: 0, detour: null, detourUntil: 0, pace: 0, spin: 0,
     };
     this.actors.push(actor);
     if (side !== GUARD) {
@@ -252,7 +254,7 @@ export class Battle {
   }
 
   setRally(point: Point, source?: Actor) {
-    const dest = this.paths.snap(point);
+    const dest = this.paths.of(ROSTER[this.factions[0]][0]).snap(point);
     if (source) source.rally = dest;
     else {
       this.globalRally = dest;
@@ -432,7 +434,7 @@ export class Battle {
     if (!units.length) return;
     // A formation shares the long route. Individual destinations become
     // relevant only near arrival, avoiding a full flood per soldier.
-    const approach = units.length > 5 ? this.paths.snap(p) : undefined;
+    const shared = units.length > 5;
     // A relocation or a new focus cancels only the unlaunched part of
     // an Apollo volley. Never emit rockets from the old launch position.
     for (const a of units) if (a.salvoEnd > this.time && (!focus || focus !== a.target)) {
@@ -451,7 +453,8 @@ export class Battle {
       }
       a.stance = 'free';
       a.assisting = false;
-      a.order = { x:point.x, z:point.z, focus: focus && canHit(a, focus) ? focus : null, rush, approach,
+      a.order = { x:point.x, z:point.z, focus: focus && canHit(a, focus) ? focus : null, rush,
+        approach: shared ? this.paths.of(a.kind).snap(p) : undefined,
         center: focus ? undefined : { x:p.x, z:p.z } };
       // Discard the previous path and aiming setup when switching orders.
       // Repeating the same attack must not restart artillery deployment.
@@ -502,7 +505,7 @@ export class Battle {
       const rad = clear + Math.max(1.85,box.bound) + Math.floor(i / 12) * 1.7;
       const theta = i * 2.4;
       const p = { x: from.x + face * rad * Math.cos(theta), z: from.z + rad * Math.sin(theta) };
-      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.open(p.x, p.z) ||
+      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.of(kind).open(p.x, p.z) ||
           !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[kind]))) continue;
       return p;
     }
@@ -702,10 +705,10 @@ export class Battle {
   }
 
   private walk(a: Actor, target: Actor | null) {
-    const goal = target ?? a.order!;
+    const goal = target ?? a.order!, ground = this.paths.of(a.kind);
     if (!target && a.order?.route?.length && dist2(a, goal) < 3.4 ** 2) {
       const dest = a.order.route.shift()!;
-      Object.assign(a.order, a.spec.air ? dest : this.paths.snap(dest));
+      Object.assign(a.order, a.spec.air ? dest : ground.snap(dest));
       a.navigateAt = 0;
     }
     if (!target && !a.order?.route?.length && dist2(a, goal) < .55 ** 2) { a.order = a.detour = null; return; }
@@ -715,22 +718,33 @@ export class Battle {
       if (!target && a.order?.approach && dist2(a,a.order.approach) <= 18**2)
         a.order.approach = undefined;
       const dest = target ?? a.order?.approach ?? goal;
-      a.next = a.spec.air ? goal : this.paths.waypoint(a, dest);
-      a.navigateAt = this.time + .35;
+      const step = a.spec.air ? goal : ground.waypoint(a, dest, !!a.next);
+      // Busy with other routes in this step. Hold the course and ask again.
+      if (step) {
+        a.next = step;
+        a.navigateAt = this.time + .3 + (a.id % 5) * .02;
+      }
     }
     if (a.detour && (this.time >= a.detourUntil || dist2(a,a.detour)<.36)) {
       a.detour = null;
       a.navigateAt = 0;
     }
-    const next = a.detour ?? a.next;
-    const turn = heading(a, next);
-    a.yaw += clamp(shortTurn(turn - a.yaw), -STEP * 6, STEP * 6);
+    const next = a.detour ?? a.next!, turn = heading(a, next);
+    // Ease up over the last stretch instead of stopping dead.
+    const last = target || a.order?.route?.length ? 1 : clamp(.4 + Math.sqrt(dist2(a, goal)) * .4, .4, 1);
     const boost = a.boost > this.time+1e-6 ? a.kind === 'vulcan' ? 12 : a.kind === 'salamander' ? 1.25 : 1.2 : 1;
-    const speed = Math.min(a.spec.speed * boost * (a.slow > this.time ? .85 : 1) * STEP, Math.sqrt(dist2(a, next)));
-    a.pushX += Math.sin(turn) * speed;
-    a.pushZ += Math.cos(turn) * speed;
-    a.stride += speed;
+    const speed = Math.min(a.spec.speed * boost * (a.slow > this.time ? .85 : 1) * last * STEP, Math.sqrt(dist2(a, next)));
+    // Only the wish. Contacts turns the hull and moves it.
+    a.pushX = Math.sin(turn) * speed;
+    a.pushZ = Math.cos(turn) * speed;
     a.moving = true;
+  }
+
+  // Swing the weapon towards a bearing. Returns how far off it was.
+  private track(a: Actor, bearing: number) {
+    const turn = shortTurn(bearing - a.aim);
+    a.aim += clamp(turn, -STEP * 7, STEP * 7);
+    return turn;
   }
 
   private engage(a: Actor, previousMove: boolean): void {
@@ -738,7 +752,7 @@ export class Battle {
     if (a.stance === 'silent') return;
     if (a.noFire) {
       if (a.order) this.walk(a,null);
-      a.aim = a.yaw;
+      this.track(a,a.yaw);
       return;
     }
     if (a.skillPoint) {
@@ -748,10 +762,11 @@ export class Battle {
         if (a.detour && (this.time >= a.detourUntil || dist2(a,a.detour)<.36)) a.detour = null;
         const toward = a.detour ?? p;
         const step = Math.min(a.spec.speed*STEP,d-a.spec.range+.001);
-        a.aim = a.yaw = heading(a,toward);
-        a.pushX = Math.sin(a.yaw)*step;
-        a.pushZ = Math.cos(a.yaw)*step;
+        const turn = heading(a,toward);
+        a.pushX = Math.sin(turn)*step;
+        a.pushZ = Math.cos(turn)*step;
         a.moving = true;
+        this.track(a,a.yaw);
       }
       return;
     }
@@ -785,8 +800,7 @@ export class Battle {
     const gunTarget = a.spec.airDefense ? batteryTarget(this,a,false) : target;
     a.gunElevated = !!gunTarget?.spec.air;
     const facing = gunTarget ?? target;
-    const turn = shortTurn((facing ? heading(a,facing) : a.yaw) - a.aim);
-    a.aim += clamp(turn, -STEP * 7, STEP * 7);
+    const turn = this.track(a,facing ? heading(a,facing) : a.yaw);
     if (!gunTarget || dist2(a,gunTarget) > (rangeOf(a,gunTarget)+gunTarget.radius)**2 ||
         (a.moving && !movingFire) || a.lift > 0) {
       a.locked = 0;
@@ -801,6 +815,7 @@ export class Battle {
   step() {
     if (this.winner != null) return;
     this.time += STEP;
+    this.paths.refresh();
     for (const building of this.attacked) if (this.time - building.lastHit >= 4) this.attacked.delete(building);
     if (++this.tick % 6 === 0) {
       this.gather();

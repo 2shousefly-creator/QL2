@@ -70,7 +70,8 @@ export function freeze(b: Battle): Frozen {
 }
 
 export function thaw(b: Battle, f: Frozen) {
-  const actors = f.actors.map(() => ({}) as Actor);
+  // Fields added after a match was saved start from these values.
+  const actors = f.actors.map(() => ({ pace:0, spin:0 }) as Actor);
   const unpack = (v: Json): unknown => {
     if (!v || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map(unpack);
