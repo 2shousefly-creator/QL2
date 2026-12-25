@@ -2,20 +2,26 @@ import * as T from 'three';
 import { SPECS, type Faction, type Kind } from './arsenal';
 import { model } from './models';
 import { paintCanvas } from './mesh';
+import { skinPortrait } from './skins';
 
 // Render each service portrait once, including in the lobby where the match
 // renderer does not exist. A small depth buffer keeps barrels and rotors sharp
 // without reserving a second WebGL context on the phone.
 const cache = new Map<string, {canvas: HTMLCanvasElement; style: {backgroundImage:string}}>();
+const studio = new Map<string, HTMLImageElement>();
 const size = 144;
+
+const frame = (neutral: boolean, faction: Faction) => neutral ? ['#be9548','#463625','#ffce72'] :
+  faction === 'kc' ? ['#c88263','#422733','#f78d80'] : ['#709bc0','#142c48','#76ceff'];
 
 function portrait(kind: Kind, faction: Faction, neutral = false) {
   const key = (neutral ? 'guard' : faction) + kind, saved = cache.get(key);
   if (saved) return saved;
   const ctx = paintCanvas(size);
+  const [light0,shade0,accent] = frame(neutral,faction);
   const grad = ctx.createLinearGradient(0,0,size,size);
-  grad.addColorStop(0,neutral ? '#be9548' : faction === 'kc' ? '#c88263' : '#709bc0');
-  grad.addColorStop(.66,neutral ? '#463625' : faction === 'kc' ? '#422733' : '#142c48');
+  grad.addColorStop(0,light0);
+  grad.addColorStop(.66,shade0);
   grad.addColorStop(1,'#101925');
   ctx.fillStyle = grad;
   ctx.fillRect(0,0,size,size);
@@ -71,7 +77,7 @@ function portrait(kind: Kind, faction: Faction, neutral = false) {
     geo.dispose();
   }
   ctx.putImageData(image,0,0);
-  ctx.fillStyle = neutral ? '#ffce72' : faction === 'kc' ? '#f78d80' : '#76ceff';
+  ctx.fillStyle = accent;
   ctx.fillRect(0,size-5,size,5);
   const entry = { canvas:ctx.canvas, style:{backgroundImage:'url(' + ctx.canvas.toDataURL() + ')'} };
   cache.set(key,entry);
@@ -79,9 +85,27 @@ function portrait(kind: Kind, faction: Faction, neutral = false) {
 }
 
 export function portraitStyle(kind: Kind, faction: Faction, neutral = false) {
-  return portrait(kind, SPECS[kind].faction ?? faction, neutral).style;
+  const side = SPECS[kind].faction ?? faction, card = skinPortrait(kind,side,neutral);
+  if (!card) return portrait(kind,side,neutral).style;
+  const [light,shade,accent] = frame(neutral,side);
+  return { backgroundImage:`linear-gradient(0deg,${accent} 3.5%,transparent 3.5%),url(${card}),linear-gradient(135deg,${light},${shade} 66%,#101925)` };
 }
 
 export function drawPortrait(ctx: CanvasRenderingContext2D, kind: Kind, x: number, y: number, width: number) {
-  ctx.drawImage(portrait(kind,SPECS[kind].faction ?? 'kc').canvas,x,y,width,width);
+  const side = SPECS[kind].faction ?? 'kc', card = skinPortrait(kind,side,false);
+  if (card) {
+    let image = studio.get(card);
+    if (!image) {
+      image = new Image();
+      image.src = card;
+      studio.set(card,image);
+    }
+    if (image.complete && image.naturalWidth) {
+      ctx.fillStyle = frame(false,side)[1];
+      ctx.fillRect(x,y,width,width);
+      ctx.drawImage(image,x,y,width,width);
+      return;
+    }
+  }
+  ctx.drawImage(portrait(kind,side).canvas,x,y,width,width);
 }

@@ -16,6 +16,7 @@ import { Grade, Management } from './Management';
 import { credits, difficulty, finish, loadCareer, persist, rankOf, RANKS, type Career, type Report } from './career';
 import { overlays, minimap } from './indicators';
 import { Battlefield } from './scene';
+import { loadSkins, preloadSkins } from './skins';
 import './awaken.css';
 
 type Props = { reducedMotion?: boolean; soundEnabled?: boolean; onBack: () => void };
@@ -206,18 +207,20 @@ function Mission({ audio, onReturn, restart, record, career, reduced, fullscreen
     };
 
     const image = new Image();
-    const init = (sand: HTMLImageElement | null) => {
+    const models = loadSkins();
+    const init = async (sand: HTMLImageElement | null) => {
+      const skins = await models;
       if (disposed || failed) return;
       try {
-        scene = new Battlefield(surface, view, audio, reduced, sand, b.land);
+        scene = new Battlefield(surface, view, audio, reduced, sand, b.land, skins);
         resize();
         cmd.paused = document.hidden || portrait.matches;
         setPhase(cmd.paused ? 'pause' : 'live');
         if (!cmd.paused) wake.current();
       } catch (reason) { fail(reason); }
     };
-    image.onload = () => init(image);
-    image.onerror = () => init(null);
+    image.onload = () => void init(image);
+    image.onerror = () => void init(null);
     image.src = '/games/awaken/sand.webp';
     return () => {
       disposed = true;
@@ -349,6 +352,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   const rank = rankOf(career.stars);
   const [round, setRound] = useState(0);
   const [guide, setGuide] = useState(false);
+  useEffect(() => { void preloadSkins(); }, []);
   useEffect(() => {
     const node = surface.current;
     return () => {

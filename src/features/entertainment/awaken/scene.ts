@@ -5,9 +5,10 @@ import { STEP, visible, elevation, type Actor, type Battle, type Impact } from '
 import type { AudioBus } from './audio';
 import { Canyon } from './terrain';
 import { Effects } from './effects';
-import { model } from './models';
+import { model, type Model } from './models';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
+import { skinGhost, skinKey, skinMaterial, skinModel, type Skins } from './skins';
 import { COS, PITCH, SIN, View } from './view';
 
 type Batch = {
@@ -20,6 +21,35 @@ const normal = new T.Color(1, 1, 1);
 const hit = new T.Color(2.12, 1.38, .91);
 const damaged = new T.Color(.65, .61, .57);
 const building = new T.Color(.75, .92, 1.21);
+// Late afternoon sun over the camera's left shoulder, so the faces turned to
+// the player are the lit ones and shadows fall away behind each unit.
+const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
+
+// Soft sky for reflections on steel, glass and glossy paint. It is filtered
+// once at start, so no image has to be downloaded for it.
+function skylight(renderer: T.WebGLRenderer) {
+  const sky = new T.Scene();
+  const dome = new T.Mesh(new T.SphereGeometry(10,24,16), new T.ShaderMaterial({
+    side:T.BackSide,
+    vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`
+      varying vec3 ray;
+      void main(){
+        vec3 d=normalize(ray);
+        vec3 c=mix(vec3(1.5,1.12,.74),vec3(.34,.56,.95),smoothstep(0.,.62,d.y));
+        c=mix(c,vec3(.42,.25,.13),smoothstep(.03,-.12,d.y));
+        c+=vec3(9.,6.7,4.1)*smoothstep(.93,.99,dot(d,normalize(vec3(${SUN_X}.,${SUN_Y}.,${SUN_Z}.))));
+        gl_FragColor=vec4(c,1.);
+      }`,
+  }));
+  sky.add(dome);
+  const filter = new T.PMREMGenerator(renderer);
+  const target = filter.fromScene(sky,.02);
+  filter.dispose();
+  dome.geometry.dispose();
+  dome.material.dispose();
+  return target;
+}
 
 export class Battlefield {
   private scene = new T.Scene();
@@ -27,10 +57,12 @@ export class Battlefield {
   private marked = new Set<Actor>();
   private wrecks: {actor:Actor; start:number; duration:number}[] = [];
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
-  private sun = new T.DirectionalLight(0xffe4be, 2.17);
+  private sun = new T.DirectionalLight(0xffdfb8, 3.7);
   private landscape: Canyon;
   private vfx: Effects;
   private material = new T.MeshLambertMaterial({ vertexColors: true });
+  private paints = new Map<string, T.MeshStandardMaterial>();
+  private sky: T.WebGLRenderTarget;
   private renderer: T.WebGLRenderer;
   private batches = new Map<string, Batch>();
   private transform = new T.Object3D();
@@ -40,26 +72,32 @@ export class Battlefield {
   });
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
-    private reduced: boolean, sand: HTMLImageElement | null, land: Battle['land']) {
+    private reduced: boolean, sand: HTMLImageElement | null, land: Battle['land'],
+    private skins: Skins = new Map()) {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
     renderer.setClearColor(0x000000);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    this.sky = skylight(renderer);
     const sun = this.sun;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    // Phones keep the smaller shadow map to protect their fill rate.
+    const detail = window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048;
+    sun.shadow.mapSize.set(detail, detail);
     sun.shadow.bias = -.00045;
     sun.shadow.normalBias = .035;
     sun.shadow.radius = 2.25;
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
-    this.scene.add(new T.HemisphereLight(0xfff8ed, 0xb9acc4, 1.86), sun, sun.target);
+    this.scene.add(new T.HemisphereLight(0xb9d0f0, 0xa77448, 1.05), sun, sun.target);
     this.landscape = new Canyon(this.scene, this.material, sand, land);
     this.vfx = new Effects(this.scene);
     const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
-      new T.ShadowMaterial({ color: 0x000000, opacity: .29, depthWrite: false }));
+      new T.ShadowMaterial({ color: 0x140d18, opacity: .43, depthWrite: false }));
     shade.position.y = .153;
     shade.receiveShadow = true;
     this.scene.add(shade,this.preview);
@@ -77,8 +115,8 @@ export class Battlefield {
     this.stroke.resize(width,height,Math.min(ratio,1.25));
   }
 
-  private allocate(geo: T.BufferGeometry, max: number) {
-    const mesh = new T.InstancedMesh(geo, this.material, max);
+  private allocate(geo: T.BufferGeometry, max: number, material: T.Material = this.material) {
+    const mesh = new T.InstancedMesh(geo, material, max);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.setColorAt(0, normal);
     mesh.instanceColor!.setUsage(T.DynamicDrawUsage);
@@ -94,7 +132,21 @@ export class Battlefield {
     const key = kind + side + '-' + tier;
     let batch = this.batches.get(key);
     if (!batch) {
-      const spec = SPECS[kind], parts = model(kind, faction, tier, side === 2);
+      const spec = SPECS[kind], name = skinKey(kind,faction), skin = this.skins.get(name);
+      const parts: Model = skin ? skinModel(skin,tier) : model(kind, faction, tier, side === 2);
+      let paint: T.Material = this.material;
+      if (skin) {
+        // Every tier and both armies share one material per texture.
+        const id = name + (side === 2 ? '-guard' : '');
+        let mat = this.paints.get(id);
+        if (!mat) {
+          mat = skinMaterial(skin,side === 2);
+          mat.envMap = this.sky.texture;
+          mat.envMapIntensity = .5;
+          this.paints.set(id,mat);
+        }
+        paint = mat;
+      }
       const max = spec.size ? 64 : Math.ceil(260/spec.qs)+24;
       // Even protruding base plates and upgrade armour fit inside touching
       // foundations. The moving turret and barrel are free to overhang.
@@ -104,8 +156,8 @@ export class Battlefield {
         const {min,max} = parts.body.boundingBox!;
         fit = Math.min(2.9, (spec.radius-.025) / Math.max(-min.x,max.x,-min.z,max.z));
       }
-      batch = { body: this.allocate(parts.body, max), fit };
-      if (parts.part) batch.part = this.allocate(parts.part, max * (spec.radius < .6 ? 2 : 1));
+      batch = { body: this.allocate(parts.body, max, paint), fit };
+      if (parts.part) batch.part = this.allocate(parts.part, max * (spec.radius < .6 ? 2 : 1), paint);
       if (parts.leg) batch.leg = this.allocate(parts.leg,max*2);
       if (parts.tubes) batch.tubes = {mesh:this.allocate(parts.tubes.geometry,max*2), offset:parts.tubes.offset};
       this.batches.set(key, batch);
@@ -119,11 +171,15 @@ export class Battlefield {
     if (!plan) return;
     const {kind,point} = plan;
     if (ghost.name !== kind) {
+      for (const old of ghost.children)
+        if (old instanceof T.Mesh && old.material !== this.previewPaint) old.material.dispose();
       ghost.clear();
       ghost.name = kind;
       const {body,part,fit,tubes} = this.batch(kind,0,b.factions[0],1);
+      const skin = this.skins.get(skinKey(kind,b.factions[0]));
+      const paint = skin ? skinGhost(skin,this.previewPaint) : this.previewPaint;
       for (const source of [body,part]) if (source) {
-        const piece = new T.Mesh(source.geometry,this.previewPaint);
+        const piece = new T.Mesh(source.geometry,paint);
         piece.renderOrder = 2;
         ghost.add(piece);
       }
@@ -284,10 +340,10 @@ export class Battlefield {
 
     const sun = this.sun;
     const half = Math.ceil(Math.hypot(cam.right, cam.top / SIN)) + 3;
-    const q = half / 512;
+    const q = half * 2 / sun.shadow.mapSize.x;
     const sx = Math.round(v.x / q) * q, sz = Math.round(v.z / q) * q;
     sun.target.position.set(sx, 0, sz);
-    sun.position.set(sx - 41, 64, sz - 29);
+    sun.position.set(sx + SUN_X, SUN_Y, sz + SUN_Z);
     const shadow = sun.shadow.camera;
     if (shadow.right !== half) {
       shadow.right = shadow.top = half;
@@ -364,6 +420,9 @@ export class Battlefield {
     this.landscape.dispose();
     this.stroke.dispose();
     this.sun.shadow.dispose();
+    this.sky.dispose();
+    // The skins outlive a match. Only release their copies on this GPU.
+    for (const skin of this.skins.values()) skin.map.dispose();
     this.renderer.dispose();
   }
 }

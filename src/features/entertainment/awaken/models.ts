@@ -4,9 +4,9 @@ import { fittings } from './fittings';
 import { antiTank, pillbox, watchtower } from './fortifications';
 import { Kit } from './mesh';
 
-const TEAM = { kc: 0xe57373, ld: 0x64b5f6 };
+const TEAM = { kc: 0xc23a2b, ld: 0x64b5f6 };
 const armorBlue = 0x375879;
-const ink = 0x18212b, rubber = 0x242b32, steel = 0x586472, edge = 0xb5c1c4, silver = 0xe3e7db;
+const ink = 0x2c353d, rubber = 0x30373d, steel = 0x586472, edge = 0xb5c1c4, silver = 0xe3e7db;
 const gold = 0xffb634, lamp = 0xbbfcff, glass = 0x1f4856, olive = 0x7f8562;
 const halfPi = Math.PI / 2;
 const signs = [-1, 1];
@@ -722,7 +722,7 @@ function decorate(m: Kit, kind: Kind, faction: Faction) {
 
 export function model(kind: Kind, faction: Faction, tier: number, neutral = false): Model {
   const body = new Kit(), part = new Kit(), leg = kind === 'atlas' ? new Kit() : null;
-  const armor = neutral ? 0x676455 : faction === 'kc' ? [0x946e50,0xa35e42,0x834438,0x743b32,0x542925][tier-1]
+  const armor = neutral ? 0x676455 : faction === 'kc' ? [0x7f8155,0x72754c,0x646a44,0x555d3d,0x464f35][tier-1]
     : [0x517699,0x41659b,0x284879,0x213659,0x162b53][tier-1];
   const color = neutral ? gold : TEAM[faction], spec = SPECS[kind];
   const tube = kind === 'atlas' || kind === 'bunker' ? new Kit() : null;

@@ -42,6 +42,71 @@ function cover(material: T.Material, mask: T.DataTexture, fade: FogFade) {
   return material;
 }
 
+// Relief for the floor, prepared once from the sand photo. Brightness stands
+// in for height and the slope towards the sun is baked into the grain, so the
+// phone reads one small tiling texture instead of lighting a normal map.
+function sandGrain(image: HTMLImageElement) {
+  const size = 512, ctx = paintCanvas(size);
+  ctx.drawImage(image,0,0,size,size);
+  const pixels = ctx.getImageData(0,0,size,size), {data} = pixels;
+  const lum = new Float32Array(size*size), mean = [0,0,0];
+  for (let i = 0; i < lum.length; i++) {
+    lum[i] = (data[i*4]*.4+data[i*4+1]*.42+data[i*4+2]*.18)/255;
+    for (let k = 0; k < 3; k++) mean[k] += data[i*4+k]/lum.length;
+  }
+  const at = (x: number, y: number) => lum[((y+size)%size)*size+(x+size)%size];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = (y*size+x)*4;
+    const slope = (at(x+1,y-1)-at(x-1,y+1))*.9+(at(x+3,y-3)-at(x-3,y+3))*.5;
+    const lit = 1+Math.max(-.42,Math.min(.42,slope*1.5));
+    // Half grey is neutral. The shader doubles it back.
+    for (let k = 0; k < 3; k++) data[i+k] = 127.5*Math.pow(data[i+k]/mean[k],1.15)*lit;
+  }
+  ctx.putImageData(pixels,0,0);
+  const grain = new T.CanvasTexture(ctx.canvas);
+  grain.flipY = false;
+  grain.wrapS = grain.wrapT = T.RepeatWrapping;
+  grain.anisotropy = 4;
+  return grain;
+}
+
+// One painted canvas covers the whole map, so on its own it blurs up close.
+// Two layers of grain at unrelated scales restore stones and ripples.
+function floorMaterial(ground: T.Texture, grain: T.Texture | null, mask: T.DataTexture, fade: FogFade) {
+  const mat = cover(new T.MeshBasicMaterial({ map:ground, color:0xf1e4da }),mask,fade);
+  if (!grain) return mat;
+  const veil = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader,renderer) => {
+    veil.call(mat,shader,renderer);
+    shader.uniforms.grain = { value:grain };
+    shader.fragmentShader = 'uniform sampler2D grain;\n' + shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec3 broad=texture2D(grain,mapXZ/17.3).rgb*2.;
+      vec3 fine=texture2D(grain,mapXZ/6.1+.37).rgb*2.;
+      diffuseColor.rgb*=broad*mix(vec3(1.),fine*fine,.6);
+      diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.84);`);
+  };
+  return mat;
+}
+
+// Rocks and trees borrow the same grain, slid along their height so upright
+// faces do not smear, and settle into the dusty palette of the floor.
+function propMaterial(base: T.Material, grain: T.Texture | null, mask: T.DataTexture, fade: FogFade) {
+  const mat = cover(base.clone(),mask,fade);
+  if (!grain) return mat;
+  const veil = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader,renderer) => {
+    veil.call(mat,shader,renderer);
+    shader.uniforms.grain = { value:grain };
+    shader.vertexShader = 'varying vec2 bark;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nbark=vec2(position.x+position.y*.43,position.z-position.y*.9)/5.2;');
+    shader.fragmentShader = 'uniform sampler2D grain;\nvarying vec2 bark;\n' + shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 rough=texture2D(grain,bark).rgb*2.;
+      diffuseColor.rgb*=mix(vec3(1.),rough*rough,.72);
+      diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.76);`);
+  };
+  return mat;
+}
+
 function water(mask: T.DataTexture, fade: FogFade) {
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
   for (let i = 0; i <= DEPTH * 4; i++) {
@@ -221,7 +286,7 @@ function desert(image: HTMLImageElement | null, m: Kit, land: Battle['land']) {
   // Far escarpments frame the playable area, leaving all navigation cells clear.
   function bluff(x: number, z: number, r: number, h: number) {
     const yaw = rand() * 2;
-    stain(x + r * .54, z + r * .36, r * 1.95, r * 1.48, '#29130ad9');
+    stain(x + r * .54, z - r * .36, r * 1.95, r * 1.48, '#29130ad9');
     m.tube(0x80472f, x, h * .22, z, r, h * .55, 7, r * .89, 0, 0, yaw);
     m.tube(0xa65e3d, x, h * .64, z, r * .9, h * .39, 7, r * .71, 0, 0, yaw);
     m.tube(0xc98354, x, h * .91, z, r * .75, h * .21, 7, r * .69, 0, 0, yaw);
@@ -238,7 +303,7 @@ function desert(image: HTMLImageElement | null, m: Kit, land: Battle['land']) {
   for (const r of land.ridges) {
     if (r.radius < 2.5) {
       const {x,z,radius:d}=r, turn=rand()*Math.PI;
-      stain(x+.61,z+.49,d*1.72,d*1.49,'#291a0fb8');
+      stain(x+.61,z-.49,d*1.72,d*1.49,'#291a0fb8');
       m.tube(0x814a30,x,d*.331,z,d,d*.75,7,d*.743,.083,.131,turn);
       for (let k=0;k<5;k++) {
         const a=turn+k*2.41, h=d*(.49+rand()*.57);
@@ -262,7 +327,7 @@ function desert(image: HTMLImageElement | null, m: Kit, land: Battle['land']) {
     if (Math.abs(x) < shore(z) + .38 || (Math.abs(x) > HOME - 19 && Math.abs(z) < 16) ||
         BRIDGES.some(b => Math.abs(z - b) < crossingWidth(b) + .85)) continue;
     const bush = i % 4 === 0, r = rand() * .28 + .08;
-    stain(x + .17, z + .08, r * 2, r * 1.36, '#261504aa');
+    stain(x + .17, z - .08, r * 2, r * 1.36, '#261504aa');
     if (bush) {
       for (let j = 0; j < 4; j++) m.tube(j % 2 ? 0x828249 : 0xa69755, x, .21, z, .11, .68, 4, .035, rand() - .5, rand() - .5, rand());
     } else m.tube(i % 2 ? 0x83573f : 0xaa7448, x, .04, z, r, r * .85, 5, r * .67, .18, rand() - .5);
@@ -285,10 +350,12 @@ export class Canyon {
   readonly fog = new FogFade();
   private mask = new T.DataTexture(this.fog.pixels,FOG_W,FOG_H,T.RGBAFormat);
   private readonly flags: T.Mesh[];
+  private readonly grain: T.Texture | null;
   readonly river = water(this.mask,this.fog);
 
   constructor(scene: T.Scene, material: T.Material, sand: HTMLImageElement | null, land: Battle['land']) {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
+    this.grain = sand && sandGrain(sand);
     const kit = new Kit(32);
     const ground = desert(sand, kit, land);
     ground.anisotropy = 4;
@@ -302,13 +369,13 @@ export class Canyon {
       scene.add(flag);
       return flag;
     });
-    const finish = cover(material.clone(),this.mask,this.fog);
+    const finish = propMaterial(material,this.grain,this.mask,this.fog);
     for (const tile of kit.tiles()) {
       const terrain = new T.Mesh(tile,finish);
       terrain.castShadow = terrain.receiveShadow = true;
       scene.add(terrain);
     }
-    scene.add(new T.Mesh(floor,cover(new T.MeshBasicMaterial({ map:ground }),this.mask,this.fog)),this.river);
+    scene.add(new T.Mesh(floor,floorMaterial(ground,this.grain,this.mask,this.fog)),this.river);
   }
 
   update(battle: Battle, time: number) {
@@ -318,5 +385,8 @@ export class Canyon {
     this.mask.needsUpdate = true;
   }
 
-  dispose() { this.mask.dispose(); }
+  dispose() {
+    this.mask.dispose();
+    this.grain?.dispose();
+  }
 }
