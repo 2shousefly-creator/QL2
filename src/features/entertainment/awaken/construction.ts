@@ -27,15 +27,15 @@ function terrainError(x: number, z: number) {
   if (RIDGES.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
   if (FORESTS.some(r => distance(r) < r.radius ** 2)) return 'Vướng rừng';
   if (CRATES.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
-  if (RELAYS.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối vào cứ điểm';
+  if (RELAYS.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối đi';
   return '';
 }
 
 const terrain = Array.from({ length: 4 * cols * rows }, (_,i) =>
   terrainError((i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half));
 
-// Align both edges to grid lines. Offset HQ one tile to leave a free
-// 3-wide strip. A yard opens outwards, away from the home base.
+// An 8×8 zone leaves three rows on each side of the centred 2×2 HQ.
+// Yards still extend outwards, with both edges aligned to the grid.
 export function zoneBounds(p: Point, span: number, side: Side, hq = false) {
   const home = hqX(side), sign = side ? -1 : 1;
   const dx = p.x-home, dz = p.z;
@@ -43,7 +43,7 @@ export function zoneBounds(p: Point, span: number, side: Side, hq = false) {
   const xMain = Math.abs(dx) >= Math.abs(dz);
   const offset = (delta: number, main: boolean) =>
     (Math.sign(delta) || sign) * (main ? 2-odd*.5 : odd*.5) * CELL;
-  const left = p.x + (hq ? -sign*CELL : offset(dx,xMain)) - span/2;
+  const left = p.x + (hq ? 0 : offset(dx,xMain)) - span/2;
   const top = p.z + (hq ? 0 : offset(dz,!xMain)) - span/2;
   return { left, top, right:left+span, bottom:top+span };
 }

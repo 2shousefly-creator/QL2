@@ -18,6 +18,7 @@ export type Kind = Base | Unit;
 // boundary. Positions, collision, paths, rendering and profiles use world units.
 export const CELL = 3;
 export const world = (squares: number) => squares * CELL;
+export const MAMMOTH_SPEED = world(10);
 export const cells = (world: number) => world / CELL;
 export const cellText = (world: number) => cells(world).toLocaleString('vi-VN', {maximumFractionDigits: 2});
 export const HQ_INCOME = [600, 900, 1200, 1500, 1800];
@@ -75,11 +76,11 @@ function troop(name: string, role: string, faction: Faction, slot: number, gun: 
 
 export const SPECS: Record<Kind, Profile> = {
   hq: structure('Trung Tâm Chỉ Huy', 1, 2, 6, 5, 1, 0, 0,
-    [10000,250,85,4,0,0,0,0,0,0,5,0.2,0,0,0,0], { zone: 6, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
+    [10000,250,85,4,0,0,0,0,0,0,5,0.2,0,0,0,0], { zone: 8, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
     'Cung cấp tiếp tế, tăng tốc độ thu gom thùng 20% và mở công nghệ. Mỗi cấp nghiên cứu tăng 20 tiếp tế/phút ở mọi cấp HQ. Mất sở chỉ huy sẽ thua trận.'),
   yard: structure('Xưởng Xây Dựng', 1, 2, 4, 3.7, 4, 220, 16,
-    [2000,100,42,2,0,0,0,0,0,0,5,0.1,0,0,0,0], { zone: 5, repairRange: 12, heal: 7 },
-    'Mở rộng vùng xây 5×5 ô về phía ngoài căn cứ và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
+    [2000,100,42,2,0,0,0,0,0,0,5,0.1,0,0,0,0], { zone: 7, repairRange: 12, heal: 7 },
+    'Mở rộng vùng xây về phía ngoài căn cứ và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
   barracks: structure('Doanh Trại', 1, 2, 3, 2.35, 2, 180, 12,
     [1300,100,18,2,0,0,0,0,0,0,5,0.1,0,0,0,0], { production: 100, upgrades: [[220,18],[280,26]] },
     'Huấn luyện bộ binh. Nâng cấp để mở thêm hai loại lính.'),
@@ -130,7 +131,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Ưu tiên máy bay trong tầm. Tên lửa bám mục tiêu tối đa 6 giây, chỉ gây 10% sát thương lên mặt đất.'),
   mammoth: troop('Mammoth', 'Pháo Tự Hành', 'kc', 7, 'howitzer', 275, 5, 28,
     [1100,39,25,2.5,790,12,12.5,0.15,8,1,14.5,0.1,35,2.5,2,0.08], [100,100,100,0,0,100], 0,
-    'Dừng lại triển khai nòng pháo, bắn theo đường vòng cung. Thu nòng ngay khi di chuyển.'),
+    `Dừng lại triển khai nòng pháo. Đạn bay theo đường vòng cung với tốc độ ${cellText(MAMMOTH_SPEED)} ô/giây. Thu nòng ngay khi di chuyển.`),
   salamander: troop('Salamander', 'Xe Thiêu Đốt', 'kc', 8, 'napalm', 495, 10, 39,
     [2350,59,52,3.8,260,10,7.5,0.12,38,2.6,8.5,0.1,68,2.5,1.5,0.1], [100,100,100,0,0,100], 0,
     'Đốt thêm 40% sát thương trong 4 giây, xuyên 50% giáp và chỉ làm mới thời gian. Dưới 40% máu chạy nhanh hơn 25% trong 5 giây, hồi 20 giây.'),

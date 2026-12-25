@@ -14,7 +14,7 @@ export const STEP = 1 / 30;
 const MAX_QUEUE = 5;
 type Army = { cash: number; income: number; count: number; kills: number; losses: number };
 export type Relay = Point & {
-  name: string; guards: Actor[]; owner: Side | null;
+  guards: Actor[]; owner: Side | null;
   contender: Side | null; seconds: number; contested: boolean;
 };
 export const REPAIR_COST = .16;
@@ -81,8 +81,8 @@ export class Battle {
   readonly hqs: Actor[] = [];
   readonly factions: Faction[];
   readonly rankBonus: number;
-  readonly relays: Relay[] = RELAYS.map((p,i) => ({
-    ...p, name: ['A','B','C'][i], guards: [], owner: null, contender:null, seconds:0, contested:false,
+  readonly relays: Relay[] = RELAYS.map(p => ({
+    ...p, guards: [], owner: null, contender:null, seconds:0, contested:false,
   }));
   readonly crates = CRATES.map(p => ({ ...p, control: 0, respawn: 0 }));
   actors: Actor[] = [];
@@ -445,8 +445,7 @@ export class Battle {
       site.contender = null;
       site.seconds = 0;
       if (side === 0) this.captured = true;
-      if (!side || observed) this.notify((side ? 'Địch chiếm cứ điểm ' : 'Đã chiếm cứ điểm ') + site.name +
-        (side ? '' : ' • +' + SITE_INCOME + '/phút'));
+      if (!side || observed) this.notify(side ? 'Địch chiếm cứ điểm' : 'Đã chiếm cứ điểm • +' + SITE_INCOME + '/phút');
     }
   }
 

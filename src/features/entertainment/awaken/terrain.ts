@@ -122,6 +122,26 @@ function bridge(m: Kit, z: number) {
   }
 }
 
+// Keep the flag out of the terrain remembered through fog. All three
+// posts share one geometry, but each needs its own line-of-sight check.
+function flagPost() {
+  const m = new Kit();
+  m.tube(dark,0,.08,0,1.75,.16,12);
+  m.tube(sun,0,.17,0,1.53,.08,12);
+  m.tube(0x616463,0,.24,0,1.34,.09,12);
+  m.tube(slab,0,1.14,0,.44,2,6,.19);
+  m.tube(sun,0,2.22,0,.33,.28,8);
+  m.tube(dark,0,2.78,0,.068,1.17,7);
+  m.box(0xffc656,.52,3.06,0,1.04,.57,.07);
+  m.box(dark,.51,3.06,0,.19,.43,.08);
+  for (let k=0;k<12;k++) {
+    const angle=k*Math.PI/6;
+    m.box(k%2 ? sun : dark,Math.sin(angle)*1.65,.21,Math.cos(angle)*1.65,.51,.09,.18,angle);
+  }
+  for (const d of [-1,1]) m.box(0x7c8756,d*.8,.59,0,.65,.58,.83);
+  return m.geometry();
+}
+
 function desert(image: HTMLImageElement | null, m: Kit) {
   const px = Math.min(15, Math.floor(4096 / (EXTENT*2)));
   const ctx = paintCanvas(EXTENT * 2 * px, DEPTH * 2 * px);
@@ -266,22 +286,6 @@ function desert(image: HTMLImageElement | null, m: Kit) {
       for (let j = 0; j < 4; j++) m.tube(j % 2 ? 0x828249 : 0xa69755, x, .21, z, .11, .68, 4, .035, rand() - .5, rand() - .5, rand());
     } else m.tube(i % 2 ? 0x83573f : 0xaa7448, x, .04, z, r, r * .85, 5, r * .67, .18, rand() - .5);
   }
-  for (const r of RELAYS) {
-    stain(r.x, r.z, 3.3, 3.2, '#301a0bd0');
-    m.tube(dark, r.x, .08, r.z, 1.75, .16, 12);
-    m.tube(sun, r.x, .17, r.z, 1.53, .08, 12);
-    m.tube(0x616463, r.x, .24, r.z, 1.34, .09, 12);
-    m.tube(slab, r.x, 1.14, r.z, .44, 2, 6, .19);
-    m.tube(sun, r.x, 2.22, r.z, .33, .28, 8);
-    m.tube(dark,r.x,2.78,r.z,.068,1.17,7);
-    m.box(0xffc656,r.x+.52,3.06,r.z,1.04,.57,.07);
-    m.box(dark,r.x+.51,3.06,r.z,.19,.43,.08);
-    for (let k=0;k<12;k++) {
-      const angle=k*Math.PI/6;
-      m.box(k%2 ? sun : dark,Math.sin(angle)*1.65,.21,r.z+Math.cos(angle)*1.65,.51,.09,.18,angle);
-    }
-    for (const d of [-1, 1]) m.box(0x7c8756, r.x + d * .8, .59, r.z, .65, .58, .83);
-  }
   for (const z of BRIDGES) bridge(m, z);
   ctx.strokeStyle = '#392211aa';
   ctx.lineWidth = .24;
@@ -298,6 +302,7 @@ function desert(image: HTMLImageElement | null, m: Kit) {
 
 export class Canyon {
   private mask = new T.DataTexture(new Uint8Array(FOG_W*FOG_H),FOG_W,FOG_H,T.RedFormat);
+  private readonly flags: T.Mesh[];
   readonly river = water(this.mask);
   private version = -1;
 
@@ -306,6 +311,15 @@ export class Canyon {
     const ground = desert(sand, kit);
     ground.anisotropy = 4;
     const floor = new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2);
+    const post = flagPost();
+    this.flags = RELAYS.map(({x,z}) => {
+      const flag = new T.Mesh(post,material);
+      flag.position.set(x,0,z);
+      flag.castShadow = flag.receiveShadow = true;
+      flag.visible = false;
+      scene.add(flag);
+      return flag;
+    });
     const finish = cover(material.clone(),this.mask);
     for (const tile of kit.tiles()) {
       const terrain = new T.Mesh(tile,finish);
@@ -319,6 +333,7 @@ export class Canyon {
     this.river.material.uniforms.clock.value = time;
     if (this.version === battle.recon.version) return;
     this.version = battle.recon.version;
+    for (const flag of this.flags) flag.visible = battle.lit(flag.position);
     this.mask.image.data.set(battle.recon.mask);
     this.mask.needsUpdate = true;
   }

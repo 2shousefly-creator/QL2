@@ -1,4 +1,4 @@
-import { clamp, dist2, heading, isAA, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
+import { clamp, dist2, heading, isAA, MAMMOTH_SPEED, STRIKE_WARNING, world, GUARD, X, Z, type Gun, type Kind, type Point, type Profile } from './arsenal';
 import { alive, aimHeight, elevation, flight, ready, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
@@ -6,7 +6,6 @@ const MISSILE_LIFE = 6;
 // Ground batteries use the same guided round against surface targets.
 // Tyr, Atlas, Leviathan, Seraphim and Hawk/Valkyrie only guide against air.
 const AA_SPEED = world(13 * .85);
-const MAMMOTH_SPEED = world(12 * .65);
 const APOLLO_SPEED = world(19 * .5);
 export const combatState = (kind: Kind, s: Profile) => ({
   fired: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
