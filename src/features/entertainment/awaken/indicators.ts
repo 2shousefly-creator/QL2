@@ -29,7 +29,7 @@ function paintSites(ctx: CanvasRenderingContext2D, cmd: Commander,
     for (let x = Math.floor(left/CELL)*CELL; x < right; x += CELL) {
       const cx = x+CELL/2, cz = z+CELL/2;
       if (cmd.b.recon.at(cx,cz) === DARK) continue;
-      const error = grid.cellError(0,cx,cz);
+      const error = grid.cellError(0,cx,cz,kind);
       if (!error) ctx.rect(x,z,CELL,CELL);
       else if (preview && error === OUTSIDE_ZONE && cx>preview.left && cx<preview.right && cz>preview.top && cz<preview.bottom)
         ctx.fillRect(x,z,CELL,CELL);
@@ -282,13 +282,14 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const x = point.x - spec.radius, z = point.z - spec.radius;
     const invalid = b.grid.footprintError(0,kind,point);
     for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) {
-      const blocked = b.grid.cellError(0, x + (i+.5)*CELL, z + (j+.5)*CELL);
+      const blocked = b.grid.cellError(0, x + (i+.5)*CELL, z + (j+.5)*CELL, kind);
       cell(x + i*CELL, z + j*CELL, blocked ? '#ff402965' : '#06bc9939', blocked ? '#ff9b81' : '#7afadc');
     }
     ctx.strokeStyle = invalid ? '#ff9278' : white;
     ctx.lineWidth = 2;
     ctx.strokeRect(v.screenX(x), v.screenY(z), size * CELL * k, size * CELL * k * SIN);
     if (spec.range && kind !== 'super') ring(point.x, point.z, spec.range, amber, '', 1);
+    if (spec.airDefense) ring(point.x, point.z, spec.airDefense.range, '#75e3ffee', '', 1);
     if (spec.zone) zoneOutline(point,spec.zone,0);
     if (spec.repairRange && !spec.zone) ring(point.x, point.z, spec.repairRange, '#70ff77', '', 1.6);
   }

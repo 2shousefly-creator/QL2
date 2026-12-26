@@ -125,7 +125,10 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
     const level = Math.min(topLevel(kind),levels[track] ?? 0);
     if (!level) continue;
     if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level);
-    else if (track === 'range') p.range = s.range + reach(s.range) * level;
+    else if (track === 'range') {
+      p.range = s.range + reach(s.range) * level;
+      if (s.airDefense) p.airDefense = { ...s.airDefense, range: s.airDefense.range + reach(s.range) * level };
+    }
     else if (track === 'production') p.production = 100 / (1 - .022 * level);
     else if (track === 'income') p.income += INCOME_STEP * level;
     else if (track === 'heal') p.heal = s.heal * (1 + .06 * level);

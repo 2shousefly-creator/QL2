@@ -6,7 +6,7 @@ export type Point = { x: number; z: number };
 export type Gun = 'burst' | 'rocket' | 'cannon' | 'howitzer' | 'sniper' | 'pulse' | 'plasma'
   | 'salvo' | 'flame' | 'fusion' | 'grenade' | 'nova' | 'flak' | 'drone' | 'bomb' | 'torpedo' | 'naval'
   | 'mine' | 'nuke' | 'orbital';
-export const BUILDINGS = ['hq','yard','barracks','factory','special','airfield','runway','shipyard','tower','bunker','sam','super'] as const;
+export const BUILDINGS = ['hq','yard','barracks','factory','special','airfield','runway','shipyard','tower','bunker','sam','bastion','super'] as const;
 export const ROSTER = {
   kc: ['lynx','scorpion','owl','coyote','armadillo','jaguar','porcupine','mammoth','salamander','dragonfly','hawk','leviathan','piranha','octopus','orca'],
   ld: ['ares','tyr','vulcan','heimdall','mars','zeus','artemis','apollo','atlas','horus','valkyrie','seraphim','triton','njord','neptune'],
@@ -36,31 +36,37 @@ export const MINE_POWER = 1.75;
 export const MINE_GLOW = 1;
 
 // Local muzzle coordinates shared by the meshes and weapon simulation. The
-// barrels of one gun fire in turn from each `side`.
-type Mount = { side: readonly number[]; height: number; forward: number };
-const single = (height: number, forward: number): Mount => ({ side: [0], height, forward });
-const twin = (offset: number, height: number, forward: number): Mount => ({ side: [-offset,offset], height, forward });
+// barrels of one gun fire in turn from each `side`. `forward` is measured from
+// the ring the weapon turns on, which sits `pivot` ahead of the hull's middle.
+// A launcher fills its cells row by row.
+type Mount = { side: readonly number[]; height: number; forward: number; pivot?: number; cells?: { row: number; wide: number; high: number } };
+const single = (height: number, forward: number, pivot = 0): Mount => ({ side: [0], height, forward, pivot });
+const twin = (offset: number, height: number, forward: number, pivot = 0): Mount => ({ side: [-offset,offset], height, forward, pivot });
+const block = (row: number, wide: number, high: number, height: number, forward: number, pivot = 0): Mount =>
+  ({ side: [0], height, forward, pivot, cells: { row, wide, high } });
 export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers', Record<Faction, Mount>> = {
   towers: { kc: single(4.53,3.04), ld: single(2.06,2.96) },
   bunkers: { kc: twin(.85,2.42,5.26), ld: twin(.77,2.33,5.06) },
-  sam: twin(.997,3.04,1.61),
+  sam: twin(.997,3.04,1.61), bastion: twin(1.5,.75,1.5),
   lynx: single(1.05,.86), scorpion: single(1.12,.72), owl: single(.24,1.55),
-  coyote: single(1.62,1.1), armadillo: single(1.32,1.86), jaguar: single(1.42,2.62),
-  porcupine: twin(.42,1.72,1.5), mammoth: single(2.9,2.6), salamander: twin(.42,2.35,.9),
-  dragonfly: twin(.62,.42,1.5), hawk: twin(.9,.36,.6), leviathan: twin(1.05,.35,1.3),
-  piranha: twin(.36,.5,1.2), octopus: twin(.45,1.7,.6), orca: single(.1,2.8),
+  coyote: single(1.38,1.18,-.56), armadillo: single(.99,1.83,.3), jaguar: single(1.12,2.98,.02),
+  porcupine: twin(.25,1.36,1.82,-.74), mammoth: single(4.28,2.57,-.55), salamander: twin(.44,2.24,.39,-.66),
+  dragonfly: single(-.29,1.7), hawk: twin(.62,-.055,.2), leviathan: twin(.07,-.26,1.66),
+  piranha: twin(.36,.5,1.15), octopus: block(4,.24,.16,1.12,.42), orca: single(.08,2.95),
   ares: single(1.08,.9), tyr: single(1.35,.7), vulcan: single(.95,1.05),
-  heimdall: twin(.3,1.62,1.2), mars: single(1.45,2.1), zeus: twin(.27,1.6,2.55),
-  artemis: twin(.45,2.5,.5), apollo: twin(.6,2.5,.6), atlas: twin(.98,1.9,1.6),
-  horus: twin(.5,.1,.5), valkyrie: twin(.4,-.1,.2), seraphim: twin(.62,.3,1.4),
-  triton: single(1.35,1.3), njord: single(1.6,2.3), neptune: twin(.24,1.75,1.6),
+  heimdall: twin(.3,1.46,1.12,-.12), mars: single(1.24,2.62,-.16), zeus: twin(.84,1.33,2.71,-.04),
+  artemis: twin(.52,2.1,.5,-.12), apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(.98,1.96,1.62),
+  horus: twin(.52,-.11,.5), valkyrie: twin(.9,-.05,0), seraphim: twin(.13,-.12,2.2),
+  triton: single(.73,.74,.76), njord: single(1,1.4,1.34), neptune: twin(.24,.96,1.62),
 };
 // Launch tubes of a secondary battery, on the upper hull.
 export const racks: Partial<Record<Kind, Mount>> = {
-  atlas: twin(.52,2.94,-.78), njord: twin(.35,1.5,-1.1),
+  atlas: twin(.52,2.95,-.25), njord: twin(.2,1.5,-1.15), bastion: twin(.55,2.6,.7),
 };
-// Where each turret of the battleship stands along the hull.
+// Where each turret of the battleship stands along the hull, and how far its
+// guns look over the ones in front.
 export const TURRETS = [2.05,.72,-2.1] as const;
+export const TURRET_RISE = [.12,.44,0] as const;
 export const cells = (world: number) => world / CELL;
 export const cellText = (world: number) => cells(world).toLocaleString('vi-VN', {maximumFractionDigits: 2});
 export const HQ_INCOME = [600, 900, 1200, 1500, 1800];
@@ -120,7 +126,7 @@ function troop(name: string, role: string, faction: Faction, slot: number, gun: 
     detect: world(extra.detect ?? 0),
     cost, qs, seconds, size: 0, modelSize: 0, air: family === 3, tier, hq: tier + Number(family >= 2),
     producer: (['barracks','factory','special','airfield','shipyard'] as const)[family],
-    radius: [.45,.49,.48,.73,.87,1,.94,.99,1.1,1,1.05,1.43,1.05,1.5,1.9][slot],
+    radius: [.45,.49,.48,.73,.9,1.14,.96,1.1,1.2,1,1.05,1.43,1.05,1.5,1.9][slot],
     height: [1.5,1.5,1.5,1.4,1.5,1.8,1.94,2,2.6,1.65,1,2.25,1.5,2.1,2.4][slot],
   };
 }
@@ -146,7 +152,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Cung cấp tiếp tế, tăng tốc độ thu gom thùng 20% và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
   yard: structure('Xưởng Xây Dựng', 1, 2, 4, 3.7, 4, 220, 16,
     [2000,42,0,0,0,5,0,0], { zone: 10, repairRange: 12, heal: 7 },
-    'Mở rộng vùng xây về phía ngoài căn cứ và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
+    'Mở rộng vùng xây về phía ngoài căn cứ, ra cả mặt biển, và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
   barracks: structure('Doanh Trại', 1, 2, 3, 2.35, 2, 180, 12,
     [1400,20,0,0,0,5,0,0], { production: 100, upgrades: [[220,18],[280,26]] },
     'Huấn luyện bộ binh. Nâng cấp để mở thêm hai loại lính.'),
@@ -164,7 +170,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Hai chỗ đỗ tiêm kích. Tiêm kích đỗ nạp 5 năng lượng và hồi 5% máu mỗi giây. Sửa các máy bay khác trong 4 ô.'),
   shipyard: structure('Xưởng Đóng Tàu', 2, 3, 5, 3.4, 2, 340, 20,
     [1900,28,0,0,0,6,0,0], { production: 100, upgrades: [[300,28],[380,40]] },
-    'Đóng tàu chiến. Phải đặt sát mép nước. Tàu bắn được lên bờ và ngược lại.'),
+    'Đóng tàu chiến. Đặt ở mép nước hoặc trên biển, trong vùng của Xưởng Xây Dựng. Tàu bắn được lên bờ và ngược lại.'),
   tower: TOWERS.kc,
   bunker: structure('Tháp Chống Tăng', 2, 3, 9, 3.35, 4, 260, 15,
     [2200,35,380,7,26,7,0,1.8], { gun: 'cannon', weapon: 'Pháo đôi chống tăng', factors: [20,100,100,0,0,100,90] },
@@ -172,6 +178,10 @@ export const SPECS: Record<Kind, Profile> = {
   sam: structure('Tháp Phòng Không', 2, 2, 3, 3, 4, 240, 15,
     [1500,40,228,10,45,10,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', factors: [10,10,10,100,100,10,10] },
     'Ưu tiên máy bay. Khi không có máy bay trong tầm, gây 10% sát thương lên mặt đất.'),
+  bastion: structure('Hệ Thống Chống Ngầm', 2, 2, 6, 3.4, 4, 260, 16,
+    [2000,40,430,7.5,15,10,0,1.4], { gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, factors: [0,0,0,55,55,0,100],
+      airDefense: { range: world(10.5), rate: 2.2 } },
+    'Trụ nổi canh bờ biển, chỉ đặt trên mặt nước trong vùng của Xưởng Xây Dựng. Ngư lôi bắn tàu, tên lửa bắn máy bay ở tầm xa hơn. Hai hệ vũ khí bắn độc lập. Phát hiện tàu lặn trong 8 ô.'),
   super: structure('Siêu Vũ Khí', 5, 3, 6, 4.5, 1, 2200, 65,
     [2600,35,4500,999,.33,5,0,7], { gun: 'nuke', weapon: 'Đòn đánh chiến lược', qs: 40, factors: [100,100,100,100,0,100,100] },
     'Chọn tâm nổ ở vùng đã khám phá. Cảnh báo 10 giây, khai hỏa trong 5 giây cuối. Xuyên ngụy trang, giảm 35% ở rìa. Không trúng tiêm kích bay cao.'),
@@ -318,6 +328,8 @@ export function nameOf(k: Kind, f: Faction) {
   return SPECS[k].name;
 }
 export const isAA = (k: Kind) => k === 'porcupine' || k === 'artemis' || k === 'sam';
+// Built on the water, inside the zone of a construction yard.
+export const seaborne = (k: Kind) => k === 'shipyard' || k === 'bastion';
 export const isShip = (k: Kind) => SPECS[k].group === SHIP;
 export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ? 3.25 : 0;
 

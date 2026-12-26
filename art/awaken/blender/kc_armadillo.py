@@ -1,108 +1,48 @@
-"""Armadillo, the light tank. Layered shell plates give the turret its name."""
-from kit import *
+"""Armadillo, the light tank: a round dome and one fat short gun ahead of a
+back covered in overlapping shell plates."""
+from kc_fleet import *
 
-paint, plain, red, steel, dark = KC.paint(), KC.plain(), KC.red(), KC.steel(), KC.dark()
-rubber, canvas, glass, lamp, wood = KC.rubber(), KC.canvas(), KC.glass(), KC.lamp(), KC.wood()
-both = (-1, 1)
+runninggear(.7, .27, [.7, .27, -.16, -.59], .2, (1.02, .36, .13), (-.98, .37, .14), 44)
+bone('body')
+# Tub with a round bow, and flat shelves over the bare wheels.
+solid([(s * a, y, z) for s in both for a, y, z in ((.54, .24, .78), (.54, .24, -.9), (.56, .56, 1.1), (.4, .56, 1.24), (.5, .76, .84), (.56, .78, .5), (.56, .78, -.95), (.52, .52, -1.12))], paint, .03)
+mudguard(.54, .87, .59, -1.0, .96, nose=.12, drop=.12)
+solid([(s * a, y, z) for s in both for a, y, z in ((.3, .52, 1.25), (.3, .72, .95), (.3, .54, 1.29), (.3, .76, .97))], red, .008)
+# The shell: five arched plates, each lapped over the next.
+for i in range(5):
+    z1 = -.14 - i * .2
+    z0, w, h = z1 - .25, .87 - i * .035, .5 - i * .07
+    rim = [(q, 1.0) for q in (z1,)] + [(z0, 1.07)]
+    solid([(k * w * math.cos(math.pi * j / 12), .56 + k * h * math.sin(math.pi * j / 12) ** .8, z) for z, k in rim for j in range(13)], paint if i % 2 == 0 else plain, .014)
+    solid([(1.085 * w * math.cos(math.pi * j / 12), .56 + 1.09 * h * math.sin(math.pi * j / 12) ** .8, z) for z in (z0, z0 + .035) for j in range(13)], dark if i != 2 else red, .006)
+for s in both:
+    headlight(s * .42, .76, .93, .055)
+    solid([(s * a, y, z) for a in (.44, .53) for y, z in ((.38, 1.05), (.47, 1.17), (.43, 1.21), (.33, 1.09))], dark, .005)
+    jerrycan(s * .74, .68, .62, 0, plain if s > 0 else None)
+    cyl((s * .3, .5, -1.1), (s * .3, .5, -1.2), .075, dark, n=14)
+    cyl((s * .3, .5, -1.195), (s * .3, .5, -1.205), .055, hole, n=12)
+crate(-.72, .6, .24, .2, .13, .32)
+bedroll(.72, .68, .22, .4, .06, 'z')
+cyl((0, .76, .3), (0, .84, .3), .5, dark, n=26)
+aerial(1, -.5, 1.0, -.3, .7, 'body')
 
-
-def tracks(half, length, width, wheels, links, y=.0):
-    """Running gear for one tracked chassis. Returns nothing, adds to body."""
-    top, r = .47, .125
-    loop = [(.035, -length * .7), (.035, length * .7), (.16, length * .93), (.31, length), (.44, length * .93),
-            (.47, length * .78), (.47, -length * .78), (.44, -length * .94), (.31, -length), (.16, -length * .93)]
-    pts = [Vector((b, a, 0)) for a, b in loop]
-    lens = [(pts[(i + 1) % len(pts)] - pts[i]).length for i in range(len(pts))]
-    total = sum(lens)
-    for s in both:
-        x = s * half
-        for i in range(wheels):
-            z = -length * .66 + i * length * 1.32 / (wheels - 1)
-            cyl((x - s * width * .4, .175, z), (x + s * width * .42, .175, z), r, rubber, n=12)
-            cyl((x + s * width * .4, .175, z), (x + s * width * .52, .175, z), r * .62, plain, r * .42, n=10)
-        for z in (-length * .9, length * .9):
-            cyl((x - s * width * .4, .31, z), (x + s * width * .5, .31, z), .13, dark, n=9)
-            cyl((x + s * width * .48, .31, z), (x + s * width * .56, .31, z), .07, plain, n=8)
-        for k in range(links):
-            d, i = total * k / links, 0
-            while d > lens[i]:
-                d -= lens[i]
-                i += 1
-            t = (pts[(i + 1) % len(pts)] - pts[i]).normalized()
-            c = pts[i] + t * d
-            box(x, c.y, c.x, width, .045, total / links * .74, rubber if k % 2 else dark, pitch=-math.atan2(t.y, t.x))
-
-
-if __name__ == '__main__':
-    group('body')
-    tracks(.66, 1.06, .27, 5, 38)
-    # Hull tub, sloped nose and raised engine deck.
-    solid([(s * .5, .22, z) for s in both for z in (-.95, .82)] + [(s * .5, .46, 1.07) for s in both] +
-          [(s * .52, .66, .5) for s in both] + [(s * .52, .7, -.98) for s in both] + [(s * .5, .5, -1.08) for s in both], paint, .025)
-    for s in both:
-        solid([(s * a, y, z) for a in (.5, .83) for y, z in ((.52, -1.1), (.6, -1.1), (.52, .84), (.6, .78), (.42, 1.1), (.46, 1.11))], paint, .012)
-        for i in range(4):
-            box(s * .835, .43, -.78 + i * .46, .035, .27, .43, red if i == 1 else plain, .008, roll=s * .06)
-        cyl((s * .36, .62, .87), (s * .36, .61, .95), .055, dark, n=10)
-        cyl((s * .36, .61, .945), (s * .36, .609, .965), .042, lamp, n=10)
-        wire([(s * .27, .56, .96), (s * .29, .7, .95), (s * .43, .7, .95), (s * .45, .55, .96)], .012, steel, 4)
-        box(s * .67, .36, -1.115, .27, .2, .02, rubber)
-        box(s * .67, .68, -.46, .24, .16, .5, plain, .018)
-        for z in (-.6, -.32):
-            box(s * .67, .685, z, .25, .17, .03, dark)
-        cyl((s * .3, .5, -1.05), (s * .3, .5, -1.16), .06, dark, n=10)
-    box(.67, .655, .16, .2, .11, .42, canvas, .035)
-    # A log and a tow cable, carried by every crew that expects soft sand.
-    cyl((-.67, .67, .56), (-.67, .67, -.1), .06, wood, n=8)
-    for z in (.4, .05):
-        box(-.67, .67, z, .14, .14, .03, dark)
-    for r in range(2):
-        for i in range(4):
-            box(-.345 + i * .23, .625 - .085 * r, .64 + .2 * r, .205, .05, .17, plain if (i + r) % 2 else paint, .01, pitch=.4)
-    box(0, .695, -.72, .84, .035, .5, dark, .008)
-    for i in range(6):
-        box(0, .718, -.92 + i * .08, .74, .022, .035, paint, pitch=.5)
-    for s in both:
-        cyl((s * .22, .79, -1.06), (s * .22 + s * .34, .79, -1.06), .105, plain, n=12)
-        for d in (.08, .26):
-            cyl((s * (.22 + d), .79, -1.06), (s * (.24 + d), .79, -1.06), .11, dark, n=12)
-
-    group('part')
-    cyl((0, .66, -.02), (0, .76, -.02), .43, dark, n=20)
-    # Four overlapping shells, each a little smaller and further back.
-    shells = [((.53, .30), .30, .16, paint), ((.51, .33), .02, .2, red), ((.47, .33), -.17, .22, paint), ((.4, .29), -.38, .2, plain)]
-    for (w, h), z, d, m in shells:
-        rows = []
-        for k, q in ((0, .9), (.25, 1), (1, .93)):
-            rows.append([(w * q * math.cos(math.pi * i / 10) * (1.06 if i in (0, 10) else 1), .74 + h * q * math.sin(math.pi * i / 10) ** .72, z + d - k * (d + .2)) for i in range(11)])
-        surface([[*row, (-w * .8, .72, row[0][2]), (w * .8, .72, row[0][2])] for row in rows], m)
-    solid([(s * .3, .75, .5) for s in both] + [(s * .5, .75, .3) for s in both] + [(s * .24, .97, .46) for s in both] + [(s * .4, 1.0, .26) for s in both], paint, .02)
-    box(0, .885, .52, .26, .2, .16, dark, .03)
-    # Gun: thermal sleeve, bore evacuator and a chunky muzzle brake.
-    cyl((0, .9, .56), (0, .925, 1.02), .056, plain, .05, n=12)
-    cyl((0, .915, .94), (0, .925, 1.12), .076, paint, n=12)
-    cyl((0, .925, 1.1), (0, .94, 1.5), .043, steel, n=10)
-    cyl((0, .938, 1.46), (0, .946, 1.66), .07, dark, n=10)
-    for s in both:
-        for i in range(3):
-            a = .55 + i * .28
-            cyl((s * .47, .92, .1 - i * .05), (s * (.47 + .15 * math.sin(a)), 1.02, .1 - i * .05 + .15 * math.cos(a)), .034, dark, n=8)
-        wire([(s * .38, .82, -.5), (s * .36, .82, -.76), (0, .82, -.78)], .012, steel, 4)
-        wire([(s * .38, .98, -.5), (s * .36, .98, -.76), (0, .98, -.78)], .012, steel, 4)
-    box(0, .88, -.66, .62, .17, .2, canvas, .05)
-    # Commander's cupola with a pintle gun, loader's hatch and sight.
-    cyl((.17, 1.03, -.05), (.17, 1.11, -.05), .15, paint, .135, n=14)
-    cyl((.17, 1.11, -.05), (.17, 1.13, -.05), .1, steel, .085, n=12)
-    for i in range(6):
-        a = i * TAU / 6 + .3
-        box(.17 + .137 * math.sin(a), 1.08, -.05 + .137 * math.cos(a), .06, .035, .02, glass, yaw=a)
-    box(.17, 1.2, .08, .05, .06, .22, dark, .008)
-    cyl((.17, 1.205, .18), (.17, 1.215, .46), .014, steel, n=6)
-    box(.235, 1.19, .06, .06, .07, .09, canvas)
-    cyl((-.18, 1.03, -.16), (-.18, 1.065, -.16), .115, plain, n=12)
-    box(-.18, 1.03, .24, .14, .12, .15, paint, .012)
-    box(-.18, 1.04, .32, .1, .065, .012, glass)
-    for x, h in ((-.33, 1.72), (.35, 1.55)):
-        cyl((x, .98, -.42), (x * 1.04, h, -.5), .009, dark, .004, n=4)
-    models = bake('kc-armadillo', 1024)
-    portrait('kc-armadillo', models, yaw=.62, pitch=.42)
+bone('turret', (0, .84, .3))
+# Cast dome like an upturned bowl.
+rows = []
+for y, w, d in ((.84, .52, .52), (.9, .52, .53), (1.02, .47, .48), (1.15, .36, .37), (1.24, .2, .21), (1.255, .004, .004)):
+    rows.append([(w * math.cos(q), y, .3 + d * math.sin(q)) for q in (TAU * i / 24 for i in range(24))])
+surface(rows, paint)
+surface([[(w * math.cos(TAU * i / 24), y, .3 + w * math.sin(TAU * i / 24)) for i in range(24)] for y, w in ((.94, .505), (.94, .52), (1.0, .497), (1.0, .475))], red, caps=False)
+for s in both:
+    wire([(s * .5, .94, .42), (s * .56, 1.0, .38), (s * .56, 1.0, .1), (s * .5, .94, .06)], .014, steel, 5)
+    dischargers(s * .42, 1.03, .52, s, 3, .034)
+hatch(-.15, 1.21, .2, .13, open_=1)
+hatch(.17, 1.2, .22, .11)
+crewman(-.15, 1.33, .22, arms=((.1, -.2), (.1, -.2)))
+machinegun(.04, 1.42, .44, .8)
+box(0, .98, -.24, .5, .18, .16, canvas, .04)
+net([(.34, 1.1, .1), (-.4, 1.05, .12)], 8, .15)
+bone('gun', (0, .99, .7), 'turret')
+cyl((0, .99, .66), (0, .99, .9), .16, dark, .115, n=18, bevel=.02)
+cannon('barrel0', 0, .99, .84, 1.12, .078, extractor=.4, brake=True, k=.26, wraps=False)
+finish('kc-armadillo')

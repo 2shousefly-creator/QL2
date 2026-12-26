@@ -1,6 +1,6 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
-  MINE_RADIUS, MINE_TIME, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, world,
+  MINE_RADIUS, MINE_TIME, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
@@ -241,7 +241,7 @@ export class Battle {
   buildError(side: Side, kind: Base) {
     const spec = SPECS[kind];
     if ((this.hqs[side]?.tier ?? 0) < spec.hq) return 'Cần HQ ' + spec.hq;
-    if (kind === 'shipyard' && !this.field.sea) return 'Bản đồ này không có biển';
+    if (seaborne(kind) && !this.field.sea) return 'Bản đồ này không có biển';
     if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần ' + spec.qs + ' QS trống';
     if (this.count(side, kind) >= spec.limit!) return 'Đã đủ số lượng';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
@@ -944,7 +944,7 @@ export class Battle {
     // A focus on a fighter steers the unit and its launcher, but leaves
     // the guns free to engage a different enemy on the ground or in a heli.
     const gunTarget = s.airDefense ? batteryTarget(this,a,false) : target;
-    const facing = gunTarget ?? target;
+    const facing = gunTarget ?? (a.kind === 'bastion' ? null : target);
     const turn = this.track(a,facing ? heading(a,facing) : a.yaw);
     const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2;
     // Stay down between shots, then rise once the field is quiet.

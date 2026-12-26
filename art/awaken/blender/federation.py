@@ -78,3 +78,42 @@ def flag(x, y, z, w, h):
     cyl((x - w * .55, y + .01, z), (x + w * .55, y + .01, z), .022, dark, n=5)
     for s in both:
         solid([(x + s * a, y - h * b, z + c) for a, b in ((0, .34), (0, .5), (w * .3, .56), (w * .3, .72)) for c in (.045, .055)], white)
+
+
+def pod(x, z, half=.5, width=.3, y=.0, face=1):
+    """One independent track unit."""
+    loop = [(.03, -half * .72), (.03, half * .72), (.2, half), (.42, half * .7), (.42, -half * .7), (.2, -half)]
+    pts = [Vector((b, a, 0)) for a, b in loop]
+    lens = [(pts[(i + 1) % 6] - pts[i]).length for i in range(6)]
+    total, links = sum(lens), 18
+    for q in (-.27, .27):
+        cyl((x - width * .4, .2, z + q * half * 1.6), (x + width * .4, .2, z + q * half * 1.6), .15, dark, n=11)
+        cyl((x + face * width * .4, .2, z + q * half * 1.6), (x + face * width * .5, .2, z + q * half * 1.6), .09, white, .07, n=9)
+    for k in range(links):
+        d, i = total * k / links, 0
+        while d > lens[i]:
+            d -= lens[i]
+            i += 1
+        t = (pts[(i + 1) % 6] - pts[i]).normalized()
+        c = pts[i] + t * d
+        box(x, c.y, c.x + z, width, .05, total / links * .76, rubber if k % 2 else dark, pitch=-math.atan2(t.y, t.x))
+    # Guard wraps the top run and carries a cobalt recognition stripe.
+    solid([(x + s * width * a, b, z + c) for s in both for a, b, c in ((.56, .42, -half * .98), (.56, .42, half * .98), (.42, .6, -half * .74), (.42, .6, half * .74), (.56, .34, -half * 1.02), (.56, .34, half * 1.02))], white, .015)
+    box(x, .605, z, width * .46, .02, half * 1.2, blue, .005)
+
+
+def hull(paint_mat):
+    solid([(s * x, y, z) for s in both for x, y, z in ((.5, .24, .84), (.52, .24, -.9), (.56, .5, 1.08), (.6, .5, -1.08), (.5, .72, .5), (.52, .76, -.95), (.44, .74, .4))], paint_mat, .025)
+
+
+def robot(x, z, yaw, reach=1.0):
+    """Six-axis assembly arm on a cobalt plinth."""
+    with placed(x, .1, z, yaw):
+        cyl((0, 0, 0), (0, .16, 0), .3, frame, .26, n=14, bevel=.02)
+        cyl((0, .16, 0), (0, .36, 0), .19, trim, .17, n=12)
+        box(0, .46, 0, .24, .26, .28, yellow, .03)
+        solid([(s * .075, y, z) for s in both for y, z in ((.44, -.08), (.44, .1), (1.18, .1 * reach), (1.14, .3 * reach))], yellow, .02)
+        cyl((-.13, 1.14, .2 * reach), (.13, 1.14, .2 * reach), .12, graphite, n=12)
+        solid([(s * .06, y, z) for s in both for y, z in ((1.05, .16), (1.24, .22), (1.0, .95 * reach), (1.1, .97 * reach))], yellow, .02)
+        cyl((0, 1.06, .94 * reach), (0, .84, 1.04 * reach), .055, steel, .03, n=8)
+        ball(0, .83, 1.05 * reach, .05, .05, .05, cyan, 8, 5)

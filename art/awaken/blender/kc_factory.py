@@ -1,6 +1,5 @@
 """Vehicle works: saw-tooth hall, open roller door and a gantry over the yard."""
 from yard import *
-from kc_armadillo import tracks
 
 if __name__ == '__main__':
     group('body')

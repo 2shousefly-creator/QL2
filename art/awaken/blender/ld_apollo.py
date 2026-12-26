@@ -1,70 +1,69 @@
-"""Apollo, the rocket carrier: ten sun-tipped rockets on an eight-wheeler.
+"""Apollo, the rocket battery: ten cells in one armoured block between
+folding legs."""
+from ld_fleet import *
 
-The rack turns about y 1.5 at the origin, where the trunnions stand.
-"""
-from federation import *
+bandtrack(.86, .36, [.94, .56, .18, -.2, -.58, -.96, -1.1][:6], .165, (1.28, .33, .125), (-1.36, .34, .14), 53)
+bone('body')
+slab([(.64, .22, 1.14), (.64, .22, -1.34), (.64, .44, 1.48), (.64, .78, .6), (.64, .78, -1.34), (.64, .5, -1.5)], graphite, .015)
+slab([(1.04, .58, .98), (.62, .5, 1.52), (.98, .8, .5), (.5, .84, .74), (.98, .82, -1.3), (1.06, .6, -1.34), (.72, .6, 1.32)], hull_, .02)
+for s in both:
+    for i in range(5):
+        z = -1.12 + i * .52
+        solid([(s * x, y, c) for x, y, c in ((1.055, .63, z - .25), (1.055, .63, z + .25), (1.12, .47, z - .25), (1.12, .47, z + .25), (1.08, .22, z - .2), (1.08, .22, z + .2), (1.04, .24, z - .22), (1.04, .24, z + .22))], (cobalt if i in (1,) else hull_ if i % 2 == 0 else grey), .01)
+    wire([(s * 1.06, .665, 1.08), (s * 1.065, .675, -1.24)], .013, glow, 4)
+    lightbar(s * .74, .62, 1.36, .22, yaw=s * .55)
+    box(s * .6, .6, -1.49, .3, .1, .05, graphite, .008)
+    box(s * .6, .6, -1.515, .22, .05, .02, hot, .004)
+    solid([(s * a, y, z) for a, y, z in ((.12, .845, .75), (.4, .845, .72), (.1, .62, 1.33), (.42, .62, 1.3), (.12, .86, .76), (.4, .86, .73), (.1, .635, 1.35), (.42, .635, 1.32))], cobalt, .004)
+    for i in range(3):
+        box(s * (.18 + i * .1), .855, .62, .07, .03, .03, visor, .004)
+    panels([(s * .76, .83, .2, .24, .4, 0, 0, 0), (s * .76, .835, -1.0, .24, .3, 0, 0, 0)])
+box(0, .68, 1.18, .05, .02, .3, graphite)
+cyl((0, .82, -.32), (0, .9, -.32), .7, graphite, n=28)
+# Outriggers fold down before a salvo.
+bone('jack0', (.86, .74, -1.4), 'body', k=.34)
+for s in both:
+    solid([(s * a, y, z) for a in (.74, .98) for y, z in ((.8, -1.32), (.8, -1.52), (.66, -1.34), (.66, -1.56))], hull_, .01)
+    cyl((s * .86, .62, -1.46), (s * .86, .74, -1.46), .07, steel, n=12)
+    cyl((s * .86, .5, -1.46), (s * .86, .64, -1.46), .05, steel, n=12)
+    solid([(s * .86 + q * a, y, -1.46 + p * a) for q in both for p in both for a, y in ((.09, .5), (.14, .44))], graphite, .008)
+    box(s * .86, .81, -1.42, .16, .015, .14, stripe)
 
-sun = material('sun', 0xf0a52c, .38, wear=.4, bare=0xf4dca0, dust=.08)
-
-if __name__ == '__main__':
-    group('body')
-    solid([(s * x, y, z) for s in both for x, y, z in ((.56, .34, 1.4), (.56, .34, -1.42), (.62, .62, 1.52), (.62, .66, -1.5), (.6, .84, .8), (.6, .84, -1.44))], graphite, .02)
-    # Forward cab with a wide visor.
-    solid([(s * x, y, z) for s in both for x, y, z in ((.6, .5, 1.6), (.86, .62, 1.3), (.9, .62, .66), (.7, .58, 1.66), (.6, 1.1, 1.22), (.7, 1.16, .92), (.7, 1.12, .64))], white, .035)
-    solid([(s * x, y, z) for s in both for x, y, z in ((.62, .84, 1.5), (.56, 1.08, 1.27), (.63, .86, 1.54), (.57, 1.1, 1.3))], glass, .01)
-    box(0, 1.165, .92, .9, .05, .4, blue, .015)
-    box(0, .6, 1.68, 1.0, .1, .08, graphite, .015)
-    for s in both:
-        panel([(s * .885, .8, .7), (s * .885, .8, 1.1), (s * .75, 1.05, 1.0), (s * .74, 1.05, .7)], glass, .03)
-        cyl((s * .56, .7, 1.58), (s * .56, .695, 1.66), .06, dark, n=10)
-        cyl((s * .56, .695, 1.65), (s * .56, .694, 1.665), .046, lamp, n=10)
-        for i in range(4):
-            z = 1.16 - i * .77
-            cyl((s * .68, .31, z), (s * 1.04, .31, z), .31, rubber, n=18, bevel=.045)
-            cyl((s * 1.02, .31, z), (s * 1.06, .31, z), .18, white, .14, n=12)
-            cyl((s * 1.05, .31, z), (s * 1.075, .31, z), .07, blue, n=8)
-            arch = [(z + t * .19, .7 if abs(t) < 2 else .58) for t in (-2, -1, 1, 2)]
-            for (z0, h0), (z1, h1) in zip(arch, arch[1:]):
-                panel([(s * .64, h0, z0), (s * 1.07, h0 - .03, z0), (s * 1.07, h1 - .03, z1), (s * .64, h1, z1)], white, .035)
-        solid([(s * a, y, z) for a in (.62, .92) for y, z in ((.72, .5), (.86, .5), (.72, -1.46), (.86, -1.46))], white, .02)
-        box(s * .925, .8, -.5, .02, .07, 1.5, blue)
-        # Trunnions that carry the rack.
-        solid([(s * x, y, z) for x in (.95, 1.09) for y, z in ((.8, -.42), (.8, .42), (1.38, -.2), (1.38, .2), (1.66, -.1), (1.66, .1))], white, .025)
-        cyl((s * .93, 1.5, 0), (s * 1.13, 1.5, 0), .17, blue, n=16, bevel=.02)
-        cyl((s * 1.12, 1.5, 0), (s * 1.145, 1.5, 0), .09, cyan, n=12)
-        cyl((s * .5, .84, -.6), (s * .5, 1.2, -.86), .05, steel, n=8)
-        # Stabiliser legs.
-        box(s * .8, .6, -1.56, .16, .3, .14, graphite, .02)
-        cyl((s * .8, .5, -1.6), (s * .8, .1, -1.66), .05, steel, n=8)
-        cyl((s * .8, .06, -1.66), (s * .8, .1, -1.66), .15, graphite, n=12)
-        box(s * .5, .56, -1.52, .16, .07, .02, ember)
-    box(0, .87, -.4, 1.1, .05, 1.9, graphite, .01)
-    box(0, 1.0, .5, .9, .22, .2, frame, .02)
-
-    group('part')
-    # 5 by 2 rack with a light back plate and warheads in every tube.
-    box(0, 1.5, 0, 1.84, .84, .5, graphite, .03)
-    for z in (-.86, .84):
-        box(0, 1.5, z, 1.88, .84, .16, white, .03)
-    for s in both:
-        solid([(s * a, y, z) for a in (.9, .95) for y, z in ((1.14, -.9), (1.86, -.9), (1.2, .86), (1.8, .86))], white, .012)
-        solid([(s * a, y, z) for a in (.945, .965) for y, z in ((1.36, -.7), (1.66, -.7), (1.42, .7), (1.6, .7))], blue)
-    for row in range(2):
-        for j in range(-2, 3):
-            x, y = j * .34, 1.33 + row * .34
-            cyl((x, y, -.98), (x, y, 1.02), .152, white if (j + row) % 2 else steel, n=14)
-            cyl((x, y, 1.0), (x, y, 1.05), .16, graphite, n=14)
-            cyl((x, y, 1.04), (x, y, 1.1), .12, white, n=12)
-            cyl((x, y, 1.1), (x, y, 1.3), .12, sun, .016, n=12)
-            cyl((x, y, -1.02), (x, y, -.97), .11, hole, n=10)
-    # Sunburst crest on the roof.
-    box(0, 1.93, 0, 1.76, .04, 1.3, white, .012)
-    for k in range(9):
-        a = (k - 4) * .3
-        with placed(0, 1.955, -.4, yaw=a):
-            box(0, 0, .56, .07, .02, .5, blue if k % 2 else sun)
-    cyl((0, 1.94, -.4), (0, 1.985, -.4), .22, sun, n=16)
-    for s in both:
-        box(s * .8, 1.99, 0, .06, .05, 1.2, cyan)
-    models = bake('ld-apollo', 1024)
-    portrait('ld-apollo', models, yaw=.62, pitch=.42)
+bone('turret', (0, .88, -.32))
+# Low cradle with two arms that lift the block.
+slab([(.62, .9, .34), (.7, .9, .0), (.7, .9, -.86), (.5, 1.06, .26), (.6, 1.1, -.8), (.72, 1.0, -.4)], hull_, .02)
+for s in both:
+    solid([(s * a, y, z) for a in (.76, .88) for y, z in ((.94, -.5), (.94, -1.06), (1.3, -.86), (1.3, -1.06), (1.12, -.6))], graphite, .012)
+    solid([(s * a, y, z) for a in (.875, .895) for y, z in ((.98, -.6), (.98, -1.0), (1.22, -.88), (1.22, -1.0))], cobalt, .004)
+    cyl((s * .84, 1.02, -.3), (s * .84, 1.24, -.04), .035, steel, n=9)
+    wire([(s * .725, 1.0, -.02), (s * .725, 1.0, -.84)], .012, glow, 4)
+    tubes(s * .6, 1.05, .18, s, 3, .7)
+aerial(0, -.62, 1.08, -.72, .9, 'turret')
+aerial(1, .62, 1.08, -.72, .75, 'turret')
+bone('gun', (0, 1.18, -.98), 'turret')
+cyl((-.88, 1.18, -.98), (.88, 1.18, -.98), .07, steel, n=14)
+# The block: a chamfered shell, coloured spine, blast vents behind.
+solid([(s * a, y, z) for s in both for a, y in ((.72, 1.14), (.8, 1.24), (.8, 1.6), (.7, 1.72)) for z in (-1.1, .44)], hull_, .02)
+solid([(s * a, y, z) for s in both for a, y in ((.76, 1.12), (.84, 1.23), (.84, 1.62), (.72, 1.76)) for z in (.3, .5)], grey, .012)
+solid([(s * a, y, z) for s in both for a, y in ((.76, 1.12), (.84, 1.23), (.84, 1.62), (.72, 1.76)) for z in (-.62, -.42)], grey, .012)
+box(0, 1.735, -.1, .42, .03, .62, cobalt, .006)
+emblem(0, 1.752, -.14, .13)
+for s in both:
+    solid([(s * a, y, z) for a in (.8, .816) for y, z in ((1.3, -.3), (1.3, .12), (1.54, -.36), (1.54, .2))], cobalt, .004)
+    wire([(s * .85, 1.42, .3), (s * .85, 1.42, .5)], .014, glow, 4)
+    panels([(s * .46, 1.728, .02, .26, .3, 0, 0, 0), (s * .46, 1.728, -.86, .3, .28, 0, 0, 0)])
+box(0, 1.43, -1.11, 1.4, .44, .03, carbon, .008)
+solid([(s * a, y, z) for s in both for a, y in ((.68, 1.19), (.75, 1.27), (.75, 1.58), (.67, 1.67)) for z in (.49, .512)], graphite, .006)
+n = 0
+for r in range(2):
+    for i in range(5):
+        x, y = (i - 2) * .27, 1.3 + r * .25
+        ring_ = [[(x + k * math.cos(TAU * q / 6 + TAU / 12), y + k * math.sin(TAU * q / 6 + TAU / 12), .505 + d) for q in range(6)] for k, d in ((.118, 0), (.126, .022), (.108, .03), (.1, .0))]
+        bone('gun')
+        surface(ring_, steel, caps=False)
+        cyl((x, y, .508), (x, y, .514), .1, hole, n=12)
+        bone(f'round{n}', (x, y, .4), 'gun')
+        cyl((x, y, .3), (x, y, .53), .07, hull_, n=12)
+        cyl((x, y, .53), (x, y, .7), .07, hot if (i + r) % 2 else amber, .012, n=12)
+        n += 1
+finish('ld-apollo')

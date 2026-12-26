@@ -54,11 +54,13 @@ def linear(hexa):
     return tuple(out)
 
 
-def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0, camo=None, camo_scale=1.6,
+def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0, camo=None, camo_scale=1.6, camo2=None,
              grime=.35, ribs=None, planks=None, blocks=None, streaks=0, stripes=None, occlusion=1.3, reach=.5,
-             noise_scale=5, edge=.02, glow=False):
+             noise_scale=5, edge=.02, glow=False, plates=None):
     if name in mats:
         return mats[name]
+    if state.get('clean'):
+        dust = 0
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nodes, links = m.node_tree.nodes, m.node_tree.links
@@ -129,6 +131,8 @@ def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0
         light = rgb(tuple(min(1, v * 1.35) for v in base))
         if camo is not None:
             c = mix(ramp(noise(camo_scale, 1.5), .5, .535), c, rgb(camo))
+            if camo2 is not None:
+                c = mix(ramp(noise(camo_scale * 1.24, 1.2, (1.1, .9, 1.3)), .555, .58), c, rgb(camo2))
         c = mix(calc('MULTIPLY', ramp(noise(noise_scale), .5, .8), grime), c, light)
         c = mix(calc('MULTIPLY', ramp(noise(noise_scale * .7), .45, .75), grime), c, dark)
         if ribs:
@@ -150,6 +154,25 @@ def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0
                 line = calc('MULTIPLY', ramp(cell, 0, .022), ramp(cell, 1, .978))
                 flat = ramp(calc('ABSOLUTE', facing.outputs['XYZ'.index(axis)]), .5, .8)
                 c = mix(calc('MULTIPLY', ramp(line, 0, 1, .62, 0), calc('SUBTRACT', 1.0, flat)), c, rgb(tuple(v * .3 for v in base)))
+        if plates:
+            # Fine joints between fitted plates, each a hair lighter or darker.
+            size, gap = plates
+            seed = 0.0
+            joint = 0.0
+            row = 0.0
+            for k in (2, 1, 0):
+                along = calc('ADD', calc('DIVIDE', axes.outputs[k], size * (1, 1.45, .8)[k]), (.5, .27, .39)[k])
+                # Courses are staggered like brickwork.
+                along = calc('ADD', along, calc('MULTIPLY', row, .37))
+                row = calc('ADD', row, calc('FLOOR', along))
+                cell = calc('ABSOLUTE', calc('SUBTRACT', calc('FRACT', along), .5))
+                flat = ramp(calc('ABSOLUTE', facing.outputs[k]), .74, .8)
+                near = ramp(cell, .5 - gap / size * .9, .5 - gap / size * .4)
+                joint = calc('MAXIMUM', joint, calc('MULTIPLY', near, calc('SUBTRACT', 1.0, flat)))
+                seed = calc('ADD', seed, calc('MULTIPLY', calc('MULTIPLY', calc('FLOOR', along), calc('SUBTRACT', 1.0, flat)), (12.99, 78.23, 37.72)[k]))
+            tone = calc('FRACT', calc('MULTIPLY', calc('SINE', seed), 43758.5453))
+            c = mix(calc('MULTIPLY', tone, .2), c, dark)
+            c = mix(calc('MULTIPLY', joint, .5), c, rgb(tuple(v * .16 for v in base)))
         if stripes:
             other, pitch = stripes
             d = calc('ADD', axes.outputs[0], calc('ADD', axes.outputs[1], axes.outputs[2]))

@@ -7,13 +7,13 @@ import { woodsman, type Ground, type Paths } from './navigation';
 const dimensions: Record<Unit, [number,number]> = {
   lynx:[.47,.46], scorpion:[.53,.61], owl:[.57,.59],
   ares:[.52,.48], tyr:[.6,.62], vulcan:[.57,.59],
-  coyote:[.74,.97], armadillo:[.91,1.13], jaguar:[1.06,1.32],
-  heimdall:[.82,1.01], mars:[.96,1.16], zeus:[1.1,1.36],
-  porcupine:[1.05,1.32], mammoth:[1.1,1.49], salamander:[1.1,1.33],
-  artemis:[1.07,1.35], apollo:[1.14,1.52], atlas:[1.36,1.09],
+  coyote:[.74,.97], armadillo:[.95,1.25], jaguar:[1.24,1.75],
+  heimdall:[.82,1.01], mars:[.99,1.24], zeus:[1.27,1.7],
+  porcupine:[.92,1.48], mammoth:[1.17,1.7], salamander:[1.1,1.85],
+  artemis:[1.08,1.42], apollo:[1.14,1.52], atlas:[1.36,1.09],
   dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.11,2.1],
-  horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.51,2.1],
-  piranha:[.62,1.75], octopus:[.95,2.5], orca:[.8,3.1],
+  horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.75,2.1],
+  piranha:[.62,1.75], octopus:[1.05,2.7], orca:[.8,3.1],
   triton:[.75,1.95], njord:[1,3.1], neptune:[1.4,4.3],
 };
 

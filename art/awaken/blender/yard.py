@@ -121,3 +121,30 @@ def banner(x, y, z, w, h, yaw=0):
         for k in range(10):
             (x0, y0), (x1, y1) = star[k], star[(k + 1) % 10]
             solid([(px, py, pz) for px, py in ((0, -h * .42), (x0, y0), (x1, y1)) for pz in (.045, .055)], panels_plain)
+
+
+def tracks(half, length, width, wheels, links, y=.0):
+    """Running gear for one tracked chassis. Returns nothing, adds to body."""
+    top, r = .47, .125
+    loop = [(.035, -length * .7), (.035, length * .7), (.16, length * .93), (.31, length), (.44, length * .93),
+            (.47, length * .78), (.47, -length * .78), (.44, -length * .94), (.31, -length), (.16, -length * .93)]
+    pts = [Vector((b, a, 0)) for a, b in loop]
+    lens = [(pts[(i + 1) % len(pts)] - pts[i]).length for i in range(len(pts))]
+    total = sum(lens)
+    for s in both:
+        x = s * half
+        for i in range(wheels):
+            z = -length * .66 + i * length * 1.32 / (wheels - 1)
+            cyl((x - s * width * .4, .175, z), (x + s * width * .42, .175, z), r, rubber, n=12)
+            cyl((x + s * width * .4, .175, z), (x + s * width * .52, .175, z), r * .62, plain, r * .42, n=10)
+        for z in (-length * .9, length * .9):
+            cyl((x - s * width * .4, .31, z), (x + s * width * .5, .31, z), .13, dark, n=9)
+            cyl((x + s * width * .48, .31, z), (x + s * width * .56, .31, z), .07, plain, n=8)
+        for k in range(links):
+            d, i = total * k / links, 0
+            while d > lens[i]:
+                d -= lens[i]
+                i += 1
+            t = (pts[(i + 1) % len(pts)] - pts[i]).normalized()
+            c = pts[i] + t * d
+            box(x, c.y, c.x, width, .045, total / links * .74, rubber if k % 2 else dark, pitch=-math.atan2(t.y, t.x))

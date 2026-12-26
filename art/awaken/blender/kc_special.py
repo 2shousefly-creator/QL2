@@ -1,6 +1,5 @@
 """Heavy works: a vaulted assembly hall, foundry stacks and a gun gantry."""
 from yard import *
-from kc_armadillo import tracks
 
 vault = material('vault', 0x7b7a55, .62, ribs=('Z', .24, .5), streaks=.5, wear=.35, camo=0x8f7d50, camo_scale=.5, dust=.45, grime=.5, noise_scale=1.6, reach=.7)
 

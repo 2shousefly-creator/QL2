@@ -1,39 +1,48 @@
-"""Vulcan, the plasma-fire trooper: heat tanks, ember visor, wide projector."""
-from ld_ares import *
+"""Vulcan, the flame trooper: a blast suit with fuel on its back."""
+from ld_troops import *
 
-tank = material('tank', 0xe2702a, .42, wear=.5, bare=0xa89c90, dust=.1, grime=.3, reach=.12, edge=.008)
-brass = material('brass', 0xc79a48, .4, wear=.4, dust=.05, reach=.1)
-
-if __name__ == '__main__':
-    group('body')
-    torso(pack=False)
-    organic([((-.23, .95, .02), (-.28, .78, .1), .07, .062), ((-.28, .78, .1), (-.14, .78, .32), .06, .05)], suit, .018, 170)
-    organic([((.23, .95, .02), (.27, .79, .16), .07, .062), ((.27, .79, .16), (.0, .82, .5), .06, .048)], suit, .018, 170)
-    ball(-.12, .78, .33, .055, .055, .06, graphite, 8, 5)
-    ball(-.03, .83, .52, .055, .05, .06, graphite, 8, 5)
-    # Heat apron and collar guard.
-    solid([(s * x, y, z) for s in both for x, y, z in ((.1, .7, .15), (.15, .6, .1), (.07, .44, .13), (.11, .7, .19), (.16, .59, .14), (.08, .43, .165))], tank, .01)
-    for s in both:
-        solid([(s * x, y, z) for x, y, z in ((.13, 1.03, .13), (.22, 1.02, .0), (.12, 1.14, .1), (.19, 1.14, -.02), (.2, 1.02, -.14), (.16, 1.13, -.13))], crest, .012)
-    box(0, 1.178, .184, .115, .03, .012, ember)
-    # Twin fuel cells with gauges, valves and a shield plate between them.
-    box(0, .9, -.24, .34, .42, .1, graphite, .02)
-    for s in both:
-        cyl((s * .125, .66, -.34), (s * .125, 1.14, -.34), .105, tank, n=14, bevel=.03)
-        cyl((s * .125, 1.14, -.34), (s * .125, 1.21, -.34), .045, brass, n=9)
-        for y in (.76, 1.0):
-            cyl((s * .125, y - .02, -.34), (s * .125, y + .02, -.34), .112, gun, n=14)
-        box(s * .125, .88, -.448, .04, .14, .015, ember)
-        wire([(s * .125, 1.2, -.34), (s * .24, 1.17, -.24), (s * .33, .96, -.06), (s * .24, .76, .2), (-.06, .74, .42)], .026, gun, 7)
-    # Projector.
-    x, y = -.08, .87
-    box(x, y, .3, .1, .13, .34, gun, .02)
-    box(x, y + .075, .3, .06, .03, .26, crest, .006)
-    cyl((x, y, .44), (x, y, .82), .058, plate, .05, n=12)
-    for i in range(4):
-        cyl((x, y, .5 + i * .08), (x, y, .53 + i * .08), .072, tank if i % 2 else gun, n=12)
-    cyl((x, y, .8), (x, y, .98), .05, gun, .1, n=14)
-    cyl((x, y, .965), (x, y, .985), .078, ember, .06, n=12)
-    cyl((x, y - .08, .56), (x, y - .07, .98), .014, brass, n=6)
-    legs()
-    finish('ld-vulcan', yaw=.6)
+skeleton((.02, .035, .24), (-.02, -.055, -.085))
+apron = material('apron', 0x7a4a2c, .8, grime=.5, dust=.3, wear=.3, noise_scale=14, reach=.1)
+exotorso(accent=hazard, wide=1.16, deep=1.12)
+exoarms(accent=hazard, thick=1.18, pad=1.12)
+exolegs(accent=hazard, thick=1.14)
+hot = material('hotglass', 0xff8d2e, .15, glow=True)
+exohelmet(accent=hazard, slit=hot, crest=False)
+bone('head')
+# Hood and breathing filters.
+armour((0, 1.28, 0), (0, 1.54, 0), [(.0, .1, -.02), (.3, .108, -.012), (.75, .104, -.012), (1.02, .07, -.012)], math.pi + .1, TAU - .1, apron, .014, 9, 1.0, 1.1)
+for s in both:
+    cyl((s * .05, 1.325, .1), (s * .085, 1.31, .14), .026, black, .024, n=10)
+    cyl((s * .085, 1.31, .14), (s * .09, 1.308, .146), .019, frame_, n=10)
+bone('hips')
+solid([(s * a, y, z) for s in both for a, y, z in ((.1, .86, .12), (.095, .56, .135), (.07, .52, .135), (.1, .86, .132), (.095, .56, .15), (.07, .52, .15))], apron, .005)
+bone('chest')
+for s in both:
+    # Fuel bottles with domed ends, straps and a gauge.
+    cyl((s * .085, .92, -.2), (s * .085, 1.27, -.2), .075, hazard, n=14, bevel=.02)
+    for y in (.98, 1.19):
+        cyl((s * .085, y - .012, -.2), (s * .085, y + .012, -.2), .079, black, n=14)
+    cyl((s * .085, 1.27, -.2), (s * .085, 1.31, -.2), .024, frame_, n=9)
+    wire([(s * .085, 1.31, -.2), (s * .06, 1.345, -.2), (0, 1.35, -.2)], .012, frame_, 6)
+cyl((0, .94, -.27), (0, 1.17, -.27), .042, plate, n=12, bevel=.01)
+ball(0, 1.17, -.27, .042, .03, .042, plate, 10, 5, .01)
+cyl((0, 1.35, -.2), (0, 1.35, -.24), .024, black, n=9)
+cyl((0, 1.35, -.24), (0, 1.35, -.244), .018, amberline, n=9)
+wire([(-.085, .93, -.2), (-.17, .9, -.12), (-.19, .93, .02), (-.17, 1.0, .1)], .015, black, 6)
+bone('weapon')
+with placed(*GUN, scale=1.1):
+    solid([(a * .024, y, z) for a in both for y, z in ((-.005, -.16), (.07, -.16), (.08, -.1), (.08, .1), (.05, .14), (-.005, .14))], plate, .008)
+    solid([(a * .028, y, z) for a in both for y, z in ((.025, -.12), (.055, -.12), (.055, .08), (.025, .08))], hazard, .004)
+    solid([(a * .015, y, z) for a in both for y, z in ((.005, -.03), (.005, .015), (-.08, -.045), (-.08, -.01))], black, .005)
+    cyl((0, .035, .13), (0, .035, .5), .022, frame_, n=10)
+    for i in range(6):
+        cyl((0, .035, .2 + i * .045), (0, .035, .222 + i * .045), .034, black, n=12)
+    cyl((0, .035, .5), (0, .035, .6), .03, black, .048, n=14)
+    cyl((0, .035, .598), (0, .035, .602), .038, amberline, n=14)
+    cyl((0, -.012, .16), (0, -.012, .58), .009, hazard, n=7)
+    cyl((0, -.012, .57), (0, .012, .61), .009, hazard, n=7)
+    cyl((.0, -.06, .06), (.0, -.06, .17), .03, hazard, n=10, bevel=.006)
+    cyl((0, .085, .22), (0, .12, .22), .01, black, n=6)
+    cyl((0, .12, .15), (0, .12, .3), .015, black, n=7)
+    wire([(-.02, .02, -.15), (-.05, -.03, -.24), (-.06, -.05, -.34)], .015, black, 6)
+finish('ld-vulcan', 768)

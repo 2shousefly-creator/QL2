@@ -149,7 +149,7 @@ export class Battlefield {
         if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction));
         this.paints.set(id,paint);
       }
-      const crew = troupe(skin.geometry,paint,spec.size ? 64 : Math.ceil(260/spec.qs)+24);
+      const crew = troupe(skin.coarse,paint,spec.size ? 64 : Math.ceil(260/spec.qs)+24);
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
       crew.mesh.customDepthMaterial = this.depth;
       this.scene.add(crew.mesh);
@@ -184,7 +184,7 @@ export class Battlefield {
     address.setX(0,base);
     address.needsUpdate = true;
     const m = this.transform;
-    m.position.set(point.x,.19,point.z);
+    m.position.set(point.x,kind === 'bastion' ? this.landscape.sea : .19,point.z);
     m.rotation.set(0,yaw,0);
     m.scale.set(fit,1,fit);
     m.updateMatrix();
@@ -209,7 +209,7 @@ export class Battlefield {
     const fit = spec.size ? batch.fit : walking ? clamp(17/this.view.scale,1.1,1.62) :
       spec.speed && !air && !ship ? clamp(13/this.view.scale,1,1.19) : parkingScale(a);
     const m = this.transform, hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748) : 0;
-    let y = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-fallen*fallen*1.34))+hover : ship ? this.landscape.sea : elevation(a)+.16;
+    let y = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
     let tall = 1;
     if (spec.size) {
       tall = (a.build ? Math.max(.07,1-a.build/a.buildTime) : 1)*Math.max(.02,1-death**1.7);

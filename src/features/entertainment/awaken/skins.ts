@@ -12,7 +12,7 @@ const FOLDER = '/games/awaken/models/';
 const GARRISON = new Set<Kind>(['ares','scorpion','armadillo','zeus','porcupine','dragonfly']);
 
 // `reach` is how far the body of a building extends from its centre.
-export type Skin = { geometry: T.BufferGeometry; rig: Rig; map: T.Texture; metal: number; reach: number };
+export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; map: T.Texture; metal: number; reach: number };
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
 export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
@@ -87,9 +87,12 @@ async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Prom
   const { scene } = await loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb');
   scene.updateMatrixWorld(true);
   const groups = new Map<string, T.BufferGeometry>();
+  // A lighter index over the same vertices, for battles on phones.
+  let low: T.BufferAttribute | null = null;
   let map: T.Texture | null = null, built: { geometry: T.BufferGeometry; rig: Rig } | null = null;
   scene.traverse(node => {
     if (!(node instanceof T.Mesh)) return;
+    if (node.name === 'low') { low = node.geometry.index; return; }
     const geometry = unpack(node);
     if (node.userData.rig) {
       rigged(node, geometry);
@@ -100,12 +103,17 @@ async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Prom
   });
   const { geometry, rig } = built ?? assembled(groups,kind,faction);
   if (!map) throw new Error('Incomplete model ' + kind);
+  const coarse = low && compact() ? new T.BufferGeometry() : geometry;
+  if (coarse !== geometry) {
+    for (const [name, attr] of Object.entries(geometry.attributes)) coarse.setAttribute(name, attr);
+    coarse.setIndex(low);
+  }
   await reduce(map);
   (map as T.Texture).anisotropy = 4;
-  const body = groups.get('body');
+  const body = groups.get('body') ?? (SPECS[kind].size ? geometry : undefined);
   body?.computeBoundingBox();
   const { min, max } = body?.boundingBox ?? new T.Box3(new T.Vector3(-1,0,-1), new T.Vector3(1,1,1));
-  return { geometry, rig, map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
+  return { geometry, coarse, rig, map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
     reach: Math.max(-min.x,max.x,-min.z,max.z) };
 }
 

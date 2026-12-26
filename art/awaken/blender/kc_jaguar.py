@@ -1,68 +1,92 @@
-"""Jaguar, the siege tank: twin long guns, brick armour and a toothed blade."""
-from convoy import *
+"""Jaguar, the heavy tank: a toothed plough, blocks of reactive armour, missile
+boxes on the cheeks and the thickest gun the Kháng Chiến can cast."""
+from kc_fleet import *
 
-if __name__ == '__main__':
-    group('body')
-    with placed(scale=1.1):
-        tracks(.7, 1.17, .32, 6, 44)
-    solid([(s * .56, .24, z) for s in both for z in (-1.1, .96)] + [(s * .56, .52, 1.26) for s in both] +
-          [(s * .58, .8, .62) for s in both] + [(s * .58, .84, -1.12) for s in both] + [(s * .56, .56, -1.26) for s in both], paint, .03)
-    for s in both:
-        solid([(s * a, y, z) for a in (.56, .97) for y, z in ((.58, -1.3), (.7, -1.28), (.58, 1.0), (.7, .92), (.46, 1.3), (.52, 1.3))], paint, .015)
-        headlight(s * .4, .73, 1.0, .062)
-        wire([(s * .3, .66, 1.12), (s * .32, .84, 1.1), (s * .48, .84, 1.1), (s * .5, .65, 1.12)], .014, steel, 4)
-        for i in range(3):
-            box(s * .8, .76, -.86 + i * .44, .3, .14, .4, (plain, canvas, plain)[i], .02)
-        cyl((s * .38, .62, -1.22), (s * .38, .64, -1.4), .075, dark, n=10)
-        box(s * .78, .4, -1.33, .32, .24, .02, rubber)
-    skirts(.985, -1.2, 1.18, 6, .5, .34, marked=(1, 4))
-    bricks(-.54, .54, .775, .74, 5, 3, .098, .19, .46)
-    grille(-.26, .85, -.82, .46, .5)
-    grille(.26, .85, -.82, .46, .5)
-    # Siege blade with a row of teeth.
-    solid([(s * .98, y, z) for s in both for y, z in ((.1, 1.5), (.13, 1.57), (.5, 1.42), (.5, 1.5), (.3, 1.47), (.3, 1.6))], red, .015)
-    for i in range(9):
-        x = -.88 + i * .22
-        solid([(x + s * .05, y, z) for s in both for y, z in ((.18, 1.5), (.18, 1.6), (.3, 1.6))] + [(x, .03, 1.74)], steel)
-    for s in both:
-        solid([(s * a, y, z) for a in (.5, .6) for y, z in ((.3, 1.1), (.42, 1.1), (.26, 1.5), (.4, 1.5))], dark, .01)
-        box(s * .7, .52, 1.46, .3, .05, .1, yellow, .01)
-    for r, x in ((.07, -.2), (.07, .2)):
-        cyl((x - .3, .93, -1.24), (x + .3, .93, -1.24), .115, plain, n=12)
-        for d in (-.18, .18):
-            cyl((x + d - .015, .93, -1.24), (x + d + .015, .93, -1.24), .121, dark, n=12)
+white = material('white', 0xeee9da, .55, wear=.5, dust=.1, edge=.008)
 
-    group('part')
-    cyl((0, .8, -.05), (0, .92, -.05), .56, dark, n=22)
-    # Low wedge turret, brick cheeks and rounded red ears.
-    solid([(s * x, y, z) for s in both for x, y, z in ((.36, .9, .72), (.68, .9, .3), (.7, .9, -.62), (.5, .9, -.86), (.28, 1.24, .46), (.52, 1.3, .1), (.52, 1.32, -.6), (.4, 1.28, -.8))], paint, .03)
-    for s in both:
-        solid([(s * x, y, z) for x, y, z in ((.4, .96, .7), (.7, .96, .3), (.36, 1.16, .56), (.58, 1.18, .24), (.44, .96, .8), (.78, .96, .34), (.4, 1.18, .62), (.64, 1.2, .28))], plain, .015)
-        solid([(s * x, y, z) for x, y, z in ((.7, 1.0, .1), (.78, 1.0, .06), (.78, 1.0, -.56), (.7, 1.0, -.6), (.54, 1.26, .02), (.6, 1.26, -.02), (.6, 1.27, -.5), (.54, 1.28, -.54))], red, .02)
-        smoke(s * .66, 1.12, -.6, s, 4)
-        # Twin guns: sleeve, evacuator and slotted brake.
-        x = s * .26
-        cyl((x, 1.14, .5), (x, 1.17, 1.22), .082, plain, .072, n=14)
-        cyl((x, 1.165, 1.08), (x, 1.18, 1.42), .108, paint, n=14)
-        cyl((x, 1.18, 1.4), (x, 1.2, 2.16), .06, steel, .055, n=12)
-        cyl((x, 1.2, 2.1), (x, 1.206, 2.46), .092, dark, n=12)
-        for q in (2.18, 2.3):
-            box(x, 1.203, q, .2, .06, .06, hole)
-        for z in (.7, .9):
-            cyl((x, 1.147 + (z - .7) * .04, z), (x, 1.148 + (z - .7) * .04, z + .03), .09, red if z < .8 else dark, n=14)
-    box(0, 1.13, .64, .78, .26, .24, dark, .04)
-    box(0, 1.29, .5, .2, .12, .22, paint, .02)
-    box(0, 1.3, .615, .13, .07, .012, glass)
-    # Bustle rack with canvas, crates and a spare wheel.
-    box(0, 1.06, -.98, .92, .26, .24, dark, .02)
-    box(-.2, 1.2, -.98, .42, .16, .24, canvas, .05)
-    box(.24, 1.19, -.98, .3, .14, .22, wood, .01)
-    for s in both:
-        wire([(s * .5, 1.18, -.8), (s * .5, 1.18, -1.12), (0, 1.18, -1.13)], .013, steel, 4)
-    hatch(.24, 1.31, -.2, .16)
-    machinegun(.24, 1.5, -.06, .46)
-    hatch(-.24, 1.31, -.3, .13, plain)
-    aerial(-.46, 1.28, -.68, .85)
-    aerial(.46, 1.28, -.68, .7)
-    models = bake('kc-jaguar', 1024)
-    portrait('kc-jaguar', models, yaw=.62, pitch=.42)
+runninggear(.79, .33, [.78, .44, .1, -.24, -.58, -.9], .165, (1.1, .33, .14), (-1.18, .34, .15), 50, low=.03)
+bone('body')
+# Hull tub, sloped glacis, engine deck.
+solid([(s * .6, y, z) for s in both for y, z in ((.24, .95), (.24, -1.16), (.52, 1.27), (.74, .72), (.74, -.92), (.7, -1.27), (.46, -1.3))], paint, .02)
+mudguard(.6, 1.0, .64, -1.14, 1.12)
+for s in both:
+    # Stowage bins and flexible side skirts with a repaired panel.
+    box(s * .82, .73, -.28, .3, .15, .62, plain, .018)
+    box(s * .82, .73, .38, .3, .13, .5, paint, .018)
+    for z in (-.5, -.08, .22, .54):
+        box(s * .975, .73, z, .012, .05, .03, dark)
+    for i in range(6):
+        z = -.98 + i * .39
+        solid([(s * x, y, z + d) for x, y in ((1.005, .67), (1.035, .67), (1.05, .36), (1.02, .36)) for d in (-.185, .185)], (red if i == 1 and s > 0 else paint if i % 2 else plain), .006)
+        for d in (-.13, .13):
+            cyl((s * 1.03, .62, z + d), (s * 1.05, .62, z + d), .014, steel, n=6)
+    headlight(s * .42, .66, .98, .05)
+    cable([(s * .56, .73, .84), (s * .57, .76, .3), (s * .56, .76, -.4), (s * .5, .78, -.86)])
+    solid([(s * a, y, z) for a in (.47, .56) for y, z in ((.44, 1.26), (.54, 1.24), (.5, 1.33), (.44, 1.32))], dark, .006)
+    fueldrum(s * .27, .74, -1.36, .5, .115)
+bricks([(x, .6 + .075 * r, 1.13 - .165 * r, 0, .42) for r in range(3) for x in (-.4, -.2, 0, .2, .4)], marked=(4, 12))
+grille(0, .755, -.72, .86, .4, 7)
+box(0, .75, -1.02, .8, .02, .1, dark)
+log(0, .6, -1.36, 1.3, .07)
+box(.0, .4, 1.27, .3, .14, .03, plain, .008)
+shovel(.62, .765, .1, .55)
+cyl((0, .73, .02), (0, .8, .02), .52, dark, n=26)
+aerial(0, -.45, .74, -.95, .85, 'body')
+
+# Plough with a jaguar's jaw painted on it.
+for s in both:
+    solid([(s * a, y, z) for a, y, z in ((.44, .3, 1.2), (.56, .3, 1.2), (.44, .42, 1.2), (.56, .42, 1.2), (.44, .24, 1.52), (.56, .24, 1.52), (.44, .38, 1.5), (.56, .38, 1.5))], dark, .012)
+    solid([(s * a, y, z) for a, y, z in ((0, .06, 1.72), (0, .56, 1.52), (0, .06, 1.66), (0, .56, 1.46), (1.1, .06, 1.42), (1.1, .5, 1.3), (1.1, .06, 1.36), (1.1, .5, 1.24))], red, .014)
+    solid([(s * a, y, z) for a, y, z in ((0, .52, 1.55), (0, .6, 1.52), (0, .52, 1.46), (0, .6, 1.44), (1.12, .46, 1.33), (1.12, .54, 1.3), (1.12, .46, 1.22), (1.12, .54, 1.2))], dark, .012)
+    for i in range(5):
+        x, z = s * (.12 + i * .21), 1.71 - (.12 + i * .21) * .272
+        solid([(x + q * .085, y, z + d) for q, y, d in ((-1, .45, -.16), (1, .45, -.16), (0, .2, -.045), (-1, .45, -.12), (1, .45, -.12), (0, .2, -.02))], white, .004)
+        solid([(x + q * .06, y, z + d) for q in both for y, d in ((.13, -.04), (.13, .02), (.02, .02), (.02, .07))], steel, .006)
+
+bone('turret', (0, .8, .02))
+rows = []
+for y, w, f, b in ((.8, .5, .6, .46), (.84, .58, .72, .52), (.95, .6, .7, .54), (1.06, .52, .52, .48), (1.13, .38, .3, .36), (1.155, .2, .12, .2)):
+    rows.append([(w * math.copysign(abs(math.cos(q)) ** .9, math.cos(q)), y, .02 + (f if math.sin(q) > 0 else b) * math.sin(q)) for q in (TAU * i / 24 for i in range(24))])
+surface(rows, paint, bevel=0)
+# Wedges of reactive blocks fan out from the gun.
+blocks = []
+for s in both:
+    for i in range(4):
+        a = .34 + i * .32
+        for r in range(2):
+            blocks.append((s * (.6 - .1 * r) * math.sin(a), .94 + .11 * r, .06 + (.72 - .14 * r) * math.cos(a), s * a, .75 - .3 * r))
+bricks(blocks, size=(.21, .055, .15), marked=(6, 9))
+for s in both:
+    # Jammer lamps beside the gun.
+    box(s * .27, 1.02, .67, .16, .14, .1, dark, .012, yaw=s * .2)
+    cyl((s * .28, 1.02, .71), (s * .285, 1.02, .73), .052, ruby, n=12)
+    dischargers(s * .53, 1.02, .22, s, 4)
+    box(s * .5, .97, -.3, .16, .17, .42, plain, .02, yaw=-s * .35)
+    # Two missiles in a box on each cheek.
+    solid([(s * a, y, z) for a in (.66, .92) for y, z in ((.96, -.42), (1.2, -.46), (.96, .42), (1.2, .38))], green, .02)
+    box(s * .64, 1.05, -.02, .1, .1, .4, dark, .01)
+    for q in both:
+        cyl((s * .79 + q * .064, 1.08, .38), (s * .79 + q * .064, 1.08, .425), .054, dark, n=14)
+        cyl((s * .79 + q * .064, 1.08, .42), (s * .79 + q * .064, 1.08, .47), .046, red, .015, n=12)
+    box(s * .79, 1.0, .1, .27, .05, .06, red, .005)
+for x, z in ((-.2, -.52), (.2, -.52)):
+    box(x, .97, z, .34, .19, .17, canvas, .03)
+bedroll(0, 1.1, -.55, .62, .06)
+log(0, .9, -.68, .9, .05, mat=green)
+hatch(.2, 1.12, -.06, .14)
+hatch(-.22, 1.1, -.08, .125, open_=1)
+machinegun(.2, 1.31, .1, .82, .16)
+box(-.18, 1.17, .3, .13, .12, .16, dark, .014)
+cyl((-.18, 1.18, .38), (-.18, 1.18, .39), .038, glass, n=10)
+redstar(.0, 1.158, -.22, .1)
+net([(.42, 1.1, -.2), (-.44, 1.08, .05), (.0, 1.02, -.62), (-.4, .99, -.45), (.45, 1.05, .22)], 3, .16)
+pennant(1, -.36, 1.05, -.42, 1.0, parent='turret')
+bone('gun', (0, .985, .56), 'turret')
+solid([(s * a, y, z) for s in both for a, y, z in ((.13, .87, .5), (.13, 1.1, .5), (.1, .9, .74), (.1, 1.07, .74))], dark, .02)
+box(0, 1.1, .56, .2, .05, .16, canvas, .016)
+cyl((0, .985, .6), (0, .985, .86), .165, dark, .13, n=18, bevel=.02)
+cannon('barrel0', 0, .985, .72, 1.9, .092, k=.34)
+for q in both:
+    box(q * .098, .985, 2.55, .07, .13, .2, dark, .015)
+box(0, 1.115, 1.0, .1, .06, .22, dark, .012)
+finish('kc-jaguar', scale=1.14)

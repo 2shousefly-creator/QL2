@@ -250,10 +250,12 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
     fragmentShader: fogFragment + `
       uniform float clock;
       uniform sampler2D noise, shore;
+      // Each layer runs on its own heading, so no tile lines up with another.
+      const mat2 port=mat2(.86,.51,-.51,.86), starboard=mat2(.77,-.64,.64,.77);
       float swell(vec2 p){
-        return texture2D(noise,p/vec2(13.,9.)-vec2(clock*.012,clock*.026)).r
-          +texture2D(noise,p/vec2(8.3,6.1)+vec2(clock*.021,-clock*.031)).g*.62
-          +texture2D(noise,p/vec2(3.1,2.3)-vec2(clock*.04,clock*.052)).b*.26;
+        return texture2D(noise,port*p/vec2(33.,17.)-vec2(clock*.006,clock*.016)).r
+          +texture2D(noise,starboard*p/vec2(19.,9.7)+vec2(clock*.011,-clock*.021)).g*.72
+          +texture2D(noise,p/vec2(8.3,4.1)-vec2(clock*.018,clock*.034)).b*.34;
       }
       void main(){
         vec2 p=mapXZ;
@@ -283,7 +285,11 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
         float roll=sin(d*1.35+clock*1.05+fray*5.2+texture2D(noise,p/11.).r*4.);
         float crest=smoothstep(.72,1.,roll)*smoothstep(5.4,.9,d)*smoothstep(.36,.62,texture2D(noise,p/1.7+vec2(0.,clock*.04)).r);
         float edge=smoothstep(.55,.06,d)*(.55+.45*texture2D(noise,p/1.2).g);
-        float cap=smoothstep(.72,.86,texture2D(noise,p/vec2(4.6,1.9)+vec2(clock*.02,clock*.012)).b+(h-1.)*.24)*deep*.55;
+        // White horses: flecks on the crests of the swell, where the wind is.
+        vec2 q=starboard*p;
+        float gust=smoothstep(.44,.66,texture2D(noise,port*p/71.+clock*.004).g);
+        float fleck=texture2D(noise,q/vec2(5.9,1.7)+vec2(clock*.02,clock*.03)).b*.6+texture2D(noise,port*p/vec2(3.1,1.3)-clock*.02).r*.4;
+        float cap=smoothstep(.6,.74,fleck)*smoothstep(1.12,1.36,h)*gust*deep*.7;
         float foam=clamp(edge+crest*.85+cap,0.,1.);
         c=mix(c,${glsl(water.foam)}*1.35+.1,foam*.86);
         gl_FragColor=vec4(veil(c),smoothstep(0.,.35,d)*mix(.6,.9,smoothstep(.3,6.,d))+foam*.1);

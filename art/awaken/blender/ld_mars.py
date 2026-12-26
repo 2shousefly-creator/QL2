@@ -1,80 +1,52 @@
-"""Mars, the assault tank: four track pods under a faceted ceramic turret."""
-from federation import *
+"""Mars, the assault gun: eight airless wheels under one oversized cannon."""
+from ld_fleet import *
 
+wheels(.77, .24, [.86, .32, -.26, -.8], .24, airless(.2), steer=.7)
+bone('body')
+slab([(.58, .3, .98), (.62, .3, -1.02), (.66, .5, 1.17), (.64, .62, -1.14), (.58, .84, .5), (.62, .9, -1.1), (.36, .62, 1.16)], graphite, .02)
+# White shell folded over the wheels.
+slab([(.92, .6, .96), (.6, .54, 1.19), (.92, .62, -1.1), (.82, .86, .52), (.7, .96, .3), (.74, 1.0, -1.02), (.5, .72, .98), (.66, .76, -1.18)], hull_, .02)
+for s in both:
+    # Wheel arches cut between plates.
+    for i, z in enumerate((.59, .03, -.53)):
+        solid([(s * x, y, c) for x, y, c in ((.86, .62, z - .13), (.86, .62, z + .13), (.935, .56, z - .12), (.935, .56, z + .12), (.9, .32, z - .045), (.9, .32, z + .045), (.8, .32, z - .04), (.8, .32, z + .04))], cobalt if i == 1 else grey, .01)
+    wire([(s * .925, .655, .92), (s * .925, .67, -1.06)], .013, glow, 4)
+    lightbar(s * .55, .62, 1.155, .24, yaw=s * .2)
+    lightbar(s * .55, .74, -1.19, .22, yaw=math.pi, mat=hot)
+    solid([(s * x, y, z) for x, y, z in ((.79, .885, .1), (.79, .885, -.5), (.735, .975, .06), (.735, .985, -.46), (.803, .892, .1), (.803, .892, -.5), (.748, .982, .06), (.748, .992, -.46))], cobalt, .004)
+    vent(s * .5, 1.0, -.82, .3, .3, 5)
+    panels([(s * .52, .985, .1, .24, .26, 0, -.04, 0)])
+    lens(s * .8, .84, .66, .03, visor, yaw=s * .5)
+# Slim windscreen band for the driver.
+solid([(s * a, y, z) for s in both for a, y, z in ((.44, .79, .84), (.38, .87, .64), (.44, .8, .86), (.38, .885, .655))], visor, .003)
+box(0, .5, 1.17, .5, .1, .03, graphite, .008)
+for i in range(4):
+    box(-.18 + i * .12, .5, 1.19, .05, .06, .02, grey)
+hatch(0, .98, .3, .001)
+emblem(0, 1.003, -.82, .13)
+# Rear ramp.
+box(0, .68, -1.185, .5, .36, .02, grey, .01)
+cyl((0, .95, -.16), (0, 1.02, -.16), .42, graphite, n=24)
 
-def pod(x, z, half=.5, width=.3, y=.0, face=1):
-    """One independent track unit."""
-    loop = [(.03, -half * .72), (.03, half * .72), (.2, half), (.42, half * .7), (.42, -half * .7), (.2, -half)]
-    pts = [Vector((b, a, 0)) for a, b in loop]
-    lens = [(pts[(i + 1) % 6] - pts[i]).length for i in range(6)]
-    total, links = sum(lens), 18
-    for q in (-.27, .27):
-        cyl((x - width * .4, .2, z + q * half * 1.6), (x + width * .4, .2, z + q * half * 1.6), .15, dark, n=11)
-        cyl((x + face * width * .4, .2, z + q * half * 1.6), (x + face * width * .5, .2, z + q * half * 1.6), .09, white, .07, n=9)
-    for k in range(links):
-        d, i = total * k / links, 0
-        while d > lens[i]:
-            d -= lens[i]
-            i += 1
-        t = (pts[(i + 1) % 6] - pts[i]).normalized()
-        c = pts[i] + t * d
-        box(x, c.y, c.x + z, width, .05, total / links * .76, rubber if k % 2 else dark, pitch=-math.atan2(t.y, t.x))
-    # Guard wraps the top run and carries a cobalt recognition stripe.
-    solid([(x + s * width * a, b, z + c) for s in both for a, b, c in ((.56, .42, -half * .98), (.56, .42, half * .98), (.42, .6, -half * .74), (.42, .6, half * .74), (.56, .34, -half * 1.02), (.56, .34, half * 1.02))], white, .015)
-    box(x, .605, z, width * .46, .02, half * 1.2, blue, .005)
-
-
-def hull(paint_mat):
-    solid([(s * x, y, z) for s in both for x, y, z in ((.5, .24, .84), (.52, .24, -.9), (.56, .5, 1.08), (.6, .5, -1.08), (.5, .72, .5), (.52, .76, -.95), (.44, .74, .4))], paint_mat, .025)
-
-
-if __name__ == '__main__':
-    group('body')
-    for s in both:
-        for z in (-.57, .57):
-            pod(s * .76, z, .5, .32, face=s)
-        box(s * .74, .42, 0, .22, .22, .16, graphite, .02)
-        box(s * .86, .44, 0, .02, .1, .09, cyan)
-        cyl((s * .3, .56, 1.0), (s * .3, .555, 1.07), .055, dark, n=10)
-        cyl((s * .3, .556, 1.06), (s * .3, .555, 1.075), .042, lamp, n=10)
-        solid([(s * x, y, z) for x, y, z in ((.12, .6, .9), (.44, .6, .9), (.12, .735, .56), (.44, .735, .56), (.12, .64, .92), (.44, .64, .92), (.12, .775, .58), (.44, .775, .58))], blue, .01)
-        cyl((s * .34, .52, -1.04), (s * .34, .52, -1.13), .07, dark, n=10)
-        cyl((s * .34, .52, -1.12), (s * .34, .52, -1.135), .05, ember, n=10)
-    hull(white)
-    box(0, .7, .72, .2, .05, .3, graphite, .01, pitch=.36)
-    box(0, .77, -.76, .74, .035, .36, dark, .008)
-    for i in range(6):
-        box(0, .79, -.9 + i * .056, .66, .022, .028, steel, pitch=.5)
-    cyl((0, .7, -.08), (0, .78, -.08), .46, dark, n=20)
-
-    group('part')
-    # Faceted shell, sloped on every side, over a graphite collar.
-    octa(0, -.12, .5, .52, .18, .76, .84, graphite, 1.0, .01)
-    solid([(s * x, y, z) for s in both for x, y, z in ((.24, .82, .54), (.54, .82, .22), (.56, .84, -.42), (.36, .84, -.72), (.17, 1.0, .4), (.34, 1.08, .06), (.36, 1.1, -.36), (.26, 1.08, -.58))], white, .025)
-    for s in both:
-        solid([(s * x, y, z) for x, y, z in ((.5, .86, .2), (.575, .87, .14), (.59, .87, -.38), (.52, .87, -.44), (.38, 1.06, .02), (.43, 1.05, .02), (.44, 1.06, -.32), (.38, 1.08, -.34))], blue, .012)
-        solid([(s * x, y, z) for x, y, z in ((.18, .86, .56), (.4, .86, .37), (.12, 1.0, .41), (.28, 1.02, .26), (.18, .88, .6), (.42, .88, .4), (.12, 1.03, .43), (.29, 1.05, .28))], white, .012)
-        for i in range(2):
-            cyl((s * .47, .98, -.46 - i * .1), (s * .56, 1.06, -.42 - i * .1), .036, dark, n=8)
-    solid([(s * x, y, z) for s in both for x, y, z in ((.1, .84, .52), (.1, 1.0, .42), (.085, .85, .72), (.085, .98, .68))], graphite, .015)
-    # Squared recoil sleeve and a heavy double-baffle brake.
-    box(0, .915, .86, .13, .13, .34, white, .02)
-    box(0, .985, .86, .06, .02, .28, blue)
-    cyl((0, .918, 1.0), (0, .93, 1.44), .05, steel, .046, n=12)
-    box(0, .933, 1.5, .17, .13, .17, graphite, .022)
-    for q in (-.035, .035):
-        box(0, .933, 1.5 + q, .18, .075, .03, hole)
-    cyl((0, .933, 1.57), (0, .934, 1.63), .056, graphite, n=10)
-    box(0, .95, -.74, .56, .16, .14, graphite, .025)
-    box(0, .95, -.815, .34, .06, .02, cyan)
-    # Commander's sight, hatch and a remote gun.
-    cyl((.17, 1.07, -.2), (.17, 1.13, -.2), .13, white, n=14, bevel=.012)
-    cyl((.17, 1.13, -.2), (.17, 1.145, -.2), .085, blue, n=12)
-    box(-.17, 1.13, -.06, .14, .13, .16, graphite, .018)
-    box(-.17, 1.145, .025, .1, .06, .015, cyan)
-    box(-.17, 1.2, -.36, .08, .09, .2, dark, .012)
-    cyl((-.17, 1.215, -.27), (-.17, 1.22, .06), .016, steel, n=6)
-    cyl((-.17, 1.08, -.36), (-.17, 1.17, -.36), .07, white, .05, n=10)
-    cyl((.32, 1.05, -.56), (.34, 1.7, -.64), .009, dark, .004, n=4)
-    models = bake('ld-mars', 1024)
-    portrait('ld-mars', models, yaw=.62, pitch=.42)
+bone('turret', (0, 1.0, -.16))
+# Crewless house built around the breech, with a counterweight behind.
+slab([(.22, 1.02, .5), (.5, 1.02, .16), (.5, 1.02, -.5), (.24, 1.14, .6), (.58, 1.16, .14), (.54, 1.16, -.58), (.2, 1.42, .2), (.34, 1.46, .0), (.36, 1.46, -.46)], hull_, .02)
+pair([(.27, 1.06, .52), (.27, 1.28, .42), (.54, 1.08, .18), (.44, 1.32, .12), (.285, 1.06, .57), (.285, 1.29, .46), (.57, 1.08, .2), (.47, 1.33, .14)], cobalt, .006)
+slab([(.44, 1.06, -.5), (.44, 1.4, -.48), (.36, 1.1, -.86), (.36, 1.36, -.84)], graphite, .015)
+slab([(.3, 1.14, -.85), (.3, 1.32, -.85), (.28, 1.14, -.875), (.28, 1.32, -.875)], cobalt, .006)
+for s in both:
+    tubes(s * .46, 1.34, -.16, s, 3, 1.2)
+    wire([(s * .585, 1.17, .08), (s * .555, 1.17, -.54)], .012, glow, 4)
+    # Rocket cells on the flanks of the house.
+    solid([(s * a, y, z) for a, y, z in ((.52, 1.2, -.44), (.74, 1.18, -.44), (.52, 1.42, -.42), (.72, 1.42, -.42), (.54, 1.2, .1), (.74, 1.18, .06), (.5, 1.42, .06), (.72, 1.42, .02))], grey, .012)
+    for y in (1.25, 1.35):
+        cyl((s * .635, y, .04), (s * .635, y, .09), .038, amber, .02, n=11)
+optic(-.16, 1.46, -.02, 1.0)
+hatch(.15, 1.455, -.22, .11)
+aerial(0, -.32, 1.44, -.42, .55, 'turret')
+aerial(1, .32, 1.44, -.42, .45, 'turret')
+bone('gun', (0, 1.2, .3), 'turret')
+solid([(s * a, y, z) for s in both for a, y, z in ((.2, 1.05, .34), (.2, 1.36, .24), (.13, 1.08, .82), (.13, 1.32, .8))], graphite, .016)
+box(0, 1.35, .56, .14, .05, .3, cobalt, .01)
+barrel('barrel0', 0, 1.2, .76, 1.62, .078, k=.32, coil=3)
+finish('ld-mars', scale=1.03)

@@ -1,8 +1,8 @@
 import {
-  APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, TURRETS, VOLLEY_COST, X, Z,
+  APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
   clamp, dist2, heading, isAA, isShip, mounts, racks, shortTurn, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
-import { alive, aimHeight, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
+import { alive, aimHeight, canHit, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 // One gun house of a battleship, turned relative to the hull.
@@ -34,13 +34,15 @@ export const laterState = (kind: Kind) => ({
   posture: 0, movedAt: -Infinity, wading: false,
   // Ground left to give before a unit stops backing away from an attacker.
   leash: LEASH, backing: false, menace: null as Actor | null,
+  // Bearing of a missile launcher with a mind of its own.
+  sky: 0,
   ambush: 0, fresh: true, guarded: false, nextSpecial: 0, streak: 0, streakOn: null as Actor | null,
   mines: kind === 'scorpion' ? MINES : 0, digs: [] as Point[], digging: 0,
   turrets: kind === 'neptune' ? TURRETS.map((): Turret => ({ turn: 0, reload: 0, kick: 0, target: null })) : [] as Turret[],
 });
 export type CombatState = ReturnType<typeof combatState>;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
-  a.spec.airDefense && b?.spec.air && (b.spec.group === 4 || a.kind === 'njord') ? a.spec.airDefense.range :
+  a.spec.airDefense && b?.spec.air && (b.spec.group === 4 || a.kind === 'njord' || a.kind === 'bastion') ? a.spec.airDefense.range :
     a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
 export const domeActive = (a: Actor, now: number) => a.kind === 'atlas' && alive(a) &&
   now - Math.max(a.lastFire,a.lastHit,a.lastTargeted) < 5-1e-6;
@@ -85,13 +87,13 @@ function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
   const mount = rack ?? (a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind]);
   const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16;
   if (!mount) return { x:a.x, z:a.z, y:base+a.spec.height*.74, lateral:0 };
-  const house = turret == null ? null : TURRETS[turret], aim = house == null ? rack && a.kind !== 'atlas' ? a.yaw : a.aim : a.yaw+a.turrets[turret!].turn;
-  const cx = a.x+Math.sin(a.yaw)*(house ?? 0), cz = a.z+Math.cos(a.yaw)*(house ?? 0);
+  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? rack && a.kind === 'bastion' ? a.sky : rack && a.kind !== 'atlas' ? a.yaw : a.aim : a.yaw+a.turrets[turret!].turn;
+  const cx = a.x+Math.sin(a.yaw)*ring, cz = a.z+Math.cos(a.yaw)*ring, cells = mount.cells;
   // Salvo racks and missile wings fan their tubes out over the mount.
-  const lateral = gun === 'salvo' ? (tube%5-2)*.3 : gun === 'plasma' ? (tube%2 ? 1 : -1)*(.62+.42*Math.floor(tube/2)) :
+  const lateral = cells ? (tube%cells.row-(cells.row-1)/2)*cells.wide : gun === 'plasma' ? (tube%2 ? 1 : -1)*(.62+.42*Math.floor(tube/2)) :
     mount.side[tube % mount.side.length];
   return { x:cx+Math.sin(aim)*mount.forward+Math.cos(aim)*lateral, z:cz+Math.cos(aim)*mount.forward-Math.sin(aim)*lateral,
-    y:base+mount.height+(gun === 'salvo' ? Math.floor(tube/5)*.26 : 0), lateral };
+    y:base+mount.height+(cells ? Math.floor(tube/cells.row)*cells.high : turret == null ? 0 : TURRET_RISE[turret]), lateral };
 }
 
 type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number };
@@ -139,7 +141,7 @@ export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
   let best: Actor | null = null, bestScore = Infinity, fallback = true;
   for (const u of b.actors) {
     if (u.side === a.side || !alive(u) || !seenBy(u,a.side)) continue;
-    if (missile ? !u.spec.air : u.spec.group === 4 || (a.kind === 'njord' && u.spec.air)) continue;
+    if (missile ? !u.spec.air : u.spec.group === 4 || !canHit(a,u) || ((a.kind === 'njord' || a.kind === 'bastion') && u.spec.air)) continue;
     const d = dist2(a,u);
     if (d > (range+u.radius)**2) continue;
     if (u === a.order?.focus) return u;
@@ -160,9 +162,16 @@ export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
 function intercept(b: Battle, a: Actor) {
   const rack = a.spec.airDefense!;
   a.missileReload = a.missileReload > 0 ? a.missileReload-STEP : 0;
-  if (a.noFire || a.stance === 'silent' || a.missileReload > 1e-6) return;
+  // The launcher of a bastion turns on its own, whatever its torpedoes do.
+  const turns = a.kind === 'bastion';
+  if (a.noFire || a.stance === 'silent' || a.missileReload > (turns ? .6 : 1e-6)) return;
   const target = batteryTarget(b,a,true);
   if (!target) return;
+  if (turns) {
+    const turn = shortTurn(heading(a,target)-a.sky);
+    a.sky += clamp(turn,-STEP*3.4,STEP*3.4);
+    if (a.missileReload > 1e-6 || Math.abs(turn) > .25) return;
+  }
   a.missileBarrel ^= 1;
   launch(b,a,target,target,'rocket',a.spec.damage,a.spec.splash,{ tube:a.missileBarrel });
   a.missileReload += a.spec.cycle / rack.rate;

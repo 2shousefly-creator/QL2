@@ -1,4 +1,4 @@
-import { BUILD_LIMIT, MINES, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, isShip, type Point, type Unit } from './arsenal';
+import { BUILD_LIMIT, MINES, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, isShip, seaborne, type Point, type Unit } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
@@ -19,11 +19,11 @@ export class Enemy {
     this.style = !field.sea ? style : b.paths.linked ? {
       // Every third unit goes to sea where there is a land route as well.
       ...style, roster: style.roster.flatMap((slot,i) => i%3 === 1 ? [slot,[12,13,12,14][(i-1)/3%4]] : [slot]),
-      plan: style.plan.toSpliced(2,0,['shipyard',1,140] as const).concat([['shipyard',2,460]]).sort((a,b) => a[2]-b[2]),
+      plan: style.plan.toSpliced(2,0,['shipyard',1,140] as const).concat([['bastion',1,250],['shipyard',2,460],['bastion',2,520]]).sort((a,b) => a[2]-b[2]),
     } : {
       ...style, roster: [12,9,12,13,b.factions[1] === 'kc' ? 4 : 12,9,12,14,13,10,12,11],
-      plan: [['shipyard',1,30],['factory',1,60],['yard',1,90],['airfield',1,120],['tower',2,150],['shipyard',2,240],['sam',1,280],
-        ['yard',2,300],['runway',1,360],['bunker',1,400],['special',1,440],['sam',2,560],['super',1,900]],
+      plan: [['shipyard',1,30],['factory',1,60],['yard',1,90],['airfield',1,120],['tower',2,150],['bastion',1,180],['shipyard',2,240],['sam',1,280],
+        ['yard',2,300],['runway',1,360],['bastion',2,340],['bunker',1,400],['special',1,440],['bastion',3,520],['sam',2,560],['super',1,900]],
     };
     const {type} = b.goal;
     this.nextWave = type === 'survive' ? 22 : type === 'storm' ? 110 : type === 'trek' ? 75 : b.ai.opening*this.style.opening;
@@ -52,10 +52,13 @@ export class Enemy {
       if (team.cash < s.cost) { reserve = s.cost; break; }
       if (team.count + s.qs > b.cap(1)) continue;
       if (b.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) break;
-      const zone = kind === 'yard' ? profile(kind,b.tech[1].yard,b.factions[1]).zone : 0;
+      // Sea works and the yard that makes room for them go to the coast.
+      const mooring = b.field.moorings[1], coast = !!mooring && (seaborne(kind) || kind === 'yard' && !own.some(a => a.kind === 'yard'));
+      const zone = kind === 'yard' && !coast ? profile(kind,b.tech[1].yard,b.factions[1]).zone : 0;
       // Guns go up on the side the player comes from.
       const ahead = s.gun && kind !== 'super' ? 11 : 0;
-      const p = b.grid.suggest(kind,{x:hq.x+ahead*b.field.facing(1),z:hq.z},1,zone);
+      const from = coast ? mooring : hq;
+      const p = b.grid.suggest(kind,{x:from.x+ahead*b.field.facing(1),z:from.z},1,zone);
       if (!b.build(1,kind,p)) return;
     }
     const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);

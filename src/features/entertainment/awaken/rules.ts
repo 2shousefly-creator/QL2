@@ -23,10 +23,14 @@ function base(b: Battle, side: 0 | 1) {
   put('barracks',0,-6).tier = stage;
   put('tower',12,0);
   if (stage > 1) put('factory',-1.5,7.5).tier = stage-1;
-  if (stage > 1 && b.field.sea) {
-    b.obstacles();
-    const p = b.grid.suggest('shipyard',b.field.moorings[side] ?? home,side);
-    if (!b.grid.footprintError(side,'shipyard',p)) b.spawn('shipyard',side,p.x,p.z).tier = stage-1;
+  if (b.field.sea) {
+    // A yard by the water makes room for building at sea.
+    const mooring = b.field.moorings[side] ?? home;
+    for (const kind of stage > 1 ? ['yard','shipyard'] as const : ['yard'] as const) {
+      b.obstacles();
+      const p = b.grid.suggest(kind,mooring,side);
+      if (!b.grid.footprintError(side,kind,p)) b.spawn(kind,side,p.x,p.z).tier = kind === 'yard' ? 1 : stage-1;
+    }
   }
   if (!side && b.goal.type === 'survive') {
     // Every side of the base can come under fire here.

@@ -1,19 +1,5 @@
 """Liên Đoàn vehicle works: a clean assembly hall with robot arms outside."""
 from federation import *
-from ld_mars import pod, hull
-
-
-def robot(x, z, yaw, reach=1.0):
-    """Six-axis assembly arm on a cobalt plinth."""
-    with placed(x, .1, z, yaw):
-        cyl((0, 0, 0), (0, .16, 0), .3, frame, .26, n=14, bevel=.02)
-        cyl((0, .16, 0), (0, .36, 0), .19, trim, .17, n=12)
-        box(0, .46, 0, .24, .26, .28, yellow, .03)
-        solid([(s * .075, y, z) for s in both for y, z in ((.44, -.08), (.44, .1), (1.18, .1 * reach), (1.14, .3 * reach))], yellow, .02)
-        cyl((-.13, 1.14, .2 * reach), (.13, 1.14, .2 * reach), .12, graphite, n=12)
-        solid([(s * .06, y, z) for s in both for y, z in ((1.05, .16), (1.24, .22), (1.0, .95 * reach), (1.1, .97 * reach))], yellow, .02)
-        cyl((0, 1.06, .94 * reach), (0, .84, 1.04 * reach), .055, steel, .03, n=8)
-        ball(0, .83, 1.05 * reach, .05, .05, .05, cyan, 8, 5)
 
 
 if __name__ == '__main__':

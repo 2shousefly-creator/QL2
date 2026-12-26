@@ -96,7 +96,7 @@ function Orders({ cmd }: Props) {
 
 const shelves = [
   { name: 'Kinh tế và nhà quân', icon: Factory, kinds: ['yard','barracks','factory','special','airfield','runway'] },
-  { name: 'Hải quân', icon: Anchor, kinds: ['shipyard'] },
+  { name: 'Hải quân', icon: Anchor, kinds: ['shipyard','bastion'] },
   { name: 'Phòng thủ', icon: ShieldHalf, kinds: ['tower','bunker','sam'] },
   { name: 'Siêu vũ khí', icon: Radiation, kinds: ['super'] },
 ] as const satisfies readonly { name: string; icon: unknown; kinds: readonly Base[] }[];
@@ -106,7 +106,7 @@ const short = (error: string) => /^Cần HQ/.test(error) ? error.slice(4) : /QS 
 
 function BuildTray({ cmd }: Props) {
   const {b} = cmd, faction = b.factions[0];
-  // The shipyard only makes sense where there is a coast.
+  // Ships only make sense where there is a coast.
   const open = shelves.filter(s => b.field.sea || s.name !== 'Hải quân');
   const [at,setTab] = useState(cmd.buildTab), tab = Math.min(at,open.length-1);
   return <section className="aw-tray" aria-label="Xây dựng">

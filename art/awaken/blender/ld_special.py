@@ -1,6 +1,5 @@
 """Titan works: an open assembly frame with a half-built Atlas inside."""
 from federation import *
-from ld_factory import robot
 
 if __name__ == '__main__':
     group('body')

@@ -10,7 +10,7 @@ export type Frame = { now: number; yaw: number; aim: number; fit: number; dying:
 // how far each change of posture has come.
 export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
-  run: 0, aimed: 0, dig: 0, open: 0, depth: 0, lift: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
+  run: 0, aimed: 0, dig: 0, open: 0, veil: 0, depth: 0, lift: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: 0, shots: new Float64Array(6).fill(-9), spin: 0, loaded: 1,
 });
 export type Memory = ReturnType<typeof memory>;
@@ -32,7 +32,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
     m.at = f.now; m.x = x; m.z = z; m.yaw = f.yaw; m.facing = a.moving ? f.yaw : f.aim;
     m.speed = m.accel = m.turn = m.pitching = m.rolling = m.pitch = m.roll = 0;
     m.run = Number(a.moving); m.fired = a.fired; m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0);
-    m.depth = Number(a.hidden); m.lift = a.posture;
+    m.depth = m.veil = Number(a.hidden); m.lift = a.posture;
     return 0;
   }
   const dt = Math.min(.1, f.now - m.at);
@@ -67,6 +67,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, 10);
   m.dig = towards(m.dig, a.digging > 0 ? 1 : 0, dt, 7);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
+  m.veil = clamp(m.veil + (a.hidden ? dt : -dt) * 1.3, 0, 1);
   m.lift = towards(m.lift, a.posture, dt, 14);
   m.loaded = towards(m.loaded, a.reload < a.spec.cycle * .34 ? 1 : 0, dt, a.reload < a.spec.cycle * .34 ? 6 : 60);
   const facing = a.moving ? f.yaw : f.aim, gap = shortTurn(facing - m.facing);
@@ -337,7 +338,7 @@ export class Puppet {
 
   private vehicle(a: Actor, m: Memory, f: Frame) {
     const { arm } = this, { bones } = this.rig, wreck = f.dying, blown = clamp(wreck / .9, 0, 1);
-    const hum = wreck ? 0 : .005 * Math.sin(f.now * 38 + a.id) + .012 * Math.min(1, Math.abs(m.speed) / 2) * Math.sin((m.left + m.right) * 1.9);
+    const hum = wreck ? 0 : this.props.length ? .045 + .03 * Math.sin(f.now * 2.1 + a.id) : .005 * Math.sin(f.now * 38 + a.id) + .012 * Math.min(1, Math.abs(m.speed) / 2) * Math.sin((m.left + m.right) * 1.9);
     arm.set(this.body, 0, hum, 0, m.pitch + (wreck ? -.05 : 0), 0, m.roll + (wreck ? .06 * (a.id % 2 ? 1 : -1) : 0));
     for (const i of this.wheels) {
       const { at, r = .3, k = 0 } = bones[i], roll = (at[0] > 0 ? m.left : m.right) / r;
@@ -355,6 +356,8 @@ export class Puppet {
     if (guard >= 0) arm.set(guard, 0, 0, 0, 0, .9 * Math.sin(f.now * .7 + a.id));
     const spin = this.bone('drum');
     if (spin >= 0) { m.spin += (f.now - a.lastFire < .4 ? .55 : 0); arm.set(spin, 0, 0, 0, 0, 0, m.spin); }
+    // A hovercraft rides on air and is pushed by propellers.
+    for (const [n, i] of this.props.entries()) arm.set(i, 0, 0, 0, 0, 0, f.now * (13 + 9 * clamp(m.speed / 4, 0, 1)) * (n % 2 ? -1 : 1));
     const shield = this.bone('screen');
     if (shield >= 0) arm.set(shield, 0, 0, 0, 0, f.now * 2.4);
   }
@@ -413,14 +416,14 @@ export class Puppet {
     for (const [i, gun] of a.turrets.entries()) {
       const house = this.bone('turret' + i), barrel = this.bone('gun' + i);
       const target = gun.target, far = target ? Math.hypot(target.x - a.x, target.z - a.z) : 0;
-      arm.set(house, 0, 0, 0, 0, gun.turn);
-      arm.set(barrel, 0, 0, -.32 * gun.kick * gun.kick, target ? -clamp(far * .014, 0, .42) : 0);
+      // A house modelled looking astern turns and lifts the other way round.
+      const back = this.rig.bones[house].k ?? 0, flip = back ? -1 : 1;
+      arm.set(house, 0, 0, 0, 0, gun.turn - back);
+      arm.set(barrel, 0, 0, -.32 * flip * gun.kick * gun.kick, target ? -clamp(far * .014, 0, .42) * flip : 0);
       arm.glow(barrel, gun.kick * .9);
     }
     if (!a.turrets.length) this.lay(a, m, f, f.aim - f.yaw);
-    // The trawler lifts its false deck off the launcher before it fires.
-    const cover = this.bone('cover'), open = ease(clamp(m.lift, 0, 1));
-    if (cover >= 0) arm.set(cover, 0, .1 * open, -1.15 * open);
+    if (a.kind === 'octopus') this.unmask(a, m, f);
     const mast = this.bone('mast');
     if (mast >= 0) arm.set(mast, 0, .5 * m.depth, 0, 0, .8 * Math.sin(f.now * .5 + a.id));
     const rack = this.bone('rack'), fresh = f.now - a.lastFire;
@@ -467,9 +470,40 @@ export class Puppet {
     arm.set(this.bone('head'), 0, 0, 0, 0, (1 - m.aimed) * .5 * Math.sin(t * .6), 0);
   }
 
+  // A fishing boat drops its boards, nets and wheelhouse, and the bridge and
+  // the bow gun of a warship come up from below.
+  private unmask(a: Actor, m: Memory, f: Frame) {
+    const { arm } = this, show = 1 - m.veil;
+    const drop = (name: string, from: number, sink: number, side = 0, fold = 0) => {
+      const t = ease(clamp((show - from) / .6, 0, 1)), i = this.bone(name);
+      if (t > .985) arm.hide(i); else arm.set(i, side * t * .5, -sink * t * t, 0, fold * t, 0, -side * t * .9, 1, 1 - .6 * t, 1);
+    };
+    const rise = ease(clamp((show - .3) / .7, 0, 1));
+    drop('boardL', 0, .9, 1); drop('boardR', .06, .9, -1);
+    drop('mask1', .1, .7); drop('mask0', .22, 1.1); drop('mask2', .02, .3, 0, -1.4);
+    arm.set(this.bone('cover'), 0, 0, 0, -1.9 * ease(clamp(show / .7, 0, 1)), 0, 0, m.veil > .02 ? 1 : 0);
+    arm.set(this.bone('bridge'), 0, -.25 * (1 - rise), 0, 0, 0, 0, .82 + .18 * rise, .06 + .94 * rise, .82 + .18 * rise);
+    const turn = (f.aim - f.yaw) * rise, kick = recoil(f.now - a.lastFire, .05, .5);
+    arm.set(this.bone('fore'), 0, -.3 * (1 - rise), 0, 0, turn, 0, .6 + .4 * rise, .1 + .9 * rise, .6 + .4 * rise);
+    arm.set(this.bone('foregun'), 0, 0, -.18 * kick - .7 * (1 - rise), -.12 * m.aimed - .05 * rise);
+  }
+
+  // Torpedo ring and missile launcher look for their own targets.
+  private bastion(a: Actor, f: Frame) {
+    const { arm } = this, t = f.now * .9 + a.id;
+    arm.set(this.body, 0, .05 * Math.sin(t), 0, .012 * Math.sin(t * .8), 0, .014 * Math.sin(t * .63 + 1));
+    arm.set(this.bone('ring'), 0, 0, 0, 0, f.aim - f.yaw);
+    arm.set(this.part, 0, 0, 0, 0, a.sky - f.yaw);
+    arm.set(this.gun, 0, 0, 0, a.build ? 0 : -.5 - .04 * Math.sin(f.now * .7 + a.id));
+    arm.set(this.dish, 0, 0, 0, 0, f.now * 1.4);
+    // The cell that has just fired stays empty for a moment.
+    if (a.missileReload > .5) arm.hide(this.rounds[a.missileBarrel * (this.rounds.length >> 1)] ?? -1);
+  }
+
   private building(a: Actor, f: Frame, frozen: boolean) {
     const { arm } = this;
     for (let tier = 2; tier <= 5; tier++) if (a.tier < tier) arm.hide(this.bone('tier' + tier));
+    if (a.kind === 'bastion') { this.bastion(a, f); return; }
     if (this.body >= 0 && this.rig.find('hips') < 0) arm.set(this.body);
     const { part } = this;
     if (part < 0) return;
