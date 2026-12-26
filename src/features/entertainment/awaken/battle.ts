@@ -7,10 +7,10 @@ import { difficulty, enemyLevels, hqIncome, profile, type Research } from './car
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Enemy } from './enemy';
 import type { Field } from './fields';
-import { deploy, judge } from './rules';
+import { deploy, judge, merits } from './rules';
 import { thaw, type Frozen } from './snapshot';
 import { CALM, supplied, tempoOf, type Tempo } from './tempo';
-import { canCease, canCommand, flightCost, park, reserveBay, sortie } from './aviation';
+import { canCease, canCommand, divert, flightCost, reserveBay, rollOut, sortie } from './aviation';
 import { Contacts, footprint, formation, layerOf, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
@@ -52,7 +52,9 @@ export type StopOrder = 'hold' | 'silent';
 // in contact when the order came.
 export type Order = Point & { focus: Actor | null; rush: boolean; withdraw?: boolean; route?: Point[]; approach?: Point; center?: Point;
   // A target that has slipped out of sight, to be taken up again on sight.
-  quarry?: Actor; seen?: number };
+  quarry?: Actor; seen?: number;
+  // The top speed of a column that stays together.
+  pace?: number };
 export type Actor = Point & CombatState & {
   id: number; side: Side; faction: Faction; kind: Kind; spec: Profile; radius: number; box: Footprint;
   tier: number; stance: 'free' | StopOrder; assisting: boolean; guardPost: Point | null; upgrading: number; buildTime: number;
@@ -161,6 +163,9 @@ export class Battle {
   effects: Impact[] = [];
   time = 0;
   winner: Side | null = null;
+  // Set at the fall of the enemy headquarters. The mission is won then, and
+  // the player may stay for what is left of the base.
+  secured: { time: number; medals: [boolean, boolean, boolean]; works: number } | null = null;
   alert = '';
   alertUntil = 0;
   readyMessage = '';
@@ -486,7 +491,7 @@ export class Battle {
       a.detour = null;
       a.digs = [];
       a.stuck = a.dodge = a.passUntil = a.digging = 0;
-      if (a.spec.group === 4) a.patrol = { x:p.x, z:p.z };
+      if (a.spec.group === 4) { a.patrol = { x:p.x, z:p.z }; divert(a); }
       if (!a.side && a.cast && a.stance === 'hold') {
         a.cast = null;
         a.cooldown = 0;
@@ -569,11 +574,11 @@ export class Battle {
     if (SPECS[k].group === 4) {
       const slot = reserveBay(this,a.side,a);
       if (!slot) return;
-      const jet = this.spawn(k,a.side,slot.runway.x,slot.runway.z);
-      park(jet,slot.runway,slot.bay);
+      const jet = this.spawn(k,a.side,a.x,a.z);
+      rollOut(this,jet,a,slot.runway,slot.bay);
       a.queue.shift();
       a.production = 0;
-      if (!a.side) this.notify(jet.spec.name + ' sẵn sàng tại Sân Bay');
+      if (!a.side) this.notify(jet.spec.name + ' đã rời xưởng, đang bay về Sân Bay');
       return;
     }
     const face = this.field.facing(a.side ? 1 : 0);
@@ -612,12 +617,26 @@ export class Battle {
   // What one flag brings in per minute.
   get levy() { return Math.round(SITE_INCOME*this.tempo.income); }
 
+  // A headquarters is gone. The enemy's decides the match without ending it.
+  // After that nothing can be lost any more.
+  topple(side: Side) {
+    this.hqs[side] = null;
+    if (this.winner != null) return;
+    if (side) {
+      this.secured ??= { time:this.time, medals:merits(this), works:Math.max(1,this.works.length) };
+      this.enemy.disband();
+    } else if (!this.secured) this.winner = 1;
+    this.updateIncome();
+  }
+  // Every building the enemy still has, finished or not.
+  get works() { return this.actors.filter(a => a.side === 1 && a.spec.size && alive(a)); }
+
   updateIncome() {
     for (const side of [0, 1] as const) {
       const hq = this.hqs[side];
       let income = hq && ready(hq) ? hqIncome(hq.spec,hq.tier) : 0;
       for (const r of this.relays) if (r.owner === side) income += SITE_INCOME;
-      income *= this.tempo.income*(side ? supplied(this.tempo,this.time) : 1);
+      income *= this.tempo.income*(side ? supplied(this.tempo,this.time)*this.ai.wealth : 1);
       this.armies[side].income = Math.round(income);
     }
   }
@@ -888,7 +907,7 @@ export class Battle {
     const last = target || a.order?.route?.length ? 1 : clamp(.4 + Math.sqrt(dist2(a, goal)) * .4, .4, 1);
     const boost = a.boost > this.time+1e-6 ? a.kind === 'vulcan' ? 12 : a.kind === 'piranha' ? 1.3 : 1.2 :
       a.kind === 'salamander' && a.hp < a.spec.hp*.4 ? 1.25 : 1;
-    const speed = Math.min(a.spec.speed * boost * (a.slow > this.time ? .85 : 1) * (a.wading ? .6 : 1) * last * STEP, Math.sqrt(dist2(a, next)));
+    const speed = Math.min(Math.min(a.spec.speed, a.order?.pace ?? Infinity) * boost * (a.slow > this.time ? .85 : 1) * (a.wading ? .6 : 1) * last * STEP, Math.sqrt(dist2(a, next)));
     // Only the wish. Contacts turns the hull and moves it.
     a.pushX = Math.sin(turn) * speed;
     a.pushZ = Math.cos(turn) * speed;
@@ -1171,7 +1190,6 @@ export class Battle {
   }
 
   step() {
-    if (this.winner != null) return;
     this.searches = 0;
     this.time += STEP;
     this.paths.refresh();
@@ -1185,10 +1203,9 @@ export class Battle {
     if (this.tick % this.ai.cadence === 0) this.enemy.think();
     for (const army of this.armies) army.cash += army.income * STEP / 60;
     for (const a of this.actors) {
-      if (this.winner != null) break;
       if (!alive(a)) continue;
       a.oldX = a.x; a.oldZ = a.z;
-      a.oldAim = a.aim; a.oldYaw = a.yaw; a.oldGround = a.ground;
+      a.oldAim = a.aim; a.oldYaw = a.yaw; a.oldGround = a.ground; a.oldLift = a.lift;
       a.pushX = a.pushZ = 0;
       const moving = a.moving;
       a.moving = false;

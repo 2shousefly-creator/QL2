@@ -23,7 +23,7 @@ export const JET_ENERGY = 100;
 export const VOLLEY_COST = 5;
 export const world = (squares: number) => squares * CELL;
 export const MAMMOTH_SPEED = world(9);
-export const APOLLO_SPEED = world(6);
+export const APOLLO_SPEED = world(4.5);
 export const SUPPORT_RANGE = world(5);
 export const artillery = (k: Kind) => k === 'mammoth' || k === 'apollo' || k === 'octopus';
 

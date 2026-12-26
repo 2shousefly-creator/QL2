@@ -172,9 +172,15 @@ function bombard(b: Battle, silo: Actor) {
 }
 
 // Decide whether the mission is over. Losing a headquarters ends it at the
-// moment of the explosion instead.
+// moment of the explosion instead, and the fall of the enemy's wins it while
+// play goes on.
 export function judge(b: Battle, dt: number) {
   if (b.winner != null) return;
+  if (b.secured) {
+    // The last building ends it, or the loss of the last of the player's own.
+    if (!b.works.length || !b.actors.some(a => !a.side && alive(a))) b.winner = 0;
+    return;
+  }
   const {goal} = b;
   for (const camp of b.camps) if (!camp.cleared && camp.garrison.length && !camp.garrison.some(alive)) {
     camp.cleared = true;
@@ -212,8 +218,9 @@ export function judge(b: Battle, dt: number) {
   }
 }
 
-export function medalsOf(b: Battle): [boolean, boolean, boolean] {
-  if (b.winner !== 0) return [false,false,false];
+export const medalsOf = (b: Battle): [boolean, boolean, boolean] => b.winner !== 0 ? [false,false,false] : b.secured?.medals ?? merits(b);
+// What a victory at this very moment is worth.
+export function merits(b: Battle): [boolean, boolean, boolean] {
   const hq = b.hqs[0], health = hq ? hq.hp/hq.spec.hp : 0, par = parTime(b.plan);
   return [true, par ? b.time <= par : health >= .85,
     b.goal.type === 'trek' ? b.actors.filter(a => !a.side && a.spec.speed && alive(a)).length >= b.goal.units+3 : health >= .6];
@@ -224,6 +231,7 @@ export type Progress = { value: string; part: number; foe?: string; urgent?: boo
 const clock = (n: number) => { const s = Math.max(0,Math.ceil(n)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
 export function progressOf(b: Battle): Progress {
   const {goal,score} = b;
+  if (b.secured) { const left = b.works.length; return { value:String(left), part:1-left/b.secured.works }; }
   switch (goal.type) {
     case 'raze': return { value:'', part:0 };
     case 'storm': {
@@ -247,6 +255,7 @@ export function progressOf(b: Battle): Progress {
 
 // Places worth a marker on both maps. A hidden enemy base is not one of them.
 export function targetsOf(b: Battle): (Point & { radius: number; done: boolean })[] {
+  if (b.secured) return b.works.map(a => ({ x:a.x, z:a.z, radius:a.radius+1, done:false }));
   switch (b.goal.type) {
     case 'storm': case 'hold': return b.relays.map(r => ({ x:r.x, z:r.z, radius:SITE_RADIUS, done:r.owner === 0 }));
     case 'trek': return [{ ...b.field.exit!, radius:exitRadius(b), done:false },

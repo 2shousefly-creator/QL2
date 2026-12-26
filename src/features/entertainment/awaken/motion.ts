@@ -10,7 +10,7 @@ export type Frame = { now: number; yaw: number; aim: number; fit: number; dying:
 // how far each change of posture has come.
 export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
-  run: 0, aimed: 0, dig: 0, open: 0, veil: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
+  run: 0, aimed: 0, dig: 0, tip: 0, open: 0, veil: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1, tilt: 0, sky: 0, climb: 0,
 });
 export type Memory = ReturnType<typeof memory>;
@@ -538,8 +538,11 @@ export class Puppet {
   private flyer(a: Actor, m: Memory, f: Frame) {
     const { arm } = this, { bones } = this.rig, jet = a.spec.group === 4, big = a.kind === 'leviathan' || a.kind === 'seraphim';
     const v = clamp(m.speed / Math.max(.5, a.spec.speed / f.fit), -1, 1), fall = f.dying;
-    const pitch = a.landed ? 0 : jet ? .06 * v + (a.target ? .1 : 0) : big ? .05 * v + .012 * Math.sin(f.now * .7 + a.id) : .24 * v + .02 * Math.sin(f.now * 1.5 + a.id);
-    const roll = a.landed ? 0 : clamp(-m.turn * (jet ? .32 : big ? .16 : .24), -.75, .75) + (jet ? 0 : .022 * Math.sin(f.now * 1.9 + a.id * 2));
+    // Nose up in a climb and in the flare, and up on the wheels it is level.
+    const aloft = jet ? clamp(1 + a.lift / 4.11, 0, 1) : 1;
+    if (jet) m.tip = towards(m.tip, clamp(a.vario * (a.vario > 0 ? .1 : .035), -.12, .36), 1 / 60, 6);
+    const pitch = a.landed ? 0 : jet ? (a.target ? .07 : .02) * aloft - m.tip : big ? .05 * v + .012 * Math.sin(f.now * .7 + a.id) : .24 * v + .02 * Math.sin(f.now * 1.5 + a.id);
+    const roll = a.landed ? 0 : clamp(-m.turn * (jet ? .46 * aloft : big ? .16 : .24), -.75, .75) + (jet ? 0 : .022 * Math.sin(f.now * 1.9 + a.id * 2));
     arm.set(this.body, 0, 0, 0, pitch + m.pitch + fall * .7, fall * (big ? .5 : 2.6), roll + fall * (a.id % 2 ? .8 : -.8));
     for (const [n, i] of this.spinners.entries()) {
       // Main rotors turn level, tail rotors turn sideways.
@@ -570,7 +573,8 @@ export class Puppet {
     }
     const gear = this.bone('gear'), burner = this.bone('burner'), bay = this.bone('bayL');
     if (gear >= 0 && !a.landed && a.lift > -2.6) arm.hide(gear);
-    if (burner >= 0) arm.glow(burner, a.landed ? 0 : 1.6 + .4 * Math.sin(f.now * 47));
+    if (burner >= 0) arm.glow(burner, (a.landed || a.leg === 'bench' ? 0 : a.leg === 'spool' ? 2.2 * clamp(1 - (a.legAt - f.now) / .5, 0, 1) :
+      a.leg === 'run' ? 2.6 : a.leg === 'final' ? .5 : 1.6) * (1 + .22 * Math.sin(f.now * 47)));
     if (bay >= 0) {
       const wait = a.nextSpecial - f.now, open = a.nextSpecial > 0 && (wait < .5 && m.aimed > .5 || wait > (a.kind === 'leviathan' ? 6.6 : 10.4));
       m.open = towards(m.open, open || jet && f.now - a.lastFire < .8 ? 1 : 0, 1 / 60, 7);

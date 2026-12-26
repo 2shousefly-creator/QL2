@@ -284,9 +284,15 @@ export function difficulty(rank: number) {
     opening: 65 - fraction * 33,
     interval: 57 - fraction * 31,
     size: 4 + Math.floor(fraction * 7),
-    reserve: 8 + Math.floor(fraction * 10),
+    reserve: 8 + Math.floor(fraction * 14),
+    // Seconds in which its army may grow by one more, and what it earns
+    // compared to the player.
+    growth: 10 - fraction * 3,
+    wealth: 1 + fraction * .5,
     cadence: 81 - Math.floor(fraction * 49),
     tech: Math.floor(rank / 8),
+    // How many attacks it can lead at the same time.
+    fronts: rank < 8 ? 1 : rank < 26 ? 2 : 3,
     // Share of the research ceiling the enemy has reached.
     research: Math.min(.5, rank / 90),
   };

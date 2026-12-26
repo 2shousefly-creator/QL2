@@ -1,4 +1,4 @@
-import { BUILD_LIMIT, CELL, MINES, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, isShip, seaborne, type Point, type Unit } from './arsenal';
+import { BUILD_LIMIT, CELL, MINES, ROSTER, SITE_RADIUS, SPECS, Z, artillery, clamp, dist2, isAA, isShip, seaborne, type Point, type Unit } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
@@ -7,12 +7,28 @@ import { cast, rangeOf } from './combat';
 import { LIT } from './recon';
 import { supplied } from './tempo';
 
+// How the enemy goes about an attack. A push takes one road, a probe a few
+// quick troops to whatever stands alone, a pincer two roads at once. A raid
+// comes round the edge by air, a siege brings its artillery along, and an
+// assault is everything there is.
+type Tactic = 'push' | 'probe' | 'pincer' | 'raid' | 'siege' | 'assault';
+type Column = { units: Actor[]; way: Point[]; goal: Point };
+// One attack from the first order to the last. Its columns gather in front of
+// the base, close up again just short of what the player can see and then go
+// for the target together.
+// It started out with so many troops.
+export type Plot = { tactic: Tactic; stage: 'muster' | 'march'; until: number; size: number; rally: Point[]; columns: Column[] };
+// Where a column closes up, in front of its target, and how much of it has to
+// be there before it goes on.
+const EDGE = 54, CLOSED = .7;
+
 // The commander of side 1. With a base it develops, scouts and attacks under
 // the same rules as the player. Without one it sends columns from the edge.
 export class Enemy {
   wave = 0;
   choice = 0;
   nextWave: number;
+  plots: Plot[] = [];
   private readonly style: typeof STYLES[keyof typeof STYLES];
 
   constructor(private b: Battle) {
@@ -35,7 +51,19 @@ export class Enemy {
   think() {
     const {b} = this, hq = b.hqs[1];
     if (hq) this.lead(hq);
+    else if (b.secured) this.linger();
     else this.assault();
+  }
+
+  // Without a headquarters nobody plans anything any more. Whoever is left
+  // falls back to the buildings that still stand.
+  disband() { this.plots = []; }
+  private linger() {
+    const {b} = this, {works} = b;
+    for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && canCommand(a)) {
+      const post = works.sort((p,q) => dist2(p,a)-dist2(q,a))[0];
+      if (post && dist2(post,a) > 16**2) b.command([a],post);
+    }
   }
 
   private develop(hq: Actor) {
@@ -83,7 +111,9 @@ export class Enemy {
     const {b,style} = this, team = b.armies[1], level = b.hqs[1]!.tier;
     const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
     // Later on it can no longer replace all it loses.
-    const ranks = (b.ai.reserve*style.reserve + Math.min(b.time,b.tempo.wane) / 10)*supplied(b.tempo,b.time);
+    // It never gives up attacking, though. The home guard comes on top.
+    const guard = own.reduce((n,a) => n+(a.guardPost ? a.spec.qs : 0),0);
+    const ranks = Math.max((b.ai.reserve*style.reserve + Math.min(b.time,b.tempo.wane) / b.ai.growth)*supplied(b.tempo,b.time),guard+b.ai.reserve*.7);
     if (team.count >= Math.min(b.cap(1), Math.floor(ranks))) return false;
     const units = ROSTER[b.factions[1]], n = style.roster.length;
     const aa = b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,units[6]) < 3;
@@ -194,7 +224,7 @@ export class Enemy {
   }
 
   private lead(hq: Actor) {
-    const {b,style} = this, ai = b.ai, [target,home] = b.field.homes;
+    const {b} = this, ai = b.ai, [target,home] = b.field.homes;
     this.develop(hq);
     for (const a of b.actors) if (a.side === 1 && a !== b.prize && ready(a) && !a.cast && a.cooldown <= 0) {
       if (a.kind === 'super') {
@@ -203,10 +233,12 @@ export class Enemy {
         if (mark) cast(b, a, mark);
       }
     }
-    const army = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && canCommand(a));
+    const all = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && canCommand(a));
+    this.plots = this.plots.filter(p => this.direct(p,all));
+    const army = all.filter(a => !this.plots.some(p => p.columns.some(c => c.units.includes(a))));
     const intruder = b.actors.find(a => !a.side && seenBy(a,1) && this.near(a,30));
     if (intruder) {
-      const defense = army.filter(a => this.near(a,46) && !a.order?.focus && canHit(a, intruder));
+      const defense = all.filter(a => this.near(a,46) && !a.order?.focus && canHit(a, intruder));
       b.command(defense, intruder, intruder);
       return;
     }
@@ -214,32 +246,160 @@ export class Enemy {
     this.perch(army);
     if (b.goal.type === 'supply' && b.time > 12) this.forage(army);
     if (b.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
-    if (b.time < this.nextWave || army.length < 4) return;
-    const limit = Math.round((ai.size + this.wave * 2) * style.size);
-    const group = army.filter(a => dist2(a,home) < dist2(a,target) && a.ground < 1 && !a.order && !a.cast && !a.digs.length && this.reaches(a,target))
-      .slice(0, Math.min(army.length - 2, limit));
+    // Whoever came through an attack and has nothing left to shoot at goes on
+    // to the heart of the base. Those who took a flag stay there.
+    const strays = army.filter(a => !a.order && !a.target && !a.cast && a.spec.group !== 4 && dist2(a,home) > dist2(a,target) && b.time-a.movedAt > 4 &&
+      !b.relays.some(r => dist2(r,a) < (SITE_RADIUS+4)**2) && this.reaches(a,target));
+    if (strays.length) this.charge(strays,target);
+    if (b.time < this.nextWave || army.length < 4 || this.plots.length >= ai.fronts) return;
+    this.plan(army,home,target);
+  }
+
+  // Waiting around the base. In a crowded camp many are still looking for a
+  // place to stand.
+  private spare(a: Actor) { return !a.order || !a.order.focus && !a.order.route?.length && this.near(a,56) && this.near(a.order,32); }
+
+  // Which way of attacking comes next. The choice widens from mission to
+  // mission, and every few attacks all of the army goes at once.
+  private tactic(ready: Actor[]): Tactic {
+    const {b,wave} = this, {index,style} = b.plan, {tech} = b.ai;
+    if (index > 1 && wave % (index < 12 ? 4 : 3) === 2) return 'assault';
+    const deck: Tactic[] = ['push'];
+    if (index > 1) deck.push('probe');
+    if (index > 4 && (b.field.lanes.length > 1 || b.field.sea)) deck.push('pincer');
+    if (tech > 0 && ready.filter(a => a.spec.group === 3).length > 1) deck.push('raid');
+    if (index > 10 && ready.some(a => artillery(a.kind))) deck.push('siege');
+    // Every style has a favourite.
+    const pet = ({ steady:'pincer', rush:'probe', turtle:'siege', air:'raid' } as const)[style];
+    if (deck.includes(pet)) deck.push(pet);
+    return deck[(b.setup.seed+wave*7) % deck.length];
+  }
+
+  private plan(army: Actor[], home: Point, target: Point) {
+    const {b,style} = this, {ai,field} = b, {lanes} = field, {wave} = this;
+    const limit = Math.round((ai.size+wave*2)*style.size);
+    const free = army.filter(a => a.spec.group !== 4 && dist2(a,home) < dist2(a,target) && a.ground < 1 && this.spare(a) && !a.cast && !a.digs.length && this.reaches(a,target));
+    const late = b.time-this.nextWave > ai.interval*1.5;
+    let tactic = this.tactic(free);
+    // Everything at once has to be worth the name. It waits for more troops,
+    // though not for ever.
+    if (tactic === 'assault' && free.length < limit*.75) { if (!late) return; tactic = 'push'; }
+    const room = Math.max(0,army.length-(tactic === 'assault' ? 3 : 2));
+    const pool = tactic === 'raid' ? free.filter(a => a.spec.group === 3) :
+      tactic === 'probe' ? free.filter(a => !artillery(a.kind) && !isShip(a.kind)).sort((p,q) => q.spec.speed-p.spec.speed) :
+      tactic === 'siege' ? free.sort((p,q) => Number(artillery(q.kind))-Number(artillery(p.kind))) : free;
+    const group = pool.slice(0,Math.min(room,tactic === 'assault' ? Math.round(limit*1.6) : tactic === 'probe' ? 3+Math.floor(ai.tech/2) : limit));
     // A cautious commander waits until the column is worth sending.
-    if (group.length < Math.max(2,Math.min(10,limit*(style.size > 1 ? .6 : .25)))) return;
-    const lanes = b.field.lanes;
-    for (const [index, unit] of group.entries()) {
-      // Seasoned armies split off a second approach. Sight-driven combat
-      // interrupts the route without overwriting the next waypoint.
-      if (isShip(unit.kind)) {
-        // The fleet heads for the player's anchorage, then shells the coast.
-        const mooring = b.field.moorings[0] ?? target;
-        b.command([unit],{ x:mooring.x+(index%3-1)*4, z:mooring.z+(index%2)*4 });
-        unit.order!.route = [{ ...target }];
-        continue;
-      }
-      const flank = ai.tech >= 3 && index % 3 === 2 ? 1 : 0;
-      const lane = [...lanes[(b.setup.seed + this.wave + flank) % lanes.length]].reverse();
-      const z = (index % 3 - 1) * 1.45;
-      const [first,...rest] = lane.map(p => ({ x:p.x, z:p.z+z }));
-      b.command([unit], first);
-      unit.order!.route = [...rest, { ...target }];
+    if (group.length < (tactic === 'raid' ? 2 : tactic === 'probe' ? 3 : Math.max(2,Math.min(10,limit*(style.size > 1 ? .6 : .35))))) { if (tactic === 'raid' || tactic === 'probe') this.wave++; return; }
+    const lane = (n: number) => [...lanes[(b.setup.seed+wave+n) % lanes.length]].reverse().map(p => ({ x:p.x, z:p.z }));
+    const fleet = group.filter(a => isShip(a.kind)), troops = group.filter(a => !isShip(a.kind));
+    const columns: Column[] = [];
+    if (tactic === 'raid') {
+      // Along the edge of the map, then in from the side.
+      const z = ((b.setup.seed+wave)%2 ? -1 : 1)*(Z-9);
+      columns.push({ units:troops, way:[{ x:home.x*.55, z },{ x:target.x*.8, z }], goal:this.weakSpot(target) });
+    } else if (tactic === 'probe') columns.push({ units:troops, way:lane(1), goal:this.weakSpot(target) });
+    else {
+      // Seasoned armies split off a second approach.
+      const fork = lanes.length > 1 && troops.length > 5 && (tactic === 'pincer' || ai.tech > 2 && tactic === 'assault');
+      const [main,flank] = fork ? [troops.filter((_,i) => i%(tactic === 'pincer' ? 2 : 3) !== 1),troops.filter((_,i) => i%(tactic === 'pincer' ? 2 : 3) === 1)] : [troops,[]];
+      for (const [n,units] of [main,flank].entries()) if (units.length) columns.push({ units, way:lane(n), goal:target });
+      // The fleet heads for the player's anchorage, then shells the coast.
+      if (fleet.length) columns.push({ units:fleet, way:[{ ...(field.moorings[0] ?? target) }], goal:target });
     }
+    const plot: Plot = { tactic, stage:'muster', until:b.time+(tactic === 'assault' ? 40 : 24), size:group.length, rally:[], columns };
+    for (const c of columns) {
+      // Close up in front of the base first, unless speed is the point of it.
+      const ahead = c.way[0], d = Math.sqrt(dist2(home,ahead)) || 1, step = Math.min(30,d*.6);
+      const camp = isShip(c.units[0].kind) ? field.moorings[1] ?? home : { x:home.x+(ahead.x-home.x)*step/d, z:home.z+(ahead.z-home.z)*step/d };
+      plot.rally.push(b.paths.of(c.units[0].kind).snap(camp,c.units[0]));
+      // The way ends just out of sight of the target.
+      const last = [...c.way].reverse().find(p => dist2(p,c.goal) > (EDGE+6)**2) ?? camp, gap = Math.min(1,EDGE/(Math.sqrt(dist2(last,c.goal)) || 1));
+      c.way = c.way.filter(p => dist2(p,c.goal) > (EDGE+6)**2);
+      c.way.push({ x:c.goal.x+(last.x-c.goal.x)*gap, z:c.goal.z+(last.z-c.goal.z)*gap });
+    }
+    this.plots.push(plot);
+    if (tactic === 'probe' || group.length < 5) this.march(plot);
+    else plot.columns.forEach((c,i) => b.command(c.units,plot.rally[i]));
     this.wave++;
-    this.nextWave = b.time + Math.max(20, (ai.interval - this.wave * 2) * style.interval);
+    this.nextWave = b.time+Math.max(20,(ai.interval-this.wave*2)*style.interval);
+  }
+
+  // The nearest thing of the player's that stands by itself: a flag, or a
+  // building away from the headquarters that a scout has seen.
+  private weakSpot(target: Point): Point {
+    const {b} = this, home = b.field.homes[1], marks: Point[] = [
+      ...b.relays.filter(r => r.owner === 0),
+      ...b.actors.filter(a => !a.side && a.spec.size && !a.spec.gun && a.kind !== 'hq' && seenBy(a,1)),
+    ];
+    return marks.sort((p,q) => dist2(p,home)-dist2(q,home))[0] ?? target;
+  }
+
+  private march(plot: Plot) {
+    const {b} = this;
+    plot.stage = 'march';
+    let longest = 0;
+    for (const c of plot.columns) {
+      const [first,...rest] = c.way;
+      b.command(c.units,first);
+      let from = c.units[0] as Point, length = 0;
+      for (const p of c.way) { length += Math.sqrt(dist2(from,p)); from = p; }
+      // Nobody runs ahead of the others.
+      const pace = Math.min(...c.units.map(a => a.spec.speed));
+      for (const [i,a] of c.units.entries()) if (a.order) {
+        const z = (i%3-1)*1.45;
+        a.order.pace = pace;
+        if (rest.length) a.order.route = rest.map(p => ({ x:p.x, z:p.z+z }));
+      }
+      longest = Math.max(longest,length/pace);
+    }
+    plot.until = b.time+Math.min(150,12+longest*1.15);
+  }
+
+  // Straight at the target. Ships stop at the anchorage on the way.
+  private charge(units: Actor[], goal: Point) {
+    const {b} = this, fleet = units.filter(a => isShip(a.kind)), mooring = b.field.moorings[0] ?? goal;
+    b.command(units.filter(a => !isShip(a.kind)),goal);
+    b.command(fleet,mooring);
+    for (const a of fleet) if (a.order) a.order.route = [{ ...goal }];
+  }
+
+  // Moves an attack on when its columns have closed up or time runs out. Says
+  // whether it still needs leading.
+  private direct(plot: Plot, able: Actor[]) {
+    const {b} = this;
+    for (const c of plot.columns) c.units = c.units.filter(a => alive(a) && able.includes(a));
+    const spots = plot.columns.map((c,i) => plot.stage === 'muster' ? plot.rally[i] : c.way[c.way.length-1]);
+    const closed = plot.columns.every((c,i) => c.units.filter(a => dist2(a,spots[i]) < (14+c.units.length*.5)**2).length >= c.units.length*CLOSED);
+    const left = plot.columns.reduce((n,c) => n+c.units.length,0);
+    if (!left) return false;
+    // Beaten on the way, a seasoned commander takes the rest back to go again
+    // with the next attack.
+    if (plot.stage === 'march' && b.ai.tech > 0 && plot.tactic !== 'assault' && left < plot.size*.45) {
+      const home = b.field.homes[1];
+      for (const c of plot.columns) b.command(c.units,isShip(c.units[0]?.kind ?? 'hq') ? b.field.moorings[1] ?? home : home,null,true);
+      return false;
+    }
+    if (!closed && b.time < plot.until) return true;
+    if (plot.stage === 'muster') {
+      plot.columns = plot.columns.filter(c => c.units.length);
+      this.march(plot);
+      return true;
+    }
+    for (const c of plot.columns) this.charge(c.units,c.goal);
+    // Fighters take off in time to be there with the others.
+    const jets = able.filter(a => a.spec.group === 4 && a.landed);
+    if (jets.length && plot.tactic !== 'probe') this.scramble(jets,plot.columns[0]?.goal ?? b.field.homes[0]);
+    if (plot.tactic === 'assault' && left > 4) b.notify('⚠ Địch dồn toàn quân tổng tấn công',4);
+    return false;
+  }
+  private scramble(jets: Actor[], goal: Point) {
+    const {b} = this, near = (u: Actor) => dist2(u,goal) < 60**2;
+    for (const jet of jets) {
+      const seen = b.actors.filter(u => !u.side && alive(u) && seenBy(u,1) && near(u) && canHit(jet,u));
+      const mark = seen.sort((p,q) => q.spec.cost-p.spec.cost)[0];
+      b.command([jet],mark ?? goal,mark ?? null);
+    }
   }
 
   // Draw a column from this commander's roster, within a population budget.
@@ -308,9 +468,12 @@ export class Enemy {
     if (b.armies[1].count > 40+i*.7) { this.nextWave = b.time+6; return; }
     // Columns stop growing and come less often once supplies run down.
     const {wane} = b.tempo, spent = 1-supplied(b.tempo,b.time), growth = this.wave*Math.min(1,wane/b.time);
-    const budget = siege ? 3 + i*.08 + growth*(.45 + i*.014)*b.tempo.swell : (3.5 + i*.13 + growth*.35)*(1-spent*.7)/Math.sqrt(b.tempo.lull);
-    const {entries} = b.field, fronts = siege ? clamp(1+Math.floor(this.wave/3),1,3) : 1;
-    for (const [n,kind] of this.muster(budget*style.size).entries()) {
+    const budget = siege ? 3 + i*.062 + growth*(.45 + i*.011)*b.tempo.swell : (3.5 + i*.13 + growth*.35)*(1-spent*.7)/Math.sqrt(b.tempo.lull);
+    // Every so often they come from all sides at once, and the attacks in
+    // between are a little smaller for it.
+    const {entries} = b.field, all = type !== 'trek' && i > 3 && (siege ? this.wave % 7 === 6 : this.wave % 5 === 4);
+    const fronts = all ? Math.min(4,entries.length) : siege ? clamp(1+Math.floor(this.wave/3),1,3) : i > 7 && this.wave % 3 === 1 ? 2 : 1;
+    for (const [n,kind] of this.muster(budget*style.size*(all ? siege ? 1.2 : 1.4 : i > 3 && type !== 'trek' ? .9 : 1)).entries()) {
       const {gates} = b.field, doors = isShip(kind) && gates.length ? gates : entries;
       const gate = doors[(b.setup.seed + this.wave + n % fronts) % doors.length];
       const p = b.vacancy(kind,isShip(kind) ? b.paths.of(kind).snap(gate) : gate,0,1);
@@ -322,6 +485,7 @@ export class Enemy {
     this.wave++;
     const pause = siege ? 40-fraction*13 : type === 'storm' ? 78-fraction*24 : 58-fraction*16;
     this.nextWave = b.time + pause*style.interval*(1+spent)*b.tempo.lull;
-    if (siege) b.notify('Đợt tấn công ' + this.wave);
+    if (all) b.notify('⚠ Đợt ' + this.wave + ' · Địch tổng tấn công từ mọi phía',4);
+    else if (siege) b.notify('Đợt tấn công ' + this.wave);
   }
 }

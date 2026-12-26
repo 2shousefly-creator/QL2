@@ -34,10 +34,10 @@ export type Tempo = {
 export const CALM: Tempo = { cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, summit: 5, wane: Infinity, lull: 1, swell: 1, crate: 120, relaunch: 0 };
 
 const styles: Record<Style, Pick<Tempo, 'cash' | 'income' | 'guard' | 'guns' | 'wane'>> = {
-  steady: { cash: 150, income: 1.15, guard: 7, guns: 1, wane: 330 },
-  rush: { cash: 50, income: 1.1, guard: 9, guns: 2, wane: 360 },
-  turtle: { cash: 250, income: 1.25, guard: 8, guns: 1, wane: 300 },
-  air: { cash: 150, income: 1.2, guard: 8, guns: 1, wane: 330 },
+  steady: { cash: 150, income: 1.15, guard: 6, guns: 1, wane: 330 },
+  rush: { cash: 50, income: 1.1, guard: 8, guns: 2, wane: 360 },
+  turtle: { cash: 250, income: 1.25, guard: 7, guns: 1, wane: 300 },
+  air: { cash: 150, income: 1.2, guard: 7, guns: 1, wane: 330 },
 };
 const goals: Partial<Record<GoalType, Partial<typeof styles[Style]>>> = {
   storm: { cash: 400, income: 1.3, wane: 300 },
@@ -48,16 +48,20 @@ const goals: Partial<Record<GoalType, Partial<typeof styles[Style]>>> = {
 
 // Behind its wall the enemy needs no home guard.
 const grounds: Partial<Record<LayoutName, Partial<Tempo>>> = {
-  fortress: { cash: 600, income: 1.4, guard: 0, guns: 0, works: 1, posts: .5, wane: 210 },
+  fortress: { cash: 600, income: 1.4, guard: 0, guns: 0, works: 1, posts: .5, wane: 180 },
   convoy: { posts: .46 },
+  // Every post of the port has to fall, one after the other.
+  port: { posts: .62, lull: 1.25 },
+  // Landing on another island takes long enough as it is.
+  islands: { guard: 4, guns: 0, works: 1, wane: 180 },
   // An island can be landed on from every side.
-  citadel: { cash: 500, income: 1.3, swell: .42 },
+  citadel: { cash: 500, income: 1.3, swell: .34 },
 };
 
 export function tempoOf({index,goal,style,layout}: { index: number; goal: Goal; style: Style; layout: LayoutName }): Tempo {
-  const raid = goal.type === 'trek', t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : 1, swell: .7-Math.max(0,index-35)*.013, ...styles[style], ...goals[goal.type], ...grounds[layout] };
-  return { ...t, guard: t.guard && Math.round(t.guard+index*.07), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
+  const raid = goal.type === 'trek', t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : 1, swell: .7-Math.max(0,index-28)*.011, ...styles[style], ...goals[goal.type], ...grounds[layout] };
+  return { ...t, guard: t.guard && Math.round(t.guard+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
 }
 
 // The share of its income the enemy still gets.
-export const supplied = ({wane}: Tempo, time: number) => 1-.7*Math.min(1,Math.max(0,(time-wane)/300));
+export const supplied = ({wane}: Tempo, time: number) => 1-.8*Math.min(1,Math.max(0,(time-wane)/240));

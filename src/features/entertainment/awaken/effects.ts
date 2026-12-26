@@ -1174,7 +1174,10 @@ export class Effects {
     }
     if (a.kind === 'salamander' && a.moving && a.hp < a.spec.hp*.4 && room)
       this.emit(HALO,x-dx*r,.7,z-dz*r,1.4,-.4,.3,0x66ffbc,.8,1,-dx*2,.3,-dz*2);
-    if (a.spec.group === 4 && a.moving && room) {
+    // Tyres on the runway and hot gas over it.
+    if (a.spec.group === 4 && a.moving && room && a.lift < -3.4 && a.airspeed > 4 && Math.random() < (a.leg === 'run' ? .75 : .4))
+      this.cloud('puff',x-dx*1.2+(Math.random()-.5),.3+a.ground,z-dz*1.2+(Math.random()-.5),.3,.9,a.leg === 'run' ? this.soil.dust : 0xd9dcdc,{ growth:1, opacity:.34, vx:-dx*2.4, vy:.5, vz:-dz*2.4, drag:1.4 });
+    if (a.spec.group === 4 && a.moving && a.leg !== 'bench' && a.lift > -4 && room) {
       for (const sign of [-1,1]) {
         const u = x-dx*1.5+dz*sign*.3, v = z-dz*1.5-dx*sign*.3;
         this.emit(HALO,u,up+.42,v,1.1,.1,.2,a.faction === 'kc' ? 0xff8231 : 0x75deff,1,1,-dx*2,0,-dz*2);

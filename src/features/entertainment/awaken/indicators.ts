@@ -1,4 +1,4 @@
-import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp, type Point } from './arsenal';
 import { LOOKS } from './biomes';
 import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
@@ -236,7 +236,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ring(p.x, p.z, .67, ally);
     label(v.screenX(p.x), v.screenY(p.z) - 14, '⚑  Tập kết', ally);
   }
-  if (!placement) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time);
+  if (!placement && b.winner == null) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time);
   if (marker && b.time < marker.until) {
     ring(marker.x, marker.z, .45 + (marker.until - b.time) * 1.45, ally);
     ring(marker.x, marker.z, .31, ally, ally);
@@ -413,19 +413,32 @@ export function radarTerrain(land: Landscape) {
   return ctx.canvas;
 }
 
+// The map is wider than it is deep and the panel is square, so the ground is
+// squeezed sideways. Marks keep their shape and a size that can be read.
 export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogFade) {
   const { b, view: v } = cmd;
-  const colors = palette[b.factions[0]];
-  const scale = ctx.canvas.width / (X * 2);
-  ctx.setTransform(scale, 0, 0, scale, ctx.canvas.width / 2, ctx.canvas.height / 2);
+  const colors = palette[b.factions[0]], {width,height} = ctx.canvas;
+  const sx = width/(X*2), sz = height/(Z*2), u = width/120;
+  const ground = () => ctx.setTransform(sx,0,0,sz,width/2,height/2);
+  const at = (p: Point) => ctx.setTransform(u,0,0,u,width/2+p.x*sx,height/2+p.z*sz);
+  const dot = (p: Point, size: number) => { at(p); ctx.fillRect(-size/2,-size/2,size,size); };
+  const ring = (p: Point, r: number, line: number, color: string) => {
+    at(p);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = line;
+    ctx.beginPath();
+    ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.stroke();
+  };
+  ground();
   ctx.drawImage(radarTerrain(b.land),-X,-Z,X*2,Z*2);
   ctx.drawImage(fog.radar(),-X,-Z,X*2,Z*2);
   ctx.fillStyle = amber;
-  for (const c of b.crates) if (c.respawn <= b.time && b.lit(c)) ctx.fillRect(c.x-1.45,c.z-1.45,2.9,2.9);
+  for (const c of b.crates) if (c.respawn <= b.time && b.lit(c)) dot(c,1.7);
   ctx.fillStyle = '#8493a5';
-  for (const {actor:a} of b.recon.buildings.values())
-    if (!b.lit(a)) ctx.fillRect(a.x-1.85,a.z-1.85,3.7,3.7);
+  for (const {actor:a} of b.recon.buildings.values()) if (!b.lit(a)) dot(a,2.8);
   if (cmd.placement) {
+    ground();
     paintSites(ctx,cmd,-X,-Z,X,Z,true);
     const {point,spec} = cmd.placement;
     ctx.strokeStyle = '#fff';
@@ -435,48 +448,35 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
   for (const a of b.actors) {
     if (!visible(a)) continue;
     const home = a.kind === 'hq' && !a.side;
-    const size = home ? 5.4 : a.spec.speed ? 2.38 : 3.5;
     ctx.fillStyle = cmd.selected.includes(a) ? '#fff' : colors[a.side];
-    ctx.fillRect(a.x - size / 2, a.z - size / 2, size, size);
+    dot(a,home ? 4 : a.spec.speed ? 1.9 : 2.8);
     if (home) {
       ctx.strokeStyle = '#fffa';
-      ctx.lineWidth = .74;
-      ctx.strokeRect(a.x - 3.4, a.z - 3.4, 6.8, 6.8);
+      ctx.lineWidth = .6;
+      ctx.strokeRect(-2.6,-2.6,5.2,5.2);
     }
   }
   for (const r of b.relays) {
     // Neutral flags appear once scouted. Objectives are always known.
     const open = b.goal.type === 'storm' || b.goal.type === 'hold';
     if (!open && !b.explored(r)) continue;
+    at(r);
     ctx.fillStyle = r.owner != null && (open || r.owner === 0 || b.lit(r)) ? colors[r.owner] : '#f3e2b0';
     ctx.beginPath();
-    ctx.moveTo(r.x,r.z-4.4); ctx.lineTo(r.x+4.4,r.z); ctx.lineTo(r.x,r.z+4.4); ctx.lineTo(r.x-4.4,r.z);
+    ctx.moveTo(0,-3.1); ctx.lineTo(3.1,0); ctx.lineTo(0,3.1); ctx.lineTo(-3.1,0);
     ctx.closePath();
     ctx.fill();
-    ctx.lineWidth = 1;
+    ctx.lineWidth = .8;
     ctx.strokeStyle = '#141b20';
     ctx.stroke();
   }
-  for (const t of targetsOf(b)) if (!t.done) {
-    ctx.strokeStyle = amber;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(t.x,t.z,6.5+Math.sin(b.time*4)*1.3,0,Math.PI*2);
-    ctx.stroke();
-  }
-  if (b.globalRally) {
-    ctx.fillStyle = amber;
-    ctx.fillRect(b.globalRally.x - 2, b.globalRally.z - 2, 4, 4);
-  }
-  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) {
-    ctx.strokeStyle = '#ffcf77';
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    ctx.arc(a.cast.x,a.cast.z,a.cast.radius+Math.sin(b.time*10),0,Math.PI*2);
-    ctx.stroke();
-  }
-  const w = v.width / v.scale, h = v.height / (v.scale * SIN);
+  for (const t of targetsOf(b)) if (!t.done) ring(t,(b.secured ? 3 : 4.6)+Math.sin(b.time*4)*(b.secured ? .4 : .9),1.1,amber);
+  if (b.globalRally) { ctx.fillStyle = amber; dot(b.globalRally,2.2); }
+  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast))
+    ring(a.cast,a.cast.radius*sz/u+Math.sin(b.time*10)*.6,1.6,'#ffcf77');
+  ctx.setTransform(1,0,0,1,width/2,height/2);
+  const w = v.width/v.scale*sx, h = v.height/(v.scale*SIN)*sz;
   ctx.strokeStyle = white;
-  ctx.lineWidth = .95;
-  ctx.strokeRect(v.x - w / 2, v.z - h / 2, w, h);
+  ctx.lineWidth = u*.85;
+  ctx.strokeRect(v.x*sx-w/2,v.z*sz-h/2,w,h);
 }

@@ -60,3 +60,39 @@ export function GoalIcon({ type, size = 20 }: Props & { type: GoalType }) {
   const Icon = goals[type];
   return <Icon size={size}/>;
 }
+
+// Enlisting: a helmeted soldier with a plus at the shoulder.
+export const Enlist = ({ size = 34 }: Props) => <svg {...frame(size)}>
+  <path d="M3 29c0-6 3.6-9.4 9.4-9.4S21.8 23 21.8 29Z" fill="#6fb6ff" stroke="#0e2c4a" strokeWidth="1.8" strokeLinejoin="round"/>
+  <path d="M7.4 12.600h10v2.800a5 5 0 0 1-10 0Z" fill="#ffd9b0" stroke="#0e2c4a" strokeWidth="1.5"/>
+  <path d="M4.6 12.800C4.6 7.2 8 4 12.4 4s7.8 3.2 7.8 8.800Z" fill="#a9d6ff" stroke="#0e2c4a" strokeWidth="1.8" strokeLinejoin="round"/>
+  <path d="M25 3.500v11M19.5 9h11" stroke="#0e2c4a" strokeWidth="6.4" strokeLinecap="round"/>
+  <path d="M25 3.500v11M19.5 9h11" stroke="#ffd76a" strokeWidth="3.4" strokeLinecap="round"/>
+</svg>;
+
+// The arms of the service, seen from the side and all facing right.
+const arm = (size: number) => ({ ...frame(size), fill: 'currentColor' } as const);
+export const Everyone = ({ size = 24 }: Props) => <svg {...arm(size)}>
+  <circle cx="16" cy="9.5" r="4.7"/><path d="M7.5 27c0-6.5 3.3-10 8.5-10s8.5 3.5 8.5 10Z"/>
+  <path d="M8.6 7.200a3.7 3.7 0 1 0 .2 7.3 7.6 7.6 0 0 1-.2-7.300ZM8.3 16.600C4.2 16.9 1.8 19.8 1.8 25h3.600c.1-3.4 1.1-6.3 2.9-8.400ZM23.4 7.200a3.7 3.7 0 1 1-.2 7.3 7.6 7.6 0 0 0 .2-7.300ZM23.7 16.600c4.1.3 6.5 3.2 6.5 8.400h-3.600c-.1-3.4-1.1-6.3-2.9-8.400Z" opacity=".7"/>
+</svg>;
+export const Foot = ({ size = 24 }: Props) => <svg {...arm(size)}>
+  <path d="M9.5 7.800a5 5 0 0 1 10 0h1.300v1.700H8.600V7.800Z"/><path d="M10.8 10.600h7.400a3.7 3.7 0 0 1-7.4 0Z" opacity=".75"/>
+  <path d="M8 16.500c0-1 .8-1.7 1.8-1.700h9.400l9.3-2.7.7 2.3-6 1.8-.4 3.3-3.3 1v3l2.8 7.300h-4.400l-3.4-6.2-2.6 6.200H7.500L10 23Z"/>
+</svg>;
+export const Panzer = ({ size = 24 }: Props) => <svg {...arm(size)}>
+  <path d="M8.5 8.500h9l2 2.300H31v2.400H19.800l-1 2.600H6.600Z"/><path d="M3.5 16.800h23.800l1.5 3.200H2.200Z" opacity=".8"/>
+  <path fillRule="evenodd" d="M5.6 20.800h20.300a3.6 3.6 0 0 1 0 7.200H5.600a3.6 3.6 0 0 1 0-7.200Zm.6 2.400a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.400Zm4.9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.400Zm4.9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.400Zm4.9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.400Zm4.7 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.400Z"/>
+</svg>;
+export const Chopper = ({ size = 24 }: Props) => <svg {...arm(size)}>
+  <path d="M7 5.200h23v2H19.800v2.500h-2.600V7.200H7Z"/><path d="M1.5 8.300h2.600l1.7 3.500h7.400c1.4-1.4 3.4-2.1 6-2.1 6 0 10.3 4.2 10.3 8.2 0 2.3-1.7 3.7-4.5 3.700h-8.300c-2.7 0-4.5-1.7-5.3-4.300L3.8 14Z"/>
+  <path d="M21.5 12.200c3 .2 5 1.9 5.6 4.200h-5.600Z" fill="#0b1317" opacity=".65"/><path d="M12.5 25.500h15.800l1.2-1.3 1.3 1.1-1.7 2.200H12.500ZM16 21h2v5h-2Zm7.5 0h2v5h-2Z" opacity=".8"/>
+</svg>;
+export const Fighter = ({ size = 24 }: Props) => <svg {...arm(size)}>
+  <path d="M16 1.500c1.3 2 2 4.6 2 8l.5 3.200L30 21v3l-11.3-2.6-.6 4.2 4 2.700v2.200L16 29.200l-6.1 1.300v-2.200l4-2.7-.6-4.200L2 24v-3l11.5-8.3.5-3.200c0-3.4.7-6 2-8Z"/>
+  <path d="M16 6.500c.6 1 .9 2.3.9 4H15.100c0-1.7.3-3 .9-4Z" fill="#0b1317" opacity=".6"/>
+</svg>;
+export const Frigate = ({ size = 24 }: Props) => <svg {...arm(size)}>
+  <path d="M14.5 2.500h2V8h3.300v4.500h3.700V17H8.500v-4.500h3V8h3Z" opacity=".85"/><path d="M23.5 13.500h6v1.800h-6Z"/>
+  <path d="M1.5 18.500h29l-3.7 7.500H5.700Z"/><path d="M2 28c2.3 0 2.3 1.5 4.7 1.500S9 28 11.3 28s2.4 1.5 4.7 1.500S18.3 28 20.7 28s2.3 1.5 4.6 1.500S27.7 28 30 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity=".7"/>
+</svg>;

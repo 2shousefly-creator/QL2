@@ -1,5 +1,6 @@
 import { GUARD, SPECS, type Point } from './arsenal';
 import type { Actor, Battle, Relay, Setup, Shot } from './battle';
+import type { Plot } from './enemy';
 import { LENGTH } from './campaign';
 import { profile } from './career';
 import { laterState } from './combat';
@@ -14,9 +15,11 @@ export type Frozen = {
   version: 1; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
   relays: Fields[]; camps: Fields[]; crates: Fields[]; shots: Json[]; mines?: Fields[]; enemy: [number, number, number];
   fog: string[]; memories: [number, number, number][];
+  // What the enemy was up to. Older saves have none.
+  plots?: Fields[];
 };
 
-const plain = ['time','serial','tick','captured','globalRally','score','armies'] as const;
+const plain = ['time','serial','tick','captured','globalRally','score','secured','armies'] as const;
 
 function squeeze(mask: Uint8Array) {
   const runs: string[] = [];
@@ -62,7 +65,7 @@ export function freeze(b: Battle): Frozen {
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
     crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)),
-    enemy: [b.enemy.wave,b.enemy.choice,b.enemy.nextWave], fog: b.scouts.map(s => squeeze(s.mask)),
+    enemy: [b.enemy.wave,b.enemy.choice,b.enemy.nextWave], plots: b.enemy.plots.map(p => fields(p)), fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
   // Writing one actor can reveal others that are gone but still referenced.
@@ -111,6 +114,7 @@ export function thaw(b: Battle, f: Frozen) {
   }
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   [b.enemy.wave,b.enemy.choice,b.enemy.nextWave] = f.enemy;
+  b.enemy.plots = (f.plots ?? []).map(p => unpack(p) as Plot);
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
   for (const [id,actor,time] of f.memories) b.recon.buildings.set(id,{ actor:actors[actor], time });
 }

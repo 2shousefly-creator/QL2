@@ -243,10 +243,8 @@ export class Contacts {
         return;
       }
     }
-    if (a.spec.group !== 4) {
-      a.pushX *= .16;
-      a.pushZ *= .16;
-    }
+    a.pushX *= .16;
+    a.pushZ *= .16;
   }
 
   // A unit only ever travels the way it points. The turn builds up, holds
@@ -258,16 +256,6 @@ export class Contacts {
     // Backing away from an enemy, the hull keeps its nose towards it.
     const gear = a.backing ? -1 : 1;
     const course = Math.atan2(a.pushX*gear,a.pushZ*gear), error = shortTurn(course-a.yaw);
-    if (a.spec.group === 4) {
-      // Pilots steer in sortie. Here they only bank away from other jets,
-      // and a landing keeps its exact line.
-      if (a.returning || Math.abs(error) < .001) return;
-      a.yaw += clamp(error,-4.6*dt,4.6*dt);
-      a.aim = a.yaw;
-      a.pushX = Math.sin(a.yaw)*wish;
-      a.pushZ = Math.cos(a.yaw)*wish;
-      return;
-    }
     if (a.kind === 'vulcan' && a.boost > time+1e-6) {
       // A leap goes straight for its victim.
       a.yaw += error;
@@ -300,6 +288,11 @@ export class Contacts {
     for (const a of actors) {
       if (a.hp <= 0 || !a.spec.speed) continue;
       orient(a);
+      if (a.spec.group === 4) {
+        // Fighters keep their own distance. Nothing else shares their height.
+        if (!a.landed && (a.pushX || a.pushZ)) this.shift(a,a.pushX,a.pushZ,paths);
+        continue;
+      }
       list.push(a);
       largest = Math.max(largest,a.box.bound);
     }
@@ -317,7 +310,7 @@ export class Contacts {
         nearby.push(b);
       }
       const next = a.detour ?? a.next;
-      if (next && a.spec.group !== 4) {
+      if (next) {
         // A pile-up can involve several rows of stationary vehicles. A local
         // flood can initially move away from the order to get around them.
         // Turning on the spot makes no headway either, so it counts for less.

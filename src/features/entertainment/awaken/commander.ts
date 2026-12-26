@@ -1,5 +1,6 @@
-import { clamp, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
-import { canCease, canCommand } from './aviation';
+import { clamp, ROSTER, SPECS, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
+import { armOf, loadCall, storeCall, type Arm } from './callup';
 import { cast, skillName } from './combat';
 import { alive, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
@@ -10,6 +11,7 @@ import type { AudioBus } from './audio';
 import { freeze, storeMatch, type Saved } from './snapshot';
 
 type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | null;
+type Menu = 'build' | 'upgrade' | 'train';
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 285;
 export const GROUPS = 3;
@@ -83,7 +85,7 @@ export class Commander {
     this.refresh();
   }
   buildTab = 0;
-  menu: 'build' | 'upgrade' | null = null;
+  menu: Menu | null = null;
   // Numbered squads the player saved.
   readonly groups: Actor[][] = Array.from({length:GROUPS},() => []);
   // Where the camera is easing to. Any hand on the map takes over.
@@ -179,7 +181,7 @@ export class Commander {
   // Show the objective in words and bring its next place into view.
   private tourAt = 0;
   tour() {
-    this.b.notify(goalText(this.b.goal),3);
+    this.b.notify(this.b.secured ? 'Đã thắng · Còn '+this.b.works.length+' công trình địch' : goalText(this.b.goal),3);
     const open = targetsOf(this.b).filter(t => !t.done);
     if (open.length) this.look(open[this.tourAt++ % open.length]);
     this.refresh();
@@ -209,16 +211,6 @@ export class Commander {
   // Everything on order across all workshops, soonest first.
   get orders() {
     return this.b.actors.filter(a => !a.side && a.queue.length).sort((a,b) => productionLeft(a)-productionLeft(b));
-  }
-
-  // Step through workshops, busy ones first, without searching the map.
-  nextWorkshop() {
-    const busy = this.orders, idle = this.b.actors.filter(a => !a.side && a.spec.production && ready(a) && !a.queue.length);
-    const list = [...busy,...idle];
-    if (!list.length) return;
-    const a = list[(list.indexOf(this.selected[0])+1) % list.length];
-    this.select([a]);
-    this.look(a);
   }
 
   demolish(a: Actor) {
@@ -273,10 +265,67 @@ export class Commander {
     this.refresh();
   }
 
-  all() {
-    const group = this.b.actors.filter(a => !a.side && a.spec.speed);
-    if (!group.length) this.b.notify('Hãy sản xuất quân trước');
+  // Which arms answer when the player calls for everyone.
+  call = loadCall();
+  setCall(on: Set<Arm>) {
+    this.call = on;
+    return storeCall(on);
+  }
+  // The whole force on the map, counted by arm.
+  get muster() {
+    const count: Record<Arm,number> = { foot:0, armor:0, heli:0, jet:0, ship:0 };
+    for (const a of this.b.actors) if (!a.side && alive(a)) { const arm = armOf(a); if (arm) count[arm]++; }
+    return count;
+  }
+
+  all(arm?: Arm) {
+    const own = this.b.actors.filter(a => !a.side && a.spec.speed && alive(a));
+    const group = own.filter(a => arm ? armOf(a) === arm : this.call.has(armOf(a)!));
+    if (!group.length) this.b.notify(!own.length ? 'Hãy sản xuất quân trước' : 'Các nhóm quân đang có đã tắt trong Cài đặt chọn Tất Cả');
     this.select(group);
+  }
+
+  // Fighters on the runway, fuelled and ready to go.
+  get jets() { return this.b.actors.filter(a => !a.side && a.spec.group === 4 && waiting(a)); }
+  // Each touch adds a fighter to the flight or takes it out again.
+  pickJet(a: Actor) {
+    const flight = this.army && this.selected.every(u => u.spec.group === 4) ? this.selected : [];
+    const next = flight.includes(a) ? flight.filter(u => u !== a) : [...flight,a];
+    this.select(next);
+    if (next.length) this.b.notify('Chạm nơi đến hoặc mục tiêu để cất cánh',2.4);
+  }
+  get aloft() { return this.selected.filter(a => !a.side && sallied(a)); }
+  recall() {
+    const n = this.selected.filter(bringHome).length;
+    if (!n) return;
+    this.marker = null;
+    this.b.notify(n+' tiêm kích quay về Sân Bay');
+    this.audio.ping();
+    this.refresh();
+  }
+
+  // Everything some workshop is able to turn out right now.
+  get trainees() {
+    const shops = this.b.actors.filter(a => !a.side && a.spec.production && ready(a)), level = this.b.hqs[0]?.tier ?? 0;
+    return ROSTER[this.b.factions[0]].filter(k => SPECS[k].hq <= level && shops.some(a => a.kind === SPECS[k].producer && a.tier >= SPECS[k].tier));
+  }
+  // The one that would have it done first.
+  workshopFor(kind: Unit) {
+    const s = SPECS[kind], wait = (a: Actor) => (this.b.trainError(0,kind,a) ? 1e6 : 0)+a.upgrading*1.01+
+      a.queue.reduce((n,k) => n+SPECS[k].seconds,0)-a.production;
+    return this.b.actors.filter(a => !a.side && ready(a) && a.kind === s.producer && a.tier >= s.tier).sort((a,b) => wait(a)-wait(b))[0];
+  }
+  enlist(kind: Unit) {
+    const shop = this.workshopFor(kind);
+    if (shop) this.train(kind,shop);
+  }
+  // Takes back the last one ordered, from the longest line.
+  dismiss(kind: Unit) {
+    const shop = this.b.actors.filter(a => !a.side && a.queue.includes(kind)).sort((a,b) => b.queue.length-a.queue.length)[0];
+    if (!shop) return;
+    this.b.cancel(shop,shop.queue.lastIndexOf(kind));
+    this.audio.ping();
+    this.refresh();
   }
 
   home() {
@@ -291,7 +340,7 @@ export class Commander {
     this.refresh();
   }
 
-  toggle(menu: 'build' | 'upgrade') {
+  toggle(menu: Menu) {
     const open = this.menu === menu;
     this.resetTools();
     this.selected = [];
@@ -690,7 +739,8 @@ export class Commander {
       if (e.key.toLowerCase() === 'a') this.all();
       if (e.key.toLowerCase() === 'h') this.home();
       if (e.key.toLowerCase() === 'p') pause();
-      if (e.key.toLowerCase() === 'b' && this.b.hqs[0]) this.toggleBuild();
+      if (e.key.toLowerCase() === 'b' && this.b.hqs[0]) this.toggle('build');
+      if (e.key.toLowerCase() === 't' && this.b.hqs[0]) this.toggle('train');
       if (e.key.toLowerCase() === 'm' && this.sappers.length) this.toggleMines();
       const digit = Number(e.code.match(/^Digit([1-9])$/)?.[1]) - 1;
       if (digit >= 0 && digit < GROUPS) { if (e.shiftKey) this.saveGroup(digit); else this.callGroup(digit); }

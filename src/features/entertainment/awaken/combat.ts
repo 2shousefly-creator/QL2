@@ -2,6 +2,7 @@ import {
   afloat, APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, LOFT, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
   clamp, dist2, heading, isAA, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
+import type { Leg } from './aviation';
 import { uphill, wallOf } from './sight';
 import { alive, aimHeight, canHit, cruiseHits, elevation, gunHits, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
@@ -9,13 +10,29 @@ type Cast = Point & { end: number; radius: number };
 // One gun house of a battleship, turned relative to the hull.
 export type Turret = { turn: number; reload: number; kick: number; target: Actor | null };
 export type Mine = Point & { side: Side; owner: Actor; born: number; blown: number };
-const MISSILE_LIFE = 6;
+const MISSILE_LIFE = 8;
 // Dedicated air defense batteries also use their guided round against ground targets.
-const AA_SPEED = world(13 * .85);
+const AA_SPEED = world(11);
 const TORPEDO_SPEED = world(6.5), DRONE_SPEED = world(5.6);
 const DRONE_RANGE = world(9), DRONE_PAUSE = 8, PUNISH_PAUSE = 12, SCREEN_PAUSE = 6;
 const SPEEDS: Partial<Record<Gun, number>> = {
   cruise: 9, burst: 48, sniper: 87, cannon: 31, pulse: 48, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
+};
+// Missiles fly slowly enough for the eye to follow. This is what is left of
+// the speeds above, launcher by launcher. Interceptors still have to catch a
+// fighter, so they keep the most, and what a soldier carries keeps the least.
+const MISSILES = new Set<Gun>(['rocket','plasma','nova','cruise','fusion']);
+const FLIGHT: Partial<Record<Kind, number>> = {
+  hawk:.75, valkyrie:.75, sam:.73, porcupine:.72, artemis:.72, salamander:.75, scorpion:.65, tyr:.67, horus:.68, dragonfly:.68,
+};
+const flightSpeed = (a: Actor, gun: Gun, guided: boolean) => gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED :
+  gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' ? APOLLO_SPEED*(a.kind === 'octopus' ? .92 : 1) :
+  (guided ? AA_SPEED : world(SPEEDS[gun] ?? 48))*(guided || MISSILES.has(gun) ? FLIGHT[a.kind] ?? .7 : 1);
+// Rockets of a salvo are in the air longer than they used to be. They are laid
+// ahead of a moving target by as much, so it is no easier to walk out of them.
+const ahead = (a: Actor, u: Actor) => {
+  const lead = Math.sqrt(dist2(a,u))*(1/APOLLO_SPEED-1/world(6))/STEP;
+  return { x:u.x+u.stepX*lead, z:u.z+u.stepZ*lead };
 };
 export const LEASH = world(4);
 // A torpedo tube in the bow only points where the hull does.
@@ -57,6 +74,9 @@ export const laterState = (kind: Kind) => ({
   mark: null as Actor | null,
   // Bearing of a missile launcher with a mind of its own, and its target.
   sky: 0, flier: null as Actor | null,
+  // Speed, rate of climb and what a fighter is up to. A negative speed means
+  // it was already on its way when the match was saved.
+  airspeed: -1, vario: 0, oldLift: 0, leg: '' as Leg, legAt: 0, approach: 0, recalled: false,
   ambush: 0, fresh: true, guarded: false, nextSpecial: 0, streak: 0, streakOn: null as Actor | null,
   mines: kind === 'scorpion' ? MINES : 0, digs: [] as Point[], digging: 0,
   turrets: kind === 'neptune' ? TURRETS.map((): Turret => ({ turn: 0, reload: 0, kick: 0, target: null })) : [] as Turret[],
@@ -138,8 +158,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
   const mode = !target || gun === 'cruise' ? 'area' : guided ? 'guided' : 'aimed';
   const distance = Math.sqrt(dist2(a,p));
-  const speed = gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED : guided ? AA_SPEED :
-    gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' ? APOLLO_SPEED : world(SPEEDS[gun] ?? 48);
+  const speed = flightSpeed(a,gun,guided);
   let arc = gun === 'salvo' ? clamp(distance*.34,3,12) + Math.random()*1.5 :
     gun === 'howitzer' ? clamp(distance*.32,3,15) : gun === 'fusion' ? clamp(distance*.16,1,4) : gun === 'naval' ? clamp(distance*.13,.5,3.4) :
     gun === 'grenade' ? 2 : gun === 'nova' ? 1.4 : gun === 'cruise' ? clamp(distance*.34,7,11) : 0;
@@ -296,7 +315,8 @@ export function fire(b: Battle, a: Actor, target: Actor) {
   } else if (gun === 'salvo') {
     const bow = a.kind === 'octopus' ? BOW_GUNS : [], n = rounds+bow.length;
     a.salvoEnd = b.time + (rounds-1)*gap;
-    for (let i=0;i<rounds;i++) shot(scatter(target,world(.8)),null,s.damage/n,{ delay:i*gap, tube:i });
+    const mark = ahead(a,target);
+    for (let i=0;i<rounds;i++) shot(scatter(mark,world(.8)),null,s.damage/n,{ delay:i*gap, tube:i });
     for (const [i,delay] of bow.entries()) shot(scatter(target,world(.6)),null,s.damage/n,{ delay, tube:i },'naval');
   } else if (a.kind === 'artemis') {
     const list = flock(b,a,target,rounds);
@@ -413,8 +433,8 @@ export function destroy(b: Battle, unit: Actor, source?: Actor) {
     b.armies[unit.side].losses++;
     // Garrisons and mission targets never took part in the population.
     if (!unit.guardPost) b.armies[unit.side].count -= unit.spec.qs;
-    if (unit.kind === 'hq') b.winner = unit.side ? 0 : 1;
-    else if (unit === b.prize) b.winner = 0;
+    if (unit.kind === 'hq') b.topple(unit.side);
+    else if (unit === b.prize && !b.secured) b.winner ??= 0;
   }
 }
 
@@ -650,7 +670,7 @@ function guide(b: Battle, s: Shot) {
 }
 
 export function advanceShots(b: Battle) {
-  for (let i=b.shots.length-1; i>=0 && b.winner == null; i--) {
+  for (let i=b.shots.length-1; i>=0; i--) {
     const s = b.shots[i];
     const launchFrame = s.age <= 0;
     s.age += STEP;

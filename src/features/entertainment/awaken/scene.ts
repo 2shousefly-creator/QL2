@@ -228,8 +228,9 @@ export class Battlefield {
     // Readable silhouettes at overview zoom without changing collision or range.
     const fit = spec.size ? batch.fit : walking ? clamp(17/this.view.scale,1.1,1.62) :
       spec.speed && !air && !ship ? clamp(13/this.view.scale,1,1.19) : parkingScale(a);
-    const m = this.transform, hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748) : 0;
-    let y = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
+    const m = this.transform, jet = spec.group === 4, sag = jet ? (a.oldLift-a.lift)*(1-alpha) : 0,
+      hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;
+    let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
     // Vehicles lean with the slope they stand on.
     const grade = spec.speed && !walking && !ship && !air && a.ground > .02;
     if (spec.speed && !ship) y += a.oldGround+(a.ground-a.oldGround)*alpha-a.ground;

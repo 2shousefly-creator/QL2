@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronsUp, Flag, FlaskConical, House, Maximize, Medal, Play, RotateCcw, Settings2, Skull, Smartphone, Swords, Timer, Trophy, Volume2, VolumeX,
+  ArrowLeft, ArrowRight, Check, ChevronsUp, Flag, FlaskConical, House, LogOut, Maximize, Medal, Play, RotateCcw, Settings2, Skull, Smartphone, Swords, Timer, Trophy, UsersRound, Volume2, VolumeX,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
 import { timer } from './arsenal';
 import { AudioBus } from './audio';
-import { STEP, type Setup } from './battle';
+import { STEP, type Battle, type Setup } from './battle';
 import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
 import { EDITION, LENGTH, goalText, journeyOf, medalText, type MissionPlan } from './campaign';
+import { ARMS, type Arm } from './callup';
 import { Commander } from './commander';
-import { Controls, RadarPanel, Squads, Stats } from './Hud';
+import { ArmIcon, Controls, RadarPanel, Squads, Stats } from './Hud';
 import { GoalIcon } from './icons';
 import { QuickActions } from './QuickActions';
 import { Management, type Tab } from './Management';
@@ -45,11 +46,45 @@ function Sound({ audio, className = 'aw-tile' }: { audio: AudioBus; className?: 
 // Restarting throws the current match away, so it takes a second tap.
 function Restart({ start }: { start: () => void }) {
   const [sure, ask] = useSure();
-  return <button className="aw-tile" data-sure={sure || undefined} aria-label={sure ? 'Xác nhận chơi lại từ đầu' : 'Chơi lại từ đầu'}
-    onClick={() => sure ? start() : ask()}>{sure ? <Check/> : <RotateCcw/>}</button>;
+  return <button className="aw-second" data-sure={sure || undefined} onClick={() => sure ? start() : ask()}>
+    {sure ? <><Check/>Bấm lần nữa để chơi lại từ đầu</> : <><RotateCcw/>Khởi động lại màn chơi</>}</button>;
+}
+
+// Which arms answer the call for everyone. Nothing changes before it is saved.
+function CallSettings({ cmd, back }: { cmd: Commander; back: () => void }) {
+  const [on, setOn] = useState<ReadonlySet<Arm>>(cmd.call);
+  const [failed, setFailed] = useState(false);
+  const flip = (arm: Arm) => setOn(old => { const next = new Set(old); if (!next.delete(arm)) next.add(arm); return next; });
+  return <section className="aw-dialog aw-choices" role="dialog" aria-modal="true" aria-label="Cài đặt chọn Tất Cả">
+    <h2>Cài đặt chọn “Tất Cả”</h2>
+    <p>Chọn các nhóm quân được gọi khi dùng lệnh “Tất Cả”</p>
+    <div className="aw-switches">{ARMS.map(({arm,name}) => <button key={arm} role="switch" aria-checked={on.has(arm)} onClick={() => flip(arm)}>
+      <ArmIcon arm={arm} size={26}/><span>{name}</span><i/></button>)}</div>
+    {failed && <p role="alert">Thiết bị không lưu được cài đặt, chỉ áp dụng cho trận này.</p>}
+    <div className="aw-menu-row">
+      <button className="aw-second" onClick={back}><ArrowLeft/>Quay lại</button>
+      <button className="aw-primary" disabled={!on.size} onClick={() => { if (cmd.setCall(new Set(on)) || failed) back(); else setFailed(true); }}><Check/>Lưu</button>
+    </div>
+  </section>;
+}
+
+// The outcome in large letters, before any figures.
+function Fanfare({ won, place }: { won: boolean; place: string }) {
+  const text = won ? 'CHIẾN THẮNG' : 'THẤT BẠI';
+  let n = 0;
+  return <div className="aw-fanfare" data-won={won || undefined} role="status" aria-label={won ? 'Chiến thắng' : 'Thất bại'}>
+    <u/><i/>
+    <div>
+      {won ? <Trophy/> : <Flag/>}
+      <h2 aria-hidden="true">{text.split(' ').map(word => <b key={word}>{[...word].map(c => <span key={n} style={{ '--i':n++ } as React.CSSProperties}>{c}</span>)}</b>)}</h2>
+      <small>{place}</small>
+    </div>
+  </div>;
 }
 
 type Phase = 'loading' | 'live' | 'pause' | 'failed' | 'end';
+// Seconds the large letters have the screen to themselves.
+const FANFARE = 3.4;
 
 function Mission({ audio, start, leave, play, record, career, reduced, fullscreen, turn }: Session) {
   const [, refresh] = useReducer(n => n + 1, 0);
@@ -66,6 +101,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const [stored, setStored] = useState(true);
   const [kept, setKept] = useState(true);
   const [report, setReport] = useState<Report>();
+  const [page, setPage] = useState<'menu' | 'call' | 'leave'>('menu');
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
@@ -78,6 +114,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     cmd.clearGesture();
     setKept(cmd.save());
     audio.suspend();
+    setPage('menu');
     setPhase('pause');
   };
   const resume = () => {
@@ -86,6 +123,10 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     setPhase('live');
     wake.current();
   };
+  // The mission is won already and the player has seen enough.
+  const settle = () => { b.winner ??= 0; resume(); };
+  // A match that is won counts even when it is started over.
+  const restart = () => { if (b.secured) cmd.save(); play(plan.index); };
   // Leaving keeps the match for later, unless it has not begun.
   const quit = () => {
     if (b.time > 1 && !completed.current) cmd.save();
@@ -169,17 +210,24 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
           nextSave = b.time + AUTOSAVE;
           cmd.save();
         }
-        if (b.winner != null && (ending += dt) > 1.6) {
-          cmd.paused = true;
+        if (b.winner != null) {
           if (!completed.current) {
+            // Counted at once, whatever happens to the page from here on.
             completed.current = true;
+            cmd.clearGesture();
             dropMatch();
-            const result = finish(career, b.setup.faction, plan.index, b.winner === 0, medalsOf(b), b.time);
+            const result = finish(career, b.setup.faction, plan.index, b.winner === 0, medalsOf(b), b.secured?.time ?? b.time);
             setReport(result.report);
             setStored(record(result.next));
+            audio.ping();
           }
-          setPhase('end');
-          return;
+          // By the clock, however few frames the device manages.
+          ending ||= stamp;
+          if (stamp - ending > FANFARE*1000) {
+            cmd.paused = true;
+            setPhase('end');
+            return;
+          }
         }
         frame = requestAnimationFrame(loop);
       } catch (reason) { fail(reason); }
@@ -233,6 +281,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <Squads cmd={cmd}/>
       <div className="aw-notes" role="status">
         {b.time < 6 && <div className="aw-banner"><GoalIcon type={plan.goal.type} size={26}/><span><small>Màn {plan.index+1} · {plan.name}</small><b>{goalText(plan.goal)}</b></span></div>}
+        {b.secured && b.time - b.secured.time < 8 && <div className="aw-banner" data-won><Trophy size={28}/><span><small>Sở chỉ huy địch đã sụp đổ · Bạn đã thắng</small><b>Phá nốt {b.works.length} công trình, hoặc thoát bất cứ lúc nào</b></span></div>}
         {attack && <p className="aw-threat">Bị tấn công</p>}
         {b.readyUntil > b.time && <p className="aw-ready">{b.readyMessage}</p>}
         {message && <p>{message}</p>}
@@ -252,28 +301,43 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <button className="aw-primary" onClick={() => { setPhase('loading'); setAttempt(i => i + 1); }}><RotateCcw/>Thử lại</button>
       <button className="aw-link" onClick={quit}>Về sảnh</button>
     </section></div>}
-    {phase === 'pause' && <div className="aw-shade"><section className="aw-dialog" role="dialog" aria-modal="true" aria-label="Tạm dừng">
-      <small>Màn {plan.index+1} · {timer(b.time)}</small>
-      <h2>{plan.name}</h2>
-      <p className="aw-target"><GoalIcon type={plan.goal.type}/>{goalText(plan.goal)}</p>
-      <button className="aw-primary" onClick={resume}><Play fill="currentColor"/>Tiếp tục</button>
-      <div className="aw-menu-row">
-        <Sound audio={audio}/>
-        <button className="aw-tile" aria-label="Toàn màn hình" onClick={fullscreen}><Maximize/></button>
-        {turn && <button className="aw-tile" aria-label={view.upright ? 'Xoay ngang màn hình' : 'Xoay dọc màn hình'} onClick={turn}>
-          <Smartphone style={view.upright ? { transform: 'rotate(90deg)' } : undefined}/></button>}
-        <Restart start={() => play(plan.index)}/>
-        <button className="aw-tile" aria-label="Lưu và về sảnh" onClick={quit}><House/></button>
-      </div>
-      {kept ? <p className="aw-hint">Trận được lưu tự động</p> : <p role="alert">Thiết bị không lưu được trận này.</p>}
-    </section></div>}
+    {phase === 'live' && b.winner != null && <Fanfare won={won} place={`Màn ${plan.index+1} · ${plan.name}`}/>}
+    {phase === 'pause' && <div className="aw-shade" key={page}>{page === 'call' ? <CallSettings cmd={cmd} back={() => setPage('menu')}/> :
+      page === 'leave' ? <section className="aw-dialog aw-leave" role="dialog" aria-modal="true" aria-label="Kết thúc trận đấu">
+        <Trophy className="aw-award"/>
+        <h2>Bạn muốn kết thúc trận đấu với một thắng lợi?</h2>
+        <p>Địch còn {b.works.length} công trình</p>
+        <button className="aw-primary" onClick={settle}><Trophy/>Kết thúc với thắng lợi</button>
+        <button className="aw-second" onClick={resume}><Swords/>Tiếp tục chiến đấu</button>
+      </section> :
+      <section className="aw-dialog aw-pause" role="dialog" aria-modal="true" aria-label="Tạm dừng">
+        <div className="aw-pause-head">
+          <small>Tạm dừng · Màn {plan.index+1} · {timer(b.time)}</small>
+          <h2>{plan.name}</h2>
+          {b.secured ? <p className="aw-target"><Trophy/>Đã thắng · Địch còn {b.works.length} công trình</p> :
+            <p className="aw-target"><GoalIcon type={plan.goal.type}/>{goalText(plan.goal)}</p>}
+          <div className="aw-menu-row">
+            <Sound audio={audio}/>
+            <button className="aw-tile" aria-label="Toàn màn hình" onClick={fullscreen}><Maximize/></button>
+            {turn && <button className="aw-tile" aria-label={view.upright ? 'Xoay ngang màn hình' : 'Xoay dọc màn hình'} onClick={turn}>
+              <Smartphone style={view.upright ? { transform: 'rotate(90deg)' } : undefined}/></button>}
+          </div>
+          {kept ? <p className="aw-hint">Trận được lưu tự động</p> : <p role="alert">Thiết bị không lưu được trận này.</p>}
+        </div>
+        <div className="aw-pause-list">
+          <button className="aw-primary" onClick={resume}><Play fill="currentColor"/>Tiếp tục</button>
+          <Restart start={restart}/>
+          <button className="aw-second" onClick={() => setPage('call')}><UsersRound/>Cài đặt chọn “Tất Cả”</button>
+          <button className="aw-second" onClick={() => b.secured ? setPage('leave') : quit()}><LogOut/>Quay về Menu chính</button>
+        </div>
+      </section>}</div>}
     {phase === 'end' && report && <div className="aw-shade"><section className="aw-dialog aw-verdict" data-won={won || undefined} role="dialog" aria-modal="true" aria-label="Kết quả">
       {won ? <Trophy className="aw-award"/> : <Flag className="aw-award"/>}
       <h2>{!won ? 'Thất bại' : next ? 'Chiến thắng' : journey.finale}</h2>
       <small>Màn {plan.index+1} · {plan.name}</small>
       {won && plan.outcome && <p className="aw-tale">{plan.outcome}</p>}
       {won && <ul className="aw-triumph">{medalText(plan).map((text,i) => <li key={text} data-won={report.medals[i] || undefined}><Medal size={34}/>{text}</li>)}</ul>}
-      <div className="aw-results"><span><Timer/>{timer(b.time)}</span><span><Swords/>{ally.kills}</span><span><Skull/>{ally.losses}</span>
+      <div className="aw-results"><span><Timer/>{timer(b.secured?.time ?? b.time)}</span><span><Swords/>{ally.kills}</span><span><Skull/>{ally.losses}</span>
         <span className="aw-earned"><FlaskConical/>+{report.earned}</span></div>
       {promoted && <p className="aw-promotion"><ChevronsUp/>{RANKS[report.after].name}</p>}
       {!stored && <p role="alert">Thiết bị không cho phép lưu thành tích.</p>}
@@ -281,7 +345,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
         <button className="aw-primary" onClick={() => play(plan.index)}><RotateCcw/>Chơi lại</button>}
       <div className="aw-menu-row">
         {won && next && <button className="aw-second" onClick={() => play(plan.index)}><RotateCcw/>Chơi lại</button>}
-        <button className="aw-second" onClick={leave}><House/>Sảnh</button>
+        <button className="aw-second" onClick={leave}><House/>Menu chính</button>
       </div>
     </section></div>}
   </div>;
@@ -314,6 +378,8 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   const [saved, setSaved] = useState(readMatch);
   const [match, setMatch] = useState<(Start & { id: number }) | null>(null);
   const [last, setLast] = useState<number>();
+  // The newest record, for callers that saved one a moment ago.
+  const latest = useRef(career);
   useEffect(() => { preloadSkins().catch(() => {}); }, []);
   // Fetch the scenery of the mission on show before it is started.
   const pick = useCallback((plan: MissionPlan) => { loadNature(plan.biome).catch(() => {}); }, []);
@@ -327,6 +393,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
 
   const save = (next: Career) => {
     const kept = persist(next);
+    latest.current = next;
     setCareer(next);
     setWarning(!kept);
     return kept;
@@ -340,10 +407,19 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
     if (window.matchMedia('(pointer: coarse)').matches) void enterFullscreen(surface.current);
     setMatch(old => ({ ...start, id: (old?.id ?? 0) + 1 }));
   };
-  const play = (mission: number) => {
+  // Puts the stored match aside for good. One that was already won counts.
+  const discard = () => {
+    const old = readMatch(), won = old?.battle.battle.secured as Battle['secured'] | undefined;
     dropMatch();
-    enter({ setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction: career.faction,
-      rank: rankOf(career.stars).index, research: career.upgrades[career.faction] } });
+    if (!old || !won) return;
+    const {setup} = old.battle;
+    save(finish(latest.current,setup.faction,setup.mission,true,won.medals,won.time).next);
+  };
+  const play = (mission: number) => {
+    discard();
+    const {faction,stars,upgrades} = latest.current;
+    enter({ setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction,
+      rank: rankOf(stars).index, research: upgrades[faction] } });
   };
   // A match goes on in the journey of the army it was started with.
   const resume = () => {
@@ -372,7 +448,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
         </header>
         <Campaign key={career.faction+(last ?? '')} data={career} saved={saved} start={play} pick={pick}
           focus={last == null ? undefined : career.medals[career.faction][last] & 1 && last+1 < LENGTH ? last+1 : last}
-          resume={resume} discard={() => { dropMatch(); setSaved(null); }}/>
+          resume={resume} discard={() => { discard(); setSaved(null); }}/>
         <footer>
           <Factions data={career} save={change}/>
           <button className="aw-manage" onClick={() => setManage('troops')}><Settings2/>Quản lý<b><FlaskConical/>{credits(career)}</b></button>
