@@ -1,6 +1,6 @@
 import { GUARD, SPECS, type Point } from './arsenal';
 import type { Actor, Battle, Relay, Setup, Shot } from './battle';
-import { MISSIONS } from './campaign';
+import { LENGTH } from './campaign';
 import { profile } from './career';
 import { laterState } from './combat';
 import { footprint } from './contacts';
@@ -105,7 +105,10 @@ export function thaw(b: Battle, f: Frozen) {
   f.crates.forEach((c,i) => fill(b.crates[i],c));
   b.shots = f.shots.map(s => unpack(s) as Shot);
   // A round type that no longer exists lands as its closest kin.
-  for (const s of b.shots) if ((s.gun as string) === 'warhead') s.gun = 'nova';
+  for (const s of b.shots) {
+    if ((s.gun as string) === 'warhead') s.gun = 'nova';
+    if ((s.gun as string) === 'flak') s.gun = 'burst';
+  }
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   [b.enemy.wave,b.enemy.choice,b.enemy.nextWave] = f.enemy;
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
@@ -122,7 +125,8 @@ export function storeMatch(saved: Saved) {
 export function readMatch(): Saved | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null') as Saved | null;
-    return saved?.battle?.version === 1 && MISSIONS[saved.battle.setup?.mission] ? saved : null;
+    const mission = saved?.battle?.version === 1 ? saved.battle.setup?.mission : undefined;
+    return Number.isInteger(mission) && mission! >= 0 && mission! < LENGTH ? saved : null;
   } catch { return null; }
 }
 export function dropMatch() {

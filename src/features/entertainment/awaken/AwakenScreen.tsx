@@ -8,7 +8,7 @@ import { timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP, type Setup } from './battle';
 import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
-import { EDITION, MISSIONS, goalText, medalText, type MissionPlan } from './campaign';
+import { EDITION, LENGTH, goalText, journeyOf, medalText, type MissionPlan } from './campaign';
 import { Commander } from './commander';
 import { Controls, RadarPanel, Squads, Stats } from './Hud';
 import { GoalIcon } from './icons';
@@ -174,7 +174,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
           if (!completed.current) {
             completed.current = true;
             dropMatch();
-            const result = finish(career, plan.index, b.winner === 0, medalsOf(b), b.time);
+            const result = finish(career, b.setup.faction, plan.index, b.winner === 0, medalsOf(b), b.time);
             setReport(result.report);
             setStored(record(result.next));
           }
@@ -222,7 +222,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     cmd.mode === 'global' || cmd.mode === 'rally' ? 'Chạm nơi tập kết' :
     cmd.mode === 'mine' ? 'Chạm nơi gài mìn · còn ' + cmd.minesLeft : 
     b.alertUntil > b.time ? b.alert : '';
-  const next = MISSIONS[plan.index+1];
+  const journey = journeyOf(b.setup.faction), next = journey.missions[plan.index+1];
   const promoted = report && report.after > report.before;
   return <div className="aw-mission">
     <canvas key={attempt} className="aw-field" ref={canvas} aria-label={'Chiến trường ' + plan.name}/>
@@ -241,8 +241,9 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     </div>
     {phase === 'loading' && <div className="aw-shade aw-loading">
       <small>Màn {plan.index+1}</small><h2>{plan.name}</h2>
+      {plan.brief && <p className="aw-tale">{plan.brief}</p>}
       <p><GoalIcon type={plan.goal.type} size={22}/>{goalText(plan.goal)}</p>
-      <Goals plan={plan} bits={career.medals[plan.index] ?? 0}/>
+      <Goals plan={plan} bits={career.medals[b.setup.faction][plan.index] ?? 0}/>
       <progress max={1} value={.08+loaded*.92}/>
       <button className="aw-link" onClick={quit}>Về sảnh</button>
     </div>}
@@ -268,8 +269,9 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     </section></div>}
     {phase === 'end' && report && <div className="aw-shade"><section className="aw-dialog aw-verdict" data-won={won || undefined} role="dialog" aria-modal="true" aria-label="Kết quả">
       {won ? <Trophy className="aw-award"/> : <Flag className="aw-award"/>}
-      <h2>{won ? 'Chiến thắng' : 'Thất bại'}</h2>
+      <h2>{!won ? 'Thất bại' : next ? 'Chiến thắng' : journey.finale}</h2>
       <small>Màn {plan.index+1} · {plan.name}</small>
+      {won && plan.outcome && <p className="aw-tale">{plan.outcome}</p>}
       {won && <ul className="aw-triumph">{medalText(plan).map((text,i) => <li key={text} data-won={report.medals[i] || undefined}><Medal size={34}/>{text}</li>)}</ul>}
       <div className="aw-results"><span><Timer/>{timer(b.time)}</span><span><Swords/>{ally.kills}</span><span><Skull/>{ally.losses}</span>
         <span className="aw-earned"><FlaskConical/>+{report.earned}</span></div>
@@ -343,6 +345,18 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
     enter({ setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction: career.faction,
       rank: rankOf(career.stars).index, research: career.upgrades[career.faction] } });
   };
+  // A match goes on in the journey of the army it was started with.
+  const resume = () => {
+    if (!saved) return;
+    const {setup} = saved.battle;
+    if (setup.faction !== career.faction) save({ ...career, faction: setup.faction });
+    enter({ setup, saved });
+  };
+  // The journey of the other army opens where that one stands.
+  const change = (next: Career) => {
+    if (next.faction !== career.faction) setLast(undefined);
+    return save(next);
+  };
   const faction = match?.setup.faction ?? career.faction;
   return createPortal(<div className="aw-root" data-faction={faction} ref={surface} data-game-surface="awaken" data-ui-skin="legacy" data-reduced={reducedMotion || undefined}>
     {match ? <Mission key={match.id} audio={audio} reduced={reducedMotion} start={match} play={play}
@@ -356,14 +370,14 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
           <Grade data={career} open={() => setManage('rank')}/>
           <Sound audio={audio}/>
         </header>
-        <Campaign key={last ?? 'new'} data={career} saved={saved} start={play} pick={pick}
-          focus={last == null ? undefined : career.medals[last] & 1 && last+1 < MISSIONS.length ? last+1 : last}
-          resume={() => saved && enter({ setup: saved.battle.setup, saved })} discard={() => { dropMatch(); setSaved(null); }}/>
+        <Campaign key={career.faction+(last ?? '')} data={career} saved={saved} start={play} pick={pick}
+          focus={last == null ? undefined : career.medals[career.faction][last] & 1 && last+1 < LENGTH ? last+1 : last}
+          resume={resume} discard={() => { dropMatch(); setSaved(null); }}/>
         <footer>
-          <Factions data={career} save={save}/>
+          <Factions data={career} save={change}/>
           <button className="aw-manage" onClick={() => setManage('troops')}><Settings2/>Quản lý<b><FlaskConical/>{credits(career)}</b></button>
         </footer>
-        {manage && <Management data={career} save={save} initial={manage} close={() => setManage(null)} warning={warning}/>}
+        {manage && <Management data={career} save={change} initial={manage} close={() => setManage(null)} warning={warning}/>}
       </div>}
   </div>, document.body);
 }

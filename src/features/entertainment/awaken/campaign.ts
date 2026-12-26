@@ -1,17 +1,11 @@
-import type { Base } from './arsenal';
+import type { Base, Faction } from './arsenal';
 import { Field, layouts, type Biome, type LayoutName } from './fields';
+import type { Goal, GoalType, Style } from './goals';
+import { JOURNEYS } from './journeys';
+import { oldRow } from './legacy';
 
-export type Goal =
-  | { type: 'raze' }
-  | { type: 'storm' }
-  | { type: 'hold'; sites: number; seconds: number }
-  | { type: 'survive'; seconds: number }
-  | { type: 'trek'; units: number }
-  | { type: 'hunt'; seconds: number }
-  | { type: 'supply'; crates: number };
-export type GoalType = Goal['type'];
+export type { Goal, GoalType, Style };
 
-export type Style = 'steady' | 'rush' | 'turtle' | 'air';
 type Commander = {
   name: string;
   // Structure, how many of it, and the earliest second at normal pace.
@@ -39,129 +33,43 @@ export const STYLES: Record<Style, Commander> = {
       ['airfield',2,290],['runway',2,320],['sam',1,350],['yard',3,380],['bunker',1,430],['super',1,980]] },
 };
 
-const chapterNames: readonly (readonly [string, Biome])[] = [
-  ['Khởi Binh','jungle'], ['Đồng Bằng','plains'], ['Cát Đỏ','desert'], ['Đèo Mây','jungle'], ['Tuyết Đầu Mùa','snow'],
-  ['Thảo Nguyên','plains'], ['Biển Cát','desert'], ['Rừng Thẳm','jungle'], ['Đỉnh Băng','snow'], ['Đất Cháy','desert'], ['Tổng Tiến Công','plains'],
-];
-const minutes = (n: number) => n*60;
-const raze: Goal = { type: 'raze' }, storm: Goal = { type: 'storm' };
-const hold = (sites: number, m: number): Goal => ({ type: 'hold', sites, seconds: minutes(m) });
-const survive = (m: number): Goal => ({ type: 'survive', seconds: minutes(m) });
-const hunt = (m: number): Goal => ({ type: 'hunt', seconds: minutes(m) });
-const trek = (units: number): Goal => ({ type: 'trek', units });
-const supply = (crates: number): Goal => ({ type: 'supply', crates });
-
-type Row = readonly [name: string, layout: LayoutName, goal: Goal, style: Style, biome?: Biome];
-const table: readonly Row[] = [
-  ['Trạm Gác Ven Sông','bend',raze,'steady'],
-  ['Thùng Hàng Thất Lạc','corners',supply(4),'steady'],
-  ['Đồi Ba Cửa','gorge',hold(2,1.5),'steady'],
-  ['Giữ Làng','bastion',survive(4),'rush'],
-  ['Cầu Đôi','narrows',raze,'steady'],
-
-  ['Đồng Lúa','steppe',raze,'rush'],
-  ['Bãi Vượt Cạn','fords',storm,'turtle'],
-  ['Đoàn Xe Đêm','trek',trek(5),'steady'],
-  ['Bãi Biển Đầu Tiên','coast',raze,'steady'],
-  ['Tường Thành Cũ','fortress',raze,'turtle'],
-
-  ['Bão Cát','valleys',raze,'rush'],
-  ['Vịnh Cát','bay',hold(2,2),'steady'],
-  ['Pháo Đài Đất Nung','camps',storm,'turtle'],
-  ['Cửa Hẻm','redoubt',survive(5),'steady'],
-  ['Tên Lửa Trong Cát','fortress',hunt(9),'turtle'],
-
-  ['Vượt Đèo','gorge',raze,'steady'],
-  ['Săn Diều Hâu','bend',raze,'air'],
-  ['Băng Rừng','trek',trek(6),'rush'],
-  ['Eo Biển Rừng','strait',hold(2,2.5),'rush'],
-  ['Cổng Rừng','maze',raze,'turtle'],
-
-  ['Tuyết Rơi','steppe',raze,'rush'],
-  ['Vịnh Băng','fjord',raze,'steady'],
-  ['Vây Trong Tuyết','bastion',survive(6),'rush'],
-  ['Hàng Rơi Sườn Núi','gorge',supply(8),'steady'],
-  ['Đường Băng Địch','corners',raze,'air'],
-
-  ['Đầm Nước Mặn','lagoon',hold(2,3),'steady'],
-  ['Năm Cây Cầu','delta',raze,'steady'],
-  ['Mũi Hải Đăng','cape',hold(2,3),'air'],
-  ['Bầu Trời Lửa','redoubt',survive(6),'air'],
-  ['Đòn Phủ Đầu','narrows',hunt(10),'turtle'],
-
-  ['Mê Cung Cát','maze',raze,'rush'],
-  ['Mỏ Dầu','delta',hold(2,3),'rush'],
-  ['Hải Trình Lửa','convoy',trek(7),'steady'],
-  ['Pháo Đài Cảng','port',storm,'turtle'],
-  ['Vua Tăng','steppe',raze,'turtle'],
-
-  ['Rừng Không Ngủ','bastion',survive(7),'rush'],
-  ['Quần Đảo Rừng','islands',raze,'air'],
-  ['Căn Cứ Ẩn','maze',hunt(10),'turtle'],
-  ['Thùng Hàng Trôi','lagoon',supply(10),'rush'],
-  ['Tổ Đại Bàng','gorge',raze,'air'],
-
-  ['Vành Đai Băng','camps',storm,'turtle'],
-  ['Đường Mòn Trắng','trek',trek(8),'rush'],
-  ['Lưỡi Dao Băng','valleys',raze,'rush'],
-  ['Đảo Cô Độc','citadel',survive(7),'steady'],
-  ['Thành Trì Tuyết','fortress',raze,'turtle'],
-
-  ['Biển Lửa','islands',raze,'rush'],
-  ['Cướp Trời','steppe',hold(2,4),'air'],
-  ['Cảng Thép','port',storm,'turtle'],
-  ['Đếm Ngược','corners',hunt(9),'turtle'],
-  ['Lò Lửa','bastion',survive(8),'air'],
-
-  ['Cửa Biển','strait',raze,'air','plains'],
-  ['Ba Mũi Giáp Công','gorge',hold(2,4),'rush','snow'],
-  ['Đảo Thép','citadel',survive(8),'rush','jungle'],
-  ['Phá Tường','fortress',storm,'turtle','desert'],
-  ['Tổng Tiến Công','delta',raze,'turtle','plains'],
-];
-
 export const CHAPTER = 5;
 export type MissionPlan = {
   index: number; name: string; chapter: number; layout: LayoutName; biome: Biome; goal: Goal; style: Style;
+  // Where the dice of the battlefield start and whether it is mirrored.
+  seed: number; flip: boolean;
+  // Why this battle is fought and what came of it.
+  brief: string; outcome: string;
 };
-const mission = ([name,layout,goal,style,biome]: Row, index: number): MissionPlan => {
-  const chapter = Math.floor(index/CHAPTER);
-  return { index, name, chapter, layout, goal, style, biome: biome ?? chapterNames[chapter][1] };
-};
-export const MISSIONS: readonly MissionPlan[] = table.map(mission);
-
-// Missions that took to the sea in the second edition. A match saved before
-// that is finished on the map it was started on. The third edition brought
-// cover and hills to climb.
-export const EDITION = 3;
-const former: Readonly<Record<number, Row>> = {
-  8: ['Ngã Ba Chợ','valleys',supply(6),'steady'],
-  11: ['Ốc Đảo','corners',hold(2,2),'steady'],
-  18: ['Ba Thung Lũng','valleys',hold(2,2.5),'rush'],
-  21: ['Trạm Băng','camps',storm,'steady'],
-  25: ['Đồng Cỏ Gió','steppe',hold(2,3),'steady'],
-  27: ['Bờ Bên Kia','fords',storm,'turtle'],
-  32: ['Vượt Sa Mạc','trek',trek(7),'steady'],
-  33: ['Thành Cát','fortress',storm,'turtle'],
-  36: ['Khúc Sông Đen','bend',hold(2,3.5),'air'],
-  38: ['Kho Quân Nhu','corners',supply(10),'rush'],
-  43: ['Bảy Phút Sinh Tử','redoubt',survive(7),'steady'],
-  45: ['Sông Lửa','delta',raze,'rush'],
-  47: ['Vành Đai Thép','camps',storm,'turtle'],
-  50: ['Cửa Ngõ','narrows',raze,'air','plains'],
-  52: ['Đêm Trước','redoubt',survive(8),'rush','jungle'],
-};
-export function missionOf(setup: { mission: number; edition?: number }) {
-  const row = setup.edition ? undefined : former[setup.mission];
-  return row ? mission(row,setup.mission) : MISSIONS[setup.mission];
+// Each army has a journey of its own. The same kind of ground comes back
+// with other cliffs and the other way round in the journey of the other one.
+function travel(faction: Faction) {
+  const {name,prologue,finale,chapters} = JOURNEYS[faction];
+  const list = chapters.map((c,chapter) => ({ name:c.name, intro:c.intro, index:chapter,
+    missions: c.missions.map(([title,layout,goal,style,brief,outcome,biome],i): MissionPlan => {
+      const index = chapter*CHAPTER+i;
+      return { index, name:title, chapter, layout, goal, style, brief, outcome, biome:biome ?? c.biome,
+        seed:(faction === 'kc' ? 20011 : 60013)+index*613, flip:index%2 === (faction === 'kc' ? 1 : 0) };
+    }) }));
+  return { name, prologue, finale, chapters:list, missions:list.flatMap(c => c.missions) };
 }
-export const CHAPTERS = chapterNames.map(([name],index) => ({
-  name, index, missions: MISSIONS.filter(m => m.chapter === index),
-}));
+const journeys = { kc: travel('kc'), ld: travel('ld') };
+export const journeyOf = (faction: Faction) => journeys[faction];
+export const LENGTH = journeys.kc.missions.length;
 
-// The same battlefield is mirrored and its cliffs redrawn when it returns.
-export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,7001+m.index*613,m.index%2 === 1,edition > 2);
+// The second edition took missions to the sea, the third brought cover and
+// hills to climb, and the fourth gave each army its own journey. A match is
+// finished on the map it was started on, whatever has changed since.
+export const EDITION = 4;
+export function missionOf({mission,edition,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
+  if (edition && edition > 3) return journeys[faction].missions[mission];
+  const [name,layout,goal,style,biome] = oldRow(mission,edition);
+  return { index:mission, name, chapter:Math.floor(mission/CHAPTER), layout, goal, style, biome:biome!, seed:7001+mission*613, flip:mission%2 === 1,
+    brief:'', outcome:'' };
+}
+export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,m.seed,m.flip,edition > 2);
 
+const minutes = (n: number) => n*60;
 const clock = (n: number) => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 export function goalText(goal: Goal) {
   switch (goal.type) {

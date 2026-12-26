@@ -4,7 +4,7 @@ import {
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench,
 } from 'lucide-react';
 import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, cells, cellText, nameOf, type Faction, type Kind, type Profile } from './arsenal';
-import { MISSIONS } from './campaign';
+import { LENGTH } from './campaign';
 import {
   RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, missileStats, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
   statText, statsOf, topLevel, tracksOf, volleyOf, withLevels, type Career, type Levels, type Stat, type Track,
@@ -45,7 +45,7 @@ function RankChart({ data }: { data: Career }) {
     <div className="aw-ladder">
       <div><span>#</span><span>Quân hàm</span><span title="Màn cần thắng">Màn</span>{['I','II','III'].map((n,i) => <span key={n} title={'Trần nâng cấp, đơn vị ' + grades[i].toLowerCase()}><FlaskConical size={13}/>{n}</span>)}</div>
       {RANKS.map(r => <div key={r.index} data-done={r.index < rank.index || undefined} aria-current={rank === r ? 'step' : undefined}>
-        <span>{r.index+1}</span><strong>{r.name}</strong><span>{r.index ? Math.min(r.index,MISSIONS.length) : '—'}</span>
+        <span>{r.index+1}</span><strong>{r.name}</strong><span>{r.index ? Math.min(r.index,LENGTH) : '—'}</span>
         {classes.map(k => <span key={k}>{capOf(k,r.index)}</span>)}
       </div>)}
     </div>

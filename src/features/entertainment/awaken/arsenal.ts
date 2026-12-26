@@ -4,7 +4,7 @@ export type Faction = 'kc' | 'ld';
 export const FACTIONS = { kc: 'Kháng Chiến', ld: 'Liên Đoàn' };
 export type Point = { x: number; z: number };
 export type Gun = 'burst' | 'rocket' | 'cannon' | 'howitzer' | 'sniper' | 'pulse' | 'plasma'
-  | 'salvo' | 'flame' | 'fusion' | 'grenade' | 'nova' | 'flak' | 'drone' | 'bomb' | 'torpedo' | 'naval'
+  | 'salvo' | 'flame' | 'fusion' | 'grenade' | 'nova' | 'drone' | 'bomb' | 'torpedo' | 'naval'
   | 'mine' | 'nuke' | 'orbital';
 export const BUILDINGS = ['hq','yard','barracks','factory','special','airfield','runway','shipyard','tower','bunker','sam','bastion','super'] as const;
 export const ROSTER = {
@@ -51,7 +51,7 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
   sam: twin(.997,3.04,1.61), bastion: twin(1.5,.75,1.5),
   lynx: single(1.05,.86), scorpion: single(1.12,.72), owl: single(.24,1.75),
   coyote: single(1.19,1.01,-.48), armadillo: single(.99,1.83,.3), jaguar: twin(.198,1.18,3.14,.02),
-  porcupine: { side: [-.2,.2,-.2,.2], rise: [.105,-.105,-.105,.105], height: 1.2, forward: 1.46, pivot: -.56 }, mammoth: single(4.28,2.57,-.55), salamander: twin(.464,2.36,.41,-.7),
+  porcupine: { side: [-.43,.43,-.145,.145], height: 2.2, forward: .96, pivot: -.56 }, mammoth: single(4.28,2.57,-.55), salamander: twin(.464,2.36,.41,-.7),
   dragonfly: single(-.29,1.7), hawk: twin(.62,-.055,.2), 
   leviathan: { side: [-.077,.68,.077,-.68], rise: [0,.31,0,.31], reach: [0,-.95,0,-.95], height: -.29, forward: 1.83 },
   piranha: twin(.36,.5,1.15), octopus: block(4,.24,.16,1.12,.42), orca: single(.086,3.19),
@@ -66,6 +66,8 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
 export const racks: Partial<Record<Kind, Mount>> = {
   atlas: twin(.56,3.19,-.27), njord: twin(.2,1.5,-1.15), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
 };
+// How far above the line of sight a homing missile leaves its rail.
+export const LOFT = .54;
 // Rounds of one volley and the seconds between them.
 export const volley = (k: Kind): readonly [rounds: number, gap: number] => k === 'jaguar' || k === 'neptune' ? [2,.16] : k === 'artemis' ? [4,.12] :
   k === 'octopus' ? [8,.075] : k === 'apollo' ? [10,.075] : [1,0];
@@ -235,10 +237,10 @@ export const SPECS: Record<Kind, Profile> = {
     'Đậu ở vị trí tốt, chờ địch vào tầm. Hai nòng khai hỏa nối nhau, mỗi viên gây 100% hỏa lực.',
     ['Vào Trận Địa','Đứng yên thì tầm bắn thêm 2 ô và bắn nhanh gấp đôi.'],
     ['Phủ Lưới','Đứng yên và ngừng bắn 5 giây thì ẩn.']),
-  porcupine: troop('Porcupine', 'Pháo Phòng Không', 'kc', 6, 'flak', 'Pháo 4 nòng 23 mm', 170, 3, 17,
-    [1300,24,40,9.5,200,11.5,68,1.5], [40,20,20,100,100,10,20], { mobile: true, cloak: { after: 4, where: 'still' } },
-    'Vừa chạy vừa dựng lưới đạn chặn máy bay.',
-    ['Lưới Lửa','Đạn nổ trên không, trúng mọi máy bay trong 1,5 ô.'],
+  porcupine: troop('Porcupine', 'Xe Tên Lửa Phòng Không', 'kc', 6, 'rocket', 'Bệ 4 tên lửa đất đối không', 170, 3, 17,
+    [1300,24,96,9.5,75,11.5,68,1.5], [0,0,0,100,100,0,0], { mobile: true, cloak: { after: 4, where: 'still' } },
+    'Vừa chạy vừa chĩa bệ lên trời, phóng từng quả nối nhau. Không bắn được mặt đất.',
+    ['Bám Đuổi','Tên lửa tự lái theo máy bay và nổ trúng mọi máy bay trong 1,5 ô.'],
     ['Phủ Lưới','Đứng yên và ngừng bắn 4 giây thì ẩn.']),
   mammoth: troop('Mammoth', 'Pháo Tự Hành', 'kc', 7, 'howitzer', 'Pháo nòng dài 130 mm', 270, 5, 27,
     [980,19,680,12.8,9.5,14.5,40,1.5], [100,100,100,0,0,100,60], { brace: 1.3, cloak: { after: 5, where: 'still' } },

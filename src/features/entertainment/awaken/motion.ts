@@ -1,4 +1,4 @@
-import { BOW_GUNS, LAUNCH_TIME, STRIKE_WARNING, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { BOW_GUNS, LAUNCH_TIME, LOFT, STRIKE_WARNING, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { elevation, type Actor } from './battle';
 import { Armature, type Ends, type Rig, type Vec } from './rig';
 
@@ -11,7 +11,7 @@ export type Frame = { now: number; yaw: number; aim: number; fit: number; dying:
 export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
   run: 0, aimed: 0, dig: 0, open: 0, veil: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
-  fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1,
+  fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1, tilt: 0,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -21,7 +21,7 @@ const wrap = (n: number) => n - Math.floor(n);
 
 // Weight of a shot on the vehicle that fires it.
 const SHOVE: Partial<Record<Kind, number>> = {
-  coyote: .1, armadillo: .8, jaguar: 1.2, porcupine: .16, mammoth: 2.1, salamander: 1.1, heimdall: .14, mars: 1.25, zeus: 1.5,
+  coyote: .1, armadillo: .8, jaguar: 1.2, porcupine: .3, mammoth: 2.1, salamander: 1.1, heimdall: .14, mars: 1.25, zeus: 1.5,
   artemis: .4, apollo: .5, triton: .1, njord: .7, octopus: .4, piranha: .35, horus: .5, dragonfly: .2, atlas: .35, leviathan: .12, seraphim: .3,
 };
 // Outriggers bite first and the barrel rises after them. Packing up runs the
@@ -30,13 +30,21 @@ const dug = (lift: number) => ease(clamp(lift / .38, 0, 1));
 const raised = (lift: number) => ease(clamp((lift - .26) / .74, 0, 1));
 // How far a carriage raises its barrel or launcher to fire.
 const RAISE: Partial<Record<Kind, number>> = { mammoth: .82, apollo: .72, salamander: .5, artemis: .62, octopus: .7 };
+// The angle at which a weapon looks at its target. Rails for homing missiles
+// point where the round will climb.
+function tilt(a: Actor) {
+  if (!a.target) return 0;
+  const flat = Math.max(1, Math.hypot(a.target.x - a.x, a.target.z - a.z));
+  const rise = elevation(a.target) + a.target.spec.height * .5 - (elevation(a) + a.spec.height * .7) + (a.kind === 'porcupine' ? Math.min(12, LOFT * flat) : 0);
+  return clamp(Math.atan2(rise, flat), -.6, 1.15);
+}
 
 function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   if (m.at < 0 || f.now < m.at || f.now - m.at > 1.5) {
     m.at = f.now; m.x = x; m.z = z; m.yaw = f.yaw; m.facing = a.moving ? f.yaw : f.aim;
     m.speed = m.accel = m.turn = m.pitching = m.rolling = m.pitch = m.roll = 0;
     m.run = Number(a.moving); m.fired = a.fired; m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0);
-    m.depth = m.veil = Number(a.hidden); m.lift = a.posture; m.still = m.low = 0;
+    m.depth = m.veil = Number(a.hidden); m.lift = a.posture; m.tilt = tilt(a); m.still = m.low = 0;
     return 0;
   }
   const dt = Math.min(.1, f.now - m.at);
@@ -69,6 +77,8 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   const engaged = !!a.target || f.now - a.lastFire < 1.4;
   m.run = towards(m.run, a.moving && Math.abs(m.speed) > .15 ? 1 : 0, dt, 11);
   m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, engaged ? 15 : 7);
+  // Launchers follow an aircraft smoothly and sink back once the sky is clear.
+  m.tilt = towards(m.tilt, a.target ? tilt(a) : engaged ? m.tilt : 0, dt, a.target ? 13 : 4);
   m.dig = clamp(m.dig + (a.digging > 0 ? dt : -dt) / .5, 0, 1);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
   // A disguise drops as soon as the crew runs to the guns.
@@ -447,7 +457,8 @@ export class Puppet {
     // A missile leaves its own tube empty until the next one slides in.
     for (const [n, i] of this.rounds.entries()) {
       const tube = this.cell[n], t = tube == null ? 0 : this.since(m, f, tube, this.rounds.length);
-      const ready = tube == null ? m.loaded : t === Infinity ? 1 : clamp((t - a.spec.cycle * .62) / .35, 0, 1);
+      const wait = volley(this.kind)[0] > 1 ? .62 : this.rounds.length * .55;
+      const ready = tube == null ? m.loaded : t === Infinity ? 1 : clamp((t - a.spec.cycle * wait) / .35, 0, 1);
       if (ready < .98) arm.set(i, 0, 0, 0, 0, 0, 0, Math.max(.001, ready));
     }
     for (const i of this.aerials) arm.set(i, 0, 0, 0, clamp(m.pitch * 2.2 - m.speed * .02, -.4, .3) + .03 * Math.sin(f.now * 7 + i), 0, clamp(m.roll * 2.2, -.3, .3) + .025 * Math.sin(f.now * 5.3 + i));
@@ -458,11 +469,7 @@ export class Puppet {
   // The bearing and elevation of the main weapon.
   private lay(a: Actor, m: Memory, f: Frame, yaw: number) {
     const { arm } = this, raise = RAISE[a.kind];
-    let pitch = 0;
-    if (a.target && raise == null && m.aimed > .01) {
-      const flat = Math.hypot(a.target.x - a.x, a.target.z - a.z), rise = elevation(a.target) + a.target.spec.height * .5 - (elevation(a) + a.spec.height * .7);
-      pitch = -clamp(Math.atan2(rise, Math.max(1, flat)), -.6, 1.1) * m.aimed;
-    } else if (raise != null) pitch = -raise * (this.jacks.length ? raised(m.lift) : ease(clamp(m.lift, 0, 1)));
+    const pitch = raise == null ? -m.tilt : -raise * (this.jacks.length ? raised(m.lift) : ease(clamp(m.lift, 0, 1)));
     if (this.turret >= 0) arm.set(this.turret, 0, 0, 0, 0, yaw);
     if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, pitch, this.turret >= 0 ? 0 : clamp(yaw, -2.2, 2.2));
   }

@@ -1,5 +1,5 @@
 import {
-  APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
+  APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, LOFT, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
   clamp, dist2, heading, isAA, isShip, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
 import { uphill, wallOf } from './sight';
@@ -15,7 +15,7 @@ const AA_SPEED = world(13 * .85);
 const TORPEDO_SPEED = world(6.5), DRONE_SPEED = world(5.6);
 const DRONE_RANGE = world(9), DRONE_PAUSE = 8, PUNISH_PAUSE = 12, SCREEN_PAUSE = 6;
 const SPEEDS: Partial<Record<Gun, number>> = {
-  burst: 48, flak: 54, sniper: 87, cannon: 31, pulse: 48, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
+  burst: 48, sniper: 87, cannon: 31, pulse: 48, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
 };
 export const LEASH = world(4);
 // A torpedo tube in the bow only points where the hull does.
@@ -61,7 +61,7 @@ export const laterState = (kind: Kind) => ({
 });
 export type CombatState = ReturnType<typeof combatState>;
 // Guns whose rounds fly straight and stop at the first thing in the way.
-export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','flak','sniper','cannon','pulse','flame']);
+export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','sniper','cannon','pulse','flame']);
 // A rocket from the shoulder flies as straight as a shell.
 export const flat = (a: Actor) => FLAT.has(a.spec.gun!) || a.spec.gun === 'rocket' && a.spec.group === 0;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
@@ -124,7 +124,7 @@ type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number 
 function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   damage: number, radius: number, {delay = 0, pierce = 0, tube = 0, turret}: Launch = {}) {
   const {x,y,z,lateral} = muzzle(a,gun,tube,turret);
-  const guided = !!target && (gun === 'drone' || gun === 'torpedo' || isAA(a.kind) && gun !== 'flak' ||
+  const guided = !!target && (gun === 'drone' || gun === 'torpedo' || isAA(a.kind) ||
     (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
   const mode = !target ? 'area' : guided ? 'guided' : 'aimed';
   const distance = Math.sqrt(dist2(a,p));
@@ -586,7 +586,7 @@ function guide(b: Battle, s: Shot) {
     // Pitch above the line of sight on launch. The bias falls quadratically
     // with distance, so the final approach converges on the moving model.
     const horizontal = Math.hypot(dx,dz);
-    if (!swims) dy += Math.min(12, (s.gun === 'drone' ? .12 : .54) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
+    if (!swims) dy += Math.min(12, (s.gun === 'drone' ? .12 : LOFT) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
     // Clear the launcher vertically, then turn onto the homing path.
     if (s.source.spec.airDefense && !swims && s.age < .14) {
       const t = clamp((s.age-STEP)/.1,0,1);

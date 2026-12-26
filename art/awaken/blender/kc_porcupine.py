@@ -1,5 +1,8 @@
-"""Porcupine, the flak truck: a farm lorry with four quick guns bristling from
-its bed."""
+"""Porcupine, the air defence truck: a farm lorry with four finned missiles on
+an open launcher that swings round and tips up at the sky.
+
+The missiles are `round0` to `round3` from left to right and ride on `gun`,
+which turns about its trunnions at y 1.3, z -.56."""
 from kc_fleet import *
 
 plank = material('plank', 0x8d6f49, .9, planks=('Z', .16), dust=.3, grime=.55, noise_scale=6)
@@ -55,43 +58,85 @@ box(0, .66, -1.1, 1.3, .2, .04, plank, .008)
 redstar(0, .66, -1.125, .085, pitch=-math.pi / 2)
 jerrycan(.72, .6, .0)
 jerrycan(-.72, .6, .0)
-pennant(0, -.56, .8, -.1, .95)
-# Steadying feet for the guns.
+pennant(0, -.5, .47, 1.1, .85)
+# Steadying feet for the launcher.
 bone('jack0', (.7, .42, -.96), 'body', k=.2)
 for s in both:
     cyl((s * .7, .2, -.96), (s * .7, .56, -.96), .03, steel, n=8)
     cyl((s * .7, .16, -.96), (s * .7, .2, -.96), .085, dark, n=12)
 
-bone('turret', (0, .57, -.56))
-cyl((0, .57, -.56), (0, .64, -.56), .38, dark, n=22)
+HUB, Z = 1.3, -.56
+bone('turret', (0, .57, Z))
+cyl((0, .57, Z), (0, .65, Z), .42, dark, n=24)
+cyl((0, .65, Z), (0, .7, Z), .36, plain, .33, n=20)
+around_flat(0, .655, Z, .385, 10, lambda a, b, c, t: cyl((a, b, c), (a, b + .02, c), .014, steel, n=6))
 for s in both:
-    solid([(s * a, y, z) for a in (.16, .24) for y, z in ((.64, -.8), (.64, -.3), (1.2, -.66), (1.2, -.46))], green, .015)
-    # Folded shield plates like a porcupine's bristling neck.
-    solid([(s * a, y, z) for a, y, z in ((.24, .8, -.24), (.56, .78, -.36), (.24, 1.42, -.3), (.5, 1.34, -.42), (.24, .8, -.215), (.56, .78, -.335), (.24, 1.42, -.275), (.5, 1.34, -.395))], paint, .008)
-    box(s * .4, .9, -.275, .22, .045, .02, red, yaw=s * .3)
-    cyl((s * .2, .72, -.9), (s * .2, .92, -.9), .03, dark, n=7)
-# A single gunner sits between the guns.
-box(0, .86, -.92, .24, .04, .2, dark, .01)
-box(0, .98, -1.02, .22, .22, .03, canvas, .01)
-crewman(0, 1.0, -.92, arms=((.04, -.24), (.04, -.24)))
-bone('gun', (0, 1.2, -.56), 'turret')
-cyl((-.34, 1.2, -.56), (.34, 1.2, -.56), .05, dark, n=12)
-box(0, 1.2, -.48, .24, .28, .32, dark, .02)
-cyl((0, 1.4, -.52), (0, 1.4, -.505), .06, glass, n=12)
-wire([(.075 * math.sin(TAU * q / 12), 1.4 + .075 * math.cos(TAU * q / 12), -.51) for q in range(13)], .009, dark, 4)
-i = 0
-for h in (.105, -.105):
-    for s in both:
-        bone('gun')
-        cyl((s * .29, 1.2 + h * 1.5, -.66), (s * .45, 1.2 + h * 1.5, -.66), .105, plain, n=16, bevel=.012)
-        bone(f'barrel{i}', (s * .2, 1.2 + h, -.36), 'gun', k=.14)
-        x, y = s * .2, 1.2 + h
-        box(x, y, -.5, .105, .125, .5, green, .015)
-        cyl((x, y, -.26), (x, y, .12), .04, dark, .037, n=11)
-        for q in range(5):
-            cyl((x, y, -.2 + q * .062), (x, y, -.175 + q * .062), .05, dark, n=11)
-        cyl((x, y, .12), (x, y, .76), .026, dark, n=9)
-        cyl((x, y, .74), (x, y, .9), .029, dark, .056, n=12)
-        cyl((x, y, .899), (x, y, .903), .043, hole, n=10)
-        i += 1
+    # Welded yoke with lightening holes.
+    solid([(s * a, y, z) for a in (.235, .285) for y, z in ((.68, -.86), (.68, -.26), (1.38, -.66), (1.38, -.46), (1.12, -.72), (1.12, -.4))], green, .014)
+    for y, r in ((.82, .062), (1.0, .046)):
+        cyl((s * .284, y, Z), (s * .292, y, Z), r, hole, n=12)
+    cyl((s * .22, HUB, Z), (s * .32, HUB, Z), .085, dark, n=14)
+    # Rams that push the launcher up.
+    cyl((s * .15, .72, -.3), (s * .15, 1.0, -.36), .035, dark, n=8)
+    cyl((s * .15, 1.0, -.36), (s * .15, 1.24, -.41), .02, steel, n=8)
+# The aimer sits low on the left, behind a plate and a big optical sight.
+box(-.44, .78, -.62, .2, .03, .22, dark, .008)
+box(-.44, .7, -.62, .05, .14, .05, dark)
+box(-.44, .9, -.73, .2, .2, .03, canvas, .012)
+crewman(-.44, .93, -.62, arms=((.05, -.2), (.05, -.2)))
+solid([(-a, y, z) for a, y, z in ((.32, .74, -.26), (.6, .74, -.36), (.32, 1.14, -.3), (.58, 1.08, -.4), (.32, .74, -.235), (.6, .74, -.335), (.32, 1.14, -.275), (.58, 1.08, -.375))], paint, .008)
+box(-.455, .88, -.292, .2, .045, .018, red, yaw=-.33)
+# Control box, cables and batteries on the other side.
+box(.45, .82, -.58, .2, .26, .36, plain, .014)
+box(.556, .86, -.58, .012, .1, .2, dark)
+for i in range(3):
+    ball(.565, .86, -.65 + i * .07, .018, .018, .018, (ruby, amber, lamp)[i], 7, 5)
+wire([(.45, .95, -.5), (.44, 1.08, -.46), (.34, 1.16, -.5), (.3, HUB, -.52)], .014, dark, 5)
+wire([(.4, .95, -.64), (.4, 1.1, -.68), (.33, 1.2, -.62), (.3, HUB, -.6)], .012, red, 5)
+# A home-made radar bowl on a mast behind the rails, always turning.
+cyl((0, .7, -.92), (0, 1.0, -1.0), .03, dark, n=8)
+cyl((0, 1.0, -1.0), (0, 1.62, -1.0), .024, steel, n=8)
+bone('dish', (0, 1.62, -1.0), 'turret')
+cyl((0, 1.6, -1.0), (0, 1.7, -1.0), .036, dark, n=9)
+with placed(0, 1.82, -.97, pitch=-.16):
+    bowl = [(.2 * q, .05 * q * q) for q in (.02, .3, .55, .8, 1)]
+    surface([[(r * math.sin(TAU * i / 18) * 1.15, r * math.cos(TAU * i / 18), d) for i in range(18)] for r, d in bowl] +
+            [[(r * math.sin(TAU * i / 18) * 1.15, r * math.cos(TAU * i / 18), d - .014) for i in range(18)] for r, d in bowl[::-1]], cream, caps=False)
+    surface([[(r * math.sin(TAU * i / 18) * 1.15, r * math.cos(TAU * i / 18), d) for i in range(18)] for r, d in ((.194, .05), (.206, .044), (.21, .058), (.196, .062))], red, caps=False)
+    for k in range(3):
+        a = TAU * k / 3
+        cyl((.19 * 1.15 * math.sin(a), .19 * math.cos(a), .05), (0, 0, .2), .007, dark, n=4)
+    ball(0, 0, .2, .026, .026, .03, dark, 8, 6)
+    box(0, -.02, -.05, .1, .12, .08, dark, .01)
+
+bone('gun', (0, HUB, Z), 'turret')
+cyl((-.52, HUB, Z), (.52, HUB, Z), .05, dark, n=12)
+box(0, HUB, Z + .02, .34, .12, .24, green, .014)
+RAILS = (-.43, -.145, .145, .43)
+for z in (-.8, -.28, .06):
+    box(0, HUB + .035, z, 1.0, .05, .055, dark, .008)
+for s in both:
+    solid([(s * a, HUB + y, z) for a in (.27, .3) for y, z in ((-.04, -.6), (-.04, -.4), (.03, -.84), (.03, .1))], plain, .008)
+    box(s * .5, HUB + .035, -.36, .03, .07, .96, yellow, .006)
+n = 0
+for x in RAILS:
+    y = HUB + .205
+    bone('gun')
+    box(x, HUB + .078, -.32, .055, .04, 1.12, steel, .006)
+    for z in (-.78, -.3, .12):
+        box(x, HUB + .105, z, .1, .025, .05, dark, .004)
+    box(x, HUB + .13, -.875, .1, .13, .03, dark, .006)
+    bone(f'round{n}', (x, y, -.3), 'gun')
+    cyl((x, y, -.86), (x, y, .42), .076, cream, n=16, bevel=.006)
+    cyl((x, y, .14), (x, y, .22), .0785, red, n=16)
+    cyl((x, y, -.56), (x, y, -.53), .0785, dark, n=16)
+    cyl((x, y, .42), (x, y, .6), .076, red, .045, n=16)
+    cyl((x, y, .6), (x, y, .74), .045, red, .008, n=16)
+    cyl((x, y, -.93), (x, y, -.86), .056, dark, .064, n=14)
+    cyl((x, y, -.934), (x, y, -.928), .044, hole, n=12)
+    for k in range(4):
+        with placed(x, y, 0, roll=math.pi / 4 + k * math.pi / 2):
+            solid([(d, a, z) for d in (-.008, .008) for a, z in ((.07, -.86), (.185, -.88), (.185, -.72), (.07, -.52))], red if k % 2 else plain)
+            solid([(d, a, z) for d in (-.006, .006) for a, z in ((.07, .26), (.145, .24), (.145, .31), (.07, .4))], plain)
+    n += 1
 finish('kc-porcupine')

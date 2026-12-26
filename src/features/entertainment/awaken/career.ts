@@ -1,4 +1,4 @@
-import { MISSIONS } from './campaign';
+import { LENGTH } from './campaign';
 import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 const grades: [string, number][] = [
@@ -57,9 +57,10 @@ export const moduleOf = (kind: Kind, track: Track) => track === 'hp' && SPECS[ki
 export type Levels = Partial<Record<Track, number>>;
 export type Research = Partial<Record<Kind, Levels>>;
 export type Career = { faction: Faction; stars: number; researchVersion: 2; upgrades: Record<Faction, Research>; wins: number; games: number; best: number;
-  // Medals per campaign mission, and research points from bonus objectives,
-  // replays and lost battles. Both are absent in older saves.
-  medals: number[]; merit: number;
+  // Medals per mission of each journey and the last mission open there.
+  // Research points come from bonus objectives, replays and lost battles.
+  // Older saves hold one list of medals or none, and no merit.
+  medals: Record<Faction, number[]>; reach: Record<Faction, number>; merit: number;
   // Research as it stood before the modules, kept in case it is needed.
   archive?: unknown };
 export type Report = { won: boolean; medals: [boolean, boolean, boolean]; before: number; after: number; earned: number };
@@ -190,20 +191,22 @@ export const dps = (kind: Kind, s: Profile) => s.cycle ? s.damage * volleyOf(kin
 
 // A medal is one bit, so a later run can add the ones missed before.
 export const medalCount = (bits = 0) => (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1);
-// Each mission leads from one rank to the next. Players promoted before the
-// campaign existed keep every mission up to their rank open.
-export const unlocked = (c: Career) => Math.min(rankOf(c.stars).index,MISSIONS.length-1);
+// Rank and research points are shared. The story is not: each army opens its
+// own journey one victory at a time.
+export const unlocked = (c: Career, faction = c.faction) => Math.min(c.reach[faction],LENGTH-1);
+const blank = <T,>(fill: (i: number) => T) => Array.from({ length: LENGTH },(_,i) => fill(i));
 
-export function finish(c: Career, mission: number, won: boolean, medals: [boolean, boolean, boolean], seconds: number) {
-  const old = c.medals[mission] ?? 0, bits = medals.reduce((n,got,i) => n | Number(got) << i,0);
-  const list = MISSIONS.map((_,i) => c.medals[i] ?? 0);
+export function finish(c: Career, faction: Faction, mission: number, won: boolean, medals: [boolean, boolean, boolean], seconds: number) {
+  const old = c.medals[faction][mission] ?? 0, bits = medals.reduce((n,got,i) => n | Number(got) << i,0);
+  const list = blank(i => c.medals[faction][i] ?? 0);
   list[mission] = old | bits;
   // The first victory always reaches the next rank.
   const stars = won ? Math.max(c.stars,RANKS[Math.min(mission+1,RANKS.length-1)].stars) : c.stars;
   const extra = medalCount(list[mission] & ~old & 6);
   // Holding out longer against defeat teaches more, but never much.
   const merit = won ? extra*2 + 2*Number(stars === c.stars) : seconds < 90 ? 0 : Math.min(3,1+Math.floor(seconds/300));
-  const next: Career = { ...c, stars, medals: list, merit: c.merit + merit, games: c.games + 1, wins: c.wins + Number(won),
+  const next: Career = { ...c, stars, medals: { ...c.medals, [faction]: list },
+    reach: won ? { ...c.reach, [faction]: Math.max(c.reach[faction],mission+1) } : c.reach, merit: c.merit + merit, games: c.games + 1, wins: c.wins + Number(won),
     best: won ? Math.min(c.best || Infinity, seconds) : c.best };
   const report: Report = { won, medals, before: rankOf(c.stars).index, after: rankOf(stars).index, earned: credits(next) - credits(c) };
   return { next, report };
@@ -238,13 +241,17 @@ function convert(c: Career, old: Stored) {
 
 export function loadCareer(): Career {
   const empty: Career = { faction: 'kc', stars: 0, researchVersion: 2, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
-    medals: [], merit: 0 };
+    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0 };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
+    // Before there were two journeys both armies walked the same one, so what
+    // was won and opened on it counts for both.
+    const won = (faction: Faction) => { const list = Array.isArray(raw.medals) ? raw.medals : raw.medals?.[faction]; return blank(i => Math.min(7,count(list?.[i]))); };
+    const open = (faction: Faction) => Math.min(LENGTH,raw.reach ? count(raw.reach[faction]) : rankOf(count(raw.stars)).index);
     const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
       best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, merit: count(raw.merit),
-      medals: MISSIONS.map((_,i) => Math.min(7,count(raw.medals?.[i]))), ...(raw.archive ? { archive: raw.archive } : {}) };
+      medals: { kc: won('kc'), ld: won('ld') }, reach: { kc: open('kc'), ld: open('ld') }, ...(raw.archive ? { archive: raw.archive } : {}) };
     if (raw.researchVersion !== 2) {
       if (raw.researchVersion === 1) convert(career,raw.upgrades ?? {});
       // The very first shared pool was refunded in full.

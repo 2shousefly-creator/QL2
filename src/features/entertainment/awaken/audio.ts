@@ -4,7 +4,6 @@ import type { Impact } from './battle';
 // rumble) and how quickly the sound fades.
 const sounds = {
   burst: [.15, 180, .41, .66, .34, 5.4],
-  flak: [.2, 132, .5, .7, .4, 6],
   sniper: [.6, 150, .72, .5, .24, 6.5],
   gun: [.55, 96, .82, .42, .16, 5.4],
   heavy: [.95, 62, 1, .42, .09, 4.8],
@@ -84,7 +83,7 @@ export class AudioBus {
 
   ping() { this.play('ping', 0); }
   combat(e: Impact, pan: number) {
-    const {gun} = e, light = gun === 'burst' || gun === 'flak' || gun === 'grenade';
+    const {gun} = e, light = gun === 'burst' || gun === 'grenade';
     switch (e.type) {
       case 'built': this.ping(); return;
       case 'zap': this.play('zap',pan,.7); return;
@@ -94,7 +93,7 @@ export class AudioBus {
         return;
       case 'ruin': this.play(e.wreck?.spec.group === 0 ? 'thud' : e.size > 2 || e.wreck?.spec.size ? 'boom' : 'blast',pan); return;
       case 'shot': {
-        const sound: Sound = gun === 'burst' ? 'burst' : gun === 'flak' ? 'flak' : gun === 'sniper' ? 'sniper' : gun === 'flame' ? 'flame' :
+        const sound: Sound = gun === 'burst' ? 'burst' : gun === 'sniper' ? 'sniper' : gun === 'flame' ? 'flame' :
           gun === 'howitzer' || gun === 'naval' ? 'heavy' : gun === 'pulse' ? 'zap' :
           gun === 'rocket' || gun === 'salvo' || gun === 'plasma' || gun === 'nova' || gun === 'fusion' || gun === 'torpedo' || gun === 'drone' ? 'engine' : 'gun';
         this.play(sound,pan,gun === 'fusion' ? 1.6 : 1);

@@ -631,11 +631,11 @@ export class Effects {
     };
     switch (gun) {
       case 'sniper': star(.8); tongue(2.6,.3,.09,0xfff0c4); this.cloud('puff',x,y,z,.28,.7,0xcfc6b8,{ growth:.5, opacity:.45, vx:dx*1.6, vz:dz*1.6, drag:2 }); break;
-      case 'burst': case 'flak': {
+      case 'burst': {
         const big = e.kind === 'atlas' || e.kind === 'seraphim' || e.kind === 'leviathan' || e.kind === 'triton';
         star(big ? 1.05 : .56,.06);
         tongue(big ? 2.1 : 1.15,big ? .5 : .28,.055,0xffd98a);
-        if (big || gun === 'flak' && Math.random() < .5) this.cloud('puff',x+dx*.3,y,z+dz*.3,.3,.7,0xb9b0a4,{ growth:.55, opacity:.4, vx:dx*2, vz:dz*2, drag:2.4 });
+        if (big) this.cloud('puff',x+dx*.3,y,z+dz*.3,.3,.7,0xb9b0a4,{ growth:.55, opacity:.4, vx:dx*2, vz:dz*2, drag:2.4 });
         // Spent cases.
         this.emit(SPARK,x-dx*.5,y,z-dz*.5,.055,0,.5,0xe0a648,1,.3,dz*2.4,2.2,-dx*2.4,13);
         break;
@@ -728,17 +728,6 @@ export class Effects {
         else this.cloud('puff',x,y,z,.26,.55,e.on === 5 ? 0xb7aea0 : e.on === 0 ? this.soil.dust : 0x8d8478,{ growth:.42, opacity:.6, vy:.5 });
         return;
       }
-      case 'flak':
-        // Shells burst short of, around and past the aircraft.
-        for (let i=0;i<3;i++) {
-          const u = (Math.random()-.5)*size*.8, v = (Math.random()-.5)*size*.6, h = y+(Math.random()-.5)*1.4;
-          this.wait = i*.05;
-          this.emit(HALO,x+u,h,z+v,1.8,0,.12,0xffd07a,1,1);
-          this.cloud('air',x+u,h,z+v,.62,.95,0x3c3937,{ heat:.8, growth:.3, vx:.4 });
-        }
-        this.wait = 0;
-        this.sparks(x,y,z,4,4);
-        return;
       case 'cannon':
         this.boom(x,y,z,1.05+size*.08,{ dirt, scar, wet });
         if (metal) this.sparks(x,y,z,7,7);
@@ -976,12 +965,11 @@ export class Effects {
         return;
     }
     // Machine guns. Friend and foe fire tracers of different colours.
-    const own = s.source.faction === 'kc' ? 0xff8f45 : 0xffd45e, big = s.splash > 3.6, flak = gun === 'flak';
-    const long = Math.min(big ? 3.6 : 2.7,pace*.026), wide = big ? .3 : flak ? .2 : .16;
+    const own = s.source.faction === 'kc' ? 0xff8f45 : 0xffd45e, big = s.splash > 3.6;
+    const long = Math.min(big ? 3.6 : 2.7,pace*.026), wide = big ? .3 : .16;
     part(BEAM,0,long*1.3,wide*2.6,own,.55,1);
     part(BEAM,0,long,wide,0xfff3c8,1,1);
     part(HALO,long*.3,big ? 1.3 : .8,big ? 1 : .6,own,.9,1);
-    if (flak) for (const q of [-.3,.3]) draw(BEAM,s.x-uy*q,s.y+ux*q*.7,s.z+q*.3,long*.8,wide*.7,angle,0xffe9a8,.9,1);
   }
 
   update(b: Battle, dt: number, delay: number, pitch: number,
