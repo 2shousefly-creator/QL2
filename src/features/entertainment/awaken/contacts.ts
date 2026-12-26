@@ -1,4 +1,4 @@
-import { SPECS, X, Z, clamp, dist2, shortTurn, type Profile, type Kind, type Unit, type Point } from './arsenal';
+import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Unit, type Point } from './arsenal';
 import type { Actor } from './battle';
 import { woodsman, type Ground, type Paths } from './navigation';
 
@@ -12,7 +12,9 @@ const dimensions: Record<Unit, [number,number]> = {
   porcupine:[1.05,1.32], mammoth:[1.1,1.49], salamander:[1.1,1.33],
   artemis:[1.07,1.35], apollo:[1.14,1.52], atlas:[1.36,1.09],
   dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.11,2.1],
-  horus:[1.51,1.92], valkyrie:[2.08,1.78], seraphim:[2.51,2.1],
+  horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.51,2.1],
+  piranha:[.62,1.75], octopus:[.95,2.5], orca:[.8,3.1],
+  triton:[.75,1.95], njord:[1,3.1], neptune:[1.4,4.3],
 };
 
 export function footprint(kind: Kind, radius: number) {
@@ -23,9 +25,10 @@ export type Footprint = ReturnType<typeof footprint>;
 
 // Top turning speed in radians per second. Men pivot on the spot, light
 // wheels are nimble and a loaded gun carriage takes its time.
-const TURNING = [5,2.7,2.3,3,0,0];
+const TURNING = [5,2.7,2.3,3,0,0,1.5];
 const nimble: Partial<Record<Kind, number>> = {
-  coyote:3.7, heimdall:3, zeus:2.3, mammoth:2, apollo:2, atlas:2.7, leviathan:2, seraphim:2.2,
+  coyote:3.7, heimdall:3, zeus:2.3, mammoth:2, apollo:2, atlas:2.7, leviathan:1.7, seraphim:2,
+  piranha:2.4, triton:2, njord:1.2, orca:1.2, neptune:.85,
 };
 // Faster engines come with sharper steering, so research never widens a turn.
 const turning = (a: Actor) => (nimble[a.kind] ?? TURNING[a.spec.group])*
@@ -47,18 +50,23 @@ export function formation(units: Actor[], goal: Point, paths: Paths, actors: Act
     const structures = layer ? [] : actors.filter(u => u.spec.size && u.hp>0);
     // Sent into the trees, a mixed column splits up. The men go in and the
     // vehicles halt at the edge.
+    // Ships gather on the water next to the troops on the shore, and an
+    // amphibious tank may stop on either side of the waterline.
+    const crews = layer ? [members] : [members.filter(u => !isShip(u.kind) && u.kind !== 'armadillo'),
+      members.filter(u => u.kind === 'armadillo'),members.filter(u => isShip(u.kind))];
+    if (!layer && !paths.sails(goal) && !paths.wades(goal)) crews.splice(0,2,[...crews[0],...crews[1]]);
     const groups = !layer && paths.covert(goal) ?
-      [members.filter(u => woodsman(u.kind)),members.filter(u => !woodsman(u.kind))] : [members];
+      crews.flatMap(crew => [crew.filter(u => woodsman(u.kind)),crew.filter(u => !woodsman(u.kind))]) : crews;
     for (const group of groups) {
       if (!group.length) continue;
       const ground = paths.of((group.find(u => !woodsman(u.kind)) ?? group[0]).kind);
       const radius = Math.max(...group.map(u => u.box.bound));
       const stride = 2*radius+.2;
-      const pivot = layer ? goal : ground.snap(goal);
+      const pivot = layer ? goal : ground.snap(goal,group[0]);
       for (let i=0; group.length && i<1500; i++) {
         const theta = i*2.39996323, d = .61*stride*Math.sqrt(i);
         const x = pivot.x + d*Math.sin(theta), z = pivot.z + d*Math.cos(theta);
-        if (Math.abs(x)>X-radius || Math.abs(z)>Z-radius || (!layer && !ground.open(x,z))) continue;
+        if (Math.abs(x)>X-radius || Math.abs(z)>Z-radius || (!layer && (!ground.open(x,z) || !ground.linked({x,z},pivot)))) continue;
         const p = layer ? {x,z} : {x:Math.floor(x)+.5,z:Math.floor(z)+.5};
         if (structures.some(u => Math.abs(u.x-p.x)<u.radius+radius && Math.abs(u.z-p.z)<u.radius+radius)) continue;
         if (assigned.some(q => dist2(p,q)<stride*stride) ||
@@ -152,7 +160,7 @@ export class Contacts {
         a.oldZ = a.z = p.z;
         a.pushX = a.pushZ = a.stepX = a.stepZ = a.pace = a.spin = a.locked = 0;
       }
-      if (a.order && !ground.open(a.order.x,a.order.z)) Object.assign(a.order,ground.snap(a.order));
+      if (a.order && !ground.open(a.order.x,a.order.z)) Object.assign(a.order,ground.snap(a.order,a));
     }
   }
 
@@ -193,7 +201,7 @@ export class Contacts {
     if (speed < .0001) return;
     const fx = a.pushX/speed, fz = a.pushZ/speed, air = a.spec.air;
     if (air && !nearby.length) return;
-    const target = a.detour ?? a.skillPoint ?? a.next;
+    const target = a.detour ?? a.next;
     // Heavy hulls need room to come round, so they look further ahead.
     const travel = Math.min(1.5*speed/dt,a.box.bound*1.6+2.6,target ? Math.sqrt(dist2(a,target)) : Infinity);
     const frames = travel/speed;
@@ -247,7 +255,9 @@ export class Contacts {
   private drive(a: Actor, ground: Ground, time: number, dt: number) {
     const wish = Math.hypot(a.pushX,a.pushZ);
     if (wish < 1e-6) { a.pace = a.spin = 0; return; }
-    const course = Math.atan2(a.pushX,a.pushZ), error = shortTurn(course-a.yaw);
+    // Backing away from an enemy, the hull keeps its nose towards it.
+    const gear = a.backing ? -1 : 1;
+    const course = Math.atan2(a.pushX*gear,a.pushZ*gear), error = shortTurn(course-a.yaw);
     if (a.spec.group === 4) {
       // Pilots steer in sortie. Here they only bank away from other jets,
       // and a landing keeps its exact line.
@@ -271,14 +281,14 @@ export class Contacts {
       let pace = wish*(a.spec.air ? clamp(.3+.75*grip,.12,1) : clamp((grip+.2)/1.15,0,1));
       // Brake for a wall the nose still points at.
       if (!a.spec.air && grip < .985 &&
-          !ground.open(a.x+Math.sin(a.yaw)*.8,a.z+Math.cos(a.yaw)*.8)) pace *= .4;
+          !ground.open(a.x+Math.sin(a.yaw)*.8*gear,a.z+Math.cos(a.yaw)*.8*gear)) pace *= .4;
       a.pace = Math.min(a.pace,top*1.3);
       a.pace += clamp(pace-a.pace,-top*.25,top*.12);
     }
-    a.pushX = Math.sin(a.yaw)*a.pace;
-    a.pushZ = Math.cos(a.yaw)*a.pace;
+    a.pushX = Math.sin(a.yaw)*a.pace*gear;
+    a.pushZ = Math.cos(a.yaw)*a.pace*gear;
     // Feet and tracks keep working through a turn on the spot.
-    a.stride += Math.max(a.pace,Math.abs(a.spin)*dt*.4);
+    a.stride += gear*Math.max(a.pace,Math.abs(a.spin)*dt*.4);
   }
 
   private nearby: Actor[] = [];
@@ -306,7 +316,7 @@ export class Contacts {
         if (a===b || layerOf(a.spec)!==layerOf(b.spec) || Math.abs(b.z-a.z)>14) continue;
         nearby.push(b);
       }
-      const next = a.detour ?? a.skillPoint ?? a.next;
+      const next = a.detour ?? a.next;
       if (next && a.spec.group !== 4) {
         // A pile-up can involve several rows of stationary vehicles. A local
         // flood can initially move away from the order to get around them.
@@ -316,7 +326,7 @@ export class Contacts {
         a.stuck = progress <= Math.hypot(dx,dz)*a.spec.speed*dt*.28 ?
           a.stuck+(turned ? dt*.3 : dt) : Math.max(0,a.stuck-dt);
         if (a.stuck > .45 + (a.id%5)*.04) {
-          const goal = a.skillPoint ?? (a.order?.rush ? a.order : a.target) ?? a.order?.approach ?? a.order ?? next;
+          const goal = (a.order?.rush ? a.order : a.target) ?? a.order?.approach ?? a.order ?? next;
           a.detour = ground.detour(a,goal,nearby);
           a.detourUntil = time + Math.min(5,10/a.spec.speed);
           a.navigateAt = 0;

@@ -9,7 +9,7 @@ import { View, COS, SIN } from './view';
 import type { AudioBus } from './audio';
 import { freeze, storeMatch, type Saved } from './snapshot';
 
-type Mode = 'box' | 'rally' | 'global' | 'skill' | null;
+type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | null;
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 285;
 export const GROUPS = 3;
@@ -24,7 +24,7 @@ export class Commander {
   private quickCaster: Actor | null = null;
   get caster() {
     const available = (a: Actor) => !a.side && !a.noFire && a.stance !== 'silent' &&
-      !!skillName(a) && ready(a) && !a.cast && !a.cooldown && !a.skillPoint;
+      !!skillName(a) && ready(a) && !a.cast && !a.cooldown;
     if (this.quickCaster) return available(this.quickCaster) ? this.quickCaster : undefined;
     return this.selected.find(available);
   }
@@ -50,13 +50,39 @@ export class Commander {
     if (!a || !this.aimPoint) return;
     const error = cast(this.b,a,this.aimPoint);
     if (error) this.b.notify(error);
-    else {
-      this.resetTools();
-      if (a.skillPoint) this.b.notify(a.spec.name + ' đang tiếp cận để khai hỏa');
-    }
+    else this.resetTools();
     this.refresh();
   }
   mode: Mode = null;
+
+  // Mine layers among the selected troops, and what they still carry.
+  get sappers() { return this.selected.filter(a => a.kind === 'scorpion' && !a.side && alive(a)); }
+  get minesLeft() { return this.sappers.reduce((n,a) => n+a.mines-a.digs.length,0); }
+
+  toggleMines() {
+    if (this.mode !== 'mine' && !this.sappers.some(a => a.mines > 0)) { this.b.notify('Scorpion đã hết mìn'); this.refresh(); return; }
+    this.setMode('mine');
+    if (this.mode) this.b.notify('Chọn vị trí đặt mìn',3);
+  }
+
+  private lay(p: Point) {
+    const {b} = this, crew = this.sappers;
+    // Touching a marked spot again takes it off the list.
+    for (const a of crew) {
+      const i = a.digs.findIndex(q => (q.x-p.x)**2+(q.z-p.z)**2 < 1.6**2);
+      if (i < 0) continue;
+      a.digs.splice(i,1);
+      if (!i) { a.digging = 0; a.order = a.next = null; }
+      this.audio.ping();
+      this.refresh();
+      return;
+    }
+    const error = b.layMine(crew,p);
+    if (error) b.notify(error);
+    else this.audio.ping();
+    if (!this.minesLeft) this.mode = null;
+    this.refresh();
+  }
   buildTab = 0;
   menu: 'build' | null = null;
   // Numbered squads the player saved.
@@ -221,6 +247,7 @@ export class Commander {
   cleanup() {
     for (let i=0;i<GROUPS;i++) if (this.groups[i].some(a => !alive(a))) this.groups[i] = this.groups[i].filter(alive);
     if (this.mode === 'skill' && (!this.caster || !alive(this.caster))) this.resetTools();
+    if (this.mode === 'mine' && !this.sappers.some(a => a.mines > 0)) this.mode = null;
     if (this.inspection && !visible(this.inspection)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
       this.selected = this.selected.filter(alive);
@@ -260,7 +287,6 @@ export class Commander {
     const old = this.mode;
     this.resetTools();
     this.mode = old === mode ? null : mode;
-    if (this.mode === 'skill' && this.caster && this.caster.kind !== 'super') this.look(this.caster);
     this.refresh();
   }
 
@@ -387,13 +413,7 @@ export class Commander {
     this.refresh();
   }
 
-  // A retreat applies to the whole selection, including units that have
-  // not acquired a target yet. Redirecting it must not resume pursuit.
-  private get prioritizeMove() {
-    return this.selected.some(a => a.stance !== 'free' || a.target || a.order?.focus || a.order?.rush || a.cast);
-  }
-
-  order(point: Point, enemy: Actor | null = null, rush = false) {
+  order(point: Point, enemy: Actor | null = null) {
     if (!this.army) return;
     this.forgetTap();
     // The attack replaces a stop order for the whole selection. Units
@@ -410,7 +430,7 @@ export class Commander {
       this.refresh();
       return;
     }
-    this.b.command(units, point, enemy, !enemy && (rush || this.prioritizeMove));
+    this.b.command(units, point, enemy);
     this.marker = enemy ? null : { x: point.x, z: point.z, until: this.b.time + 1 };
     this.mode = null;
     this.audio.ping();
@@ -444,6 +464,7 @@ export class Commander {
     const found = this.pressedEnemy ?? this.pick(cursor);
     const now = performance.now(), last = this.previousTap;
     this.forgetTap();
+    if (this.mode === 'mine') { this.lay(p); return; }
     if (this.pressedEnemy && !this.army) return;
     if (this.army && found?.side && !this.menu && !this.placement &&
         (!this.mode || this.mode === 'box')) {
@@ -499,13 +520,10 @@ export class Commander {
     } else {
       // Do not send a partial squad away on the first half of a double tap.
       if (this.army) {
-        // Remember combat at the instant of the tap even if the current
-        // target is destroyed during the double-tap window.
-        const rush = this.prioritizeMove;
         this.pendingMove = window.setTimeout(() => {
           this.pendingMove = undefined;
           this.previousTap = null;
-          if (!this.paused && this.army) this.order(p,null,rush);
+          if (!this.paused && this.army) this.order(p);
         },DOUBLE_TAP_MS);
       } else this.cancel();
       if (!this.right && !this.adding) this.previousTap = { at: now, cursor, unit: null };
@@ -577,7 +595,7 @@ export class Commander {
       this.longPressed = false;
       if (!this.mode && !this.placement && !this.menu && !this.right) this.holdForBox();
       if (this.placement && !this.right) this.grabPreview(point);
-      const hit = !this.placement && !this.menu && this.mode !== 'skill' ? this.pick(point) : null;
+      const hit = !this.placement && !this.menu && this.mode !== 'skill' && this.mode !== 'mine' ? this.pick(point) : null;
       this.pressedEnemy = this.army && hit?.side ? hit : null;
       this.holding = this.mode === 'box' || (e.pointerType === 'mouse' && !this.placement &&
         !this.right && !this.pressedEnemy && (this.adding || !!hit?.spec.speed));
@@ -661,6 +679,7 @@ export class Commander {
       if (e.key.toLowerCase() === 'h') this.home();
       if (e.key.toLowerCase() === 'p') pause();
       if (e.key.toLowerCase() === 'b' && this.b.hqs[0]) this.toggleBuild();
+      if (e.key.toLowerCase() === 'm' && this.sappers.length) this.toggleMines();
       const digit = Number(e.code.match(/^Digit([1-9])$/)?.[1]) - 1;
       if (digit >= 0 && digit < GROUPS) { if (e.shiftKey) this.saveGroup(digit); else this.callGroup(digit); }
     }, opts);

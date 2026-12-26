@@ -1,5 +1,5 @@
 import { MISSIONS } from './campaign';
-import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, STATS, type Faction, type Kind, type Profile, clamp } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -11,12 +11,11 @@ const grades: [string, number][] = [
 
 function ranks() {
   let stars = 0;
-  const list: { name: string; index: number; stars: number; cap: number; total: number }[] = [];
+  const list: { name: string; index: number; stars: number }[] = [];
   for (const [title, count] of grades) {
     for (let i = 1; i <= count; i++) {
       const index = list.length;
-      list.push({ name: count === 1 ? title : title + ' ' + i, index, stars,
-        cap: Math.min(10, 1 + Math.floor(index / 5)), total: 3 + index });
+      list.push({ name: count === 1 ? title : title + ' ' + i, index, stars });
       stars += 3 + Math.floor(index / 6);
     }
   }
@@ -33,27 +32,72 @@ export const labels = {
   heal: ['Sửa chữa', 'HP/giây'],
 };
 export type Stat = keyof typeof labels;
-export type Levels = Partial<Record<Stat, number>>;
+
+// Research goes into two or three modules per unit. Each level improves the
+// module's own stat, and set levels unlock a lasting bonus to another one.
+export type Track = 'hp' | 'damage' | 'range' | 'production' | 'income' | 'zone' | 'heal' | 'cycle';
+export type Bonus = readonly [level: number, stat: Stat, amount: number];
+type Module = { name: string; stat: Stat; bonus: readonly Bonus[] };
+const hull: Module = { name: 'Thân Giáp', stat: 'hp',
+  bonus: [[3,'armor',.06],[5,'speed',.05],[8,'armor',.06],[10,'speed',.05],[13,'armor',.06],[15,'speed',.06]] };
+const shell: Module = { name: 'Kết Cấu', stat: 'hp', bonus: [[3,'armor',.08],[6,'armor',.08],[9,'armor',.08],[12,'armor',.08],[15,'armor',.08]] };
+export const MODULES: Record<Track, Module> = {
+  hp: hull,
+  damage: { name: 'Vũ Khí', stat: 'damage',
+    bonus: [[3,'cycle',.06],[6,'splash',.08],[8,'cycle',.06],[11,'splash',.08],[13,'cycle',.06],[15,'cycle',.06]] },
+  range: { name: 'Hệ Ngắm', stat: 'range',
+    bonus: [[3,'splash',.08],[5,'sight',.05],[8,'splash',.08],[10,'sight',.06],[13,'speed',.05],[15,'splash',.1]] },
+  production: { name: 'Dây Chuyền', stat: 'production', bonus: [[4,'hp',.08],[8,'armor',.08],[12,'hp',.08]] },
+  income: { name: 'Hậu Cần', stat: 'income', bonus: [[4,'sight',.1],[8,'hp',.06],[12,'armor',.08]] },
+  zone: { name: 'Quy Hoạch', stat: 'zone', bonus: [[3,'heal',.12],[6,'heal',.12],[9,'heal',.12],[12,'heal',.12]] },
+  heal: { name: 'Bảo Trì', stat: 'heal', bonus: [[3,'hp',.08],[6,'armor',.08],[9,'hp',.08]] },
+  cycle: { name: 'Nạp Đạn', stat: 'cycle', bonus: [[3,'splash',.05],[6,'splash',.05],[9,'splash',.05]] },
+};
+export const moduleOf = (kind: Kind, track: Track) => track === 'hp' && SPECS[kind].size ? shell : MODULES[track];
+export type Levels = Partial<Record<Track, number>>;
 export type Research = Partial<Record<Kind, Levels>>;
-export type Career = { faction: Faction; stars: number; researchVersion: 1; upgrades: Record<Faction, Research>; wins: number; games: number; best: number;
+export type Career = { faction: Faction; stars: number; researchVersion: 2; upgrades: Record<Faction, Research>; wins: number; games: number; best: number;
   // Medals per campaign mission, and research points from bonus objectives,
   // replays and lost battles. Both are absent in older saves.
-  medals: number[]; merit: number };
+  medals: number[]; merit: number;
+  // Research as it stood before the modules, kept in case it is needed.
+  archive?: unknown };
 export type Report = { won: boolean; medals: [boolean, boolean, boolean]; before: number; after: number; earned: number };
 
-export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => {
+export function tracksOf(kind: Kind): Track[] {
   const s = SPECS[kind];
-  if (key === 'cycle' && kind === 'super') return true;
-  if (key in s.growth) return !!s.growth[key as keyof Profile['growth']];
-  return key === 'zone' ? kind === 'yard' : !!s[key];
-});
+  if (kind === 'super') return ['hp','damage','cycle'];
+  if (s.gun) return ['hp','damage','range'];
+  return ['hp',s.production ? 'production' : kind === 'hq' ? 'income' : kind === 'yard' ? 'zone' : 'heal'];
+}
+export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => key === 'cycle' ? !!SPECS[kind].gun :
+  key === 'zone' ? kind === 'yard' : !!SPECS[kind][key] && !(kind === 'super' && key === 'range'));
+
+// Simple equipment can be refined the furthest. Advanced units start with a
+// low ceiling that rises with the player's rank, but never passes it.
+export const classOf = (kind: Kind) => SPECS[kind].speed ? SPECS[kind].tier : Math.min(3,SPECS[kind].hq);
+const CEILING = [[6,.2,15],[3,1/6,12],[1,8/52,9]] as const;
+export const topLevel = (kind: Kind) => CEILING[classOf(kind)-1][2];
+export function capOf(kind: Kind, rank: number) {
+  const [base,step,top] = CEILING[classOf(kind)-1];
+  return Math.min(top,base+Math.floor(rank*step+1e-9));
+}
+// The rank that opens one more level, or null at the ceiling.
+export function nextCap(kind: Kind, rank: number) {
+  const cap = capOf(kind,rank);
+  return RANKS.find(r => r.index > rank && capOf(kind,r.index) > cap) ?? null;
+}
+export const price = (level: number) => 1 + Math.floor(level / 5);
+const costOf = (levels: Levels) => {
+  let n = 0;
+  for (const level of Object.values(levels)) for (let i = 0; i < level; i++) n += price(i);
+  return n;
+};
 export const spentLevels = (levels: Levels) => Object.values(levels).reduce((n, l) => n + l, 0);
-export const price = (level: number) => 1 + Math.floor(level / 3);
+export const spentPoints = costOf;
 export function credits(c: Career) {
-  let points = 12 + c.merit + c.stars * 2 + rankOf(c.stars).index * 2;
-  for (const levels of Object.values(c.upgrades[c.faction])) {
-    for (const level of Object.values(levels)) for (let i = 0; i < level; i++) points -= price(i);
-  }
+  let points = 8 + rankOf(c.stars).index * 5 + Math.floor(c.merit / 2);
+  for (const levels of Object.values(c.upgrades[c.faction])) points -= costOf(levels);
   return points;
 }
 
@@ -61,38 +105,42 @@ export function withLevels(c: Career, kind: Kind, levels: Levels): Career {
   return { ...c, upgrades: { ...c.upgrades, [c.faction]: { ...c.upgrades[c.faction], [kind]: levels } } };
 }
 
-export function research(c: Career, kind: Kind, stat: Stat, delta: 1 | -1): Career {
-  const levels = c.upgrades[c.faction][kind] ?? {};
-  const current = levels[stat] ?? 0;
-  const rank = rankOf(c.stars);
-  if (!statsOf(kind).includes(stat) || current + delta < 0 || current + delta > rank.cap ||
-      (delta > 0 && (spentLevels(levels) >= rank.total || credits(c) < price(current)))) return c;
-  return withLevels(c,kind,{ ...levels, [stat]: current + delta });
+export function research(c: Career, kind: Kind, track: Track, delta: number): Career {
+  const levels = c.upgrades[c.faction][kind] ?? {}, cap = capOf(kind,rankOf(c.stars).index);
+  let level = levels[track] ?? 0, budget = credits(c);
+  if (!tracksOf(kind).includes(track)) return c;
+  if (delta < 0) level = Math.max(0,level+delta);
+  else for (let i = 0; i < delta && level < cap && budget >= price(level); i++) budget -= price(level++);
+  return level === (levels[track] ?? 0) ? c : withLevels(c,kind,{ ...levels, [track]: level });
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+// Range is worth more than its share, so it grows in small steps.
+const reach = (n: number) => world(n < world(4) ? .045 : n < world(7) ? .07 : n < world(10) ? .1 : .12);
 export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'): Profile {
   const s = kind === 'tower' ? TOWERS[faction] : SPECS[kind];
   const p = { ...s, name: nameOf(kind,faction) };
-  const lv = (k: Stat) => Math.min(10, levels[k] ?? 0);
-  for (const key of STATS) {
-    const add = s.growth[key] * lv(key);
-    if (key === 'cycle') {
-      if (kind === 'super') p.cycle = 180 - 5 * lv(key);
-      else if (s.cycle) p.cycle = 60 / (60 / s.cycle + add);
-    } else if (key === 'speed') p.speed += add / 60;
-    else p[key] = round(s[key] + add);
+  const gain: Partial<Record<Stat, number>> = {};
+  for (const track of tracksOf(kind)) {
+    const level = Math.min(topLevel(kind),levels[track] ?? 0);
+    if (!level) continue;
+    if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level);
+    else if (track === 'range') p.range = s.range + reach(s.range) * level;
+    else if (track === 'production') p.production = 100 / (1 - .022 * level);
+    else if (track === 'income') p.income += INCOME_STEP * level;
+    else if (track === 'heal') p.heal = s.heal * (1 + .06 * level);
+    else if (track === 'zone') {
+      p.zone = s.zone + world(1) * level;
+      p.repairRange = s.repairRange + world(.5) * level;
+    } else p.cycle = s.cycle - 6 * level;
+    for (const [at,stat,amount] of moduleOf(kind,track).bonus) if (level >= at) gain[stat] = (gain[stat] ?? 0) + amount;
   }
-  if (kind === 'super') {
-    p.gun = faction === 'kc' ? 'nuke' : 'orbital';
-  }
-  if (kind === 'hq') p.income += INCOME_STEP * lv('income');
-  if (s.production) p.production = 100 / (1 - .03 * lv('production'));
-  if (kind === 'yard') {
-    p.zone = s.zone + world(1) * lv('zone');
-    p.repairRange = s.repairRange + world(.5) * lv('zone');
-  }
-  if (s.heal) p.heal = round(s.heal * (1 + (kind === 'yard' ? .05 : .06) * lv('heal')));
+  // Armour bonuses are shares of the toughness it adds, not of the number.
+  if (gain.armor) p.armor = s.armor + (100 + s.armor) * gain.armor;
+  if (gain.cycle && kind !== 'super') p.cycle /= 1 + gain.cycle;
+  for (const key of ['hp','speed','splash','sight','heal'] as const) if (gain[key]) p[key] *= 1 + gain[key]!;
+  for (const key of ['hp','armor','damage','range','sight','splash','heal'] as const) p[key] = round(p[key]);
+  if (kind === 'super') p.gun = faction === 'kc' ? 'nuke' : 'orbital';
   return p;
 }
 
@@ -113,6 +161,10 @@ export function missileStats(s: Profile) {
   return cellText(s.airDefense.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';
 }
 
+// Rounds in one pull of the trigger, for the damage figure on a unit card.
+export const volleyOf = (kind: Kind) => kind === 'jaguar' ? 2 : kind === 'artemis' ? 4 : kind === 'neptune' ? 3 : 1;
+export const dps = (kind: Kind, s: Profile) => s.cycle ? s.damage * volleyOf(kind) / s.cycle : 0;
+
 // A medal is one bit, so a later run can add the ones missed before.
 export const medalCount = (bits = 0) => (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1);
 // Each mission leads from one rank to the next. Players promoted before the
@@ -127,7 +179,7 @@ export function finish(c: Career, mission: number, won: boolean, medals: [boolea
   const stars = won ? Math.max(c.stars,RANKS[Math.min(mission+1,RANKS.length-1)].stars) : c.stars;
   const extra = medalCount(list[mission] & ~old & 6);
   // Holding out longer against defeat teaches more, but never much.
-  const merit = won ? extra*2 + Number(stars === c.stars) : seconds < 90 ? 0 : Math.min(3,1+Math.floor(seconds/300));
+  const merit = won ? extra*2 + 2*Number(stars === c.stars) : seconds < 90 ? 0 : Math.min(3,1+Math.floor(seconds/300));
   const next: Career = { ...c, stars, medals: list, merit: c.merit + merit, games: c.games + 1, wins: c.wins + Number(won),
     best: won ? Math.min(c.best || Infinity, seconds) : c.best };
   const report: Report = { won, medals, before: rankOf(c.stars).index, after: rankOf(stars).index, earned: credits(next) - credits(c) };
@@ -135,27 +187,53 @@ export function finish(c: Career, mission: number, won: boolean, medals: [boolea
 }
 
 const KEY = 'ql2.awaken.career.v2';
+const count = (n: unknown) => Number.isSafeInteger(n) && n as number >= 0 ? n as number : 0;
+type Stored = Partial<Record<Faction, Partial<Record<Kind, Record<string, unknown>>>>>;
+
+// Research bought stat by stat moves to the module that covers the stat. The
+// new pool is smaller, so the levels are bought back in rounds, the cheapest
+// first, until it runs out. Whatever is left stays free to spend.
+function convert(c: Career, old: Stored) {
+  const parts: Partial<Record<Track, readonly string[]>> = {
+    hp: ['hp','armor','speed'], damage: ['damage','cycle'], range: ['range','sight','splash'], cycle: ['cycle'],
+  };
+  const chosen = c.faction, rank = rankOf(c.stars).index;
+  for (const faction of ['kc','ld'] as const) {
+    c.faction = faction;
+    const wishes: { kind: Kind; track: Track; level: number }[] = [];
+    for (const kind of [...BUILDINGS,...TROOPS]) for (const track of tracksOf(kind)) {
+      const levels = old[faction]?.[kind], list = parts[track] ?? [track];
+      const level = Math.min(capOf(kind,rank),Math.max(0,...list.map(stat => count(levels?.[stat]))));
+      if (level) wishes.push({ kind, track, level });
+    }
+    for (let i = 1; i <= 15; i++) for (const {kind,track,level} of wishes)
+      if (level >= i && credits(c) >= price(i-1)) c.upgrades[faction][kind] = { ...c.upgrades[faction][kind], [track]: i };
+  }
+  c.faction = chosen;
+  c.archive = old;
+}
+
 export function loadCareer(): Career {
-  const empty: Career = { faction: 'kc', stars: 0, researchVersion: 1, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
+  const empty: Career = { faction: 'kc', stars: 0, researchVersion: 2, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
     medals: [], merit: 0 };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
-    const count = (n: number) => Number.isSafeInteger(n) && n >= 0 ? n : 0;
     const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
       best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, merit: count(raw.merit),
-      medals: MISSIONS.map((_,i) => Math.min(7,count(raw.medals?.[i]))) };
-    // The old shared pool is refunded once. Rank and match history stay in the same save.
-    if (raw.researchVersion !== 1) {
+      medals: MISSIONS.map((_,i) => Math.min(7,count(raw.medals?.[i]))), ...(raw.archive ? { archive: raw.archive } : {}) };
+    if (raw.researchVersion !== 2) {
+      if (raw.researchVersion === 1) convert(career,raw.upgrades ?? {});
+      // The very first shared pool was refunded in full.
       persist(career);
       return career;
     }
-    const rank = rankOf(career.stars);
+    const rank = rankOf(career.stars).index;
     for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) {
       const levels: Levels = {};
-      for (const stat of statsOf(kind)) {
-        const lv = clamp(count(raw.upgrades?.[faction]?.[kind]?.[stat]), 0, Math.min(rank.cap, rank.total - spentLevels(levels)));
-        if (lv) levels[stat] = lv;
+      for (const track of tracksOf(kind)) {
+        const level = Math.min(capOf(kind,rank),count(raw.upgrades?.[faction]?.[kind]?.[track]));
+        if (level) levels[track] = level;
       }
       if (spentLevels(levels)) career.upgrades[faction][kind] = levels;
     }
@@ -177,5 +255,12 @@ export function difficulty(rank: number) {
     reserve: 8 + Math.floor(fraction * 10),
     cadence: 81 - Math.floor(fraction * 49),
     tech: Math.floor(rank / 8),
+    // Share of the research ceiling the enemy has reached.
+    research: Math.min(.5, rank / 90),
   };
+}
+
+export function enemyLevels(kind: Kind, rank: number): Levels {
+  const level = Math.floor(capOf(kind,rank) * difficulty(rank).research);
+  return Object.fromEntries(tracksOf(kind).map(track => [track,level]));
 }

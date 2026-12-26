@@ -1,4 +1,4 @@
-import { GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
+import { GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
 import { alive, type Actor, type Battle, type Relay } from './battle';
 import { parTime } from './campaign';
 import { snapBuilding } from './construction';
@@ -23,6 +23,11 @@ function base(b: Battle, side: 0 | 1) {
   put('barracks',0,-6).tier = stage;
   put('tower',12,0);
   if (stage > 1) put('factory',-1.5,7.5).tier = stage-1;
+  if (stage > 1 && b.field.sea) {
+    b.obstacles();
+    const p = b.grid.suggest('shipyard',b.field.moorings[side] ?? home,side);
+    if (!b.grid.footprintError(side,'shipyard',p)) b.spawn('shipyard',side,p.x,p.z).tier = stage-1;
+  }
   if (!side && b.goal.type === 'survive') {
     // Every side of the base can come under fire here.
     put('tower',-12,0);
@@ -76,6 +81,14 @@ function fortify(b: Battle, post: Point, list: Actor[], guns: number) {
     });
     list.push(guard(b,kind,1,p,post,aim));
   }
+  // Patrol boats lie off a post on the coast.
+  if (!b.field.sea) return;
+  for (let i=0;i<1+Math.floor(index/16);i++) {
+    const kind = units[i%3 === 2 ? 13 : 12], water = b.paths.of(kind).snap({ x:home.x*.12+post.x*.88, z:home.z*.12+post.z*.88 });
+    if (dist2(water,post) > 34**2) return;
+    const p = b.vacancy(kind,water);
+    if (p) list.push(guard(b,kind,1,p,post,aim));
+  }
 }
 
 export function deploy(b: Battle) {
@@ -84,9 +97,11 @@ export function deploy(b: Battle) {
   if (goal.type === 'survive') b.armies[0].cash += 400;
   if (goal.type === 'trek') {
     const units = ROSTER[b.factions[0]], home = field.homes[0], n = goal.units+4+stage;
-    const slots = [0,3,1,4,0,3,1,4,6,0,4,5,2,7,5].slice(0,n);
+    const fleet = b.field.bank(home.x,home.z) < 0;
+    const slots = (fleet ? [12,12,13,12,12,13,14,12,13,12,12,13,12,12,13] : [0,3,1,4,0,3,1,4,6,0,4,5,2,7,5]).slice(0,n);
     slots.forEach((slot,i) => {
-      const p = b.paths.of(units[slot]).snap({x:home.x+7-Math.floor(i/4)*3.6,z:home.z+(i%4-1.5)*3.6});
+      const gap = fleet ? 6.2 : 3.6;
+      const p = b.paths.of(units[slot]).snap({x:home.x+7-Math.floor(i/4)*gap,z:home.z+(i%4-1.5)*gap});
       b.spawn(units[slot],0,p.x,p.z);
     });
   } else base(b,0);
@@ -121,8 +136,9 @@ export function judge(b: Battle, dt: number) {
     if (goal.type !== 'trek') continue;
     // Prisoners held at the post join the column.
     const units = ROSTER[b.factions[0]], stage = stageOf(b.plan.index);
-    for (const slot of [[3,1,0],[4,1,3],[5,4,6]][stage-1]) {
-      const p = b.vacancy(units[slot],camp);
+    const fleet = b.field.sea && b.field.bank(b.field.homes[0].x,b.field.homes[0].z) < 0;
+    for (const slot of fleet ? [12,12,13] : [[3,1,0],[4,1,3],[5,4,6]][stage-1]) {
+      const p = b.vacancy(units[slot],isShip(units[slot]) ? b.paths.of(units[slot]).snap(camp) : camp);
       if (p) b.spawn(units[slot],0,p.x,p.z);
     }
     b.notify('Giải cứu ' + RESCUE + ' đơn vị');

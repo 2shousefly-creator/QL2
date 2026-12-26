@@ -1,4 +1,4 @@
-import { BUILD_LIMIT, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, type Point, type Unit } from './arsenal';
+import { BUILD_LIMIT, MINES, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, isShip, type Point, type Unit } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
@@ -15,7 +15,16 @@ export class Enemy {
   private readonly style: typeof STYLES[keyof typeof STYLES];
 
   constructor(private b: Battle) {
-    this.style = STYLES[b.plan.style];
+    const style = STYLES[b.plan.style], {field} = b;
+    this.style = !field.sea ? style : b.paths.linked ? {
+      // Every third unit goes to sea where there is a land route as well.
+      ...style, roster: style.roster.flatMap((slot,i) => i%3 === 1 ? [slot,[12,13,12,14][(i-1)/3%4]] : [slot]),
+      plan: style.plan.toSpliced(2,0,['shipyard',1,140] as const).concat([['shipyard',2,460]]).sort((a,b) => a[2]-b[2]),
+    } : {
+      ...style, roster: [12,9,12,13,b.factions[1] === 'kc' ? 4 : 12,9,12,14,13,10,12,11],
+      plan: [['shipyard',1,30],['factory',1,60],['yard',1,90],['airfield',1,120],['tower',2,150],['shipyard',2,240],['sam',1,280],
+        ['yard',2,300],['runway',1,360],['bunker',1,400],['special',1,440],['sam',2,560],['super',1,900]],
+    };
     const {type} = b.goal;
     this.nextWave = type === 'survive' ? 22 : type === 'storm' ? 110 : type === 'trek' ? 75 : b.ai.opening*this.style.opening;
   }
@@ -74,6 +83,30 @@ export class Enemy {
     }
   }
 
+  // Whether troops can get from where they stand to a place at all. Ships only
+  // have to come close enough to shell it.
+  private reaches(a: Actor, p: Point) {
+    if (a.spec.air) return true;
+    const ground = this.b.paths.of(a.kind);
+    if (!isShip(a.kind)) return ground.linked(a,p) && (dist2(ground.snap(p),p) < 25 || !!this.b.hqs[0] && dist2(p,this.b.hqs[0]) < 25);
+    return dist2(ground.snap(p,a),p) < 30**2;
+  }
+
+  // Resistance engineers close the tracks behind the front with a few mines.
+  private bury(army: Actor[]) {
+    const {b} = this;
+    if (b.factions[1] !== 'kc' || b.mines.filter(m => m.side === 1).length >= 4+b.ai.tech) return;
+    const a = army.find(u => u.kind === 'scorpion' && u.mines > MINES-3 && !u.order && !u.target && !u.digs.length);
+    if (!a) return;
+    const home = b.hqs[1] ?? a, lane = b.field.lanes[(b.setup.seed+a.id) % b.field.lanes.length];
+    const near = [...lane].sort((p,q) => dist2(p,home)-dist2(q,home))[0], ground = b.paths.of(a.kind);
+    for (let i=0;i<2;i++) {
+      const turn = (a.id*2.4+i*2.1), t = .35+.12*i;
+      const p = ground.snap({ x:home.x+(near.x-home.x)*t+Math.sin(turn)*4.5, z:home.z+(near.z-home.z)*t+Math.cos(turn)*4.5 },a);
+      if (dist2(p,home) > 100 && !b.mines.some(m => dist2(m,p) < 9)) a.digs.push(p);
+    }
+  }
+
   private near(p: Point, radius: number) { return dist2(p,this.b.field.homes[1]) < radius*radius; }
 
   // Crates decide a supply mission, so idle pairs go and fetch them.
@@ -84,7 +117,9 @@ export class Enemy {
       if (c.respawn > b.time || army.some(a => a.order && dist2(a.order,c) < 9)) continue;
       // Leave the crates around the player's base to the attack waves.
       if (dist2(c,b.field.homes[0]) < 48**2) continue;
-      const team = idle.sort((x,y) => dist2(x,c)-dist2(y,c)).splice(0,2);
+      const team = idle.filter(a => dist2(b.paths.of(a.kind).snap(c,a),c) < 4).sort((x,y) => dist2(x,c)-dist2(y,c)).slice(0,2);
+      if (team.length < 2) continue;
+      for (const a of team) idle.splice(idle.indexOf(a),1);
       b.command(team,c);
     }
   }
@@ -93,7 +128,7 @@ export class Enemy {
     const {b} = this;
     // Send a full patrol to unexplored sites. Only scout reports can
     // reduce the escort or prioritise a flag held by the other side.
-    const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && this.near(a,42));
+    const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && !isShip(a.kind) && this.near(a,42));
     if (patrol.length < 4) return false;
     const sites = b.relays.filter(site => site.owner !== 1 && !army.some(a =>
       dist2(a,site) <= SITE_RADIUS**2 || (a.order && dist2(a.order,site) <= SITE_RADIUS**2)));
@@ -128,7 +163,7 @@ export class Enemy {
         const mark = b.actors.find(u => !u.side && seenBy(u,1) && !u.spec.speed)
           ?? b.actors.find(u => !u.side && seenBy(u,1) && !u.spec.air);
         if (mark) cast(b, a, mark);
-      } else if (a.spec.qs === 15 && a.target && !a.target.spec.air) cast(b, a, a.target);
+      }
     }
     const army = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && canCommand(a));
     const intruder = b.actors.find(a => !a.side && seenBy(a,1) && this.near(a,30));
@@ -137,11 +172,12 @@ export class Enemy {
       b.command(defense, intruder, intruder);
       return;
     }
+    this.bury(army);
     if (b.goal.type === 'supply' && b.time > 12) this.forage(army);
     if (b.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
     if (b.time < this.nextWave || army.length < 4) return;
     const limit = Math.round((ai.size + this.wave * 2) * style.size);
-    const group = army.filter(a => dist2(a,home) < dist2(a,target) && !a.order && !a.cast)
+    const group = army.filter(a => dist2(a,home) < dist2(a,target) && !a.order && !a.cast && !a.digs.length && this.reaches(a,target))
       .slice(0, Math.min(army.length - 2, limit));
     // A cautious commander waits until the column is worth sending.
     if (group.length < Math.max(2,Math.min(10,limit*(style.size > 1 ? .6 : .25)))) return;
@@ -149,6 +185,13 @@ export class Enemy {
     for (const [index, unit] of group.entries()) {
       // Seasoned armies split off a second approach. Sight-driven combat
       // interrupts the route without overwriting the next waypoint.
+      if (isShip(unit.kind)) {
+        // The fleet heads for the player's anchorage, then shells the coast.
+        const mooring = b.field.moorings[0] ?? target;
+        b.command([unit],{ x:mooring.x+(index%3-1)*4, z:mooring.z+(index%2)*4 });
+        unit.order!.route = [{ ...target }];
+        continue;
+      }
       const flank = ai.tech >= 3 && index % 3 === 2 ? 1 : 0;
       const lane = [...lanes[(b.setup.seed + this.wave + flank) % lanes.length]].reverse();
       const z = (index % 3 - 1) * 1.45;
@@ -170,7 +213,7 @@ export class Enemy {
       if (s.group === 4 || s.hq > level || s.qs > left+1) {
         if (tries % 3 !== 2) continue;
         // Never let a picky roster leave the column short.
-        const spare = units[tries % 2 ? 0 : 3];
+        const spare = units[b.paths.linked ? tries % 2 ? 0 : 3 : 12];
         column.push(spare);
         left -= SPECS[spare].qs;
         continue;
@@ -189,13 +232,13 @@ export class Enemy {
     if (hq) marks.push(hq);
     else marks.push(...b.actors.filter(u => !u.side && alive(u)));
     let best: Point | null = null;
-    for (const p of marks) if (!best || dist2(p,a) < dist2(best,a)) best = p;
+    for (const p of marks) if ((!best || dist2(p,a) < dist2(best,a)) && this.reaches(a,p)) best = p;
     return best;
   }
 
   private assault() {
     const {b,style} = this, i = b.plan.index, {type} = b.goal;
-    for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && canCommand(a)) {
+    for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && !a.digs.length && canCommand(a)) {
       const goal = this.prey(a);
       if (goal) b.command([a],goal);
     }
@@ -205,8 +248,9 @@ export class Enemy {
     const budget = siege ? 3 + i*.08 + this.wave*(.45 + i*.014) : 3.5 + i*.13 + this.wave*.35;
     const {entries} = b.field, fronts = siege ? clamp(1+Math.floor(this.wave/3),1,3) : 1;
     for (const [n,kind] of this.muster(budget*style.size).entries()) {
-      const gate = entries[(b.setup.seed + this.wave + n % fronts) % entries.length];
-      const p = b.vacancy(kind,gate,0,1);
+      const {gates} = b.field, doors = isShip(kind) && gates.length ? gates : entries;
+      const gate = doors[(b.setup.seed + this.wave + n % fronts) % doors.length];
+      const p = b.vacancy(kind,isShip(kind) ? b.paths.of(kind).snap(gate) : gate,0,1);
       if (!p) continue;
       const unit = b.spawn(kind,1,p.x,p.z), goal = this.prey(unit);
       unit.yaw = unit.oldYaw = unit.aim = unit.oldAim = Math.atan2(-p.x,-p.z);

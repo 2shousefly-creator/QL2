@@ -29,9 +29,17 @@ type Layout = {
   camps?: readonly Pair[];
   exit?: Pair;
   mirror?: boolean;
+  // Open water as basins with land left standing in them, and the anchorage
+  // in front of either base. `gates` is where enemy ships sail in.
+  sea?: { basins: readonly Shape[]; lands?: readonly Shape[]; moorings: readonly [Pair, Pair]; gates?: readonly Pair[] };
 };
+// A disc, a rounded beam from one point to another, or an upright rectangle
+// with its corners.
+type Shape = readonly ['disc', x: number, z: number, radius: number]
+  | readonly ['beam', x: number, z: number, x2: number, z2: number, radius: number]
+  | readonly ['rect', x: number, z: number, x2: number, z2: number];
 
-const layouts = {
+export const layouts = {
   // Five bridges, three of them wide enough to fight on.
   delta: {
     homes: [[-120,0],[120,0]],
@@ -188,8 +196,162 @@ const layouts = {
     woods: [[-40,18,7,.3],[-58,-2,8,-.2],[-90,-36,9,.5],[-50,-64,9,.1],[-96,46,9,-.4],[-20,-26,6,.8],[-16,22,5,1.2]],
     mirror: true,
   },
+  // One long beach. The armies meet on the dunes while the fleets fight
+  // offshore between two small islands.
+  coast: {
+    homes: [[-112,6],[112,6]],
+    sites: [[0,-46],[0,4]],
+    chains: [[-34,-64,-24,-28,4.4],[34,-64,24,-28,4.4]],
+    hills: [[-62,-20,4],[62,-20,4],[-86,-58,5],[86,-58,5],[-52,8,3.2],[52,8,3.2],[-134,-44,5],[134,-44,5],[0,-22,3.6]],
+    crates: [[-94,-8],[94,-8],[-40,2],[40,2],[-56,-46],[56,-46],[-30,48],[30,48],[0,64],[-86,52],[86,52]],
+    woods: [[-74,2,8,.3],[74,2,8,-.3],[-52,-62,9,.2],[52,-62,9,-.2],[-20,12,6,.1],[20,12,6,-.1],[-110,-44,10,.2],[110,-44,10,-.2],[-66,-40,7,.8],[66,-40,7,-.8]],
+    lanes: [[[-46,-44],[0,-46],[46,-44]],[[-40,-6],[0,4],[40,-6]]],
+    sea: { basins: [['rect',-220,28,220,140]], lands: [['disc',-52,58,8],['disc',52,58,8]], moorings: [[-104,40],[104,40]] },
+  },
+  // A wide bay bites into the coast between the two bases.
+  bay: {
+    homes: [[-104,6],[104,6]],
+    sites: [[0,-50],[-52,-46],[52,-46]],
+    hills: [[-26,-34,4],[26,-34,4],[-78,-34,4.6],[78,-34,4.6],[-132,34,5],[132,34,5],[-132,-52,5],[132,-52,5],[0,-70,3.6],[-104,54,4.6],[104,54,4.6]],
+    crates: [[-88,-14],[88,-14],[-28,-54],[28,-54],[0,-30],[-40,20],[40,20],[0,62],[-112,36],[112,36]],
+    woods: [[-88,-54,9,.3],[88,-54,9,-.3],[-40,-68,8,.1],[40,-68,8,-.1],[-126,4,8,1.2],[126,4,8,-1.2],[-92,40,8,.6],[92,40,8,-.6],[-52,-22,6,.2],[52,-22,6,-.2]],
+    lanes: [[[-70,-24],[-40,-44],[0,-46],[40,-44],[70,-24]]],
+    sea: { basins: [['beam',-54,24,54,24,30],['rect',-62,34,62,140]], lands: [['disc',0,30,11]], moorings: [[-68,18],[68,18]] },
+  },
+  // A channel from shore to shore. Causeways at either end carry the tanks.
+  strait: {
+    homes: [[-96,-44],[96,44]],
+    sites: [[0,-46],[0,46]],
+    chains: [[-52,-74,-46,-56,4.2]],
+    hills: [[-62,-36,4],[-28,-30,3.4],[30,-34,3.6],[62,-58,5],[-126,-62,5],[112,-34,4.4],[84,-64,4]],
+    crates: [[-78,-34],[-34,-54],[34,-56],[70,-34],[-122,-26],[-40,4],[0,-10],[132,-50]],
+    woods: [[-74,-62,8,.3],[-44,-36,7,.2],[18,-66,9,.1],[50,-38,7,-.3],[98,-52,9,.3],[126,-30,8,.9],[-126,-40,7,.4]],
+    lanes: [[[-134,-34],[-148,0],[-134,34],[0,46],[70,46]],[[-70,-46],[0,-46],[134,-34],[148,0],[134,34]]],
+    sea: { basins: [['beam',-116,0,116,0,20]], moorings: [[-90,-8],[90,8]] },
+    mirror: true,
+  },
+  // A headland divides the northern sea. Whoever holds its tip watches both
+  // halves of the water.
+  cape: {
+    homes: [[-110,26],[110,26]],
+    sites: [[0,-22],[0,52]],
+    hills: [[-14,24,3.6],[14,24,3.6],[-52,44,4.4],[52,44,4.4],[-34,66,4],[34,66,4],[-134,58,5],[134,58,5],[-76,62,4.4],[76,62,4.4]],
+    crates: [[-92,40],[92,40],[-34,40],[34,40],[0,4],[-60,-20],[60,-20],[-30,-52],[30,-52],[0,70]],
+    woods: [[-70,38,8,.3],[70,38,8,-.3],[-22,46,6,.8],[22,46,6,-.8],[-12,-4,5,1.3],[12,-4,5,-1.3],[-104,62,9,.1],[104,62,9,-.1],[-52,68,8,.1],[52,68,8,-.1]],
+    lanes: [[[-70,50],[0,52],[70,50]],[[-70,30],[-24,36],[0,38],[24,36],[70,30]]],
+    sea: { basins: [['rect',-220,-140,220,6]], lands: [['beam',0,40,0,-22,19]], moorings: [[-100,-10],[100,-10]] },
+  },
+  // Two islands with nothing but water between them.
+  islands: {
+    homes: [[-116,0],[116,0]],
+    sites: [],
+    hills: [[-140,-30,5],[-138,32,4.6],[-112,-38,3.8]],
+    crates: [[-100,-16],[-130,18],[-62,-34],[-58,30],[-24,0],[-10,-58],[-84,52]],
+    woods: [[-142,2,9,1.4],[-122,38,8,.2],[-118,-32,7,.4],[-104,24,5,.8]],
+    lanes: [[[-60,0],[0,0],[60,0]],[[-60,-40],[0,-46],[60,-40]]],
+    sea: { basins: [['rect',-220,-140,220,140]], lands: [['beam',-124,-20,-124,20,27],['disc',-46,-52,8],['disc',-30,26,7]], moorings: [[-84,0],[84,0]] },
+    mirror: true,
+  },
+  // A lake with dry land all the way round. Guns on the water reach both roads.
+  lagoon: {
+    homes: [[-104,0],[104,0]],
+    sites: [[0,-54],[0,54]],
+    chains: [[-34,-76,-26,-64,3.8]],
+    hills: [[-62,-46,4],[-34,-42,3.4],[-128,-34,5],[-126,40,5],[-72,58,4.4],[36,-44,3.4]],
+    crates: [[-90,-22],[-54,-58],[-24,-50],[24,-58],[-92,24],[-26,0],[0,-16],[-58,46]],
+    woods: [[-84,-50,8,.4],[-48,-34,6,.2],[-16,-68,8,.1],[20,-44,6,-.2],[-132,2,8,1.3],[-94,48,8,-.3],[60,-62,9,.2]],
+    lanes: [[[-74,-34],[0,-50],[74,-34]],[[-74,34],[0,50],[74,34]]],
+    sea: { basins: [['beam',-54,0,54,0,29]], lands: [['disc',0,0,7]], moorings: [[-70,0],[70,0]] },
+    mirror: true,
+  },
+  // Cold inlets cut deep into the mountains and leave one narrow road.
+  fjord: {
+    homes: [[-112,2],[112,2]],
+    sites: [[0,-56],[-46,-52],[46,-52]],
+    chains: [[-74,-72,-66,-44,4.4],[74,-72,66,-44,4.4],[-26,-76,-22,-64,4],[26,-76,22,-64,4]],
+    hills: [[-74,-8,4.4],[74,-8,4.4],[-24,-4,4.6],[24,-4,4.6],[-136,-40,5],[136,-40,5],[-100,-54,4.6],[100,-54,4.6],[-22,-26,3.6],[22,-26,3.6]],
+    crates: [[-94,-16],[94,-16],[-58,-30],[58,-30],[0,-34],[-48,8],[48,8],[0,50],[-90,48],[90,48]],
+    woods: [[-88,-34,8,.3],[88,-34,8,-.3],[-134,-10,8,1.3],[134,-10,8,-1.3],[-54,-68,7,.2],[54,-68,7,-.2],[-10,-20,5,.9],[10,-20,5,-.9],[-120,-60,9,.1],[120,-60,9,-.1]],
+    lanes: [[[-84,-28],[-46,-44],[0,-48],[46,-44],[84,-28]]],
+    sea: { basins: [['rect',-220,24,220,140],['beam',-50,40,-50,-8,10],['beam',50,40,50,-8,10],['beam',0,40,0,10,9]],
+      lands: [['disc',-26,56,7],['disc',26,56,7]], moorings: [[-104,36],[104,36]] },
+  },
+  // Three forts guard an enemy harbour. They can be taken from the road or
+  // softened up from the sea first.
+  port: {
+    homes: [[-118,-14],[148,-30]],
+    sites: [[-10,-34],[54,-6],[104,-40]],
+    chains: [[-52,-74,-48,-46,4.6],[20,-72,26,-50,4.4],[72,-70,74,-40,4.4]],
+    hills: [[-66,-22,4],[-30,-14,3.6],[12,-12,3.6],[82,-14,3.6],[-128,-56,5],[-88,-52,4.6],[134,-62,5],[126,-10,4]],
+    crates: [[-98,-26],[-74,-38],[-40,-34],[-26,-58],[22,-30],[54,-42],[90,-60],[-60,26],[0,34],[60,40],[-100,42]],
+    woods: [[-100,-40,8,.3],[-54,-12,7,-.2],[-10,-62,9,.1],[38,-24,6,.5],[56,-62,9,.1],[118,-62,9,.2],[-136,-14,8,1.3],[88,-2,6,.2]],
+    lanes: [[[-60,-34],[-10,-34],[26,-34],[54,-6],[88,-28],[104,-40]]],
+    entries: [[152,-52],[152,-30],[132,-72]],
+    camps: [[-10,-34],[54,-6],[104,-40]],
+    sea: { basins: [['rect',-220,8,220,140]], lands: [['beam',54,20,54,0,17],['disc',-30,56,7],['disc',104,58,8]], moorings: [[-110,22],[128,24]], gates: [[156,30],[156,64]] },
+  },
+  // A run through hostile waters. Every island on the way carries guns.
+  convoy: {
+    homes: [[-142,30],[148,-40]],
+    sites: [],
+    hills: [[-84,-42,3.6],[-34,38,3.6],[24,-38,3.6],[82,34,3.6]],
+    crates: [[-112,-10],[-78,8],[-52,-26],[-8,2],[20,34],[44,-6],[72,-40],[100,8],[124,44]],
+    woods: [[-78,-34,6,.4],[-40,46,6,.2],[30,-46,6,.3],[76,42,6,.6]],
+    lanes: [[[-80,0],[0,0],[80,0]]],
+    entries: [[152,0]],
+    camps: [[-78,-46],[-34,46],[24,-46],[82,44]],
+    exit: [146,-40],
+    sea: { basins: [['rect',-220,-140,220,140]], lands: [['beam',-86,-50,-70,-46,16],['beam',-42,50,-26,48,16],['beam',16,-50,32,-48,16],['beam',74,48,92,46,16]],
+      moorings: [[-142,30],[148,-40]], gates: [[154,40],[154,0],[40,74]] },
+  },
+  // The player holds a lone island. Everything comes by sea or by air.
+  citadel: {
+    homes: [[0,0],[150,0]],
+    sites: [],
+    hills: [[-30,-24,4],[32,24,4],[-34,20,3.4],[34,-20,3.4]],
+    crates: [[-22,0],[22,0],[0,-24],[0,24],[-64,-20],[64,20],[-20,58],[24,-58]],
+    woods: [[-34,-4,6,1.3],[34,4,6,1.3],[-10,-34,6,.1],[12,34,6,.1],[24,-32,5,.5],[-24,32,5,.5]],
+    lanes: [[[40,0]]],
+    entries: [[-154,0],[154,0]],
+    sea: { basins: [['rect',-220,-140,220,140]], lands: [['beam',-14,0,14,0,38],['disc',-96,-44,9],['disc',96,44,9]],
+      moorings: [[-60,0],[60,0]], gates: [[-154,-30],[154,30],[-150,40],[150,-40],[0,-74],[0,74]] },
+  },
 } satisfies Record<string, Layout>;
 export type LayoutName = keyof typeof layouts;
+
+// The sea is stored as the distance to the nearest shore, one sample per
+// world unit, negative over water. It reaches past the border of the map.
+export const SEA_X = X+24, SEA_Z = Z+20;
+export const SEA_W = SEA_X*2, SEA_H = SEA_Z*2;
+
+function depth(x: number, z: number, shape: Shape, turn: number, s: number) {
+  const [kind,a,b,c,d = 0,r = 0] = shape as readonly [string, ...number[]];
+  const u = x*turn, v = z*turn*s;
+  if (kind === 'disc') return Math.hypot(u-a,v-b)-c;
+  if (kind === 'rect') {
+    const dx = Math.max(a-u,u-c), dz = Math.max(b-v,v-d);
+    return Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(0,Math.max(dx,dz));
+  }
+  const vx = c-a, vz = d-b, t = clamp(((u-a)*vx+(v-b)*vz)/(vx*vx+vz*vz || 1),0,1);
+  return Math.hypot(u-a-vx*t,v-b-vz*t)-r;
+}
+
+function flood({basins,lands = []}: NonNullable<Layout['sea']>, mirror: boolean, s: number, start: number) {
+  const map = new Float32Array(SEA_W*SEA_H), a = start%7, b = start%11, turns = mirror ? [1,-1] : [1];
+  for (let j=0;j<SEA_H;j++) for (let i=0;i<SEA_W;i++) {
+    const x = i+.5-SEA_X, z = j+.5-SEA_Z;
+    let sea = Infinity, land = Infinity;
+    for (const t of turns) {
+      for (const shape of basins) sea = Math.min(sea,depth(x,z,shape,t,s));
+      for (const shape of lands) land = Math.min(land,depth(x,z,shape,t,s));
+    }
+    // Bays and spits, the same on both halves of a mirrored map.
+    const u = mirror ? Math.abs(x) : x, v = mirror ? z*Math.sign(x || 1) : z;
+    const wave = 1.7*Math.sin(u*.071+a)*Math.cos(v*.093+b)+1.05*Math.sin(u*.19+v*.13+b)+.5*Math.sin(u*.41-v*.37+a);
+    map[j*SEA_W+i] = Math.max(sea,-land)+wave;
+  }
+  return map;
+}
 
 const ease = (t: number) => t*t*(3-2*t);
 
@@ -207,6 +369,9 @@ export class Field {
   readonly camps: Point[];
   readonly exit: Point | null;
   readonly roads: Road[] = [];
+  readonly sea: Float32Array | null;
+  readonly moorings: Point[];
+  readonly gates: Point[];
 
   constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false) {
     const plan: Layout = layouts[layout], s = flip ? -1 : 1, roll = dice(seed || 1);
@@ -216,6 +381,9 @@ export class Field {
     // Headquarters stand on the construction grid.
     const grid = (p: Pair): Point => { const q = at(p); return {x:Math.round(q.x/CELL)*CELL, z:Math.round(q.z/CELL)*CELL}; };
     this.homes = [grid(plan.homes[0]),grid(plan.homes[1])];
+    this.sea = plan.sea ? flood(plan.sea,!!plan.mirror,s,seed) : null;
+    this.moorings = (plan.sea?.moorings ?? []).map(at);
+    this.gates = (plan.sea?.gates ?? plan.sea?.moorings.slice(1) ?? []).map(at);
     this.crossings = (plan.river ?? []).map(([x,z,wide]) => ({...at([x,z]),wide:!!wide})).sort((a,b) => a.z-b.z);
     this.sites = plan.sites.map(at);
     this.crates = both(plan.crates,opposite).map(at);
@@ -279,8 +447,25 @@ export class Field {
     return 3.6+.55*Math.sin(z*.47)+.3*Math.sin(z*1.42)+4.2*Math.max(0,basin)**2;
   }
 
-  // Distance from the water's edge, negative over the river.
-  bank(x: number, z: number) { return Math.abs(x-this.course(z))-this.shore(z); }
+  get wet() { return !!this.sea || !!this.crossings.length; }
+
+  // Distance from the water's edge, negative over the river and the sea.
+  bank(x: number, z: number) {
+    const {sea} = this;
+    if (!sea) return Math.abs(x-this.course(z))-this.shore(z);
+    const u = clamp(x+SEA_X-.5,0,SEA_W-1.001), v = clamp(z+SEA_Z-.5,0,SEA_H-1.001);
+    const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*SEA_W+i;
+    return (sea[k]*(1-a)+sea[k+1]*a)*(1-b)+(sea[k+SEA_W]*(1-a)+sea[k+SEA_W+1]*a)*b;
+  }
+
+  // Over open water, away from any bridge.
+  afloat(x: number, z: number) { return this.wet && this.bank(x,z) < 0 && !this.crossed(z); }
+
+  // The side of a shore building that faces the water, as a quarter turn.
+  seaward(x: number, z: number) {
+    const d = 6, px = this.bank(x-d,z)-this.bank(x+d,z), pz = this.bank(x,z-d)-this.bank(x,z+d);
+    return Math.abs(px) > Math.abs(pz) ? Math.sign(px)*Math.PI/2 : pz > 0 ? 0 : Math.PI;
+  }
   span(c: Crossing) { return c.wide ? SITE_RADIUS : 2.9; }
   crossed(z: number, gap = 0) { return this.crossings.some(c => Math.abs(z-c.z) < this.span(c)+gap); }
 
@@ -298,9 +483,10 @@ export class Field {
       for (let i=0;i<=n;i++) {
         const t = i/n, fade = Math.min(1,t*5,(1-t)*5);
         const off = fade*swing*(Math.sin(t*length*.13+phase)+.45*Math.sin(t*length*.31+phase*2.3));
-        points.push({x:a.x+(b.x-a.x)*t-(b.z-a.z)/length*off, z:a.z+(b.z-a.z)*t+(b.x-a.x)/length*off});
+        const p = {x:a.x+(b.x-a.x)*t-(b.z-a.z)/length*off, z:a.z+(b.z-a.z)*t+(b.x-a.x)/length*off};
+        if (!this.sea || this.bank(p.x,p.z) > 1.5) points.push(p);
       }
-      this.roads.push({points,width});
+      if (points.length) this.roads.push({points,width});
     };
     this.lanes.forEach((lane,i) => {
       const width = i%2 ? 1.35 : 1.75;
@@ -327,7 +513,7 @@ export class Field {
 
   private clips(p: Patch, gap = 0, yard = 1) {
     const r = p.radius+gap;
-    if (this.crossings.length && this.bank(p.x,p.z) < r+2) return true;
+    if (this.wet && this.bank(p.x,p.z) < r+2) return true;
     if (this.crossings.some(c => Math.abs(p.x-c.x) < r+11 && Math.abs(p.z-c.z) < this.span(c)+r)) return true;
     if (this.homes.some(h => Math.abs(p.x-h.x) < r+21*yard && Math.abs(p.z-h.z) < r+20*yard)) return true;
     if (this.sites.some(s => dist2(s,p) < (r+SITE_RADIUS+1)**2)) return true;

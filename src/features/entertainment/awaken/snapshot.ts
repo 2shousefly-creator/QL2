@@ -2,6 +2,7 @@ import { GUARD, SPECS, type Point } from './arsenal';
 import type { Actor, Battle, Relay, Setup, Shot } from './battle';
 import { MISSIONS } from './campaign';
 import { profile } from './career';
+import { laterState } from './combat';
 import { footprint } from './contacts';
 
 // A paused match as plain JSON. Actors point at each other, so every link is
@@ -11,7 +12,7 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Fields = { [key: string]: Json };
 export type Frozen = {
   version: 1; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
-  relays: Fields[]; camps: Fields[]; crates: Fields[]; shots: Json[]; enemy: [number, number, number];
+  relays: Fields[]; camps: Fields[]; crates: Fields[]; shots: Json[]; mines?: Fields[]; enemy: [number, number, number];
   fog: string[]; memories: [number, number, number][];
 };
 
@@ -60,7 +61,7 @@ export function freeze(b: Battle): Frozen {
     version: 1, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
-    crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)),
+    crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)),
     enemy: [b.enemy.wave,b.enemy.choice,b.enemy.nextWave], fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
@@ -71,7 +72,7 @@ export function freeze(b: Battle): Frozen {
 
 export function thaw(b: Battle, f: Frozen) {
   // Fields added after a match was saved start from these values.
-  const actors = f.actors.map(() => ({ pace:0, spin:0 }) as Actor);
+  const actors = f.actors.map(a => ({ pace:0, spin:0, ...laterState(a.kind as Actor['kind']) }) as Actor);
   const unpack = (v: Json): unknown => {
     if (!v || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map(unpack);
@@ -103,6 +104,7 @@ export function thaw(b: Battle, f: Frozen) {
   f.camps.forEach((c,i) => fill(b.camps[i],c));
   f.crates.forEach((c,i) => fill(b.crates[i],c));
   b.shots = f.shots.map(s => unpack(s) as Shot);
+  b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   [b.enemy.wave,b.enemy.choice,b.enemy.nextWave] = f.enemy;
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
   for (const [id,actor,time] of f.memories) b.recon.buildings.set(id,{ actor:actors[actor], time });

@@ -1,6 +1,6 @@
 import type { Actor } from './battle';
 import type { Landscape } from './landscape';
-import { SPECS, X, Z, clamp, dist2, type Kind, type Point } from './arsenal';
+import { SPECS, X, Z, clamp, dist2, isShip, type Kind, type Point } from './arsenal';
 
 const LOCAL = 25, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID;
 const W = X * 2, H = Z * 2, SIZE = W * H;
@@ -59,7 +59,19 @@ export class Ground {
   // New floods that can still wait their turn in this step.
   budget = 0;
 
+  // Which island a cell belongs to, on maps cut up by the sea.
+  private zones: Uint8Array | null = null;
+
   constructor(private terrain: Uint8Array, private trees: readonly Point[] = []) {
+    const zones = new Uint8Array(SIZE);
+    let count = 0;
+    for (let i=0;i<SIZE && count<250;i++) {
+      if (terrain[i] === SOLID || zones[i]) continue;
+      const steps = survey(terrain,i);
+      count++;
+      for (let j=i;j<SIZE;j++) if (steps[j]) zones[j] = count;
+    }
+    if (count > 1) this.zones = zones;
     for (let i=0;i<SIZE;i++) {
       if (terrain[i] === SOLID) continue;
       for (const step of AROUND) if (terrain[i+step] === SOLID) { terrain[i] = TIGHT; break; }
@@ -98,7 +110,7 @@ export class Ground {
     const i = cell(p.x, p.z);
     if (this.solid[i] !== SOLID) return i;
     let best = Infinity, k = i;
-    for (let r = 1; r <= 24 && best > (r - 1) ** 2; r++) {
+    for (let r = 1; r <= 70 && best > (r - 1) ** 2; r++) {
       for (let z = -r; z <= r; z++) {
         for (let x = -r; x <= r; x++) {
           if (Math.abs(x) !== r && Math.abs(z) !== r) continue;
@@ -110,8 +122,29 @@ export class Ground {
     return k;
   }
 
-  snap(p: Point): Point {
-    const i = this.nearest(p);
+  // Whether one can travel from a to b.
+  linked(a: Point, b: Point) {
+    const {zones} = this;
+    return !zones || zones[this.nearest(a)] === zones[this.nearest(b)];
+  }
+
+  // The closest open cell, on the same island as the traveller if one is given.
+  private landfall(p: Point, from?: Point) {
+    const i = this.nearest(p), {zones} = this;
+    if (!zones || !from) return i;
+    const zone = zones[this.nearest(from)];
+    if (zones[i] === zone) return i;
+    let best = Infinity, k = i;
+    for (let j=0;j<SIZE;j++) {
+      if (zones[j] !== zone || this.solid[j] === SOLID) continue;
+      const d = (cx(j)-p.x)**2 + (cz(j)-p.z)**2;
+      if (d < best) { best = d; k = j; }
+    }
+    return k;
+  }
+
+  snap(p: Point, from?: Point): Point {
+    const i = this.landfall(p,from);
     return { x: cx(i), z: cz(i) };
   }
 
@@ -137,7 +170,7 @@ export class Ground {
           if ((x-dx)**2+(z-dz)**2<r*r) prev[z*LOCAL+x]=-2;
     }
     // Distance along the route where one is known, else as the crow flies.
-    const here = cell(a.x,a.z), known = a.spec.air ? -1 : this.known(this.nearest(goal),here,6);
+    const here = cell(a.x,a.z), known = a.spec.air ? -1 : this.known(this.landfall(goal,a),here,6);
     const field = this.fields.get(known);
     const cost = (x: number, z: number) => field?.[here] ?
       (field[cell(x,z)] || 0xffff)/STRAIGHT : Math.hypot(x-goal.x,z-goal.z);
@@ -235,7 +268,7 @@ export class Ground {
   waypoint(p: Point, target: Point, patient = false): Point | null {
     const from = cell(p.x,p.z);
     if (this.solid[from] === SOLID) return this.snap(p);
-    const end = this.nearest(target);
+    const end = this.landfall(target,p);
     // A direct approach on open ground needs no field at all.
     if (this.clear(p,end,SOLID)) return { x:cx(end), z:cz(end) };
     let goal = this.known(end,from,Math.min(5,.12*Math.sqrt(dist2(p,target))));
@@ -274,19 +307,41 @@ export class Ground {
   }
 }
 
+// Every cell that can be reached from any of the starting points.
+function reachable(mask: Uint8Array, starts: readonly Point[]) {
+  const seen = new Uint16Array(SIZE);
+  for (const p of starts) {
+    const i = cell(p.x,p.z);
+    if (seen[i] || mask[i] === SOLID) continue;
+    const steps = survey(mask,i);
+    for (let j=0;j<SIZE;j++) if (steps[j]) seen[j] ||= steps[j];
+  }
+  return seen;
+}
+
 // Aircraft bypass the ground grid.
 export class Paths {
   private readonly common: Ground;
   private readonly ranger: Ground;
+  // Ships keep to deep water. The amphibious tank only minds hills and woods.
+  private readonly naval: Ground | null = null;
+  private readonly swimmer: Ground;
+  // Whether an army can walk from one base to the other.
+  readonly linked: boolean;
 
   constructor(land: Landscape) {
-    const {field} = land, bare = new Uint8Array(SIZE);
+    const {field} = land, bare = new Uint8Array(SIZE), open = new Uint8Array(SIZE), sea = field.sea && new Uint8Array(SIZE);
     for (let i = 0; i < SIZE; i++) {
-      const x = cx(i), z = cz(i);
-      if (Math.abs(x) > X - 1 || Math.abs(z) > Z - 1 || (field.bank(x,z) < 1 && !field.crossed(z))) bare[i] = SOLID;
+      const x = cx(i), z = cz(i), edge = Math.abs(x) > X - 1 || Math.abs(z) > Z - 1;
+      const bank = field.bank(x,z);
+      if (edge || (bank < 1 && !field.crossed(z))) bare[i] = SOLID;
+      if (edge) open[i] = SOLID;
+      if (sea && (Math.abs(x) > X - 2 || Math.abs(z) > Z - 2 || bank > -2)) sea[i] = SOLID;
     }
-    for (const h of land.ridges) block(bare,h,h.radius+.9);
-    const start = cell(field.homes[0].x,field.homes[0].z), plain = survey(bare,start);
+    for (const h of land.ridges) { block(bare,h,h.radius+.9); block(open,h,h.radius+.9); }
+    const {homes} = field, start = cell(homes[0].x,homes[0].z);
+    const plain = survey(bare,start);
+    this.linked = !!plain[cell(homes[1].x,homes[1].z)];
     const plant = () => {
       const mask = bare.slice();
       for (const grove of land.groves) for (const p of grove.patches) block(mask,p,p.radius+.8);
@@ -295,7 +350,7 @@ export class Paths {
     let wooded = plant(), reach = survey(wooded,start);
     // Trees must not seal off a place both armies fight over. Fell the ones
     // across the shortest way in, before anything is drawn.
-    const places = [field.homes[1],...field.sites,...field.crates,...field.camps,...field.entries];
+    const places = [homes[1],...field.sites,...field.crates,...field.camps,...field.entries];
     if (field.exit) places.push(field.exit);
     for (const p of places) {
       let i = cell(p.x,p.z);
@@ -310,25 +365,52 @@ export class Paths {
       reach = survey(wooded,start);
     }
     // Clearings nobody can walk to count as part of the obstacle round them,
-    // so an order into one leads to the nearest ground outside.
+    // so an order into one leads to the nearest ground outside. An island
+    // with a base or a camp of its own stays open to whoever stands there.
+    const seeds = [...homes,...field.camps,...field.sites];
+    const dry = reachable(bare,seeds), clear = reachable(wooded,seeds);
+    const swim = open.slice();
+    for (const grove of land.groves) for (const p of grove.patches) block(swim,p,p.radius+.8);
+    const wade = reachable(swim,seeds);
     for (let i=0;i<SIZE;i++) {
-      if (!plain[i]) bare[i] = SOLID;
-      if (!reach[i]) wooded[i] = SOLID;
+      if (!dry[i]) bare[i] = SOLID;
+      if (!clear[i]) wooded[i] = SOLID;
+      if (!wade[i]) swim[i] = SOLID;
     }
     this.ranger = new Ground(bare);
     this.common = new Ground(wooded,land.trees);
+    this.swimmer = field.wet ? new Ground(swim,land.trees) : this.common;
+    if (sea) {
+      // Ponds and creeks that lead nowhere are closed to ships.
+      const deep = reachable(sea,[...field.moorings,...field.gates]);
+      for (let i=0;i<SIZE;i++) if (!deep[i]) sea[i] = SOLID;
+      this.naval = new Ground(sea);
+    }
   }
 
-  of(kind: Kind) { return woodsman(kind) ? this.ranger : this.common; }
+  of(kind: Kind) {
+    return isShip(kind) ? this.naval ?? this.common : kind === 'armadillo' ? this.swimmer : woodsman(kind) ? this.ranger : this.common;
+  }
 
   rebuild(bases: Obstacle[]) {
     this.common.rebuild(bases);
     this.ranger.rebuild(bases);
+    if (this.swimmer !== this.common) this.swimmer.rebuild(bases);
+    this.naval?.rebuild(bases);
   }
 
   // Called once per step, so a burst of new orders spreads its work out.
-  refresh() { this.common.budget = 2; this.ranger.budget = 1; }
+  refresh() {
+    this.common.budget = 2;
+    this.ranger.budget = this.swimmer.budget = 1;
+    if (this.swimmer === this.common) this.common.budget = 2;
+    if (this.naval) this.naval.budget = 1;
+  }
 
   // Inside the trees, where only some of the troops can follow.
   covert(p: Point) { return this.ranger.open(p.x,p.z) && !this.common.open(p.x,p.z); }
+  // Shallows and rivers only the amphibious tank gets into.
+  wades(p: Point) { return this.swimmer.open(p.x,p.z) && !this.common.open(p.x,p.z); }
+  // Water a ship can sail on.
+  sails(p: Point) { return !!this.naval?.open(p.x,p.z); }
 }

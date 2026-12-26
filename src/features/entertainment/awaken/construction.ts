@@ -1,4 +1,4 @@
-import { CELL, SITE_RADIUS, SPECS, X, Z, type Base, type Point, type Side } from './arsenal';
+import { CELL, SITE_RADIUS, SPECS, X, Z, dist2, type Base, type Point, type Side } from './arsenal';
 import type { Actor } from './battle';
 import type { Landscape } from './landscape';
 
@@ -10,6 +10,7 @@ const index = (x: number, z: number) =>
 export const OUTSIDE_ZONE = 'Đặt toàn bộ nền trong vùng xây';
 const OUT_OF_BOUNDS = 'Ngoài biên chiến trường';
 const OCCUPIED = 4;
+const DOCK_REACH = 34;
 
 export function snapBuilding(kind: Base, point: Point) {
   const offset = (SPECS[kind].size % 2) * half;
@@ -19,11 +20,11 @@ export function snapBuilding(kind: Base, point: Point) {
 
 // Terrain must clear the entire square. Access, in contrast, is measured
 // from a completed building to the centre of each square of the foundation.
-function terrainError(land: Landscape, x: number, z: number) {
+function terrainError(land: Landscape, x: number, z: number, shore = false) {
   const {field} = land;
   if (Math.abs(x) + half > X - 1 || Math.abs(z) + half > Z - 1) return OUT_OF_BOUNDS;
-  for (let j = .5; j < CELL; j++) {
-    if (field.bank(x,z - half + j) < half + 1.5) return 'Không thể xây trên sông hoặc cầu';
+  if (!shore) for (let j = .5; j < CELL; j++) {
+    if (field.bank(x,z - half + j) < half + 1.5) return field.sea ? 'Không thể xây trên nước' : 'Không thể xây trên sông hoặc cầu';
   }
   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
   if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
@@ -54,10 +55,15 @@ export const zoneText = (span: number) => (span/CELL) + '×' + (span/CELL) + ' �
 export class ConstructionGrid {
   private mask = new Uint8Array(4*cols*rows);
   private readonly terrain: string[];
+  // The same without the ban on water, for slipways.
+  private readonly shore: string[] | null;
+  private docks: Actor[] = [];
 
   constructor(private land: Landscape) {
-    this.terrain = Array.from({length:this.mask.length},(_,i) =>
-      terrainError(land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half));
+    const survey = (shore: boolean) => Array.from({length:this.mask.length},(_,i) =>
+      terrainError(land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half, shore));
+    this.terrain = survey(false);
+    this.shore = land.field.sea && survey(true);
   }
 
   zone(p: Point, span: number, side: Side, hq = false) {
@@ -66,6 +72,7 @@ export class ConstructionGrid {
 
   rebuild(actors: Actor[]) {
     this.mask.fill(0);
+    this.docks = actors.filter(a => a.spec.zone && a.build <= 0 && a.hp > 0);
     for (const a of actors) {
       if (!a.spec.size || a.hp <= 0) continue;
       for (let x = a.x-a.radius+half; x < a.x+a.radius; x += CELL)
@@ -88,7 +95,24 @@ export class ConstructionGrid {
     return this.mask[i] & (1 << side) ? '' : OUTSIDE_ZONE;
   }
 
+  // A shipyard straddles the waterline within reach of the headquarters or a
+  // construction yard, not only inside their building zone.
+  private dockError(side: Side, p: Point) {
+    const {field} = this.land, r = SPECS.shipyard.radius;
+    if (!this.shore) return 'Bản đồ này không có biển';
+    for (let z = p.z-r+half; z < p.z+r; z += CELL) for (let x = p.x-r+half; x < p.x+r; x += CELL) {
+      if (Math.abs(x) + half > X || Math.abs(z) + half > Z) return OUT_OF_BOUNDS;
+      const i = index(x,z);
+      if (this.shore[i]) return this.shore[i];
+      if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
+    }
+    const bank = field.bank(p.x,p.z);
+    if (bank < -1.5 || bank > 3) return 'Phải đặt sát mép nước';
+    return this.docks.some(a => a.side === side && dist2(a,p) <= DOCK_REACH**2) ? '' : 'Quá xa căn cứ';
+  }
+
   footprintError(side: Side, kind: Base, p: Point) {
+    if (kind === 'shipyard') return this.dockError(side,p);
     const r = SPECS[kind].radius;
     for (let z = p.z-r+half; z < p.z+r; z += CELL) for (let x = p.x-r+half; x < p.x+r; x += CELL) {
       const error = this.cellError(side,x,z);
