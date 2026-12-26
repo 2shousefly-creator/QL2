@@ -24,6 +24,7 @@ Preferred workflow:
 3. Preserve unrelated gameplay, saves, assets, balancing, configuration, and production behavior.
 4. Run `npm run build:web` before publishing changes.
 5. Default validation is ONLY `npm run build:web`. Do not run tests, QA, simulations, browser checks, verification scripts, lint/typecheck, or benchmarks unless the user explicitly asks for a specific one in a newer instruction. Do not write new tests or modify existing tests just to validate a task. This includes unit/integration/E2E/smoke/manual/responsive checks, gameplay/balance simulations, `npm test`, `npm run test:*`, and `npm run verify:*`.
+   - Standing exception, granted by the user: for Art Of War Awaken (`src/features/entertainment/awaken`), agents may play the game in the cloud session's own browser and take screenshots to see the result, before or after a release, without asking each time. This covers looking at and playing the game only. The other checks listed above still need an explicit request.
 6. If the required build fails, fix compile/bundle errors and rerun only `npm run build:web` before publishing.
 7. Commit the completed change directly to `main` and push it to `origin/main`.
 8. Do not run `firebase deploy` manually. The GitHub Actions workflow deploys Firebase Hosting automatically after the push to `main`.
