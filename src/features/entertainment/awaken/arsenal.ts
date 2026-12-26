@@ -278,7 +278,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Lái thẳng vào đội hình địch, vừa bắn vừa cán.',
     ['Cán Nát','Chạy đè lên lính địch thì mỗi 0,5 giây gây 60 sát thương.'], front),
   zeus: troop('Zeus', 'Xe Tăng Pháo Điện Từ', 'ld', 5, 'pulse', 'Pháo điện từ đôi', 372, 4, 25,
-    [2900,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
+    [3200,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
     'Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
     ['Tê Liệt','Xe trúng đạn chậm đi 15% trong 1,5 giây.'], front),
   artemis: troop('Artemis', 'Giàn Tên Lửa Phòng Không', 'ld', 6, 'rocket', 'Bệ 4 tên lửa đánh chặn', 182, 3, 18,
