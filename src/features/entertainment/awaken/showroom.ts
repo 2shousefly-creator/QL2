@@ -1,0 +1,294 @@
+import * as T from 'three';
+import { SPECS, TURRETS, clamp, mounts, type Faction, type Kind, type Profile } from './arsenal';
+import type { Actor } from './battle';
+import { LOOKS } from './biomes';
+import { combatState } from './combat';
+import { footprint } from './contacts';
+import { Puppet, memory, type Memory } from './motion';
+import { BoneStore, articulate, troupe, type Troupe } from './rig';
+import { skylight } from './scene';
+import { loadSkin, skinMaterial, type Skin } from './skins';
+
+export type Anchor = 'body' | 'weapon' | 'top';
+export type Pin = { x: number; y: number };
+type Model = { skin: Skin; crew: Troupe; paint: T.MeshStandardMaterial; puppet: Puppet; actor: Actor; memory: Memory;
+  // Size on the turntable and how high the model stands or hovers.
+  scale: number; lift: number; anchors: Record<Anchor, T.Vector3> };
+
+// What the exhibit does over and over: rest, drive off, stop and shoot.
+const REST = 2.6, DRIVE = 2.8, SHOOT = 4.4, ROUND = REST+DRIVE+SHOOT;
+const PITCH = .5, FOV = 24;
+
+// An actor that no battle knows about, posed by the same code as the troops.
+export function mannequin(kind: Kind, faction: Faction, spec: Profile): Actor {
+  const turrets = combatState(kind,spec).turrets.map(t => ({ ...t }));
+  return {
+    box: footprint(kind,spec.radius), ...combatState(kind,spec), turrets, faction, buildTime: 0, upgrading: 0, id: 1, side: 0, kind, spec,
+    x: 0, z: 0, oldX: 0, oldZ: 0, stepX: 0, stepZ: 0, radius: spec.radius, tier: 5, stance: 'free', assisting: false, guardPost: null,
+    hp: spec.hp, build: 0, yaw: 0, aim: 0, oldYaw: 0, oldAim: 0, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0,
+    repairing: false, rally: null, queue: [], production: 0, target: null, order: null, next: null, navigateAt: 0, scanAt: 0,
+    pushX: 0, pushZ: 0, dodge: 0, stuck: 0, detour: null, detourUntil: 0, pace: 0, spin: 0,
+  };
+}
+
+// Bounds of a model at rest. Parts that only show up later are left out.
+function measure(skin: Skin) {
+  const box = new T.Box3(), at = new T.Vector3(), pos = skin.geometry.getAttribute('position');
+  for (let i = 0; i < pos.count; i += 3) box.expandByPoint(at.fromBufferAttribute(pos,i));
+  return { reach: Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z), top: box.max.y };
+}
+
+const rings = () => new T.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  uniforms: { clock: { value: 0 }, pulse: { value: 1 }, tone: { value: new T.Color(.16,.93,.74) } },
+  vertexShader: 'varying vec2 p; void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `
+    varying vec2 p;
+    uniform float clock, pulse;
+    uniform vec3 tone;
+    float band(float r,float at,float w){ float e=fwidth(r); return smoothstep(at-w-e,at-w+e,r)*(1.-smoothstep(at+w-e,at+w+e,r)); }
+    float arc(float a,float n,float fill){ return step(fract(a*n/6.2831853),fill); }
+    void main(){
+      float r=length(p), a=atan(p.y,p.x)+3.1415927;
+      float g=.1*exp(-r*r*5.)+.06*(1.-smoothstep(.0,.8,r));
+      g+=band(r,.46,.0035)*.5+band(r,.505,.002)*.3;
+      g+=band(r,.635,.026)*(.42+.4*arc(a+clock*.22,3.,.62));
+      g+=band(r,.7,.006)*arc(a-clock*.12,72.,.55)*.7;
+      g+=band(r,.78,.004)*.5;
+      g+=band(r,.855,.018)*arc(a-clock*.1+.7,4.,.42)*.75;
+      g+=band(r,.93,.008)*arc(a+clock*.05,120.,.3)*.5;
+      g+=band(r,pulse,.03)*(1.-pulse)*2.4;
+      gl_FragColor=vec4(tone*g,g);
+    }`,
+});
+
+// The turntable behind the research screen: one model on a ring of light.
+export class Showroom {
+  onPose: ((pins: Record<Anchor, Pin>) => void) | null = null;
+  private renderer: T.WebGLRenderer;
+  private scene = new T.Scene();
+  private camera = new T.PerspectiveCamera(FOV,1,.1,60);
+  private bones = new BoneStore();
+  private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
+  private disc = new T.Mesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),rings());
+  private shade = new T.Mesh(new T.PlaneGeometry(9,9).rotateX(-Math.PI/2),new T.ShadowMaterial({ color:0x00100f, opacity:.55, depthWrite:false }));
+  private sky: T.WebGLRenderTarget;
+  private stage = new T.Object3D();
+  private spot = new T.Vector3();
+  private model: Model | null = null;
+  private wanted = '';
+  private width = 1;
+  private height = 1;
+  private frame = 0;
+  private last = 0;
+  private clock = 0;
+  private cycle = 0;
+  private next = 0;
+  private road = 0;
+  private flash = 0;
+  private turn = .62;
+  private held = false;
+  private idleAt = 0;
+  private watcher: ResizeObserver | null = null;
+
+  constructor(private canvas: HTMLCanvasElement, private still = false) {
+    const renderer = this.renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer.setClearColor(0,0);
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    this.sky = skylight(renderer,LOOKS.plains.dome);
+    const sun = new T.DirectionalLight(0xfff3dc,3.3), rim = new T.DirectionalLight(0x4ff0d2,1.5);
+    sun.position.set(-3.2,5.4,3.6);
+    rim.position.set(3.5,2,-4.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024,1024);
+    sun.shadow.bias = -.0006;
+    sun.shadow.normalBias = .02;
+    Object.assign(sun.shadow.camera,{ left:-2.1, right:2.1, top:2.1, bottom:-2.1, near:.5, far:16 });
+    this.disc.scale.setScalar(2.05);
+    this.disc.position.y = -.012;
+    this.shade.position.y = -.004;
+    this.shade.receiveShadow = true;
+    this.scene.add(new T.HemisphereLight(0xd6fff4,0x1c3b3b,1.25),sun,rim,this.disc,this.shade);
+  }
+
+  // Follows the size of the canvas and starts the show.
+  start() {
+    const fit = () => {
+      const { clientWidth: w, clientHeight: h } = this.canvas;
+      if (w && h) this.resize(w,h,Math.min(window.devicePixelRatio || 1,2));
+    };
+    this.watcher = new ResizeObserver(fit);
+    this.watcher.observe(this.canvas);
+    fit();
+    const run = (t: number) => {
+      this.frame = requestAnimationFrame(run);
+      const dt = Math.min(.05,(t-this.last)/1000 || 0);
+      this.last = t;
+      this.advance(dt);
+    };
+    this.frame = requestAnimationFrame(run);
+  }
+
+  resize(w: number, h: number, ratio: number) {
+    this.width = w;
+    this.height = h;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w,h,false);
+    this.camera.aspect = w/h;
+    // Keep the whole ring in the frame, whichever way the stage is stretched.
+    const across = 1.86/Math.tan(FOV*Math.PI/360)/Math.max(.2,this.camera.aspect), up = 1.42/Math.tan(FOV*Math.PI/360), far = Math.max(across,up);
+    this.camera.position.set(0,.42+Math.sin(PITCH)*far,Math.cos(PITCH)*far);
+    this.camera.lookAt(0,.42,0);
+    this.camera.updateProjectionMatrix();
+  }
+
+  async show(kind: Kind, faction: Faction, spec: Profile) {
+    const name = faction+kind, { model } = this;
+    if (this.wanted === name) {
+      // The same exhibit with better numbers: pulse instead of a change.
+      if (model && model.actor.kind === kind) {
+        if (model.actor.spec !== spec) this.flash = 1;
+        model.actor.spec = spec;
+      }
+      return;
+    }
+    this.wanted = name;
+    const skin = await loadSkin(kind,faction);
+    if (this.wanted !== name) return;
+    this.clear();
+    this.model = this.build(kind,faction,spec,skin);
+    this.scene.add(this.model.crew.mesh);
+    this.cycle = this.clock = this.road = 0;
+    this.next = 0;
+    this.flash = .7;
+  }
+
+  private build(kind: Kind, faction: Faction, spec: Profile, skin: Skin): Model {
+    const paint = skinMaterial(skin,0,this.bones.map), { reach, top } = measure(skin);
+    paint.envMap = this.sky.texture;
+    paint.envMapIntensity = .75;
+    const crew = troupe(skin.geometry,paint,1);
+    crew.mesh.castShadow = crew.mesh.receiveShadow = true;
+    crew.mesh.customDepthMaterial = this.depth;
+    // Long hulls fill the ring, soldiers stand on it like figures.
+    const scale = Math.min(1.18/reach,1.5/top), air = spec.air, mount = kind === 'tower' ? mounts.towers[faction] :
+      kind === 'bunker' ? mounts.bunkers[faction] : mounts[kind];
+    const height = top*scale, actor = mannequin(kind,faction,spec);
+    const muzzle = mount ? new T.Vector3(mount.side[mount.side.length-1],mount.height,(mount.pivot ?? 0)+mount.forward*(spec.size ? .8 : .72)).multiplyScalar(scale) :
+      new T.Vector3(0,height*.72,reach*scale*.45);
+    if (kind === 'neptune') muzzle.z += TURRETS[0]*scale;
+    const lift = air ? .52 : 0;
+    muzzle.y += lift;
+    // Sights sit on the turret, the mast or the head where there is one.
+    const eye = ['head','bridge','turret','part','dish'].map(n => skin.rig.bones[skin.rig.find(n)]).find(Boolean);
+    return { skin, crew, paint, puppet: new Puppet(skin.rig,kind), actor, memory: memory(), scale, lift, anchors: {
+      body: new T.Vector3(reach*scale*.3,lift+(air ? 0 : height*.3),-reach*scale*.3),
+      weapon: muzzle,
+      top: eye ? new T.Vector3(eye.at[0]*scale,lift+Math.min(height*.9,(eye.at[1]+.3)*scale),eye.at[2]*scale) : new T.Vector3(0,lift+height*.8,-reach*scale*.08),
+    } };
+  }
+
+  private clear() {
+    if (!this.model) return;
+    const { skin, crew, paint } = this.model;
+    this.scene.remove(crew.mesh);
+    // Frees this context only. The arrays and the image stay with the skin.
+    crew.mesh.dispose();
+    crew.mesh.geometry.dispose();
+    paint.dispose();
+    skin.map.dispose();
+    this.model = null;
+  }
+
+  // One finger or the mouse turns the table.
+  hold(on: boolean) { this.held = on; this.idleAt = this.clock+2.5; }
+  drag(dx: number) { this.turn += dx*.011; this.idleAt = this.clock+2.5; }
+
+  private act(dt: number) {
+    const { actor: a, memory: m } = this.model!, { spec } = a, moves = !!spec.speed;
+    const t = this.cycle = (this.cycle+dt)%ROUND;
+    const driving = moves && t > REST && t < REST+DRIVE, shooting = !!spec.gun && a.kind !== 'super' && t > REST+DRIVE;
+    a.moving = driving;
+    if (driving) this.road += Math.min(spec.speed,5)*dt;
+    if (!shooting) { a.target = null; this.next = 0; }
+    else if (!a.target) a.target = this.foil(a);
+    const brace = spec.brace || .3;
+    a.posture = clamp(a.posture+dt/(shooting ? brace : -brace*.7),0,1);
+    a.hidden = a.kind === 'octopus' && !shooting && t < REST+DRIVE*.8;
+    if (shooting && a.posture >= 1 && t < ROUND-.8) {
+      this.next -= dt;
+      if (this.next <= 0) {
+        a.barrel = ++a.fired;
+        a.lastFire = this.clock;
+        a.missileBarrel ^= 1;
+        for (const gun of a.turrets) gun.kick = 1;
+        this.next = clamp(spec.cycle,.16,1.9);
+      }
+    }
+    for (const gun of a.turrets) { gun.kick = Math.max(0,gun.kick-dt*3); gun.target = a.target; }
+    a.reload = shooting ? Math.max(0,this.next) : 0;
+    return m;
+  }
+
+  // Something far ahead to aim at, on the ground or in the sky.
+  private foil(a: Actor) {
+    const sky = !a.spec.factors[1] && !a.spec.factors[6], kind = sky ? 'dragonfly' : 'mars';
+    return { ...a, kind, spec: SPECS[kind], x: 0, z: this.road+a.spec.range } as Actor;
+  }
+
+  advance(dt: number) {
+    this.clock += dt;
+    if (!this.held && this.clock > this.idleAt && !this.still) this.turn += dt*.24;
+    const paint = this.disc.material as T.ShaderMaterial, wave = paint.uniforms.pulse;
+    paint.uniforms.clock.value = this.clock;
+    this.flash = Math.max(0,this.flash-dt*1.5);
+    wave.value = this.flash > 0 ? 1-this.flash*.8 : 1;
+    if (this.model) this.draw(dt);
+    this.renderer.render(this.scene,this.camera);
+  }
+
+  private draw(dt: number) {
+    const { crew, puppet, actor: a, scale, lift, anchors } = this.model!, m = this.act(dt), { stage, bones } = this;
+    bones.begin();
+    const base = bones.reserve(puppet.rig.bones.length);
+    a.z = a.oldZ = this.road;
+    const heading = puppet.pose(a,m,0,this.road,{ now: this.clock, yaw: 0, aim: 0, fit: 1, dying: 0 });
+    puppet.arm.write(bones.buffer,base);
+    bones.upload();
+    const bob = a.spec.air ? .03*Math.sin(this.clock*2) : 0;
+    stage.position.set(0,lift+bob,0);
+    stage.rotation.set(0,this.turn+heading,0);
+    stage.scale.setScalar(scale);
+    stage.updateMatrix();
+    crew.mesh.setMatrixAt(0,stage.matrix);
+    crew.mesh.setColorAt(0,this.tone.setScalar(1+this.flash*.8));
+    crew.mesh.instanceMatrix.needsUpdate = true;
+    crew.mesh.instanceColor!.needsUpdate = true;
+    crew.address.setX(0,base);
+    crew.address.needsUpdate = true;
+    crew.mesh.count = 1;
+    if (!this.onPose) return;
+    const pins = {} as Record<Anchor, Pin>, sin = Math.sin(this.turn), cos = Math.cos(this.turn);
+    for (const key of ['body','weapon','top'] as const) {
+      const { x,y,z } = anchors[key];
+      this.spot.set(x*cos+z*sin,y,z*cos-x*sin).project(this.camera);
+      pins[key] = { x: (this.spot.x+1)/2*this.width, y: (1-this.spot.y)/2*this.height };
+    }
+    this.onPose(pins);
+  }
+  private tone = new T.Color();
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    this.watcher?.disconnect();
+    this.wanted = '';
+    this.clear();
+    this.sky.dispose();
+    this.bones.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}

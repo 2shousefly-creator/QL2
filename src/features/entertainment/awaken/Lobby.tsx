@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, Mountain, Plane, Play, Scale, ShieldHalf, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
+  Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
 import { FACTIONS, X, Z, timer } from './arsenal';
 import { CHAPTERS, GOAL_NAMES, MISSIONS, STYLES, fieldOf, goalText, medalText, missionOf, naval, type MissionPlan, type Style } from './campaign';
@@ -92,7 +92,7 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
   useEffect(() => pick(plan), [plan,pick]);
   const turn = (step: number) => {
     const next = CHAPTERS[page+step];
-    if (!next) return;
+    if (!next || !step) return;
     setPage(page+step);
     const first = next.missions[0].index;
     if (first <= open) setIndex(Math.min(open,next.missions[next.missions.length-1].index));
@@ -111,20 +111,29 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
         <span className="aw-tally"><Medal size={15}/>{earned}/{chapter.missions.length*3}</span>
         <button aria-label="Chương sau" disabled={page === CHAPTERS.length-1} onClick={() => turn(1)}><ChevronRight/></button>
       </header>
-      <div className="aw-path">
+      <div className="aw-chapters" role="group" aria-label="Chọn chương">
+        {CHAPTERS.map((c,i) => {
+          const won = c.missions.filter(m => data.medals[m.index] & 1).length;
+          return <button key={i} aria-label={`Chương ${i+1}, ${c.name}, đã qua ${won} trên ${c.missions.length} màn`} aria-pressed={i === page} data-done={won === c.missions.length || undefined}
+            data-shut={c.missions[0].index > open || undefined} onClick={() => turn(i-page)}><i style={{ width: won/c.missions.length*100 + '%' }}/></button>;
+        })}
+      </div>
+      <div className="aw-path" style={{ '--passed': chapter.missions.filter(m => data.medals[m.index] & 1).length } as React.CSSProperties}>
         {chapter.missions.map(m => {
           const locked = m.index > open, got = data.medals[m.index] ?? 0;
           return <button key={m.index} disabled={locked} aria-pressed={m.index === index} data-now={m.index === open && !(got & 1) || undefined} data-done={got & 1 ? true : undefined}
-            aria-label={`Màn ${m.index+1}, ${m.name}, ${GOAL_NAMES[m.goal.type]}${locked ? ', chưa mở' : ''}`} onClick={() => setIndex(m.index)}>
-            <span className="aw-node">{locked ? <Lock size={18}/> : <GoalIcon type={m.goal.type} size={24}/>}<i>{m.index+1}</i></span>
+            aria-label={`Màn ${m.index+1}, ${m.name}, ${GOAL_NAMES[m.goal.type]}${naval(m) ? ', đánh biển' : ''}${locked ? ', chưa mở' : got & 1 ? ', đã vượt qua' : ''}`} onClick={() => setIndex(m.index)}>
+            <span className="aw-node">{locked ? <Lock size={18}/> : <GoalIcon type={m.goal.type} size={24}/>}<i>{m.index+1}</i>
+              {naval(m) && <em title="Đánh biển"><Ship size={14}/></em>}{got & 1 ? <u><Check size={17}/></u> : null}</span>
             <Medals bits={got} size={12}/>
           </button>;
         })}
       </div>
     </section>
-    <section className="aw-briefing" key={index}>
+    <section className="aw-briefing" key={index} data-done={bits & 1 ? true : undefined}>
       <div className="aw-chart-frame"><Preview plan={plan}/>
         <span><Climate size={13}/>{BIOMES[plan.biome]}</span><span title={'Chỉ huy địch: ' + STYLES[plan.style].name}><Foe size={13}/>{STYLES[plan.style].name}</span>
+        {bits & 1 ? <strong className="aw-stamp"><Check size={16}/>Đã vượt qua</strong> : null}
       </div>
       <div className="aw-order">
         <small>Màn {index+1}</small>
@@ -132,7 +141,7 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
         <p><GoalIcon type={plan.goal.type} size={18}/>{goalText(plan.goal)}</p>
         <Goals plan={plan} bits={bits}/>
       </div>
-      <button className="aw-primary" onClick={() => old ? setAsking(true) : start(index)}><Crosshair/>Vào trận</button>
+      <button className="aw-primary" onClick={() => old ? setAsking(true) : start(index)}><Crosshair/>{bits & 1 ? 'Đánh lại' : 'Vào trận'}</button>
     </section>
     {asking && old && <div className="aw-shade"><section className="aw-dialog" role="dialog" aria-modal="true" aria-label="Có trận đang lưu">
       <h2>Bỏ trận đang lưu?</h2>

@@ -33,7 +33,7 @@ const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
 
 // Soft sky for reflections on steel, glass and glossy paint. It is filtered
 // once at start, so no image has to be downloaded for it.
-function skylight(renderer: T.WebGLRenderer, [horizon,zenith,floor]: Look['dome']) {
+export function skylight(renderer: T.WebGLRenderer, [horizon,zenith,floor]: Look['dome']) {
   const tone = (c: readonly number[]) => `vec3(${c.map(n => n.toFixed(3)).join(',')})`;
   const sky = new T.Scene();
   const dome = new T.Mesh(new T.SphereGeometry(10,24,16), new T.ShaderMaterial({

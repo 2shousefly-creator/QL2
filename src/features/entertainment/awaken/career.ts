@@ -155,6 +155,7 @@ export function statText(s: Profile, key: Stat) {
   if (key === 'cycle' && s.size && s.qs) return String(n);
   const value = key === 'cycle' && n ? 60 / n : key === 'speed' ? cells(60 * n) :
     key === 'range' || key === 'sight' || key === 'splash' || key === 'zone' ? cells(n) : n;
+  if (key === 'hp' || key === 'armor' || key === 'damage' || key === 'heal') return value.toLocaleString('vi-VN',{ maximumFractionDigits: value < 100 ? 1 : 0 });
   return round(value).toLocaleString('vi-VN');
 }
 

@@ -127,13 +127,12 @@ let pending: Promise<void> | null = null;
 export function preloadSkins(): Promise<void> {
   if (pending) return pending;
   const run = async () => {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const queue = wanted.filter(w => !ready.has(skinKey(w.kind,w.faction)));
     const worker = async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const { kind, faction } = next;
         for (let attempt = 0; ; attempt++) {
-          try { ready.set(skinKey(kind,faction), await fetchSkin(loader,kind,faction)); break; }
+          try { await loadSkin(kind,faction); break; }
           catch (reason) {
             if (attempt === 2) throw reason;
             await new Promise(done => setTimeout(done, 400 + attempt * 900));
@@ -145,6 +144,24 @@ export function preloadSkins(): Promise<void> {
     await Promise.all(Array.from({ length: 6 }, worker));
   };
   return pending = run().catch(reason => { pending = null; throw reason; });
+}
+
+// Each model loads once, whether a match or the turntable asks first.
+const single = new Map<string, Promise<Skin>>();
+let loader: GLTFLoader | null = null;
+export function loadSkin(kind: Kind, faction: Faction): Promise<Skin> {
+  const key = skinKey(kind,faction), done = ready.get(key);
+  if (done) return Promise.resolve(done);
+  let load = single.get(key);
+  if (!load) {
+    load = fetchSkin(loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),kind,faction).then(skin => {
+      ready.set(key,skin);
+      return skin;
+    });
+    single.set(key,load);
+    load.catch(() => single.delete(key));
+  }
+  return load;
 }
 
 export async function loadSkins(progress: (done: number) => void): Promise<Skins> {
