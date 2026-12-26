@@ -149,14 +149,33 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
 
 export const hqIncome = (s: Profile, tier: number) => HQ_INCOME[tier-1] + s.income - HQ_INCOME[0];
 
-export function statText(s: Profile, key: Stat) {
+const coarse = (key: Stat) => key === 'hp' || key === 'armor' || key === 'damage' || key === 'heal';
+function statValue(s: Profile, key: Stat) {
   const n = s[key];
-  if (key === 'production') return String(round(100 - 10000 / s.production));
-  if (key === 'cycle' && s.size && s.qs) return String(n);
-  const value = key === 'cycle' && n ? 60 / n : key === 'speed' ? cells(60 * n) :
+  if (key === 'production') return round(100 - 10000 / s.production);
+  if (key === 'cycle' && s.size && s.qs) return n;
+  return key === 'cycle' && n ? 60 / n : key === 'speed' ? cells(60 * n) :
     key === 'range' || key === 'sight' || key === 'splash' || key === 'zone' ? cells(n) : n;
-  if (key === 'hp' || key === 'armor' || key === 'damage' || key === 'heal') return value.toLocaleString('vi-VN',{ maximumFractionDigits: value < 100 ? 1 : 0 });
-  return round(value).toLocaleString('vi-VN');
+}
+export function statText(s: Profile, key: Stat) {
+  const value = statValue(s,key);
+  if (key === 'production' || key === 'cycle' && s.size && s.qs) return String(value);
+  return (coarse(key) ? value : round(value)).toLocaleString('vi-VN',{ maximumFractionDigits: coarse(key) && value >= 100 ? 0 : coarse(key) ? 1 : undefined });
+}
+
+// What one module has added so far and what it would add a level higher,
+// milestone bonuses included. Stats it has not touched yet are left out.
+export type Gain = { stat: Stat; now: string; then: string; prize: boolean };
+export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction, more: boolean): Gain[] {
+  const level = levels[track] ?? 0, { stat, bonus } = moduleOf(kind,track);
+  const at = (n: number) => profile(kind,{...levels,[track]:n},faction), base = at(0), here = at(level), next = more ? at(level+1) : here;
+  return [...new Set([stat,...bonus.map(b => b[1])])].map(key => {
+    const text = (s: Profile) => {
+      const d = statValue(s,key)-statValue(base,key), n = Math.abs(d);
+      return n < .004 ? '' : (d < 0 ? '−' : '+') + n.toLocaleString('vi-VN',{ maximumFractionDigits: n >= 100 ? 0 : n >= 10 || coarse(key) ? 1 : 2 });
+    };
+    return { stat: key, now: text(here), then: text(next), prize: key !== stat };
+  }).filter(g => g.now || g.then);
 }
 
 export function missileStats(s: Profile) {

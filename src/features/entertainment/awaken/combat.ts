@@ -45,6 +45,14 @@ export const laterState = (kind: Kind) => ({
   lost: null as (Point & { until: number }) | null,
   // Ground left to give before a unit stops backing away from an attacker.
   leash: LEASH, backing: false, menace: null as Actor | null,
+  // A foe whose cover swallowed the last round, and from where it was fired.
+  foul: null as (Point & { foe: Actor; until: number }) | null,
+  // A better firing position the unit is on its way to.
+  post: null as (Point & { foe: Actor; until: number }) | null, postAt: 0, misses: 0,
+  // From where it hopes to see a foe again that slipped behind something.
+  quest: null as (Point & { until: number }) | null,
+  // The closest thing in reach that the weapon can do nothing to.
+  shun: null as Actor | null,
   // Bearing of a missile launcher with a mind of its own.
   sky: 0,
   ambush: 0, fresh: true, guarded: false, nextSpecial: 0, streak: 0, streakOn: null as Actor | null,
@@ -151,6 +159,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
       toX = x+(toX-x)*hit.t; toZ = z+(toZ-z)*hit.t; toY = y+(toY-y)*hit.t;
       duration = Math.max(.05,duration*hit.t);
       wall = wallOf(hit.bit);
+      if (target && a.spec.speed) a.foul = { x:a.x, z:a.z, foe:target, until:b.time+3 };
     } else if (hit) {
       // Missiles climb over it and come down on the far side.
       arc += clamp(distance*.32,3.4,8);
@@ -321,6 +330,18 @@ export function broadside(b: Battle, a: Actor) {
     a.kick = 1;
     a.lastFire = b.time;
   }
+}
+
+// A full volley from every gun of a unit at a practice target.
+export function drill(b: Battle, a: Actor, target: Actor) {
+  if (!a.turrets.length) { fire(b,a,target); return; }
+  const [rounds,gap] = volley(a.kind);
+  for (const [i,gun] of a.turrets.entries()) {
+    for (let k=0;k<rounds;k++) launch(b,a,target,target,'naval',0,0,{ tube:k, turret:i, delay:i*.22+k*gap });
+    gun.kick = 1;
+  }
+  a.fired++;
+  a.lastFire = b.time;
 }
 
 function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0, from: Point | null = null) {

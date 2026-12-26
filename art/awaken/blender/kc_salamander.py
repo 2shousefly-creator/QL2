@@ -35,6 +35,18 @@ for s in both:
     hatch(s * .65, 1.44, 1.12, .13)
     fueldrum(s * .86, .94, -.05, .7, .1, 'z', plain)
     jerrycan(s * .86, .9, .56)
+    # Slotted steel over the glass, plates down the flank, a jaw of teeth.
+    for i in range(4):
+        box(s * .68, 1.1 + i * .072, 1.745 - i * .036, .56, .028, .025, dark, .004)
+    solid([(s * a, y, z) for a, y, z in ((.99, .66, 1.6), (.99, .66, .9), (.985, .98, 1.55), (.985, .98, .92), (1.03, .68, 1.56), (1.03, .68, .94), (1.02, .95, 1.5), (1.02, .95, .97))], green, .012)
+    for i in range(4):
+        x = s * (.44 + i * .16)
+        solid([(x + q * .06, y, z) for q, y, z in ((-1, .58, 1.76), (1, .58, 1.76), (0, .4, 1.84), (-1, .58, 1.8), (1, .58, 1.8), (0, .41, 1.86))], rocket, .004)
+    for i in range(4):
+        z = -1.24 + i * .32
+        solid([(s * (x + d), y, z + q) for d in (0, .03) for x, y, q in ((1.0, .8, -.14), (1.0, .8, .14), (1.05, .5, -.14), (1.05, .5, .14))], red if i == 2 else paint if i % 2 else plain, .006)
+machinegun(.65, 1.66, 1.14, 1.0, shield=True)
+machinegun(-.65, 1.66, 1.14, 1.0, shield=True)
 box(0, .5, 1.68, 1.9, .16, .1, dark, .015)
 box(0, .6, 1.72, .5, .07, .03, red)
 grille(0, .815, .62, .62, .4, 6)
@@ -95,4 +107,9 @@ for i, s in enumerate(both):
         solid([tuple(c + o * f + w * t + Vector((0, 0, z))) for f, z in ((r * .9, -1.26), (.4, -1.34), (.4, -1.12), (r * .9, -.7)) for t in both], red, .003)
         solid([tuple(c + o * f + w * t + Vector((0, 0, z))) for f, z in ((r * .95, .34), (.36, .3), (.36, .38), (r * .95, .5)) for t in both], dark)
     trefoil(x + s * r * 1.005, y, -.4, .12, s)
-finish('kc-salamander', scale=1.1)
+    # Eyes and a grin on the warheads.
+    for q in both:
+        o = Vector((q * math.cos(.5), math.sin(.5), 0)) * r * 1.06
+        ball(x + o.x, y + o.y, .84, .05, .05, .07, star, 9, 6)
+        ball(x + o.x * 1.12, y + o.y * 1.12, .87, .024, .024, .034, hole, 7, 5)
+finish('kc-salamander', scale=1.16)

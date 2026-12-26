@@ -7,14 +7,14 @@ import { woodsman, type Ground, type Paths } from './navigation';
 const dimensions: Record<Unit, [number,number]> = {
   lynx:[.47,.46], scorpion:[.53,.61], owl:[.57,.59],
   ares:[.52,.48], tyr:[.6,.62], vulcan:[.57,.59],
-  coyote:[.74,.97], armadillo:[.95,1.25], jaguar:[1.24,1.75],
-  heimdall:[.82,1.01], mars:[.99,1.24], zeus:[1.27,1.7],
-  porcupine:[.92,1.48], mammoth:[1.17,1.7], salamander:[1.1,1.85],
-  artemis:[1.08,1.42], apollo:[1.14,1.52], atlas:[1.36,1.09],
-  dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.11,2.1],
-  horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.75,2.1],
-  piranha:[.62,1.75], octopus:[1.05,2.7], orca:[.8,3.1],
-  triton:[.75,1.95], njord:[1,3.1], neptune:[1.4,4.3],
+  coyote:[.64,.84], armadillo:[.95,1.25], jaguar:[1.3,1.84],
+  heimdall:[.71,.87], mars:[.99,1.24], zeus:[1.29,1.73],
+  porcupine:[.76,1.17], mammoth:[1.17,1.7], salamander:[1.16,1.95],
+  artemis:[.78,1.18], apollo:[1.14,1.52], atlas:[1.45,1.17],
+  dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.32,2.31],
+  horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.95,2.22],
+  piranha:[.62,1.75], octopus:[1.05,2.7], orca:[.86,3.3],
+  triton:[.75,1.95], njord:[1,3.1], neptune:[1.47,4.5],
 };
 
 export function footprint(kind: Kind, radius: number) {

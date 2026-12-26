@@ -53,6 +53,27 @@ for s in both:
     aerial(0 if s < 0 else 1, s * .34, 2.08, -.74, .8)
     solid([(s * (.2 + d), y, z) for d in (-.12, .12) for y, z in ((1.2, -1.02), (1.2, -1.34), (1.62, -1.1), (1.6, -1.34))], graphite, .015)
     box(s * .2, 1.62, -1.22, .18, .02, .18, hot)
+# Ram bow with a cobalt crest.
+solid([(s * a, y, z) for s in both for a, y, z in ((.12, 1.0, 3.8), (.1, .2, 3.7), (.02, 1.22, 4.3), (.02, .3, 4.86), (.05, .0, 4.1))], graphite, .012)
+solid([(s * a, y, z) for s in both for a, y, z in ((.13, 1.06, 3.7), (.13, 1.12, 3.7), (.03, 1.24, 4.4), (.03, 1.3, 4.42))], cobalt, .006)
+for s in both:
+    wire([(s * .1, .86, 3.95), (s * .045, .5, 4.55)], .016, glow, 4)
+    # Missile cells beside the citadel, lids lit at the seams.
+    for i in range(4):
+        z = -1.62 - i * .0
+        for j in range(2):
+            c = (s * (.3 + i * .22), .8, -1.5 - j * .22)
+            if i < 3:
+                box(c[0], .77, c[2], .19, .06, .19, hull_ if (i + j) % 2 else cobalt, .008)
+                box(c[0], .803, c[2], .12, .01, .02, glow)
+    # Wing bridges and armoured buttresses.
+    solid([(s * a, y, z) for a, y, z in ((.4, 1.84, -.3), (.98, 1.8, -.36), (.4, 1.84, -.72), (.98, 1.8, -.64), (.4, 1.98, -.32), (.94, 1.95, -.38), (.4, 1.98, -.7), (.94, 1.95, -.62))], hull_, .014)
+    solid([(s * a, y, z) for a, y, z in ((.94, 1.82, -.37), (1.0, 1.82, -.37), (.94, 1.93, -.4), (.985, 1.93, -.4), (.94, 1.82, -.63), (1.0, 1.82, -.63), (.94, 1.93, -.61), (.985, 1.93, -.61))], visor, .004)
+    solid([(s * a, y, z) for a, y, z in ((.56, 1.22, .02), (.7, 1.22, -.06), (.56, 1.22, -1.0), (.7, 1.22, -.96), (.42, 2.0, -.42), (.48, 1.96, -.44), (.42, 2.0, -.7), (.48, 1.96, -.68))], cobalt, .01)
+    # Point defence domes on the wings of the bridge.
+    ball(s * .8, 2.03, -.5, .12, .12, .12, graphite, 14, 8)
+    for q in both:
+        cyl((s * (.8 + q * .04), 2.05, -.42), (s * (.8 + q * .04), 2.08, -.1), .018, steel, n=6)
 box(0, 2.5, -.62, .7, .035, .06, graphite, .006)
 for s in both:
     box(s * .34, 2.52, -.62, .035, .035, .045, amber if s > 0 else blue)
@@ -86,6 +107,8 @@ for i, (z, y, d) in enumerate(((2.05, .84, 1), (.72, 1.16, 1), (-2.1, .72, -1)))
         cyl((x, y + .24, f(1.0)), (x, y + .24, f(1.7)), .066, graphite, .058, n=14)
         for t in (1.0, 1.24):
             cyl((x, y + .24, f(t)), (x, y + .24, f(t + .05)), .082, cobalt, n=14)
-        cyl((x, y + .24, f(1.6)), (x, y + .24, f(1.74)), .084, graphite, n=14)
+        for t in (1.12, 1.36, 1.46):
+            cyl((x, y + .24, f(t)), (x, y + .24, f(t + .035)), .078, blue, n=12)
+        cyl((x, y + .24, f(1.6)), (x, y + .24, f(1.74)), .092, graphite, n=8)
         cyl((x, y + .24, f(1.738)), (x, y + .24, f(1.742)), .055, hole, n=12)
-finish('ld-neptune')
+finish('ld-neptune', scale=1.05)

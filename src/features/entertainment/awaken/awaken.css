@@ -210,9 +210,13 @@
 .aw-root .aw-corner .aw-tile { width: 58px; height: 58px; }
 .aw-root .aw-corner .aw-crane { border-color: #ffd06e8c; color: #ffd98f; }
 .aw-root .aw-crane svg { width: 38px; height: 38px; }
+.aw-root .aw-corner .aw-uplift { height: 50px; border-color: #37d67a55; }
+.aw-root .aw-corner .aw-uplift svg { width: 32px; height: 32px; opacity: .55; }
+.aw-root .aw-corner .aw-uplift[data-ready] { border-color: #37d67acc; background: linear-gradient(#1d5a38e6,#0f2a1de6); }
+.aw-root .aw-corner .aw-uplift[data-ready] svg { opacity: 1; }
 /* Lay mines: within reach of the left thumb, above the base controls. */
 .aw-root .aw-mine {
-  position: absolute; left: var(--left); bottom: calc(var(--bottom) + 137px); width: 66px; height: 66px; border: 2px solid #ffcf6b9c; border-radius: 16px;
+  position: absolute; left: var(--left); bottom: calc(var(--bottom) + 194px); width: 66px; height: 66px; border: 2px solid #ffcf6b9c; border-radius: 16px;
   background: radial-gradient(circle at 50% 30%,#4b4a2c,#1b1c14 78%); box-shadow: 0 3px 12px #0009; animation: aw-pop .18s ease-out;
 }
 .aw-mine b { position: absolute; right: -6px; top: -7px; min-width: 25px; padding: 0 5px; border-radius: 13px; background: #ffcf6b; color: #251a05; font-size: 15px; line-height: 24px; box-shadow: 0 0 0 2px #11150f; }
@@ -273,6 +277,17 @@
 .aw-card b { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; text-align: center; color: #dbe5ea; }
 .aw-count { position: absolute; z-index: 1; right: 5px; top: 4px; padding: 0 6px; border-radius: 8px; background: #0c1216c9; font-size: 12px; }
 .aw-count[data-full] { color: #ff9c86; }
+.aw-uplifts .aw-shelf { border-radius: 12px; width: max-content; max-width: 100%; }
+.aw-uplifts p { padding: 14px 10px; font-size: 13px; color: #c3d0d6; }
+.aw-uplifts .aw-card { flex-basis: 112px !important; padding-top: 16px !important; }
+.aw-uplifts .aw-count { left: 5px; right: auto; color: var(--sun); }
+.aw-uplifts .aw-count em { font-style: normal; color: var(--good); }
+.aw-uplifts .aw-price, .aw-uplifts .aw-price > span { display: inline-flex; align-items: center; gap: 3px; }
+.aw-uplifts .aw-price { gap: 8px; }
+.aw-uplifts .aw-price svg { width: 13px; height: 13px; }
+.aw-uplifts .aw-price span[data-poor] { color: #ff8d79; }
+.aw-uplifts .aw-card[data-busy] { border-color: #ffd06e8c !important; }
+.aw-uplifts .aw-card progress { position: absolute; left: 0; bottom: 0; width: 100%; }
 .aw-price { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 950; color: #ffe2a4; }
 .aw-price[data-poor], small[data-poor] { color: #ff8d79 !important; }
 .aw-lock {
@@ -308,9 +323,11 @@
 .aw-plate strong b, .aw-unitcard strong b { color: var(--sun); }
 .aw-plate > small { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #dfe8ec; }
 .aw-queue { display: flex; gap: 4px; }
-.aw-queue button { position: relative; width: 34px; height: 34px; border-radius: 7px; overflow: hidden; }
-.aw-queue .aw-portrait { width: 34px; }
-.aw-queue svg { position: absolute; right: 0; top: 0; width: 13px; height: 13px; border-radius: 0 0 0 5px; background: #a52b1f; }
+.aw-queue button { position: relative; width: 42px; height: 42px; border-radius: 8px; overflow: hidden; }
+.aw-queue .aw-portrait { width: 42px; }
+.aw-queue b { position: absolute; right: 3px; bottom: 3px; color: #fff; font-size: 13px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 4px #000; }
+.aw-queue[data-paused] .aw-portrait { filter: grayscale(.7) brightness(.7); }
+.aw-queue svg { position: absolute; right: 0; top: 0; width: 15px; height: 15px; border-radius: 0 0 0 6px; background: #a52b1f; }
 .aw-queue progress { position: absolute; left: 0; bottom: 0; }
 .aw-barrack { grid-area: units; display: flex; gap: 6px; }
 .aw-unit {
@@ -322,7 +339,7 @@
 .aw-unit:not([aria-disabled="true"]):active { transform: scale(.94); }
 .aw-unit .aw-portrait { width: 58px; }
 .aw-unit .aw-price { font-size: 12px; gap: 2px; }
-.aw-queued { position: absolute; z-index: 1; right: -5px; top: -6px; min-width: 22px; padding: 0 5px; border-radius: 11px; background: var(--sun); color: #221705; font-size: 14px; line-height: 22px; }
+.aw-queued { position: absolute; z-index: 1; right: 5px; top: calc(100% - 41px); padding: 0 5px; border-radius: 8px; background: #0a0f13d9; color: var(--sun); font-size: 14px; line-height: 19px; }
 .aw-root .aw-fire {
   min-height: 48px; padding: 0 20px; border-radius: 11px; color: #fff; font-size: 16px; font-weight: 1000;
   background: linear-gradient(#ff8353,#c9341b); box-shadow: inset 0 1px #fff6, 0 3px 10px #0006;
@@ -531,7 +548,7 @@
 }
 .aw-rack .aw-portrait { flex: none; width: clamp(40px,7.4vh,60px); background-color: #0000; }
 .aw-rack button > span:not(.aw-portrait) { min-width: 0; overflow-wrap: anywhere; }
-.aw-rack i { margin-left: auto; min-width: 21px; padding: 0 5px; border-radius: 4px; background: #3df0c426; color: var(--holo); font-style: normal; font-size: 12px; line-height: 19px; text-align: center; }
+.aw-rack i { position: absolute; left: 3px; top: 3px; min-width: 21px; padding: 0 5px; border-radius: 4px; background: #0b3b3ae0; color: var(--holo); font-style: normal; font-size: 12px; line-height: 17px; text-align: center; }
 .aw-rack [aria-pressed="true"] { background: linear-gradient(90deg,#4bb7bd,#1f727c 70%,#1f727c88); color: #fff; box-shadow: inset 4px 0 #b8fff2; }
 .aw-rack [aria-pressed="true"] i { background: #04211fb3; }
 
@@ -546,8 +563,9 @@
 .aw-wires circle { fill: #0a3634; stroke: #7ff5e0; stroke-width: 1.4; opacity: .6; }
 .aw-wires [data-lit] polyline { stroke-width: 1.8; opacity: 1; filter: drop-shadow(0 0 4px var(--holo)); }
 .aw-wires [data-lit] circle { fill: #d6fff4; opacity: 1; }
-.aw-nameplate { position: absolute; top: 2px; left: 0; right: 0; pointer-events: none; text-align: center; text-shadow: 0 1px 6px #001a18; }
-.aw-nameplate h2 { font-size: clamp(18px,2.4vw,28px); text-transform: uppercase; letter-spacing: .02em; }
+/* The name has a line of its own, so no module can ever lie over it. */
+.aw-nameplate { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 10px; min-height: 34px; padding: 1px 62px 2px; text-align: center; text-shadow: 0 1px 6px #001a18; }
+.aw-nameplate h2 { font-size: clamp(17px,2.2vw,27px); line-height: 1.12; text-transform: uppercase; letter-spacing: .02em; }
 .aw-nameplate p { color: #a5d8d0; font-size: 12.5px; }
 .aw-root .aw-module {
   position: absolute; display: grid; grid-template: "icon cost" 20px "icon level" 1fr "name name" auto / 1fr auto; gap: 0 4px; align-items: center;
@@ -564,12 +582,12 @@
 .aw-root .aw-module[aria-pressed="true"] { border-color: #c5fff3; background: linear-gradient(135deg,#1f7f80e6 58%,#0b4648e6 58.5%); box-shadow: 0 0 14px #3df0c466, inset 0 0 0 1px #c5fff3; color: #fff; }
 .aw-module[data-spot="0"] { left: 6px; bottom: 28%; }
 .aw-module[data-spot="1"] { right: 6px; bottom: 28%; }
-.aw-module[data-spot="2"] { right: 6px; top: 9%; }
-.aw-root .aw-refund { position: absolute; top: 4px; left: 6px; z-index: 1; gap: 4px; height: 30px; padding: 0 9px; border-radius: 5px; background: #041f21b3; color: #9fcfc9; font-size: 12.5px; }
+.aw-module[data-spot="2"] { right: 6px; top: 4%; }
+.aw-root .aw-refund { position: absolute; top: 2px; left: 4px; z-index: 1; gap: 4px; height: 30px; padding: 0 9px; border-radius: 5px; background: #041f21b3; color: #9fcfc9; font-size: 12.5px; }
 .aw-refund svg { width: 14px; height: 14px; }
 
 .aw-tuner {
-  position: relative; flex: none; display: grid; grid-template: "head keys" auto "levels keys" auto "note keys" auto / minmax(0,1fr) auto; gap: 5px 12px; align-items: center;
+  position: relative; flex: none; display: grid; grid-template: "head keys" auto "levels keys" auto "note note" auto / minmax(0,1fr) auto; gap: 5px 12px; align-items: center;
   padding: 8px 10px; border-top: 1px solid #7ff5e044; background: var(--plate);
 }
 .aw-tuner-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; }
@@ -585,9 +603,16 @@
 .aw-levels [data-on] { background: linear-gradient(#a7ffe6,#29c99d); box-shadow: 0 0 6px #3df0c488; }
 .aw-levels svg { position: absolute; left: 50%; bottom: 8px; width: 12px; height: 12px; transform: translateX(-50%); color: #7c9f9c; stroke-width: 2.6; }
 .aw-levels [data-on] svg { color: #ffd76a; }
-.aw-tuner > p { grid-area: note; display: flex; align-items: center; gap: 5px; min-height: 16px; color: #a5cfc9; font-size: 12px; line-height: 1.2; }
-.aw-tuner > p b { color: #ffd76a; }
-.aw-tuner > p svg { width: 13px; height: 13px; }
+.aw-gains { grid-area: note; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; }
+.aw-gains span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 5px; background: #7ff5e01c; color: #b9dcd7; font-size: 12.5px; line-height: 20px; white-space: nowrap; }
+.aw-gains svg { width: 14px; height: 14px; color: var(--holo); }
+.aw-gains b { color: #fff; font-size: 13.5px; }
+.aw-gains em { margin: 0; font-size: 13.5px; font-weight: 900; }
+.aw-gains [data-prize] { background: #ffd76a1f; }
+.aw-gains [data-prize] :is(svg,b) { color: #ffd76a; }
+.aw-gains .aw-shut { background: none; color: #a5cfc9; }
+.aw-grown { animation: aw-grown .9s ease-out; }
+@keyframes aw-grown { from { color: #7dff9f; text-shadow: 0 0 10px #3dff83; } }
 .aw-tuner-keys { grid-area: keys; display: flex; gap: 5px; }
 .aw-tuner-keys button { width: 42px; height: 48px; border: 1px solid #7ff5e055; background: #0d3f42; }
 .aw-tuner-keys svg { width: 18px; height: 18px; }
@@ -613,7 +638,7 @@
 .aw-figures small { color: #87aaa7; font-size: 11px; line-height: 1.1; }
 .aw-weapon { display: grid; gap: 4px; padding: 7px 9px 8px; border-top: 1px solid #7ff5e033; background: var(--plate); }
 .aw-weapon h3 { font-size: 12.5px; font-weight: 1000; text-transform: uppercase; letter-spacing: .02em; color: #e7fffa; }
-.aw-bar { display: grid; grid-template-columns: 78px minmax(0,1fr) 94px; align-items: center; gap: 8px; font-size: 12px; }
+.aw-bar { display: grid; grid-template-columns: 78px minmax(0,1fr) 56px; align-items: center; gap: 8px; font-size: 12px; }
 .aw-bar span { color: #9dc3bf; }
 .aw-bar i { height: 5px; background: #ffffff21; }
 .aw-bar u { display: block; height: 100%; background: linear-gradient(90deg,#c9d86a,#f6ff9c); transition: width .25s; }
@@ -653,7 +678,8 @@
   .aw-root { --tile: 40px; }
   .aw-corner { gap: 5px; }
   .aw-root .aw-corner .aw-tile { width: 54px; height: 54px; }
-  .aw-root .aw-mine { bottom: calc(var(--bottom) + 124px); width: 60px; height: 60px; }
+  .aw-root .aw-corner .aw-uplift { height: 46px; }
+  .aw-root .aw-mine { left: calc(var(--left) + 62px); bottom: calc(var(--bottom) + 59px); width: 56px; height: 56px; }
   .aw-notes { top: calc(var(--top) + 37px); }
   .aw-notes p { font-size: 12px; }
   .aw-stats > * { height: 29px; }
@@ -752,9 +778,13 @@
   .aw-squads .aw-tile:disabled > svg { display: none; }
   .aw-squads .aw-tile:disabled > i { position: static; font-size: 17px; }
   .aw-root .aw-crane svg { width: 31px; height: 31px; }
+  .aw-root .aw-corner .aw-uplift { position: absolute; left: 0; bottom: calc(100% + 5px); width: var(--slot); height: 44px; }
+  .aw-tray ~ .aw-corner .aw-uplift { display: none; }
   .aw-root .aw-mine { bottom: calc(var(--dock) + 152px); }
 
   .aw-tray, .aw-tactics { left: var(--left); right: var(--right); bottom: var(--dock); max-width: 560px; margin-inline: auto; }
+  .aw-tactics { left: calc(var(--left) + var(--slot) + 6px); }
+  .aw-uplifts .aw-shelf { width: 100%; }
   .aw-tray nav { padding: 0 6px; }
   .aw-tray nav button { flex: 1; height: 38px; }
   .aw-shelf {
@@ -802,15 +832,15 @@
   .aw-ranks > aside { flex: none; }
   .aw-lab { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .aw-rack { position: sticky; top: 0; z-index: 3; flex: none; flex-direction: row; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; background: #0a2c30; }
-  .aw-rack button { flex: 0 0 82px; flex-direction: column; justify-content: flex-start; gap: 1px !important; min-height: 78px; padding: 3px 3px 5px !important; font-size: 10.5px !important; text-align: center !important; }
+  .aw-rack button { flex: 0 0 82px; flex-direction: column; justify-content: flex-start; gap: 1px !important; min-height: 78px; padding: 3px 1px 5px !important; font-size: 10px !important; letter-spacing: 0 !important; text-align: center !important; }
   .aw-rack .aw-portrait { width: 52px; }
-  .aw-rack i { position: absolute; right: 3px; top: 3px; margin: 0; }
+  .aw-rack i { left: auto; right: 3px; }
   .aw-rack [aria-pressed="true"] { background: linear-gradient(#1f727c,#4bb7bd); box-shadow: inset 0 -3px #b8fff2; }
   .aw-bench { flex: none; }
   .aw-stage { flex: none; height: clamp(250px,42vh,460px); }
   .aw-root .aw-module { width: 84px; height: 70px; }
   .aw-tuner { gap: 6px 10px; padding: 9px 8px; }
-  .aw-tuner { grid-template: "head head" auto "levels levels" auto "note keys" auto / minmax(0,1fr) auto; }
+  .aw-tuner { grid-template: "head keys" auto "levels levels" auto "note note" auto / minmax(0,1fr) auto; }
   .aw-dossier { overflow: visible; padding: 0; }
 }
 .aw-root[data-reduced] *, .aw-root[data-reduced] *::before, .aw-root[data-reduced] *::after { animation: none !important; transition: none !important; }

@@ -39,6 +39,12 @@ export const Rise = ({ size = 24 }: Props) => <svg {...frame(size)} fill="curren
   <path d="M16 2 28 14h-7v5H11v-5H4Z"/><path d="M11 22h10v3H11Zm0 5h10v3H11Z" opacity=".75"/>
 </svg>;
 
+// The quick upgrade: one bold green arrow.
+export const Uplift = ({ size = 34 }: Props) => <svg {...frame(size)}>
+  <path d="M16 2.5 29 16.5h-7.2V29H10.2V16.5H3Z" fill="#37d67a" stroke="#0c3b21" strokeWidth="2" strokeLinejoin="round"/>
+  <path d="M16 6 23.6 14.4H19.8V27H16Z" fill="#8df5b4" opacity=".75"/>
+</svg>;
+
 // An anti-tank mine seen from the side, with its fuse lit.
 export const Charge = ({ size = 34 }: Props) => <svg {...frame(size)}>
   <path d="M4 22c0-4 5.4-7 12-7s12 3 12 7v3c0 1.7-5.4 3-12 3S4 26.7 4 25Z" fill="#4e5a35"/>

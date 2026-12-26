@@ -52,23 +52,45 @@ if __name__ == '__main__':
     fan(.5, 1.28, -3.75, .26)
 
     group('part')
-    # Three nested fins around a light core, tapering to a needle.
-    cyl((0, 1.0, 0), (0, 1.3, 0), .2, graphite, .38, n=20)
-    cyl((0, .98, 0), (0, 1.01, 0), .17, cyan, n=18)
-    cyl((0, 1.28, 0), (0, 2.5, 0), .4, white, .46, n=24)
-    cyl((0, 1.42, 0), (0, 1.54, 0), .425, blue, n=24)
-    cyl((0, 2.42, 0), (0, 2.56, 0), .49, graphite, n=24)
-    cyl((0, 2.55, 0), (0, 2.95, 0), .36, cyan, .3, n=20)
-    for k in range(6):
-        with placed(yaw=k * TAU / 6):
-            box(0, 2.75, .36, .09, .44, .08, white, .012)
-            box(0, 1.95, .455, .07, .7, .03, cyan if k % 2 else blue)
-    cyl((0, 2.93, 0), (0, 3.08, 0), .46, blue, .44, n=24)
-    surface([[(r * math.cos(TAU * i / 24), y, r * math.sin(TAU * i / 24)) for i in range(24)] for y, r in ((3.07, .43), (3.35, .36), (3.7, .22), (4.02, .1), (4.26, .01))][::-1], white)
+    # A transmitter mast: a lattice of three legs, rings that focus the beam
+    # and an open dish of six petals around the emitter.
+    cyl((0, .98, 0), (0, 1.35, 0), .62, graphite, .5, n=24)
+    cyl((0, 1.34, 0), (0, 1.42, 0), .54, blue, n=24)
     for k in range(3):
-        with placed(yaw=k * TAU / 3):
-            solid([(d, y, z) for d in (-.035, .035) for y, z in ((1.05, .3), (1.0, .86), (1.55, .9), (2.3, .44))], blue, .012)
-            solid([(d, y, z) for d in (-.042, .042) for y, z in ((1.12, .72), (1.08, .87), (1.54, .905), (1.62, .8))], cyan)
-            solid([(d, y, z) for d in (-.02, .02) for y, z in ((3.1, .4), (3.1, .56), (3.9, .13), (3.7, .2))], blue, .006)
+        t = k * TAU / 3
+        a, c = (.42 * math.sin(t), 1.35, .42 * math.cos(t)), (.16 * math.sin(t), 3.0, .16 * math.cos(t))
+        cyl(a, c, .055, white, .04, n=8)
+        for i in range(5):
+            # Zigzag braces between neighbouring legs.
+            u, v = i / 5, (i + 1) / 5
+            n = t + TAU / 3
+            p = lambda q, w: (( .42 - .26 * w) * math.sin(q), 1.35 + 1.65 * w, (.42 - .26 * w) * math.cos(q))
+            cyl(p(t if i % 2 else n, u), p(n if i % 2 else t, v), .02, frame, n=5)
+    cyl((0, 1.4, 0), (0, 3.05, 0), .075, cyan, .05, n=12)
+    for y, r in ((1.72, .54), (2.12, .47), (2.5, .4)):
+        surface([[(k * math.cos(TAU * i / 28), y + d, k * math.sin(TAU * i / 28)) for i in range(28)] for k, d in ((r, -.05), (r + .07, -.03), (r + .07, .03), (r, .05), (r - .03, 0), (r, -.05))], shell, caps=False)
+        surface([[(k * math.cos(TAU * i / 28), y + d, k * math.sin(TAU * i / 28)) for i in range(28)] for k, d in ((r + .065, -.014), (r + .085, -.012), (r + .085, .012), (r + .065, .014))], cyan, caps=False)
+        for k in range(3):
+            t = k * TAU / 3
+            cyl((r * math.sin(t), y, r * math.cos(t)), (.2 * math.sin(t), y, .2 * math.cos(t)), .022, frame, n=5)
+    cyl((0, 2.95, 0), (0, 3.12, 0), .2, graphite, .3, n=20)
+    # Shallow open dish, looking straight up.
+    for k in range(6):
+        t0, t1 = k * TAU / 6 + .05, (k + 1) * TAU / 6 - .05
+        rows = []
+        for r, y in ((.24, 3.1), (.55, 3.2), (.86, 3.4), (1.08, 3.66)):
+            rows.append([(r * math.sin(t0 + (t1 - t0) * i / 5), y, r * math.cos(t0 + (t1 - t0) * i / 5)) for i in range(6)])
+        for (r0, y0), (r1, y1) in (((.24, 3.1), (.55, 3.2)), ((.55, 3.2), (.86, 3.4)), ((.86, 3.4), (1.08, 3.66))):
+            solid([(r * math.sin(t), y + d, r * math.cos(t)) for t in (t0, (t0 + t1) / 2, t1) for r, y in ((r0, y0), (r1, y1)) for d in (0, -.05)], shell if r0 < .8 else trim, .006)
+        m = (t0 + t1) / 2
+        cyl((.3 * math.sin(m), 3.14, .3 * math.cos(m)), (1.0 * math.sin(m), 3.6, 1.0 * math.cos(m)), .016, cyan, n=5)
+        cyl((.5 * math.sin(m), 3.16, .5 * math.cos(m)), (.2 * math.sin(m), 2.75, .2 * math.cos(m)), .03, frame, n=6)
+    # Emitter needle standing out of the dish.
+    cyl((0, 3.1, 0), (0, 3.95, 0), .085, white, .05, n=12)
+    for y, r in ((3.35, .15), (3.55, .125), (3.75, .1)):
+        cyl((0, y, 0), (0, y + .06, 0), r, blue, n=16)
+    cyl((0, 3.95, 0), (0, 4.5, 0), .024, steel, .012, n=8)
+    ball(0, 4.0, 0, .11, .11, .11, cyan, 14, 8)
+    ball(0, 4.52, 0, .045, .045, .045, cyan, 10, 6)
     models = bake('ld-super', 1024)
     portrait('ld-super', models, yaw=.5, pitch=.5)

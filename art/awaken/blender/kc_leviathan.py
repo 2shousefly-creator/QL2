@@ -26,10 +26,57 @@ for i, (z0, z1) in enumerate(((.95, .6), (.55, .2), (-.2, -.55), (-.6, -.95))):
             for a in both:
                 for b in both:
                     cyl((a * .12, .035, b * .13), (a * .12, .045, b * .13), .012, dark, n=5)
-redstar(0, Y + .878, .1, .27)
+redstar(0, Y + .878, .2, .27)
 # Red stripe around the nose, mooring cone.
 skinned([(1.99, 0, Y, .425, .345, 2.05), (1.8, 0, Y, .608, .488, 2.05), (1.8, 0, Y, .6, .48, 2.05)], red, 28)
 cyl((0, Y, 2.16), (0, Y, 2.32), .07, dark, .03, n=10)
+# A shark's face: eyes, gills and two rows of teeth around the nose.
+ivory = material('ivory', 0xeee6cc, .6, wear=.3, dust=.05, edge=.008)
+hull_at = lambda z: next(((w0 + (w1 - w0) * (z0 - z) / (z0 - z1), h0 + (h1 - h0) * (z0 - z) / (z0 - z1)) for (z0, w0, h0), (z1, w1, h1) in zip(stations, stations[1:]) if z1 <= z <= z0))
+def on(q, z, k=1.0):
+    w, h = hull_at(z)
+    return Vector((w * k * math.cos(q), Y + h * k * math.sin(q), z))
+for s in both:
+    for i in range(8):
+        # The mouth runs back from under the nose.
+        t = i / 7
+        z = 1.94 - t * .82
+        q = -math.pi / 2 + s * (.18 + t * .95)
+        for up, m in ((.15, 1), (-.15, -1)):
+            a, b = on(q + s * up, z + .055, 1.015), on(q + s * up, z - .055, 1.015)
+            solid([tuple(v) for v in (a, b, on(q + s * up * .16, z, 1.05), on(q + s * up, z + .055, 1.045), on(q + s * up, z - .055, 1.045))], ivory, .003)
+        if i < 7:
+            c, d = on(q, z, 1.012), on(q + s * .135, z - .117, 1.012)
+            wire([tuple(c), tuple(d)], .05, hole, 5)
+    e = on(math.pi / 2 - s * 1.02, 1.42, 1.0)
+    ball(e.x, e.y, e.z, .07, .1, .16, ivory, 12, 8)
+    ball(e.x + s * .035, e.y + .012, e.z + .035, .05, .06, .075, ruby, 10, 7)
+    for i in range(4):
+        q0 = math.pi / 2 - s * 1.25
+        wire([tuple(on(q0 - s * (d - .3) , .98 - i * .12 - abs(d - .3) * .12, 1.012)) for d in (0, .15, .3, .45, .6)], .024, hole, 5)
+    # Horned armour along the shoulder of the envelope.
+    for i in range(6):
+        p = on(math.pi / 2 - s * .62, 1.2 - i * .36, 1.0)
+        o = Vector((p.x, p.y - Y, 0)).normalized()
+        cyl(tuple(p), tuple(p + o * .2 + Vector((0, 0, -.07))), .065, red if i % 2 else steel, .008, n=6)
+# Ram on the nose.
+cyl((0, Y, 2.1), (0, Y, 2.2), .15, steel, .12, n=12)
+cyl((0, Y, 2.2), (0, Y, 2.62), .1, steel, .008, n=10)
+# Forward dorsal flak: twin guns in an armoured tub.
+cyl((0, Y + .74, .95), (0, Y + .9, .95), .26, green, .22, n=14)
+for s in both:
+    cyl((s * .07, Y + .94, .9), (s * .07, Y + 1.12, 1.5), .03, dark, .026, n=8)
+    cyl((s * .07, Y + 1.11, 1.47), (s * .07, Y + 1.13, 1.55), .042, dark, n=9)
+box(0, Y + .93, .88, .26, .16, .24, dark, .02)
+# Fat bombs slung under the gondola.
+for s in both:
+    for z in (.45, -.35):
+        cyl((s * .2, -.44, z - .2), (s * .2, -.44, z + .16), .1, green, n=12)
+        cyl((s * .2, -.44, z + .16), (s * .2, -.44, z + .32), .1, red, .02, n=12)
+        cyl((s * .2, -.44, z - .32), (s * .2, -.44, z - .2), .04, dark, .1, n=10)
+        for a in range(4):
+            with placed(s * .2, -.44, z - .3, roll=a * math.pi / 2 + .78):
+                box(0, .08, 0, .012, .1, .12, dark)
 # Roof post: sandbags, flak gun and a lookout.
 box(0, Y + .88, -.62, .62, .06, .58, dark, .01)
 for i in range(9):
@@ -115,4 +162,4 @@ for z, x in ((.55, 1.42), (-.95, 1.3)):
             with placed(c[0], .5, z - .36, roll=q * math.pi / 2):
                 box(0, .19, 0, .075, .32, .012, wood, .002, yaw=.45)
         i += 1
-finish('kc-leviathan')
+finish('kc-leviathan', scale=1.1)

@@ -12,7 +12,7 @@ import { goalText } from './campaign';
 import { hqIncome } from './career';
 import { rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
-import { Charge, Crane, Dial, Dozer, Force, GoalIcon, Ingot, Rally, Rise } from './icons';
+import { Charge, Crane, Dial, Dozer, Force, GoalIcon, Ingot, Rally, Rise, Uplift } from './icons';
 import { useSure } from './Lobby';
 import { Portrait } from './Portrait';
 import { progressOf } from './rules';
@@ -130,6 +130,34 @@ function BuildTray({ cmd }: Props) {
   </section>;
 }
 
+// Every building that can go up a level, without a trip back to the base.
+function UpgradeTray({ cmd }: Props) {
+  const {b} = cmd, list = cmd.upgrades;
+  return <section className="aw-tray aw-uplifts" aria-label="Nâng cấp nhanh">
+    <div className="aw-shelf">
+      {!list.length && <p>Mọi công trình đã đạt cấp cao nhất</p>}
+      {list.map(a => {
+        const [cost,seconds] = upgradeOf(a)!, lock = b.upgradeError(a), busy = a.upgrading > 0, poor = lock === 'Thiếu tiếp tế';
+        return <button key={a.id} className="aw-card" data-busy={busy || undefined} aria-disabled={!busy && !!lock}
+          aria-label={busy ? `${a.spec.name} đang nâng lên cấp ${a.tier+1}, còn ${Math.ceil(a.upgrading)} giây` :
+            `Nâng ${a.spec.name} lên cấp ${a.tier+1}, ${cost} tiếp tế, ${seconds} giây. ${lock}`}
+          onClick={() => {
+            if (busy) cmd.look(a); else b.notify(b.upgrade(a) || 'Đang nâng cấp ' + a.spec.name);
+            cmd.refresh();
+          }}>
+          <span className="aw-count">LVL {a.tier}<em>›{a.tier+1}</em></span>
+          <Portrait kind={a.kind} faction={a.faction} bare/>
+          {!busy && lock && !poor && <span className="aw-lock"><Lock/>{lock.slice(4)}</span>}
+          <b>{a.spec.name}</b>
+          {busy ? <span className="aw-price"><Dial/>{brief(Math.ceil(a.upgrading))}</span> :
+            <span className="aw-price"><span data-poor={poor || undefined}><Ingot size={13}/>{cost}</span><span><Dial/>{seconds}s</span></span>}
+          {busy && <progress className="aw-gold" max={seconds} value={seconds-a.upgrading}/>}
+        </button>;
+      })}
+    </div>
+  </section>;
+}
+
 // Keeps an element on its spot of the battlefield. `anchor` returns the
 // screen position and `middle` the point of the element that belongs there.
 function usePin(cmd: Commander, anchor: () => { x: number; y: number }, middle: (el: HTMLElement) => number) {
@@ -161,7 +189,7 @@ function UnitTile({ cmd, a, kind }: Props & { a: Actor; kind: typeof TROOPS[numb
   return <button className="aw-unit" aria-disabled={!!lock} data-locked={!!level || undefined} title={`${s.name} · ${s.role}`}
     aria-label={`${s.name}, ${s.role}, ${s.cost} tiếp tế, ${s.qs} QS. ${lock}`} onClick={() => cmd.train(kind,a)}>
     <Portrait kind={kind} faction={a.faction} bare/>
-    {queued > 0 && <span className="aw-queued">{queued}</span>}
+    {queued > 0 && <span className="aw-queued">x{queued}</span>}
     {level && <span className="aw-lock"><Lock/>{level}</span>}
     <span className="aw-price" data-poor={poor || undefined}><Ingot size={12}/>{s.cost}</span>
     <span className="aw-price" data-poor={crowded || undefined}><Force size={12}/>{s.qs}</span>
@@ -188,11 +216,14 @@ function Around({ cmd, a }: Props & { a: Actor }) {
         <progress className="aw-life" max={s.hp} value={a.hp}/>}
       {a.kind === 'hq' && done && <small><Ingot size={12}/>+{hqIncome(s,a.tier)}<Force size={12}/>{b.cap(0)}</small>}
       {(a.build > 0 || a.upgrading > 0) && <small>{brief(Math.ceil(a.build || a.upgrading))}</small>}
-      {a.queue.length > 0 && <div className="aw-queue">{a.queue.map((k,i) =>
-        <button key={i} aria-label={'Hủy ' + SPECS[k].name} onClick={() => { b.cancel(a,i); cmd.refresh(); }}>
-          <Portrait kind={k} faction={a.faction}/><X/>
+      {a.queue.length > 0 && <div className="aw-queue" data-paused={a.upgrading > 0 || undefined}>{[...new Set(a.queue)].map((k,i) => {
+        // One picture for each kind. The cross takes back the last one ordered.
+        const n = a.queue.filter(q => q === k).length;
+        return <button key={k} aria-label={`Hủy 1 ${SPECS[k].name}, đang chờ ${n}`} onClick={() => { b.cancel(a,a.queue.lastIndexOf(k)); cmd.refresh(); }}>
+          <Portrait kind={k} faction={a.faction}/><X/>{n > 1 && <b>x{n}</b>}
           {!i && <progress className="aw-gold" max={SPECS[k].seconds} value={Math.min(a.production,SPECS[k].seconds)}/>}
-        </button>)}</div>}
+        </button>;
+      })}</div>}
     </div>
     <div className="aw-side">
       {done && <button className="aw-tile" data-tone="wrench" disabled={a.hp >= s.hp || a.repairing || !!wait || b.armies[0].cash < REPAIR_COST}
@@ -211,7 +242,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
       {done && s.production > 0 && <button className="aw-tile" data-tone="rally" aria-label="Đặt điểm tập kết" onClick={() => cmd.setMode('rally')}><Rally/></button>}
       {done && a.kind === 'hq' && <button className="aw-tile" data-tone="rally" aria-label="Đặt điểm tập kết cho mọi nhà" onClick={() => cmd.setMode('global')}><Rally/></button>}
     </div>
-    {done && units.length > 0 && !a.upgrading && <div className="aw-barrack">{units.map(k => <UnitTile key={k} cmd={cmd} a={a} kind={k}/>)}</div>}
+    {done && units.length > 0 && <div className="aw-barrack">{units.map(k => <UnitTile key={k} cmd={cmd} a={a} kind={k}/>)}</div>}
     {fire && <div className="aw-barrack"><button className="aw-fire" disabled={!!a.cooldown || !!a.cast} onClick={() => cmd.quickSkill(a)}>
       <Radiation/>{a.cast ? 'Đang phóng' : a.cooldown ? brief(Math.ceil(a.cooldown)) : 'Khai hỏa'}</button></div>}
   </div>;
@@ -295,13 +326,15 @@ export function Controls({ cmd }: Props) {
   return <>
     {own && !busy && !cmd.menu && <Around key={own.id} cmd={cmd} a={own}/>}
     {cmd.placement && <Site key={cmd.placement.kind} cmd={cmd}/>}
-    {cmd.menu && <BuildTray cmd={cmd}/>}
+    {cmd.menu === 'build' ? <BuildTray cmd={cmd}/> : cmd.menu && <UpgradeTray cmd={cmd}/>}
     {!cmd.menu && !cmd.placement && (aiming ? <Aim cmd={cmd}/> : cmd.inspection ? <div className="aw-tactics"><UnitCard cmd={cmd} a={cmd.inspection}/></div> :
       cmd.army && !busy && <Tactics cmd={cmd}/>)}
     {cmd.army && !cmd.placement && !cmd.menu && cmd.sappers.length > 0 && <Sapper cmd={cmd}/>}
     {b.hqs[0] && <div className="aw-corner">
       <Orders cmd={cmd}/>
-      <button className="aw-tile aw-crane" aria-label="Xây dựng" aria-pressed={cmd.menu === 'build'} onClick={() => cmd.toggleBuild()}><Crane/></button>
+      <button className="aw-tile aw-uplift" aria-label="Nâng cấp nhanh" title="Nâng cấp nhanh" aria-pressed={cmd.menu === 'upgrade'}
+        data-ready={cmd.upgrades.some(a => !b.upgradeError(a)) || undefined} onClick={() => cmd.toggle('upgrade')}><Uplift/></button>
+      <button className="aw-tile aw-crane" aria-label="Xây dựng" aria-pressed={cmd.menu === 'build'} onClick={() => cmd.toggle('build')}><Crane/></button>
     </div>}
     <div className="aw-tools-right">
       <button className="aw-tile" aria-label="Chọn toàn quân" title="Chọn toàn quân" onClick={() => cmd.all()}><Users/></button>

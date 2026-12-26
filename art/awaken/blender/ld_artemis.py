@@ -1,79 +1,69 @@
-"""Artemis, the air defence hovercraft: two launch blocks and a flat radar
-riding on a cushion of air."""
+"""Artemis, the air defence carrier: a short six-wheeled truck with a cab in
+front and two pairs of interceptors on its back."""
 from ld_fleet import *
 
+wheels(.62, .235, [.78, -.14, -.68], .235, airless(.19, 9), steer=.8)
 bone('body')
-# Rubber skirt around an air cushion, bulging between its ribs.
-RIM = [(math.copysign(abs(math.cos(a)) ** .62, math.cos(a)) * 1.0, math.copysign(abs(math.sin(a)) ** .62, math.sin(a)) * 1.32) for a in (TAU * i / 40 for i in range(40))]
-surface([[(x * k * (1 + .018 * (i % 2)), y, z * k * (1 + .014 * (i % 2)) - .02) for i, (x, z) in enumerate(RIM)] for k, y in ((.86, .05), (1.0, .09), (1.09, .2), (1.08, .34), (.98, .44))], band, caps=False)
-surface([[(x * k, y, z * k - .02) for x, z in RIM] for k, y in ((1.02, .4), (1.05, .43), (1.05, .5), (.98, .53))], grey, caps=False)
-surface([[(x * k, y, z * k - .02) for x, z in RIM] for k, y in ((1.053, .445), (1.062, .45), (1.062, .475), (1.053, .48))], glow, caps=False)
-surface([[(x * k, y, z * k - .02) for x, z in RIM] for k, y in ((1.0, .5), (.97, .56), (.004, .58))], hull_)
-# Wheelhouse in front, engine room behind, lift fans on the shoulders.
-slab([(.44, .56, 1.16), (.56, .56, .5), (.36, .74, 1.0), (.4, .86, .74), (.44, .86, .48)], hull_, .025)
-solid([(s * a, y, z) for s in both for a, y, z in ((.34, .73, 1.015), (.36, .835, .79), (.34, .745, 1.035), (.36, .85, .81))], visor, .004)
-slab([(.52, .56, -.5), (.5, .56, -1.14), (.46, .8, -.62), (.44, .8, -1.08)], graphite, .02)
-box(0, .57, .3, .5, .02, .2, cobalt, .004)
+slab([(.44, .28, .98), (.48, .28, -.92), (.48, .5, 1.1), (.5, .56, -1.02), (.5, .62, .5), (.5, .66, -.98)], graphite, .02)
+# Cab over the front axle: one folded shell with a wide windscreen.
+slab([(.56, .5, 1.12), (.62, .56, 1.0), (.68, .62, .42), (.66, .54, .3), (.6, .78, 1.02), (.66, .82, .4), (.5, 1.16, .66), (.54, 1.18, .3)], hull_, .02)
+solid([(s * a, y, z) for s in both for a, y, z in ((.53, .82, 1.0), (.45, 1.12, .7), (.53, .83, 1.02), (.45, 1.13, .72))], visor, .004)
+# Flat bed with a coaming, cut away over the rear wheels.
+slab([(.68, .62, .3), (.7, .62, -.98), (.66, .76, .26), (.68, .78, -.96), (.6, .56, -1.06)], hull_, .018)
 for s in both:
-    cyl((s * .72, .54, .62), (s * .72, .66, .62), .22, hull_, .2, n=18, bevel=.01)
-    cyl((s * .72, .655, .62), (s * .72, .665, .62), .165, hole, n=16)
-    for q in range(3):
-        box(s * .72, .672, .62, .33, .012, .03, steel, yaw=q * math.pi / 3)
-    lightbar(s * .4, .62, 1.18, .2, yaw=s * .4)
-    cyl((s * .74, .54, -.2), (s * .74, .62, -.2), .1, cobalt, n=14)
-    # Two ducted propellers push it along.
-    x, y, z, r = s * .52, 1.0, -1.16, .34
-    surface([[(x + k * math.cos(TAU * i / 26), y + k * math.sin(TAU * i / 26), z + d) for i in range(26)] for k, d in ((r, .17), (r + .05, .15), (r + .06, -.02), (r + .03, -.17), (r, -.15), (r, .17))], hull_, caps=False)
-    surface([[(x + k * math.cos(TAU * i / 26), y + k * math.sin(TAU * i / 26), z + d) for i in range(26)] for k, d in ((r + .056, .07), (r + .068, .06), (r + .068, .03), (r + .056, .02))], glow, caps=False)
-    solid([(x + q * a, h, z + d) for q in both for a, h in ((.1, .56), (.05, 1.0)) for d in (-.08, .12)], graphite, .01)
-    for q in both:
-        solid([(x + q * .12 + a, h, z + d) for a in (-.012, .012) for h in (y - .3, y + .3) for d in (-.17, -.32)], cobalt if q * s > 0 else hull_, .004)
-for n, s in enumerate(both):
-    bone(f'prop{n}', (s * .52, 1.0, -1.12), 'body')
-    cyl((s * .52, 1.0, -1.18), (s * .52, 1.0, -1.02), .07, graphite, .03, n=12)
-    for q in range(5):
-        with placed(s * .52, 1.0, -1.12, roll=q * TAU / 5):
-            box(0, .19, 0, .09, .27, .014, grey, yaw=.45)
-bone('body')
-cyl((0, .57, -.12), (0, .87, -.12), .5, graphite, .44, n=26)
-
-bone('turret', (0, .86, -.12))
-slab([(.34, .88, .5), (.52, .88, .1), (.5, .88, -.56), (.3, 1.2, .3), (.38, 1.24, 0), (.36, 1.24, -.5), (.5, 1.02, .16)], hull_, .02)
-solid([(s * a, y, z) for s in both for a, y, z in ((.24, .93, .5), (.22, 1.16, .35), (.24, .935, .52), (.22, 1.17, .37))], visor, .004)
-for s in both:
-    wire([(s * .525, .9, .06), (s * .505, .9, -.54)], .01, glow, 4)
-    tubes(s * .42, 1.13, .12, s, 3, .9)
-    solid([(s * (x + d), y, z) for d in (0, .1) for x, y, z in ((.3, 1.1, -.36), (.3, 1.1, .02), (.32, 1.72, -.26), (.32, 1.72, -.06))], graphite, .015)
-aerial(0, .2, 1.24, -.5, .5, 'turret')
-# Phased array that never stops turning.
-bone('dish', (0, 1.3, -.3), 'turret')
-cyl((0, 1.24, -.3), (0, 1.52, -.3), .07, graphite, .05, n=12)
-solid([(s * a, y, z) for s in both for a, y, z in ((.24, 1.54, -.2), (.24, 2.06, -.32), (.2, 1.54, -.4), (.2, 2.02, -.44), (.26, 1.8, -.25))], hull_, .015)
-solid([(s * a, y, z) for s in both for a, y, z in ((.2, 1.59, -.198), (.2, 2.0, -.294), (.2, 1.59, -.178), (.2, 2.0, -.276))], visor, .004)
+    solid([(s * a, y, z) for a, y, z in ((.662, .84, .92), (.545, 1.12, .66), (.685, .86, .5), (.56, 1.13, .44), (.675, .845, .92), (.558, 1.125, .66), (.698, .865, .5), (.573, 1.135, .44))], visor, .003)
+    for z, w in ((.78, .33), (-.41, .6)):
+        solid([(s * x, y, z + d) for x, y, d in ((.5, .54, -w), (.5, .54, w), (.5, .64, -w * .7), (.5, .64, w * .7), (.76, .5, -w), (.76, .5, w), (.76, .6, -w * .7), (.76, .6, w * .7))], cobalt if z > 0 else grey, .012)
+        box(s * .768, .55, z, .012, .02, w * 1.1, glow)
+    solid([(s * a, y, z) for a in (.6, .7) for y, z in ((.34, .4), (.34, .16), (.6, .44), (.6, .12))], graphite, .012)
+    lightbar(s * .4, .66, 1.09, .2, yaw=s * .3)
+    lightbar(s * .46, .68, -1.055, .18, yaw=math.pi, mat=hot)
+    box(s * .7, .98, .84, .06, .09, .03, graphite, .008)
+    # Spare canisters strapped along the bed.
+    cyl((s * .6, .84, -.86), (s * .6, .84, .1), .075, grey, n=12, bevel=.01)
+    for z in (-.7, -.08):
+        cyl((s * .6, .84, z), (s * .6, .84, z + .04), .083, graphite, n=12)
+    cyl((s * .6, .84, .1), (s * .6, .84, .16), .075, amber, .03, n=12)
+box(0, .46, 1.13, .7, .13, .06, graphite, .012)
 for i in range(5):
-    y = 1.64 + i * .08
-    box(0, y, -.182 - (y - 1.59) * .236, .36, .012, .012, glow, pitch=.23)
-solid([(s * a, y, z) for s in both for a, y, z in ((.12, 1.62, -.4), (.12, 1.92, -.44), (.1, 1.64, -.46), (.1, 1.9, -.49))], cobalt, .006)
-bone('gun', (0, 1.72, -.16), 'turret')
-cyl((-.5, 1.72, -.16), (.5, 1.72, -.16), .045, graphite, n=10)
+    box(-.24 + i * .12, .46, 1.165, .05, .09, .02, grey)
+solid([(s * a, y, z) for s in both for a, y, z in ((.16, .6, 1.115), (.15, .77, 1.045), (.16, .6, 1.13), (.15, .775, 1.06))], cobalt, .003)
+panels([(0, 1.185, .46, .5, .2, 0, 0, 0)])
+vent(0, .8, -.86, .6, .16, 3)
+aerial(0, -.44, 1.17, .36, .7)
+cyl((0, .76, -.36), (0, .88, -.36), .42, graphite, .38, n=22)
+
+bone('turret', (0, .86, -.36))
+slab([(.22, .88, .02), (.36, .88, -.14), (.34, .88, -.74), (.2, 1.14, -.1), (.26, 1.16, -.3), (.24, 1.16, -.66)], hull_, .018)
+solid([(s * a, y, z) for s in both for a, y, z in ((.15, .93, .012), (.13, 1.09, -.07), (.15, .935, .03), (.13, 1.1, -.052))], visor, .004)
+for s in both:
+    wire([(s * .365, .9, -.16), (s * .345, .9, -.72)], .01, glow, 4)
+    solid([(s * (x + d), y, z) for d in (0, .07) for x, y, z in ((.2, 1.08, -.6), (.2, 1.08, -.2), (.21, 1.5, -.5), (.21, 1.5, -.3))], graphite, .012)
+# Radar plate that never stops turning, small enough to pass a gate.
+bone('dish', (0, 1.2, -.62), 'turret')
+cyl((0, 1.14, -.62), (0, 1.62, -.62), .035, graphite, .03, n=10)
+solid([(s * a, y, z) for s in both for a, y, z in ((.24, 1.62, -.56), (.2, 1.86, -.6), (.24, 1.62, -.62), (.2, 1.86, -.64))], hull_, .01)
+solid([(s * a, y, z) for s in both for a, y, z in ((.2, 1.65, -.555), (.17, 1.83, -.587), (.2, 1.65, -.54), (.17, 1.83, -.572))], visor, .003)
+for i in range(3):
+    box(0, 1.69 + i * .05, -.545 - i * .009, .32, .01, .012, glow, pitch=.17)
+bone('gun', (0, 1.48, -.4), 'turret')
+cyl((-.3, 1.48, -.4), (.3, 1.48, -.4), .045, graphite, n=10)
 n = 0
 for s in both:
     bone('gun')
-    # Angular launch block with two cells and frangible lids.
-    solid([(s * .52 + q * a, y, z) for q in both for a, y, z in ((.2, 1.46, -.6), (.24, 1.62, -.64), (.24, 1.86, -.64), (.17, 1.98, -.6), (.2, 1.46, .42), (.24, 1.62, .46), (.24, 1.86, .46), (.17, 1.98, .42))], hull_, .015)
-    solid([(s * (.52 + d), y, z) for d in (.236, .252) for y, z in ((1.64, -.5), (1.64, .1), (1.84, -.4), (1.84, .2))], cobalt, .004)
-    box(s * .52, 1.72, .455, .4, .44, .02, graphite, .006)
-    box(s * .52, 1.72, -.65, .36, .4, .03, carbon, .006)
-    wire([(s * (.52 + .245), 1.6, -.6), (s * (.52 + .245), 1.6, .42)], .01, glow, 4)
-    panels([(s * .52, 1.985, -.3, .2, .24, 0, 0, 0)])
+    # Launch block with two cells, one over the other.
+    solid([(s * .39 + q * a, y, z) for q in both for a, y, z in ((.11, 1.25, -.8), (.135, 1.34, -.82), (.135, 1.64, -.82), (.1, 1.72, -.8), (.11, 1.25, .16), (.135, 1.34, .18), (.135, 1.64, .18), (.1, 1.72, .16))], hull_, .014)
+    solid([(s * (.39 + d), y, z) for d in (.132, .146) for y, z in ((1.38, -.7), (1.38, -.1), (1.58, -.62), (1.58, -.02))], cobalt, .004)
+    box(s * .39, 1.485, .178, .2, .4, .02, graphite, .006)
+    box(s * .39, 1.485, -.828, .2, .36, .03, carbon, .006)
+    wire([(s * .53, 1.33, -.78), (s * .53, 1.33, .15)], .01, glow, 4)
     for r in both:
-        x, y = s * .52, 1.72 + r * .105
-        for a in both:
-            solid([(x + a * w, y + p * h, z) for p in both for w, h in ((.155, .05), (.1, .095)) for z in (.45, .476)], cobalt if r > 0 else grey, .004)
-        cyl((x, y, .47), (x, y, .482), .082, hole, n=16)
-        bone(f'round{n}', (x, y, .3), 'gun')
-        cyl((x, y, .1), (x, y, .5), .062, hull_, n=12)
-        cyl((x, y, .5), (x, y, .72), .062, amber if r > 0 else blue, .012, n=12)
+        x, y = s * .39, 1.485 + r * .098
+        cyl((x, y, .18), (x, y, .196), .08, cobalt if r > 0 else grey, n=16)
+        cyl((x, y, .194), (x, y, .2), .064, hole, n=16)
+        bone(f'round{n}', (x, y, .1), 'gun')
+        cyl((x, y, -.1), (x, y, .24), .05, hull_, n=12)
+        cyl((x, y, .24), (x, y, .42), .05, amber if r > 0 else blue, .01, n=12)
         bone('gun')
         n += 1
 finish('ld-artemis')

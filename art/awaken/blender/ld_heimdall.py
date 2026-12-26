@@ -56,4 +56,4 @@ for i, s in enumerate(both):
         cyl((s * .3 + .032 * math.cos(a), 1.46 + .032 * math.sin(a), .2), (s * .3 + .032 * math.cos(a), 1.46 + .032 * math.sin(a), 1.0), .014, graphite, n=7)
     for z in (.3, .62, .94):
         cyl((s * .3, 1.46, z), (s * .3, 1.46, z + .03), .056, steel if z != .62 else blue, n=12)
-finish('ld-heimdall')
+finish('ld-heimdall', scale=.86)

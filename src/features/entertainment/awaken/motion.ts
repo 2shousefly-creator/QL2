@@ -1,4 +1,4 @@
-import { BOW_GUNS, STRIKE_WARNING, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { BOW_GUNS, LAUNCH_TIME, STRIKE_WARNING, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { elevation, type Actor } from './battle';
 import { Armature, type Ends, type Rig, type Vec } from './rig';
 
@@ -10,7 +10,7 @@ export type Frame = { now: number; yaw: number; aim: number; fit: number; dying:
 // how far each change of posture has come.
 export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
-  run: 0, aimed: 0, dig: 0, open: 0, veil: 0, depth: 0, lift: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
+  run: 0, aimed: 0, dig: 0, open: 0, veil: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1,
 });
 export type Memory = ReturnType<typeof memory>;
@@ -24,6 +24,10 @@ const SHOVE: Partial<Record<Kind, number>> = {
   coyote: .1, armadillo: .8, jaguar: 1.2, porcupine: .16, mammoth: 2.1, salamander: 1.1, heimdall: .14, mars: 1.25, zeus: 1.5,
   artemis: .4, apollo: .5, triton: .1, njord: .7, octopus: .4, piranha: .35, horus: .5, dragonfly: .2, atlas: .35, leviathan: .12, seraphim: .3,
 };
+// Outriggers bite first and the barrel rises after them. Packing up runs the
+// other way round.
+const dug = (lift: number) => ease(clamp(lift / .38, 0, 1));
+const raised = (lift: number) => ease(clamp((lift - .26) / .74, 0, 1));
 // How far a carriage raises its barrel or launcher to fire.
 const RAISE: Partial<Record<Kind, number>> = { mammoth: .82, apollo: .72, salamander: .5, artemis: .62, octopus: .7 };
 
@@ -32,7 +36,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
     m.at = f.now; m.x = x; m.z = z; m.yaw = f.yaw; m.facing = a.moving ? f.yaw : f.aim;
     m.speed = m.accel = m.turn = m.pitching = m.rolling = m.pitch = m.roll = 0;
     m.run = Number(a.moving); m.fired = a.fired; m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0);
-    m.depth = m.veil = Number(a.hidden); m.lift = a.posture;
+    m.depth = m.veil = Number(a.hidden); m.lift = a.posture; m.still = m.low = 0;
     return 0;
   }
   const dt = Math.min(.1, f.now - m.at);
@@ -65,11 +69,16 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   const engaged = !!a.target || f.now - a.lastFire < 1.4;
   m.run = towards(m.run, a.moving && Math.abs(m.speed) > .15 ? 1 : 0, dt, 11);
   m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, engaged ? 15 : 7);
-  m.dig = towards(m.dig, a.digging > 0 ? 1 : 0, dt, 7);
+  m.dig = clamp(m.dig + (a.digging > 0 ? dt : -dt) / .5, 0, 1);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
   // A disguise drops as soon as the crew runs to the guns.
   m.veil = clamp(m.veil + (a.hidden && a.posture < .05 ? dt : -dt) * 1.3, 0, 1);
   m.lift = towards(m.lift, a.posture, dt, 14);
+  // Riflemen who hold their ground in a fight go down on one knee, every
+  // other man, so a squad fires in two ranks.
+  m.still = a.moving ? 0 : m.still + dt;
+  const kneels = (a.kind === 'lynx' || a.kind === 'ares') && a.id % 2 === 1 && !!a.target && m.still > .5;
+  m.low = clamp(m.low + (kneels ? dt / .6 : -dt / (a.moving ? .25 : .5)), 0, 1);
   m.loaded = towards(m.loaded, a.reload < a.spec.cycle * .34 ? 1 : 0, dt, a.reload < a.spec.cycle * .34 ? 6 : 60);
   // A man on the move turns his body as far as it takes to hold the weapon on
   // the target, and his legs carry him sideways or backwards.
@@ -95,33 +104,72 @@ function stance(p: Parts, base?: Stance): Stance {
 function blend(out: Stance, to: Stance, t: number, from = 0, end = SIZE) {
   if (t > 0) for (let i = from; i < end; i++) out[i] += (to[i] - out[i]) * t;
 }
+// A change of posture passes through the stances a body passes through: a man
+// lies down by crouching, kneeling and stretching out his legs. Each entry
+// is reached at its share of the time.
+type Track = readonly (readonly [at: number, stance: Stance])[];
+function follow(p: Stance, track: Track, t: number) {
+  if (t <= 0) return;
+  let from = 0;
+  for (const [n, [at, to]] of track.entries()) {
+    if (t < at || n === track.length - 1) {
+      if (n) p.set(track[n - 1][1]);
+      blend(p, to, ease(clamp((t - from) / (at - from), 0, 1)));
+      return;
+    }
+    from = at;
+  }
+}
 // Lengths are for a figure whose hip joints are .76 above the ground.
 // hip: drop, shift, pitch, yaw, roll. feet: x, y, z, pitch.
 // gun: x, y, z, pitch, yaw, roll. hands: free, x, y, z for left then right.
 const STAND = stance({ hip: [-.015, 0, 0, -.3, 0], chest: [.05, .1, 0], left: [.13, .09, .1, 0], right: [-.14, .09, -.09, 0],
   knees: [.25, 0, 1, -.25, 0, 1], gun: [-.05, .93, .22, .42, .62, 0] });
-type Style = { idle: Stance; run: Stance; aim: Stance; down?: Stance };
+type Style = { idle: Stance; run: Stance; aim: Stance; down?: Track; low?: Track };
+// Weight on the left foot, the right one sliding back, weapon in both hands.
+const DIP = stance({ hip: [-.2, -.03, .14, -.32, 0], chest: [.2, .05, 0], left: [.16, .09, .25, 0], right: [-.16, .13, -.3, .75],
+  knees: [.22, .2, 1, -.24, -.3, 1], head: [.1, .05], gun: [-.12, .95, .24, .22, .2, .05] }, STAND);
+// Down on the right knee with the left foot planted ahead.
+const KNEE: Parts = { hip: [-.335, -.02, .04, -.42, 0], chest: [.05, .1, 0], left: [.17, .09, .3, 0], right: [-.16, .13, -.4, 1.15], knees: [.2, .5, 1, -.1, -1, .7] };
 const rifle: Style = {
   idle: STAND,
   run: stance({ chest: [.18, .05, 0], gun: [-.07, .97, .25, -.38, .8, .1] }, STAND),
   aim: stance({ hip: [-.045, 0, .05, -.5, 0], chest: [.12, -.08, 0], left: [.12, .09, .2, 0], right: [-.17, .09, -.2, 0],
     head: [.05, .05], gun: [-.09, 1.13, .23, 0, 0, 0] }, STAND),
+  low: [[.45, DIP], [1, stance({ ...KNEE, chest: [.14, -.06, 0], head: [.05, .05], gun: [-.09, .8, .24, 0, 0, 0] })]],
 };
 const launcher: Style = {
-  idle: stance({ gun: [-.2, 1.13, .13, -.5, .1, 0], hands: [1, .27, .72, .08, 0, 0, 0, 0] }, STAND),
-  run: stance({ chest: [.15, .1, 0], gun: [-.2, 1.15, .13, -.2, .1, 0] }, STAND),
+  // The tube rides on the right shoulder with both hands on it, also at a run.
+  idle: stance({ gun: [-.2, 1.13, .13, -.42, .08, 0] }, STAND),
+  run: stance({ chest: [.12, .06, 0], gun: [-.2, 1.14, .13, -.2, .06, 0] }, STAND),
   aim: stance({ gun: [-.18, 1.24, .13, 0, 0, 0], head: [.05, .1] }, STAND),
-  // Down on the right knee with the left foot planted ahead.
-  down: stance({ hip: [-.335, -.02, .04, -.42, 0], chest: [.05, .1, 0], left: [.17, .09, .3, 0], right: [-.16, .13, -.4, 1.15],
-    knees: [.2, .5, 1, -.1, -1, .7], gun: [-.18, .91, .13, 0, 0, 0], head: [.03, .08] }),
+  down: [
+    // Step forward and sink with the tube tipped up, touch down with the knee,
+    // then bring the sight level.
+    [.42, stance({ hip: [-.16, -.02, .12, -.36, 0], chest: [.12, .1, 0], left: [.17, .12, .27, -.12], right: [-.15, .12, -.26, .6],
+      knees: [.22, .3, 1, -.2, -.3, 1], gun: [-.19, 1.03, .14, -.3, .06, 0], head: [.08, .08] })],
+    [.76, stance({ ...KNEE, hip: [-.355, -.02, .1, -.42, 0], chest: [.14, .1, 0], gun: [-.18, .87, .15, .1, .02, 0], head: [.1, .08] })],
+    [1, stance({ ...KNEE, gun: [-.18, .91, .13, 0, 0, 0], head: [.03, .08] })],
+  ],
 };
 const sniper: Style = {
   idle: stance({ gun: [-.06, .9, .22, .3, .95, .1] }, STAND),
   run: stance({ chest: [.2, .05, 0], gun: [-.06, .93, .25, -.2, 1.05, .1] }, STAND),
   aim: stance({ gun: [-.09, 1.12, .23, 0, 0, 0] }, rifle.aim),
-  // Flat on the ground behind the bipod with the legs spread.
-  down: stance({ hip: [-.6, -.52, 1.5, 0, 0], chest: [-.24, 0, 0], left: [.3, .08, -1.18, 1.45], right: [-.26, .08, -1.16, 1.45],
-    knees: [.6, -1, 0, -.6, -1, 0], gun: [-.09, .235, .33, 0, 0, 0], head: [.02, .02] }),
+  down: [
+    // Crouch and take the rifle in the right hand.
+    [.24, stance({ hip: [-.24, -.05, .34, -.25, 0], chest: [.3, .06, 0], left: [.16, .09, .24, 0], right: [-.16, .13, -.3, .85],
+      knees: [.3, .4, 1, -.26, -.4, 1], head: [.1, .05], gun: [-.17, .74, .3, .12, .16, .05], hands: [.55, .19, .42, .42, 0, 0, 0, 0] })],
+    // Both knees down, the left hand on the ground ahead.
+    [.48, stance({ hip: [-.41, -.14, .82, -.08, 0], chest: [.3, .04, 0], left: [.17, .12, -.5, 1.2], right: [-.17, .12, -.52, 1.2],
+      knees: [.2, -1, .5, -.2, -1, .5], head: [.12, .05], gun: [-.17, .4, .42, .04, .06, .03], hands: [1, .2, .05, .46, 0, 0, 0, 0] })],
+    // Kick the legs back and take the weight on that arm.
+    [.76, stance({ hip: [-.5, -.38, 1.28, 0, 0], chest: [-.1, 0, 0], left: [.24, .1, -1.0, 1.4], right: [-.2, .09, -.92, 1.35],
+      knees: [.5, -1, 0, -.4, -1, 0], head: [.05, .03], gun: [-.12, .27, .36, -.05, 0, 0], hands: [.9, .22, .05, .3, 0, 0, 0, 0] })],
+    // Flat on the ground behind the bipod with the legs spread.
+    [1, stance({ hip: [-.6, -.52, 1.5, 0, 0], chest: [-.24, 0, 0], left: [.3, .08, -1.18, 1.45], right: [-.26, .08, -1.16, 1.45],
+      knees: [.6, -1, 0, -.6, -1, 0], gun: [-.09, .235, .33, 0, 0, 0], head: [.02, .02] })],
+  ],
 };
 const hipfire: Style = {
   idle: stance({ gun: [-.17, .84, .2, .3, .35, 0] }, STAND),
@@ -133,6 +181,7 @@ const STYLES: Partial<Record<Kind, Style>> = { lynx: rifle, ares: rifle, scorpio
 // Kneeling over a hole with the weapon slung across the back.
 const DIG = stance({ hip: [-.41, -.06, .5, 0, 0], chest: [.62, 0, 0], left: [.15, .13, -.46, 1.2], right: [-.15, .13, -.44, 1.2],
   knees: [.15, -1, .6, -.15, -1, .6], head: [.75, 0], gun: [.02, .78, -.24, -.35, 1.3, 0], hands: [1, .13, .1, .5, 1, -.13, .1, .5] });
+const DIGGING: Track = [[.45, DIP], [1, DIG]];
 const FALLEN = [
   stance({ hip: [-.62, .1, -1.5, .3, .1], chest: [.05, .2, .1], left: [.2, .08, .86, -.7], right: [-.28, .09, .7, -.9],
     knees: [.8, 1, 0, -1, .8, 0], head: [-1.3, .5], gun: [-.62, .05, .1, 0, .9, 1.5], hands: [1, .62, .06, -.5, 1, -.5, .06, -.72] }),
@@ -210,7 +259,8 @@ class Soldier {
     p[CHEST] += .02 * Math.sin(t * 1.9);
     // Look around while nothing happens.
     p[HEAD + 1] += calm * .75 * Math.sin(t * .43) * Math.max(0, Math.sin(t * .27));
-    if (style.down && m.lift > 0) blend(p, style.down, ease(clamp(m.lift, 0, 1)));
+    if (style.down) follow(p, style.down, m.lift > .995 ? 1 : m.lift);
+    if (style.low) follow(p, style.low, m.low);
     // Recoil shoves the weapon and the shoulder behind it.
     const kick = a.kick * a.kick, heavy = this.kind === 'scorpion' || this.kind === 'tyr' ? 1.8 : this.kind === 'owl' ? 1.5 : .7;
     p[GUN + 2] -= .055 * kick * heavy; p[GUN + 3] -= .05 * kick * heavy; p[CHEST] -= .06 * kick * heavy;
@@ -220,7 +270,7 @@ class Soldier {
     const twist = clamp(shortTurn(f.aim - m.facing), -1.25, 1.25);
     p[HIP + 3] += twist * .2;
     if (m.dig > 0) {
-      blend(p, DIG, ease(m.dig));
+      follow(p, DIGGING, m.dig > .995 ? 1 : m.dig);
       const reach = Math.sin(f.now * 7.5);
       p[HANDS + 2] += m.dig * .07 * reach; p[HANDS + 3] += m.dig * .06 * reach;
       p[HANDS + 6] -= m.dig * .07 * reach; p[HANDS + 7] -= m.dig * .06 * reach;
@@ -402,7 +452,7 @@ export class Puppet {
     }
     for (const i of this.aerials) arm.set(i, 0, 0, 0, clamp(m.pitch * 2.2 - m.speed * .02, -.4, .3) + .03 * Math.sin(f.now * 7 + i), 0, clamp(m.roll * 2.2, -.3, .3) + .025 * Math.sin(f.now * 5.3 + i));
     if (this.dish >= 0) arm.set(this.dish, 0, 0, 0, 0, f.now * 1.6 + a.id);
-    for (const i of this.jacks) arm.set(i, 0, -(bones[i].k ?? .2) * ease(clamp(m.lift, 0, 1)), 0);
+    for (const i of this.jacks) arm.set(i, 0, -(bones[i].k ?? .2) * dug(m.lift), 0);
   }
 
   // The bearing and elevation of the main weapon.
@@ -412,7 +462,7 @@ export class Puppet {
     if (a.target && raise == null && m.aimed > .01) {
       const flat = Math.hypot(a.target.x - a.x, a.target.z - a.z), rise = elevation(a.target) + a.target.spec.height * .5 - (elevation(a) + a.spec.height * .7);
       pitch = -clamp(Math.atan2(rise, Math.max(1, flat)), -.6, 1.1) * m.aimed;
-    } else if (raise != null) pitch = -raise * ease(clamp(m.lift, 0, 1));
+    } else if (raise != null) pitch = -raise * (this.jacks.length ? raised(m.lift) : ease(clamp(m.lift, 0, 1)));
     if (this.turret >= 0) arm.set(this.turret, 0, 0, 0, 0, yaw);
     if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, pitch, this.turret >= 0 ? 0 : clamp(yaw, -2.2, 2.2));
   }
@@ -420,7 +470,9 @@ export class Puppet {
   private vehicle(a: Actor, m: Memory, f: Frame) {
     const { arm } = this, { bones } = this.rig, wreck = f.dying, blown = clamp(wreck / .9, 0, 1);
     const hum = wreck ? 0 : this.props.length ? .045 + .03 * Math.sin(f.now * 2.1 + a.id) : .005 * Math.sin(f.now * 38 + a.id) + .012 * Math.min(1, Math.abs(m.speed) / 2) * Math.sin((m.left + m.right) * 1.9);
-    arm.set(this.body, 0, hum, 0, m.pitch + (wreck ? -.05 : 0), 0, m.roll + (wreck ? .06 * (a.id % 2 ? 1 : -1) : 0));
+    // On its outriggers the hull stands a hand higher.
+    const jacked = this.jacks.length ? .05 * clamp((m.lift - .2) / .2, 0, 1) : 0;
+    arm.set(this.body, 0, hum + jacked, 0, m.pitch + (wreck ? -.05 : 0), 0, m.roll + (wreck ? .06 * (a.id % 2 ? 1 : -1) : 0));
     for (const i of this.wheels) {
       const { at, r = .3, k = 0 } = bones[i], roll = (at[0] > 0 ? m.left : m.right) / r;
       const bump = wreck ? 0 : .014 * Math.sin(roll * 1.3 + i * 2) * Math.min(1, Math.abs(m.speed) / 2);
@@ -598,6 +650,14 @@ export class Puppet {
       const lift = ascent(a.cast ? a.cast.end - f.now : Infinity);
       const reload = a.cast ? 1 : clamp(1 - a.cooldown / (a.spec.cycle - STRIKE_WARNING), 0, 1);
       if (lift >= 60) arm.hide(part); else arm.set(part, 0, lift - (1 - reload) * 3, 0);
+      return;
+    }
+    if (a.spec.gun === 'orbital') {
+      // The aerial never leaves its base: it climbs while the charge builds
+      // up and turns faster and faster until the beam goes out.
+      const left = a.cast ? a.cast.end - f.now : Infinity, power = clamp((LAUNCH_TIME - left) / 2.2, 0, 1);
+      const full = a.cast ? 1 : clamp(1 - a.cooldown / (a.spec.cycle - STRIKE_WARNING), 0, 1);
+      arm.set(part, 0, -.6 * (1 - ease(full)) + .012 * power * Math.sin(f.now * 60), 0, 0, f.now * .3 + 11 * power * power);
       return;
     }
     const gun = a.kind === 'tower' || a.kind === 'bunker' || a.kind === 'sam', since = f.now - a.lastFire;

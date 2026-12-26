@@ -9,6 +9,8 @@ import { paintCanvas, seed } from './mesh';
 import { Debris, Volumes, type Cloud } from './volumes';
 
 const MAX = 1650;
+// How high the needle on the aerial of the space system stands.
+const AERIAL = 4.5;
 const SHAPES = 12;
 const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, MISSILE = 8, QUAD = 9, BOMB = 10, ARC = 11;
 
@@ -136,7 +138,7 @@ class Sprites {
     return attr;
   }
 
-  constructor(scene: T.Scene) {
+  constructor(scene: T.Object3D) {
     this.geo.setAttribute('position', new T.Float32BufferAttribute([-.5,-.5,0, .5,-.5,0, .5,.5,0, -.5,.5,0], 3));
     this.geo.setIndex([0,1,2, 0,2,3]);
     const mat = new T.ShaderMaterial({
@@ -147,12 +149,12 @@ class Sprites {
         varying vec4 color;
         varying float luminous;
         void main() {
-          float a=spriteStyle.y;
+          float a=spriteStyle.y, unit=length(modelViewMatrix[0].xyz);
           vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*vec2(centerScale.w,spriteStyle.x));
           vec4 p=modelViewMatrix*vec4(centerScale.xyz,1.);
           if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5 || spriteStyle.z>19.5))
             p+=modelViewMatrix*vec4(q.x,0.,q.y,0.);
-          else p.xy+=q;
+          else p.xy+=q*unit;
           tex=vec2((position.x+.5+mod(spriteStyle.z,20.))/${SHAPES}.,position.y+.5);
           gl_Position=projectionMatrix*p;
           color=tint;
@@ -241,7 +243,7 @@ class Domes {
   });
   private mesh = new T.InstancedMesh(new T.SphereGeometry(1,24,10,0,Math.PI*2,0,Math.PI/2),this.mat,this.ward.count);
   private matrix = new T.Matrix4();
-  constructor(scene: T.Scene) {
+  constructor(scene: T.Object3D) {
     this.mesh.geometry.setAttribute('ward',this.ward);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -288,8 +290,8 @@ export class Effects {
   private base = 0;
   shake = 0;
   private domes: Domes;
-  constructor(scene: T.Scene, private soil: { dust: number; dirt: number; scar: number }, sheet: T.Texture,
-    private height: (x: number, z: number) => number) {
+  constructor(scene: T.Object3D, private soil: { dust: number; dirt: number; scar: number }, sheet: T.Texture,
+    private height: (x: number, z: number) => number, private tilt = PITCH) {
     this.volumes = new Volumes(scene,sheet);
     this.sprites = new Sprites(scene);
     this.domes = new Domes(scene);
@@ -326,7 +328,7 @@ export class Effects {
   }
 
   // Direction of a line on the tilted ground as an angle on the screen.
-  private slant(dx: number, dz: number, dy = 0) { return Math.atan2(dy*Math.cos(PITCH)-dz*Math.sin(PITCH),dx); }
+  private slant(dx: number, dz: number, dy = 0) { return Math.atan2(dy*Math.cos(this.tilt)-dz*Math.sin(this.tilt),dx); }
 
   private ring(x: number, z: number, from: number, to: number, life: number, color: number, opacity = .8, glow = .7) {
     this.emit(WAVE,x,.26,z,from*2,(to-from)*2,life,color,opacity,glow);
@@ -451,7 +453,8 @@ export class Effects {
     if (t>LAUNCH_TIME) return;
     const cold=a.faction==='ld', tint=cold?0x56eaff:0xff9d3e;
     if (visible(a) && inView(a.x,a.z)) {
-      const y=elevation(a)+a.spec.height*.78;
+      // The beam leaves the needle of the aerial.
+      const y=elevation(a)+(cold && a.kind==='super' ? AERIAL : a.spec.height*.78);
       if (a.spec.gun==='nuke') {
         const lift=ascent(t), h=1.25+lift;
         if (lift<48) {
@@ -828,7 +831,7 @@ export class Effects {
       case 'zap': {
         // An interceptor meets the round in mid-air.
         const from = e.from ?? e, dx = x-from.x, dz = z-from.z, dy = y-1.6, n = Math.hypot(dx,dz)+.01;
-        const p = this.emit(BEAM,from.x+dx*.5,1.6+dy*.5,from.z+dz*.5,Math.hypot(dx,dy*Math.cos(PITCH)-dz*Math.sin(PITCH)),0,.13,0xffe9b0,1,1);
+        const p = this.emit(BEAM,from.x+dx*.5,1.6+dy*.5,from.z+dz*.5,Math.hypot(dx,dy*Math.cos(this.tilt)-dz*Math.sin(this.tilt)),0,.13,0xffe9b0,1,1);
         p.spin = this.slant(dx,dz,dy); p.turn = 0; p.wide = .22/Math.max(.4,p.size);
         this.emit(HALO,from.x,1.7,from.z,1.8,0,.16,0xffc163,1,1);
         this.cloud('puff',from.x,1.7,from.z,.4,.8,0xd2ccc2,{ growth:.7, opacity:.6 });
@@ -1008,7 +1011,7 @@ export class Effects {
         const height = (a.spec.height+.23)*(a.spec.group === 0 ? 1.63 : 1.24);
         this.domes.place(x,z,radius,elevation(a)+.17,height,1+a.hit*2);
       }
-      if (a.kind === 'vulcan' && now-a.lastFire < 1.5 && dt > 0) this.torch(b,a,dt);
+      if (a.kind === 'vulcan' && now-a.lastFire < 1.5 && dt > 0) this.torch(a,dt,(x,z) => b.recon.at(x,z) === LIT);
       if (a.kind === 'artemis' && a.locked>0 && a.locked<.5 && a.target && visible(a.target)) {
         const width=2.9-a.locked*3;
         this.sprites.draw(WAVE,a.target.x,elevation(a.target)+.31,a.target.z,width,width,0,0xff654b,.91,1);
@@ -1020,6 +1023,34 @@ export class Effects {
       this.last = b.time;
       for (const a of b.actors) if (visible(a) && inView(a.x,a.z)) this.exhaust(b,a);
     }
+    this.settle(dt,pitch,p => inView(p.x,p.z) && b.explored(p));
+    for (const s of b.shots) {
+      if (s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
+      this.place(s, delay);
+      if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch, visible(s.source));
+    }
+    this.sprites.flush();
+  }
+
+  // One model at practice with no battlefield around it: the turntable of
+  // the research screen.
+  solo(a: Actor, shots: readonly Shot[], events: Impact[], now: number, dt: number, delay: number) {
+    this.shake = 0;
+    for (const e of events) this.trigger(e);
+    events.length = 0;
+    if (a.kind === 'vulcan' && a.fired && now-a.lastFire < .5 && dt > 0) this.torch(a,dt,() => true);
+    this.settle(dt,this.tilt,() => true);
+    for (const s of shots) {
+      if (s.age+delay < 0) continue;
+      this.place(s,delay);
+      this.projectile(s,dt,delay,this.tilt,true);
+    }
+    this.sprites.flush();
+  }
+
+  clear() { this.count = 0; this.volumes.clear(); }
+
+  private settle(dt: number, pitch: number, shown: (p: Point) => boolean) {
     for (let i = 0; i < this.count;) {
       const p = this.pool[i];
       p.age += dt;
@@ -1034,7 +1065,7 @@ export class Effects {
       p.vy -= p.gravity * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.spin += p.turn * dt;
-      if (!inView(p.x, p.z) || !b.explored(p)) continue;
+      if (!shown(p)) continue;
       const r = p.size + p.growth * t;
       const opacity = p.opacity * (p.shape === CRATER && !p.glow ? 1 - t ** 3 : 1 - t);
       if (p.shape === SPARK) {
@@ -1042,28 +1073,26 @@ export class Effects {
         this.sprites.draw(p.shape, p.x, p.y, p.z, r + Math.hypot(p.vx, v) * .042, r, Math.atan2(v, p.vx), p.color, opacity, p.glow);
       } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
     }
-    this.volumes.update(dt,p => inView(p.x,p.z) && b.explored(p));
+    this.volumes.update(dt,shown);
     this.debris.update(dt);
-    for (const s of b.shots) {
-      if (s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
-      this.place(s, delay);
-      if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch, visible(s.source));
-    }
-    this.sprites.flush();
   }
 
   // Burning fuel shot along the aim, widening into rolling flames.
-  private torch(b: Battle, a: Actor, dt: number) {
+  private torch(a: Actor, dt: number, open: (x: number, z: number) => boolean) {
     const o = this.nozzles.get(a), dx = Math.sin(a.aim), dz = Math.cos(a.aim), reach = a.spec.range+.8;
     const fromX = o?.x ?? a.x+dx*.95, fromZ = o?.z ?? a.z+dz*.95, y = o?.y ?? elevation(a)+1, gap = Math.hypot(fromX-a.x,fromZ-a.z);
     const n = Math.floor(dt*46+Math.random());
     for (let i=0;i<n;i++) {
       const q = Math.random()*.4, side = (Math.random()-.5)*1.6, v = (reach-gap+.95)*(1.9+Math.random()*.5);
       const x = fromX+dx*q, z = fromZ+dz*q;
-      if (b.recon.at(x,z) !== LIT) continue;
-      this.volumes.add('air',x,y,z,.3,.56+Math.random()*.2,0x4a3d35,{ growth:1.5, heat:1.3, vx:dx*v+dz*side, vz:dz*v-dx*side, vy:-.7+Math.random()*.5, drag:.9, from:.06, to:.78 });
+      if (!open(x,z)) continue;
+      this.volumes.add('air',x,y,z,.3,.56+Math.random()*.2,0x4a3d35,{ growth:1.5, heat:1.12, vx:dx*v+dz*side, vz:dz*v-dx*side, vy:-.7+Math.random()*.5, drag:.9, from:.06, to:.78 });
     }
     this.sprites.draw(HALO,fromX+dx*.15,y,fromZ+dz*.15,2.2,1.8,0,0xff8a2e,.9,1);
+    // The jet at the nozzle, before it breaks up into rolling fire.
+    const spin = this.slant(dx,dz), flick = .85+Math.random()*.3;
+    for (const [long,wide,tint] of [[2.9,.62,0xff7a1e],[2.3,.36,0xffc04a],[1.5,.17,0xfff3c8]] as const)
+      this.sprites.draw(BEAM,fromX+dx*long*.4*flick,y,fromZ+dz*long*.4*flick,long*flick,wide,spin,tint,.95,.9);
     if (Math.random() < dt*9) this.emit(CRATER,a.x+dx*reach*.7,.25+a.ground,a.z+dz*reach*.7,reach*1.3,0,.3,0xff7a22,.7,1);
   }
 

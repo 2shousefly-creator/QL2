@@ -1,7 +1,7 @@
 import { clamp, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { canCease, canCommand } from './aviation';
 import { cast, skillName } from './combat';
-import { alive, Battle, elevation, canHit, productionLeft, ready, visible, type Setup, type StopOrder, type Actor } from './battle';
+import { alive, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { targetsOf } from './rules';
@@ -83,7 +83,7 @@ export class Commander {
     this.refresh();
   }
   buildTab = 0;
-  menu: 'build' | null = null;
+  menu: 'build' | 'upgrade' | null = null;
   // Numbered squads the player saved.
   readonly groups: Actor[][] = Array.from({length:GROUPS},() => []);
   // Where the camera is easing to. Any hand on the map takes over.
@@ -291,12 +291,20 @@ export class Commander {
     this.refresh();
   }
 
-  toggleBuild() {
-    const open = this.menu === 'build';
+  toggle(menu: 'build' | 'upgrade') {
+    const open = this.menu === menu;
     this.resetTools();
     this.selected = [];
-    this.menu = open ? null : 'build';
+    this.menu = open ? null : menu;
     this.refresh();
+  }
+
+  // Buildings with a level to go. Work in progress comes first, then what
+  // can be started right now, cheapest first.
+  get upgrades() {
+    const rank = (a: Actor) => a.upgrading ? 0 : this.b.upgradeError(a) ? 2 : 1;
+    return this.b.actors.filter(a => !a.side && ready(a) && upgradeOf(a))
+      .sort((a,b) => rank(a)-rank(b) || upgradeOf(a)![0]-upgradeOf(b)![0] || a.id-b.id);
   }
 
   plan(kind: Base) {
@@ -425,9 +433,12 @@ export class Commander {
     }
     const available = this.selected.filter(canCommand);
     const units = enemy ? available.filter(a => !a.noFire && canHit(a,enemy)) : available;
+    // Those whose weapon is no use against it come along and keep their distance.
+    const escort = enemy ? available.filter(a => !canHit(a,enemy)) : [];
+    if (escort.length) this.b.command(escort,point);
     if (!units.length) {
       this.b.notify(!available.length ? 'Tiêm kích đang trở về hoặc tiếp năng lượng' :
-        available.some(a => a.noFire) ? 'Tắt Ngừng bắn để tấn công' : 'Đơn vị đã chọn không đánh được mục tiêu này');
+        available.some(a => a.noFire) ? 'Tắt Ngừng bắn để tấn công' : 'Không đánh được mục tiêu này · Giữ khoảng cách tối đa');
       this.refresh();
       return;
     }

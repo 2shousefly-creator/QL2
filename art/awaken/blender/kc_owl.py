@@ -61,8 +61,15 @@ waistbelt(leather, gunmetal)
 canteen(-.13, .82, -.05, 1.3)
 box(.128, .79, -.02, .03, .17, .045, leather, .008)
 cyl((.128, .87, -.02), (.128, .93, -.02), .013, furniture, n=7)
+# Radio pack under the cape with a whip aerial, and spare rounds as long as a hand.
+bone('chest')
+box(0, 1.05, -.2, .2, .24, .1, leather, .02)
+cyl((-.08, 1.16, -.2), (-.1, 1.72, -.3), .006, gunmetal, .003, n=4)
+bedroll_ = cyl((-.15, 1.2, -.22), (.15, 1.2, -.22), .05, rag, n=9, bevel=.012)
+for i in range(5):
+    cyl((-.09 + i * .042, 1.0 + i * .035, .118), (-.075 + i * .042, 1.075 + i * .035, .11), .0125, star, .004, n=7)
 bone('weapon')
-with placed(*GUN, scale=1.08):
+with placed(*GUN, scale=1.12):
     # Skeleton stock with a cheek rest, long barrel, scope and folding legs.
     solid([(a * .016, y, z) for a in both for y, z in ((.008, -.07), (.05, -.07), (.056, -.04), (.056, .14), (.008, .16))], gunmetal, .004)
     solid([(a * .012, y, z) for a in both for y, z in ((.012, -.03), (.012, .006), (-.07, -.05), (-.07, -.018))], furniture, .005)
@@ -73,16 +80,22 @@ with placed(*GUN, scale=1.08):
     box(0, -.03, .075, .022, .08, .07, gunmetal, .004, pitch=.1)
     for z in (.2, .3):
         box(0, .03, z, .036, .042, .095, furniture, .008)
-    cyl((0, .034, .16), (0, .034, .74), .0095, gunmetal, .008, n=8)
+    cyl((0, .034, .16), (0, .034, .96), .0165, gunmetal, .013, n=9)
+    for i in range(6):
+        cyl((0, .034, .3 + i * .045), (0, .034, .318 + i * .045), .023, gunmetal, n=9)
     for z in (.44, .56):
         box(0, .034, z, .026, .026, .05, rag, .006)
-    cyl((0, .034, .73), (0, .034, .81), .015, gunmetal, n=8)
-    cyl((0, .034, .809), (0, .034, .812), .007, hole, n=7)
+    # Muzzle brake with two chambers.
+    for q in range(2):
+        solid([(a * w, .034 + b * h, z + q * .065) for a in both for b in both for w, h, z in ((.034, .016, .95), (.018, .022, .95), (.03, .014, .99), (.016, .02, .99))], gunmetal, .003)
+    cyl((0, .034, .94), (0, .034, 1.07), .019, gunmetal, n=9)
+    cyl((0, .034, 1.069), (0, .034, 1.073), .011, hole, n=8)
+    box(0, .034, .1, .05, .066, .22, gunmetal, .008)
     box(0, .08, .03, .016, .03, .1, gunmetal)
-    cyl((0, .108, -.1), (0, .108, .15), .015, gunmetal, n=9)
-    cyl((0, .108, .11), (0, .108, .19), .018, gunmetal, .025, n=10)
-    cyl((0, .108, .188), (0, .108, .192), .021, glass, n=10)
-    cyl((0, .108, -.1), (0, .108, -.15), .018, gunmetal, .021, n=10)
+    cyl((0, .116, -.1), (0, .116, .17), .021, gunmetal, n=10)
+    cyl((0, .116, .12), (0, .116, .24), .026, gunmetal, .037, n=12)
+    cyl((0, .116, .238), (0, .116, .243), .032, glass, n=12)
+    cyl((0, .116, -.1), (0, .116, -.16), .024, gunmetal, .029, n=12)
     box(0, .13, .03, .018, .024, .022, gunmetal)
     for s in both:
         cyl((0, .02, .38), (s * .1, -.19, .42), .007, gunmetal, n=6)

@@ -49,22 +49,22 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
   towers: { kc: single(4.53,3.04), ld: single(2.06,2.96) },
   bunkers: { kc: twin(.85,2.42,5.26), ld: twin(.77,2.33,5.06) },
   sam: twin(.997,3.04,1.61), bastion: twin(1.5,.75,1.5),
-  lynx: single(1.05,.86), scorpion: single(1.12,.72), owl: single(.24,1.55),
-  coyote: single(1.38,1.18,-.56), armadillo: single(.99,1.83,.3), jaguar: twin(.188,1.12,2.98,.02),
-  porcupine: { side: [-.25,.25,-.25,.25], rise: [.13,-.13,-.13,.13], height: 1.36, forward: 1.82, pivot: -.74 }, mammoth: single(4.28,2.57,-.55), salamander: twin(.44,2.24,.39,-.66),
+  lynx: single(1.05,.86), scorpion: single(1.12,.72), owl: single(.24,1.75),
+  coyote: single(1.19,1.01,-.48), armadillo: single(.99,1.83,.3), jaguar: twin(.198,1.18,3.14,.02),
+  porcupine: { side: [-.2,.2,-.2,.2], rise: [.105,-.105,-.105,.105], height: 1.2, forward: 1.46, pivot: -.56 }, mammoth: single(4.28,2.57,-.55), salamander: twin(.464,2.36,.41,-.7),
   dragonfly: single(-.29,1.7), hawk: twin(.62,-.055,.2), 
-  leviathan: { side: [-.07,.62,.07,-.62], rise: [0,.28,0,.28], reach: [0,-.86,0,-.86], height: -.26, forward: 1.66 },
-  piranha: twin(.36,.5,1.15), octopus: block(4,.24,.16,1.12,.42), orca: single(.08,2.95),
-  ares: single(1.08,.9), tyr: single(1.35,.7), vulcan: single(.95,1.05),
-  heimdall: twin(.3,1.46,1.12,-.12), mars: single(1.24,2.62,-.16), zeus: twin(.84,1.33,2.71,-.04),
-  artemis: { side: [-.52,.52,-.52,.52], rise: [.1,.1,-.11,-.11], height: 2.1, forward: .5, pivot: -.12 }, apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(.98,1.96,1.62),
+  leviathan: { side: [-.077,.68,.077,-.68], rise: [0,.31,0,.31], reach: [0,-.95,0,-.95], height: -.29, forward: 1.83 },
+  piranha: twin(.36,.5,1.15), octopus: block(4,.24,.16,1.12,.42), orca: single(.086,3.19),
+  ares: single(1.08,.9), tyr: single(1.35,.7), vulcan: single(.95,1.15),
+  heimdall: twin(.26,1.26,.96,-.1), mars: single(1.24,2.62,-.16), zeus: single(1.5,3.64,-.22),
+  artemis: { side: [-.39,.39,-.39,.39], rise: [.098,.098,-.098,-.098], height: 1.7, forward: .45, pivot: -.36 }, apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(1.06,2.12,1.75),
   horus: { side: [-.582,.582,-.458,.458], height: -.11, forward: .5 }, valkyrie: twin(.9,-.05,0), 
-  seraphim: { side: [-.125,.48,.125,-.48], reach: [0,-2,0,-2], height: -.12, forward: 2.2 },
-  triton: twin(.04,.73,.74,.76), njord: single(1,1.4,1.34), neptune: twin(.24,.96,1.74),
+  seraphim: { side: [-.132,.51,.132,-.51], reach: [0,-2.12,0,-2.12], height: -.127, forward: 2.33 },
+  triton: twin(.04,.73,.74,.76), njord: single(1,1.4,1.34), neptune: twin(.25,1.01,1.83),
 };
 // Where the second weapon of a unit fires from.
 export const racks: Partial<Record<Kind, Mount>> = {
-  atlas: twin(.52,2.95,-.25), njord: twin(.2,1.5,-1.15), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
+  atlas: twin(.56,3.19,-.27), njord: twin(.2,1.5,-1.15), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
 };
 // Rounds of one volley and the seconds between them.
 export const volley = (k: Kind): readonly [rounds: number, gap: number] => k === 'jaguar' || k === 'neptune' ? [2,.16] : k === 'artemis' ? [4,.12] :
@@ -73,8 +73,8 @@ export const volley = (k: Kind): readonly [rounds: number, gap: number] => k ===
 export const BOW_GUNS = [.7,.86] as const;
 // Where each turret of the battleship stands along the hull, and how far its
 // guns look over the ones in front.
-export const TURRETS = [2.05,.72,-2.1] as const;
-export const TURRET_RISE = [.12,.44,0] as const;
+export const TURRETS = [2.15,.76,-2.2] as const;
+export const TURRET_RISE = [.126,.46,0] as const;
 // How wide each unit looks, in degrees around the way it faces. Buildings
 // keep watch all round.
 const VIEW: Partial<Record<Kind, number>> = {
@@ -145,8 +145,8 @@ function troop(name: string, role: string, faction: Faction, slot: number, gun: 
     detect: world(extra.detect ?? 0),
     cost, qs, seconds, size: 0, modelSize: 0, air: family === 3, tier, hq: tier + Number(family >= 2),
     producer: (['barracks','factory','special','airfield','shipyard'] as const)[family],
-    radius: [.45,.49,.48,.73,.9,1.14,.96,1.1,1.2,1,1.05,1.43,1.05,1.5,1.9][slot],
-    height: [1.5,1.5,1.5,1.4,1.5,1.8,1.94,2,2.6,1.65,1,2.25,1.5,2.1,2.4][slot],
+    radius: [.45,.49,.48,.64,.9,1.19,.8,1.1,1.27,1,1.05,1.52,1.05,1.5,1.98][slot],
+    height: [1.5,1.5,1.55,1.22,1.5,1.9,1.62,2,2.8,1.65,1,2.4,1.5,2.1,2.5][slot],
   };
 }
 
@@ -296,8 +296,8 @@ export const SPECS: Record<Kind, Profile> = {
     [2150,38,256,4.4,21,5.5,48,1.5], [35,100,100,0,0,95,80], { mobile: true, front: FRONT },
     'Lái thẳng vào đội hình địch, vừa bắn vừa cán.',
     ['Cán Nát','Chạy đè lên lính địch thì mỗi 0,5 giây gây 60 sát thương.'], front),
-  zeus: troop('Zeus', 'Xe Tăng Pháo Điện Từ', 'ld', 5, 'pulse', 'Pháo điện từ đôi', 372, 4, 25,
-    [3350,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
+  zeus: troop('Zeus', 'Xe Tăng Pháo Điện Từ', 'ld', 5, 'pulse', 'Đại pháo điện từ', 372, 4, 25,
+    [3550,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
     'Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
     ['Tê Liệt','Xe trúng đạn chậm đi 15% trong 1,5 giây.'], front),
   artemis: troop('Artemis', 'Giàn Tên Lửa Phòng Không', 'ld', 6, 'rocket', 'Bệ 4 tên lửa đánh chặn', 182, 3, 18,

@@ -1,5 +1,6 @@
-"""Zeus, the siege tank: a citadel on four track units with a cannon on each
-shoulder."""
+"""Zeus, the siege tank: a citadel on four track units built around one
+electromagnetic cannon, two rails longer than the hull with the charge held
+in banks on either side."""
 from ld_fleet import *
 
 def pod(z, first):
@@ -48,39 +49,60 @@ for s in both:
 box(0, .95, -1.06, .3, .07, .5, grey, .02)
 for x in (-.12, 0, .12):
     box(x, .93, .62, .08, .035, .03, visor, .004)
-cyl((0, .9, -.04), (0, .98, -.04), .68, graphite, n=28)
+cyl((0, .9, -.2), (0, .98, -.2), .74, graphite, n=28)
 
-bone('turret', (0, .96, -.04))
-# A citadel: wedge brow, high shoulders that hold the guns, a deep bustle.
-slab([(.24, .98, .86), (.62, .98, .3), (.66, .98, -.8), (.24, 1.12, .96), (.7, 1.14, .3), (.7, 1.12, -.9), (.2, 1.5, .34), (.5, 1.54, .0), (.54, 1.54, -.74)], hull_, .025)
-pair([(.06, 1.14, .955), (.06, 1.46, .43), (.24, 1.14, .95), (.2, 1.46, .4), (.06, 1.14, .985), (.06, 1.475, .46), (.25, 1.14, .98), (.21, 1.475, .43)], cobalt, .006)
-slab([(.6, 1.04, -.82), (.6, 1.4, -.82), (.54, 1.06, -1.14), (.54, 1.36, -1.12)], graphite, .018)
-for i in range(4):
-    box(-.36 + i * .24, 1.21, -1.145, .19, .22, .02, grey, .004)
+bone('turret', (0, .96, -.2))
+# A low broad keep split down the middle, where the breech of the gun lies.
+slab([(.5, .98, .74), (.78, .98, .3), (.8, .98, -.82), (.46, 1.1, .84), (.88, 1.12, .3), (.88, 1.12, -.9), (.6, .98, -1.06)], hull_, .025)
 for s in both:
-    # Shoulder sponsons around each cannon.
-    solid([(s * a, y, z) for a, y, z in ((.56, 1.0, -.5), (1.0, 1.04, -.44), (.56, 1.44, -.5), (.94, 1.4, -.44), (.56, 1.02, .42), (.98, 1.06, .36), (.56, 1.4, .34), (.92, 1.36, .28))], hull_, .025)
-    solid([(s * a, y, z) for a, y, z in ((1.0, 1.08, -.36), (.955, 1.36, -.36), (.99, 1.1, .28), (.945, 1.34, .2), (1.018, 1.08, -.36), (.973, 1.36, -.36), (1.008, 1.1, .28), (.963, 1.34, .2))], cobalt, .006)
-    wire([(s * 1.005, 1.045, .34), (s * 1.02, 1.03, -.44)], .014, glow, 4)
-    tubes(s * .8, 1.42, -.24, s, 3, 1.0)
-    # Interceptors that catch rockets.
-    cyl((s * .36, 1.54, -.56), (s * .36, 1.6, -.56), .12, graphite, n=14)
-    solid([(s * .36 + q * a, y, z) for q in both for a, y, z in ((.09, 1.6, -.66), (.09, 1.6, -.46), (.06, 1.73, -.63), (.06, 1.75, -.49))], hull_, .01)
-    box(s * .36, 1.67, -.455, .1, .06, .02, blue)
-vent(0, 1.55, -.58, .3, .28, 4)
-hatch(.2, 1.54, -.16, .13)
-optic(-.2, 1.54, .02, 1.2)
-aerial(0, -.48, 1.5, -.72, .7, 'turret')
-aerial(1, .48, 1.5, -.72, .55, 'turret')
-bone('sentry', (.2, 1.64, -.16), 'turret')
-cyl((.2, 1.57, -.16), (.2, 1.66, -.16), .05, graphite, n=10)
-solid([(.2 + q * a, y, z) for q in both for a, y, z in ((.06, 1.66, -.26), (.06, 1.66, .0), (.045, 1.79, -.24), (.05, 1.77, -.02))], hull_, .01)
-for q in both:
-    cyl((.2 + q * .03, 1.71, -.02), (.2 + q * .03, 1.71, .34), .018, graphite, n=8)
-lens(.2, 1.76, -.0, .022)
-bone('gun', (0, 1.21, .3), 'turret')
-for i, s in enumerate(both):
-    bone('gun')
-    cyl((s * .76, 1.21, .24), (s * .76, 1.21, .62), .2, graphite, .15, n=10, bevel=.02)
-    barrel(f'barrel{i}', s * .76, 1.21, .56, 1.86, .086, k=.36, square=True, coil=4)
-finish('ld-zeus', scale=1.1)
+    # Brow plates and cheeks beside the breech.
+    solid([(s * a, y, z) for a, y, z in ((.3, 1.08, .8), (.86, 1.1, .3), (.3, 1.08, -.9), (.86, 1.1, -.86), (.3, 1.5, .3), (.62, 1.5, .06), (.3, 1.54, -.86), (.62, 1.5, -.82))], hull_, .025)
+    solid([(s * a, y, z) for a, y, z in ((.36, 1.13, .775), (.36, 1.46, .37), (.6, 1.13, .56), (.52, 1.46, .2), (.37, 1.15, .8), (.37, 1.48, .395), (.615, 1.15, .585), (.535, 1.48, .225))], cobalt, .006)
+    wire([(s * .885, 1.11, .28), (s * .885, 1.11, -.88)], .015, glow, 4)
+    # Banks that hold the charge, bare and glowing between their clamps.
+    solid([(s * a, y, z) for a, y, z in ((.8, 1.06, -.78), (1.02, 1.06, -.74), (.78, 1.36, -.78), (.98, 1.36, -.74), (.8, 1.06, .22), (1.02, 1.06, .16), (.78, 1.36, .14), (.98, 1.36, .1))], graphite, .02)
+    for i in range(4):
+        z = .02 - i * .22
+        cyl((s * .98, 1.21, z - .075), (s * .98, 1.21, z + .075), .115, blue, n=14)
+        for d in (-.09, .09):
+            cyl((s * .98, 1.21, z + d - .02), (s * .98, 1.21, z + d + .02), .14, hull_, n=14, bevel=.006)
+    solid([(s * a, y, z) for a, y, z in ((.74, 1.36, .12), (1.0, 1.36, .06), (.74, 1.36, -.76), (1.0, 1.36, -.74), (.76, 1.46, .02), (.92, 1.44, .0), (.76, 1.46, -.7), (.92, 1.44, -.68))], cobalt, .012)
+    tubes(s * .7, 1.16, .5, s, 3, .9)
+    # Heat sinks stand up behind like the back of a crown.
+    for i in range(4):
+        x = s * (.2 + i * .13)
+        solid([(x + d, y, z) for d in (-.02, .02) for y, z in ((1.44, -.62), (1.44, -1.04), (1.82 - i * .07, -.86), (1.8 - i * .07, -1.08))], graphite if i % 2 else hull_, .006)
+        box(x, 1.76 - i * .07, -1.06, .03, .1, .02, hot)
+slab([(.56, 1.0, -1.02), (.56, 1.42, -.98), (.48, 1.04, -1.24), (.48, 1.36, -1.22)], graphite, .018)
+for i in range(4):
+    box(-.33 + i * .22, 1.2, -1.25, .17, .22, .02, grey, .004)
+optic(-.44, 1.5, -.1, 1.25)
+hatch(.44, 1.49, -.24, .13)
+emblem(.45, 1.515, -.56, .1)
+aerial(0, -.62, 1.5, -.72, .8, 'turret')
+aerial(1, .62, 1.5, -.72, .6, 'turret')
+bone('gun', (0, 1.34, .1), 'turret')
+# Breech block as deep as a man, lit from inside.
+slab([(.27, 1.14, -.72), (.27, 1.56, -.72), (.22, 1.68, -.6), (.22, 1.7, .3), (.27, 1.56, .52), (.27, 1.14, .52)], hull_, .025)
+slab([(.2, 1.69, .22), (.2, 1.69, -.5), (.14, 1.735, .16), (.14, 1.735, -.44)], cobalt, .008)
+for i in range(5):
+    box(0, 1.742, -.36 + i * .11, .2, .016, .045, glow, .004)
+solid([(s * a, y, z) for s in both for a, y, z in ((.33, 1.1, .46), (.33, 1.58, .4), (.29, 1.12, .84), (.29, 1.56, .84))], graphite, .025)
+bone('barrel0', (0, 1.34, .8), 'gun', k=.46)
+E = 3.05
+for s in both:
+    # Each rail is a girder: white armour outside, dark conductor inside.
+    solid([(s * a, 1.34 + b, z) for a, b, z in ((.06, -.17, .6), (.06, .17, .6), (.25, -.12, .6), (.25, .12, .6), (.06, -.14, E - .3), (.06, .14, E - .3), (.2, -.09, E - .3), (.2, .09, E - .3))], hull_, .012)
+    solid([(s * a, 1.34 + b, z) for a, b, z in ((.045, -.11, .6), (.045, .11, .6), (.09, -.11, .6), (.09, .11, .6), (.045, -.1, E), (.045, .1, E), (.09, -.1, E), (.09, .1, E))], graphite, .006)
+    # Claws at the muzzle.
+    solid([(s * a, 1.34 + b, z) for a, b, z in ((.07, -.15, E - .36), (.07, .15, E - .36), (.26, -.12, E - .3), (.26, .12, E - .3), (.09, -.11, E), (.09, .11, E), (.17, -.06, E + .02), (.17, .06, E + .02))], graphite, .012)
+    solid([(s * a, 1.34 + b, z) for a, b, z in ((.262, -.07, E - .28), (.262, .07, E - .28), (.182, -.04, E - .02), (.182, .04, E - .02), (.272, -.07, E - .28), (.272, .07, E - .28), (.192, -.04, E - .02), (.192, .04, E - .02))], blue, .003)
+    wire([(s * .252, 1.34, .9), (s * .212, 1.34, E - .4)], .014, glow, 4)
+box(0, 1.34, (E + .5) / 2 + .05, .075, .05, E - .75, glow, .004)
+for i, z in enumerate((.98, 1.34, 1.7, 2.06, 2.42)):
+    # Coils clamp the rails together and shrink towards the muzzle.
+    r = .33 - i * .021
+    cyl((0, 1.34, z - .075), (0, 1.34, z + .075), r, cobalt if i % 2 else hull_, n=8, bevel=.012)
+    cyl((0, 1.34, z - .03), (0, 1.34, z + .03), r * 1.045, blue, n=8)
+    cyl((0, 1.34, z + .075), (0, 1.34, z + .11), r * .86, graphite, n=8)
+finish('ld-zeus', scale=1.12)

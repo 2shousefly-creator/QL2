@@ -59,7 +59,7 @@ export class Volumes {
     return attr;
   }
 
-  constructor(scene: T.Scene, map: T.Texture) {
+  constructor(scene: T.Object3D, map: T.Texture) {
     this.geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3));
     this.geo.setIndex([0,1,2, 0,2,3]);
     const mat = new T.ShaderMaterial({
@@ -71,12 +71,12 @@ export class Volumes {
         flat varying vec2 burn;
         void main() {
           // look: spin, mirrored size, lift of the ground line, fraction of the next frame.
-          float a=look.x, r=place.w;
+          float a=look.x, unit=length(modelViewMatrix[0].xyz), r=place.w;
           vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*vec2(r*look.y,r));
           vec4 p=modelViewMatrix*vec4(place.xyz,1.);
-          p.xy+=q+vec2(0.,look.z*r);
+          p.xy+=(q+vec2(0.,look.z*r))*unit;
           // A cloud has depth, so its front stands ahead of its centre.
-          p.z+=min(6.,r*.75);
+          p.z+=min(6.,r*.75)*unit;
           gl_Position=projectionMatrix*p;
           float tile=abs(tone.w);
           vec2 uv=vec2(position.x*.5+.5,.5-position.y*.5)*vec2(tile/${W}.,tile/${H}.);
@@ -113,6 +113,7 @@ export class Volumes {
   }
 
   get load() { return this.count/MAX; }
+  clear() { this.count = 0; }
 
   add(book: Volume, x: number, y: number, z: number, size: number, life: number, tint: number, extra: Partial<Cloud> = {}) {
     const p = this.pool[this.count < MAX ? this.count++ : this.recycle++%MAX];
@@ -175,7 +176,7 @@ export class Debris {
   private o = new T.Object3D();
   private tint = new T.Color();
 
-  constructor(scene: T.Scene) {
+  constructor(scene: T.Object3D) {
     // A bent, torn plate rather than a brick.
     const plate = new T.BufferGeometry();
     plate.setAttribute('position',new T.Float32BufferAttribute([-.5,.1,-.34, .12,.5,-.5, .52,-.1,-.06, .2,.2,.5, -.42,-.3,.3, .04,-.5,.06],3));

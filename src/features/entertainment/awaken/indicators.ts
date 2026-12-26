@@ -196,7 +196,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           label(x,y-6,a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng',amber);
         }
         if (a.queue.length && !a.side) {
-          const q = a.queue, n = q.length;
+          const q = a.queue;
           const size = Math.round(clamp(k * .96, 16, 24));
           const kinds = [...new Set(q)], span = size + 19;
           const left = x - span * kinds.length / 2;
@@ -211,12 +211,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
             ctx.fillStyle = index === 0 ? amber : white;
             ctx.fillText('×' + q.filter(k => k === kind).length, start + size + 9, top + size / 2 + 4);
           });
-          const w = Math.max(width, n * 15);
-          for (let i = 0; i < n; i++) {
-            const segment = w / n;
-            bar(x - w / 2 + (i + .5) * segment, y - 7, segment - 2,
-              i === 0 ? a.production / SPECS[q[i]].seconds : 0, amber);
-          }
+          if (!a.upgrading) bar(x, y - 7, width, a.production / SPECS[q[0]].seconds, amber);
         }
       }
     }

@@ -6,7 +6,7 @@ import {
 import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, cells, cellText, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 import { MISSIONS } from './campaign';
 import {
-  RANKS, capOf, classOf, credits, dps, hqIncome, labels, missileStats, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
+  RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, missileStats, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
   statText, statsOf, topLevel, tracksOf, volleyOf, withLevels, type Career, type Levels, type Stat, type Track,
 } from './career';
 import { Force, Ingot } from './icons';
@@ -50,6 +50,12 @@ function RankChart({ data }: { data: Career }) {
       </div>)}
     </div>
   </div>;
+}
+
+// A figure that lights up for a moment when research changes it.
+function Figure({ children }: { children: string }) {
+  const first = useRef(children);
+  return <b key={children} className={children === first.current ? undefined : 'aw-grown'}>{children}</b>;
 }
 
 type Bench = { kind: Kind; faction: Faction; spec: Profile; levels: Levels; rank: number; track: Track; pick: (t: Track) => void; points: number };
@@ -97,7 +103,6 @@ function Workbench({ kind, faction, spec, levels, rank, track, pick, points }: B
       onPointerUp={() => { grip.current = null; room.current?.hold(false); }} onPointerCancel={() => { grip.current = null; room.current?.hold(false); }}/>
     <svg className="aw-wires" aria-hidden="true">{tracks.map((t,i) => <g key={t} data-lit={t === track || undefined}>
       <polyline ref={e => { wires.current[i] = e; }}/><circle r="3.4" ref={e => { dots.current[i] = e; }}/></g>)}</svg>
-    <div className="aw-nameplate"><h2>{spec.name}</h2><p>{spec.size ? 'Công trình' : spec.role}</p></div>
     {tracks.map((t,i) => {
       const { name } = moduleOf(kind,t), level = levels[t] ?? 0, Icon = emblems[t], shut = level >= cap, cost = price(level);
       return <button key={t} className="aw-module" data-spot={i} aria-pressed={t === track} data-shut={shut || undefined}
@@ -109,19 +114,20 @@ function Workbench({ kind, faction, spec, levels, rank, track, pick, points }: B
   </div>;
 }
 
-// The chosen module: what the next level brings and how far it can go.
-function Tuner({ data, kind, track, spec, save }: { data: Career; kind: Kind; track: Track; spec: Profile; save: (c: Career) => void }) {
-  const { faction } = data, levels = data.upgrades[faction][kind] ?? {}, level = levels[track] ?? 0, rank = rankOf(data.stars).index;
-  const cap = capOf(kind,rank), top = topLevel(kind), points = credits(data), { name, stat, bonus } = moduleOf(kind,track);
-  const next = profile(kind,{...levels,[track]:level+1},faction), shut = level >= cap, cost = price(level), Icon = icons[stat];
-  const goal = bonus.find(([at]) => at > level && at <= top), opens = level < top ? nextCap(kind,rank) : null;
+// The chosen module: how far it can go, and all it adds to the unit now and
+// at the next level.
+const none: Levels = {};
+function Tuner({ data, kind, track, save }: { data: Career; kind: Kind; track: Track; save: (c: Career) => void }) {
+  const { faction } = data, levels = data.upgrades[faction][kind] ?? none, level = levels[track] ?? 0, rank = rankOf(data.stars).index;
+  const cap = capOf(kind,rank), top = topLevel(kind), points = credits(data), { name, bonus } = moduleOf(kind,track);
+  const shut = level >= cap, cost = price(level), opens = level < top ? nextCap(kind,rank) : null;
+  const added = useMemo(() => gains(kind,levels,track,faction,!shut), [kind,levels,track,faction,shut]);
   const max = useMemo(() => research(data,kind,track,99), [data,kind,track]);
   const gain = (max.upgrades[faction][kind]?.[track] ?? 0)-level;
-  const [label,unit] = stat === 'cycle' && kind === 'super' ? ['Nạp đạn','giây'] : labels[stat];
   return <div className="aw-tuner">
     <div className="aw-tuner-head">
       <strong>{name}</strong>
-      <span title={unit}><Icon/>{label} <b>{statText(spec,stat)}</b>{!shut && <em>{statText(next,stat)}</em>}</span>
+      <span>Cấp <b>{level}</b>/{top}</span>
     </div>
     <div className="aw-levels" role="img" aria-label={`Cấp ${level}, trần hiện tại ${cap}, cao nhất ${top}`} style={{ gridTemplateColumns: `repeat(${top},1fr)` }}>
       {Array.from({length:top},(_,i) => {
@@ -130,8 +136,13 @@ function Tuner({ data, kind, track, spec, save }: { data: Career; kind: Kind; tr
           {Prize && <Prize/>}</i>;
       })}
     </div>
-    <p>{level >= top ? 'Đã đạt cấp cao nhất' : shut ? <><Lock/>{opens ? <>Mở thêm ở <b>{opens.name}</b></> : 'Đã tới trần'}</> :
-      goal ? <>Cấp {goal[0]}: <b>{labels[goal[1]][0]} +{Math.round(goal[2]*100)}%</b></> : null}</p>
+    <div className="aw-gains">
+      {added.map(({ stat, now, then, prize }) => {
+        const Icon = icons[stat], [label,unit] = stat === 'cycle' && kind === 'super' ? ['Nạp đạn','giây'] : labels[stat];
+        return <span key={stat} data-prize={prize || undefined} title={label + ', ' + unit}><Icon/>{label}{now && <Figure>{now}</Figure>}{then !== now && <em>{then}</em>}</span>;
+      })}
+      {shut && level < top && <span className="aw-shut"><Lock/>{opens ? opens.name : 'Đã tới trần'}</span>}
+    </div>
     <div className="aw-tuner-keys">
       <button disabled={!level} aria-label={'Hoàn một cấp ' + name} onClick={() => save(research(data,kind,track,-1))}><Minus/></button>
       <button className="aw-buy" disabled={shut || points < cost} aria-label={shut ? name + ' đã tới trần' : `Nâng ${name}, ${cost} điểm`}
@@ -141,13 +152,12 @@ function Tuner({ data, kind, track, spec, save }: { data: Career; kind: Kind; tr
   </div>;
 }
 
-function Bar({ label, value, share, next }: { label: string; value: string; share: number; next?: string }) {
-  return <div className="aw-bar"><span>{label}</span><i><u style={{ width: Math.max(4,Math.min(100,share*100)) + '%' }}/></i><b>{value}{next && next !== value && <em>{next}</em>}</b></div>;
+function Bar({ label, value, share }: { label: string; value: string; share: number }) {
+  return <div className="aw-bar"><span>{label}</span><i><u style={{ width: Math.max(4,Math.min(100,share*100)) + '%' }}/></i><Figure>{value}</Figure></div>;
 }
 
-// Everything there is to know about a unit, with the effect of the next
-// level of the chosen module in green.
-function Dossier({ kind, faction, spec, base, next }: { kind: Kind; faction: Faction; spec: Profile; base: Profile; next: Profile }) {
+// Everything there is to know about a unit as it stands now.
+function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; spec: Profile; base: Profile }) {
   const shown = statsOf(kind).filter(s => !['damage','range','cycle','splash'].includes(s));
   const rounds = volleyOf(kind), armed = !!spec.gun, rapid = spec.cycle ? 60/spec.cycle : 0;
   const rows: [string, React.ReactNode][] = [];
@@ -165,8 +175,8 @@ function Dossier({ kind, faction, spec, base, next }: { kind: Kind; faction: Fac
   return <div className="aw-dossier">
     <div className="aw-figures">
       {shown.map(s => {
-        const Icon = icons[s], now = statText(spec,s), then = statText(next,s), was = statText(base,s);
-        return <span key={s} data-stat={s} data-more={now !== was || undefined} title={labels[s][0] + ', ' + labels[s][1]}><Icon/><b>{now}{then !== now && <em>{then}</em>}</b><small>{labels[s][0]}</small></span>;
+        const Icon = icons[s], now = statText(spec,s), was = statText(base,s);
+        return <span key={s} data-stat={s} data-more={now !== was || undefined} title={labels[s][0] + ', ' + labels[s][1]}><Icon/><Figure>{now}</Figure><small>{labels[s][0]}</small></span>;
       })}
       {spec.cost > 0 && <span data-stat="cost"><Ingot size={20}/><b>{spec.cost}</b><small>Giá</small></span>}
       {spec.seconds > 0 && <span data-stat="time"><Clock3/><b>{spec.seconds}s</b><small>Thời gian</small></span>}
@@ -174,16 +184,16 @@ function Dossier({ kind, faction, spec, base, next }: { kind: Kind; faction: Fac
     </div>
     {armed && <section className="aw-weapon">
       <h3>{spec.weapon}</h3>
-      <Bar label={rounds > 1 ? `Hỏa lực ×${rounds}` : 'Hỏa lực'} value={statText(spec,'damage')} next={statText(next,'damage')} share={Math.log10(Math.max(10,spec.damage*rounds)/10)/2.4}/>
-      {kind === 'super' ? <Bar label="Nạp đạn (giây)" value={nf(spec.cycle)} next={nf(next.cycle)} share={spec.cycle/200}/> : <>
-        <Bar label="Tầm bắn (ô)" value={statText(spec,'range')} next={statText(next,'range')} share={cells(spec.range)/13}/>
-        <Bar label="Phát/phút" value={nf(rapid)} next={nf(60/next.cycle)} share={Math.log10(Math.max(4,rapid)/4)/1.7}/></>}
-      <Bar label="Nổ lan (ô)" value={statText(spec,'splash')} next={statText(next,'splash')} share={cells(spec.splash)/(kind === 'super' ? 8 : 3)}/>
-      {kind !== 'super' && <Bar label="DPS" value={nf(Math.round(dps(kind,spec)))} next={nf(Math.round(dps(kind,next)))} share={dps(kind,spec)/420}/>}
+      <Bar label={rounds > 1 ? `Hỏa lực ×${rounds}` : 'Hỏa lực'} value={statText(spec,'damage')} share={Math.log10(Math.max(10,spec.damage*rounds)/10)/2.4}/>
+      {kind === 'super' ? <Bar label="Nạp đạn (giây)" value={nf(spec.cycle)} share={spec.cycle/200}/> : <>
+        <Bar label="Tầm bắn (ô)" value={statText(spec,'range')} share={cells(spec.range)/13}/>
+        <Bar label="Phát/phút" value={nf(rapid)} share={Math.log10(Math.max(4,rapid)/4)/1.7}/></>}
+      <Bar label="Nổ lan (ô)" value={statText(spec,'splash')} share={cells(spec.splash)/(kind === 'super' ? 8 : 3)}/>
+      {kind !== 'super' && <Bar label="DPS" value={nf(Math.round(dps(kind,spec)))} share={dps(kind,spec)/420}/>}
     </section>}
     {spec.airDefense && <section className="aw-weapon"><h3>Tên lửa phòng không</h3>
-      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.factors[4]/100))} next={nf(Math.round(next.damage*next.factors[4]/100))} share={Math.log10(Math.max(10,spec.damage*spec.factors[4]/100)/10)/2.4}/>
-      <Bar label="Tầm bắn (ô)" value={cellText(spec.airDefense.range)} next={cellText(next.airDefense!.range)} share={cells(spec.airDefense.range)/13}/>
+      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.factors[4]/100))} share={Math.log10(Math.max(10,spec.damage*spec.factors[4]/100)/10)/2.4}/>
+      <Bar label="Tầm bắn (ô)" value={cellText(spec.airDefense.range)} share={cells(spec.airDefense.range)/13}/>
       <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.5}/></section>}
     {armed && <div className="aw-matchups" aria-label="Hiệu quả theo mục tiêu">
       {TARGETS.map((group,i) => <span key={group} data-level={!spec.factors[i] ? 'none' : spec.factors[i] >= 80 ? 'strong' : spec.factors[i] >= 50 ? 'fair' : 'weak'}>
@@ -203,9 +213,8 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const faction = data.faction, list: readonly Kind[] = tab === 'structures' ? BUILDINGS : ROSTER[faction];
   const slot = tab === 'structures' ? slots.structures : slots.troops, kind = list[slot];
   const levels = data.upgrades[faction][kind], rank = rankOf(data.stars).index, tracks = tracksOf(kind);
-  const track = tracks.includes(chosen) ? chosen : tracks[tracks.length-1], level = levels?.[track] ?? 0;
+  const track = tracks.includes(chosen) ? chosen : tracks[tracks.length-1];
   const spec = useMemo(() => profile(kind,levels,faction), [kind,levels,faction]);
-  const next = level < capOf(kind,rank) ? profile(kind,{...levels,[track]:level+1},faction) : spec;
   const rack = useRef<HTMLDivElement>(null);
   useEffect(() => { rack.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [kind]);
   const spent = spentPoints(levels ?? {});
@@ -227,11 +236,14 @@ export function Management({ data, save, close, initial, warning }: Props) {
         })}
       </div>
       <div className="aw-bench">
+        <div className="aw-nameplate">
+          {spent > 0 && <button className="aw-refund" aria-label={`Hoàn ${spent} điểm của ${spec.name}`} onClick={() => save(withLevels(data,kind,{}))}><RotateCcw/>{spent}</button>}
+          <h2>{spec.name}</h2><p>{spec.size ? 'Công trình' : spec.role}</p>
+        </div>
         <Workbench {...{ kind, faction, spec, rank, track }} levels={levels ?? {}} pick={setTrack} points={credits(data)}/>
-        {spent > 0 && <button className="aw-refund" aria-label={`Hoàn ${spent} điểm của ${spec.name}`} onClick={() => save(withLevels(data,kind,{}))}><RotateCcw/>{spent}</button>}
-        <Tuner {...{ data, kind, track, spec, save }}/>
+        <Tuner {...{ data, kind, track, save }}/>
       </div>
-      <Dossier key={faction+kind} {...{ kind, faction, spec, next }} base={profile(kind,{},faction)}/>
+      <Dossier key={faction+kind} {...{ kind, faction, spec }} base={profile(kind,{},faction)}/>
     </div>}
   </section>;
 }

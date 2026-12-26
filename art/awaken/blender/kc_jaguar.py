@@ -33,6 +33,19 @@ shovel(.62, .765, .1, .55)
 cyl((0, .73, .02), (0, .8, .02), .52, dark, n=26)
 aerial(0, -.45, .74, -.95, .85, 'body')
 
+# Tusks welded to the skirts and twin exhaust stacks at the back.
+for s in both:
+    for i in range(5):
+        z = -.79 + i * .39
+        cyl((s * 1.03, .52, z), (s * 1.24, .47, z + .07), .055, steel, .006, n=7)
+        cyl((s * 1.02, .52, z), (s * 1.06, .515, z + .01), .075, dark, n=8)
+    cyl((s * .5, .74, -1.12), (s * .5, 1.12, -1.2), .075, dark, n=12)
+    cyl((s * .5, 1.12, -1.2), (s * .5, 1.24, -1.3), .08, dark, .09, n=12)
+    cyl((s * .5, 1.238, -1.299), (s * .5, 1.242, -1.302), .07, hole, n=12)
+    for i in range(3):
+        cyl((s * .5, .82 + i * .1, -1.14 - i * .02), (s * .5, .85 + i * .1, -1.146 - i * .02), .09, red if i == 1 else steel, n=12)
+    # Second skin of plate over the bow.
+    solid([(s * a, y, z) for a, y, z in ((.5, .78, .78), (.98, .76, .7), (.5, .6, 1.24), (.98, .52, 1.26), (.5, .83, .8), (.98, .81, .72), (.5, .65, 1.28), (.98, .57, 1.3))], paint, .01)
 # Plough with a jaguar's jaw painted on it.
 for s in both:
     solid([(s * a, y, z) for a, y, z in ((.44, .3, 1.2), (.56, .3, 1.2), (.44, .42, 1.2), (.56, .42, 1.2), (.44, .24, 1.52), (.56, .24, 1.52), (.44, .38, 1.5), (.56, .38, 1.5))], dark, .012)
@@ -73,6 +86,13 @@ for x, z in ((-.2, -.52), (.2, -.52)):
     box(x, .97, z, .34, .19, .17, canvas, .03)
 bedroll(0, 1.1, -.55, .62, .06)
 log(0, .9, -.68, .9, .05, mat=green)
+# Cage of bars around the back of the turret.
+cage = [(math.sin(q) * .98, .02 - math.cos(q) * .92) for q in (-1.25 + 2.5 * i / 12 for i in range(13))]
+for y in (.88, .97, 1.06, 1.15, 1.24):
+    wire([(x, y, z) for x, z in cage], .015, dark, 5)
+for x, z in cage[::2]:
+    cyl((x, .86, z), (x, 1.27, z), .014, steel, n=5)
+    cyl((x * .62, .95, z * .62), (x, 1.0, z), .012, steel, n=4)
 hatch(.2, 1.12, -.06, .14)
 hatch(-.22, 1.1, -.08, .125, open_=1)
 machinegun(.2, 1.31, .1, .82, .16)
@@ -95,4 +115,4 @@ for i, s in enumerate(both):
         box(x + q * .088, .985, 2.55, .06, .12, .2, dark, .015)
     bone(f'barrel{i}')
     cyl((x, .985, 1.36), (x, .985, 1.41), .108, red, n=16)
-finish('kc-jaguar', scale=1.14)
+finish('kc-jaguar', scale=1.2)
