@@ -62,7 +62,6 @@ export class Commander {
   toggleMines() {
     if (this.mode !== 'mine' && !this.sappers.some(a => a.mines > 0)) { this.b.notify('Scorpion đã hết mìn'); this.refresh(); return; }
     this.setMode('mine');
-    if (this.mode) this.b.notify('Chọn vị trí đặt mìn',3);
   }
 
   private lay(p: Point) {

@@ -32,7 +32,7 @@ export function park(a: Actor, runway: Actor, bay: number) {
   a.oldX = a.x = runway.x + bay*1.55;
   a.oldZ = a.z = runway.z;
   a.oldAim = a.oldYaw = a.yaw = a.aim = a.side ? Math.PI : 0;
-  a.landed = true;
+  a.landed = a.fresh = true;
   a.lift = PARK_LIFT;
   a.moving = false;
   a.next = a.patrol = a.lastVictim = a.order = a.target = null;

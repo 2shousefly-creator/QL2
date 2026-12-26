@@ -1,8 +1,9 @@
-import { CELL, JET_ENERGY, artillery, ARTILLERY_AIM, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, SPECS, X, Z, clamp } from './arsenal';
 import { LOOKS } from './biomes';
 import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
+import { SEA_H, SEA_W, SEA_X, SEA_Z, type Field } from './fields';
 import { ready, visible, seenBy, elevation, upgradeOf } from './battle';
 import type { Commander } from './commander';
 import { DARK } from './recon';
@@ -136,7 +137,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   if (!placement && cmd.mode !== 'skill') for (const a of selected) {
     if (a.side) continue;
     const focus = a.order?.focus;
-    const goal = focus && visible(focus) ? focus : a.skillPoint ?? a.order?.center ?? a.order ?? a.rally;
+    const goal = focus && visible(focus) ? focus : a.digs[0] ?? a.order?.center ?? a.order ?? a.rally;
     if (goal) line(v.screenX(a.x),v.screenY(a.z),v.screenX(goal.x),v.screenY(goal.z),
       focus ? enemy : selected.length > 5 ? '#ddffff65' : '#ddffffbd');
   }
@@ -184,10 +185,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         bar(x, y, width, 1 - a.build / a.buildTime, amber);
       } else {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
-        if (chosen && artillery(a.kind) && a.locked > 0 && a.reload < ARTILLERY_AIM) {
-          const aim = Math.min(a.locked,ARTILLERY_AIM - Math.max(0,a.reload));
-          bar(x,y+5,width,aim/ARTILLERY_AIM,amber);
-        }
+        // A barrel on its way up, a launcher opening, a sapper at work.
+        if (chosen && a.digging) bar(x,y+5,width,a.digging/MINE_TIME,amber);
+        else if (chosen && a.spec.brace > 1 && a.posture > 0 && a.posture < 1) bar(x,y+5,width,a.posture,amber);
         const job = upgradeOf(a);
         if (a.upgrading && job && !a.side) {
           bar(x,y-6,width,1-a.upgrading/job[1],amber);
@@ -232,7 +232,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (!v.inView(p.x,p.z) || !b.explored(p)) continue;
     const color = a.side ? '#ff7457' : '#ffe795';
     ring(p.x,p.z,p.radius,color,'#fd421025',2);
-    ring(p.x,p.z,p.radius * t / (a.kind === 'super' ? STRIKE_WARNING : a.kind === 'leviathan' ? 2.5 : 1.5),color);
+    ring(p.x,p.z,p.radius * t / (STRIKE_WARNING),color);
     label(v.screenX(p.x),v.screenY(p.z),'⚠ ' + t.toFixed(1) + 's',color);
   }
   if (b.globalRally && !cmd.base && !placement) {
@@ -331,6 +331,21 @@ function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: nu
   ctx.restore();
 }
 
+// The coast from the shore map, one sample per world unit, with a pale line
+// of surf and deeper blue away from the land.
+function paintSea(ctx: CanvasRenderingContext2D, field: Field, water: string) {
+  const sheet = paintCanvas(SEA_W,SEA_H), image = sheet.createImageData(SEA_W,SEA_H), n = parseInt(water.slice(1),16);
+  const base = [n>>16,n>>8&255,n&255];
+  field.sea!.forEach((d,i) => {
+    if (d > .7) return;
+    const surf = Math.max(0,1-Math.abs(d+.4)/1.2), deep = Math.min(1,-d/26);
+    base.forEach((c,k) => { image.data[i*4+k] = (c*1.12-c*.38*deep)*(1-surf*.6)+205*surf*.6; });
+    image.data[i*4+3] = 255*Math.min(1,.7-d);
+  });
+  sheet.putImageData(image,0,0);
+  ctx.drawImage(sheet.canvas,-SEA_X,-SEA_Z,SEA_W,SEA_H);
+}
+
 // The terrain is static for a match. Cache the curved forest footprints
 // so animating fog doesn't redraw hundreds of paths on each radar update.
 const charts = new WeakMap<Landscape,HTMLCanvasElement>();
@@ -350,6 +365,7 @@ export function radarTerrain(land: Landscape) {
     ctx.stroke();
   }
   ctx.fillStyle = radar.water;
+  if (field.sea) paintSea(ctx,field,radar.water);
   if (field.crossings.length) for (let z=-Z;z<Z;z++) { const width = field.shore(z); ctx.fillRect(field.course(z)-width,z,2*width,1.2); }
   ctx.fillStyle = '#c3ae8c';
   for (const c of field.crossings) ctx.fillRect(c.x-6,c.z-(c.wide ? 4 : 2.4),12,c.wide ? 8 : 4.8);

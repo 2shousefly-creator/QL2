@@ -91,7 +91,9 @@ export function plant(land: Landscape): Card[] {
     for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) paved.add(key(p.x+i*road.width,p.z+j*road.width));
   const put = (sprite: Sprite, x: number, z: number, size: number, tint: number, kind: number) =>
     cards.push({sprite,x,z,size,tint,kind});
-  const wet = (x: number, z: number, gap: number) => field.bank(x,z) < gap;
+  // Beaches stay bare for a few paces.
+  const beach = field.sea ? 2.4 : 0;
+  const wet = (x: number, z: number, gap: number) => field.wet && field.bank(x,z) < gap+beach;
 
   let rand = seed(409+field.seed);
   // Undergrowth hides the foot of a cliff and roots it in the ground.
@@ -193,6 +195,16 @@ export function plant(land: Landscape): Card[] {
       roll < .8 ? pick(['boulder0','boulder1','boulder2'] as const,rand()) : roll < .93 ? 'pebble1' : pick(crowns,rand());
     put(sprite,x,z,.62+rand()*.42,.88+rand()*.24,sprite.startsWith('palm') ? TALL : SMALL);
   }
+  // Driftwood, stones and the odd palm along the beach.
+  if (field.sea) for (let i=0;i<2600;i++) {
+    const x = (rand()*2-1)*(X+4), z = (rand()*2-1)*(Z+4), d = field.bank(x,z), roll = rand();
+    if (d < -.7 || d > 5.5 || !field.crates.every(c => dist2(c,{x,z}) > 3) || near(x,z,.8)) continue;
+    if (d < .9 ? roll > .3 : roll > .42) continue;
+    claim(x,z);
+    const sprite: Sprite = d < .4 ? pick(['boulder0','boulder1','boulder2','reed0'] as const,rand()) : d < 2.4 ? pick(['pebble0','pebble1','pebble1','boulder2'] as const,rand()) :
+      roll < .07 ? pick(crowns,rand()) : roll < .1 ? 'log0' : pick(tufts,rand());
+    put(sprite,x,z,.6+rand()*.45,.86+rand()*.24,sprite.startsWith('palm') ? TALL : SMALL);
+  }
   // Jungle and cliffs wall in the arena without touching a walkable cell.
   const wall = (x: number, z: number, depth: number) => {
     const roll = rand();
@@ -207,7 +219,7 @@ export function plant(land: Landscape): Card[] {
       for (let x=-X-6;x<X+6;x+=1.5+rand()*.7) wall(x,s*(Z+out)+(rand()-.5),depth);
       for (let z=-Z;z<Z;z+=1.35+rand()*.6) wall(s*(X+out)+(rand()-.5),z,depth);
       if (!depth) for (let x=-X;x<X;x+=.8+rand()*.5) if (!wet(x,s*Z,.6)) put(pick(edge,rand()),x,s*(Z+.1+rand()*.5),.7+rand()*.4,.85+rand()*.25,SMALL);
-      if (!depth) for (let z=-Z;z<Z;z+=.8+rand()*.5) put(pick(edge,rand()),s*(X+.1+rand()*.5),z,.7+rand()*.4,.85+rand()*.25,SMALL);
+      if (!depth) for (let z=-Z;z<Z;z+=.8+rand()*.5) if (!wet(s*X,z,.6)) put(pick(edge,rand()),s*(X+.1+rand()*.5),z,.7+rand()*.4,.85+rand()*.25,SMALL);
     }
   }
   return cards.sort((a,b) => a.z-b.z);
@@ -284,6 +296,12 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
       blot(x+s*(w-.4),z,2.2+rand()*.8,1.1,EARTH,.62);
       blot(x+s*(w-.5),z,1.35,.95,SHADE,.34);
     }
+  }
+  // Sand along the shore, broader where the coast is flat.
+  if (field.sea) for (let x=-halfW+1;x<halfW;x+=1.6) for (let z=-halfH+1;z<halfH;z+=1.6) {
+    const d = field.bank(x,z);
+    if (d < -3 || d > 4.6) continue;
+    blot(x+(rand()-.5),z+(rand()-.5),2.3+rand()*1.3,1.9+rand(),EARTH,d < 2.4 ? .7 : .34);
   }
   for (const c of field.crates) blot(c.x,c.z,2.7,2.2,EARTH,.7);
   for (let i=0;i<330;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,1.2+rand()*4.8,.9+rand()*3,EARTH,.24+rand()*.46);

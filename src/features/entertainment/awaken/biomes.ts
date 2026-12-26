@@ -10,6 +10,8 @@ export type Look = {
   // `clump` is how much single tussocks differ.
   floor: { lush: Rgb; lawn: Mix; dry: Rgb; leaves: Rgb; earth: Mix; thin: Rgb; shade: Rgb; relief: number; lip: number; clump: number };
   water: { shallow: Rgb; bed: Rgb; far: Rgb; sky: Rgb; glint: Rgb; silt: Rgb; foam: Rgb; lap: number };
+  // Colour of the open sea from the beach to the deep.
+  sea: { sand: Rgb; shallow: Rgb; deep: Rgb };
   light: { sun: number; power: number; sky: number; ground: number; fill: number; exposure: number; shade: number };
   // Horizon, zenith and ground of the reflected sky.
   dome: readonly [Rgb, Rgb, Rgb];
@@ -30,6 +32,7 @@ export const LOOKS: Record<Biome, Look> = {
       thin:[1.08,.9,.68], shade:[.15,.2,.29], relief:.27, lip:.42, clump:.5 },
     water: { shallow:[.105,.1,.038], bed:[.013,.036,.022], far:[.008,.02,.008], sky:[.075,.12,.125], glint:[.8,.72,.5],
       silt:[.022,.024,.01], foam:[.27,.28,.19], lap:.4 },
+    sea: { sand:[.42,.34,.2], shallow:[.07,.3,.27], deep:[.008,.062,.1] },
     light: { sun:0xffdfb8, power:3.7, sky:0xb9d0f0, ground:0x77784a, fill:1.1, exposure:1.02, shade:.43 },
     dome: [[1.5,1.12,.74],[.34,.56,.95],[.2,.24,.09]],
     lift: 1.4,
@@ -42,6 +45,7 @@ export const LOOKS: Record<Biome, Look> = {
       thin:[.92,.82,.7], shade:[.24,.2,.27], relief:.18, lip:.32, clump:.2 },
     water: { shallow:[.1,.2,.17], bed:[.012,.085,.105], far:[.012,.03,.03], sky:[.1,.17,.2], glint:[.9,.82,.62],
       silt:[.03,.026,.012], foam:[.5,.5,.42], lap:.5 },
+    sea: { sand:[.62,.5,.34], shallow:[.1,.4,.38], deep:[.008,.085,.135] },
     light: { sun:0xffdfad, power:3.9, sky:0xc6d2e8, ground:0xa98055, fill:1.15, exposure:.98, shade:.46 },
     dome: [[1.7,1.24,.78],[.42,.62,.95],[.5,.35,.2]],
     lift: .35,
@@ -54,6 +58,7 @@ export const LOOKS: Record<Biome, Look> = {
       thin:[.82,.84,.88], shade:[.2,.27,.4], relief:.17, lip:.36, clump:.16 },
     water: { shallow:[.12,.2,.24], bed:[.01,.045,.075], far:[.02,.035,.05], sky:[.17,.24,.3], glint:[.95,.95,.95],
       silt:[.035,.045,.055], foam:[.62,.7,.76], lap:.85 },
+    sea: { sand:[.46,.47,.48], shallow:[.13,.29,.35], deep:[.012,.055,.1] },
     light: { sun:0xffeedb, power:3.25, sky:0xc3daff, ground:0x9aa6b8, fill:1.3, exposure:.95, shade:.36 },
     dome: [[1.35,1.2,1.05],[.42,.62,1],[.62,.68,.78]],
     lift: .2,
@@ -66,6 +71,7 @@ export const LOOKS: Record<Biome, Look> = {
       thin:[1.05,.9,.7], shade:[.16,.21,.31], relief:.26, lip:.42, clump:.5 },
     water: { shallow:[.085,.135,.085], bed:[.01,.05,.07], far:[.012,.03,.025], sky:[.1,.17,.215], glint:[.9,.86,.7],
       silt:[.02,.026,.018], foam:[.42,.47,.44], lap:.45 },
+    sea: { sand:[.55,.46,.31], shallow:[.08,.31,.33], deep:[.008,.062,.125] },
     light: { sun:0xffe5c0, power:3.8, sky:0xbcd6f7, ground:0x86864e, fill:1.12, exposure:1.02, shade:.42 },
     dome: [[1.5,1.18,.84],[.34,.58,1],[.28,.32,.12]],
     lift: 1.3,

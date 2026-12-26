@@ -104,6 +104,8 @@ export function thaw(b: Battle, f: Frozen) {
   f.camps.forEach((c,i) => fill(b.camps[i],c));
   f.crates.forEach((c,i) => fill(b.crates[i],c));
   b.shots = f.shots.map(s => unpack(s) as Shot);
+  // A round type that no longer exists lands as its closest kin.
+  for (const s of b.shots) if ((s.gun as string) === 'warhead') s.gun = 'nova';
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   [b.enemy.wave,b.enemy.choice,b.enemy.nextWave] = f.enemy;
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));

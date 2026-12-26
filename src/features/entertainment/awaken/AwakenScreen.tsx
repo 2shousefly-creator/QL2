@@ -8,7 +8,7 @@ import { timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP, type Setup } from './battle';
 import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
-import { MISSIONS, goalText, medalText, type MissionPlan } from './campaign';
+import { EDITION, MISSIONS, goalText, medalText, type MissionPlan } from './campaign';
 import { Commander } from './commander';
 import { Controls, RadarPanel, Squads, Stats } from './Hud';
 import { GoalIcon } from './icons';
@@ -20,6 +20,7 @@ import { medalsOf } from './rules';
 import { Battlefield } from './scene';
 import { loadSkins, preloadSkins } from './skins';
 import { loadNature } from './nature';
+import { loadVolumes } from './volumes';
 import { dropMatch, readMatch, type Saved } from './snapshot';
 import './awaken.css';
 
@@ -189,9 +190,9 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       frame = requestAnimationFrame(loop);
     };
 
-    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); })]).then(([nature, skins]) => {
+    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); }), loadVolumes()]).then(([nature, skins, volumes]) => {
       if (disposed || failed) return;
-      scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins);
+      scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins, volumes);
       resize();
       cmd.paused = document.hidden;
       setPhase(cmd.paused ? 'pause' : 'live');
@@ -219,6 +220,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
     cmd.mode === 'box' ? 'Kéo khung quanh quân cần chọn' :
     cmd.mode === 'global' || cmd.mode === 'rally' ? 'Chạm nơi tập kết' :
+    cmd.mode === 'mine' ? 'Chạm nơi gài mìn · còn ' + cmd.minesLeft : 
     b.alertUntil > b.time ? b.alert : '';
   const next = MISSIONS[plan.index+1];
   const promoted = report && report.after > report.before;
@@ -338,7 +340,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   };
   const play = (mission: number) => {
     dropMatch();
-    enter({ setup: { mission, seed: 1 + Math.floor(Math.random() * 1e6), faction: career.faction,
+    enter({ setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction: career.faction,
       rank: rankOf(career.stars).index, research: career.upgrades[career.faction] } });
   };
   const faction = match?.setup.faction ?? career.faction;

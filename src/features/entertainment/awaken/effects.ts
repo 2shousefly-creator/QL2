@@ -1,13 +1,15 @@
 import * as T from 'three';
 import { LIT } from './recon';
 import { domeActive } from './combat';
-import { ascent, descent, LAUNCH_TIME, cells, clamp, type Gun } from './arsenal';
+import { ascent, descent, LAUNCH_TIME, clamp, isShip, type Gun } from './arsenal';
+import { PITCH } from './view';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
+import { Debris, Volumes, type Cloud } from './volumes';
 
 const MAX = 1650;
-const SHAPES = 9;
-const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, MISSILE = 8;
+const SHAPES = 12;
+const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, MISSILE = 8, QUAD = 9, BOMB = 10, ARC = 11;
 
 // Noise is evaluated once, never per-fragment on a phone. Most of the sprites
 // are drawn with normal alpha. Hot particles add light in the same draw call.
@@ -77,6 +79,46 @@ function sprites() {
   ctx.fillStyle = '#ff5428'; ctx.fillRect(66,42,9,44);
   ctx.fillStyle = '#ffecd0'; ctx.fillRect(9,51,97,4);
   ctx.restore();
+  // A suicide drone from above: crossed arms, four rotor discs, a warhead.
+  ctx.save();
+  ctx.translate(QUAD*n+64,64);
+  ctx.strokeStyle = '#1b1f1b';
+  ctx.lineWidth = 9;
+  for (const a of [.7,2.44]) {
+    ctx.beginPath(); ctx.moveTo(-46*Math.cos(a),-46*Math.sin(a)); ctx.lineTo(46*Math.cos(a),46*Math.sin(a)); ctx.stroke();
+  }
+  for (const a of [.7,2.44,3.84,5.58]) {
+    ctx.fillStyle = '#c8d0c288'; ctx.beginPath(); ctx.arc(44*Math.cos(a),44*Math.sin(a),17,0,7); ctx.fill();
+    ctx.fillStyle = '#20241f'; ctx.beginPath(); ctx.arc(44*Math.cos(a),44*Math.sin(a),5,0,7); ctx.fill();
+  }
+  ctx.fillStyle = '#4c5638'; ctx.beginPath(); ctx.ellipse(0,0,27,15,0,0,7); ctx.fill();
+  ctx.fillStyle = '#b8402a'; ctx.beginPath(); ctx.ellipse(26,0,12,8,0,0,7); ctx.fill();
+  ctx.fillStyle = '#7b875c'; ctx.fillRect(-15,-6,24,5);
+  ctx.restore();
+  // A guided bomb with cruciform tail.
+  ctx.save();
+  ctx.translate(BOMB*n,0);
+  ctx.fillStyle = '#3b4a58';
+  for (const sign of [-1,1]) { ctx.beginPath(); ctx.moveTo(4,64+sign*40); ctx.lineTo(34,64+sign*12); ctx.lineTo(8,64+sign*10); ctx.closePath(); ctx.fill(); }
+  const steel = ctx.createLinearGradient(0,44,0,84);
+  steel.addColorStop(0,'#9fb0bd'); steel.addColorStop(.4,'#e6eef3'); steel.addColorStop(1,'#46525e');
+  ctx.fillStyle = steel; ctx.beginPath(); ctx.ellipse(66,64,56,18,0,0,7); ctx.fill();
+  ctx.fillStyle = '#ffce3d'; ctx.fillRect(88,47,7,34);
+  ctx.fillStyle = '#26303a'; ctx.beginPath(); ctx.ellipse(114,64,9,9,0,0,7); ctx.fill();
+  ctx.restore();
+  // Forked electricity from the left edge to the right one.
+  ctx.save();
+  ctx.translate(ARC*n,0);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [w,alpha] of [[17,.16],[8,.4],[3,1]] as const) {
+    const roll = seed(17);
+    ctx.lineWidth = w; ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+    ctx.beginPath(); ctx.moveTo(2,64);
+    for (let i=1;i<11;i++) ctx.lineTo(i*11.4,64+(roll()-.5)*50*(1-Math.abs(i/11-.5)*1.4));
+    ctx.lineTo(126,64); ctx.stroke();
+    ctx.lineWidth = w*.6; ctx.beginPath(); ctx.moveTo(46,58); ctx.lineTo(62,34); ctx.lineTo(80,26); ctx.moveTo(74,70); ctx.lineTo(90,94); ctx.lineTo(104,98); ctx.stroke();
+  }
+  ctx.restore();
   const tex = new T.CanvasTexture(ctx.canvas);
   tex.generateMipmaps = false;
   tex.minFilter = T.LinearFilter;
@@ -110,10 +152,10 @@ class Sprites {
           float a=spriteStyle.y;
           vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*vec2(centerScale.w,spriteStyle.x));
           vec4 p=modelViewMatrix*vec4(centerScale.xyz,1.);
-          if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5))
+          if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5 || spriteStyle.z>19.5))
             p+=modelViewMatrix*vec4(q.x,0.,q.y,0.);
           else p.xy+=q;
-          tex=vec2((position.x+.5+spriteStyle.z)/${SHAPES}.,position.y+.5);
+          tex=vec2((position.x+.5+mod(spriteStyle.z,20.))/${SHAPES}.,position.y+.5);
           gl_Position=projectionMatrix*p;
           color=tint;
           luminous=spriteStyle.w;
@@ -158,10 +200,11 @@ class Sprites {
 
 const fresh = () => ({
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, turn: 0, age: 0, life: 0,
-  shape: 0, size: 0, growth: 0, color: 0, opacity: 0, glow: 0, gravity: 0,
+  shape: 0, size: 0, growth: 0, wide: 0, color: 0, opacity: 0, glow: 0, gravity: 0,
 });
-const hot = (g: Gun | undefined) => g === 'burst' || g === 'sniper';
-const energy = (g?: Gun) => g === 'pulse' || g === 'plasma' || g === 'nova';
+// Shapes numbered from here lie flat on the ground.
+const FLAT = 20;
+const energy = (g?: Gun) => g === 'pulse' || g === 'nova';
 
 // Atlas and the smaller shields of protected allies share one draw call.
 class Domes {
@@ -226,17 +269,26 @@ class Domes {
 }
 
 
+type Boom = { dirt?: number; shards?: number; cold?: boolean; scar?: number; linger?: number; heat?: number; smoke?: number; wet?: boolean };
+const SOOT = 0x5a534e, STEAM = 0xe9f5ff;
+
 export class Effects {
   private sprites: Sprites;
+  private volumes: Volumes;
+  private debris: Debris;
   private pool = Array.from({ length: MAX }, fresh);
   private count = 0;
   private recycle = 0;
   private last = -1;
+  // Delays everything emitted while it is set, for chains of explosions.
+  private wait = 0;
   shake = 0;
   private domes: Domes;
-  constructor(scene: T.Scene, private soil: { dust: number; dirt: number; scar: number }) {
+  constructor(scene: T.Scene, private soil: { dust: number; dirt: number; scar: number }, sheet: T.Texture) {
+    this.volumes = new Volumes(scene,sheet);
     this.sprites = new Sprites(scene);
     this.domes = new Domes(scene);
+    this.debris = new Debris(scene);
   }
 
   private emit(shape: number, x: number, y: number, z: number, size: number, growth: number,
@@ -245,59 +297,83 @@ export class Effects {
     p.x = x; p.y = y; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz; p.gravity = gravity;
     p.shape = shape; p.size = size; p.growth = growth; p.glow = glow;
-    p.age = 0; p.life = life; p.color = color; p.opacity = opacity;
+    p.age = -this.wait; p.life = life; p.color = color; p.opacity = opacity;
+    p.wide = 0;
     p.spin = Math.random() * 6.28;
     p.turn = Math.random() * 1.5 - .75;
     return p;
   }
 
-  private sparks(x: number, y: number, z: number, n: number, power: number) {
+  private cloud(book: Parameters<Volumes['add']>[0], x: number, y: number, z: number, size: number, life: number, tint: number, extra: Partial<Cloud> = {}) {
+    const p = this.volumes.add(book,x,y,z,size,life,tint,extra);
+    p.age -= this.wait;
+    return p;
+  }
+
+  private shock(power: number) { if (!this.wait) this.shake = Math.max(this.shake,power); }
+
+  private sparks(x: number, y: number, z: number, n: number, power: number, cold = false) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, v = power * (.28 + Math.random());
       this.emit(SPARK, x, y, z, .083 + Math.random() * .102, 0, .39 + Math.random() * .59,
-        i % 2 ? 0xffa531 : 0xffed9c, 1, .92, Math.cos(a) * v, Math.random() * power * 1.45, Math.sin(a) * v, 14);
+        cold ? i % 2 ? 0x5fc8ff : 0xd9fbff : i % 2 ? 0xffa531 : 0xffed9c, 1, .92, Math.cos(a) * v, Math.random() * power * 1.45, Math.sin(a) * v, 14);
     }
   }
 
-  private blast(x: number, y: number, z: number, size: number, ruin: boolean, radius = 0) {
-    const rand = Math.random;
-    this.emit(HALO, x, y + .35, z, size * 5, size * 3, .38, 0xff8329, 1, 1);
-    this.emit(FIRE, x, y + .5, z, size * 1.55, size * 1.3, .22, 0xfff9cf, 1, .88);
-    if (y < 3.2) {
-      this.emit(WAVE, x, .25, z, size * .9, Math.max(size * 4.2,radius * 2.2), .52, 0xffdd92, .73, .59);
-      this.emit(CRATER, x, .224, z, size * 2.9, .4, ruin ? 23 : 8, 0x211711, .94);
-      this.emit(CRATER, x, .24, z, size * 4.6, size * 1.8, .28, 0xff862a, 1, 1);
-      if (ruin && size > 1.15) {
-        // A wreck smoulders for a few seconds after the initial blast.
-        for (let i = 1; i <= 14; i++) {
-          const t = .26 * i;
-          const px = x + (rand() - .5) * size, pz = z + (rand() - .5) * size;
-          this.emit(CLOUD, px, .48, pz, size * .61, size, 2.5, 0x3f3a36, .63, 0, .88, 1.6, .25).age = -t;
-          this.emit(FIRE, px, .45, pz, size * (1 - i / 18), .14, .73, 0xff7417, .97, .5, .16, 1.17).age = -t;
+  // Direction of a line on the tilted ground as an angle on the screen.
+  private slant(dx: number, dz: number, dy = 0) { return Math.atan2(dy*Math.cos(PITCH)-dz*Math.sin(PITCH),dx); }
+
+  private ring(x: number, z: number, from: number, to: number, life: number, color: number, opacity = .8, glow = .7) {
+    this.emit(WAVE,x,.26,z,from*2,(to-from)*2,life,color,opacity,glow);
+  }
+
+  // One full explosion with a visible radius `r` in world units.
+  private boom(x: number, y: number, z: number, r: number, {dirt = 1, shards = 0, cold = false, scar = 1, linger = 0, heat = 1.15, smoke = SOOT, wet = false}: Boom = {}) {
+    const low = y < 2.1, size = r/.72, chill = Number(cold), rand = Math.random;
+    this.emit(HALO,x,y+.4,z,r*5.6,r*1.4,.15,cold ? 0xd6f3ff : 0xfff1cf,1,1);
+    this.emit(HALO,x,y+.5,z,r*3.9,r*2.6,.55,cold ? 0x2f8dff : 0xff7422,.8,1);
+    if (low) {
+      this.cloud('blast',x,.12,z,size,1.05+r*.27,smoke,{ growth:size*.2, vx:.3, vy:.1, heat, cold:chill });
+      this.emit(CRATER,x,.25,z,r*4.4,r*2,.42,cold ? 0x3f9dff : 0xff8a2c,1,1);
+      this.ring(x,z,r*.3,r*1.75,.34+r*.05,cold ? 0xa7e6ff : 0xffe3b0,.7,.6);
+      if (wet) this.spout(x,z,r*1.1);
+      else {
+        if (dirt > 0) {
+          this.cloud('dirt',x+(rand()-.5)*r*.4,.1,z-.2,size*(.85+rand()*.3)*dirt,.85+r*.16,this.soil.dirt,{ growth:size*.24, vx:.2 });
+          for (let i=0;i<5;i++) {
+            const a = i*1.257+rand(), u = Math.cos(a), v = Math.sin(a);
+            this.cloud('puff',x+u*r*.4,.35,z+v*r*.4,r*.46,1.1+rand()*.6,this.soil.dust,{ growth:r*.75, opacity:.6, vx:u*r*2.4, vz:v*r*2.4, vy:.4, drag:2.6 });
+          }
         }
+        if (scar) this.emit(CRATER,x,.224,z,r*2.1,.3,6+r*5*scar,this.soil.scar,.9);
       }
+    } else {
+      this.cloud('air',x,y,z,size,.95+r*.25,smoke,{ growth:size*.24, vx:.35, vy:.35, heat, cold:chill });
+      this.emit(WAVE,x,y,z,r*.5,r*3,.3,cold ? 0xa7e6ff : 0xffdca6,.55,.7);
     }
-    const n = ruin ? 12 : 6;
-    for (let i = 0; i < n; i++) {
-      const a = i * 2.4, vx = Math.cos(a) * size, vz = Math.sin(a) * size;
-      const life = .4 + rand() * .48;
-      const dark = i % 2 ? 0x2d2b2a : 0x575352;
-      this.emit(CLOUD, x + vx * .33, y + .23, z + vz * .33, size, size * 1.54,
-        ruin ? 3 + rand() * 1.2 : 1.75, dark, .84, 0, .63 + vx * .39, .6 + rand() * 1.12, vz * .46);
-      this.emit(FIRE, x, y + .16, z, size * (.57 + rand()), size * .53, life,
-        i % 2 ? 0xff6717 : 0xffb524, .98, .4, vx * .96, rand() * 2.3, vz * .96);
-      if (y <= 2) this.emit(CLOUD, x, .49, z, size * 1.15, size * 1.7, .94, this.soil.dust, .46, 0, vx * 2, .21, vz * 2);
-      if (ruin) {
-        this.emit(SPARK, x, y + .3, z, .29, .11, 1.51, 0x342822, 1, 0, vx * 2.4, 3 + rand() * 5, vz * 2.4, 13);
-        // Secondary detonations start after the pressure wave has passed.
-        if (i % 3 === 0) {
-          const p = this.emit(FIRE, x + vx * .45, y, z + vz * .45, size * .72, size, .81, 0xff8a18, .9, .49, 0, 2, 0);
-          p.age = -rand() * .46;
-        }
-      }
+    this.sparks(x,y+.16,z,Math.round(6+r*5),3.4+r*1.6,cold);
+    if (shards && !this.wait) this.debris.burst(x,Math.max(.4,y),z,shards,2.6+r*1.3,.16+r*.07);
+    for (let i=0;i<linger;i++) {
+      const p = this.cloud('puff',x+(rand()-.5)*r,.6+Math.max(0,y-1)+rand()*.4,z+(rand()-.5)*r*.6,r*.52,1.9+rand()*.9,smoke,{ growth:r*.95, opacity:.8, vx:.55, vy:1.15+rand()*.7, vz:.1 });
+      p.age -= .45+i*.26;
     }
-    this.sparks(x, y + .16, z, ruin ? 24 : 11, ruin ? 7 : 5);
-    this.shake = Math.max(this.shake, Math.min(.21, size * .055));
+    this.shock(Math.min(.26,r*.05));
+  }
+
+  private spout(x: number, z: number, r: number) {
+    this.cloud('splash',x,.06,z,r/.62,.95+r*.2,STEAM,{ growth:r*.2 });
+    for (let i=0;i<2;i++) this.emit(WAVE,x,.09,z,r*.5,r*(2.6+i*1.6),.9+i*.5,0xe6f7ff,.6,.15).age -= i*.14;
+    this.emit(FLAT+CLOUD,x,.08,z,r*1.5,r*1.6,1.9,0xe9f8ff,.62,.05);
+    for (let i=0;i<Math.min(16,5+r*5);i++) {
+      const a = i*2.4, v = r*(.5+Math.random()*1.3);
+      this.emit(SPARK,x,.3,z,.08+Math.random()*.09,0,.7+Math.random()*.45,0xf2fbff,.95,.35,Math.cos(a)*v,3+r*(1.4+Math.random()*2.2),Math.sin(a)*v,13);
+    }
+  }
+
+  // A patch of flames that keeps burning, with soot rising from it.
+  private blaze(x: number, y: number, z: number, size: number, seconds: number, cold = false) {
+    this.cloud('flame',x,y,z,size,seconds,0x3a3230,{ loop:21+Math.random()*7, from:Math.random(), heat:1.05, cold:Number(cold), spin:0 });
+    this.emit(CRATER,x,.25,z,size*2.5,0,seconds,cold ? 0x2a7cff : 0xff6a1c,.5,1).turn = 0;
   }
 
   private column(x:number,z:number,bottom:number,top:number,width:number,color:number,pitch:number) {
@@ -307,89 +383,60 @@ export class Effects {
       Math.PI*.5,k===1 ? 0xf4ffff : color,k===5 ? .24 : k===2 ? .57 : 1,1);
   }
 
-  // A fast pressure front rolls into slower, rising billows. Delay the
-  // embers so the hot core does not wash out the subsequent smoke.
-  private firestorm(x:number, z:number, radius:number, cold:boolean, heavy:boolean) {
-    const n = heavy ? 18 : 30;
-    const tint = cold ? 0x7ae8ff : 0xff9428;
-    const size = heavy ? 1.65 : 2.55;
-    for (let i=0;i<n && this.count<MAX*.93;i++) {
-      const phi = i*2.4, u = Math.cos(phi), v = Math.sin(phi);
-      const d = radius*(.08+.62*Math.random()), age = -.08-.38*d/radius;
-      const px = x+u*d, pz = z+v*d;
-      const up = 1.7+Math.random()*2.7;
-      this.emit(CLOUD,px,.58,pz,size,size*1.8,2.35+Math.random()*1.25,
-        cold ? 0x505e70 : i%2 ? 0x362b2a : 0x6e5140,.84,0,.86+u*.74,up,v*.94).age=age-.27;
-      this.emit(FIRE,px,.72,pz,size*1.39,size*.71,.94+Math.random()*.66,
-        i%3 ? tint : cold ? 0x378aff : 0xff411b,.94,.72,u*1.1,up*.74,v*1.1).age=age;
-      this.emit(SPARK,px,.79,pz,.22,-.14,1.82,tint,1,.95,u*3,up*2.4,v*3,6).age=age-.41;
-      if (i%3===0) this.emit(HALO,px,1.4,pz,size*3.6,-size*2,.72,0xffb258,.81,1,0,up).age=age-.52;
-    }
-  }
-
+  // The two superweapons. The shock front follows the damage radius.
   private detonate(e: Impact) {
-    const {x,y,z} = e;
-    // Shock fronts follow the damage radius. Keep the bright core and
-    // particle sprites at the same scale as the models on the battlefield.
-    const r = cells(e.size);
-    const space = e.gun === 'orbital';
-    const tint = space ? 0x63ddff : 0xff9231;
-    this.shake = Math.max(this.shake,space ? .55 : .63);
-    this.firestorm(x,z,e.size,space,false);
-    // A short white-hot core, rolling ground surge and slower outer front.
-    this.emit(HALO,x,y+2,z,r*4,e.size*2,.28,0xfffbf4,.95,1);
-    this.emit(WAVE,x,.35,z,r,e.size*2.38,1.27,space?0x8ceaff:0xffb74a,.89,.88);
-    for (let i=0;i<44;i++) {
-      const a=i*2.4, u=Math.cos(a), v=Math.sin(a), d=e.size*(.76+Math.random()*.29);
-      const mist = this.emit(CLOUD,x+u*d*.3,.47,z+v*d*.3,1.98,4.55,1.48+Math.random(),
-        space ? 0x65889c : 0xb08659,.75,0,u*d*.51,1.1+Math.random(),v*d*.51);
-      mist.age = -.19 - (i%5)*.026;
-      const debris = this.emit(SPARK,x+u,.74,z+v,.22,.13,1.84,space ? 0xc9ffff : 0xffb038,1,.71,
-        u*d*.54,5+Math.random()*8,v*d*.54,12);
-      debris.age=-.04*(i%4);
+    const {x,z} = e, R = e.size, space = e.gun === 'orbital', rand = Math.random;
+    const tint = space ? 0x58cfff : 0xffa33a, smoke = space ? 0x66788a : 0x6b5648;
+    this.shake = Math.max(this.shake,space ? .58 : .7);
+    this.emit(HALO,x,3,z,R*4.6,R,.34,0xffffff,1,1);
+    this.emit(HALO,x,4,z,R*3.2,R*1.6,1.5,space ? 0x2a86ff : 0xff6a1e,.95,1);
+    this.emit(CRATER,x,.25,z,R*2.6,R*.7,2.6,tint,1,1);
+    this.emit(CRATER,x,.224,z,R*1.7,.6,30,0x1d1613,.95);
+    for (let i=0;i<3;i++) this.emit(WAVE,x,.3,z,R*.5,R*(2.5+i*.6),1+i*.32,i ? tint : 0xffffff,.95,.9).age = -i*.13;
+    this.cloud('blast',x,.2,z,R*.78,3.4,smoke,{ growth:R*.12, heat:1.4, cold:Number(space) });
+    for (let i=0;i<26;i++) {
+      const a = i*2.39996, d = R*Math.sqrt((i+1)/27)*.88, s = R*(.2+rand()*.1);
+      this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.5+rand()*.9,i%3 ? smoke : this.soil.dirt,{ growth:s*.35, heat:1.3-.35*d/R, cold:Number(space), age:-.05-.5*d/R });
     }
-    this.emit(HALO,x,y+1,z,r*3,r,.56,tint,1,1);
-    this.emit(CRATER,x,.24,z,r*2,.5,24,0x231a1a,.88);
-    for (let i=0;i<3;i++) {
-      this.emit(WAVE,x,.31,z,r*.42,e.size*2.4,.91+i*.34,tint,1,.86).age = -i*.16;
+    for (let i=0;i<24;i++) {
+      const a = i*.2618, u = Math.cos(a), v = Math.sin(a), f = R*(1.15+rand()*.3);
+      this.cloud('puff',x+u*R*.3,.7,z+v*R*.3,R*.13,2.1+rand()*.9,this.soil.dust,{ growth:R*.2, opacity:.85, vx:u*f*1.5, vz:v*f*1.5, vy:.6, drag:1.5, age:-.1 });
     }
-    for (let i=0; i<28; i++) {
-      const u = Math.sin(i*2.4), v = Math.cos(i*2.4);
-      this.emit(CLOUD,x+u,.4,z+v,2.7,3.8,2.1,space?0x788998:0xb69471,.69,0,u*r*.63,.53,v*r*.63);
-      this.emit(SPARK,x,y+.6,z,.23,0,1.47,tint,1,1,u*r,Math.random()*10,v*r,8);
+    for (let i=0;i<16;i++) {
+      const a = i*2.4, d = R*(.2+.65*rand());
+      this.wait = .7+rand()*.5;
+      this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,1.5+rand()*1.3,3.5+rand()*4,space);
     }
+    this.wait = 0;
+    for (let i=0;i<46;i++) {
+      const a = i*2.4, v = R*(.5+rand()*.9);
+      this.emit(SPARK,x,1.2,z,.16+rand()*.14,0,1.3+rand()*.8,i%3 ? tint : 0xffffff,1,.9,Math.cos(a)*v,7+rand()*15,Math.sin(a)*v,13);
+    }
+    this.debris.burst(x,1,z,54,11,.5);
     if (space) {
-      // Collapsing plasma corona and fragments left by the orbital column.
-      for (let j=0;j<10;j++) {
-        this.emit(WAVE,x,.55+j*.95,z,r*1.48,-r,1.1,0x6fddff,.84,1,0,3).age=-j*.038;
-        this.emit(HALO,x,1+j*1.76,z,r*1.35,1,.75,0x3fcfff,.92,1,0,5).age=-j*.019;
+      for (let j=0;j<11;j++) {
+        this.emit(WAVE,x,.6+j*1.5,z,R*.62,-R*.3,1.1,0x6fddff,.84,1,0,3).age = -j*.038;
+        this.emit(HALO,x,1+j*2.1,z,R*.55,1,.85,0x3fcfff,.92,1,0,5).age = -j*.019;
       }
-      for (let i=0;i<32;i++) {
-        const u = Math.sin(i*2.4), v = Math.cos(i*2.4), d = Math.random()*e.size;
-        this.emit(HALO,x+u*d,1,z+v*d,3,1,1.36,0x31a9ff,1,1,-u,3,-v).age = -d*.09;
-        this.emit(SPARK,x+u*d,.4,z+v*d,.26,-.12,1.23,0xb9fcff,1,1,.2,7+Math.random()*7,.2).age = -d*.09;
+      for (let i=0;i<34;i++) {
+        const a = rand()*6.28, d = R*(.15+rand()*.85), p = this.emit(FLAT+ARC,x+Math.cos(a)*d,.4,z+Math.sin(a)*d,3.4+rand()*3.4,0,.16+rand()*.16,0xaeeaff,1,1);
+        p.wide = .34; p.turn = 0; p.age = -rand()*1.9;
       }
       return;
     }
-    // A delayed rising column rolls out into a cap, with the hot core
-    // fading first, leaving a longer-lived ash plume.
-    for (let i=0;i<30;i++) {
-      const a=i*2.39996, dx=Math.sin(a), dz=Math.cos(a);
-      this.emit(CLOUD,x+dx*r*.73,10+Math.sin(a*3),z+dz*r*.73,3.36,5.65,5.3,
-        i%2?0x503e33:0x806857,.91,0,dx*1.05,1.38,dz*1.05).age=-1.12-(i%7)*.047;
-      this.emit(FIRE,x+dx*r*.66,9,z+dz*r*.66,2.8,2,1.61,0xff7531,.85,.55,dx,1.26,dz).age=-.94;
+    // The stem climbs out of the fire and rolls into a cap.
+    for (let i=0;i<15;i++) {
+      const h = i*.95;
+      this.cloud('puff',x+.5*Math.sin(i*2),h+.6,z,R*.17,3.6+rand()*.6,smoke,{ growth:R*.07, vx:.3, vy:1.4, age:-.25-i*.05 });
+      if (i%2) this.cloud('air',x+.4*Math.sin(i*3),h+.8,z,R*.15,1.8,smoke,{ vy:2, heat:1.3, age:-.2-i*.05 });
     }
-    for (let i=0;i<22;i++) {
-      const h = i*.44;
-      this.emit(CLOUD,x+.36*Math.sin(i),h+.3,z,2.55,2.86,3.8,0x55443c,.92,0,.35,.97,.18).age = -i*.046;
-      this.emit(FIRE,x,h+.8,z,2.35,1.6,1.56,0xff8025,.92,.59,0,1.39).age = -i*.046;
+    for (let i=0;i<20;i++) {
+      const a = i*2.39996, d = R*(.1+.27*Math.sqrt(i/20)), h = 13.5+rand()*3.2;
+      this.cloud('air',x+Math.cos(a)*d,h,z+Math.sin(a)*d,R*(.2+rand()*.06),3.9+rand()*1.1,smoke,{ growth:R*.09, vx:Math.cos(a)*1.5+.3, vz:Math.sin(a)*1.1, vy:1.25, heat:1.35, age:-.72-rand()*.3 });
     }
-    for (let i=0;i<34;i++) {
-      const u = Math.cos(i*2.4), v = Math.sin(i*2.4), d = 1.6+Math.random()*2.7;
-      this.emit(CLOUD,x+u*d,9+Math.random()*2,z+v*d,4,3.1,5.2,i%2?0x443632:0x725b4a,.94,
-        0,.46+u*.81,.88,v*.81).age = -.82-d*.08;
-      this.emit(FIRE,x+u*d,8.81,z+v*d,3.7,1.4,1.86,i%2?0xffb439:0xff5919,.97,.54,
-        u*.9,1.4,v*.9).age = -.74-d*.08;
+    for (let i=0;i<14;i++) {
+      const a = i*.449;
+      this.cloud('puff',x+Math.cos(a)*R*.34,12.4,z+Math.sin(a)*R*.34,R*.15,4.6+rand(),smoke,{ growth:R*.13, vx:Math.cos(a)*1.7+.3, vz:Math.sin(a)*1.3, vy:1, age:-1.15-rand()*.2 });
     }
   }
 
@@ -408,9 +455,9 @@ export class Effects {
           this.sprites.draw(HALO,a.x,h,a.z,5.5,5.5,0,0xff8c25,.95,1);
           if (dt>0) {
             const dx=Math.sin(now*74), dz=Math.cos(now*74);
-            this.emit(FIRE,a.x,h,a.z,1.42,1.14,.42,0xffbc48,.98,.68,dx,-4,dz);
-            this.emit(CLOUD,a.x,h-.2,a.z,1.36,2.64,2.34,0xd1c9b7,.83,0,dx*.45,-1.4,dz*.45);
-            if (lift<11) this.emit(CLOUD,a.x+dx,1.25,a.z+dz,1.71,3.39,1.9,0xb3a38c,.74,0,dx*4,.79,dz*4);
+            this.volumes.add('air',a.x,h-.6,a.z,.9,.55,0x6d6158,{ growth:1, heat:1.4, vx:dx, vy:-5, vz:dz });
+            this.volumes.add('puff',a.x,h-1.4,a.z,.85,2.4,0xd9d2c6,{ growth:1.7, opacity:.9, vx:dx*.5, vy:-1.2, vz:dz*.5 });
+            if (lift<11) this.volumes.add('puff',a.x+dx,.8,a.z+dz,1.1,1.9,0xc4b7a4,{ growth:2.4, opacity:.85, vx:dx*8, vy:.4, vz:dz*8, drag:1.4 });
           }
         }
       } else {
@@ -440,278 +487,431 @@ export class Effects {
       const h=descent(t)+3.2;
       this.column(p.x,p.z,h,h+5.5,.97,0xff8c33,pitch);
       this.sprites.draw(HALO,p.x,h-2,p.z,4,4,0,0xff7023,.82,1);
-      if (dt>0) this.emit(CLOUD,p.x,h+.48,p.z,1.12,1.27,.87,0xe6d6be,.69,0,.2,3.16);
+      if (dt>0) this.volumes.add('puff',p.x,h+2,p.z,.9,1.2,0xe6d6be,{ growth:1.2, opacity:.8, vy:3 });
     }
   }
 
-  private ion(x: number,y: number,z: number,r: number) {
-    this.emit(HALO,x,y,z,r*3.3,r,.33,0x46baff,1,1);
-    this.emit(FIRE,x,y,z,r*.83,r*.45,.24,0xd9ffff,.95,.91);
-    this.emit(WAVE,x,.27,z,r*.33,r*1.97,.44,0x4fceff,.87,.91);
-    for (let i=0;i<10;i++) {
-      const angle=i*2.4;
-      this.emit(SPARK,x,y,z,.11,0,.51,0x95faff,1,.98,Math.sin(angle)*4,Math.random()*4,Math.cos(angle)*4,8);
-    }
-    this.emit(CLOUD,x,y,z,r,r,1.28,0x555e77,.53,0,.62,.94);
+  private ion(x: number, y: number, z: number, r: number) {
+    this.emit(HALO,x,y,z,r*4.4,r,.3,0x46baff,1,1);
+    this.cloud(y < 2 ? 'blast' : 'air',x,y < 2 ? .1 : y,z,r*1.15,.85+r*.1,0x5a6675,{ heat:1.05, cold:1, growth:r*.2 });
+    this.emit(WAVE,x,.27,z,r*.4,r*2.3,.36,0x7fdcff,.87,.91);
+    this.sparks(x,y,z,9,4.2,true);
+    for (let i=0;i<4;i++) this.arc(x,y,z,Math.random()*6.28,r*(1.1+Math.random()*.9),i*.05);
   }
 
-  // A round that found no target throws up dirt, or a spout over the river.
+  private arc(x: number, y: number, z: number, angle: number, length: number, delay = 0) {
+    const p = this.emit(ARC,x+Math.cos(angle)*length*.5,y+Math.sin(angle)*length*.32,z,length,0,.09+Math.random()*.12,0xc4f1ff,1,1);
+    p.spin = angle; p.turn = 0; p.wide = .42; p.age -= delay;
+  }
+
+  // A round that found no target throws up dirt, or a spout over water.
   // The size follows the calibre, so a stray shell reads as a near miss.
   private splash(e: Impact) {
     const {x,z,gun} = e, heading = e.bearing ?? 0, fx = Math.sin(heading), fz = Math.cos(heading);
-    const shell = gun === 'cannon' || gun === 'howitzer' || gun === 'rocket' || gun === 'fusion' || gun === 'warhead';
-    const n = shell ? 11 : energy(gun) || gun === 'grenade' ? 6 : 3;
-    const size = shell ? 1 : n === 6 ? .72 : .38;
-    if (e.wet) {
-      this.emit(WAVE,x,.2,z,size*.7,size*3.4,.8,0xd7f3ff,.66,.2);
-      for (let i=0;i<n;i++) {
-        const a = i*2.4, u = Math.cos(a), v = Math.sin(a);
-        this.emit(CLOUD,x+u*.2,.4,z+v*.2,size*.62,size*.9,.62+Math.random()*.3,0xe4f6ff,.74,0,u*size*1.1,size*(4.2+Math.random()*3),v*size*1.1,11);
-      }
+    const big = gun === 'howitzer' || gun === 'fusion' || gun === 'naval' || gun === 'bomb' || gun === 'nova';
+    const shell = big || gun === 'cannon' || gun === 'rocket' || gun === 'salvo' || gun === 'drone' || gun === 'pulse';
+    if (e.wet) { this.spout(x,z,big ? 1.9 : shell ? 1.2 : energy(gun) || gun === 'grenade' ? .8 : .42); if (gun === 'fusion') this.boom(x,.3,z,1.6,{ dirt:0, scar:0 }); return; }
+    if (shell) {
+      this.boom(x,.3,z,big ? 1.75 : gun === 'salvo' ? 1.05 : 1.15,{ cold:energy(gun), dirt:1.15, heat:big ? 1.1 : .9 });
       return;
     }
-    if (shell) {
-      this.emit(HALO,x,.7,z,3.1,1.2,.2,0xffa04a,.9,1);
-      this.emit(FIRE,x,.5,z,1.15,.9,.24,0xffc65a,.96,.6,0,1.4);
-      this.emit(WAVE,x,.25,z,.6,3.1,.4,0xe9cfa0,.5,.3);
-      this.shake = Math.max(this.shake,.045);
-    } else if (energy(gun)) this.emit(HALO,x,.5,z,2.1,.5,.2,0x6bd2ff,.9,1);
-    this.emit(CRATER,x,.224,z,size*2,.2,shell ? 7 : 3.4,this.soil.scar,shell ? .72 : .5);
-    for (let i=0;i<n;i++) {
-      // Clods fly on along the line of fire, the lighter dust hangs behind.
-      const a = i*2.4, u = Math.cos(a)*.8+fx*.7, v = Math.sin(a)*.8+fz*.7, up = .5+Math.random();
-      this.emit(CLOUD,x+u*.24,.34,z+v*.24,size*.74,size*1.5,.8+Math.random()*.5,i%2 ? this.soil.dust : this.soil.dirt,.72,0,
-        u*size*1.5,size*(1.5+up*1.6),v*size*1.5,1.6);
-      if (shell || i<2) this.emit(SPARK,x,.4,z,.09+Math.random()*.1,0,.62+Math.random()*.4,this.soil.dirt,1,0,
-        u*size*3.4,size*(3.4+up*3.4),v*size*3.4,13);
+    const size = gun === 'sniper' || gun === 'grenade' ? .8 : .5;
+    this.cloud('dirt',x,.08,z,size*1.15,.55+Math.random()*.2,Math.random() < .5 ? this.soil.dust : this.soil.dirt,{ vx:fx*.8, vz:fz*.8, opacity:.92 });
+    this.emit(CRATER,x,.224,z,size*1.3,.2,3.4,this.soil.scar,.5);
+    for (let i=0;i<3;i++) this.emit(SPARK,x,.3,z,.07+Math.random()*.06,0,.4+Math.random()*.3,this.soil.dirt,1,0,
+      fx*2.6+(Math.random()-.5)*2.4,2.4+Math.random()*2.6,fz*2.6+(Math.random()-.5)*2.4,13);
+  }
+
+  // Loss of a unit or building.
+  private ruin(e: Impact) {
+    const {x,y,z} = e, a = e.wreck;
+    if (!a) { this.boom(x,y,z,1+e.size,{ shards:8, linger:2 }); return; }
+    const {spec} = a, r = spec.radius;
+    if (spec.group === 0) {
+      this.cloud('puff',x,.5,z,.5,.8,this.soil.dust,{ growth:.6, opacity:.55, vy:.4 });
+      if (a.burnUntil > 0) this.blaze(x,.15,z,.7,2.2);
+      return;
     }
+    if (spec.size) {
+      // The structure collapses in a chain of blasts under a wall of dust.
+      this.boom(x,1,z,r*1.15,{ shards:26, linger:3, heat:1.3 });
+      for (let i=0;i<7;i++) {
+        this.wait = .12+i*.13;
+        const u = (Math.random()-.5)*r*1.7, v = (Math.random()-.5)*r*1.5;
+        this.boom(x+u,.8,z+v,1.2+Math.random()*r*.32,{ dirt:.7, scar:0 });
+      }
+      this.wait = .1;
+      for (let i=0;i<14;i++) {
+        const q = i*2.4, u = Math.cos(q), v = Math.sin(q);
+        this.cloud('puff',x+u*r*.7,.6,z+v*r*.7,1.2+r*.24,2.2+Math.random()*1.3,this.soil.dust,{ growth:2.4, opacity:.8, vx:u*4, vz:v*4, vy:.5, drag:1.8 });
+      }
+      for (let i=0;i<5;i++) {
+        this.wait = .5+i*.2;
+        this.blaze(x+(Math.random()-.5)*r*1.4,.15,z+(Math.random()-.5)*r*1.2,1+Math.random()*.8,4+Math.random()*3);
+      }
+      this.wait = 0;
+      this.smoulder(x,z,r*.6,9);
+      this.shock(.34);
+      return;
+    }
+    if (isShip(a.kind)) {
+      this.boom(x,.7,z,1.5+r*.8,{ shards:16, dirt:0, scar:0, linger:4, heat:1.3 });
+      const u = Math.sin(a.yaw), v = Math.cos(a.yaw), l = a.box.length;
+      for (let i=0;i<4;i++) {
+        this.wait = .22+i*.3;
+        const d = (Math.random()-.5)*l*1.7;
+        this.boom(x+u*d,.7,z+v*d,1+r*.45,{ dirt:0, scar:0, linger:1 });
+        this.spout(x+u*d+(Math.random()-.5)*2,z+v*d+(Math.random()-.5)*2,1.3);
+      }
+      this.wait = 2.6;
+      this.spout(x,z,1.6+r);
+      this.wait = 0;
+      for (let i=0;i<3;i++) this.blaze(x+u*(i-1)*l*.55,.5,z+v*(i-1)*l*.55,1.1+Math.random()*.5,2.6);
+      return;
+    }
+    if (spec.air && !a.landed) {
+      this.boom(x,y,z,1.3+r*.65,{ shards:12, heat:1.3 });
+      // It trails fire all the way down, then goes up on the ground.
+      const dx = a.stepX*22, dz = a.stepZ*22, big = r > 1.3;
+      for (let i=0;i<17;i++) {
+        const t = i/17, drift = t*(2-t), h = Math.max(.4,y*(1-1.3*t*t));
+        this.wait = t*1.1;
+        this.cloud(i%2 ? 'puff' : 'air',x+dx*drift,h,z+dz*drift,.75+r*.25,1.3+Math.random()*.4,0x453f3b,{ growth:.9, heat:1.1, vx:.4, vy:.6 });
+      }
+      this.wait = 1.08;
+      this.boom(x+dx,.5,z+dz,big ? 3.4 : 2.1,{ linger:4 });
+      this.blaze(x+dx,.15,z+dz,big ? 2 : 1.3,4.5);
+      this.wait = 0;
+      return;
+    }
+    const heavy = r > .95;
+    this.boom(x,.6,z,1.35+r*1.05,{ shards:heavy ? 18 : 12, linger:2, heat:1.3 });
+    // Ammunition cooks off a moment later.
+    this.wait = .28+Math.random()*.25;
+    this.boom(x+(Math.random()-.5)*r,1.1,z+(Math.random()-.5)*r,.9+r*.5,{ dirt:0, scar:0 });
+    this.wait = .2;
+    this.blaze(x,.55,z,.8+r*.75,4.6);
+    this.wait = 0;
+    this.smoulder(x,z,.45+r*.35,heavy ? 7 : 5);
+  }
+
+  private smoulder(x: number, z: number, size: number, n: number) {
+    for (let i=0;i<n;i++) {
+      const p = this.cloud('puff',x+(Math.random()-.5)*size,1.1,z+(Math.random()-.5)*size*.6,size*1.05,2.6,0x3b3634,{ growth:size*1.7, opacity:.82, vx:.85, vy:1.75, vz:.15 });
+      p.age -= .5+i*.42;
+    }
+  }
+
+  // Muzzle flash, its glow on the ground and the smoke that drifts away.
+  private flash(e: Impact) {
+    const {x,y,z,gun} = e;
+    if (e.vertical) {
+      this.emit(HALO,x,y,z,2.1,.4,.18,0xffac40,1,1);
+      this.cloud('puff',x,y-.2,z,.42,.9,0xd9d5cc,{ growth:.9, opacity:.7, vy:-.5 });
+      this.emit(FIRE,x,y+.12,z,.6,.24,.19,0xfff6c9,1,.91,0,2.17);
+      return;
+    }
+    const angle = e.bearing ?? 0, dx = Math.sin(angle), dz = Math.cos(angle), blue = energy(gun);
+    const tint = blue ? 0x74d4ff : 0xffb14a, spin = this.slant(dx,dz);
+    const tongue = (length: number, width: number, life: number, color: number, back = false) => {
+      const s = back ? -1 : 1, p = this.emit(BEAM,x+dx*length*.42*s,y,z+dz*length*.42*s,length,length*.25,life,color,1,.95);
+      p.spin = spin; p.turn = 0; p.wide = width/length;
+    };
+    const star = (size: number, life = .09) => {
+      this.emit(HALO,x,y,z,size*3.1,0,life*1.9,tint,1,1);
+      this.emit(FIRE,x+dx*size*.3,y,z+dz*size*.3,size,size*.3,life,blue ? 0xe4faff : 0xfff3cb,1,.9);
+    };
+    switch (gun) {
+      case 'sniper': star(.8); tongue(2.6,.3,.09,0xfff0c4); this.cloud('puff',x,y,z,.28,.7,0xcfc6b8,{ growth:.5, opacity:.45, vx:dx*1.6, vz:dz*1.6, drag:2 }); break;
+      case 'burst': case 'flak': {
+        const big = e.kind === 'atlas' || e.kind === 'seraphim' || e.kind === 'leviathan' || e.kind === 'triton';
+        star(big ? 1.05 : .56,.06);
+        tongue(big ? 2.1 : 1.15,big ? .5 : .28,.055,0xffd98a);
+        if (big || gun === 'flak' && Math.random() < .5) this.cloud('puff',x+dx*.3,y,z+dz*.3,.3,.7,0xb9b0a4,{ growth:.55, opacity:.4, vx:dx*2, vz:dz*2, drag:2.4 });
+        // Spent cases.
+        this.emit(SPARK,x-dx*.5,y,z-dz*.5,.055,0,.5,0xe0a648,1,.3,dz*2.4,2.2,-dx*2.4,13);
+        break;
+      }
+      case 'cannon': case 'howitzer': case 'naval': case 'pulse': {
+        const big = gun !== 'cannon', s = big ? 1.75 : 1.2;
+        star(s,.11);
+        tongue(3.7*s*.9,.95*s*.7,.12,blue ? 0x8fe0ff : 0xffcf73);
+        tongue(1.5*s,1.35*s*.5,.1,0xffffff);
+        // Gas also vents sideways through the muzzle brake.
+        for (const q of [-1,1]) {
+          const p = this.emit(BEAM,x+dz*q*.5*s,y,z-dx*q*.5*s,1.5*s,.3,.09,tint,.85,.95);
+          p.spin = this.slant(dz*q,-dx*q); p.turn = 0; p.wide = .34;
+        }
+        this.emit(CRATER,x,.25,z,5.2*s,1.4,.17,tint,.85,1);
+        for (let i=0;i<4;i++) this.cloud('puff',x+dx*(.4+i*.42)*s,y,z+dz*(.4+i*.42)*s,(.34+i*.07)*s,.8+Math.random()*.4,blue ? 0xaebccb : 0xc9c0b2,
+          { growth:.8*s, opacity:.62, vx:dx*(5-i)*s, vz:dz*(5-i)*s, vy:.35, drag:3.2 });
+        if (!e.wet) for (let i=0;i<4;i++) {
+          const a = i*1.57+.6;
+          this.cloud('puff',x+Math.cos(a)*.6,.35,z+Math.sin(a)*.6,.42*s,.9,this.soil.dust,{ growth:.9*s, opacity:.42, vx:Math.cos(a)*3.4, vz:Math.sin(a)*3.4, drag:2.6 });
+        }
+        if (blue) for (let i=0;i<3;i++) this.arc(x,y,z,Math.random()*6.28,1.1+Math.random(),i*.03);
+        this.shock(big ? .06 : .03);
+        break;
+      }
+      case 'fusion':
+        star(2,.14);
+        tongue(4.4,1.5,.16,0xff9c3c,true);
+        for (let i=0;i<7;i++) this.cloud(i < 3 ? 'air' : 'puff',x-dx*(.5+i*.4),y-.1,z-dz*(.5+i*.4),.5+i*.07,.9+Math.random()*.4,0xcfc5b8,
+          { growth:1.1, heat:1.1, opacity:.8, vx:-dx*(6-i*.5), vz:-dz*(6-i*.5), vy:.3, drag:2.8 });
+        this.emit(CRATER,x,.25,z,7,2,.25,0xff7a2a,.9,1);
+        this.shock(.08);
+        break;
+      case 'rocket': case 'salvo': case 'plasma': case 'nova': case 'torpedo': {
+        const s = gun === 'salvo' ? .7 : gun === 'plasma' ? .6 : 1;
+        star(.72*s);
+        tongue(1.9*s,.62*s,.11,blue ? 0xa8e8ff : 0xffb45a,true);
+        if (this.volumes.load < .7) for (let i=0;i<(gun === 'rocket' ? 3 : 1);i++) this.cloud('puff',x-dx*(.4+i*.4),y,z-dz*(.4+i*.4),.32*s,.8+Math.random()*.3,0xd6d2ca,
+          { growth:.95*s, opacity:.62, vx:-dx*(4.4-i), vz:-dz*(4.4-i), vy:.3, drag:2.8 });
+        break;
+      }
+      case 'drone': case 'bomb': break;
+      case 'flame': this.emit(HALO,x,y,z,1.8,.4,.2,0xff8a2c,1,1); break;
+      default: star(.6);
+    }
+  }
+
+  // A hit on something solid.
+  private strike(e: Impact) {
+    const {x,y,z,gun,size} = e, metal = e.on === 1 || e.on === 2 || e.on === 6, r = Math.min(3.4,.55+size*.24);
+    const wet = e.wet, dirt = wet || e.on === 5 ? 0 : 1, scar = wet || e.on === 5 ? 0 : 1;
+    switch (gun) {
+      case 'burst': case 'sniper': {
+        const big = size > 3.6;
+        this.emit(HALO,x,y,z,big ? 2.6 : 1.5,0,.13,0xffc561,1,1);
+        if (metal || big) this.sparks(x,y,z,big ? 9 : 5,4.6);
+        if (big) this.cloud(y > 2 ? 'air' : 'blast',x,y > 2 ? y : .2,z,1.25,.8,SOOT,{ heat:1 });
+        else this.cloud('puff',x,y,z,.26,.55,e.on === 5 ? 0xb7aea0 : e.on === 0 ? this.soil.dust : 0x8d8478,{ growth:.42, opacity:.6, vy:.5 });
+        return;
+      }
+      case 'flak':
+        // Shells burst short of, around and past the aircraft.
+        for (let i=0;i<3;i++) {
+          const u = (Math.random()-.5)*size*.8, v = (Math.random()-.5)*size*.6, h = y+(Math.random()-.5)*1.4;
+          this.wait = i*.05;
+          this.emit(HALO,x+u,h,z+v,1.8,0,.12,0xffd07a,1,1);
+          this.cloud('air',x+u,h,z+v,.62,.95,0x3c3937,{ heat:.8, growth:.3, vx:.4 });
+        }
+        this.wait = 0;
+        this.sparks(x,y,z,4,4);
+        return;
+      case 'cannon':
+        this.boom(x,y,z,1.05+size*.08,{ dirt, scar, wet });
+        if (metal) this.sparks(x,y,z,7,7);
+        return;
+      case 'howitzer': this.boom(x,y,z,2.5,{ dirt:dirt*1.2, scar, shards:5, linger:2, heat:1.25, wet }); return;
+      case 'naval': this.boom(x,y,z,2.3,{ dirt:dirt*1.15, scar, shards:4, linger:1, heat:1.25, wet }); return;
+      case 'bomb':
+        this.boom(x,y,z,3,{ dirt:dirt*1.3, scar, shards:7, linger:3, heat:1.35, wet });
+        this.ring(x,z,.6,size*1.15,.4,0xffffff,.6,.6);
+        return;
+      case 'rocket': this.boom(x,y,z,y > 2.1 ? 1.4 : 1.5,{ dirt, scar, wet, linger:Number(y < 2) }); if (metal) this.sparks(x,y,z,6,6.5); return;
+      case 'drone': this.boom(x,y,z,1.7,{ dirt, scar, wet, shards:4, linger:1 }); return;
+      case 'grenade': this.boom(x,y,z,1.2,{ dirt, scar, wet }); return;
+      case 'torpedo':
+        this.boom(x,.4,z,1.9,{ dirt:0, scar:0, shards:3 });
+        this.spout(x,z,2.5);
+        this.shock(.12);
+        return;
+      case 'salvo': this.boom(x,y,z,1.45,{ dirt, scar, wet }); return;
+      case 'mine':
+        // Straight up and black, with a skirt of dirt and burning fragments.
+        this.boom(x,.3,z,3.1,{ dirt:1.55, shards:12, linger:4, heat:1.45, smoke:0x494340 });
+        this.wait = .07;
+        this.cloud('blast',x,1.3,z,2.5,1.5,0x494340,{ vy:3.4, heat:1.45, drag:1.6 });
+        this.wait = .12;
+        this.cloud('dirt',x,.1,z,4.6,1.5,this.soil.dirt,{ growth:.8 });
+        this.wait = 0;
+        this.ring(x,z,.4,size,.32,0xffc070,1,.9);
+        for (let i=0;i<4;i++) this.blaze(x+(Math.random()-.5)*3,.15,z+(Math.random()-.5)*3,.55+Math.random()*.4,1.6+Math.random()*1.6);
+        this.shock(.24);
+        return;
+      case 'fusion': {
+        // A white core, a rolling ring of fire and ground that stays alight.
+        this.boom(x,y,z,3.1,{ dirt:dirt*.9, scar:1.6*scar, shards:6, linger:3, heat:1.6, wet });
+        this.emit(HALO,x,y+1,z,13,3,.24,0xfff3d6,1,1);
+        this.ring(x,z,.6,size*1.25,.42,0xff9a3c,1,.95);
+        for (let i=0;i<11;i++) {
+          const a = i*2.4, d = size*Math.sqrt((i+1)/11), u = Math.cos(a)*d, v = Math.sin(a)*d;
+          this.wait = .08+.2*d/size;
+          this.cloud('blast',x+u,.12,z+v,1.35,1.05,SOOT,{ heat:1.4 });
+          if (!wet && i%2) this.blaze(x+u*.9,.15,z+v*.9,.95+Math.random()*.5,3.2+Math.random()*1.8);
+        }
+        this.wait = 0;
+        this.shock(.2);
+        return;
+      }
+      case 'pulse':
+        this.ion(x,y,z,1.5);
+        if (metal) this.sparks(x,y,z,8,7,true);
+        if (dirt) this.cloud('dirt',x,.1,z,1.9,.8,this.soil.dirt);
+        this.shock(.07);
+        return;
+      case 'plasma': this.boom(x,y,z,1.05,{ dirt, scar, wet }); return;
+      case 'nova': this.boom(x,y,z,1.9,{ cold:true, dirt, scar, wet, shards:2 }); return;
+      case 'flame':
+        if (Math.random() < .6 && !wet) this.blaze(x+(Math.random()-.5)*1.5,.15,z+(Math.random()-.5)*1.5,.6+Math.random()*.4,1.3+Math.random());
+        this.emit(CRATER,x,.22,z,2.2,1,5,0x2c190e,.6);
+        return;
+    }
+    this.boom(x,y,z,r,{ dirt, scar, wet });
   }
 
   private trigger(e: Impact) {
     const { x, y, z, gun, type } = e;
-    if (type === 'shield') {
-      this.emit(HALO,x,y,z,3,3,.25,0x53dfff,.97,1);
-      this.emit(WAVE,x,y,z,1.2,4.1,.42,0x99eeff,1,1);
-    } else if (type === 'flare') {
-      for (let i=0;i<14;i++) {
-        const u=Math.cos(i*2.4), v=Math.sin(i*2.4);
-        this.emit(SPARK,x,y,z,.41,0,1.55,0xfff4ae,1,1,u*4,1.7,v*4,6);
-        this.emit(FIRE,x,y,z,.63,-.3,1.1,0xff8a29,.9,.91,u*4,1.7,v*4,6);
-      }
-    } else if (type === 'jump') {
-      this.emit(WAVE,x,.3,z,1,2.4,.49,0xffaf5a,.91,.72);
-      this.sparks(x,y,z,7,3.7);
-    } else if (type === 'ground') {
-      this.splash(e);
-    } else if (gun === 'nuke' || gun === 'orbital') {
-      this.detonate(e);
-    } else if (type === 'built') {
-      this.emit(WAVE, x, .29, z, e.size * 2.7, 3, .8, 0x56faff, .9, .6);
-    } else if (type === 'ruin') {
-      const air = e.wreck?.spec.air && !e.wreck.landed;
-      this.blast(x,y,z,.54+e.size*(e.wreck?.spec.size ? .65 : 1.05),!air);
-      if (air && e.wreck) {
-        const dx=e.wreck.stepX*22, dz=e.wreck.stepZ*22;
-        for (let i=0;i<17;i++) {
-          const t=i/20, drift=t*(2-t);
-          const u=x+dx*drift, v=z+dz*drift, h=Math.max(.32,y*(1-1.34*t*t));
-          this.emit(CLOUD,u,h,v,1.11,1.94,1.87,0x2a2524,.86,0,.54,.9).age=-t*1.17;
-          this.emit(FIRE,u,h,v,1.31,.67,.55,0xff7a21,.97,.55,0,1).age=-t*1.17;
-        }
-        this.emit(CRATER,x+dx,.24,z+dz,4.2,.76,8,0x261809,.92).age=-1;
-        this.emit(WAVE,x+dx,.32,z+dz,1,7,.69,0xffc47e,.86,.75).age=-1;
-        this.emit(HALO,x+dx,.81,z+dz,9,3,.42,0xff7c1a,1,1).age=-1;
-      }
-    } else if (type === 'shot') {
-      if (e.vertical) {
-        this.emit(HALO,x,y,z,1.87,.36,.2,0xffac40,1,1);
-        this.emit(FIRE,x,y+.12,z,.59,.24,.19,0xfff6c9,1,.91,0,2.17);
-        for (let i=0;i<4;i++) {
-          const angle = i*1.57;
-          this.emit(CLOUD,x,y,z,.36,.82,.61,0xe3dfd4,.69,0,1.29*Math.sin(angle),.65,1.29*Math.cos(angle));
+    switch (type) {
+      case 'shield':
+        this.emit(HALO,x,y,z,3,3,.25,0x53dfff,.97,1);
+        this.emit(WAVE,x,y,z,1.2,4.1,.42,0x99eeff,1,1);
+        return;
+      case 'flare':
+        for (let i=0;i<14;i++) {
+          const u = Math.cos(i*2.4), v = Math.sin(i*2.4);
+          this.emit(SPARK,x,y,z,.41,0,1.55,0xfff4ae,1,1,u*5,1.7,v*5,6);
+          this.emit(HALO,x,y,z,1.3,-.6,1.3,0xff9a3a,.9,1,u*5,1.7,v*5,6);
+          if (i%2) this.cloud('puff',x+u,y,z+v,.4,1.5,0xe6e1d8,{ growth:.8, opacity:.6, vx:u*3, vz:v*3, vy:-.6, drag:1 });
         }
         return;
-      }
-      const angle=e.bearing ?? 0, dx=Math.sin(angle), dz=Math.cos(angle);
-      if (gun==='fusion') {
-        this.emit(HALO,x,y,z,5.4,1.6,.21,0xff702b,1,1);
-        this.emit(SPARK,x,y,z,1.32,-.75,.17,0xfffde5,1,1,dx*6,0,dz*6);
-        this.emit(WAVE,x,y,z,.33,2.94,.26,0xffbc53,.91,.88);
-        this.sparks(x,y,z,6,4);
+      case 'jump':
+        this.ring(x,z,.5,1.8,.4,0xffaf5a,.9,.8);
+        this.cloud('air',x,.6,z,.8,.7,0x6e655e,{ heat:1.1 });
+        this.sparks(x,y,z,7,3.7);
+        return;
+      case 'zap': {
+        // An interceptor meets the round in mid-air.
+        const from = e.from ?? e, dx = x-from.x, dz = z-from.z, dy = y-1.6, n = Math.hypot(dx,dz)+.01;
+        const p = this.emit(BEAM,from.x+dx*.5,1.6+dy*.5,from.z+dz*.5,Math.hypot(dx,dy*Math.cos(PITCH)-dz*Math.sin(PITCH)),0,.13,0xffe9b0,1,1);
+        p.spin = this.slant(dx,dz,dy); p.turn = 0; p.wide = .22/Math.max(.4,p.size);
+        this.emit(HALO,from.x,1.7,from.z,1.8,0,.16,0xffc163,1,1);
+        this.cloud('puff',from.x,1.7,from.z,.4,.8,0xd2ccc2,{ growth:.7, opacity:.6 });
+        this.cloud('air',x,y,z,1.15,.85,0x4a4542,{ heat:1.05, growth:.3 });
+        this.emit(HALO,x,y,z,4,.5,.16,0xfff0cc,1,1);
+        this.emit(WAVE,x,y,z,.6,3.4,.26,0x9fe4ff,.9,.9);
+        for (let i=0;i<9;i++) this.emit(SPARK,x,y,z,.11,0,.5,0xffdf94,1,.95,dx/n*6+(Math.random()-.5)*7,(Math.random()-.2)*6,dz/n*6+(Math.random()-.5)*7,10);
         return;
       }
-      const rear=gun==='rocket'||gun==='salvo'||gun==='plasma';
-      const width=hot(gun) ? .23 : rear ? .38 : .61;
-      const flash=energy(gun) ? 0x91f5ff : 0xffc561;
-      for (let i=0;i<3;i++) {
-        const v=(rear ? -1 : 1)*(2.4+3.2*i);
-        this.emit(FIRE,x+dx*v*.055,y,z+dz*v*.055,width*(1.28-i*.29),.15,.105,
-          i===0?0xffffed:flash,.98,.94,dx*v,.36,dz*v);
-      }
-      if (rear) this.emit(CLOUD,x-dx*.53,y,z-dz*.53,.45,1.21,.9,0xcac8c0,.62,0,-dx*1.88,.46,-dz*1.88);
-      if (energy(gun)) {
-        this.emit(HALO,x,y,z,2.88,0,.22,0x5ecaff,1,1);
-        this.emit(SPARK,x,y,z,.67,.15,.13,0xe1ffff,1,.95);
+      case 'crush':
+        this.cloud('puff',x,.3,z,.5,.7,this.soil.dust,{ growth:.7, opacity:.7 });
+        this.cloud('dirt',x,.08,z,.8,.55,this.soil.dirt);
         return;
-      }
-      const r = hot(gun) || gun === 'salvo' ? .62 : 1.44;
-      this.emit(HALO, x, y, z, r * 2.5, 0, .16, 0xffa139, 1, 1);
-      this.emit(FIRE, x, y, z, r, .3, .13, 0xffefbb, 1, .7);
-      this.emit(CLOUD, x, y, z, r * .58, r * 1.24, .66, 0xc0ad96, .54, 0, .48, .69);
-      if (gun === 'cannon' || gun === 'howitzer') {
-        this.emit(CRATER, x, .25, z, 5.3, 1.7, .17, 0xffb24a, .8, 1);
-        for (let i = 0; i < 5; i++) {
-          this.emit(CLOUD, x, .42, z, 1.15, .97, .75, 0xcfaa7e, .49, 0, Math.sin(i * 1.26) * 3, .43, Math.cos(i * 1.26) * 3);
-        }
-      }
-    } else if (gun === 'rocket' || gun === 'howitzer' || gun === 'warhead') {
-      const size = gun==='howitzer' ? 1.69 : gun==='warhead' ? 2.11 : 1.12;
-      this.blast(x,y,z,size,false,e.size);
-      if (gun === 'warhead') {
-        this.shake = Math.max(this.shake,.24);
-        this.emit(HALO,x,y+.8,z,12,8,.31,0xffe485,1,1);
-        this.emit(WAVE,x,.34,z,1.1,e.size*2.34,.84,0xff8847,.92,.83).age=-.13;
-        this.emit(CRATER,x,.25,z,e.size,.94,12,0x2c1918,.89);
-        this.firestorm(x,z,e.size,false,true);
-      }
-      this.emit(WAVE,x,y,z,.29,e.size*1.94,.31,0xffdb8a,.86,.84);
-      for (let j=0;j<7;j++) {
-        const dx=Math.cos(j*2.4), dz=Math.sin(j*2.4);
-        this.emit(FIRE,x+dx*.33,y+.16,z+dz*.33,.93,.72,.39+Math.random()*.31,
-          j%2?0xff7332:0xffdb67,.98,.68,dx*size*2,1.6+Math.random()*2,dz*size*2).age=-.055;
-        this.emit(CLOUD,x,y,z,.72,1.79,1.33,0x50483f,.68,0,dx*size,2.4,dz*size).age=-.17;
-      }
-    } else if (gun === 'salvo') {
-      // Ten overlapping impacts share the particle budget of a heavy blast.
-      this.emit(WAVE,x,.27,z,.55,e.size*2,.44,0xffb14a,.62,.58);
-      this.emit(HALO,x,y+.39,z,3.28,1,.29,0xff8329,.87,.93);
-      this.emit(FIRE,x,y+.24,z,1.31,1.14,.51,0xffb331,.97,.53,.21,1.78);
-      this.emit(CLOUD,x,y+.42,z,1.48,1.64,1.71,0x504b45,.72,0,.58,1.34,.29);
-      this.emit(CRATER,x,.224,z,2.46,.31,7,0x231a15,.68);
-      this.sparks(x,y,z,3,4.5);
-      this.shake = Math.max(this.shake,.068);
-    } else if (energy(gun)) {
-      this.ion(x,y,z,cells(e.size)*(gun === 'nova' ? .54 : .72));
-    } else if (gun === 'flame' || gun === 'fusion') {
-      if (gun === 'fusion') {
-        this.emit(HALO,x,y+.51,z,6.4,5.2,.27,0xffefad,1,1);
-        this.sparks(x,y,z,15,7);
-        this.emit(WAVE,x,.3,z,.6,e.size*2.44,.53,0xff9537,.91,.72);
-        for (let i=0;i<12;i++) {
-          const angle = i*2.4, r = e.size*Math.sqrt((i+1)/12);
-          this.emit(FIRE,x+Math.cos(angle)*r,.48,z+Math.sin(angle)*r,.85,.58,.76,
-            i%3 ? 0xff6022 : 0xffb43c,.84,.63,0,1.76).age = -.22*r/e.size;
-        }
-      }
-      this.emit(CRATER,x,.22,z,cells(e.size)*1.82,1,5,0x4c230b,.73);
-      this.emit(HALO,x,y,z,4,1,.34,0xff8312,1,1);
-      for (let i=0;i<9;i++) this.emit(FIRE,x,y,z,.91,.84,.67+Math.random()*.52,0xff631b,.91,.6,
-        Math.cos(i*2.4)*2,1+Math.random()*1.86,Math.sin(i*2.4)*2);
-    } else if (hot(gun)) {
-      this.emit(HALO, x, y, z, 1.74, 0, .19, 0xffc561, .91, .85);
-      this.emit(CLOUD, x, y, z, .52, .65, .47, 0x8d7464, .66, 0, .15, .9);
-      this.sparks(x, y, z, 4, 3.7);
-    } else this.blast(x, y, z, cells(e.size) * .48 + .48, false, e.size);
+      case 'plant':
+        this.cloud('dirt',x,.08,z,.9,.6,this.soil.dirt,{ opacity:.9 });
+        this.ring(x,z,.3,e.size || 3.75,.5,0xffb060,.8,.7);
+        return;
+      case 'ground': this.splash(e); return;
+      case 'built':
+        this.emit(WAVE, x, .29, z, e.size * 2.7, 3, .8, 0x56faff, .9, .6);
+        for (let i=0;i<8;i++) this.cloud('puff',x+Math.cos(i*.785)*e.size,.3,z+Math.sin(i*.785)*e.size,.6,1,this.soil.dust,{ growth:1, opacity:.5, vx:Math.cos(i*.785)*2.4, vz:Math.sin(i*.785)*2.4, drag:2 });
+        return;
+      case 'ruin': this.ruin(e); return;
+      case 'shot': this.flash(e); return;
+    }
+    if (gun === 'nuke' || gun === 'orbital') this.detonate(e);
+    else this.strike(e);
+  }
+
+  // Smoke left along the flight path, spaced evenly whatever the frame rate.
+  private trail(s: Shot, dt: number, delay: number, speed: number, gap: number, puff: () => void) {
+    if (dt <= 0) return;
+    const n = Math.min(6,Math.floor(dt*speed/gap+Math.random()));
+    for (let i=0;i<n;i++) { flight(s,delay-dt*(i+Math.random()*.5)/n); puff(); }
+    flight(s,delay);
   }
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number, showSource: boolean) {
-    const rocket = s.gun === 'howitzer' || s.gun === 'salvo' || s.gun === 'rocket' || s.gun === 'warhead' || s.gun === 'plasma' || s.gun === 'nova';
-    const bullet = hot(s.gun), blue = energy(s.gun);
-    const t = (s.age+delay)/s.duration;
-    const dx = s.toX - s.fromX, dz = s.toZ - s.fromZ;
-    const dy = s.toY - s.fromY + 4 * s.arc * (1 - 2 * (s.age + delay) / s.duration);
-    const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz)||1);
-    const v = dy * Math.cos(pitch) - (dz+dx*bend) * Math.sin(pitch);
-    const angle = Math.atan2(v, dx-dz*bend);
-    if (s.gun === 'fusion') {
-      // A single hot pellet with a short, collimated afterimage.
-      const r = .95 + .11*Math.cos(s.age*62);
-      this.sprites.draw(HALO,s.x,s.y,s.z,5*r,5*r,angle,0xff5926,1,1);
-      this.sprites.draw(BEAM,s.x,s.y,s.z,3.6,.48,angle,0xffc948,.98,1);
-      this.sprites.draw(SPARK,s.x,s.y,s.z,r*1.7,r*1.7,angle,0xffb338,1,1);
-      this.sprites.draw(SPARK,s.x,s.y,s.z,r,r,angle,0xfffff4,1,1);
-      if (dt>0 && this.count<MAX*.87) {
-        for (let i=0;i<3;i++) {
-          flight(s,delay-dt*i/3);
-          this.emit(HALO,s.x,s.y,s.z,1.27,-1,.105,0xff8826,1,1);
+    const draw = this.sprites.draw.bind(this.sprites), {gun} = s;
+    const t = (s.age+delay)/s.duration, dx = s.toX-s.fromX, dz = s.toZ-s.fromZ;
+    const dy = s.toY-s.fromY+4*s.arc*(1-2*t);
+    const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz) || 1);
+    const v = dy*Math.cos(pitch)-(dz+dx*bend)*Math.sin(pitch), h = dx-dz*bend;
+    const angle = Math.atan2(v,h), ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
+    const guided = s.mode === 'guided', pace = guided ? s.speed : Math.hypot(dx,dz,dy)/s.duration;
+    // Draw a part of the round at `d` along its axis.
+    const part = (shape: number, d: number, w: number, tall: number, color: number, alpha: number, glow: number) =>
+      draw(shape,s.x+ux*d,s.y+uy*d,s.z+uz*d,w,tall,angle,color,alpha,glow);
+    const missile = (length: number, flame: number, core = 0xffffe2) => {
+      const flick = 1+.16*Math.sin(s.age*73+s.fromX);
+      part(HALO,-length*.52,length*1.9,length*1.4,flame,.85,1);
+      part(BEAM,-length*.95*flick,length*1.35*flick,length*.36,flame,1,1);
+      part(BEAM,-length*.7,length*.75,length*.18,core,1,1);
+      part(MISSILE,0,length,length*.44,0xffffff,1,0);
+    };
+    const smoke = (gap: number, size: number, life: number, tint = 0xdedad2, opacity = .62) => this.trail(s,dt,delay,pace,gap/(this.volumes.load > .8 ? .4 : 1),() => {
+      this.cloud('puff',s.x-ux*size,s.y-uy*size,s.z-uz*size,size*(.8+Math.random()*.4),life*(.8+Math.random()*.4),tint,{ growth:size*2.3, opacity, vx:.35, vy:.35 });
+    });
+    switch (gun) {
+      case 'fusion':
+        missile(2.5,0xff7a24);
+        part(HALO,.2,4.6+.5*Math.sin(s.age*58),4.4,0xff4a1c,.55,1);
+        smoke(.62,.5,1.25,0xd2c6b6,.78);
+        this.trail(s,dt,delay,pace,1.1,() => { this.cloud('air',s.x-ux*1.5,s.y-uy*1.5,s.z-uz*1.5,.62,.42,0x8f8478,{ heat:1.3, to:.7 }); });
+        return;
+      case 'rocket': missile(1.35,0xff8a2e); smoke(1,.34,.95); return;
+      case 'plasma': missile(.95,0xffa65a); smoke(1.6,.22,.8,0xf1f4f6,.5); return;
+      case 'salvo': missile(1,0xff7d28); smoke(1.25,.3,.95,0xcfc9bf,.55); return;
+      case 'howitzer':
+        part(HALO,0,1.5,1.2,0xffa352,.8,1);
+        part(BEAM,0,1.15,.42,0x2c2a28,1,0); part(BEAM,.12,.8,.16,0xffc27a,1,.8);
+        smoke(1.7,.2,.7,0xbdb4a6,.4);
+        return;
+      case 'naval':
+        part(HALO,0,2,1.7,0xffb765,.9,1);
+        part(BEAM,-.7,2.6,.34,0xff9a3e,.9,1); part(SPARK,0,.62,.4,0xfff4cf,1,.8);
+        smoke(1.5,.22,.6,0xc9c2b6,.36);
+        return;
+      case 'drone':
+        draw(HALO,s.x,s.y,s.z,1.5,1.5,0,0xff5a34,.35+.3*Math.sin(s.age*22),1);
+        draw(QUAD,s.x,s.y,s.z,1.45,1.45,angle,0xffffff,1,0);
+        this.trail(s,dt,delay,pace,1.6,() => { this.emit(CLOUD,s.x,s.y,s.z,.22,.4,.4,0xaab09c,.35,0); });
+        return;
+      case 'bomb': draw(BOMB,s.x,s.y,s.z,1.5,.62,-1.25,0xffffff,1,0); return;
+      case 'torpedo':
+        draw(SPARK,s.x,.09,s.z,.5,.3,0,0xffffff,.7,.4);
+        this.trail(s,dt,delay,pace,.55,() => {
+          this.emit(FLAT+CLOUD,s.x,.075,s.z,.42,.75,1.5,0xf2fbff,.75,.12);
+        });
+        return;
+      case 'nova':
+        part(HALO,0,2.6,2.2,0x3aa6ff,.95,1); part(BEAM,-.6,3,.5,0x8fe2ff,1,1); part(SPARK,0,.8,.6,0xffffff,1,1);
+        this.trail(s,dt,delay,pace,.8,() => { this.emit(HALO,s.x,s.y,s.z,1,.4,.34,0x3f9dff,.8,1); });
+        return;
+      case 'grenade':
+        part(HALO,0,.9,.9,0xffb060,.6,1); part(SPARK,0,.3,.3,0x2f3330,1,0); smoke(1.1,.14,.5,0xc9c4ba,.4);
+        return;
+      case 'flame': return;
+      case 'sniper': {
+        if (showSource) {
+          const far = Math.hypot(dx,dy*Math.cos(pitch)-dz*Math.sin(pitch))*t;
+          draw(BEAM,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,.09,angle,0xfff5d7,.9,1);
         }
+        part(BEAM,0,3.4,.2,0xffe7ac,1,1); part(HALO,0,1.2,.9,0xffd58a,.9,1);
+        return;
       }
-      return;
+      case 'pulse':
+        if (showSource) {
+          const far = Math.hypot(dx,dy*Math.cos(pitch)-dz*Math.sin(pitch))*t;
+          draw(BEAM,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,.5,angle,0x2f8dff,.55,1);
+          draw(ARC,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,1.1*(Math.random()<.5 ? 1 : -1),angle,0xbfeeff,.95,1);
+          draw(BEAM,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,.12,angle,0xeafcff,1,1);
+        }
+        part(HALO,0,3,2.4,0x4ab6ff,1,1); part(SPARK,0,1.1,.7,0xffffff,1,1);
+        return;
+      case 'cannon':
+        part(HALO,0,1.7,1.3,0xffa24a,.95,1); part(BEAM,-1.1,3.1,.4,0xff9c3d,.9,1); part(BEAM,-.5,1.7,.17,0xfff6d8,1,1); part(SPARK,.1,.5,.3,0xffffff,1,.8);
+        this.trail(s,dt,delay,pace,2.2,() => { this.emit(CLOUD,s.x,s.y,s.z,.16,.45,.45,0xc9bba6,.42,0,.2,.2); });
+        return;
     }
-    if (s.gun === 'flame') {
-      const width = s.splash*t;
-      for (let i=0; i<6; i++) {
-        const k = (Math.random()-.5)*width*1.8/(Math.hypot(dx,dz)||1);
-        this.emit(FIRE,s.x-dz*k,s.y,s.z+dx*k,.56+t,.83,.31+t*.29,
-          i%2 ? 0xff6d14 : 0xffd147,.98,.61,dx*.37,.87,dz*.37);
-      }
-      this.sprites.draw(HALO,s.x,s.y,s.z,2.24+width,2.24+width,0,0xff6d10,.89,1);
-      return;
-    }
-    const projectedSpeed = s.mode === 'guided' ? s.speed : Math.hypot(dx,v) / s.duration;
-    const length = Math.min(2.85, projectedSpeed * (bullet ? .044 : .065));
-    const color = blue ? 0x69e2ff : s.gun === 'sniper' ? 0xfff5d7 : s.source.faction === 'kc' ? 0xff9c51 : 0xffdb75;
-    if (showSource && (s.gun === 'sniper' || s.source.kind === 'zeus')) {
-      const projection = dy*Math.cos(pitch)-dz*Math.sin(pitch);
-      const dist = Math.hypot(dx,projection)*t;
-      const offset = s.gun === 'sniper' ? 0 : .25;
-      for (let j=0;j<(offset ? 2 : 1);j++) {
-        const lateral = j ? -offset : offset;
-        this.sprites.draw(BEAM,(s.x+s.fromX)*.5-lateral*Math.sin(angle),(s.y+s.fromY)*.5,
-          (s.z+s.fromZ)*.5-lateral*Math.cos(angle),dist,blue ? .16 : .073,angle,color,.97,1);
-      }
-    }
-    if (bullet) {
-      this.sprites.draw(BEAM,s.x,s.y,s.z,length*1.19,.31,angle,color,.39,.97);
-      this.sprites.draw(BEAM,s.x,s.y,s.z,length*.79,.076,angle,0xfff6cc,1,1);
-    }
-    if (s.gun === 'warhead') {
-      const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
-      const plume = 2.9+.31*Math.cos(s.age*53);
-      this.sprites.draw(BEAM,s.x-ux*2,s.y-uy*2,s.z-uz*2,plume,1.08,angle,0xff8626,1,1);
-      this.sprites.draw(HALO,s.x-ux,s.y-uy,s.z-uz,3.6,2.6,angle,0xffaf47,1,1);
-      this.sprites.draw(BEAM,s.x-ux*1.55,s.y-uy*1.55,s.z-uz*1.55,1.74,.54,angle,0xffffe2,1,1);
-      this.sprites.draw(MISSILE,s.x,s.y,s.z,.83*3,.36*3,angle,0xffffff,1);
-      if (dt>0 && this.count < MAX*.88) {
-        this.emit(CLOUD,s.x-ux*2,s.y-uy*2,s.z-uz*2,.84,1.74,1.54,0xc9c4b9,.66,0,.42,.73);
-        this.emit(FIRE,s.x-ux*2,s.y-uy*2,s.z-uz*2,.75,-.53,.26,0xff7925,.87,.85);
-      }
-      return;
-    }
-    if (rocket) {
-      const ux = Math.cos(angle), uy = Math.sin(angle);
-      // The body sits ahead of the exhaust. Project its offset onto the
-      // camera plane so a descending round turns with its trajectory.
-      this.sprites.draw(BEAM, s.x + .3 * ux, s.y + .3 * uy * Math.cos(pitch), s.z - .3 * uy * Math.sin(pitch),
-        .83, .36, angle, 0x252528, 1);
-      this.sprites.draw(BEAM,s.x+.49*ux,s.y+.49*uy*Math.cos(pitch),s.z-.49*uy*Math.sin(pitch),
-        .79,.19,angle,0xe4ebea,1);
-      this.sprites.draw(SPARK,s.x+.75*ux,s.y+.75*uy*Math.cos(pitch),s.z-.75*uy*Math.sin(pitch),
-        .29,.16,angle,blue?0x83faff:0xff7b27,1,.65);
-      this.sprites.draw(HALO, s.x, s.y, s.z, 2, 1.1, angle, blue ? 0x7aeaff : 0xff7924, .93, 1);
-      this.sprites.draw(BEAM,s.x-.34*ux,s.y-.34*uy*Math.cos(pitch),s.z+.34*uy*Math.sin(pitch),
-        1.26,.38,angle,blue ? 0x99fbff : 0xffd986,1,1);
-    }
-    this.sprites.draw(BEAM, s.x, s.y, s.z, length, bullet ? .115 : .205, angle, color, 1, .89);
-    this.sprites.draw(HALO, s.x, s.y, s.z, .9, .9, angle, color, .9, 1);
-    this.sprites.draw(SPARK, s.x, s.y, s.z, bullet ? .2 : .41, .14, angle, 0xfff6cf, 1, .6);
-    if (bullet || dt <= 0) return;
-    // Sample the curve between frames. Smoke stays in world space after impact.
-    const n = Math.min(5, Math.ceil(dt * (s.gun === 'salvo' ? 29 : rocket ? 68 : 40)));
-    for (let i = 0; i < n; i++) {
-      flight(s, delay - dt * i / n);
-      if (blue) {
-        this.emit(HALO,s.x,s.y,s.z,.81,.51,.41,0x359dff,.87,1);
-        this.emit(SPARK,s.x,s.y,s.z,.18,0,.27,0xa8edff,.76,1,.18,.12);
-        continue;
-      }
-      if (rocket && this.count < MAX*.76 && s.gun !== 'salvo' && i===0) this.emit(SPARK,s.x,s.y,s.z,.16,0,.49,0xff9023,.93,.86,.5,1,-.4,5);
-      if (this.count<MAX*.87 || i===0 && !rocket)
-        this.emit(CLOUD,s.x,s.y,s.z,rocket ? .38 : .22,rocket ? .91 : .42,rocket ? .81 : .42,
-          rocket ? 0xe6e1d7 : 0xb19a86,rocket ? .55 : .39,0,.33,.34);
-      if (rocket && i===0 && this.count<MAX*.89)
-        this.emit(HALO,s.x,s.y,s.z,.73,-.49,.23,0xff9145,.85,.96);
-    }
+    // Machine guns. Friend and foe fire tracers of different colours.
+    const own = s.source.faction === 'kc' ? 0xff8f45 : 0xffd45e, big = s.splash > 3.6, flak = gun === 'flak';
+    const long = Math.min(big ? 3.6 : 2.7,pace*.026), wide = big ? .3 : flak ? .2 : .16;
+    part(BEAM,0,long*1.3,wide*2.6,own,.55,1);
+    part(BEAM,0,long,wide,0xfff3c8,1,1);
+    part(HALO,long*.3,big ? 1.3 : .8,big ? 1 : .6,own,.9,1);
+    if (flak) for (const q of [-.3,.3]) draw(BEAM,s.x-uy*q,s.y+ux*q*.7,s.z+q*.3,long*.8,wide*.7,angle,0xffe9a8,.9,1);
   }
 
   update(b: Battle, dt: number, delay: number, pitch: number,
@@ -720,12 +920,13 @@ export class Effects {
     for (const e of b.effects) if (inView(e.x,e.z) &&
       ((e.gun === 'nuke' || e.gun === 'orbital' || (!e.side && e.type === 'ruin')) ? b.explored(e) : b.lit(e))) {
       this.trigger(e);
-      if (e.type !== 'shield' && e.type !== 'flare' && e.type !== 'jump') sound(e);
+      if (e.type !== 'shield' && e.type !== 'flare' && e.type !== 'jump' && e.type !== 'plant' && e.type !== 'crush') sound(e);
     }
     b.effects.length = 0;
     this.domes.reset(b.time);
+    const now = b.time + delay;
     for (const a of b.actors) {
-      if (a.cast) this.charging(a,b.time+delay,dt,pitch,inView,b.explored(a.cast));
+      if (a.cast) this.charging(a,now,dt,pitch,inView,b.explored(a.cast));
       if (!visible(a)) continue;
       if (domeActive(a,b.time)) {
         const radius = a.spec.detect, span = radius*2.44;
@@ -733,7 +934,6 @@ export class Effects {
         this.sprites.draw(WAVE,a.x,.27,a.z,span,span*Math.sin(pitch),0,0x67dcff,.54,1);
       }
       if (!inView(a.x,a.z)) continue;
-      const now = b.time + delay;
       if (b.covered(a)) {
         const t = clamp(delay/STEP,0,1);
         const x = a.oldX+(a.x-a.oldX)*t, z = a.oldZ+(a.z-a.oldZ)*t;
@@ -741,69 +941,17 @@ export class Effects {
         const height = (a.spec.height+.23)*(a.spec.group === 0 ? 1.63 : 1.24);
         this.domes.place(x,z,radius,elevation(a)+.17,height,1+a.hit*2);
       }
-      if (a.flameEnd > now) {
-        const dx = Math.sin(a.aim), dz = Math.cos(a.aim);
-        const fade = Math.min(1,(a.flameEnd-now)*7);
-        for (let i=0;i<16;i++) {
-          const t = (i+(now*8)%1)/16, d = 1.05+t*(a.spec.range-1.05);
-          const r = .72+2.3*t, sway = Math.sin(now*19+i*2.7)*.36*t;
-          const x = a.x+dx*d+dz*sway, z = a.z+dz*d-dx*sway;
-          if (b.recon.at(x,z) !== LIT) continue;
-          const y = 1.22+t*(.29*Math.cos(i*5-now*13)-.54);
-          this.sprites.draw(FIRE,x,y,z,r,r,i+now*3,t<.25 ? 0xffef9b : i%2 ? 0xff7214 : 0xffac25,fade*.93,.57);
-          if (i%3 === 0) this.sprites.draw(HALO,x,y,z,r*2,r*2,0,0xff6610,fade*.58,.85);
-        }
-      }
+      if (a.kind === 'vulcan' && now-a.lastFire < 1.5 && dt > 0) this.torch(b,a,dt);
       if (a.kind === 'artemis' && a.locked>0 && a.locked<.5 && a.target && visible(a.target)) {
         const width=2.9-a.locked*3;
         this.sprites.draw(WAVE,a.target.x,elevation(a.target)+.31,a.target.z,width,width,0,0xff654b,.91,1);
       }
+      if (a.slow > b.time && dt > 0 && Math.random() < dt*9)
+        this.arc(a.x+(Math.random()-.5)*a.radius,.7+Math.random(),a.z+(Math.random()-.5)*a.radius,Math.random()*6.28,1.1);
     }
     if (b.time - this.last >= .09) {
       this.last = b.time;
-      for (const a of b.actors) {
-        if (!visible(a) || !inView(a.x, a.z)) continue;
-        const { x, z, radius: r } = a;
-        if (a.kind === 'salamander' && a.boost > b.time && this.count < MAX*.85) {
-          const angle = b.time*7;
-          this.emit(SPARK,x+Math.sin(angle)*1.4,.5,z+Math.cos(angle)*1.4,.28,-.16,.94,0x66ffbc,1,.74,0,2.1);
-        }
-        if (a.burnUntil > b.time) {
-          this.emit(FIRE,x+(Math.random()-.5)*r,.72,z,.92+r*.39,.26,.65,0xff701c,.95,.69,.21,1.86,.18);
-          this.emit(CLOUD,x,1.01,z,.74,1.34,1.3,0x423734,.64,0,.48,1.9,.26);
-        }
-        if (a.spec.group===4 && a.moving && this.count < MAX*.8) {
-          const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw);
-          for (const sign of [-1,1]) {
-            const u=x-dx*1.34+dz*sign*.31, v=z-dz*1.34-dx*sign*.31;
-            this.emit(HALO,u,elevation(a)+.62,v,1.21,.21,.26,a.kind==='hawk' ? 0xff8231 : 0x75deff,1,1,-dx*2,0,-dz*2);
-            this.emit(CLOUD,u,elevation(a)+.58,v,.36,.91,1.08,0xf4faff,.38,0,-dx*.93,.01,-dz*.93);
-          }
-        }
-        if (a.spec.group === 3 && this.count < MAX * .75) {
-          const a1 = b.time * 11 + a.id;
-          const dx = Math.cos(a1), dz = Math.sin(a1);
-          this.emit(CLOUD, x + dx, .35, z + dz, 1.98, 1.94, .77, this.soil.dust, .33, 0, dx * 3.1, .33, dz * 3.1);
-        }
-        if (a.moving && !a.spec.air && r > .6 && this.count < MAX * .8) {
-          const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw);
-          this.emit(CLOUD, x - dx * r, .36, z - dz * r, r, r * 1.8, .91, this.soil.dust, .53, 0, -dx * .8, .37, -dz * .8);
-          for (const t of [-.74, .74]) {
-            const p = this.emit(TRACK, x + t * r * dz, .211, z - t * r * dx, r * .38, 0, 4.3, this.soil.scar, .23);
-            p.spin = -a.yaw; p.turn = 0;
-          }
-        }
-        if (a.build > 0) {
-          this.sparks(x + (Math.random() - .5) * r, a.spec.height * (1 - a.build / a.buildTime), z + r * .76, 2, 1.7);
-        } else if (a.hp < a.spec.hp * .49 && r > .6) {
-          const y = elevation(a) + a.spec.height * .87;
-          this.emit(CLOUD, x, y, z, .67 * r, 1.75 * r, 2.4, 0x302e2d, .72, 0, .83, 1.79, .21);
-          if (a.hp < a.spec.hp * .3) {
-            this.emit(FIRE, x, y, z, r * (1 + Math.random() * .6), .17, .59, 0xff8c1c, .92, .58, .39, 2.14);
-            this.emit(HALO, x, y + .1, z, r * 2.8, 0, .22, 0xff6b21, .55, 1);
-          }
-        }
-      }
+      for (const a of b.actors) if (visible(a) && inView(a.x,a.z)) this.exhaust(b,a);
     }
     for (let i = 0; i < this.count;) {
       const p = this.pool[i];
@@ -825,13 +973,76 @@ export class Effects {
       if (p.shape === SPARK) {
         const v = p.vy * Math.cos(pitch) - p.vz * Math.sin(pitch);
         this.sprites.draw(p.shape, p.x, p.y, p.z, r + Math.hypot(p.vx, v) * .042, r, Math.atan2(v, p.vx), p.color, opacity, p.glow);
-      } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : r, p.spin, p.color, opacity, p.glow);
+      } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
     }
+    this.volumes.update(dt,p => inView(p.x,p.z) && b.explored(p));
+    this.debris.update(dt);
     for (const s of b.shots) {
       if (s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
       flight(s, delay);
       if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch, visible(s.source));
     }
     this.sprites.flush();
+  }
+
+  // Burning fuel shot along the aim, widening into rolling flames.
+  private torch(b: Battle, a: Actor, dt: number) {
+    const dx = Math.sin(a.aim), dz = Math.cos(a.aim), reach = a.spec.range+.8;
+    const n = Math.floor(dt*46+Math.random());
+    for (let i=0;i<n;i++) {
+      const q = Math.random()*.4, side = (Math.random()-.5)*1.6, v = reach*(1.9+Math.random()*.5);
+      const x = a.x+dx*(.95+q)+dz*.05, z = a.z+dz*(.95+q)-dx*.05;
+      if (b.recon.at(x,z) !== LIT) continue;
+      this.volumes.add('air',x,elevation(a)+1,z,.3,.56+Math.random()*.2,0x4a3d35,{ growth:1.5, heat:1.3, vx:dx*v+dz*side, vz:dz*v-dx*side, vy:-.7+Math.random()*.5, drag:.9, from:.06, to:.78 });
+    }
+    this.sprites.draw(HALO,a.x+dx*1.1,elevation(a)+1,a.z+dz*1.1,2.2,1.8,0,0xff8a2e,.9,1);
+    if (Math.random() < dt*9) this.emit(CRATER,a.x+dx*reach*.7,.25,a.z+dz*reach*.7,reach*1.3,0,.3,0xff7a22,.7,1);
+  }
+
+  // Dust, tracks, wakes, engine glow and the smoke of damaged vehicles.
+  private exhaust(b: Battle, a: Actor) {
+    const { x, z, radius: r } = a, dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), room = this.count < MAX*.8 && this.volumes.load < .75;
+    const ship = isShip(a.kind), floats = ship || a.wading;
+    if (a.burnUntil > b.time) {
+      this.cloud('flame',x+(Math.random()-.5)*r*1.2,elevation(a)+.5,z+(Math.random()-.5)*r,.42+r*.34,.55,0x3a3230,{ loop:30, from:Math.random(), heat:1.1, vy:.7, spin:0 });
+      if (Math.random() < .5) this.cloud('puff',x,1.2,z,.35+r*.2,1.2,0x3f3936,{ growth:.9, opacity:.6, vx:.5, vy:1.7 });
+    }
+    if (a.kind === 'salamander' && a.moving && a.hp < a.spec.hp*.4 && room)
+      this.emit(HALO,x-dx*r,.7,z-dz*r,1.4,-.4,.3,0x66ffbc,.8,1,-dx*2,.3,-dz*2);
+    if (a.spec.group === 4 && a.moving && room) {
+      for (const sign of [-1,1]) {
+        const u = x-dx*1.5+dz*sign*.3, v = z-dz*1.5-dx*sign*.3;
+        this.emit(HALO,u,elevation(a)+.42,v,1.1,.1,.2,a.faction === 'kc' ? 0xff8231 : 0x75deff,1,1,-dx*2,0,-dz*2);
+        this.emit(CLOUD,u-dx,elevation(a)+.42,v-dz,.24,.7,1.1,0xf4faff,.3,0,-dx*.9,.01,-dz*.9);
+      }
+    }
+    // Rotor wash. The airship floats and stirs nothing up.
+    if (a.spec.group === 3 && a.kind !== 'leviathan' && room) {
+      const q = b.time*11+a.id, u = Math.cos(q), v = Math.sin(q), wet = b.field.afloat(x,z);
+      if (wet) this.emit(WAVE,x,.09,z,1,r*3.6,.8,0xe6f7ff,.24,.1);
+      else this.cloud('puff',x+u,.3,z+v,.6,.8,this.soil.dust,{ growth:1.2, opacity:.26, vx:u*3.4, vz:v*3.4, drag:1.6 });
+    }
+    if (a.moving && floats && room) {
+      const l = a.box.length, w = a.box.width, pace = Math.min(1,a.spec.speed/4.5);
+      for (const s of [-1,1]) {
+        this.emit(FLAT+CLOUD,x+dx*l*.75+dz*s*w*.5,.074,z+dz*l*.75-dx*s*w*.5,.35+w*.3,.9+w*.5,1.1,0xf0faff,.55*pace+.2,.1,dz*s*1.5,0,-dx*s*1.5);
+      }
+      this.emit(FLAT+CLOUD,x-dx*l*.95,.072,z-dz*l*.95,w*1.5,w*1.6,2.4,0xe6f6ff,.5,.08);
+      if (pace > .8) this.cloud('splash',x-dx*l,.05,z-dz*l,.55,.5,STEAM,{ opacity:.7 });
+    } else if (ship && !a.hidden && Math.random() < .06) this.emit(WAVE,x,.08,z,a.box.length*1.3,1.6,1.6,0xe6f7ff,.2,.05);
+    if (a.moving && !a.spec.air && !floats && r > .6 && room) {
+      this.cloud('puff',x-dx*r*1.1,.3,z-dz*r*1.1,.34+r*.2,.85,this.soil.dust,{ growth:.55+r*.55, opacity:.42, vx:-dx*.8, vy:.4, vz:-dz*.8 });
+      for (const t of [-.74, .74]) {
+        const p = this.emit(TRACK, x + t * r * dz, .211, z - t * r * dx, r * .38, 0, 4.3, this.soil.scar, .23);
+        p.spin = -a.yaw; p.turn = 0;
+      }
+    }
+    if (a.build > 0) {
+      this.sparks(x + (Math.random() - .5) * r, a.spec.height * (1 - a.build / a.buildTime), z + r * .76, 2, 1.7);
+    } else if (a.hp < a.spec.hp * .49 && r > .6 && this.volumes.load < .9) {
+      const y = elevation(a) + a.spec.height * .8, s = Math.min(1.5,.3+r*.26);
+      if (Math.random() < .7) this.cloud('puff',x,y,z,s,1.9,0x39342f,{ growth:s*1.7, opacity:.72, vx:.83, vy:1.79, vz:.21 });
+      if (a.hp < a.spec.hp * .3) this.cloud('flame',x+(Math.random()-.5)*r*.7,y-.2,z,s*1.25,.6,0x2f2927,{ loop:30, from:Math.random(), heat:1.1, vx:.3, vy:.8, spin:0 });
+    }
   }
 }

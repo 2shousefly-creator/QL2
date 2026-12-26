@@ -3,7 +3,7 @@ import {
   Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, Mountain, Plane, Play, Scale, ShieldHalf, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
 import { FACTIONS, X, Z, timer } from './arsenal';
-import { CHAPTERS, GOAL_NAMES, MISSIONS, STYLES, fieldOf, goalText, medalText, type MissionPlan, type Style } from './campaign';
+import { CHAPTERS, GOAL_NAMES, MISSIONS, STYLES, fieldOf, goalText, medalText, missionOf, naval, type MissionPlan, type Style } from './campaign';
 import { medalCount, rankOf, RANKS, unlocked, type Career } from './career';
 import { BIOMES, type Biome } from './fields';
 import { GoalIcon } from './icons';
@@ -97,7 +97,7 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
     const first = next.missions[0].index;
     if (first <= open) setIndex(Math.min(open,next.missions[next.missions.length-1].index));
   };
-  const old = saved && MISSIONS[saved.battle.setup.mission];
+  const old = saved && missionOf(saved.battle.setup);
   return <div className="aw-campaign">
     <section className="aw-journey">
       {old && <div className="aw-saved">

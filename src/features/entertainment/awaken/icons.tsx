@@ -39,6 +39,16 @@ export const Rise = ({ size = 24 }: Props) => <svg {...frame(size)} fill="curren
   <path d="M16 2 28 14h-7v5H11v-5H4Z"/><path d="M11 22h10v3H11Zm0 5h10v3H11Z" opacity=".75"/>
 </svg>;
 
+// An anti-tank mine seen from the side, with its fuse lit.
+export const Charge = ({ size = 34 }: Props) => <svg {...frame(size)}>
+  <path d="M4 22c0-4 5.4-7 12-7s12 3 12 7v3c0 1.7-5.4 3-12 3S4 26.7 4 25Z" fill="#4e5a35"/>
+  <ellipse cx="16" cy="21.4" rx="12" ry="5.4" fill="#8b9a5b"/>
+  <ellipse cx="16" cy="20.6" rx="6.4" ry="2.9" fill="#59663b"/>
+  <path d="M13 15h6v5.4c0 1-6 1-6 0Z" fill="#30382a"/><ellipse cx="16" cy="15" rx="3" ry="1.4" fill="#ff5b3c"/>
+  <path d="M16 11V4m-6.4 8.4L6 7.8m16.4 4.6L26 7.8" stroke="#ffcf6b" strokeWidth="2.6" strokeLinecap="round"/>
+  <path d="M6.6 23.4v2.6m4-1.2v2.9m10.8-2.9v2.9m4-4.3v2.6" stroke="#2c331f" strokeWidth="1.6" strokeLinecap="round"/>
+</svg>;
+
 const goals = { raze: Castle, storm: Swords, hold: Crosshair, survive: ShieldHalf, trek: Route, hunt: Radiation, supply: Package };
 export function GoalIcon({ type, size = 20 }: Props & { type: GoalType }) {
   const Icon = goals[type];

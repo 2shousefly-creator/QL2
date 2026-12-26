@@ -1,11 +1,12 @@
 import * as T from 'three';
 import type { Actor } from './battle';
+import { POSED, POSE_HEAD, troupe, type Troupe } from './rig';
 
 // Draw selected instances into an ID mask. The hull, gun, legs and moving
 // parts share one ID, so only the outer silhouette receives a stroke.
 export class SelectionStroke {
   private silhouettes = new T.Scene();
-  private copies = new Map<T.InstancedMesh,T.InstancedMesh>();
+  private copies = new Map<T.InstancedMesh,Troupe>();
   private screen = new T.Scene();
   private camera = new T.Camera();
   private ink = new T.Color();
@@ -14,11 +15,13 @@ export class SelectionStroke {
     minFilter:T.NearestFilter, magFilter:T.NearestFilter, generateMipmaps:false,
   });
   private ids = new T.ShaderMaterial({
-    vertexShader: `
+    uniforms:{ bones:{ value:null as T.Texture | null } },
+    vertexShader: POSE_HEAD+`
       varying vec3 tag;
       void main(){
+        assume();
         tag=instanceColor;
-        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*(${POSED});
       }`,
     fragmentShader: `
       varying vec3 tag;
@@ -51,7 +54,8 @@ export class SelectionStroke {
   private quad = new T.Mesh(new T.PlaneGeometry(2,2),this.line);
   private active = false;
 
-  constructor() {
+  constructor(bones: { value: T.Texture }) {
+    this.ids.uniforms.bones = bones;
     this.quad.frustumCulled = false;
     this.screen.add(this.quad);
   }
@@ -63,30 +67,28 @@ export class SelectionStroke {
 
   begin() {
     this.active = false;
-    for (const copy of this.copies.values()) { copy.visible = false; copy.count = 0; }
+    for (const { mesh } of this.copies.values()) { mesh.visible = false; mesh.count = 0; }
   }
 
-  add(source: T.InstancedMesh, matrix: T.Matrix4, a: Actor) {
+  add(source: T.InstancedMesh, matrix: T.Matrix4, base: number, a: Actor) {
     let copy = this.copies.get(source);
     if (!copy) {
-      copy = new T.InstancedMesh(source.geometry,this.ids,source.instanceMatrix.count);
-      copy.count = 0;
-      copy.frustumCulled = false;
-      this.silhouettes.add(copy);
+      copy = troupe(source.geometry,this.ids,source.instanceMatrix.count);
+      this.silhouettes.add(copy.mesh);
       this.copies.set(source,copy);
     }
-    this.active = copy.visible = true;
+    const { mesh, address } = copy;
+    this.active = mesh.visible = true;
     this.ink.setRGB(a.side === 2 ? .25 : a.faction === 'ld' ? 1 : .5,(a.id & 255)/255,((a.id >> 8) & 255)/255);
-    copy.setColorAt(copy.count,this.ink);
-    copy.setMatrixAt(copy.count++,matrix);
+    address.setX(mesh.count,base);
+    mesh.setColorAt(mesh.count,this.ink);
+    mesh.setMatrixAt(mesh.count++,matrix);
   }
 
   render(renderer: T.WebGLRenderer, camera: T.Camera) {
     if (!this.active) return;
-    for (const mesh of this.copies.values()) if (mesh.visible) {
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor!.needsUpdate = true;
-    }
+    for (const { mesh, address } of this.copies.values()) if (mesh.visible)
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = address.needsUpdate = true;
     renderer.getClearColor(this.clear);
     const alpha = renderer.getClearAlpha();
     renderer.setRenderTarget(this.mask);
@@ -100,7 +102,7 @@ export class SelectionStroke {
   }
 
   dispose() {
-    for (const copy of this.copies.values()) copy.dispose();
+    for (const { mesh } of this.copies.values()) mesh.dispose();
     this.mask.dispose();
     this.quad.geometry.dispose();
     this.ids.dispose();

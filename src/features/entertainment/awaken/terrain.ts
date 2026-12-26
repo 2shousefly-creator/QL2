@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { X, Z, SITE_RADIUS } from './arsenal';
 import { LOOKS, glsl, type Look } from './biomes';
-import type { Crossing, Field } from './fields';
+import { SEA_H, SEA_W, type Crossing, type Field } from './fields';
 import { truss } from './scenery';
 import { Kit, seed } from './mesh';
 import { COS, SIN } from './view';
@@ -230,6 +230,71 @@ function water(shared: Shared, field: Field, look: Look['water']) {
   return river;
 }
 
+// The sea fills every hollow of the shore map. Waves roll in, break in the
+// shallows and leave the sand dark, and further out the wind draws caps.
+export const SEA_LEVEL = .04;
+function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['sea']) {
+  const shore = new Uint16Array(field.sea!.length);
+  field.sea!.forEach((d,i) => { shore[i] = T.DataUtils.toHalfFloat(d); });
+  const map = new T.DataTexture(shore,SEA_W,SEA_H,T.RedFormat,T.HalfFloatType);
+  map.minFilter = map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  const mat = new T.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    uniforms: { ...shared, shore:{ value:map }, clock:{ value:0 } },
+    vertexShader: fogVertex + `
+      void main(){
+        mapXZ=position.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: fogFragment + `
+      uniform float clock;
+      uniform sampler2D noise, shore;
+      float swell(vec2 p){
+        return texture2D(noise,p/vec2(13.,9.)-vec2(clock*.012,clock*.026)).r
+          +texture2D(noise,p/vec2(8.3,6.1)+vec2(clock*.021,-clock*.031)).g*.62
+          +texture2D(noise,p/vec2(3.1,2.3)-vec2(clock*.04,clock*.052)).b*.26;
+      }
+      void main(){
+        vec2 p=mapXZ;
+        float far=-texture2D(shore,p/vec2(${SEA_W}.,${SEA_H}.)+.5).r;
+        if(far<-2.2) discard;
+        float fray=texture2D(noise,p/5.7).g-.5;
+        // The last wave runs up the sand and drains away.
+        float wash=.34*sin(clock*.8+fray*5.+p.x*.05);
+        float d=far+fray*1.1+wash*.8;
+        float wet=smoothstep(-1.5,-.2,far+fray*1.1);
+        if(d<0.){
+          if(wet<.01) discard;
+          gl_FragColor=vec4(veil(${glsl(look.sand)}*.2),wet*.42);
+          #include <colorspace_fragment>
+          return;
+        }
+        float h=swell(p);
+        vec2 slope=vec2(h-swell(p+vec2(.22,0.)),h-swell(p+vec2(0.,.22)));
+        float deep=smoothstep(.2,13.,d+(texture2D(noise,p/29.).r-.5)*7.);
+        vec3 c=mix(${glsl(look.shallow)},${glsl(look.deep)},pow(deep,.6));
+        c=mix(${glsl(look.sand)}*.62,c,smoothstep(0.,2.4,d));
+        c*=.86+.42*h*.5+slope.y*1.5;
+        float sky=clamp(.26+slope.y*2.4+(texture2D(noise,p/37.).b-.5)*.8,0.,1.);
+        c+=${glsl(water.sky)}*sky*sky*(.3+.6*deep);
+        c+=${glsl(water.glint)}*smoothstep(.13,.23,slope.y*.7-slope.x*.5)*.4;
+        // Breakers line up with the beach and fall apart over open water.
+        float roll=sin(d*1.35+clock*1.05+fray*5.2+texture2D(noise,p/11.).r*4.);
+        float crest=smoothstep(.72,1.,roll)*smoothstep(5.4,.9,d)*smoothstep(.36,.62,texture2D(noise,p/1.7+vec2(0.,clock*.04)).r);
+        float edge=smoothstep(.55,.06,d)*(.55+.45*texture2D(noise,p/1.2).g);
+        float cap=smoothstep(.72,.86,texture2D(noise,p/vec2(4.6,1.9)+vec2(clock*.02,clock*.012)).b+(h-1.)*.24)*deep*.55;
+        float foam=clamp(edge+crest*.85+cap,0.,1.);
+        c=mix(c,${glsl(water.foam)}*1.35+.1,foam*.86);
+        gl_FragColor=vec4(veil(c),smoothstep(0.,.35,d)*mix(.6,.9,smoothstep(.3,6.,d))+foam*.1);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sea = new T.Mesh(new T.PlaneGeometry(EXTENT*2,DEPTH*2).rotateX(-Math.PI/2).translate(0,SEA_LEVEL-.01,0),mat);
+  sea.renderOrder = -3;
+  return sea;
+}
+
 // Every plant and rock is one card of a single mesh, stored far to near so
 // that soft leaf edges blend correctly. The foot of a card lies on the
 // ground in front of its root and the top leans back over it, which sorts
@@ -410,6 +475,8 @@ export class Canyon {
   private readonly flags: T.Mesh[];
   private readonly plants: ReturnType<typeof foliage>;
   private readonly river: ReturnType<typeof water> | null;
+  // Height of the surface that ships float on.
+  readonly sea = SEA_LEVEL;
 
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean) {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
@@ -433,7 +500,7 @@ export class Canyon {
       deck.castShadow = deck.receiveShadow = true;
       scene.add(deck);
     }
-    this.river = field.crossings.length ? water(shared,field,look.water) : null;
+    this.river = field.sea ? ocean(shared,field,look.water,look.sea) : field.crossings.length ? water(shared,field,look.water) : null;
     this.plants = foliage(cards,nature,shared,this.clearing.map);
     scene.add(ground,this.plants);
     if (this.river) scene.add(this.river);

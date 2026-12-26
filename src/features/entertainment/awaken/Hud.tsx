@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  Ban, Check, ChevronDown, ChevronUp, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Plus, Radiation, Scan, Shield,
+  Anchor, Ban, Check, ChevronDown, ChevronUp, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Plus, Radiation, Scan, Shield,
   ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
@@ -12,7 +12,7 @@ import { goalText } from './campaign';
 import { hqIncome } from './career';
 import { rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
-import { Crane, Dial, Dozer, Force, GoalIcon, Ingot, Rally, Rise } from './icons';
+import { Charge, Crane, Dial, Dozer, Force, GoalIcon, Ingot, Rally, Rise } from './icons';
 import { useSure } from './Lobby';
 import { Portrait } from './Portrait';
 import { progressOf } from './rules';
@@ -96,6 +96,7 @@ function Orders({ cmd }: Props) {
 
 const shelves = [
   { name: 'Kinh tế và nhà quân', icon: Factory, kinds: ['yard','barracks','factory','special','airfield','runway'] },
+  { name: 'Hải quân', icon: Anchor, kinds: ['shipyard'] },
   { name: 'Phòng thủ', icon: ShieldHalf, kinds: ['tower','bunker','sam'] },
   { name: 'Siêu vũ khí', icon: Radiation, kinds: ['super'] },
 ] as const satisfies readonly { name: string; icon: unknown; kinds: readonly Base[] }[];
@@ -104,12 +105,15 @@ const shelves = [
 const short = (error: string) => /^Cần HQ/.test(error) ? error.slice(4) : /QS trống/.test(error) ? error.slice(4,-6) : '';
 
 function BuildTray({ cmd }: Props) {
-  const {b} = cmd, [tab,setTab] = useState(cmd.buildTab), faction = b.factions[0];
+  const {b} = cmd, faction = b.factions[0];
+  // The shipyard only makes sense where there is a coast.
+  const open = shelves.filter(s => b.field.sea || s.name !== 'Hải quân');
+  const [at,setTab] = useState(cmd.buildTab), tab = Math.min(at,open.length-1);
   return <section className="aw-tray" aria-label="Xây dựng">
-    <nav>{shelves.map(({name,icon:Icon},i) => <button key={name} aria-label={name} title={name} aria-pressed={tab === i}
+    <nav>{open.map(({name,icon:Icon},i) => <button key={name} aria-label={name} title={name} aria-pressed={tab === i}
       onClick={() => { setTab(i); cmd.buildTab = i; }}><Icon/></button>)}</nav>
     <div className="aw-shelf" key={tab}>
-      {shelves[tab].kinds.map(k => {
+      {open[tab].kinds.map(k => {
         const {cost,limit} = SPECS[k], lock = b.buildError(0,k), have = b.count(0,k), name = nameOf(k,faction);
         const poor = lock === 'Thiếu tiếp tế', full = have >= limit!;
         return <button key={k} className="aw-card" aria-disabled={!!lock} title={lock || name}
@@ -251,7 +255,6 @@ function Tactics({ cmd }: Props) {
   const {selected} = cmd, one = selected.length === 1;
   const ground = selected.filter(a => a.spec.group !== 4), gunners = selected.filter(a => a.noFire || canCease(a));
   const kinds = TROOPS.filter(k => selected.some(a => a.kind === k));
-  const caster = cmd.caster ?? selected.find(a => skillName(a) && a.stance !== 'silent');
   return <div className="aw-tactics">
     {one ? <UnitCard cmd={cmd} a={selected[0]}/> : <div className="aw-roll">{kinds.map(k => {
       const group = selected.filter(a => a.kind === k);
@@ -259,8 +262,6 @@ function Tactics({ cmd }: Props) {
         <Portrait kind={k} faction={group[0].faction}/><b>{group.length}</b></button>;
     })}</div>}
     <div className="aw-commands">
-      {caster && ready(caster) && <button data-tone="skill" disabled={!cmd.caster} onClick={() => cmd.setMode('skill')}>
-        <Zap/><span>{caster.cooldown ? Math.ceil(caster.cooldown)+'s' : skillName(caster)}</span></button>}
       {!!ground.length && <button data-tone="hold" aria-pressed={ground.every(a => a.stance === 'hold')} onClick={() => cmd.stop('hold')}>
         <Shield/><span>Giữ vị trí</span></button>}
       <button data-tone="run" disabled={!gunners.length} aria-pressed={!!gunners.length && gunners.every(a => a.noFire)} onClick={() => cmd.toggleCease()}>
@@ -269,6 +270,15 @@ function Tactics({ cmd }: Props) {
         <EyeOff/><span>Im lặng</span></button>}
     </div>
   </div>;
+}
+
+// Lights up while the player marks spots. A second touch puts it out.
+function Sapper({ cmd }: Props) {
+  const {sappers} = cmd, on = cmd.mode === 'mine', carried = sappers.reduce((n,a) => n+a.mines,0), left = cmd.minesLeft;
+  return <button className="aw-mine" aria-pressed={on} disabled={!carried} onClick={() => cmd.toggleMines()}
+    aria-label={on ? `Hủy đặt mìn. Còn ${left} quả` : `Đặt mìn. Còn ${left} quả`} title={on ? 'Hủy đặt mìn' : 'Đặt mìn'}>
+    <Charge size={40}/><b>{left}</b>
+  </button>;
 }
 
 function Aim({ cmd }: Props) {
@@ -280,7 +290,7 @@ function Aim({ cmd }: Props) {
 
 export function Controls({ cmd }: Props) {
   const {b,mode} = cmd, own = cmd.base && !cmd.inspection ? cmd.base : null;
-  const aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode;
+  const aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode && mode !== 'mine';
   const dirty = !!cmd.selected.length || !!cmd.menu || !!mode || !!cmd.placement;
   return <>
     {own && !busy && !cmd.menu && <Around key={own.id} cmd={cmd} a={own}/>}
@@ -288,6 +298,7 @@ export function Controls({ cmd }: Props) {
     {cmd.menu && <BuildTray cmd={cmd}/>}
     {!cmd.menu && !cmd.placement && (aiming ? <Aim cmd={cmd}/> : cmd.inspection ? <div className="aw-tactics"><UnitCard cmd={cmd} a={cmd.inspection}/></div> :
       cmd.army && !busy && <Tactics cmd={cmd}/>)}
+    {cmd.army && !cmd.placement && !cmd.menu && cmd.sappers.length > 0 && <Sapper cmd={cmd}/>}
     {b.hqs[0] && <div className="aw-corner">
       <Orders cmd={cmd}/>
       <button className="aw-tile aw-crane" aria-label="Xây dựng" aria-pressed={cmd.menu === 'build'} onClick={() => cmd.toggleBuild()}><Crane/></button>

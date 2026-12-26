@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
+import { Rig, articulate, type Bone } from './rig';
 
 // Every unit and building is modelled in Blender. Sources and the export
 // steps are in art/awaken/blender.
@@ -10,14 +11,15 @@ const FOLDER = '/games/awaken/models/';
 // Garrison units wear amber in place of their army's livery.
 const GARRISON = new Set<Kind>(['ares','scorpion','armadillo','zeus','porcupine','dragonfly']);
 
-export type Skin = { groups: Map<string, T.BufferGeometry>; map: T.Texture; metal: number };
+// `reach` is how far the body of a building extends from its centre.
+export type Skin = { geometry: T.BufferGeometry; rig: Rig; map: T.Texture; metal: number; reach: number };
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
 export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
   FOLDER + skinKey(kind,faction) + (neutral && GARRISON.has(kind) ? '-guard' : '') + '.webp';
 
-// Quantised attributes become plain floats, so parts can be merged, scaled
-// and drawn by the silhouette pass without tracking a node transform.
+// Quantised attributes become plain floats, so every pass can read them
+// without tracking a node transform.
 function unpack(mesh: T.Mesh) {
   const source = mesh.geometry as T.BufferGeometry, geo = new T.BufferGeometry();
   for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) {
@@ -28,6 +30,43 @@ function unpack(mesh: T.Mesh) {
   geo.setIndex(Array.from(source.index!.array));
   geo.applyMatrix4(mesh.matrixWorld);
   return geo;
+}
+
+// Each vertex keeps the number of its bone in a second set of texture
+// coordinates, and the way to the same spot on the next track link in a third.
+const SLOTS = 64, LINK = .6;
+function rigged(mesh: T.Mesh, geometry: T.BufferGeometry) {
+  const { uv1, uv2 } = mesh.geometry.attributes, count = uv1.count;
+  const bone = new Float32Array(count), belt = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    bone[i] = Math.round(uv1.getComponent(i, 0) * SLOTS - .5);
+    if (!uv2) continue;
+    belt[i * 2] = (uv2.getComponent(i, 0) - .5) * LINK;
+    belt[i * 2 + 1] = (.5 - uv2.getComponent(i, 1)) * LINK;
+  }
+  geometry.setAttribute('bone', new T.BufferAttribute(bone, 1));
+  geometry.setAttribute('belt', new T.BufferAttribute(belt, 2));
+}
+
+// Buildings are loose groups that all turn about the centre: the body, a
+// moving part, one barrel to mirror and an addition for each upgrade.
+function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: Faction) {
+  const bones: Bone[] = [{ name: 'root', parent: -1, at: [0, 0, 0] }], parts: T.BufferGeometry[] = [];
+  const attach = (name: string, geometry: T.BufferGeometry | undefined, parent = 0, x = 0) => {
+    if (!geometry) return;
+    const piece = geometry.clone(), count = piece.getAttribute('position').count;
+    if (x) piece.translate(x, 0, 0);
+    piece.setAttribute('bone', new T.BufferAttribute(new Float32Array(count).fill(bones.length), 1));
+    piece.setAttribute('belt', new T.BufferAttribute(new Float32Array(count * 2), 2));
+    bones.push({ name, parent, at: [0, 0, 0] });
+    parts.push(piece);
+  };
+  attach('body', groups.get('body'));
+  attach('part', groups.get('part'));
+  if (groups.has('tubes')) for (const [i, x] of mounts.bunkers[faction].side.entries()) attach('tube' + i, groups.get('tubes'), 2, x);
+  for (let tier = 2; tier <= 5; tier++) attach('tier' + tier, groups.get('tier' + tier));
+  if (!parts.length) throw new Error('Incomplete model ' + kind);
+  return { geometry: mergeGeometries(parts), rig: new Rig(bones) };
 }
 
 // Phones draw every army from half-size sheets. The full set would take
@@ -48,17 +87,26 @@ async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Prom
   const { scene } = await loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb');
   scene.updateMatrixWorld(true);
   const groups = new Map<string, T.BufferGeometry>();
-  let map: T.Texture | null = null;
+  let map: T.Texture | null = null, built: { geometry: T.BufferGeometry; rig: Rig } | null = null;
   scene.traverse(node => {
     if (!(node instanceof T.Mesh)) return;
-    groups.set(node.name, unpack(node));
+    const geometry = unpack(node);
+    if (node.userData.rig) {
+      rigged(node, geometry);
+      built = { geometry, rig: new Rig(JSON.parse(node.userData.rig)) };
+    } else groups.set(node.name, geometry);
     map = (node.material as T.MeshStandardMaterial).map;
     node.geometry.dispose();
   });
-  if (!map || !groups.has('body')) throw new Error('Incomplete model ' + kind);
+  const { geometry, rig } = built ?? assembled(groups,kind,faction);
+  if (!map) throw new Error('Incomplete model ' + kind);
   await reduce(map);
   (map as T.Texture).anisotropy = 4;
-  return { groups, map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13 };
+  const body = groups.get('body');
+  body?.computeBoundingBox();
+  const { min, max } = body?.boundingBox ?? new T.Box3(new T.Vector3(-1,0,-1), new T.Vector3(1,1,1));
+  return { geometry, rig, map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
+    reach: Math.max(-min.x,max.x,-min.z,max.z) };
 }
 
 const wanted = (['kc', 'ld'] as const).flatMap(faction =>
@@ -100,27 +148,8 @@ export async function loadSkins(progress: (done: number) => void): Promise<Skins
   return ready;
 }
 
-// Soldiers and the walker mirror one leg. Twin guns mirror one barrel, and
-// building upgrades are cumulative groups on top of the first tier.
-export type Model = {
-  body: T.BufferGeometry; part?: T.BufferGeometry; leg?: T.BufferGeometry;
-  tubes?: { geometry: T.BufferGeometry; offset: number };
-};
-export function skinModel(skin: Skin, kind: Kind, faction: Faction, tier: number): Model {
-  const copy = (name: string) => skin.groups.get(name)?.clone();
-  const pieces = [skin.groups.get('body')!];
-  for (let i = 2; i <= tier; i++) {
-    const extra = skin.groups.get('tier' + i);
-    if (extra) pieces.push(extra);
-  }
-  const body = pieces.length > 1 ? mergeGeometries(pieces) : pieces[0].clone();
-  const barrel = copy('tubes');
-  const offset = kind === 'atlas' ? mounts.atlas.offset : mounts.bunker[faction].offset;
-  return { body, part: copy('part'), leg: copy('leg'), tubes: barrel && { geometry: barrel, offset } };
-}
-
 // The texture stores roughness in alpha, saving a second lookup and image.
-export function skinMaterial(skin: Skin, side: Side) {
+export function skinMaterial(skin: Skin, side: Side, bones: { value: T.Texture }) {
   const mat = new T.MeshStandardMaterial({ map: skin.map, metalness: skin.metal });
   const neutral = side === GUARD;
   mat.onBeforeCompile = shader => {
@@ -132,17 +161,17 @@ export function skinMaterial(skin: Skin, side: Side) {
       diffuseColor.rgb=mix(diffuseColor.rgb,max(diffuseColor.r,diffuseColor.b)*vec3(1.25,.62,.07),max(red,blue));`);
   };
   mat.customProgramCacheKey = () => 'awaken-skin' + neutral;
-  return mat;
+  return articulate(mat,bones,true) as T.MeshStandardMaterial;
 }
 
 // Translucent copy for the construction preview. `paint` carries the shared
 // valid or blocked tint.
-export function skinGhost(skin: Skin, paint: T.MeshLambertMaterial) {
+export function skinGhost(skin: Skin, paint: T.MeshLambertMaterial, bones: { value: T.Texture }) {
   const mat = new T.MeshLambertMaterial({ map: skin.map, transparent: true, opacity: paint.opacity, depthWrite: false });
   mat.color = paint.color;
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\ndiffuseColor.a=opacity;');
   };
-  return mat;
+  return articulate(mat,bones) as T.MeshLambertMaterial;
 }

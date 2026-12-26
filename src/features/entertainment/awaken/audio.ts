@@ -1,14 +1,24 @@
 import type { Impact } from './battle';
 
+// Length, pitch, level, noise, how fast the noise is damped (low = deep
+// rumble) and how quickly the sound fades.
 const sounds = {
-  burst: [.15, 180, .41, .66],
-  gun: [.38, 102, .78, .32],
-  blast: [1.14, 77, 1, .24],
-  thud: [.42, 64, .6, .3],
-  engine: [.45, 235, .36, .38],
-  ping: [.12, 752, .28, 0],
+  burst: [.15, 180, .41, .66, .34, 5.4],
+  flak: [.2, 132, .5, .7, .4, 6],
+  sniper: [.6, 150, .72, .5, .24, 6.5],
+  gun: [.55, 96, .82, .42, .16, 5.4],
+  heavy: [.95, 62, 1, .42, .09, 4.8],
+  blast: [1.2, 74, 1, .3, .064, 5.2],
+  boom: [2.2, 46, 1, .42, .034, 4.4],
+  thud: [.42, 64, .6, .3, .3, 5.4],
+  engine: [.75, 210, .34, .62, .2, 3.6],
+  splash: [.95, 58, .5, .62, .3, 4.2],
+  zap: [.3, 1240, .3, .3, .5, 6],
+  flame: [.7, 70, .3, .8, .12, 2.6],
+  ping: [.12, 752, .28, 0, .34, 5.4],
 } as const;
 type Sound = keyof typeof sounds;
+const LARGE: readonly Sound[] = ['blast','boom','heavy'];
 
 // Render the transients once. Every weapon reuses the buffers and only needs
 // a short source node, gain and stereo panner when it fires within the view.
@@ -32,19 +42,19 @@ export class AudioBus {
         const master = this.master = ctx.createGain();
         master.connect(ctx.destination);
         for (const name of Object.keys(sounds) as Sound[]) {
-          const [seconds, hz, level, noise] = sounds[name];
+          const [seconds, hz, level, noise, damping, fade] = sounds[name];
           const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
           const data = buffer.getChannelData(0);
           let phase = 0, rumble = 0;
           for (let i = 0; i < data.length; i++) {
             const t = i / data.length, s = i / ctx.sampleRate;
             const hiss = Math.random() * 2 - 1;
-            rumble += (hiss - rumble) * (name === 'blast' ? .064 : .34);
+            rumble += (hiss - rumble) * damping;
             phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
-            const tone = Math.sin(phase) * (name === 'blast' ? .45 : .66);
+            const tone = (name === 'zap' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
             const crack = hiss * Math.exp(-s * 48);
-            data[i] = level * Math.min(1, s * 560) * Math.exp(-5.4 * t) *
-              (tone + noise * (rumble * 6 + crack * 2));
+            data[i] = level * Math.min(1, s * 560) * Math.exp(-fade * t) *
+              (tone + noise * (rumble * (damping < .05 ? 11 : 6) + crack * 2));
           }
           this.buffers.set(name, buffer);
         }
@@ -54,29 +64,47 @@ export class AudioBus {
     } catch { this.enabled = false; }
   }
 
-  private play(name: Sound, pan: number) {
+  private play(name: Sound, pan: number, volume = 1) {
     const ctx = this.ctx, buffer = this.buffers.get(name);
     if (!this.enabled || !ctx || !buffer || !this.master || ctx.state !== 'running' ||
-        this.voices >= 12 || (this.next.get(name) ?? 0) > ctx.currentTime) return;
-    this.next.set(name, ctx.currentTime + (name === 'blast' ? .13 : .057));
+        this.voices >= (LARGE.includes(name) ? 18 : 13) || (this.next.get(name) ?? 0) > ctx.currentTime) return;
+    this.next.set(name, ctx.currentTime + (name === 'boom' ? .22 : name === 'blast' ? .11 : .057));
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = .88 + Math.random() * .23;
     const stereo = ctx.createStereoPanner();
     stereo.pan.value = Math.max(-1, Math.min(1, pan));
-    source.connect(stereo).connect(this.master);
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(stereo).connect(this.master);
     this.voices++;
-    source.onended = () => { this.voices--; source.disconnect(); stereo.disconnect(); };
+    source.onended = () => { this.voices--; source.disconnect(); gain.disconnect(); stereo.disconnect(); };
     source.start();
   }
 
   ping() { this.play('ping', 0); }
   combat(e: Impact, pan: number) {
-    if (e.type === 'ground') { this.play(e.gun === 'burst' || e.gun === 'pulse' || e.gun === 'sniper' ? 'burst' : 'thud', pan); return; }
-    if (e.type === 'built') this.ping();
-    else if (e.type === 'ruin') this.play('blast', pan);
-    else if (e.type === 'shot') this.play(e.gun === 'burst' ? 'burst' : e.gun === 'rocket' ? 'engine' : 'gun', pan);
-    else if (e.size) this.play('blast', pan);
+    const {gun} = e, light = gun === 'burst' || gun === 'flak' || gun === 'grenade';
+    switch (e.type) {
+      case 'built': this.ping(); return;
+      case 'zap': this.play('zap',pan,.7); return;
+      case 'ground':
+        if (e.wet && !light) this.play('splash',pan);
+        else this.play(light || gun === 'pulse' || gun === 'sniper' ? 'burst' : 'thud',pan,light ? .5 : 1);
+        return;
+      case 'ruin': this.play(e.wreck?.spec.group === 0 ? 'thud' : e.size > 2 || e.wreck?.spec.size ? 'boom' : 'blast',pan); return;
+      case 'shot': {
+        const sound: Sound = gun === 'burst' ? 'burst' : gun === 'flak' ? 'flak' : gun === 'sniper' ? 'sniper' : gun === 'flame' ? 'flame' :
+          gun === 'howitzer' || gun === 'naval' ? 'heavy' : gun === 'pulse' ? 'zap' :
+          gun === 'rocket' || gun === 'salvo' || gun === 'plasma' || gun === 'nova' || gun === 'fusion' || gun === 'torpedo' || gun === 'drone' ? 'engine' : 'gun';
+        this.play(sound,pan,gun === 'fusion' ? 1.6 : 1);
+        return;
+      }
+    }
+    if (!e.size) return;
+    if (light || gun === 'sniper') { this.play('thud',pan,.4); return; }
+    this.play(gun === 'mine' || gun === 'fusion' || gun === 'nuke' || gun === 'orbital' || gun === 'bomb' ? 'boom' : gun === 'torpedo' ? 'splash' : 'blast',pan);
+    if (gun === 'torpedo') this.play('blast',pan,.8);
   }
 
   suspend() { void this.ctx?.suspend().catch(() => {}); }
