@@ -114,14 +114,13 @@ function Workbench({ kind, faction, spec, levels, rank, track, pick, points }: B
   </div>;
 }
 
-// The chosen module: how far it can go, and all it adds to the unit now and
-// at the next level.
+// The chosen module: how far it can go and what the next level would add.
 const none: Levels = {};
 function Tuner({ data, kind, track, save }: { data: Career; kind: Kind; track: Track; save: (c: Career) => void }) {
   const { faction } = data, levels = data.upgrades[faction][kind] ?? none, level = levels[track] ?? 0, rank = rankOf(data.stars).index;
   const cap = capOf(kind,rank), top = topLevel(kind), points = credits(data), { name, bonus } = moduleOf(kind,track);
   const shut = level >= cap, cost = price(level), opens = level < top ? nextCap(kind,rank) : null;
-  const added = useMemo(() => gains(kind,levels,track,faction,!shut), [kind,levels,track,faction,shut]);
+  const added = useMemo(() => shut ? [] : gains(kind,levels,track,faction), [kind,levels,track,faction,shut]);
   const max = useMemo(() => research(data,kind,track,99), [data,kind,track]);
   const gain = (max.upgrades[faction][kind]?.[track] ?? 0)-level;
   return <div className="aw-tuner">
@@ -137,9 +136,9 @@ function Tuner({ data, kind, track, save }: { data: Career; kind: Kind; track: T
       })}
     </div>
     <div className="aw-gains">
-      {added.map(({ stat, now, then, prize }) => {
+      {added.map(({ stat, plus, prize }) => {
         const Icon = icons[stat], [label,unit] = stat === 'cycle' && kind === 'super' ? ['Nạp đạn','giây'] : labels[stat];
-        return <span key={stat} data-prize={prize || undefined} title={label + ', ' + unit}><Icon/>{label}{now && <Figure>{now}</Figure>}{then !== now && <em>{then}</em>}</span>;
+        return <span key={stat} data-prize={prize || undefined} title={label + ', ' + unit}><Icon/>{label}<b>{plus}</b></span>;
       })}
       {shut && level < top && <span className="aw-shut"><Lock/>{opens ? opens.name : 'Đã tới trần'}</span>}
     </div>
@@ -235,7 +234,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
         {list.map((k,i) => {
           const used = spentLevels(data.upgrades[faction][k] ?? {});
           return <button key={k} aria-pressed={kind === k} onClick={() => setSlots({...slots,[tab]:i})}>
-            <Portrait kind={k} faction={faction} bare/><span>{nameOf(k,faction)}</span>{used > 0 && <i>{used}</i>}
+            <Portrait kind={k} faction={faction} bare/><span>{nameOf(k,faction)}</span>{used > 0 && <i title="Tổng cấp nghiên cứu">{used}</i>}
           </button>;
         })}
       </div>

@@ -118,7 +118,10 @@ export class Commander {
   }
   private grip: { offset: Point; cursor: Cursor } | null = null;
   box: { start: Cursor; end: Cursor } | null = null;
-  marker: (Point & { until: number }) | null = null;
+  marker: (Point & { at: number }) | null = null;
+  // When each target was pointed out, for the sight that closes in on it.
+  readonly called = new WeakMap<Actor,number>();
+  rallied = -9;
   paused = true;
   private previousTap: { at: number; cursor: Cursor; unit: Actor | null } | null = null;
   private pendingMove?: number;
@@ -271,6 +274,8 @@ export class Commander {
     this.call = on;
     return storeCall(on);
   }
+  // Whether anything here turns out troops that could be sent somewhere.
+  get gathers() { return this.b.actors.some(a => !a.side && a.spec.production > 0 && alive(a)); }
   // The whole force on the map, counted by arm.
   get muster() {
     const count: Record<Arm,number> = { foot:0, armor:0, heli:0, jet:0, ship:0 };
@@ -492,7 +497,8 @@ export class Commander {
       return;
     }
     this.b.command(units, point, enemy);
-    this.marker = enemy ? null : { x: point.x, z: point.z, until: this.b.time + 1 };
+    if (enemy) this.called.set(enemy,this.b.time);
+    this.marker = enemy ? null : { x: point.x, z: point.z, at: this.b.time };
     this.mode = null;
     this.audio.ping();
     this.refresh();
@@ -560,10 +566,14 @@ export class Commander {
       this.placement.point = snapBuilding(this.placement.kind, p);
     } else if (this.mode === 'global') {
       this.b.setRally(p);
+      this.rallied = this.b.time;
+      this.audio.ping();
       this.mode = null;
-      this.b.notify('Đã đặt điểm tập kết cho mọi nhà sản xuất');
+      this.b.notify('Mọi đơn vị mới sẽ tập kết tại đây');
     } else if (this.mode === 'rally' && this.base) {
       this.b.setRally(p, this.base);
+      this.rallied = this.b.time;
+      this.audio.ping();
       this.mode = null;
       this.b.notify('Đã đặt điểm tập kết');
     } else if (this.army && this.right) {

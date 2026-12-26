@@ -60,6 +60,12 @@ if __name__ == '__main__':
     cyl((tx + .4, 3.05, tz - .3), (tx + .42, 4.3, tz - .34), .02, dark, .008, n=5)
     dish(tx - .28, 3.42, tz - .2, .3, yaw=.5, pitch=.5)
     ladder(tx + .5, tz - .84, .1, 2.2)
+    # Two workshop stacks behind the hangar.
+    for x, h in ((1.62, 3.3), (2.1, 2.85)):
+        cyl((x, .1, -3.95), (x, h, -3.95), .17, rust if h < 3 else steel, .14, n=12)
+        for y in (1.2, h - .5, h - .14):
+            cyl((x, y, -3.95), (x, y + .1, -3.95), .2, red if y > 2 else dark, n=12)
+        cyl((x, h - .02, -3.95), (x, h + .01, -3.95), .115, hole, n=10)
     # Helipad: raised disc, ring and H, edge lights.
     px, pz, R = .95, 2.15, 1.95
     cyl((px, .1, pz), (px, .19, pz), R + .1, asphalt, R + .02, n=32)

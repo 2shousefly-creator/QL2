@@ -19,7 +19,7 @@ BIOME = os.path.basename(os.path.normpath(OUT))
 # Warmth of the grade, saturation, and how far highlights are held back.
 WARM, VIVID, HOLD = {'snow': (0, .95, 1), 'desert': (.3, .94, .85), 'plains': (.7, .94, .78)}.get(BIOME, (1, .92, .72))
 WIDTH, SHADE_WIDTH, SHADE_DENSITY, GAP = 3072, 1024, 12, 4
-ORDER = ('palm', 'areca', 'banana', 'tree', 'shrub', 'fern', 'grass', 'reed', 'flower', 'boulder', 'pebble', 'log', 'cliff', 'outcrop')
+ORDER = ('palm', 'areca', 'banana', 'tree', 'shrub', 'fern', 'grass', 'reed', 'flower', 'boulder', 'pebble', 'log', 'cliff', 'outcrop', 'elder')
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -79,8 +79,8 @@ def shelves(boxes, width):
 # How far detail stands out from the tone of each ground tile, and that tone.
 # The floor shader tints these, so every new render lands on the same one.
 GROUND = {
-    'jungle': ((.8, (95, 96, 27)), (1.35, (180, 149, 104)), (.75, (102, 79, 37))),
-    'plains': ((.8, (137, 130, 47)), (1.35, (190, 160, 118)), (.75, (134, 109, 51))),
+    'jungle': ((.55, (95, 96, 27)), (1.35, (180, 149, 104)), (.75, (102, 79, 37))),
+    'plains': ((.55, (137, 130, 47)), (1.35, (190, 160, 118)), (.75, (134, 109, 51))),
     'snow': ((3, (217, 222, 226)), (1.2, (190, 188, 184)), (1, (191, 189, 185))),
     'desert': ((1.7, (214, 192, 167)), (1.35, (200, 165, 131)), (1.3, (186, 150, 108))),
 }[BIOME]

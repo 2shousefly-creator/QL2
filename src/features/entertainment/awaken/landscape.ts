@@ -8,14 +8,19 @@ export type Grove = {
   minX: number; minZ: number; maxX: number; maxZ: number;
 };
 
+// How far a tree of its own has grown. A foundation clears a young one away.
+// One that is tall or ancient stands in the way of any building.
+export const YOUNG = 0, GROWN = 1, ANCIENT = 2;
+export type Tree = Point & { age: number; size: number };
+
 // The woods and loose rocks of one match. Hills and tracks belong to the
 // field, so only the greenery changes between two plays of a mission.
 export class Landscape {
   readonly ridges: Patch[];
   readonly groves: Grove[] = [];
   // Trees out in the open, alone or up to three together. They offer no
-  // cover. Vehicles go round them and a foundation clears them away.
-  readonly trees: Point[] = [];
+  // cover. Vehicles go round them.
+  readonly trees: Tree[] = [];
   // Everything ruins and climbable hills keep people from, as plain discs.
   readonly walls: readonly Patch[];
 
@@ -75,8 +80,37 @@ export class Landscape {
       spots.push(p);
       for (let j=0;j<n;j++) {
         const d = j ? 1.5+rand()*.5 : 0, a = turn+j*2.3;
-        this.trees.push({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d });
+        this.trees.push({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d, age:YOUNG, size:1 });
       }
+    }
+    this.mature();
+  }
+
+  // Some country has kept many of its old trees and some hardly any. The
+  // ground next to a base has none, so there is always room to build.
+  private mature() {
+    const {field,trees} = this, rand = seed(field.seed*13+trees.length+7), share = .34*[1,.45,.75][field.seed%3];
+    const old: Point[] = [], near = (p: Point, gap: number) => field.homes.some(h => dist2(h,p) < gap*gap);
+    for (const t of trees) {
+      const roll = rand(), size = rand();
+      // One that has stood alone for centuries.
+      if (roll < share && !near(t,24) && !trees.some(u => u !== t && dist2(u,t) < 9) && !old.some(o => dist2(o,t) < 17*17) &&
+          !field.ruins.some(r => dist2(r,t) < 81)) {
+        old.push(t);
+        t.age = ANCIENT;
+        t.size = .92+size*.3;
+      } else if (roll > .72 && !near(t,19)) {
+        t.age = GROWN;
+        t.size = 1.22+size*.26;
+      } else t.size = .72+size*.24;
+    }
+  }
+
+  // A building levels whatever small grows on its plot, for good.
+  clear(p: Point, half: number) {
+    for (let i=this.trees.length-1;i>=0;i--) {
+      const t = this.trees[i];
+      if (Math.max(Math.abs(t.x-p.x),Math.abs(t.z-p.z)) < half) this.trees.splice(i,1);
     }
   }
 

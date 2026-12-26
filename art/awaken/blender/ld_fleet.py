@@ -5,14 +5,14 @@ light. Nothing is tied on: every part sits flush or under a cover.
 """
 from forge import *
 
-hull_ = material('ceramic', 0xd9dee1, .42, wear=.28, bare=0x8f989d, dust=.14, dust_top=.8, grime=.3, edge=.009, noise_scale=6, plates=(.31, .012))
-grey = material('grey', 0x9aa5ae, .46, wear=.35, bare=0xd0d6d9, dust=.16, grime=.35, edge=.009, noise_scale=7, plates=(.23, .01))
-cobalt = material('cobalt', 0x1c62c4, .4, wear=.3, bare=0xbfd0e2, dust=.12, grime=.25, edge=.009, noise_scale=7, plates=(.27, .01))
-graphite = material('graphite', 0x2c343c, .5, wear=.4, bare=0x7f8a92, dust=.2, grime=.3, edge=.008, plates=(.19, .009))
-carbon = material('carbon', 0x1b2025, .62, wear=.3, bare=0x59626a, dust=.25, edge=.008)
-steel = material('steel', 0x8b969e, .3, wear=.5, bare=0xd9dfe2, dust=.12, grime=.35, edge=.008)
+hull_ = material('ceramic', 0xb7c3ce, .42, wear=.28, bare=0x8f989d, dust=.14, dust_top=.8, grime=.3, edge=.009, noise_scale=6, plates=(.44, .012), under=(0x27456f, .47), flank=0x9fc0ea)
+grey = material('grey', 0x76838f, .46, wear=.35, bare=0xd0d6d9, dust=.16, grime=.35, edge=.009, noise_scale=7, plates=(.34, .01), flank=0xb0c8e6)
+cobalt = material('cobalt', 0x155ccf, .4, wear=.3, bare=0xbfd0e2, dust=.12, grime=.25, edge=.009, noise_scale=7, plates=(.27, .01))
+graphite = material('graphite', 0x242e39, .5, wear=.4, bare=0x7f8a92, dust=.2, grime=.3, edge=.008, plates=(.19, .009))
+carbon = material('carbon', 0x171c22, .62, wear=.3, bare=0x59626a, dust=.25, edge=.008)
+steel = material('steel', 0x7b8893, .3, wear=.5, bare=0xd9dfe2, dust=.12, grime=.35, edge=.008)
 tyre = material('tyre', 0x23272b, .9, dust=.45, dust_top=.7)
-band = material('band', 0x343b42, .7, wear=.6, bare=0x8c969d, dust=.4, dust_top=.7, grime=.4, edge=.007)
+band = material('band', 0x2a3138, .7, wear=.6, bare=0x8c969d, dust=.4, dust_top=.7, grime=.4, edge=.007)
 visor = material('visor', 0x0d2c40, .08, dust=.03, grime=.4, noise_scale=1.4)
 glow = material('glow', 0x6fe6ff, .3, glow=True)
 blue = material('blueglow', 0x3a8dff, .3, glow=True)

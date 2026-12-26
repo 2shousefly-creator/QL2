@@ -383,6 +383,7 @@ function CallBar({ cmd }: Props) {
     <button data-tone="all" disabled={!all} aria-label={`Chọn tất cả, ${all} quân`} onClick={() => cmd.all()}><Everyone/><span>Tất Cả</span><b>{all}</b></button>
     {ARMS.map(({arm,name}) => <button key={arm} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={() => cmd.all(arm)}>
       <ArmIcon arm={arm}/><span>{name}</span>{count[arm] > 0 && <b>{count[arm]}</b>}</button>)}
+    {cmd.gathers && <button data-tone="gather" aria-label="Đặt điểm tập kết cho toàn bộ đơn vị mới" onClick={() => cmd.setMode('global')}><Rally size={27}/><span>Tập Kết Toàn Bộ</span></button>}
   </div>;
 }
 

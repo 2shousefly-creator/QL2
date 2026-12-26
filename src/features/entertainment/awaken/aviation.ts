@@ -1,8 +1,10 @@
-import { CELL, JET_ENERGY, VOLLEY_COST, X, Z, clamp, dist2, heading, shortTurn, world, type Point, type Side } from './arsenal';
+import { CELL, JET_ENERGY, TRIM, VOLLEY_COST, X, Z, clamp, dist2, heading, shortTurn, world, type Point, type Side } from './arsenal';
 import { alive, ready, seenBy, STEP, type Actor, type Battle } from './battle';
 import { destroy, fire } from './combat';
 
 const PARK_LIFT = -4.11;
+// Middle of either lane from the middle of a runway.
+const LANE = 1.55*TRIM;
 // The tightest turn in radians per second, and how quickly the stick gets
 // there. Everything a fighter does is a sweep of this turn, never a snap.
 const TURN = 1.45, STICK = 4.4;
@@ -45,7 +47,7 @@ export function reserveBay(b: Battle, side: Side, from: Point) {
 export function park(a: Actor, runway: Actor, bay: number, yaw = a.side ? Math.PI : 0) {
   a.runway = runway;
   a.bay = bay;
-  a.x = runway.x + bay*1.55;
+  a.x = runway.x + bay*LANE;
   a.z = runway.z;
   a.oldAim = a.oldYaw = a.yaw = a.aim = yaw;
   a.landed = a.fresh = true;
@@ -64,8 +66,8 @@ export function rollOut(b: Battle, a: Actor, shop: Actor, runway: Actor, bay: nu
   a.bay = bay;
   a.oldYaw = a.oldAim = a.yaw = a.aim = shop.side ? Math.PI : 0;
   const way = shop.side ? -1 : 1;
-  a.oldX = a.x = shop.x-1.3*way;
-  a.oldZ = a.z = shop.z-1.1*way;
+  a.oldX = a.x = shop.x-1.3*TRIM*way;
+  a.oldZ = a.z = shop.z-1.1*TRIM*way;
   a.lift = a.oldLift = PARK_LIFT;
   a.airspeed = a.vario = 0;
   a.leg = 'bench';
@@ -173,7 +175,7 @@ function land(b: Battle, a: Actor) {
     a.leg = '';
     a.approach = 0;
   }
-  const strip = a.runway, x = strip.x+1.55*a.bay, r = cruiseTurn(a)*1.12, top = a.spec.speed;
+  const strip = a.runway, x = strip.x+LANE*a.bay, r = cruiseTurn(a)*1.12, top = a.spec.speed;
   if (!a.approach) a.approach = choose(b,a,strip,x,r);
   const way = Math.sign(a.approach), side = Math.abs(a.approach) === 2 ? 1 : -1, course = way > 0 ? 0 : Math.PI;
   // Distance left along the centre line, and how far off it.

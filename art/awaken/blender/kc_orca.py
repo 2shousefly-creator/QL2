@@ -2,7 +2,7 @@
 from kc_fleet import *
 from hulls import *
 
-skinblack = material('hide', 0x2e4148, .5, wear=.35, bare=0x6d8086, dust=.05, grime=.5, noise_scale=5, edge=.01, dust_top=-9)
+skinblack = material('hide', 0x57241d, .46, wear=.4, bare=0x8a7a76, dust=.05, grime=.5, noise_scale=5, edge=.01, dust_top=-9)
 white = material('patch', 0xe9e7dc, .5, wear=.35, dust=.05, grime=.3, edge=.01)
 bone('body')
 # Pressure hull and flat casing.

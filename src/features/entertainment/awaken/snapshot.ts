@@ -1,9 +1,10 @@
-import { GUARD, SPECS, type Point } from './arsenal';
+import { GUARD, SPECS, type Base, type Point } from './arsenal';
 import type { Actor, Battle, Relay, Setup, Shot } from './battle';
 import type { Plot } from './enemy';
 import { LENGTH } from './campaign';
 import { profile } from './career';
 import { laterState } from './combat';
+import { snapBuilding } from './construction';
 import { footprint } from './contacts';
 
 // A paused match as plain JSON. Actors point at each other, so every link is
@@ -98,6 +99,8 @@ export function thaw(b: Battle, f: Frozen) {
     a.box = footprint(a.kind,a.spec.radius);
     a.hp = Math.min(a.hp,a.spec.hp);
     a.radius = a.spec.radius;
+    // Some buildings used to have a larger plot. Set them back on the grid.
+    if (a.spec.size && a.hp > 0) Object.assign(a,snapBuilding(a.kind as Base,a));
   });
   (armies as Fields[]).forEach((army,i) => fill(b.armies[i],army));
   b.actors = f.field.map(i => actors[i]);

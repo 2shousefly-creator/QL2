@@ -1,15 +1,15 @@
 import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Unit, type Point } from './arsenal';
 import type { Actor } from './battle';
-import { woodsman, type Ground, type Paths } from './navigation';
+import { broad, woodsman, type Ground, type Paths } from './navigation';
 
 // Half-width and half-length of the solid body in model space. Exclude
 // muzzle overhangs, antennae and the swept disc of a rotor.
 const dimensions: Record<Unit, [number,number]> = {
   lynx:[.47,.46], scorpion:[.53,.61], owl:[.57,.59],
   ares:[.52,.48], tyr:[.6,.62], vulcan:[.57,.59],
-  coyote:[.64,.84], armadillo:[.95,1.25], jaguar:[1.3,1.84],
-  heimdall:[.71,.87], mars:[.99,1.24], zeus:[1.29,1.73],
-  porcupine:[.76,1.17], mammoth:[1.17,1.7], salamander:[1.16,1.95],
+  coyote:[.64,.84], armadillo:[.72,1.36], jaguar:[1.3,1.84],
+  heimdall:[.71,.87], mars:[.99,1.24], zeus:[1.6,2.3],
+  porcupine:[.76,1.17], mammoth:[.92,2.2], salamander:[1.16,1.95],
   artemis:[.78,1.18], apollo:[1.14,1.52], atlas:[1.45,1.17],
   dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.32,2.31],
   horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.95,2.22],
@@ -23,15 +23,19 @@ export function footprint(kind: Kind, radius: number) {
 }
 export type Footprint = ReturnType<typeof footprint>;
 
-// Top turning speed in radians per second. Men pivot on the spot, light
-// wheels are nimble and a loaded gun carriage takes its time.
-const TURNING = [5,2.7,2.3,3,0,0,1.5];
-const nimble: Partial<Record<Kind, number>> = {
-  coyote:3.7, heimdall:3, zeus:2.3, mammoth:2, apollo:2, atlas:2.7, leviathan:1.7, seraphim:2,
-  piranha:2.4, triton:2, njord:1.2, orca:1.2, neptune:.85,
+// Top turning speed in radians per second. Men pivot on the spot and a jeep
+// whips round. The larger and the more advanced a hull, the longer it takes:
+// a heavy tank needs three seconds to face about, the Zeus more than four and
+// a battleship seven.
+const TURNING: Record<Unit, number> = {
+  lynx:8.5, scorpion:7.4, owl:6.8, ares:8.2, tyr:7, vulcan:6.4,
+  coyote:3.5, armadillo:2.35, jaguar:1.2, heimdall:3, mars:1.75, zeus:.72,
+  porcupine:2.2, mammoth:1.05, salamander:1, artemis:1.95, apollo:1.15, atlas:.95,
+  dragonfly:3.1, hawk:0, leviathan:1.15, horus:3.3, valkyrie:0, seraphim:1.05,
+  piranha:2.1, octopus:1.05, orca:.8, triton:1.7, njord:.85, neptune:.45,
 };
 // Faster engines come with sharper steering, so research never widens a turn.
-const turning = (a: Actor) => (nimble[a.kind] ?? TURNING[a.spec.group])*
+const turning = (a: Actor) => TURNING[a.kind as Unit]*
   clamp(a.spec.speed/SPECS[a.kind].speed,1,1.6);
 
 export const layerOf = (s: Profile) => s.air ? s.group : 0;
@@ -59,7 +63,8 @@ export function formation(units: Actor[], goal: Point, paths: Paths, actors: Act
       crews.flatMap(crew => [crew.filter(u => woodsman(u.kind)),crew.filter(u => !woodsman(u.kind))]) : crews;
     for (const group of groups) {
       if (!group.length) continue;
-      const ground = paths.of((group.find(u => !woodsman(u.kind)) ?? group[0]).kind);
+      // Room for the widest of them is room for everybody.
+      const ground = paths.of((group.find(u => broad(u.kind)) ?? group.find(u => !woodsman(u.kind)) ?? group[0]).kind);
       const radius = Math.max(...group.map(u => u.box.bound));
       const stride = 2*radius+.2;
       const pivot = layer ? goal : ground.snap(goal,group[0]);
@@ -195,10 +200,14 @@ export class Contacts {
   // Pick a heading that clears whatever lies ahead, judged by relative
   // velocities. The push holds the wish, and the hull turns to it later. Try
   // a shallow lane change first, keep the chosen passing side, and yield if
-  // neither side has clearance.
-  private steer(a: Actor, nearby: Actor[], ground: Ground, dt: number) {
+  // neither side has clearance. The swing off the course builds up and fades
+  // away, so nobody wavers from one step to the next.
+  private steer(a: Actor, nearby: Actor[], ground: Ground, time: number, dt: number) {
     const speed = Math.hypot(a.pushX,a.pushZ);
     if (speed < .0001) return;
+    // Slowest of those going the same way just ahead. Falling in behind them
+    // beats weaving through the column.
+    let queue = Infinity;
     const fx = a.pushX/speed, fz = a.pushZ/speed, air = a.spec.air;
     if (air && !nearby.length) return;
     const target = a.detour ?? a.next;
@@ -211,6 +220,13 @@ export class Contacts {
                    !ground.open(a.x+x*travel,a.z+z*travel))) return true;
       for (const b of nearby) {
         const dx = b.x-a.x, dz = b.z-a.z;
+        const pace = b.moving ? b.stepX*fx+b.stepZ*fz : 0;
+        // Much slower ones are worth overtaking.
+        if (dx*fx+dz*fz > 0 && pace > Math.hypot(b.stepX,b.stepZ)*.75 && pace > speed*.2 && b.spec.speed > a.spec.speed*.7) {
+          const gap = Math.hypot(dx,dz)-a.box.bound-b.box.bound;
+          if (Math.abs(dx*fz-dz*fx) < a.box.width+b.box.width+.1 && gap < 1.2) queue = Math.min(queue,pace*(gap < .1 ? .94 : 1)+(gap > .5 ? speed*.1 : 0));
+          continue;
+        }
         // Traffic will have moved on by then. Look less far into its future.
         const reach = b.moving ? .6 : 1;
         const vx = (x*travel - b.stepX*frames)*reach, vz = (z*travel - b.stepZ*frames)*reach;
@@ -224,27 +240,33 @@ export class Contacts {
       }
       return false;
     };
-    if (!blocked(fx,fz)) {
-      // Remember the passing side for a moment. Two obstacles in a row
-      // would otherwise make the hull waver between left and right.
-      a.dodge = Math.abs(a.dodge) < .25 ? 0 : a.dodge*.93;
-      return;
-    }
-    const sign = Math.sign(a.dodge) || side || 1;
-    for (const angle of [.35,.7,1.1,1.5]) {
-      const c = Math.cos(angle), s = Math.sin(angle);
-      for (let i=0;i<2;i++) {
-        const turn = i ? -sign : sign;
-        const x = fx*c+fz*s*turn, z = fz*c-fx*s*turn;
-        if (blocked(x,z)) continue;
-        a.dodge = turn;
-        a.pushX = x*speed;
-        a.pushZ = z*speed;
-        return;
+    let wish = 0, brake = 1;
+    if (blocked(fx,fz)) {
+      a.freeAt = time+.6;
+      const sign = Math.sign(a.dodge) || side || 1;
+      brake = .16;
+      search: for (const angle of [.35,.7,1.1,1.5]) {
+        const c = Math.cos(angle), s = Math.sin(angle);
+        for (let i=0;i<2;i++) {
+          // Changing sides costs a turn, so the other one has to be wide open.
+          if (i && a.dodge && angle > 1) continue;
+          const turn = i ? -sign : sign;
+          if (blocked(fx*c+fz*s*turn,fz*c-fx*s*turn)) continue;
+          a.dodge = turn;
+          wish = angle*turn;
+          brake = 1;
+          break search;
+        }
       }
-    }
-    a.pushX *= .16;
-    a.pushZ *= .16;
+    } else if (time < a.freeAt) wish = a.veer;
+    // Remember the passing side for a moment. Two obstacles in a row
+    // would otherwise make the hull waver between left and right.
+    else a.dodge = Math.abs(a.dodge) < .25 ? 0 : a.dodge*.93;
+    const swing = (Math.abs(wish) > Math.abs(a.veer) || wish*a.veer < 0 ? 7 : 2.4)*dt;
+    a.veer += clamp(wish-a.veer,-swing,swing);
+    const go = Math.min(speed,Math.max(queue,speed*.3))*brake, c = Math.cos(a.veer), s = Math.sin(a.veer);
+    a.pushX = (fx*c+fz*s)*go;
+    a.pushZ = (fz*c-fx*s)*go;
   }
 
   // A unit only ever travels the way it points. The turn builds up, holds
@@ -279,6 +301,25 @@ export class Contacts {
     a.stride += gear*Math.max(a.pace,Math.abs(a.spin)*dt*.4);
   }
 
+  // Idle comrades in the way take a few steps to the side.
+  private nudge(a: Actor, to: Point, nearby: Actor[], paths: Paths) {
+    const d = Math.sqrt(dist2(a,to)) || 1, fx = (to.x-a.x)/d, fz = (to.z-a.z)/d;
+    for (const b of nearby) {
+      if (b.side !== a.side || b.moving || b.order || b.target || b.menace || b.cast || b.digs.length || b.stance !== 'free' || b.guardPost) continue;
+      const dx = b.x-a.x, dz = b.z-a.z, ahead = dx*fx+dz*fz, off = dx*fz-dz*fx, room = a.box.width+b.box.bound+.5;
+      if (ahead < 0 || ahead > a.box.bound+b.box.bound+3 || Math.abs(off) > room-.3) continue;
+      const step = (off < 0 ? -1 : 1)*(room-Math.abs(off)+.6), ground = paths.of(b.kind);
+      for (const s of [step,-Math.sign(step)*(room+Math.abs(off)+.6)]) {
+        const p = { x:b.x+fz*s, z:b.z-fx*s };
+        if (Math.abs(p.x) > X-2 || Math.abs(p.z) > Z-2 || !b.spec.air && !ground.open(p.x,p.z)) continue;
+        b.order = { ...p, focus:null, rush:false };
+        b.next = b.detour = null;
+        b.navigateAt = b.waitUntil = 0;
+        break;
+      }
+    }
+  }
+
   private nearby: Actor[] = [];
 
   move(actors: Actor[], paths: Paths, time: number, dt: number) {
@@ -299,7 +340,9 @@ export class Contacts {
     list.sort((a,b)=>a.x-b.x);
     let start = 0;
     for (const a of list) {
-      if (!a.moving || anchored(a)) { a.spin = 0; a.pace *= .5; continue; }
+      if (!a.moving || anchored(a)) { a.spin = 0; a.pace *= .5; a.veer = 0; continue; }
+      // Caught in a jam it stands still for a moment and lets others through.
+      if (a.waitUntil > time) { a.moving = false; a.pushX = a.pushZ = a.spin = 0; a.pace *= .5; continue; }
       const ground = paths.of(a.kind), nearby = this.nearby;
       nearby.length = 0;
       while (start < list.length && list[start].x < a.x-14) start++;
@@ -317,16 +360,36 @@ export class Contacts {
         const dx = next.x-a.x, dz = next.z-a.z, progress = dx*a.stepX + dz*a.stepZ;
         const turned = Math.abs(shortTurn(Math.atan2(dx,dz)-a.yaw)) > .8;
         a.stuck = progress <= Math.hypot(dx,dz)*a.spec.speed*dt*.28 ?
-          a.stuck+(turned ? dt*.3 : dt) : Math.max(0,a.stuck-dt);
+          a.stuck+(turned ? dt*.1*Math.min(3,turning(a)) : dt) : Math.max(0,a.stuck-dt);
+        if (progress > Math.hypot(dx,dz)*a.spec.speed*dt*.6) a.waits = Math.max(0,a.waits-dt*.5);
         if (a.stuck > .45 + (a.id%5)*.04) {
           const goal = (a.order?.rush ? a.order : a.target) ?? a.order?.approach ?? a.order ?? next;
+          a.stuck = 0;
+          const {order} = a, plain = !!order && !order.focus && !order.route?.length && !a.target;
+          // Somebody else has taken the place it was sent to.
+          if (plain && dist2(a,order) < (a.box.bound*2+1.6)**2 && nearby.some(b => !b.moving && dist2(b,order) < (b.box.bound+a.box.width)**2)) {
+            a.order = null;
+            a.moving = false;
+            a.pushX = a.pushZ = a.spin = 0;
+            continue;
+          }
+          this.nudge(a,next,nearby,paths);
           a.detour = ground.detour(a,goal,nearby);
           a.detourUntil = time + Math.min(5,10/a.spec.speed);
           a.navigateAt = 0;
-          a.stuck = 0;
+          if (!a.detour) {
+            // Nowhere better to go. Close to the goal this is near enough.
+            a.waits++;
+            const near = a.box.bound*2+2.4*a.waits;
+            if (plain && nearby.length && dist2(a,order) < near*near) a.order = null;
+            else a.waitUntil = time+.45+(a.id%4)*.12;
+            a.moving = false;
+            a.pushX = a.pushZ = a.spin = 0;
+            continue;
+          }
         }
       }
-      this.steer(a,nearby,ground,dt);
+      this.steer(a,nearby,ground,time,dt);
       this.drive(a,ground,time,dt);
     }
     for (const a of list) if (!anchored(a) && (a.pushX || a.pushZ)) this.shift(a,a.pushX,a.pushZ,paths);

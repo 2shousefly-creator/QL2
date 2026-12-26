@@ -1,12 +1,14 @@
 import * as T from 'three';
-import { SPECS, X, Z, descent, clamp, isShip, type Kind, type Side, type Faction } from './arsenal';
+import { SPECS, X, Z, descent, clamp, isShip, storey, type Kind, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
+import { Birds } from './birds';
 import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
 import type { Nature } from './nature';
 import { Effects } from './effects';
+import { Scars } from './scars';
 import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
@@ -21,6 +23,15 @@ type Batch = Troupe & { puppet: Puppet; fit: number };
 // Seconds a wreck stays: men, vehicles, special vehicles, helicopters,
 // fighters, buildings and ships.
 const REST = [2.8,5.5,5.5,1.17,1.17,1.45,3.8];
+// Tops of the chimneys and the roof fans that smoke while a workshop is busy.
+type Flue = readonly [number, number, number];
+const FLUES: Partial<Record<Kind, Record<Faction, readonly Flue[]>>> = {
+  barracks: { kc:[[-2,2,-1.9],[.5,2,-1.9]], ld:[[-.5,2.3,-1.8]] },
+  factory: { kc:[[-3.3,4.4,-4.02],[-2.58,4,-4.02]], ld:[[-3.25,3.92,-4.02],[-2.59,3.57,-4.02]] },
+  special: { kc:[[2.25,4.55,-3.85],[2.8,4.05,-3.85]], ld:[[-2.75,3,.9],[2.75,3,.9]] },
+  airfield: { kc:[[1.62,3.35,-3.95],[2.1,2.9,-3.95]], ld:[[-.3,3.2,-4.21],[.26,2.85,-4.21]] },
+  shipyard: { kc:[[2.1,3.75,-3.4]], ld:[[-2.7,2.65,-2.75],[.5,2.65,-2.75]] },
+};
 const remembered = new T.Color(.215,.257,.32);
 const charred = new T.Color(.31,.24,.19);
 const normal = new T.Color(1, 1, 1);
@@ -75,7 +86,9 @@ export class Battlefield {
   private sun = new T.DirectionalLight();
   private landscape: Canyon;
   private vfx: Effects;
+  private scars: Scars;
   private wakes: Wakes;
+  private birds: Birds | null;
   private emphasis: Emphasis;
   private material = new T.MeshLambertMaterial({ vertexColors: true });
   private paints = new Map<string, T.MeshStandardMaterial>();
@@ -93,7 +106,7 @@ export class Battlefield {
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
     private reduced: boolean, nature: Nature, land: Battle['land'],
-    private skins: Skins, volumes: T.Texture, ruins: Ruins) {
+    private skins: Skins, volumes: T.Texture, ruins: Ruins, scars: T.Texture) {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
@@ -102,7 +115,7 @@ export class Battlefield {
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     this.field = land.field;
-    const {light,dome,soil,lift} = LOOKS[land.field.biome];
+    const {light,dome,soil,wound,lift} = LOOKS[land.field.biome];
     renderer.toneMappingExposure = light.exposure;
     this.sky = skylight(renderer,dome);
     const sun = this.sun;
@@ -120,7 +133,10 @@ export class Battlefield {
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
     this.wakes = new Wakes(reduced);
     this.landscape = new Canyon(this.scene, this.material, nature, land, reduced, ruins, this.wakes.uniforms);
-    this.vfx = new Effects(this.scene,soil,volumes,(x,z) => land.field.height(x,z));
+    this.birds = reduced ? null : new Birds(this.scene,land.field,this.landscape.shared);
+    const height = (x: number, z: number) => land.field.height(x,z);
+    this.scars = new Scars(this.scene,scars,this.landscape.track,this.landscape.shared,wound,height);
+    this.vfx = new Effects(this.scene,soil,volumes,height,this.scars);
     this.emphasis = new Emphasis(this.scene,lift);
     const dusk = new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false });
     // Low down, the plane over the plain already covers the foot of a hill.
@@ -173,9 +189,9 @@ export class Battlefield {
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
       crew.mesh.customDepthMaterial = this.depth;
       this.scene.add(crew.mesh);
-      // Even protruding base plates fit inside touching foundations. The
-      // moving turret and barrel are free to overhang.
-      const fit = spec.size && kind !== 'tower' && kind !== 'bunker' ? Math.min(2.9,(spec.radius-.025)/skin.reach) : 1;
+      // Base plates stay clear of the edge of their plot. The moving turret
+      // and barrel are free to overhang.
+      const fit = !spec.size ? 1 : spec.trim*Math.min(2.9,(spec.radius-.025)/skin.reach);
       batch = { ...crew, puppet: new Puppet(skin.rig,kind,skin.ends), fit };
       this.batches.set(key,batch);
     }
@@ -206,7 +222,7 @@ export class Battlefield {
     const m = this.transform;
     m.position.set(point.x,kind === 'bastion' ? this.landscape.sea : .19,point.z);
     m.rotation.set(0,yaw,0);
-    m.scale.set(fit,1,fit);
+    m.scale.set(fit,storey(fit),fit);
     m.updateMatrix();
     mesh.setMatrixAt(0,m.matrix);
     mesh.instanceMatrix.needsUpdate = true;
@@ -236,7 +252,7 @@ export class Battlefield {
     if (spec.speed && !ship) y += a.oldGround+(a.ground-a.oldGround)*alpha-a.ground;
     let tall = 1;
     if (spec.size) {
-      tall = (a.build ? Math.max(.07,1-a.build/a.buildTime) : 1)*Math.max(.02,1-death**1.7);
+      tall = storey(fit)*(a.build ? Math.max(.07,1-a.build/a.buildTime) : 1)*Math.max(.02,1-death**1.7);
       y -= death*death*.64;
     } else if (dying && !air && !ship) y -= clamp((dying-rest+.8)/.8,0,1)*spec.height*fit*.8;
     let memo = this.memories.get(a);
@@ -254,7 +270,11 @@ export class Battlefield {
     }
     m.scale.set(fit,spec.size ? tall : fit,fit);
     m.updateMatrix();
-    if (!frozen && !dying) this.fire(a,puppet,m.matrix);
+    if (!frozen && !dying) {
+      this.fire(a,puppet,m.matrix);
+      const flues = FLUES[a.kind]?.[a.faction];
+      if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
+    }
     const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < spec.hp*.35 ? damaged : normal;
     mesh.setMatrixAt(index,m.matrix);
     mesh.setColorAt(index,color);
@@ -289,6 +309,11 @@ export class Battlefield {
     const v = this.view;
     const now = b.time + delay;
     this.landscape.update(b, now);
+    this.landscape.mend(this.renderer, now);
+    this.scars.update(now);
+    for (const card of this.landscape.felled) this.vfx.fell(card,b.land.field.biome);
+    this.landscape.felled.length = 0;
+    this.birds?.update(now, v);
     this.wakes.update(b,delay,v);
     for (const e of b.effects) if (e.wreck && v.inView(e.x,e.z)) {
       if (this.wrecks.length >= 44) this.wrecks.shift();

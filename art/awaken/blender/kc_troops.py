@@ -1,19 +1,19 @@
 """Cloth, kit and small arms of the Kháng Chiến infantry."""
 from trooper import *
 
-cloth = material('fatigue', 0x87894f, .95, camo=0xa8976a, camo2=0x56602f, camo_scale=9, grime=.4, dust=.32, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
-drab = material('drab', 0x8d8f58, .95, grime=.45, dust=.3, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
-web = material('web', 0xa08a56, .95, grime=.45, dust=.15, noise_scale=20, occlusion=1.5, reach=.08)
-sack = material('sack', 0x9a8c58, .95, grime=.5, dust=.2, noise_scale=16, occlusion=1.5, reach=.12)
+cloth = material('fatigue', 0x7f3022, .95, camo=0x4c482a, camo2=0x2a231b, camo_scale=9, grime=.4, dust=.32, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
+drab = material('drab', 0x5b5c33, .95, grime=.45, dust=.3, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
+web = material('web', 0xb0874d, .95, grime=.45, dust=.15, noise_scale=20, occlusion=1.5, reach=.08)
+sack = material('sack', 0x64573a, .95, grime=.5, dust=.2, noise_scale=16, occlusion=1.5, reach=.12)
 leather = material('leather', 0x4a3323, .6, grime=.4, dust=.35, dust_top=.35, wear=.3, bare=0x8d6b4c, edge=.006, reach=.08)
 sole = material('sole', 0x1f1b18, .9, dust=.5, dust_top=.1)
-scarf = material('scarf', 0xc23524, .95, grime=.3, dust=.05, noise_scale=20, reach=.08)
-check = material('check', 0xc23524, .95, grime=.25, dust=.05, stripes=(0xe9dcc4, .052), noise_scale=20, reach=.08)
+scarf = material('scarf', 0xd42c1a, .95, grime=.3, dust=.05, noise_scale=20, reach=.08)
+check = material('check', 0xd42c1a, .95, grime=.25, dust=.05, stripes=(0xe9dcc4, .052), noise_scale=20, reach=.08)
 gunmetal = material('gunmetal', 0x33363a, .4, wear=.7, bare=0x9aa0a2, dust=.12, edge=.006, reach=.06, noise_scale=20)
-furniture = material('furniture', 0x9a5a2c, .55, wear=.5, bare=0xc9905a, dust=.12, grime=.5, edge=.006, reach=.06, noise_scale=18)
-olive = material('olive', 0x76834a, .6, wear=.6, bare=0x9b9b84, dust=.2, edge=.006, reach=.08, noise_scale=14)
+furniture = material('furniture', 0x94501f, .55, wear=.5, bare=0xc9905a, dust=.12, grime=.5, edge=.006, reach=.06, noise_scale=18)
+olive = material('olive', 0x4f5a2e, .6, wear=.6, bare=0x9b9b84, dust=.2, edge=.006, reach=.08, noise_scale=14)
 star = material('star', 0xf2c230, .5, dust=0, reach=.05)
-signal = material('signal', 0xc62a1c, .5, wear=.3, dust=.1, edge=.006, reach=.08)
+signal = material('signal', 0xd42c1a, .5, wear=.3, dust=.1, edge=.006, reach=.08)
 leaf = material('leaf', 0x5d8a34, .8, dust=.05, reach=.06, occlusion=1.1, noise_scale=20)
 dry = material('dryleaf', 0x93a04c, .85, dust=.05, reach=.06, occlusion=1.1, noise_scale=20)
 

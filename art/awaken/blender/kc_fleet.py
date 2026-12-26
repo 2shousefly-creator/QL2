@@ -5,16 +5,16 @@ logs, drums, nets and leaves.
 """
 from forge import *
 
-paint = material('paint', 0x9c9462, .66, wear=.7, dust=.42, camo=0x6c7743, camo2=0x5d4a35, camo_scale=1.9, grime=.4, noise_scale=7, edge=.014)
-plain = material('plain', 0x8f8c58, .66, wear=.7, dust=.35, grime=.45, noise_scale=8, edge=.012)
-green = material('green', 0x6c7743, .66, wear=.7, dust=.35, grime=.45, noise_scale=8, edge=.012)
-red = material('red', 0xc02d1f, .55, wear=.55, dust=.2, grime=.3, edge=.01)
-steel = material('steel', 0x757a7b, .4, wear=.6, bare=0xc4c1b6, dust=.25, grime=.45, edge=.01)
-dark = material('dark', 0x3a3e40, .5, wear=.5, bare=0x9b9a92, dust=.3, edge=.01)
+paint = material('paint', OXIDE, .56, wear=.7, dust=.35, camo=UMBER, camo2=SOOT, camo_scale=1.9, grime=.35, noise_scale=7, edge=.014, plates=(.46, .009))
+plain = material('plain', 0x5a5933, .62, wear=.7, dust=.3, grime=.4, noise_scale=8, edge=.012)
+green = material('green', 0x434a28, .62, wear=.7, dust=.3, grime=.4, noise_scale=8, edge=.012)
+red = material('red', 0xd43019, .46, wear=.5, dust=.12, grime=.25, edge=.01)
+steel = material('steel', 0x666b6d, .36, wear=.7, bare=0xcfccc0, dust=.2, grime=.45, edge=.01)
+dark = material('dark', 0x2b2d2f, .48, wear=.6, bare=0x9b9a92, dust=.25, edge=.01)
 rubber = material('rubber', 0x2c2a28, .92, dust=.6, dust_top=.8)
 track = material('track', 0x55504a, .55, wear=.8, bare=0xb0a898, dust=.55, dust_top=.7, grime=.5, edge=.008, reach=.12)
-canvas = material('canvas', 0x9b8d60, .95, dust=.2, grime=.55, noise_scale=9, reach=.25)
-tarp = material('tarp', 0x6f7645, .95, dust=.25, grime=.55, noise_scale=8, reach=.25)
+canvas = material('canvas', 0x7d6a42, .95, dust=.2, grime=.55, noise_scale=9, reach=.25)
+tarp = material('tarp', 0x4c5230, .95, dust=.2, grime=.55, noise_scale=8, reach=.25)
 wood = material('wood', 0x8f6a42, .9, dust=.25, grime=.6, noise_scale=9)
 glass = material('glass', 0x23525e, .1, dust=.06, grime=.5, noise_scale=1.6)
 hole = material('hole', 0x101213, .9, dust=.05)
@@ -22,8 +22,8 @@ lamp = material('lamp', 0xfff0c4, .3, glow=True)
 amber = material('amber', 0xffa52e, .4, glow=True)
 ruby = material('ruby', 0xff4a30, .3, glow=True)
 yellow = material('yellow', 0xe0a62c, .6, wear=.6, dust=.25, edge=.01)
-star = material('star', 0xf4c534, .5, dust=.05, reach=.1)
-cream = material('cream', 0xe6dcc0, .6, wear=.4, dust=.15, edge=.01)
+star = material('star', 0xf6bf26, .42, dust=.05, reach=.1, depth=.2)
+cream = material('cream', 0xe9dcba, .58, wear=.4, dust=.12, edge=.01, depth=.3)
 leaf = material('leaf', 0x668f36, .85, dust=.05, reach=.14, occlusion=1.1, noise_scale=12)
 dry = material('dryleaf', 0x9da24f, .88, dust=.05, reach=.14, occlusion=1.1, noise_scale=12)
 rope = material('rope', 0xb89a62, .95, dust=.2, grime=.5, noise_scale=14)
@@ -347,7 +347,7 @@ def cannon(name, x, y, z, length, r, mat=None, brake=False, extractor=.55, paren
 
 def crewman(x, y, z, seat=True, helmet=None, arms=((.11, -.2), (.11, -.2)), yaw=0):
     """Half figure in a hatch or behind a gun. `arms` reach (up, forward)."""
-    cloth_ = material('crewcloth', 0x87894f, .95, camo=0xa8976a, camo2=0x56602f, camo_scale=9, grime=.4, dust=.2, reach=.12, occlusion=1.4)
+    cloth_ = material('crewcloth', 0x7a3324, .95, camo=0x4b472a, camo2=0x2c251d, camo_scale=9, grime=.35, dust=.2, reach=.12, occlusion=1.4)
     with placed(x, y, z, yaw):
         rows = []
         for h, w, d in ((-.16, .1, .08), (0, .115, .09), (.14, .145, .095), (.2, .12, .08), (.235, .05, .05)):

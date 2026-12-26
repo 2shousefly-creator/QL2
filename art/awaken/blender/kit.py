@@ -56,11 +56,11 @@ def linear(hexa):
 
 def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0, camo=None, camo_scale=1.6, camo2=None,
              grime=.35, ribs=None, planks=None, blocks=None, streaks=0, stripes=None, occlusion=1.3, reach=.5,
-             noise_scale=5, edge=.02, glow=False, plates=None):
+             noise_scale=5, edge=.02, glow=False, plates=None, depth=.4, under=None, flank=None):
     if name in mats:
         return mats[name]
-    if state.get('clean'):
-        dust = 0
+    # A thin film of earth. More of it would wash the paint out.
+    dust = 0 if state.get('clean') else dust * .55
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nodes, links = m.node_tree.nodes, m.node_tree.links
@@ -102,6 +102,19 @@ def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0
         plug(a, n.inputs[0])
         plug(b, n.inputs[1])
         return n.outputs[0]
+
+    def scaled(color, by, plus=0):
+        n = nodes.new('ShaderNodeVectorMath')
+        n.operation = 'SCALE'
+        links.new(color, n.inputs[0])
+        plug(by, n.inputs['Scale'])
+        if not plus:
+            return n.outputs[0]
+        m = nodes.new('ShaderNodeVectorMath')
+        m.operation = 'ADD'
+        links.new(n.outputs[0], m.inputs[0])
+        m.inputs[1].default_value = (plus,) * 3
+        return m.outputs[0]
 
     geo = nodes.new('ShaderNodeNewGeometry')
     axes = nodes.new('ShaderNodeSeparateXYZ')
@@ -190,8 +203,11 @@ def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0
             dot.operation = 'DOT_PRODUCT'
             links.new(bevel.outputs[0], dot.inputs[0])
             links.new(geo.outputs['Normal'], dot.inputs[1])
-            rub = calc('MULTIPLY', ramp(calc('SUBTRACT', 1.0, dot.outputs['Value']), .015, .12), ramp(noise(8), .34, .55))
-            rub = calc('MULTIPLY', rub, wear)
+            line = ramp(calc('SUBTRACT', 1.0, dot.outputs['Value']), .015, .12)
+            # Corners catch the light in the colour of the paint. Only some
+            # spots are chipped down to what lies beneath.
+            c = mix(calc('MULTIPLY', line, min(1, wear * 1.1)), c, scaled(c, 1.9, .012))
+            rub = calc('MULTIPLY', calc('MULTIPLY', line, ramp(noise(8), .5, .62)), wear)
             c = mix(rub, c, rgb(bare))
             r = calc('SUBTRACT', rough, calc('MULTIPLY', rub, rough * .5))
         if dust:
@@ -199,8 +215,19 @@ def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0
             film = calc('MULTIPLY', calc('MULTIPLY', low, ramp(noise(3.5), .2, .68)), dust)
             top = calc('MULTIPLY', calc('MULTIPLY', ramp(facing.outputs[2], .6, 1), ramp(noise(2.6), .46, .72)), dust * .45)
             film = calc('MAXIMUM', film, top)
-            c = mix(film, c, rgb(0xa9835a))
+            c = mix(film, c, rgb(0x86623f))
             r = calc('MAXIMUM', r, calc('MULTIPLY', film, .95))
+        if flank:
+            # Steep faces in a deeper tone than the decks.
+            c = mix(ramp(facing.outputs[2], .62, .3), c, mix(1.0, c, rgb(flank), 'MULTIPLY'))
+        if under and not state.get('clean'):
+            # The lower hull wears a second colour up to a clean line.
+            tint, line = under
+            c = mix(ramp(axes.outputs[2], line + .012, line - .012), c, rgb(tint))
+        # Painted light: open sky above, shade below and close to the ground.
+        c = scaled(c, ramp(facing.outputs[2], -.75, .95, 1 - depth, 1 + depth * .3))
+        if not state.get('clean'):
+            c = scaled(c, ramp(axes.outputs[2], -.05, .75, 1 - depth * .7, 1))
         ao = nodes.new('ShaderNodeAmbientOcclusion')
         ao.samples = 6 if FAST else 16
         ao.inputs['Distance'].default_value = reach
@@ -220,21 +247,23 @@ def material(name, color, rough=.8, wear=0, bare=0x8d877a, dust=.4, dust_top=1.0
     return m
 
 
-# Kháng Chiến palette. Faded olive over ochre soil, one deep signal red.
+# Kháng Chiến palette. Oxide red broken up by umber and black, drab green for
+# what is bolted on, and scarlet, cream and gold where the eye should land.
+OXIDE, UMBER, SOOT = 0x982e1e, 0x4b3a24, 0x2c2521
 class KC:
-    paint = staticmethod(lambda: material('paint', 0x747a4c, .62, wear=.75, dust=.5, camo=0x8f7f55))
-    plain = staticmethod(lambda: material('plain', 0x7f8558, .62, wear=.75, dust=.4))
-    red = staticmethod(lambda: material('red', 0xb52a1f, .55, wear=.5, dust=.22, grime=.25))
-    steel = staticmethod(lambda: material('steel', 0x6b6f70, .42, wear=.6, bare=0xb9b6ac, dust=.3))
-    dark = staticmethod(lambda: material('dark', 0x33373a, .5, wear=.4, dust=.35))
-    rubber = staticmethod(lambda: material('rubber', 0x33302d, .92, dust=.75, dust_top=.8))
-    canvas = staticmethod(lambda: material('canvas', 0x8b7f58, .95, dust=.2, grime=.5))
-    glass = staticmethod(lambda: material('glass', 0x23424c, .12, dust=.06, grime=.5, noise_scale=1.4))
+    paint = staticmethod(lambda: material('paint', OXIDE, .58, wear=.7, dust=.4, camo=UMBER, camo2=SOOT))
+    plain = staticmethod(lambda: material('plain', 0x555432, .62, wear=.7, dust=.35))
+    red = staticmethod(lambda: material('red', 0xc92c1a, .48, wear=.5, dust=.15, grime=.25))
+    steel = staticmethod(lambda: material('steel', 0x5f6365, .4, wear=.7, bare=0xc2beb2, dust=.25))
+    dark = staticmethod(lambda: material('dark', 0x2b2d2f, .5, wear=.55, bare=0x8d8b84, dust=.3))
+    rubber = staticmethod(lambda: material('rubber', 0x262422, .92, dust=.6, dust_top=.8))
+    canvas = staticmethod(lambda: material('canvas', 0x7b6a45, .95, dust=.2, grime=.5))
+    glass = staticmethod(lambda: material('glass', 0x1d3f4a, .1, dust=.06, grime=.5, noise_scale=1.4))
     lamp = staticmethod(lambda: material('lamp', 0xfff0c4, .3, glow=True))
     amber = staticmethod(lambda: material('amber', 0xffa52e, .4, glow=True))
-    yellow = staticmethod(lambda: material('yellow', 0xd9a02b, .6, wear=.6, dust=.3))
-    wood = staticmethod(lambda: material('wood', 0x86623f, .9, dust=.3, grime=.6))
-    bag = staticmethod(lambda: material('bag', 0xb39c6e, .97, dust=.3, grime=.55, occlusion=1.7, reach=.3))
+    yellow = staticmethod(lambda: material('yellow', 0xdc9a1f, .55, wear=.6, dust=.25))
+    wood = staticmethod(lambda: material('wood', 0x7a5532, .9, dust=.25, grime=.6))
+    bag = staticmethod(lambda: material('bag', 0x9a845a, .97, dust=.25, grime=.55, occlusion=1.7, reach=.3))
 
 
 # ---------------------------------------------------------------- geometry

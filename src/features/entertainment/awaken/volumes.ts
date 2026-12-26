@@ -1,30 +1,45 @@
 import * as T from 'three';
-import { paintCanvas } from './mesh';
+import { ART } from './arsenal';
+import { paintCanvas, seed } from './mesh';
 
-// Ray-marched explosions, dust, spouts, smoke and fire. The sheets come from
-// art/awaken/vfx. A small tile holds lit smoke, heat and coverage, so one
-// explosion can burn orange or blue and leave smoke of any colour.
-const W = 2048, H = 1920;
-type Book = readonly [top: number, tile: number, columns: number, frames: number, foot: number];
+// Ray-marched explosions, dust, spouts, smoke and fire, and simulated sparks
+// and earth. The sheets come from art/awaken/vfx. A small tile holds lit
+// smoke, heat and coverage, so one explosion can burn orange or blue and
+// leave smoke of any colour.
+const W = 2048, FILES = [['volumes',1792],['impacts',1600]] as const, H = 3392;
+// The first moments of some take up more of the frames: `rush` plays them at
+// the pace they were simulated at.
+type Book = readonly [top: number, tile: number, columns: number, frames: number, foot: number, rush: number];
 const flat = 1-.62*Math.cos(Math.PI*.29);
 export const BOOKS = {
-  blast: [0,160,12,48,.62], air: [640,128,16,32,flat], dirt: [896,128,16,32,.5],
-  splash: [1152,128,16,32,.5], puff: [1408,128,16,32,flat], flame: [1664,128,16,32,.28],
+  blast: [0,192,10,40,.62,1.25], air: [768,128,16,32,flat,1], splash: [1024,128,16,32,.5,1],
+  puff: [1280,128,16,32,flat,1], flame: [1536,128,16,32,.28,1],
+  // A shell on armour, an upheaval of earth, sparks on all sides and to one
+  // side only, and lumps of earth.
+  hit: [1792,160,12,24,.62,1.45], dirt: [2112,160,12,24,.5,1.15], sparks: [2432,160,12,24,.62,1.35],
+  fan: [2752,160,12,24,1,1.35], clods: [3072,160,12,24,.62,1.1],
 } as const satisfies Record<string, Book>;
 export type Volume = keyof typeof BOOKS;
 
 let sheet: Promise<T.DataTexture> | null = null;
 export function loadVolumes() {
   return sheet ??= (async () => {
-    const image = new Image();
-    image.src = '/games/awaken/vfx/volumes.webp';
-    await image.decode();
-    const pixels = new Uint8Array(W*H*4), ctx = paintCanvas(W,H);
-    for (let c=0;c<3;c++) {
-      ctx.drawImage(image,0,-c*H);
-      const {data} = ctx.getImageData(0,0,W,H);
-      for (let i=0;i<pixels.length;i+=4) pixels[i+c] = data[i];
-    }
+    const pixels = new Uint8Array(W*H*4), ctx = paintCanvas(W,FILES[0][1]);
+    const images = await Promise.all(FILES.map(async ([name]) => {
+      const image = new Image();
+      image.src = '/games/awaken/vfx/'+name+'.webp'+ART;
+      await image.decode();
+      return image;
+    }));
+    let start = 0;
+    FILES.forEach(([,tall],f) => {
+      for (let c=0;c<3;c++) {
+        ctx.drawImage(images[f],0,-c*tall);
+        const {data} = ctx.getImageData(0,0,W,tall);
+        for (let i=0;i<data.length;i+=4) pixels[start+i+c] = data[i];
+      }
+      start += W*tall*4;
+    });
     for (let i=3;i<pixels.length;i+=4) pixels[i] = 255;
     const map = new T.DataTexture(pixels,W,H,T.RGBAFormat);
     map.minFilter = map.magFilter = T.LinearFilter;
@@ -126,30 +141,28 @@ export class Volumes {
     p.book = book; p.x = x; p.y = y; p.z = z; p.size = size; p.life = life; p.tint = tint;
     p.vx = p.vy = p.vz = p.drag = p.age = p.growth = p.cold = p.turn = p.loop = p.from = 0;
     p.heat = p.opacity = p.to = 1;
-    p.spin = book === 'puff' || book === 'air' ? Math.random()*6.28 : (Math.random()-.5)*.3;
-    p.mirror = Math.random() < .5 ? -1 : 1;
+    p.spin = book === 'puff' || book === 'air' ? Math.random()*6.28 : (Math.random()-.5)*(book === 'sparks' ? 1.2 : .3);
+    p.mirror = book !== 'fan' && Math.random() < .5 ? -1 : 1;
     return Object.assign(p,extra);
   }
 
   update(dt: number, shown: (p: Cloud) => boolean) {
-    let n = 0;
-    for (let i=0;i<this.count;) {
+    let n = 0, kept = 0;
+    for (let i=0;i<this.count;i++) {
       const p = this.pool[i];
       p.age += dt;
-      if (p.age >= p.life) {
-        this.pool[i] = this.pool[--this.count];
-        this.pool[this.count] = p;
-        continue;
-      }
-      i++;
+      if (p.age >= p.life) continue;
+      // They keep their order, so what was laid down first stays behind.
+      this.pool[i] = this.pool[kept];
+      this.pool[kept++] = p;
       if (p.age < 0) continue;
       const slow = Math.exp(-p.drag*dt);
       p.vx *= slow; p.vy *= slow; p.vz *= slow;
       p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
       p.spin += p.turn*dt;
       if (!shown(p)) continue;
-      const [top,tile,columns,frames,foot] = BOOKS[p.book], t = p.age/p.life;
-      const at = p.loop ? (p.age*p.loop)%frames : Math.min(frames-1.001,(p.from+(p.to-p.from)*t)*frames), a = Math.floor(at), b = p.loop ? (a+1)%frames : Math.min(frames-1,a+1);
+      const [top,tile,columns,frames,foot,rush] = BOOKS[p.book], t = p.age/p.life;
+      const at = p.loop ? (p.age*p.loop)%frames : Math.min(frames-1.001,(p.from+(p.to-p.from)*(rush === 1 ? t : t**(1/rush)))*frames), a = Math.floor(at), b = p.loop ? (a+1)%frames : Math.min(frames-1,a+1);
       const size = p.size+p.growth*t;
       // Fires that loop swell up and die down. Everything else erodes itself.
       const fade = p.loop ? Math.min(1,p.age*5,(p.life-p.age)*1.6) : p.to < 1 ? Math.min(1,(1-t)*3) : 1;
@@ -160,6 +173,7 @@ export class Volumes {
       this.tone.setXYZW(n,(p.tint>>16)/255,((p.tint>>8)&255)/255,(p.tint&255)/255,p.cold ? -tile : tile);
       n++;
     }
+    this.count = kept;
     this.geo.instanceCount = n;
     if (n) for (const attr of [this.at,this.look,this.frames,this.tone]) {
       attr.clearUpdateRanges();
@@ -169,49 +183,82 @@ export class Volumes {
   }
 }
 
-const SHARDS = 260;
-// Plates, wheels and splinters thrown from a wreck. They tumble, bounce
-// once or twice and lie still before they sink away.
+// What is left of a wreck: torn sheets, bent struts and lumps, burnt black.
+// They tumble, bounce once or twice and lie still before they sink away.
+const SHARDS = 150, SORTS = 3;
+
+function scrap(sort: number) {
+  const roll = seed(61+sort*7), position: number[] = [], color: number[] = [];
+  const put = (p: readonly number[], shade: number) => { position.push(...p); color.push(shade,shade*.96,shade*.92); };
+  if (sort === 1) {
+    // An angle iron, twisted along its length.
+    const at = (i: number, k: number) => {
+      const t = i/6, a = t*1.7, r = .11, u = [[1,0],[0,0],[0,1]][k];
+      return [(t-.5)*1.6, .16*Math.sin(t*3.1)+r*(u[0]*Math.cos(a)-u[1]*Math.sin(a)), .2*t*t+r*(u[0]*Math.sin(a)+u[1]*Math.cos(a))];
+    };
+    for (let i=0;i<6;i++) for (let k=0;k<2;k++) {
+      const s = .5+.5*roll();
+      for (const [m,n] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) put(at(i+m,k+n),s);
+    }
+  } else {
+    // A sheet with a ragged rim, curled by the blast, or a crumpled lump.
+    const n = 11, rim = Array.from({ length:n },(_,i) => {
+      const a = i/n*Math.PI*2, r = .3+roll()*.34, x = Math.cos(a)*r*1.25, z = Math.sin(a)*r;
+      return [x,(sort ? .16 : .42)*x*x*(1+roll())+(roll()-.5)*(sort ? .4 : .1),z];
+    });
+    const heart = [[.05,-.04,.02],[-.02,sort ? -.3 : -.075,-.03]];
+    for (let i=0;i<n;i++) for (const [k,h] of heart.entries()) {
+      const a = rim[i], b = rim[(i+1)%n], s = .35+roll()*.75;
+      put(h,s*1.15); put(k ? b : a,s*.6); put(k ? a : b,s*.6);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(position,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(color,3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export class Debris {
-  private mesh: T.InstancedMesh;
-  private list = Array.from({ length: SHARDS },() => ({
-    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, va: 0, vb: 0, sx: 1, sy: 1, sz: 1, age: 0, life: 0, floor: .2,
+  private meshes: T.InstancedMesh[];
+  private list = Array.from({ length: SHARDS*SORTS },(_,i) => ({
+    sort: i%SORTS, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, va: 0, vb: 0, sx: 1, sy: 1, sz: 1, age: 0, life: 0, floor: .2, smoke: false,
   }));
   private next = 0;
   private live = 0;
   private o = new T.Object3D();
   private tint = new T.Color();
 
-  constructor(scene: T.Object3D) {
-    // A bent, torn plate rather than a brick.
-    const plate = new T.BufferGeometry();
-    plate.setAttribute('position',new T.Float32BufferAttribute([-.5,.1,-.34, .12,.5,-.5, .52,-.1,-.06, .2,.2,.5, -.42,-.3,.3, .04,-.5,.06],3));
-    plate.setIndex([0,3,1, 1,3,2, 0,4,3, 5,2,3, 5,3,4, 5,4,0, 5,0,1, 5,1,2]);
-    const bare = plate.toNonIndexed();
-    bare.computeVertexNormals();
-    this.mesh = new T.InstancedMesh(bare,new T.MeshStandardMaterial({ roughness:.62, metalness:.35, side:T.DoubleSide }),SHARDS);
-    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    for (let i=0;i<SHARDS;i++) this.mesh.setColorAt(i,this.tint.setHex([0x4b4640,0x8a8478,0x6b4f38,0x2f2c29,0xa8a59b,0x5b5d45,0x7a3a24][i%7]));
-    this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
-    this.mesh.count = 0;
-    scene.add(this.mesh);
+  // `trail` is told where every smoking piece is while it flies.
+  constructor(scene: T.Object3D, private trail: (piece: object, x: number, y: number, z: number) => void) {
+    const mat = new T.MeshStandardMaterial({ roughness:.78, metalness:.25, side:T.DoubleSide, vertexColors:true });
+    this.meshes = Array.from({ length:SORTS },(_,sort) => {
+      const mesh = new T.InstancedMesh(scrap(sort),mat,SHARDS);
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      for (let i=0;i<SHARDS;i++) mesh.setColorAt(i,this.tint.setHex([0x35312d,0x4a443d,0x2a2725,0x5a4a3a,0x3d3b38,0x1f1d1c][i%6]));
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      scene.add(mesh);
+      return mesh;
+    });
   }
 
-  burst(x: number, y: number, z: number, n: number, power: number, size: number, floor = 0) {
+  // Throws `n` pieces. The first `smoking` of them burn and draw smoke.
+  burst(x: number, y: number, z: number, n: number, power: number, size: number, floor = 0, smoking = 0) {
     for (let i=0;i<n;i++) {
-      const p = this.list[this.next++%SHARDS], a = Math.random()*6.28, v = power*(.35+Math.random()*.9), s = size*(.2+Math.random()**2*.9);
-      Object.assign(p,{ x, y:y+floor, z, floor:floor+.2, vx:Math.cos(a)*v, vz:Math.sin(a)*v, vy:power*(.7+Math.random()*1.25), a:a, b:a*2, va:(Math.random()-.5)*22, vb:(Math.random()-.5)*22,
-        sx:s*(.4+Math.random()), sy:s*.22*(1+Math.random()), sz:s*(.4+Math.random()*.8), age:0, life:2.6+Math.random()*3 });
+      const p = this.list[this.next++%this.list.length], a = Math.random()*6.28, v = power*(.35+Math.random()*.9), s = size*(.35+Math.random()**2*.95), burns = i < smoking;
+      Object.assign(p,{ x, y:y+floor, z, floor:floor+.2, vx:Math.cos(a)*v, vz:Math.sin(a)*v, vy:power*(burns ? 1.1+Math.random()*1.1 : .7+Math.random()*1.25), a, b:a*2, va:(Math.random()-.5)*22, vb:(Math.random()-.5)*22,
+        sx:s*(.7+Math.random()*.7), sy:s*(.6+Math.random()*.6), sz:s*(.7+Math.random()*.7), age:0, life:2.4+Math.random()*2.4, smoke:burns });
     }
-    this.live = Math.max(this.live,5.7);
+    this.live = Math.max(this.live,4.9);
   }
 
   update(dt: number) {
-    if (this.live <= 0) { this.mesh.visible = false; return; }
+    const {meshes} = this;
+    if (this.live <= 0) { for (const mesh of meshes) mesh.visible = false; return; }
     this.live -= dt;
-    let n = 0;
-    const {o,mesh} = this;
+    const count = [0,0,0], {o} = this;
     for (const p of this.list) {
       if (p.age >= p.life) continue;
       p.age += dt;
@@ -219,19 +266,23 @@ export class Debris {
       p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
       if (p.y < p.floor && p.vy < 0) {
         p.y = p.floor;
-        p.vy = p.vy < -3 ? -p.vy*.34 : 0;
+        p.vy = p.vy < -3 ? -p.vy*.3 : 0;
         p.vx *= .5; p.vz *= .5; p.va *= .4; p.vb *= .4;
+        p.smoke = false;
       }
       p.a += p.va*dt; p.b += p.vb*dt;
+      if (p.smoke && dt > 0) this.trail(p,p.x,p.y,p.z);
       const sink = Math.min(1,(p.life-p.age)*2);
       o.position.set(p.x,p.y,p.z);
       o.rotation.set(p.a,p.b,0);
       o.scale.set(p.sx*sink,p.sy*sink,p.sz*sink);
       o.updateMatrix();
-      mesh.setMatrixAt(n++,o.matrix);
+      meshes[p.sort].setMatrixAt(count[p.sort]++,o.matrix);
     }
-    mesh.count = n;
-    mesh.visible = !!n;
-    mesh.instanceMatrix.needsUpdate = true;
+    meshes.forEach((mesh,i) => {
+      mesh.count = count[i];
+      mesh.visible = !!count[i];
+      mesh.instanceMatrix.needsUpdate = true;
+    });
   }
 }

@@ -1,8 +1,9 @@
 import {
   afloat, APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, LOFT, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
-  clamp, dist2, heading, isAA, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
+  storey, clamp, dist2, heading, isAA, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
 import type { Leg } from './aviation';
+import { provoke, type Grudge } from './garrison';
 import { uphill, wallOf } from './sight';
 import { alive, aimHeight, canHit, cruiseHits, elevation, gunHits, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
@@ -58,6 +59,12 @@ export const laterState = (kind: Kind) => ({
   lineOn: null as Actor | null, line: true, lineAt: 0, lineSeen: -Infinity,
   // Where a shot from out of sight came from.
   alarm: null as (Point & { until: number }) | null,
+  // How far it has swung off its course to pass somebody, since when the way
+  // ahead has been free again, and a pause in a jam that nobody gets through.
+  veer: 0, freeAt: 0, waitUntil: 0, waits: 0,
+  // For the keepers of a post: where each belongs, who has shot at it, and
+  // whether it is out to get them.
+  station: null as (Point & { aim: number }) | null, grudge: null as Grudge | null, roused: false,
   // Where a foe went out of sight, worth a few more rounds.
   lost: null as (Point & { until: number }) | null,
   // Ground left to give before a unit stops backing away from an attacker.
@@ -141,13 +148,16 @@ function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
   const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16+a.ground;
   if (!mount) return { x:a.x, z:a.z, y:base+a.spec.height*.74, lateral:0 };
   const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? gun === 'cruise' ? a.yaw : rack && a.spec.airDefense ? a.sky : a.aim : a.yaw+a.turrets[turret!].turn;
+  // The guns shrink along with a building. The models stand on plots 6 metres
+  // wide, that of the anti-tank tower on 9.
+  const fit = a.spec.size ? a.spec.trim*a.radius/(a.kind === 'bunker' ? 4.5 : 3) : 1, tall = a.spec.size ? storey(fit) : 1;
   const cx = a.x+Math.sin(a.yaw)*ring, cz = a.z+Math.cos(a.yaw)*ring, cells = mount.cells;
   // Salvo racks and missile wings fan their tubes out over the mount.
-  const lateral = cells ? (tube%cells.row-(cells.row-1)/2)*cells.wide : gun === 'plasma' ? (tube%2 ? 1 : -1)*(.62+.42*Math.floor(tube/2)) :
-    mount.side[tube % mount.side.length];
-  const forward = mount.forward+(mount.reach?.[tube % mount.side.length] ?? 0), rise = mount.rise?.[tube % mount.side.length] ?? 0;
+  const lateral = fit*(cells ? (tube%cells.row-(cells.row-1)/2)*cells.wide : gun === 'plasma' ? (tube%2 ? 1 : -1)*(.62+.42*Math.floor(tube/2)) :
+    mount.side[tube % mount.side.length]);
+  const forward = fit*(mount.forward+(mount.reach?.[tube % mount.side.length] ?? 0)), rise = mount.rise?.[tube % mount.side.length] ?? 0;
   return { x:cx+Math.sin(aim)*forward+Math.cos(aim)*lateral, z:cz+Math.cos(aim)*forward-Math.sin(aim)*lateral,
-    y:base+mount.height+rise+(cells ? Math.floor(tube/cells.row)*cells.high : turret == null ? 0 : TURRET_RISE[turret]), lateral };
+    y:base+tall*(mount.height+rise)+(cells ? tall*Math.floor(tube/cells.row)*cells.high : turret == null ? 0 : TURRET_RISE[turret]), lateral };
 }
 
 type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number };
@@ -419,7 +429,12 @@ function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0,
   unit.hit = .5;
   unit.repairing = false;
   unit.lastHit = source.lastDamage = b.time;
-  if (from && unit.spec.speed && !unit.spec.air && !unit.target) unit.alarm = { x:source.x, z:source.z, until:b.time+3.5 };
+  if (unit.side) provoke(b,unit,source);
+  // Under fire from several sides it keeps looking at the first of them.
+  if (from && unit.spec.speed && !unit.spec.air && !unit.target) {
+    if (!unit.alarm || unit.alarm.until < b.time) unit.alarm = { x:source.x, z:source.z, until:b.time+3.5 };
+    else if (dist2(unit.alarm,source) < 10**2) unit.alarm.until = b.time+3.5;
+  }
   if (!unit.side && unit.spec.size) b.attacked.add(unit);
   if (unit.hp > 0) return;
   destroy(b,unit,source);
@@ -465,7 +480,7 @@ function resolve(b: Battle, s: Shot) {
     return;
   }
   if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash,
-    wet:wet && !s.target?.spec.air, on:s.target?.spec.group, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+    wet:wet && !s.target?.spec.air, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
   for (const u of b.actors) {
     if (s.side === u.side || !alive(u)) continue;
     if (strategic ? u.spec.group === 4 && !u.landed : u.spec.air !== !!s.target?.spec.air) continue;

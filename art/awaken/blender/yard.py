@@ -2,20 +2,20 @@
 from kit import *
 
 both = (-1, 1)
-concrete = material('concrete', 0xb5ad99, .92, blocks=.92, streaks=.34, dust=.4, grime=.3, noise_scale=2.4, wear=.35, bare=0xbdb5a2, edge=.03, reach=.7, occlusion=1.15)
-slab = material('slab', 0x9a8d76, .95, blocks=1.47, dust=.7, grime=.4, noise_scale=1.6, reach=.7, occlusion=1.0)
-asphalt = material('asphalt', 0x5a564f, .95, dust=.55, grime=.5, noise_scale=1.5, reach=1.0, occlusion=1.5)
-panels = material('panels', 0x747a4c, .6, wear=.7, blocks=.62, streaks=.5, camo=0x8f7f55, camo_scale=.8, dust=.3, grime=.35, noise_scale=2.5, edge=.03, reach=.7)
-sheet = material('sheet', 0x858a63, .6, ribs=('X', .17, .55), streaks=.5, wear=.3, dust=.4, grime=.5, noise_scale=1.8, reach=.7)
-roofing = material('roofing', 0x7d7253, .7, ribs=('X', .2, .5), dust=.55, grime=.6, noise_scale=1.3, reach=.7)
-rust = material('rust', 0x8f5a38, .85, grime=.7, noise_scale=3, dust=.3, reach=.5)
+concrete = material('concrete', 0x9b8f7b, .92, blocks=.92, streaks=.34, dust=.4, grime=.3, noise_scale=2.4, wear=.35, bare=0xbdb5a2, edge=.03, reach=.7, occlusion=1.15)
+slab = material('slab', 0x84755f, .95, blocks=1.47, dust=.7, grime=.4, noise_scale=1.6, reach=.7, occlusion=1.0)
+asphalt = material('asphalt', 0x4b4741, .95, dust=.55, grime=.5, noise_scale=1.5, reach=1.0, occlusion=1.5)
+panels = material('panels', OXIDE, .6, wear=.7, blocks=.62, streaks=.4, camo=UMBER, camo2=SOOT, camo_scale=.8, dust=.3, grime=.35, noise_scale=2.5, edge=.03, reach=.7)
+sheet = material('sheet', 0x51552f, .6, camo=0x7a2c1e, camo_scale=.62, ribs=('X', .17, .55), streaks=.5, wear=.3, dust=.4, grime=.5, noise_scale=1.8, reach=.7)
+roofing = material('roofing', 0x7c2a1c, .7, ribs=('X', .2, .5), dust=.55, grime=.6, noise_scale=1.3, reach=.7)
+rust = material('rust', 0x7d4629, .85, grime=.7, noise_scale=3, dust=.3, reach=.5)
 hazard = material('hazard', 0xe0a72e, .7, stripes=(0x2b2c2d, .34), dust=.35, wear=.4)
 hole = material('hole', 0x16181a, .9, dust=.12, reach=.9)
-window = material('window', 0x2f5561, .14, dust=.12, grime=.5, noise_scale=1.1, reach=.35)
+window = material('window', 0x1f4754, .14, dust=.12, grime=.5, noise_scale=1.1, reach=.35)
 warm = material('warm', 0xffd48a, .5, glow=True)
 paint, plain, red, steel, dark = KC.paint(), KC.plain(), KC.red(), KC.steel(), KC.dark()
 rubber, canvas, lamp, yellow, wood = KC.rubber(), KC.canvas(), KC.lamp(), KC.yellow(), KC.wood()
-net = material('net', 0x6d7044, .97, camo=0x94814f, camo_scale=3.2, grime=.8, noise_scale=9, dust=.2, reach=.4)
+net = material('net', 0x4c5230, .97, camo=0x7a3a26, camo_scale=3.2, grime=.8, noise_scale=9, dust=.2, reach=.4)
 
 
 def barrel(x, y, z, mat, h=.36, r=.135):

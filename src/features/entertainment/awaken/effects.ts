@@ -7,13 +7,18 @@ import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume } from './plumes';
+import type { Card } from './nature';
+import type { Biome } from './fields';
+import type { Scar, Scars } from './scars';
 import { Debris, Volumes, type Cloud } from './volumes';
 
 const MAX = 1650;
 // How high the needle on the aerial of the space system stands.
 const AERIAL = 4.5;
-const SHAPES = 12;
-const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, MISSILE = 8, QUAD = 9, BOMB = 10, ARC = 11;
+const SHAPES = 15;
+const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, MISSILE = 8, QUAD = 9, BOMB = 10, ARC = 11,
+  // A spark in flight, a lump of earth or stone and a leaf.
+  NEEDLE = 12, CLOD = 13, LEAF = 14;
 
 // Noise is evaluated once, never per-fragment on a phone. Most of the sprites
 // are drawn with normal alpha. Hot particles add light in the same draw call.
@@ -43,13 +48,21 @@ function sprites() {
       Math.max(0, 1 - Math.abs(y)) ** 1.6 * Math.max(0, 1 - Math.abs(x) ** 5),
       Math.exp(-Math.abs(r - .82 + (fbm - .5) * .05) * 22),
       Math.max(0, 1 - billow) ** 1.6 * Math.min(1, radial * 8),
-      radial ** .65,
+      Math.min(1,radial*1.7) ** 1.6,
       Math.abs(x) < .91 && Math.abs(y) < .92 ? (.34 + fbm) * (.6 + .4 * Math.cos(y * 12)) : 0,
     ];
-    for (let s = 0; s < MISSILE; s++) {
+    // The head of a spark is on the right. Its tail thins out behind it.
+    const run = (x+1)*.5, tail = run < .9 ? (run/.9)**1.7 : Math.max(0,1-(run-.9)/.1), slim = .1+.34*run;
+    alpha[NEEDLE] = Math.exp(-((y/slim)**2)*1.6)*tail*Math.min(1,(1-Math.abs(y))*8);
+    const turn = Math.atan2(y,x), rough = noise(9+Math.cos(turn)*1.7,9+Math.sin(turn)*1.7)*.62+noise(30+Math.cos(turn)*4.3,30+Math.sin(turn)*4.3)*.3;
+    alpha[CLOD] = Math.min(1,Math.max(0,(.42+rough*.62-r)*9));
+    const rib = Math.abs(y)/Math.max(.02,.5*Math.sqrt(Math.max(0,1-x*x))*(1-.35*x));
+    alpha[LEAF] = Math.min(1,Math.max(0,(1-rib)*5));
+    for (let s = 0; s < SHAPES; s++) {
+      if (s >= MISSILE && s <= ARC) continue;
       const k = ((Math.floor(i / n) * SHAPES + s) * n + i % n) * 4;
-      const light = 255 * (.6 + .71 * fbm - .2 * y);
-      data.data[k] = data.data[k + 1] = data.data[k + 2] = s === CLOUD ? light : 255;
+      const light = 255 * (s === CLOD ? .66+.5*fbm-.36*y-.22*x : s === LEAF ? .8-.3*y+(Math.abs(y) < .06 ? .2 : 0) : .6 + .71 * fbm - .2 * y);
+      data.data[k] = data.data[k + 1] = data.data[k + 2] = s === CLOUD || s === CLOD || s === LEAF ? Math.min(255,light) : 255;
       data.data[k + 3] = 255 * alpha[s];
     }
   }
@@ -153,7 +166,7 @@ class Sprites {
           float a=spriteStyle.y, unit=length(modelViewMatrix[0].xyz);
           vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*vec2(centerScale.w,spriteStyle.x));
           vec4 p=modelViewMatrix*vec4(centerScale.xyz,1.);
-          if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5 || spriteStyle.z>19.5))
+          if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5))
             p+=modelViewMatrix*vec4(q.x,0.,q.y,0.);
           else {
             p.xy+=q*unit;
@@ -229,6 +242,8 @@ const FUMES = {
   nova: { back:.1, size:.16, swell:.12, life:.45, tint:0x3f9dff, opacity:.85, heat:-1, shine:true, fire:{ long:2.4, wide:.3, tint:0x4fb4ff } },
   torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
   lift: { size:.5, swell:1, life:3, tint:0xe0d9ce, opacity:.92, heat:1.8 },
+  // A burning fragment thrown out of an explosion.
+  ember: { size:.035, swell:.15, life:.7, tint:0x45403c, opacity:.6, heat:.9 },
   dive: { size:.42, swell:.6, life:1.4, tint:0xe6dccc, opacity:.86, heat:1.6 },
 } satisfies Record<string, Fume>;
 const energy = (g?: Gun) => g === 'pulse' || g === 'nova';
@@ -296,7 +311,19 @@ class Domes {
 }
 
 
-type Boom = { dirt?: number; shards?: number; cold?: boolean; scar?: number; linger?: number; heat?: number; smoke?: number; wet?: boolean };
+type Boom = { dirt?: number; shards?: number; cold?: boolean; linger?: number; heat?: number; smoke?: number; wet?: boolean };
+// What each round does to the ground where it lands in the open, and below
+// whatever it strikes: kind of mark, width, strength and how often. Shells
+// that come in flat plough it up, those from above dig holes.
+type Wound = readonly [kind: Scar, width: number, power?: number, chance?: number];
+const WOUNDS: Partial<Record<Gun, readonly [open: Wound, hit: Wound]>> = {
+  burst: [['pocks',1.9,.95,.3],['pocks',1.7,.9,.08]], sniper: [['pocks',1.6,.95,.8],['pocks',1.6,.9,.3]],
+  cannon: [['furrow',3.5],['scorch',2.3,.5]], pulse: [['furrow',4.4],['scorch',3.2,.7]], plasma: [['scorch',1.9,.6],['scorch',1.9,.5]],
+  grenade: [['crater',1.6],['crater',1.8,.8]], flame: [['scorch',2.6,.6,.6],['scorch',2.6,.6,.6]],
+  rocket: [['crater',2.7],['scorch',3.1,.9]], salvo: [['crater',2.3],['scorch',2.5,.75]], drone: [['crater',2.6],['crater',3]],
+  howitzer: [['crater',4],['crater',4.7]], naval: [['crater',4],['crater',4.4]], cruise: [['crater',4],['crater',4.4]], nova: [['crater',3.6],['crater',4]],
+  bomb: [['pit',5.6],['pit',6.2]], fusion: [['pit',5.4],['pit',6]], mine: [['pit',5.4],['pit',5.4]],
+};
 const SOOT = 0x5a534e, STEAM = 0xe9f5ff;
 
 export class Effects {
@@ -304,6 +331,8 @@ export class Effects {
   // flame thrower in sight.
   readonly muzzles = new WeakMap<Shot, Muzzle>();
   readonly nozzles = new WeakMap<Actor, Muzzle>();
+  // The chimneys of each workshop on the screen, in world coordinates.
+  readonly flues = new WeakMap<Actor, { x: number; y: number; z: number }[]>();
   private sprites: Sprites;
   private volumes: Volumes;
   private debris: Debris;
@@ -319,12 +348,12 @@ export class Effects {
   shake = 0;
   private domes: Domes;
   constructor(scene: T.Object3D, private soil: { dust: number; dirt: number; scar: number }, sheet: T.Texture,
-    private height: (x: number, z: number) => number, private tilt = PITCH) {
+    private height: (x: number, z: number) => number, private scars: Scars | null = null, private tilt = PITCH) {
     this.volumes = new Volumes(scene,sheet);
     this.plumes = new Plumes(scene);
     this.sprites = new Sprites(scene);
     this.domes = new Domes(scene);
-    this.debris = new Debris(scene);
+    this.debris = new Debris(scene,(piece,x,y,z) => this.plumes.trace(piece,FUMES.ember,x,y,z));
   }
 
   private emit(shape: number, x: number, y: number, z: number, size: number, growth: number,
@@ -348,11 +377,31 @@ export class Effects {
 
   private shock(power: number) { if (!this.wait) this.shake = Math.max(this.shake,power); }
 
+  // A spray of hair-thin sparks and a few heavier ones that arc on alone.
   private sparks(x: number, y: number, z: number, n: number, power: number, cold = false) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.28, v = power * (.28 + Math.random());
-      this.emit(SPARK, x, y, z, .083 + Math.random() * .102, 0, .39 + Math.random() * .59,
-        cold ? i % 2 ? 0x5fc8ff : 0xd9fbff : i % 2 ? 0xffa531 : 0xffed9c, 1, .92, Math.cos(a) * v, Math.random() * power * 1.45, Math.sin(a) * v, 14);
+    if (n > 3) this.cloud('sparks',x,y-.1,z,power*.27*(.85+Math.random()*.3),.42+power*.022,0xffffff,{ heat:1.3, cold:Number(cold) });
+    for (let i = 0; i < n*.4; i++) {
+      const a = Math.random() * 6.28, v = power * (.35 + Math.random());
+      this.emit(NEEDLE, x, y, z, .05 + Math.random() * .035, 0, .35 + Math.random() * .5,
+        cold ? i % 2 ? 0x5fc8ff : 0xd9fbff : i % 2 ? 0xffa531 : 0xffe39a, 1, .92, Math.cos(a) * v, Math.random() * power * 1.3, Math.sin(a) * v, 14);
+    }
+  }
+
+  // Sparks that fly off a plate, back towards where the round came from.
+  private ricochet(x: number, y: number, z: number, bearing: number, size: number, cold = false) {
+    const a = bearing+Math.PI+(Math.random()-.5)*1.5, spin = this.slant(Math.sin(a),Math.cos(a),.25+Math.random()*.7);
+    const d = size*.8, up = Math.sin(spin)*d;
+    this.cloud('fan',x+Math.cos(spin)*d,y+up*Math.cos(this.tilt),z-up*Math.sin(this.tilt),size,.3+Math.random()*.12,0xffffff,{ spin, heat:1.35, cold:Number(cold) });
+  }
+
+  // Lumps of whatever was struck. `bx` and `bz` point where they fly.
+  private lumps(x: number, y: number, z: number, n: number, power: number, first: number, second: number, bx = 0, bz = 0, leaf = false) {
+    for (let i=0;i<n;i++) {
+      const a = Math.random()*6.28, v = power*(.25+Math.random()*.9), f = leaf ? .5 : 1;
+      const p = this.emit(leaf ? LEAF : CLOD,x+Math.cos(a)*.12,y,z+Math.sin(a)*.12,leaf ? .16+Math.random()*.12 : .045+Math.random()**2*.11,0,leaf ? .9+Math.random()*.9 : .45+Math.random()*.5,
+        i%2 ? first : second,1,0,(Math.cos(a)*v*.7+bx*v)*f,power*(.35+Math.random()*.9),(Math.sin(a)*v*.7+bz*v)*f,leaf ? 5 : 14);
+      p.turn = (Math.random()-.5)*(leaf ? 8 : 16);
+      if (leaf) p.wide = .55;
     }
   }
 
@@ -363,37 +412,83 @@ export class Effects {
     this.emit(WAVE,x,.26,z,from*2,(to-from)*2,life,color,opacity,glow);
   }
 
-  // One full explosion with a visible radius `r` in world units.
-  private boom(x: number, y: number, z: number, r: number, {dirt = 1, shards = 0, cold = false, scar = 1, linger = 0, heat = 1.15, smoke = SOOT, wet = false}: Boom = {}) {
-    const low = y < 2.1, size = r/.72, chill = Number(cold), rand = Math.random;
-    this.emit(HALO,x,y+.4,z,r*5.6,r*1.4,.15,cold ? 0xd6f3ff : 0xfff1cf,1,1);
-    this.emit(HALO,x,y+.5,z,r*3.9,r*2.6,.55,cold ? 0x2f8dff : 0xff7422,.8,1);
-    if (low) {
-      this.cloud('blast',x,.12,z,size,1.05+r*.27,smoke,{ growth:size*.2, vx:.3, vy:.1, heat, cold:chill });
-      this.emit(CRATER,x,.25,z,r*4.4,r*2,.42,cold ? 0x3f9dff : 0xff8a2c,1,1);
-      this.ring(x,z,r*.3,r*1.75,.34+r*.05,cold ? 0xa7e6ff : 0xffe3b0,.7,.6);
-      if (wet) this.spout(x,z,r*1.1);
-      else {
-        if (dirt > 0) {
-          this.cloud('dirt',x+(rand()-.5)*r*.4,.1,z-.2,size*(.85+rand()*.3)*dirt,.85+r*.16,this.soil.dirt,{ growth:size*.24, vx:.2 });
-          for (let i=0;i<5;i++) {
-            const a = i*1.257+rand(), u = Math.cos(a), v = Math.sin(a);
-            this.cloud('puff',x+u*r*.4,.35,z+v*r*.4,r*.46,1.1+rand()*.6,this.soil.dust,{ growth:r*.75, opacity:.6, vx:u*r*2.4, vz:v*r*2.4, vy:.4, drag:2.6 });
-          }
-        }
-        if (scar) this.emit(CRATER,x,.224,z,r*2.1,.3,6+r*5*scar,this.soil.scar,.9);
-      }
-    } else {
-      this.cloud('air',x,y,z,size,.95+r*.25,smoke,{ growth:size*.24, vx:.35, vy:.35, heat, cold:chill });
-      this.emit(WAVE,x,y,z,r*.5,r*3,.3,cold ? 0xa7e6ff : 0xffdca6,.55,.7);
+  // Marks the ground for the rest of the fight, whether or not anybody has the
+  // place on the screen.
+  private wound({x,z,y,gun,type,on,wreck,size,wet,wall,bearing = 0,girth = 0}: Impact) {
+    const {scars} = this, rand = Math.random;
+    if (!scars || wet || wall) return;
+    if (type === 'built') { scars.add('site',x,z,size*2.9,.8); return; }
+    if (type === 'ruin') {
+      if (!wreck || wreck.spec.group === 0 || isShip(wreck.kind)) return;
+      const r = wreck.radius*wreck.spec.trim;
+      if (wreck.spec.air && !wreck.landed) scars.add(r > 1.3 ? 'pit' : 'crater',x+wreck.stepX*22,z+wreck.stepZ*22,r > 1.3 ? 5.6 : 4,1,null,1.08);
+      else scars.add('scorch',x,z,wreck.spec.size ? r*3.1 : 3.1+r*2.4);
+      return;
     }
-    this.sparks(x,y+.16,z,Math.round(6+r*5),3.4+r*1.6,cold);
-    if (shards && !this.wait) this.debris.burst(x,Math.max(.4,y),z,shards,2.6+r*1.3,.16+r*.07,this.base);
+    if (type !== 'impact' && type !== 'ground' || !gun) return;
+    if (gun === 'nuke' || gun === 'orbital') {
+      scars.add('scorch',x,z,size*2.7);
+      scars.add('pit',x,z,size*1.5);
+      for (let i=0;i<7;i++) {
+        const a = i*.9+rand()*.6, d = size*(.55+rand()*.4);
+        scars.add(i%2 ? 'crater' : 'scorch',x+Math.cos(a)*d,z+Math.sin(a)*d,size*(.3+rand()*.25));
+      }
+      return;
+    }
+    const open = type === 'ground', mark = WOUNDS[gun]?.[open ? 0 : 1];
+    if (!mark || y-this.height(x,z) > 2.1) return;
+    const [kind,width,power = 1,chance = 1] = mark;
+    if (rand() > chance) return;
+    // Masonry takes the blast, so only the ground at its foot is singed. Some
+    // of a burst always goes past.
+    const side = on === 5 ? -.7*girth : kind === 'pocks' && !open ? .7 : 0;
+    scars.add(on === 5 && kind !== 'pocks' ? 'scorch' : kind,x+Math.sin(bearing)*side,z+Math.cos(bearing)*side,width*(.9+rand()*.2),on === 5 ? power*.75 : power,bearing);
+  }
+
+  // One full explosion with a visible radius `r` in world units.
+  private boom(x: number, y: number, z: number, r: number, {dirt = 1, shards = 0, cold = false, linger = 0, heat = .95, smoke = SOOT, wet = false}: Boom = {}) {
+    const low = y < 2.1, size = r/.66, chill = Number(cold), rand = Math.random;
+    this.emit(HALO,x,y+.3,z,r*4,r,.1,cold ? 0xd6f3ff : 0xfff1cf,.95,1);
+    this.emit(HALO,x,y+.4,z,r*3,r*1.6,.42,cold ? 0x2f8dff : 0xff7422,.6,1);
+    if (low) {
+      this.emit(CRATER,x,.25,z,r*3.6,r*1.4,.34,cold ? 0x3f9dff : 0xff8a2c,.85,1);
+      if (wet) this.spout(x,z,r*1.1);
+      else if (dirt > 0) {
+        // The earth goes up behind and around the fire, never in front of it.
+        this.cloud('dirt',x,.08,z-.35,size*(.95+rand()*.25)*dirt,.8+r*.17,this.soil.dirt,{ growth:size*.16, vx:.2 });
+        this.cloud('clods',x,.12,z,size*(.9+rand()*.35)*Math.sqrt(dirt),.75+r*.13,this.soil.dirt,{ growth:size*.12 });
+        for (let i=0;i<4;i++) {
+          const a = i*1.571+rand(), u = Math.cos(a), v = Math.sin(a);
+          this.cloud('puff',x+u*r*.4,.3,z+v*r*.4,r*.34,.95+rand()*.5,this.soil.dust,{ growth:r*.7, opacity:.4, vx:u*r*2.6, vz:v*r*2.6, vy:.3, drag:2.8 });
+        }
+      }
+      this.cloud('blast',x,.12,z,size,.95+r*.25,smoke,{ growth:size*.16, vx:.3, vy:.1, heat, cold:chill });
+      if (r > 2) this.ring(x,z,r*.3,r*1.9,.26+r*.04,cold ? 0xa7e6ff : 0xffeed2,.34,.5);
+    } else this.cloud('air',x,y,z,size,.9+r*.25,smoke,{ growth:size*.22, vx:.35, vy:.35, heat, cold:chill });
+    this.sparks(x,y+.16,z,Math.round(5+r*3),4.2+r*1.7,cold);
+    if (!this.wait) {
+      // Burning fragments fly out of the larger ones on trails of smoke.
+      const trails = r > 1.9 ? Math.min(5,Math.round(r*1.3)) : 0;
+      if (shards || trails) this.debris.burst(x,Math.max(.4,y),z,Math.max(shards,trails),2.6+r*1.3,shards ? .15+r*.05 : .1,this.base,trails);
+    }
     for (let i=0;i<linger;i++) {
-      const p = this.cloud('puff',x+(rand()-.5)*r,.6+Math.max(0,y-1)+rand()*.4,z+(rand()-.5)*r*.6,r*.52,1.9+rand()*.9,smoke,{ growth:r*.95, opacity:.8, vx:.55, vy:1.15+rand()*.7, vz:.1 });
+      const p = this.cloud('puff',x+(rand()-.5)*r,.6+Math.max(0,y-1)+rand()*.4,z+(rand()-.5)*r*.6,r*.4,1.7+rand()*.8,smoke,{ growth:r*.85, opacity:.55, vx:.55, vy:1.25+rand()*.7, vz:.1 });
       p.age -= .45+i*.26;
     }
     this.shock(Math.min(.26,r*.05));
+  }
+
+  // A shell bursts on armour: a hard flash, a spray of sparks and a rag of
+  // smoke that the wind takes. What was hit stays in sight.
+  private clash(x: number, y: number, z: number, r: number, bearing: number, cold = false, smoke = 0x77706a) {
+    this.emit(HALO,x,y,z,r*2.7,r*.6,.085,cold ? 0xe2f6ff : 0xfff4d8,1,1);
+    this.emit(HALO,x,y,z,r*2.4,r,.3,cold ? 0x2f8dff : 0xff7a26,.62,1);
+    this.cloud('hit',x,y-.15,z,r*1.7,.52+r*.14,smoke,{ growth:r*.2, vx:.35, vy:.25, heat:1.25, cold:Number(cold), opacity:.92 });
+    this.sparks(x,y,z,Math.round(5+r*3),4.4+r*1.8,cold);
+    this.ricochet(x,y,z,bearing,r*1.15,cold);
+    const p = this.cloud('puff',x,y+.3,z,r*.26,1.1+Math.random()*.5,smoke,{ growth:r*.6, opacity:.34, vx:.6, vy:1.1 });
+    p.age -= .3;
+    this.shock(Math.min(.08,r*.03));
   }
 
   private spout(x: number, z: number, r: number) {
@@ -402,7 +497,7 @@ export class Effects {
     this.emit(FLAT+CLOUD,x,.08,z,r*1.5,r*1.6,1.9,0xe9f8ff,.62,.05);
     for (let i=0;i<Math.min(16,5+r*5);i++) {
       const a = i*2.4, v = r*(.5+Math.random()*1.3);
-      this.emit(SPARK,x,.3,z,.08+Math.random()*.09,0,.7+Math.random()*.45,0xf2fbff,.95,.35,Math.cos(a)*v,3+r*(1.4+Math.random()*2.2),Math.sin(a)*v,13);
+      this.emit(NEEDLE,x,.3,z,.06+Math.random()*.06,0,.7+Math.random()*.45,0xf2fbff,.95,.35,Math.cos(a)*v,3+r*(1.4+Math.random()*2.2),Math.sin(a)*v,13);
     }
   }
 
@@ -427,16 +522,15 @@ export class Effects {
     this.emit(HALO,x,3,z,R*4.6,R,.34,0xffffff,1,1);
     this.emit(HALO,x,4,z,R*3.2,R*1.6,1.5,space ? 0x2a86ff : 0xff6a1e,.95,1);
     this.emit(CRATER,x,.25,z,R*2.6,R*.7,2.6,tint,1,1);
-    this.emit(CRATER,x,.224,z,R*1.7,.6,30,0x1d1613,.95);
     for (let i=0;i<3;i++) this.emit(WAVE,x,.3,z,R*.5,R*(2.5+i*.6),1+i*.32,i ? tint : 0xffffff,.95,.9).age = -i*.13;
     this.cloud('blast',x,.2,z,R*.78,3.4,smoke,{ growth:R*.12, heat:1.4, cold:Number(space) });
     for (let i=0;i<26;i++) {
       const a = i*2.39996, d = R*Math.sqrt((i+1)/27)*.88, s = R*(.2+rand()*.1);
       this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.5+rand()*.9,i%3 ? smoke : this.soil.dirt,{ growth:s*.35, heat:1.3-.35*d/R, cold:Number(space), age:-.05-.5*d/R });
     }
-    for (let i=0;i<24;i++) {
-      const a = i*.2618, u = Math.cos(a), v = Math.sin(a), f = R*(1.15+rand()*.3);
-      this.cloud('puff',x+u*R*.3,.7,z+v*R*.3,R*.13,2.1+rand()*.9,this.soil.dust,{ growth:R*.2, opacity:.85, vx:u*f*1.5, vz:v*f*1.5, vy:.6, drag:1.5, age:-.1 });
+    for (let i=0;i<34;i++) {
+      const a = i*.1848, u = Math.cos(a), v = Math.sin(a), f = R*(1.15+rand()*.3);
+      this.cloud('puff',x+u*R*.3,.7,z+v*R*.3,R*(.15+rand()*.06),1.7+rand()*.9,this.soil.dust,{ growth:R*.3, opacity:.5, vx:u*f*1.5, vz:v*f*1.5, vy:.6, drag:1.5, age:-.1 });
     }
     for (let i=0;i<16;i++) {
       const a = i*2.4, d = R*(.2+.65*rand());
@@ -446,7 +540,7 @@ export class Effects {
     this.wait = 0;
     for (let i=0;i<46;i++) {
       const a = i*2.4, v = R*(.5+rand()*.9);
-      this.emit(SPARK,x,1.2,z,.16+rand()*.14,0,1.3+rand()*.8,i%3 ? tint : 0xffffff,1,.9,Math.cos(a)*v,7+rand()*15,Math.sin(a)*v,13);
+      this.emit(NEEDLE,x,1.2,z,.1+rand()*.08,0,1.3+rand()*.8,i%3 ? tint : 0xffffff,1,.9,Math.cos(a)*v,7+rand()*15,Math.sin(a)*v,13);
     }
     this.debris.burst(x,1,z,54,11,.5,this.base);
     if (space) {
@@ -508,7 +602,7 @@ export class Effects {
         if (a.kind==='super' && t<3.16) {
           const w=clamp((3.16-t)*4,0,1)*clamp(t-1.32,0,1);
           if (w>0) this.column(a.x,a.z,y,y+Math.min(55,(3.16-t)*85),w*(1.08+Math.sin(30*now)*.15),tint,pitch);
-          if (dt>0 && t>1.32) this.emit(SPARK,a.x,y,a.z,.18,.08,.89,0xbffcff,1,1,Math.sin(now*71)*3,12,Math.cos(now*71)*3);
+          if (dt>0 && t>1.32) this.emit(NEEDLE,a.x,y,a.z,.12,.04,.89,0xbffcff,1,1,Math.sin(now*71)*3,12,Math.cos(now*71)*3);
         }
       }
     }
@@ -529,7 +623,7 @@ export class Effects {
 
   private ion(x: number, y: number, z: number, r: number) {
     this.emit(HALO,x,y,z,r*4.4,r,.3,0x46baff,1,1);
-    this.cloud(y < 2 ? 'blast' : 'air',x,y < 2 ? .1 : y,z,r*1.15,.85+r*.1,0x5a6675,{ heat:1.05, cold:1, growth:r*.2 });
+    this.cloud(y < 2 ? 'hit' : 'air',x,y < 2 ? y-.2 : y,z,r*1.55,.62+r*.1,0x6a7684,{ heat:1.2, cold:1, growth:r*.2 });
     this.emit(WAVE,x,.27,z,r*.4,r*2.3,.36,0x7fdcff,.87,.91);
     this.sparks(x,y,z,9,4.2,true);
     for (let i=0;i<4;i++) this.arc(x,y,z,Math.random()*6.28,r*(1.1+Math.random()*.9),i*.05);
@@ -546,23 +640,21 @@ export class Effects {
     const {x,z,gun} = e, heading = e.bearing ?? 0, fx = Math.sin(heading), fz = Math.cos(heading);
     const big = gun === 'howitzer' || gun === 'fusion' || gun === 'naval' || gun === 'bomb' || gun === 'nova';
     const shell = big || gun === 'cannon' || gun === 'rocket' || gun === 'salvo' || gun === 'drone' || gun === 'pulse';
-    if (e.wet) { this.spout(x,z,big ? 1.9 : shell ? 1.2 : energy(gun) || gun === 'grenade' ? .8 : .42); if (gun === 'fusion') this.boom(x,.3,z,1.6,{ dirt:0, scar:0 }); return; }
+    if (e.wet) { this.spout(x,z,big ? 1.9 : shell ? 1.2 : energy(gun) || gun === 'grenade' ? .8 : .42); if (gun === 'fusion') this.boom(x,.3,z,1.6,{ dirt:0 }); return; }
     if (shell) {
-      this.boom(x,.3,z,big ? 1.75 : gun === 'salvo' ? 1.05 : 1.15,{ cold:energy(gun), dirt:1.15, heat:big ? 1.1 : .9 });
+      this.boom(x,.3,z,big ? 1.75 : gun === 'salvo' ? 1.05 : 1.15,{ cold:energy(gun), dirt:1.15, heat:big ? 1 : .9 });
       return;
     }
-    const size = gun === 'sniper' || gun === 'grenade' ? .8 : .5;
-    this.cloud('dirt',x,.08,z,size*1.15,.55+Math.random()*.2,Math.random() < .5 ? this.soil.dust : this.soil.dirt,{ vx:fx*.8, vz:fz*.8, opacity:.92 });
-    this.emit(CRATER,x,.224,z,size*1.3,.2,3.4,this.soil.scar,.5);
-    for (let i=0;i<3;i++) this.emit(SPARK,x,.3,z,.07+Math.random()*.06,0,.4+Math.random()*.3,this.soil.dirt,1,0,
-      fx*2.6+(Math.random()-.5)*2.4,2.4+Math.random()*2.6,fz*2.6+(Math.random()-.5)*2.4,13);
+    const size = gun === 'sniper' || gun === 'grenade' ? .85 : .55;
+    this.cloud('dirt',x,.06,z,size,.42+Math.random()*.16,Math.random() < .5 ? this.soil.dust : this.soil.dirt,{ vx:fx*.8, vz:fz*.8, opacity:.9 });
+    this.cloud('clods',x,.06,z,size*1.05,.5,this.soil.dirt,{ vx:fx*.6, vz:fz*.6 });
   }
 
   // Loss of a unit or building.
   private ruin(e: Impact) {
     const {x,y,z} = e, a = e.wreck;
     if (!a) { this.boom(x,y,z,1+e.size,{ shards:8, linger:2 }); return; }
-    const {spec} = a, r = spec.radius;
+    const {spec} = a, r = spec.radius*spec.trim;
     if (spec.group === 0) {
       this.cloud('puff',x,.5,z,.5,.8,this.soil.dust,{ growth:.6, opacity:.55, vy:.4 });
       if (a.burnUntil > 0) this.blaze(x,.15,z,.7,2.2);
@@ -570,11 +662,11 @@ export class Effects {
     }
     if (spec.size) {
       // The structure collapses in a chain of blasts under a wall of dust.
-      this.boom(x,1,z,r*1.15,{ shards:26, linger:3, heat:1.3 });
+      this.boom(x,1,z,r*1.15,{ shards:26, linger:3, heat:1.05 });
       for (let i=0;i<7;i++) {
         this.wait = .12+i*.13;
         const u = (Math.random()-.5)*r*1.7, v = (Math.random()-.5)*r*1.5;
-        this.boom(x+u,.8,z+v,1.2+Math.random()*r*.32,{ dirt:.7, scar:0 });
+        this.boom(x+u,.8,z+v,1.2+Math.random()*r*.32,{ dirt:.7 });
       }
       this.wait = .1;
       for (let i=0;i<14;i++) {
@@ -591,12 +683,12 @@ export class Effects {
       return;
     }
     if (isShip(a.kind)) {
-      this.boom(x,.7,z,1.5+r*.8,{ shards:16, dirt:0, scar:0, linger:4, heat:1.3 });
+      this.boom(x,.7,z,1.5+r*.8,{ shards:16, dirt:0, linger:4, heat:1.05 });
       const u = Math.sin(a.yaw), v = Math.cos(a.yaw), l = a.box.length;
       for (let i=0;i<4;i++) {
         this.wait = .22+i*.3;
         const d = (Math.random()-.5)*l*1.7;
-        this.boom(x+u*d,.7,z+v*d,1+r*.45,{ dirt:0, scar:0, linger:1 });
+        this.boom(x+u*d,.7,z+v*d,1+r*.45,{ dirt:0, linger:1 });
         this.spout(x+u*d+(Math.random()-.5)*2,z+v*d+(Math.random()-.5)*2,1.3);
       }
       this.wait = 2.6;
@@ -606,7 +698,7 @@ export class Effects {
       return;
     }
     if (spec.air && !a.landed) {
-      this.boom(x,y,z,1.3+r*.65,{ shards:12, heat:1.3 });
+      this.boom(x,y,z,1.3+r*.65,{ shards:12, heat:1.05 });
       // It trails fire all the way down, then goes up on the ground.
       const dx = a.stepX*22, dz = a.stepZ*22, big = r > 1.3;
       for (let i=0;i<17;i++) {
@@ -621,10 +713,10 @@ export class Effects {
       return;
     }
     const heavy = r > .95;
-    this.boom(x,.6,z,1.35+r*1.05,{ shards:heavy ? 18 : 12, linger:2, heat:1.3 });
+    this.boom(x,.6,z,1.35+r*1.05,{ shards:heavy ? 18 : 12, linger:2, heat:1.05 });
     // Ammunition cooks off a moment later.
     this.wait = .28+Math.random()*.25;
-    this.boom(x+(Math.random()-.5)*r,1.1,z+(Math.random()-.5)*r,.9+r*.5,{ dirt:0, scar:0 });
+    this.boom(x+(Math.random()-.5)*r,1.1,z+(Math.random()-.5)*r,.9+r*.5,{ dirt:0 });
     this.wait = .2;
     this.blaze(x,.55,z,.8+r*.75,4.6);
     this.wait = 0;
@@ -665,7 +757,7 @@ export class Effects {
         tongue(big ? 2.1 : 1.15,big ? .5 : .28,.055,0xffd98a);
         if (big) this.cloud('puff',x+dx*.3,y,z+dz*.3,.3,.7,0xb9b0a4,{ growth:.55, opacity:.4, vx:dx*2, vz:dz*2, drag:2.4 });
         // Spent cases.
-        this.emit(SPARK,x-dx*.5,y,z-dz*.5,.055,0,.5,0xe0a648,1,.3,dz*2.4,2.2,-dx*2.4,13);
+        this.emit(NEEDLE,x-dx*.5,y,z-dz*.5,.035,0,.5,0xe0a648,1,.3,dz*2.4,2.2,-dx*2.4,13);
         break;
       }
       case 'cannon': case 'howitzer': case 'naval': case 'pulse': {
@@ -729,71 +821,79 @@ export class Effects {
     const back = e.bearing ?? 0, bx = -Math.sin(back), bz = -Math.cos(back);
     const shell = gun === 'cannon', ion = gun === 'pulse', torch = gun === 'flame', small = !shell && !ion && !torch;
     const power = shell || ion ? 1 : gun === 'sniper' ? .62 : e.size > 3.6 ? .55 : .34;
-    if (shell) this.boom(x,y,z,1.05+e.size*.08,{ dirt:wall === 'earth' ? 1 : 0, scar:0, shards:wall === 'leaf' ? 0 : 9 });
-    else if (ion) { this.ion(x,y,z,1.4); if (wall !== 'leaf') this.debris.burst(x,y,z,7,3.8,.24,this.base); }
-    else if (torch) { if (rand() < .6) this.blaze(x,.15,z,.6+rand()*.4,1.2+rand()); return; }
+    if (torch) { if (rand() < .6) this.blaze(x,.15,z,.6+rand()*.4,1.2+rand()); return; }
+    if (shell || ion) this.clash(x,y,z,.95+e.size*.05,back,ion);
     else {
-      this.emit(HALO,x,y,z,power*4,0,.13,0xffc561,1,1);
-      if (e.size > 3.6) this.cloud('air',x,y,z,.95,.7,SOOT,{ heat:1 });
+      this.emit(HALO,x,y,z,power*3,0,.09,0xffd08a,1,1);
+      if (e.size > 3.6) this.cloud('hit',x,y-.1,z,1,.45,SOOT,{ heat:1.2 });
     }
     // Colours of the dust and of the two kinds of chips.
     const [dust,first,second] = wall === 'leaf' ? [0x6f7a3f,0x5f8a34,0x7a5a38] : wall === 'house' ? [0xb9b0a2,0xa79f92,0x6d6a66] :
-      wall === 'brick' ? [0xbfa98f,0xa5614a,0xc2b190] : wall === 'iron' ? [0x6f655c,0xffb347,0x7d4a2e] :
+      wall === 'brick' ? [0xbfa98f,0xa5614a,0xc2b190] : wall === 'iron' ? [0x6f655c,0x5a4a3e,0x7d4a2e] :
       wall === 'rock' ? [0xaaa294,0x9b9486,0x6f6a60] : [this.soil.dust,this.soil.dirt,this.soil.dust];
-    const count = Math.round((small ? 6 : 24)*(.7+power*.6));
-    for (let i=0;i<count;i++) {
-      const v = 1.6+rand()*4.4*(.5+power), side = (rand()-.5)*5*(.5+power), leaf = wall === 'leaf' && i%3;
-      // Leaves flutter down. Stone and splinters drop like stones.
-      const p = this.emit(leaf ? CLOUD : SPARK,x+(rand()-.5)*.3,y+rand()*.4,z+(rand()-.5)*.3,(leaf ? .32 : .15)+rand()*.2*(1+power),0,leaf ? .9+rand()*.9 : .45+rand()*.45,
-        i%2 ? first : second,1,0,(bx*v+bz*side)*(leaf ? .5 : 1),1.6+rand()*4.4*(.6+power*.7),(bz*v-bx*side)*(leaf ? .5 : 1),leaf ? 5 : 13);
-      if (leaf) { p.wide = .5; p.turn = (rand()-.5)*9; }
+    if (wall === 'leaf') this.lumps(x,y+.2,z,small ? 4 : 16,small ? 2.6 : 4.4,first,0x86a548,bx*.6,bz*.6,true);
+    // Grit sprays off the face, with a few lumps that can be told apart.
+    if (wall !== 'iron') {
+      this.cloud('clods',x+bx*.2,y-.1,z+bz*.2,small ? .5+power*.4 : 1.7,small ? .45 : .8,first,{ vx:bx*1.8, vz:bz*1.8 });
+      this.lumps(x+bx*.15,y,z+bz*.15,small ? 2 : 11,small ? 2.6 : 4.6,first,second,bx,bz);
     }
-    for (let i=0;i<(small ? 2 : 6);i++) this.cloud('puff',x+bx*(.2+i*.25),y+rand()*.4,z+bz*(.2+i*.25),(small ? .24 : .46)*(1+power*.4),.75+rand()*.6,dust,
-      { growth:small ? .7 : 1.5, opacity:small ? .62 : .82, vx:bx*(1.4+rand()*2), vz:bz*(1.4+rand()*2), vy:.5+rand()*.7, drag:2.2 });
-    if (wall !== 'leaf' && wall !== 'earth') this.sparks(x+bx*.15,y,z+bz*.15,(small ? 4 : 11)*(wall === 'iron' ? 2 : 1),small ? 4 : 6.5,ion);
+    for (let i=0;i<(small ? 1 : 4);i++) this.cloud('puff',x+bx*(.2+i*.25),y+rand()*.3,z+bz*(.2+i*.25),(small ? .2 : .36)*(1+power*.4),.65+rand()*.5,dust,
+      { growth:small ? .55 : 1.2, opacity:small ? .5 : .6, vx:bx*(1.4+rand()*2), vz:bz*(1.4+rand()*2), vy:.5+rand()*.7, drag:2.2 });
+    if (small && wall !== 'leaf' && wall !== 'earth') this.ricochet(x+bx*.1,y,z+bz*.1,back,(wall === 'iron' ? .75 : .5)+power*.3);
     if (shell || ion) this.shock(.05);
   }
 
   // A hit on something solid.
   private strike(e: Impact) {
-    const {x,y,z,gun,size} = e, metal = e.on === 1 || e.on === 2 || e.on === 6, r = Math.min(3.4,.55+size*.24);
-    const wet = e.wet, dirt = wet || e.on === 5 ? 0 : 1, scar = wet || e.on === 5 ? 0 : 1;
+    // It goes off on the side that faced the gun, not in the middle.
+    const back = e.bearing ?? Math.random()*6.28, deep = (e.on === 5 ? .7 : .5)*(e.girth ?? 0);
+    const x = e.x-Math.sin(back)*deep, z = e.z-Math.cos(back)*deep;
+    const {y,gun,size} = e, metal = e.on === 1 || e.on === 2 || e.on === 6, r = Math.min(3.4,.55+size*.24);
+    const wet = e.wet, dirt = wet || e.on === 5 ? 0 : 1;
     switch (gun) {
       case 'burst': case 'sniper': {
-        const big = size > 3.6;
-        this.emit(HALO,x,y,z,big ? 2.6 : 1.5,0,.13,0xffc561,1,1);
-        if (metal || big) this.sparks(x,y,z,big ? 9 : 5,4.6);
-        if (big) this.cloud(y > 2 ? 'air' : 'blast',x,y > 2 ? y : .2,z,1.25,.8,SOOT,{ heat:1 });
-        else this.cloud('puff',x,y,z,.26,.55,e.on === 5 ? 0xb7aea0 : e.on === 0 ? this.soil.dust : 0x8d8478,{ growth:.42, opacity:.6, vy:.5 });
+        const big = size > 3.6 || gun === 'sniper';
+        this.emit(HALO,x,y,z,big ? 1.9 : 1.05,0,.075,0xffd493,1,1);
+        if (metal) this.ricochet(x,y,z,back,big ? 1.05 : .6+Math.random()*.25);
+        if (big) this.cloud('hit',x,y-.1,z,gun === 'sniper' ? .7 : 1.05,.42,0x77706a,{ heat:1.15, opacity:.85 });
+        else if (!metal || Math.random() < .3) this.cloud('puff',x,y,z,.15,.45,e.on === 5 ? 0xb7aea0 : e.on === 0 ? this.soil.dust : 0x8d8478,{ growth:.4, opacity:.42, vy:.6 });
+        if (e.on === 5) this.lumps(x,y,z,2,2.6,0x8f887d,0x5f5a54,-Math.sin(back),-Math.cos(back));
         return;
       }
       case 'cannon':
-        this.boom(x,y,z,1.05+size*.08,{ dirt, scar, wet });
-        if (metal) this.sparks(x,y,z,7,7);
+        this.clash(x,y,z,.85+size*.06,back);
+        if (e.on === 5) this.lumps(x,y,z,8,4.4,0x8f887d,0x5f5a54,-Math.sin(back),-Math.cos(back));
         return;
-      case 'howitzer': this.boom(x,y,z,2.5,{ dirt:dirt*1.2, scar, shards:5, linger:2, heat:1.25, wet }); return;
-      case 'naval': this.boom(x,y,z,2.3,{ dirt:dirt*1.15, scar, shards:4, linger:1, heat:1.25, wet }); return;
+      case 'howitzer': this.boom(x,y,z,2.3,{ dirt:dirt*1.2, linger:2, heat:1, wet }); return;
+      case 'naval': this.boom(x,y,z,2.1,{ dirt:dirt*1.15, linger:1, heat:1, wet }); return;
       case 'bomb':
-        this.boom(x,y,z,3,{ dirt:dirt*1.3, scar, shards:7, linger:3, heat:1.35, wet });
+        this.boom(x,y,z,3,{ dirt:dirt*1.3, linger:3, heat:1.05, wet });
         this.ring(x,z,.6,size*1.15,.4,0xffffff,.6,.6);
         return;
-      case 'rocket': this.boom(x,y,z,y > 2.1 ? 1.4 : 1.5,{ dirt, scar, wet, linger:Number(y < 2) }); if (metal) this.sparks(x,y,z,6,6.5); return;
+      case 'rocket':
+        // A shaped charge: more fire than a shell, and black smoke after it.
+        this.clash(x,y,z,1.05,back,false,SOOT);
+        this.cloud(y > 2.1 ? 'air' : 'blast',x,y > 2.1 ? y : Math.max(.12,y-.5),z,1.4,.82,SOOT,{ growth:.3, heat:1.05, vx:.3, vy:.4 });
+        return;
       case 'cruise':
-        this.boom(x,y,z,2.15,{ dirt:dirt*1.15, scar, shards:5, linger:Number(!wet)*2, heat:1.35, wet });
-        if (metal) this.sparks(x,y,z,8,7);
+        this.boom(x,y,z,2.05,{ dirt:dirt*1.15, linger:Number(!wet)*2, heat:1.05, wet });
+        if (metal) this.ricochet(x,y+.4,z,back,2);
         this.shock(.1);
         return;
-      case 'drone': this.boom(x,y,z,1.7,{ dirt, scar, wet, shards:4, linger:1 }); return;
-      case 'grenade': this.boom(x,y,z,1.2,{ dirt, scar, wet }); return;
+      case 'drone': this.boom(x,y,z,1.55,{ dirt, wet, linger:1 }); return;
+      case 'grenade': this.boom(x,y,z,1.2,{ dirt, wet }); return;
       case 'torpedo':
-        this.boom(x,.4,z,1.9,{ dirt:0, scar:0, shards:3 });
+        this.boom(x,.4,z,1.9,{ dirt:0 });
         this.spout(x,z,2.5);
         this.shock(.12);
         return;
-      case 'salvo': this.boom(x,y,z,1.45,{ dirt, scar, wet }); return;
+      case 'salvo':
+        if (metal) this.clash(x,y,z,1.05,back,false,SOOT);
+        else this.boom(x,y,z,1.35,{ dirt, wet });
+        return;
       case 'mine':
         // Straight up and black, with a skirt of dirt and burning fragments.
-        this.boom(x,.3,z,3.1,{ dirt:1.55, shards:12, linger:4, heat:1.45, smoke:0x494340 });
+        this.boom(x,.3,z,3.1,{ dirt:1.55, linger:4, heat:1.12, smoke:0x494340 });
         this.wait = .07;
         this.cloud('blast',x,1.3,z,2.5,1.5,0x494340,{ vy:3.4, heat:1.45, drag:1.6 });
         this.wait = .12;
@@ -805,7 +905,7 @@ export class Effects {
         return;
       case 'fusion': {
         // A white core, a rolling ring of fire and ground that stays alight.
-        this.boom(x,y,z,3.1,{ dirt:dirt*.9, scar:1.6*scar, shards:6, linger:3, heat:1.6, wet });
+        this.boom(x,y,z,3.1,{ dirt:dirt*.9, linger:3, heat:1.25, wet });
         this.emit(HALO,x,y+1,z,13,3,.24,0xfff3d6,1,1);
         this.ring(x,z,.6,size*1.25,.42,0xff9a3c,1,.95);
         for (let i=0;i<11;i++) {
@@ -819,19 +919,33 @@ export class Effects {
         return;
       }
       case 'pulse':
+        if (dirt && !metal) this.cloud('dirt',x,.08,z-.3,1.7,.8,this.soil.dirt);
         this.ion(x,y,z,1.5);
-        if (metal) this.sparks(x,y,z,8,7,true);
-        if (dirt) this.cloud('dirt',x,.1,z,1.9,.8,this.soil.dirt);
+        if (metal) this.ricochet(x,y,z,back,1.4,true);
         this.shock(.07);
         return;
-      case 'plasma': this.boom(x,y,z,1.05,{ dirt, scar, wet }); return;
-      case 'nova': this.boom(x,y,z,1.9,{ cold:true, dirt, scar, wet, shards:2 }); return;
+      case 'plasma': this.clash(x,y,z,.85,back,false,SOOT); return;
+      case 'nova': this.boom(x,y,z,1.9,{ cold:true, dirt, wet }); return;
       case 'flame':
         if (Math.random() < .6 && !wet) this.blaze(x+(Math.random()-.5)*1.5,.15,z+(Math.random()-.5)*1.5,.6+Math.random()*.4,1.3+Math.random());
-        this.emit(CRATER,x,.22,z,2.2,1,5,0x2c190e,.6);
         return;
     }
-    this.boom(x,y,z,r,{ dirt, scar, wet });
+    this.boom(x,y,z,r,{ dirt, wet });
+  }
+
+  // A plant or a stone that gives way to a building.
+  fell({x,z,sprite,size}: Card, biome: Biome) {
+    this.base = this.height(x,z);
+    const stone = /^(boulder|pebble|outcrop)/.test(sprite), tree = /^(tree|palm|banana)/.test(sprite), rand = Math.random;
+    const [leaf,pale] = biome === 'snow' ? [0xd8e2ea,0x6d8068] : biome === 'desert' ? [0xa89a5e,0xc9b27c] : [0x5f8a34,0x86a548];
+    this.wait = tree ? .35 : rand()*.15;
+    this.cloud('puff',x,.3,z,tree ? .6 : .3,.9+rand()*.4,this.soil.dust,{ growth:tree ? 1.3 : .7, opacity:.5, vx:(rand()-.5)*.8, vy:.6 });
+    if (stone) this.lumps(x,.3,z,6,2.8,0x9b9486,0x6f6a60);
+    else {
+      this.lumps(x,tree ? .9 : .3,z,tree ? 14 : 3,tree ? 3 : 1.8,leaf,pale,0,0,true);
+      if (tree) this.lumps(x,.3,z,5,2.6,0x7a5a38,this.soil.dirt);
+    }
+    this.wait = this.base = 0;
   }
 
   private trigger(e: Impact) {
@@ -871,7 +985,7 @@ export class Effects {
         this.cloud('air',x,y,z,1.15,.85,0x4a4542,{ heat:1.05, growth:.3 });
         this.emit(HALO,x,y,z,4,.5,.16,0xfff0cc,1,1);
         this.emit(WAVE,x,y,z,.6,3.4,.26,0x9fe4ff,.9,.9);
-        for (let i=0;i<9;i++) this.emit(SPARK,x,y,z,.11,0,.5,0xffdf94,1,.95,dx/n*6+(Math.random()-.5)*7,(Math.random()-.2)*6,dz/n*6+(Math.random()-.5)*7,10);
+        for (let i=0;i<9;i++) this.emit(NEEDLE,x,y,z,.06,0,.5,0xffdf94,1,.95,dx/n*6+(Math.random()-.5)*7,(Math.random()-.2)*6,dz/n*6+(Math.random()-.5)*7,10);
         return;
       }
       case 'crush':
@@ -1045,6 +1159,8 @@ export class Effects {
   update(b: Battle, dt: number, delay: number, pitch: number,
     inView: (x: number, z: number) => boolean, sound: (e: Impact) => void) {
     this.shake *= Math.exp(-(this.shake>.16 ? 6.5 : 11)*dt);
+    // Marks that turn up in the fog of a place seen before would tell of a fight.
+    for (const e of b.effects) if (b.lit(e) || !b.explored(e)) this.wound(e);
     for (const e of b.effects) if (inView(e.x,e.z) &&
       ((e.gun === 'nuke' || e.gun === 'orbital' || (!e.side && e.type === 'ruin')) ? b.explored(e) : b.lit(e))) {
       this.trigger(e);
@@ -1065,7 +1181,7 @@ export class Effects {
       if (b.covered(a)) {
         const t = clamp(delay/STEP,0,1);
         const x = a.oldX+(a.x-a.oldX)*t, z = a.oldZ+(a.z-a.oldZ)*t;
-        const radius = Math.max(1,a.radius*(a.spec.size ? 1.34 : 1.64));
+        const radius = Math.max(1,a.radius*a.spec.trim*(a.spec.size ? 1.4 : 1.64));
         const height = (a.spec.height+.23)*(a.spec.group === 0 ? 1.63 : 1.24);
         this.domes.place(x,z,radius,elevation(a)+.17,height,1+a.hit*2);
       }
@@ -1127,10 +1243,10 @@ export class Effects {
       p.spin += p.turn * dt;
       if (!shown(p)) continue;
       const r = p.size + p.growth * t;
-      const opacity = p.opacity * (p.shape === CRATER && !p.glow ? 1 - t ** 3 : 1 - t);
-      if (p.shape === SPARK) {
+      const opacity = p.opacity * (p.shape === CLOD || p.shape === LEAF ? 1-t**5 : 1-t);
+      if (p.shape === NEEDLE) {
         const v = p.vy * Math.cos(pitch) - p.vz * Math.sin(pitch);
-        this.sprites.draw(p.shape, p.x, p.y, p.z, r + Math.hypot(p.vx, v) * .042, r, Math.atan2(v, p.vx), p.color, opacity, p.glow);
+        this.sprites.draw(p.shape, p.x, p.y, p.z, r*1.5+Math.hypot(p.vx,v)*.075, r*1.7, Math.atan2(v,p.vx), p.color, opacity, p.glow);
       } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
     }
     this.volumes.update(dt,shown);
@@ -1203,6 +1319,13 @@ export class Effects {
         const p = this.emit(TRACK, x + t * r * dz, .211, z - t * r * dx, r * .38, 0, 4.3, this.soil.scar, .23);
         p.spin = -a.yaw; p.turn = 0;
       }
+    }
+    // A busy workshop: coal smoke over the Resistance, steam over the League.
+    const flues = this.flues.get(a);
+    if (flues && this.volumes.load < .7 && b.working(a)) {
+      const p = flues[Math.floor(Math.random()*flues.length)], coal = a.faction === 'kc';
+      if (Math.random() < .74) this.cloud('puff',p.x,p.y+.12-this.base,p.z,.4+Math.random()*.12,2.7+Math.random()*1.1,coal ? 0x8b8075 : 0xe6eef4,
+        { growth:1.35, opacity:coal ? .86 : .72, vx:.5+Math.random()*.3, vy:1.6+Math.random()*.5, vz:.12, drag:.22 });
     }
     if (a.build > 0) {
       this.sparks(x + (Math.random() - .5) * r, a.spec.height * (1 - a.build / a.buildTime), z + r * .76, 2, 1.7);

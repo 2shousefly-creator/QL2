@@ -4,12 +4,13 @@ import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { SEA_H, SEA_W, SEA_X, SEA_Z, type Field } from './fields';
-import { ready, visible, seenBy, elevation, upgradeOf } from './battle';
+import { ready, visible, seenBy, elevation, upgradeOf, type Actor } from './battle';
 import type { Commander } from './commander';
 import { DARK } from './recon';
 import type { FogFade } from './fog';
 import type { Landscape } from './landscape';
 import { paintCanvas } from './mesh';
+import { ARROW_TIME, arrow, flag, sight } from './pointers';
 import { targetsOf } from './rules';
 import { SIN, type View } from './view';
 
@@ -127,7 +128,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
   for (const {actor:a} of b.recon.buildings.values()) {
     if (b.lit(a) || !v.inView(a.x,a.z)) continue;
-    const x=v.screenX(a.x), y=v.screenY(a.z-a.radius*.6,a.spec.height)-8;
+    const x=v.screenX(a.x), y=v.screenY(a.z-a.radius*a.spec.trim*.6,a.spec.height)-8;
     const status = a.build ? ' · '+Math.floor(100*(1-a.build/a.buildTime))+'%' : a.tier>1 ? ' · '+a.tier : '';
     name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
     bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
@@ -145,7 +146,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
     const chosen = selected.includes(a);
     const x = v.screenX(a.x);
-    const y = v.screenY(a.z - a.radius * .59, elevation(a) + a.spec.height) - 7;
+    const y = v.screenY(a.z - a.radius * a.spec.trim * .59, elevation(a) + a.spec.height) - 7;
     const color = colors[a.side];
     const base = !a.spec.speed;
     // The open menu of a building already shows its name and progress.
@@ -169,7 +170,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         if (a.spec.cruise) ring(a.x,a.z,a.spec.cruise.range,'#ff8f6bee','',1);
         ctx.setLineDash([]);
       }
-      if (!a.side && a.rally) ring(a.rally.x, a.rally.z, .56, ally);
+      if (!a.side && a.rally) flag(ctx,v.screenX(a.rally.x),v.screenY(a.rally.z,rise(a.rally.x,a.rally.z)),k,b.time,b.time-cmd.rallied,ally);
     }
     if (framed) continue;
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
@@ -233,14 +234,20 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
   if (b.globalRally && !cmd.base && !placement) {
     const p = b.globalRally;
-    ring(p.x, p.z, .67, ally);
-    label(v.screenX(p.x), v.screenY(p.z) - 14, '⚑  Tập kết', ally);
+    flag(ctx,v.screenX(p.x),v.screenY(p.z,rise(p.x,p.z)),k,b.time,b.time-cmd.rallied,ally);
   }
   if (!placement && b.winner == null) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time);
-  if (marker && b.time < marker.until) {
-    ring(marker.x, marker.z, .45 + (marker.until - b.time) * 1.45, ally);
-    ring(marker.x, marker.z, .31, ally, ally);
+  // Every target somebody has orders to destroy first.
+  const wanted = new Set<Actor>();
+  for (const a of b.actors) if (!a.side && a.order?.focus?.side) wanted.add(a.order.focus);
+  for (const a of wanted) {
+    if (a.hp <= 0 || !v.inView(a.x,a.z) || !visible(a) && !b.recon.buildings.has(a.id)) continue;
+    const named = selected.some(u => !u.side && u.order?.focus === a);
+    const top = v.screenY(a.z-a.radius*a.spec.trim*.59,elevation(a)+a.spec.height)-(named ? 23 : 14);
+    sight(ctx,v.screenX(a.x),top-clamp(k*.72,9.5,15),k,b.time-(cmd.called.get(a) ?? -9),b.time);
   }
+  if (marker && b.time < marker.at+ARROW_TIME)
+    arrow(ctx,v.screenX(marker.x),v.screenY(marker.z,rise(marker.x,marker.z)),k,b.time-marker.at,'#37e0a4');
   if (cmd.box) {
     const { start, end } = cmd.box;
     ctx.fillStyle = '#4afaff33';

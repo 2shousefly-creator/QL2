@@ -301,7 +301,7 @@ def banana(seed, size):
     mesh('banana', v, f, leaf_material('broad', .45, .42), c)
 
 
-def puffs(rng, blobs, density, leaf, colors, gloss='canopy', cap=0.0, slim=.27, core=.56):
+def puffs(rng, blobs, density, leaf, colors, gloss='canopy', cap=0.0, slim=.27, core=.56, mottle=.12):
     """Cover ellipsoid clumps in individual leaves that face outwards.
 
     `cap` buries the upward side of each clump in snow.
@@ -321,7 +321,7 @@ def puffs(rng, blobs, density, leaf, colors, gloss='canopy', cap=0.0, slim=.27, 
         out = unit(q / r)
         d = unit(np.cross(out, rng.normal(0, 1, (n, 3))) + out * rng.uniform(.0, .8, (n, 1)) + np.array([0, 0, -.25]))
         side = unit(np.cross(d, out + rng.normal(0, .35, (n, 3))))
-        tone = palette(rng, n, colors) * (.3 + .75 * np.clip(depth, .6, 1.1) ** 2) * rng.uniform(.88, 1.12)
+        tone = palette(rng, n, colors) * (.3 + .75 * np.clip(depth, .6, 1.1) ** 2) * rng.uniform(1 - mottle, 1 + mottle)
         broad = leaf * slim
         if cap:
             white = rng.random(n) < np.clip((q[:, 2] + .12) * 2.1, 0, 1) * cap
@@ -354,6 +354,155 @@ def tree(seed, height, spread, colors, leaf=.1, clumps=17, dense=.62):
     for i in range(5):
         a = i * 1.26 + .3
         tube([[0, 0, .2], [.18 * math.cos(a), .18 * math.sin(a), .06], [.42 * math.cos(a), .42 * math.sin(a), -.04]], [.09, .06, .015], bark(), 6)
+
+
+# ---------------------------------------------------------------- old giants
+def limb(rng, base, to, r, mat, bow=.18, thin=.4, sides=9):
+    """A thick crooked branch, returned as a line for whatever hangs on it."""
+    base, to = np.asarray(base, float), np.asarray(to, float)
+    L = np.linalg.norm(to - base)
+    t = np.linspace(0, 1, 8)[:, None]
+    line = base + (to - base) * t + np.sin(np.pi * t) * rng.normal(0, bow * .5, 3) * L + np.array([0, 0, 1]) * np.sin(np.pi * t) * bow * L
+    line[1:-1] += rng.normal(0, .03 * L, (6, 3))
+    tube(line, r * (1 - (1 - thin) * t[:, 0] ** .8), mat, sides, 'limb')
+    return line
+
+
+def roots(rng, reach, r, count, mat, rise=.7):
+    """Buttresses that run out over the ground."""
+    for i in range(count):
+        a = i * TAU / count + rng.uniform(-.25, .25)
+        out, L = np.array([math.cos(a), math.sin(a), 0]), reach * rng.uniform(.75, 1.2)
+        side = np.array([-out[1], out[0], 0]) * rng.uniform(-.35, .35)
+        t = np.linspace(0, 1, 7)[:, None]
+        line = out * L * t + side * L * t ** 2 + np.array([0, 0, rise]) * (1 - t) ** 2.4 - [0, 0, .05]
+        tube(line, r * (1 - .86 * t[:, 0]) + .01, mat, 8, 'root')
+
+
+def crown(rng, limbs_, reach, count, size, flat, low, high):
+    """Clumps of leaves spread over the ends of the great limbs."""
+    blobs = []
+    for line in limbs_:
+        for k in range(count):
+            at = line[-1] if not k else line[int(rng.integers(4, 8))]
+            a, d = rng.uniform(0, TAU), (0 if not k else rng.uniform(.35, 1)) * reach
+            s = size * rng.uniform(.78, 1.2)
+            z = np.clip(at[2] + rng.uniform(-.2, .5) * reach * .6, low, high)
+            blobs.append((np.array([at[0] + d * math.cos(a), at[1] + d * math.sin(a), z]), (s, s * rng.uniform(.85, 1), s * flat)))
+    return blobs
+
+
+def banyan(seed, height, spread, colors, leaf=.13, hang=24):
+    """Many fused stems under one vast roof, with roots let down from it."""
+    rng, mat = np.random.default_rng(seed), solid_material('old', 0x4a3d30, 0x9c8a70, 7, stretch=(1, 1, 3.5))
+    fork = height * .4
+    for i in range(9):
+        a, r = i * TAU / 9, rng.uniform(.2, .34)
+        t = np.linspace(0, 1, 7)[:, None]
+        twist = a + 1.1 * t[:, 0]
+        line = np.stack([np.cos(twist), np.sin(twist), np.zeros(7)], 1) * (.46 - .2 * t) + np.array([0, 0, fork]) * t
+        tube(line, r * (1.15 - .4 * t[:, 0]), mat, 9, 'stem')
+    roots(rng, 1.5, .24, 11, mat, .75)
+    lines = []
+    for i in range(9):
+        a, d = i * 2.39996, spread * (.42 + .42 * ((i * .618) % 1))
+        lines.append(limb(rng, [.2 * math.cos(a), .2 * math.sin(a), fork * .9], [d * math.cos(a), d * math.sin(a), height * rng.uniform(.62, .78)], .23, mat, .12))
+    for i in range(hang):
+        line = lines[int(rng.integers(0, 9))]
+        p = line[int(rng.integers(3, 8))] + rng.normal(0, .14, 3) * [1, 1, 0]
+        foot = np.array([p[0] + rng.uniform(-.12, .12), p[1] + rng.uniform(-.12, .12), -.05])
+        if rng.random() < .35:
+            foot[2] = p[2] * rng.uniform(.25, .6)
+        tube([p, (p + foot) / 2 + rng.normal(0, .05, 3), foot], [.045, .032, .05 if foot[2] < 0 else .012], mat, 6, 'aerial')
+    blobs = crown(rng, lines, spread * .4, 6, spread * .165, .56, height * .6, height * .9)
+    for i in range(9):
+        a, d = i * 2.39996, spread * .34 * math.sqrt((i + .3) / 9)
+        blobs.append((np.array([d * math.cos(a), d * math.sin(a), height * rng.uniform(.88, 1)]), (spread * .18, spread * .18, spread * .12)))
+    puffs(rng, blobs, .55, leaf, colors, mottle=.3)
+
+
+def emergent(seed, height, spread, colors, leaf=.12):
+    """A pale column on plank buttresses with its crown above all others."""
+    rng, mat = np.random.default_rng(seed), solid_material('pale', 0x5d5142, 0xa89a82, 6, stretch=(1, 1, 3))
+    lean, fork = rng.uniform(-.3, .3, 2), height * .62
+    t = np.linspace(0, 1, 9)[:, None]
+    trunk = np.concatenate([lean * t ** 1.6, fork * t], 1)
+    tube(trunk, .3 - .13 * t[:, 0] + .1 * np.exp(-t[:, 0] * 9), mat, 12, 'trunk')
+    roots(rng, .95, .2, 7, mat, 1.7)
+    top, lines = trunk[-1], []
+    for i in range(11):
+        a, d = i * 2.39996 + .4, spread * math.sqrt((i + .5) / 11) * .82
+        lines.append(limb(rng, top - [0, 0, rng.uniform(0, .9)], [top[0] + d * math.cos(a), top[1] + d * math.sin(a), height * (.97 - .16 * (d / spread) ** 2) - rng.uniform(0, .5)], .12, mat, .08))
+    puffs(rng, crown(rng, lines, spread * .3, 5, spread * .175, .5, fork + .5, height), .55, leaf, colors, mottle=.3)
+
+
+def oldtree(seed, height, spread, colors, leaf=.11, girth=.4, boughs=8, tone=(0x463a2d, 0x937d61)):
+    """A gnarled giant of the open country, broader than it is tall."""
+    rng, mat = np.random.default_rng(seed), solid_material('gnarl', *tone, 8, stretch=(1, 1, 3), bump=.7)
+    fork, bend = height * .36, rng.uniform(-.22, .22, 2)
+    t = np.linspace(0, 1, 8)[:, None]
+    trunk = np.concatenate([bend * np.sin(t * 2.2), fork * t], 1)
+    tube(trunk, girth * (1.08 - .3 * np.sin(np.pi * t[:, 0]) + .35 * np.exp(-t[:, 0] * 7)), mat, 13, 'trunk')
+    roots(rng, girth * 3.4, girth * .5, 8, mat, girth * 1.3)
+    lines = []
+    for i in range(boughs):
+        a, d = i * TAU / boughs + rng.uniform(-.25, .25), spread * rng.uniform(.5, .84)
+        top = height * rng.uniform(.6, .86)
+        line = limb(rng, trunk[-1] - [0, 0, rng.uniform(0, .3)], [d * math.cos(a), d * math.sin(a), top], girth * .55, mat, .16)
+        lines.append(line)
+        for _ in range(2):
+            at, b = line[int(rng.integers(3, 6))], a + rng.uniform(-.9, .9)
+            lines.append(limb(rng, at, at + [spread * .3 * math.cos(b), spread * .3 * math.sin(b), height * rng.uniform(.08, .24)], girth * .26, mat, .1, .3, 7))
+    blobs = crown(rng, lines, spread * .28, 3, spread * .15, .62, height * .56, height * .93)
+    for i in range(9):
+        a, d = i * 2.39996 + .5, spread * .36 * math.sqrt((i + .3) / 9)
+        blobs.append((np.array([d * math.cos(a), d * math.sin(a), height * rng.uniform(.84, .98)]), (spread * .17, spread * .17, spread * .12)))
+    puffs(rng, blobs, .55, leaf, colors, mottle=.3)
+
+
+def column(seed, height, spread, colors, leaf=.1):
+    """A poplar: one tall flame of leaves."""
+    rng = np.random.default_rng(seed)
+    tube([[0, 0, 0], [.03, 0, height * .4], [0, .02, height * .9]], [.2, .13, .03], bark(), 10)
+    roots(rng, .6, .1, 6, bark(), .3)
+    blobs = []
+    for i in range(46):
+        s = (i + .4) / 46
+        a, w = i * 2.39996, spread * (math.sin(math.pi * (.13 + .83 * s) ** .8) ** .8)
+        d = w * .62 * (.45 + .55 * rng.random())
+        blobs.append((np.array([d * math.cos(a), d * math.sin(a), height * (.14 + .84 * s)]), (w * .34 + .06, w * .34 + .06, w * .58 + .16)))
+    puffs(rng, blobs, .55, leaf, colors, mottle=.26)
+
+
+def baobab(seed, height, spread, colors, leaf=.09):
+    """A swollen trunk that holds a year of rain under a thin crown."""
+    rng, mat = np.random.default_rng(seed), solid_material('baobab', 0x7d654d, 0xc3a585, 5, stretch=(1, 1, .5), bump=.5)
+    fork = height * .62
+    t = np.linspace(0, 1, 12)[:, None]
+    trunk = np.concatenate([np.array([[.12, -.06]]) * np.sin(3 * t), fork * t], 1)
+    girth = height * .115 * (1 + .22 * np.sin(np.pi * t[:, 0] * .9) - .42 * t[:, 0] ** 3 + .16 * np.exp(-t[:, 0] * 14))
+    tube(trunk, girth, mat, 18, 'trunk')
+    lines = []
+    for i in range(9):
+        a, d = i * 2.39996, spread * (.35 + .5 * ((i * .618) % 1))
+        base = trunk[-1] + np.array([math.cos(a), math.sin(a), 0]) * girth[-1] * .55 - [0, 0, .25]
+        line = limb(rng, base, [d * math.cos(a), d * math.sin(a), height * rng.uniform(.78, .97)], height * .036, mat, .1, .32)
+        lines.append(line)
+        for _ in range(3):
+            at, b = line[int(rng.integers(3, 8))], a + rng.uniform(-1.2, 1.2)
+            lines.append(limb(rng, at, at + [spread * .24 * math.cos(b), spread * .24 * math.sin(b), rng.uniform(.1, .5)], height * .016, mat, .06, .3, 6))
+    blobs = [(line[-1] + rng.normal(0, .12, 3), (s, s, s * .5)) for line in lines for s in (spread * rng.uniform(.1, .16),)]
+    puffs(rng, blobs, .5, leaf, colors, 'canopy', 0, .3, .5, .24)
+
+
+def clump(*parts):
+    """Several plants on one root, each built and then moved aside."""
+    for build, x, y in parts:
+        old = set(scene.objects)
+        build()
+        for o in set(scene.objects) - old:
+            o.location = o.location + Vector((x, y, 0))
+    bpy.context.view_layer.update()
 
 
 def shrub(seed, size, leaf, colors, clumps=5, dense=.55):
@@ -399,10 +548,10 @@ def flowers(seed, hue):
 
 
 # ---------------------------------------------------------------- cold and dry country
-def conifer(seed, height, spread, colors=(0x2f4a35, 0x3a573f, 0x27402f), tiers=10, snow=.62):
+def conifer(seed, height, spread, colors=(0x2f4a35, 0x3a573f, 0x27402f), tiers=10, snow=.62, girth=.11):
     """Fir built from drooping whorls of needled branches under fresh snow."""
     rng = np.random.default_rng(seed)
-    tube([[0, 0, 0], [0, 0, height * .5], [0, 0, height * .97]], [.11, .075, .015], bark(), 9)
+    tube([[0, 0, 0], [0, 0, height * .5], [0, 0, height * .97]], [girth, girth * .68, .015], bark(), 9)
     needles, drifts = [], []
     for i in range(tiers):
         t = (i + .35) / tiers
@@ -457,18 +606,18 @@ def limbs(seed, height, reach, mat, start=.3, depth=3, thick=.055, frost=False):
     grow(np.zeros(3), np.array([0, 0, 1.0]), height, thick, 0)
 
 
-def acacia(seed, height, spread, colors):
+def acacia(seed, height, spread, colors, count=13, leaf=.075, girth=1, dense=.3, core=.3):
     """Flat umbrella crown on a forked trunk."""
     rng = np.random.default_rng(seed)
     blobs, fork = [], np.array([rng.uniform(-.15, .15), 0, height * .4])
-    tube([[0, 0, 0], fork * [.4, 1, .5], fork], [.13, .1, .09], bark(), 9)
-    for i in range(13):
-        a, d = i * 2.39996 + rng.uniform(-.3, .3), spread * math.sqrt((i + .4) / 13) * .85
+    tube([[0, 0, 0], fork * [.4, 1, .5], fork], np.array([.13, .1, .09]) * girth, bark(), 9)
+    for i in range(count):
+        a, d = i * 2.39996 + rng.uniform(-.3, .3), spread * math.sqrt((i + .4) / count) * .85
         c = np.array([fork[0] + d * math.cos(a), d * math.sin(a), height * rng.uniform(.88, 1.0) - .12 * d])
-        r = spread * rng.uniform(.22, .33)
+        r = spread * rng.uniform(.22, .33) * math.sqrt(13 / count)
         blobs.append((c, (r, r, r * .36)))
-        tube([fork, (fork + c) / 2 + [0, 0, -.1], c], [.055, .035, .015], bark(), 6)
-    puffs(rng, blobs, .3, .075, colors, 'canopy', 0, .3, .3)
+        tube([fork, (fork + c) / 2 + [0, 0, -.1], c], np.array([.055, .035, .015]) * girth, bark(), 6)
+    puffs(rng, blobs, dense, leaf, colors, 'canopy', 0, .3, core, .12 if count == 13 else .26)
 
 
 def cactus(seed, height, arms):
@@ -983,12 +1132,13 @@ def field():
         soil(0xcdd9e6, 0xe9f0f7, .06, 3, grain=.04)
     elif BIOME == 'plains':
         soil(0x6f7a3a, 0x838c45, .03, 3, grain=.05)
-        turf(1, few, .21, (0x7f9440, 0x8a9b45, 0x76903e), 0, .05, .02)
-        turf(7, few // 6, .3, (0x95a04c, 0x86984a), .5, .12, .022)
+        # Cropped short. Long blades stand up like stubble from high above.
+        turf(1, few * 2, .075, (0x7f9440, 0x86984a, 0x7b9340), 0, .03, .013)
+        turf(7, few // 4, .1, (0x8f9c4c, 0x86984a), .5, .06, .014)
     else:
         soil(0x4d5c2a, 0x5c6b31, .03, 3, grain=.05)
-        turf(1, few, .2, (0x5d7030, 0x667934, 0x576a2e), 0, .03, .02)
-        turf(7, few // 6, .28, (0x6b7d35, 0x73863a), .55, .06, .022)
+        turf(1, few * 2, .075, (0x5d7030, 0x647634, 0x596c2f), 0, .02, .013)
+        turf(7, few // 4, .1, (0x6b7d35, 0x6f8238), .55, .03, .014)
 
 
 def track():
@@ -1113,6 +1263,31 @@ if BIOME != 'jungle':
         'cliff2': (lambda: cliff(9, 4.4, 3.5, 24, slim=.38, crown=.78) if DRY else cliff(39, 4.4, 4.2, 28, slim=.32, crown=.4), 70),
         'cliff3': (lambda: cliff(23, 4.4, 4.6, 16, slim=.46, crown=.6) if DRY else cliff(43, 4.4, 5.2, 20, slim=.4, crown=.3), 70),
     })
+
+# Giants stand alone or rise out of a wood. They are drawn a little coarser.
+BRONZE = (0xa8812f, 0x8f7a30, 0xba9440, 0x7a7433)
+ITEMS.update({
+    'jungle': {
+        'elder0': (lambda: banyan(3, 5.0, 4.1, JUNGLE + SUNLIT[:1]), 64),
+        'elder1': (lambda: emergent(6, 7.4, 3.1, JUNGLE + SUNLIT[:2]), 64),
+        'elder2': (lambda: oldtree(9, 5.4, 3.3, (0x3f6130, 0x4d7434, 0x5b823a, 0x6f8f3a), .13, .42), 64),
+    },
+    'plains': {
+        'elder0': (lambda: oldtree(4, 5.0, 3.9, OAK + SUNLIT[:1], .11, .46, 9), 64),
+        'elder1': (lambda: clump((lambda: column(5, 7.2, 1.15, OAK), 0, 0), (lambda: column(8, 6.0, .95, OAK + SUNLIT[:1]), 1.35, .5)), 64),
+        'elder2': (lambda: oldtree(12, 5.4, 3.3, BRONZE, .11, .4), 64),
+    },
+    'desert': {
+        'elder0': (lambda: baobab(3, 6.4, 3.0, (0x7e8c46, 0x8a9552, 0x6d7c3d)), 64),
+        'elder1': (lambda: acacia(27, 5.2, 3.6, (0x7e8c46, 0x909a50, 0x6d7c3d, 0x8a8f62), 24, .1, 2.4, .5, .5), 64),
+        'elder2': (lambda: clump((lambda: palm(31, 5.6, 1.9, .7), 0, 0), (lambda: palm(36, 4.6, 1.7, .9), .55, .3), (lambda: palm(41, 3.4, 1.6, 1.0), -.4, .2)), 64),
+    },
+    'snow': {
+        'elder0': (lambda: conifer(31, 7.8, 2.35, tiers=17, girth=.27), 64),
+        'elder1': (lambda: conifer(35, 6.6, 2.0, (0x35503d, 0x426048, 0x2c4636), 15, .5, .24), 64),
+        'elder2': (lambda: limbs(17, 3.1, 1.05, frosty(), .32, 4, .3, True), 64),
+    },
+}[BIOME])
 
 if __name__ == '__main__':
     for name, (build, density) in ITEMS.items():

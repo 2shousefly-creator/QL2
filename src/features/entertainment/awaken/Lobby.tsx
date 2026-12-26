@@ -40,7 +40,8 @@ export function Grade({ data, open }: { data: Career; open: () => void }) {
   </button>;
 }
 
-// The real layout of the battlefield, drawn by the same code as the radar.
+// The lie of the land, drawn by the same code as the radar. Where anybody has
+// dug in is for the player to find out.
 function Preview({ plan }: { plan: MissionPlan }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -49,25 +50,9 @@ function Preview({ plan }: { plan: MissionPlan }) {
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
     const id = window.setTimeout(() => {
       if (!live) return;
-      const field = fieldOf(plan), scale = ctx.canvas.width/(2*X), {type} = plan.goal;
+      const field = fieldOf(plan);
       ctx.setTransform(1,0,0,1,0,0);
       ctx.drawImage(radarTerrain(new Landscape(field,1)),0,0,ctx.canvas.width,ctx.canvas.height);
-      ctx.setTransform(scale,0,0,scale,ctx.canvas.width/2,ctx.canvas.height/2);
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = '#10181d';
-      const spot = (x: number, z: number, color: string, r: number, square = false) => {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        if (square) ctx.rect(x-r,z-r,2*r,2*r); else ctx.arc(x,z,r,0,Math.PI*2);
-        ctx.fill();
-        ctx.stroke();
-      };
-      for (const s of field.sites) spot(s.x,s.z,type === 'storm' ? '#ff7a6b' : '#ffd06e',4.6);
-      for (const c of field.camps) spot(c.x,c.z,'#ff7a6b',3.6);
-      if (type === 'supply') for (const c of field.crates) spot(c.x,c.z,'#ffb347',2.6,true);
-      if (field.exit) spot(field.exit.x,field.exit.z,'#63e6a5',6);
-      spot(field.homes[0].x,field.homes[0].z,'#63c8ff',5.6,true);
-      if (type === 'raze' || type === 'hunt' || type === 'hold' || type === 'supply') spot(field.homes[1].x,field.homes[1].z,'#ff5b4a',5.6,true);
     },60);
     return () => { live = false; window.clearTimeout(id); };
   }, [plan]);

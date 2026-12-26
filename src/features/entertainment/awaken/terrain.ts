@@ -6,8 +6,8 @@ import type { Ruins } from './skins';
 import { truss } from './scenery';
 import { Kit, seed } from './mesh';
 import { COS, SIN } from './view';
-import { atlasRect, plant, survey, type Card, type Nature } from './nature';
-import { visible, type Battle } from './battle';
+import { SMALL, TALL, atlasRect, plant, survey, type Card, type Nature, type Patch } from './nature';
+import { visible, type Actor, type Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
 import { WAKE_HEAD, type Stir } from './wake';
@@ -22,8 +22,8 @@ const dark = 0x414342, slab = 0x8f8877, sun = 0xe4ac56;
 // plane alone would leave the tops of trees and cliffs in plain view.
 // Past the border the jungle keeps the fog of the nearest cell and sinks
 // into darkness over a few units.
-const fogVertex = 'varying vec2 mapXZ;\n';
-const fogFragment = `
+export const fogVertex = 'varying vec2 mapXZ;\n';
+export const fogFragment = `
   varying vec2 mapXZ;
   uniform sampler2D awareness;
   uniform float fogBlend;
@@ -105,7 +105,7 @@ function deckMaterial(base: T.Material, noise: T.Texture, mask: T.DataTexture, f
   return mat;
 }
 
-type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform };
+export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform };
 
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
@@ -366,6 +366,11 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
           +texture2D(noise,starboard*p/vec2(19.,9.7)+vec2(clock*.011,-clock*.021)).g*.72
           +texture2D(noise,p/vec2(8.3,4.1)-vec2(clock*.018,clock*.034)).b*.34;
       }
+      // Three trains of small waves, bent by the noise and never in step.
+      float ripple(vec2 p,vec2 warp){
+        return sin(dot(p,vec2(.3,.95))*2.1+warp.x*8.5-clock*1.3)*.46+sin(dot(p,vec2(-.34,.94))*3.1+warp.y*10.-clock*1.75)*.32
+          +sin(dot(p,vec2(.78,.62))*1.35+warp.y*6.+clock*.85)*.22;
+      }
       void main(){
         vec2 p=mapXZ;
         float far=-texture2D(shore,p/vec2(${SEA_W}.,${SEA_H}.)+.5).r;
@@ -392,7 +397,13 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
         c*=.86+.42*h*.5+slope.y*1.5;
         float sky=clamp(.26+slope.y*2.4+(texture2D(noise,p/37.).b-.5)*.8,0.,1.);
         c+=${glsl(water.sky)}*sky*sky*(.3+.6*deep);
-        c+=${glsl(water.glint)}*smoothstep(.13,.23,slope.y*.7-slope.x*.5)*.4;
+        c+=${glsl(water.glint)}*smoothstep(.13,.23,slope.y*.7-slope.x*.5)*.3;
+        // A light breeze ruffles the water in slowly drifting patches.
+        vec2 warp=texture2D(noise,p/23.+clock*.0016).rg;
+        float breeze=.35+.65*smoothstep(.34,.62,texture2D(noise,port*p/47.-clock*.0035).b), open=smoothstep(.9,5.,d);
+        float wave=ripple(p,warp), front=wave-ripple(p+vec2(.1,.24),warp);
+        c*=1.+(front*.34+wave*.07)*breeze*open;
+        c+=${glsl(water.sky)}*pow(max(0.,wave),3.)*(.35+.65*smoothstep(-.05,.3,front))*.85*breeze*open;
         // Breakers line up with the beach and fall apart over open water.
         float roll=sin(d*1.35+clock*1.05+fray*5.2+texture2D(noise,p/11.).r*4.);
         float crest=smoothstep(.72,1.,roll)*smoothstep(5.4,.9,d)*smoothstep(.36,.62,texture2D(noise,p/1.7+vec2(0.,clock*.04)).r);
@@ -401,7 +412,7 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
         vec2 q=starboard*p;
         float gust=smoothstep(.44,.66,texture2D(noise,port*p/71.+clock*.004).g);
         float fleck=texture2D(noise,q/vec2(5.9,1.7)+vec2(clock*.02,clock*.03)).b*.6+texture2D(noise,port*p/vec2(3.1,1.3)-clock*.02).r*.4;
-        float cap=smoothstep(.6,.74,fleck)*smoothstep(1.12,1.36,h)*gust*deep*.7;
+        float cap=smoothstep(.6,.74,fleck)*smoothstep(1.12,1.36,h)*gust*deep*.3;
         float foam=clamp(edge+crest*.85+cap,0.,1.);
         c=mix(c,${glsl(water.foam)}*1.35+.1,foam*.86);
         vec2 churn=wakeFoam(p,wake,lean);
@@ -423,6 +434,7 @@ const LOW_FLIGHT = 3;
 function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number) {
   const n = cards.length;
   const position = new Float32Array(n*12), uv = new Float32Array(n*8), root = new Float32Array(n*8), mood = new Float32Array(n*12);
+  const felled = new T.BufferAttribute(new Float32Array(n*4).fill(1e9),1);
   const index = new Uint32Array(n*6);
   cards.forEach((card,i) => {
     const [,,,,left,bottom,width,height,tall] = nature.atlas.sprites[card.sprite], s = card.size;
@@ -442,6 +454,7 @@ function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture,
   geo.setAttribute('uv',new T.BufferAttribute(uv,2));
   geo.setAttribute('root',new T.BufferAttribute(root,2));
   geo.setAttribute('mood',new T.BufferAttribute(mood,3));
+  geo.setAttribute('felled',felled);
   geo.setIndex(new T.BufferAttribute(index,1));
   // Colour multiplied by coverage keeps every mip level free of halos.
   const atlas = image(nature.plants,false);
@@ -451,21 +464,32 @@ function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture,
   const mat = new T.ShaderMaterial({
     transparent:true, depthWrite:false, blending:T.CustomBlending,
     blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-    uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, clock:{value:0} },
+    uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, clock:{value:0}, now:{value:0} },
     vertexShader: fogVertex + `
       attribute vec2 root;
       attribute vec3 mood;
+      attribute float felled;
+      uniform float now;
       uniform sampler2D gaps;
       uniform float clock;
       varying vec2 at;
       varying vec2 look;
+      float peopled(vec2 p){ return texture2D(gaps,(p+vec2(${X}.,${Z}.))/vec2(${2*X}.,${2*Z}.)).r; }
       void main(){
         vec3 p=position;
         p.x+=mood.z*(sin(clock*1.15+root.x*.37+root.y*.21)+.5*sin(clock*2.7+root.x*1.9));
-        float crowd=texture2D(gaps,(root+vec2(${X}.,${Z}.))/vec2(${2*X}.,${2*Z}.)).r;
+        float crowd=peopled(root);
         // Crowns open over troops. Undergrowth only gives way to buildings.
         float open=mood.y<.5 ? crowd : mood.y<1.5 ? max(0.,crowd*4.-3.) : 0.;
-        look=vec2(mood.x,1.-open);
+        // An ancient crown reaches far behind its foot and out to both sides.
+        if(mood.y>2.5) {
+          open=max(crowd,max(max(peopled(root+vec2(0.,-1.9)),peopled(root+vec2(-1.7,-1.5))),max(peopled(root+vec2(1.7,-1.5)),
+            max(peopled(root+vec2(0.,-3.8)),max(peopled(root+vec2(-1.8,-3.4)),peopled(root+vec2(1.8,-3.4))))))*.92);
+        }
+        // One that gives way to a foundation topples to its side.
+        float fall=clamp((now-felled)*1.7,0.,1.);
+        if(mood.z>0.) p.x+=fall*fall*(mood.z-.017)*56.*(fract(root.x*7.3)<.5 ? -1. : 1.);
+        look=vec2(mood.x,(1.-open)*(1.-smoothstep(.5,1.,fall)));
         at=uv;
         mapXZ=vec2(p.x,mix(root.y,p.z,.4));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -487,7 +511,21 @@ function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture,
   const mesh = new T.Mesh(geo,mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
-  return mesh;
+  // Clears the plot of a building of trees, bushes and stones, for good. What
+  // stands right behind it goes too, as it would seem to grow on the roof.
+  const raze = (x: number, z: number, half: number, time: number) => {
+    const gone: Card[] = [];
+    cards.forEach((card,i) => {
+      if (card.kind > SMALL || felled.array[i*4] < 1e9) return;
+      const gap = half+(card.kind === TALL ? 1 : .35);
+      if (Math.abs(card.x-x) > gap || Math.abs(card.z-z) > gap) return;
+      (felled.array as Float32Array).fill(time,i*4,i*4+4);
+      gone.push(card);
+    });
+    if (gone.length) felled.needsUpdate = true;
+    return gone;
+  };
+  return { mesh, raze };
 }
 
 // Coarse map of who stands where. Crowns fade over troops on the march so
@@ -511,7 +549,7 @@ class Clearing {
     for (const a of battle.actors) {
       // A crown opening over a hidden enemy would give the ambush away.
       if (a.spec.air || !visible(a)) continue;
-      const fixed = !!a.spec.size, reach = fixed ? a.spec.radius+.7 : 2.3, power = fixed ? 1 : .76;
+      const fixed = !!a.spec.size, reach = fixed ? a.spec.radius*a.spec.trim+.9 : 2.3, power = fixed ? 1 : .76;
       // The view looks north, so a crown hides what stands behind its root.
       const cx = (a.x+X)/CELL-.5, cy = (a.z+(fixed ? .4 : 1.1)+Z)/CELL-.5, r = reach/CELL;
       for (let y=Math.max(0,Math.ceil(cy-r-.4));y<=Math.min(ROWS-1,cy+r+.4);y++)
@@ -594,7 +632,18 @@ export class Canyon {
   private clearing = new Clearing();
   private readonly flags: T.Mesh[];
   private readonly plants: ReturnType<typeof foliage>;
+  private readonly plots = new WeakSet<Actor>();
+  // Plants that have just been cut down, for whoever draws the debris.
+  readonly felled: Card[] = [];
+  // Their shadows go once they are down.
+  private readonly shades: { cards: Card[]; at: number }[] = [];
+  private readonly lift: (gone: Card[]) => Patch;
+  private readonly guide: T.Texture;
   private readonly river: ReturnType<typeof water> | null;
+  // What everything else needs that has to vanish in the fog.
+  readonly shared: Shared;
+  // The photographed earth of this country.
+  readonly track: T.Texture;
   // Height of the surface that ships float on.
   readonly sea = SEA_LEVEL;
   // The surfaces of hills one can climb, for whatever is cast on them.
@@ -602,9 +651,12 @@ export class Canyon {
 
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
-    const shared: Shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
+    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
-    const floor = floorMaterial(nature,survey(nature,land,cards,EXTENT,DEPTH),shared,look.floor);
+    const plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor);
+    this.lift = plan.lift;
+    this.guide = floor.flat.uniforms.guide.value;
+    this.track = floor.flat.uniforms.track.value;
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
     this.hills = field.mounds.map(m => knoll(field,m));
     for (const geo of this.hills) {
@@ -640,17 +692,45 @@ export class Canyon {
     }
     this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
     this.plants = foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
-    scene.add(ground,this.plants);
+    scene.add(ground,this.plants.mesh);
     if (this.river) scene.add(this.river);
   }
 
   update(battle: Battle, time: number) {
     if (this.river) this.river.material.uniforms.clock.value = time;
-    if (!this.still) this.plants.material.uniforms.clock.value = time;
+    const {uniforms} = this.plants.mesh.material;
+    if (!this.still) uniforms.clock.value = time;
+    uniforms.now.value = time;
+    this.settle(battle,time);
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;
     for (const flag of this.flags) flag.visible = battle.lit(flag.position);
     this.mask.needsUpdate = true;
+  }
+
+  // Only the few squares that changed go to the graphics card, never the whole
+  // sheet, which would hold up a phone for a moment.
+  mend(renderer: T.WebGLRenderer, time: number) {
+    const i = this.shades.findIndex(s => s.at <= time);
+    if (i < 0) return;
+    const {left,bottom,width,height,data} = this.lift(this.shades.splice(i,1)[0].cards);
+    const patch = new T.DataTexture(new Uint8Array(data.buffer),width,height);
+    renderer.copyTextureToTexture(patch,this.guide,null,new T.Vector2(left,bottom));
+    patch.dispose();
+  }
+
+  // Undergrowth makes room for a building the moment the player learns of it.
+  // Those that stood here from the start have had their ground cleared long ago.
+  private settle(battle: Battle, time: number) {
+    for (const a of battle.actors) {
+      if (!a.spec.size || this.plots.has(a) || !visible(a)) continue;
+      this.plots.add(a);
+      const fresh = a.build > 0 && a.buildTime-a.build < 2;
+      const cards = this.plants.raze(a.x,a.z,a.radius,fresh ? time : -9);
+      if (!cards.length) continue;
+      if (fresh) this.felled.push(...cards);
+      this.shades.push({ cards, at:fresh ? time+.3 : time });
+    }
   }
 
   dispose() {

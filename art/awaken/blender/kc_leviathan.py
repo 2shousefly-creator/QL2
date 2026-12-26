@@ -2,7 +2,7 @@
 gondola, driven by small propellers on outriggers."""
 from kc_air import *
 
-skinm = material('envelope', 0x9c9462, .8, wear=.0, dust=.12, dust_top=-9, camo=0x6c7743, camo2=0x5d4a35, camo_scale=1.25, grime=.45, noise_scale=4, occlusion=1.2, reach=.6)
+skinm = material('envelope', 0x92301f, .74, wear=.0, dust=.12, dust_top=-9, camo=UMBER, camo2=SOOT, camo_scale=1.25, grime=.45, noise_scale=4, occlusion=1.2, reach=.6)
 bone('body')
 Y = 1.05
 stations = [(2.2, .02, .02), (2.14, .2, .16), (1.95, .46, .37), (1.6, .74, .58), (1.1, .97, .75), (.5, 1.09, .84), (-.1, 1.1, .85), (-.7, 1.0, .78), (-1.25, .8, .62), (-1.7, .54, .43), (-2.0, .28, .24), (-2.1, .06, .06)]

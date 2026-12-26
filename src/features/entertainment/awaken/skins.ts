@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
+import { ART, BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
 import { Rig, articulate, type Bone, type Ends, type Vec } from './rig';
 import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 
@@ -17,7 +17,7 @@ export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: 
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
 export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
-  FOLDER + skinKey(kind,faction) + (neutral && GARRISON.has(kind) ? '-guard' : '') + '.webp';
+  FOLDER + skinKey(kind,faction) + (neutral && GARRISON.has(kind) ? '-guard' : '') + '.webp' + ART;
 
 // Quantised attributes become plain floats, so every pass can read them
 // without tracking a node transform.
@@ -114,7 +114,7 @@ async function reduce(map: T.Texture) {
 }
 
 async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Promise<Skin> {
-  const { scene } = await loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb');
+  const { scene } = await loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb' + ART);
   scene.updateMatrixWorld(true);
   const groups = new Map<string, T.BufferGeometry>();
   // A lighter index over the same vertices, for battles on phones.
@@ -211,7 +211,7 @@ async function fetchRuin(kind: RuinKind) {
   loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (let attempt = 0; ; attempt++) {
     try {
-      const { scene } = await loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb');
+      const { scene } = await loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb' + ART);
       scene.updateMatrixWorld(true);
       let geometry: T.BufferGeometry | null = null, map: T.Texture | null = null;
       scene.traverse(node => {

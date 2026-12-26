@@ -18,6 +18,8 @@ export type Look = {
   // Horizon, zenith and ground of the reflected sky.
   dome: readonly [Rgb, Rgb, Rgb];
   soil: { dust: number; dirt: number; scar: number };
+  // Earth that a shell has turned up, and ground burnt black.
+  wound: { earth: Rgb; ash: Rgb };
   // Extra light for troops, who would sink into dark ground.
   lift: number;
   radar: { ground: string; road: string; water: string; hill: string; wood: string };
@@ -30,17 +32,18 @@ export type Look = {
 
 export const LOOKS: Record<Biome, Look> = {
   jungle: {
-    floor: { lush:[.27,.46,.4], lawn:[[.5,.7,.52],[.98,1.06,.74]], dry:[1.3,1.04,.66], leaves:[.6,.66,.56], earth:[[.4,.32,.24],[.76,.64,.48]],
-      thin:[1.08,.9,.68], shade:[.15,.2,.29], relief:.24, lip:.2, clump:.22, rock:[.92,.82,.66] },
+    floor: { lush:[.36,.56,1.05], lawn:[[.48,.71,1.3],[.66,.9,1.55]], dry:[1.12,1,.86], leaves:[.5,.6,.64], earth:[[.3,.33,.4],[.48,.52,.6]],
+      thin:[1.04,.94,.82], shade:[.15,.2,.29], relief:.1, lip:.1, clump:.05, rock:[.92,.84,.72] },
     water: { shallow:[.105,.1,.038], bed:[.013,.036,.022], far:[.008,.02,.008], sky:[.075,.12,.125], glint:[.8,.72,.5],
       silt:[.022,.024,.01], foam:[.27,.28,.19], lap:.4 },
     sea: { sand:[.42,.34,.2], shallow:[.07,.3,.27], deep:[.008,.062,.1] },
     light: { sun:0xffdfb8, power:3.7, sky:0xb9d0f0, ground:0x77784a, fill:1.1, exposure:1.02, shade:.43 },
     dome: [[1.5,1.12,.74],[.34,.56,.95],[.2,.24,.09]],
-    lift: 1.4,
+    lift: .62,
     soil: { dust:0xc2a27a, dirt:0x6d5230, scar:0x33241a },
+    wound: { earth:[.27,.165,.088], ash:[.014,.012,.01] },
     radar: { ground:'#435229', road:'#8a7650', water:'#24525a', hill:'#77705f', wood:'#22381c' },
-    flora: { crowns:[.16,.3,0], canopy:3, middle:2.2, edge:3.4, fringe:9, meadow:760, scrub:420, rocks:40, solo:460, rim:[.16,1] },
+    flora: { crowns:[.16,.3,0], canopy:3, middle:2.2, edge:3.4, fringe:4.4, meadow:260, scrub:130, rocks:40, solo:460, rim:[.16,1] },
   },
   desert: {
     floor: { lush:[.54,.47,.4], lawn:[[.63,.565,.49],[.78,.725,.65]], dry:[1.05,.93,.8], leaves:[.58,.53,.47], earth:[[.36,.28,.22],[.6,.48,.38]],
@@ -50,10 +53,11 @@ export const LOOKS: Record<Biome, Look> = {
     sea: { sand:[.62,.5,.34], shallow:[.1,.4,.38], deep:[.008,.085,.135] },
     light: { sun:0xffdfad, power:3.9, sky:0xc6d2e8, ground:0xa98055, fill:1.15, exposure:.98, shade:.46 },
     dome: [[1.7,1.24,.78],[.42,.62,.95],[.5,.35,.2]],
-    lift: .35,
+    lift: .22,
     soil: { dust:0xdcb584, dirt:0xa87a4c, scar:0x5a3c26 },
+    wound: { earth:[.5,.29,.145], ash:[.034,.021,.013] },
     radar: { ground:'#a58257', road:'#d0af7d', water:'#2f7480', hill:'#7c5b3f', wood:'#667043' },
-    flora: { crowns:[.2,.35,0], canopy:1.15, middle:.8, edge:1.1, fringe:4, meadow:330, scrub:240, rocks:60, solo:300, rim:[.42,.34] },
+    flora: { crowns:[.2,.35,0], canopy:1.15, middle:.8, edge:1.1, fringe:4, meadow:170, scrub:130, rocks:60, solo:300, rim:[.42,.34] },
   },
   snow: {
     floor: { lush:[.56,.64,.74], lawn:[[.65,.72,.8],[.81,.855,.91]], dry:[.9,.94,1], leaves:[.55,.58,.63], earth:[[.27,.24,.23],[.5,.47,.45]],
@@ -63,23 +67,25 @@ export const LOOKS: Record<Biome, Look> = {
     sea: { sand:[.46,.47,.48], shallow:[.13,.29,.35], deep:[.012,.055,.1] },
     light: { sun:0xffeedb, power:3.25, sky:0xc3daff, ground:0x9aa6b8, fill:1.3, exposure:.95, shade:.36 },
     dome: [[1.35,1.2,1.05],[.42,.62,1],[.62,.68,.78]],
-    lift: .2,
+    lift: .12,
     soil: { dust:0xe3ebf3, dirt:0x8d8478, scar:0x4d4a4c },
+    wound: { earth:[.24,.175,.125], ash:[.03,.03,.034] },
     radar: { ground:'#b4bfcc', road:'#9b9389', water:'#3a627c', hill:'#737b87', wood:'#3b5448' },
-    flora: { crowns:[.2,.25,0], canopy:2.6, middle:1, edge:1, fringe:3.4, meadow:300, scrub:220, rocks:50, solo:400, rim:[.22,1] },
+    flora: { crowns:[.2,.25,0], canopy:2.6, middle:1, edge:1, fringe:3.4, meadow:150, scrub:120, rocks:50, solo:400, rim:[.22,1] },
   },
   plains: {
-    floor: { lush:[.2,.33,.24], lawn:[[.42,.53,.4],[.72,.75,.52]], dry:[1.22,1,.66], leaves:[.48,.54,.46], earth:[[.4,.33,.26],[.7,.59,.46]],
-      thin:[1.05,.9,.7], shade:[.16,.21,.31], relief:.23, lip:.2, clump:.22, rock:[1,.9,.74] },
+    floor: { lush:[.25,.4,.95], lawn:[[.32,.49,1.1],[.46,.65,1.35]], dry:[1.14,1,.84], leaves:[.4,.48,.5], earth:[[.3,.32,.38],[.47,.5,.56]],
+      thin:[1.03,.94,.82], shade:[.16,.21,.31], relief:.1, lip:.1, clump:.05, rock:[1,.93,.82] },
     water: { shallow:[.085,.135,.085], bed:[.01,.05,.07], far:[.012,.03,.025], sky:[.1,.17,.215], glint:[.9,.86,.7],
       silt:[.02,.026,.018], foam:[.42,.47,.44], lap:.45 },
     sea: { sand:[.55,.46,.31], shallow:[.08,.31,.33], deep:[.008,.062,.125] },
     light: { sun:0xffe5c0, power:3.8, sky:0xbcd6f7, ground:0x86864e, fill:1.12, exposure:1.02, shade:.42 },
     dome: [[1.5,1.18,.84],[.34,.58,1],[.28,.32,.12]],
-    lift: 1.3,
+    lift: .58,
     soil: { dust:0xcdb083, dirt:0x7b6038, scar:0x3b2a1b },
+    wound: { earth:[.29,.185,.1], ash:[.016,.013,.01] },
     radar: { ground:'#5f7036', road:'#b89a68', water:'#2f6a86', hill:'#807a68', wood:'#3d5c2a' },
-    flora: { crowns:[.04,.16,0], canopy:2.1, middle:1.7, edge:2.6, fringe:8, meadow:840, scrub:420, rocks:34, solo:440, rim:[.05,.8] },
+    flora: { crowns:[.04,.16,0], canopy:2.1, middle:1.7, edge:2.6, fringe:4, meadow:280, scrub:120, rocks:34, solo:440, rim:[.05,.8] },
   },
 };
 export const glsl = (c: Rgb) => `vec3(${c.map(n => n.toFixed(4)).join(',')})`;

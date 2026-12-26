@@ -14,6 +14,9 @@ type Obstacle = Point & { radius: number };
 // ground, on either side, has to go round.
 export const woodsman = (kind: Kind) => SPECS[kind].group === 0 && SPECS[kind].faction === 'kc';
 
+const BROAD: ReadonlySet<Kind> = new Set<Kind>(['jaguar','mammoth','salamander','zeus','apollo','atlas']);
+export const broad = (kind: Kind) => BROAD.has(kind);
+
 // Hulls may brush past the outer cells of an obstacle, but a route keeps
 // away from them where there is room to swing wide.
 const TIGHT = 1, SOLID = 2;
@@ -62,7 +65,8 @@ export class Ground {
   // Which island a cell belongs to, on maps cut up by the sea.
   private zones: Uint8Array | null = null;
 
-  constructor(private terrain: Uint8Array, private trees: readonly Point[] = []) {
+  // The margin is what the middle of a hull has to keep from a wall.
+  constructor(private terrain: Uint8Array, private trees: readonly Point[] = [], private margin = .85) {
     const zones = new Uint8Array(SIZE);
     let count = 0;
     for (let i=0;i<SIZE && count<250;i++) {
@@ -84,8 +88,6 @@ export class Ground {
     this.fields.clear();
     this.solid.set(this.terrain);
     for (const t of this.trees) {
-      // A foundation has cleared the trees it covers.
-      if (bases.some(b => Math.max(Math.abs(t.x-b.x),Math.abs(t.z-b.z)) < b.radius+1)) continue;
       for (let z=Math.floor(t.z-2);z<=t.z+2;z++) for (let x=Math.floor(t.x-2);x<=t.x+2;x++) {
         const d = Math.hypot(x+.5-t.x,z+.5-t.z), i = cell(x,z);
         if (d < 1) this.solid[i] = SOLID;
@@ -93,7 +95,7 @@ export class Ground {
       }
     }
     for (const b of bases) {
-      const r = b.radius + .85, edge = r + 1;
+      const r = b.radius + this.margin, edge = r + 1;
       for (let z = Math.floor(b.z - edge); z <= b.z + edge; z++) {
         for (let x = Math.floor(b.x - edge); x <= b.x + edge; x++) {
           const d = Math.max(Math.abs(x + .5 - b.x), Math.abs(z + .5 - b.z)), i = cell(x, z);
@@ -126,6 +128,17 @@ export class Ground {
   linked(a: Point, b: Point) {
     const {zones} = this;
     return !zones || zones[this.nearest(a)] === zones[this.nearest(b)];
+  }
+
+  // Tells which places near somebody have a way out to a goal, past all the
+  // buildings. When none of them does, any will have to do.
+  reach(goal: Point, from: Point) {
+    const end = this.landfall(goal,this.zones ? from : undefined);
+    if (!this.fields.has(end)) this.flood(end);
+    const field = this.fields.get(end)!, at = cell(from.x,from.z);
+    let some = false;
+    for (let z=-9;z<=9 && !some;z++) for (let x=-9;x<=9;x++) if (field[clamp(at+x+W*z,0,SIZE-1)]) { some = true; break; }
+    return some ? (p: Point) => !!field[cell(p.x,p.z)] : null;
   }
 
   // The closest open cell, on the same island as the traveller if one is given.
@@ -164,13 +177,14 @@ export class Ground {
     }
     for (const u of nearby) {
       const dx = u.x-a.x+MID, dz = u.z-a.z+MID;
-      const r = Math.min(a.box.width,a.box.length)+Math.min(u.box.width,u.box.length);
+      // Somebody parked across the way takes up more of it.
+      const r = Math.min(a.box.width,a.box.length)+(u.moving ? Math.min(u.box.width,u.box.length) : (u.box.width+u.box.length)/2)+.1;
       for (let z=Math.max(0,Math.ceil(dz-r));z<=Math.min(LOCAL-1,dz+r);z++)
         for (let x=Math.max(0,Math.ceil(dx-r));x<=Math.min(LOCAL-1,dx+r);x++)
           if ((x-dx)**2+(z-dz)**2<r*r) prev[z*LOCAL+x]=-2;
     }
     // Distance along the route where one is known, else as the crow flies.
-    const here = cell(a.x,a.z), known = a.spec.air ? -1 : this.known(this.landfall(goal,a),here,6);
+    const here = cell(a.x,a.z), known = a.spec.air ? -1 : this.known(this.landfall(goal,a),here,Math.min(6,.2*Math.sqrt(dist2(a,goal))));
     const field = this.fields.get(known);
     const cost = (x: number, z: number) => field?.[here] ?
       (field[cell(x,z)] || 0xffff)/STRAIGHT : Math.hypot(x-goal.x,z-goal.z);
@@ -263,6 +277,9 @@ export class Ground {
     return true;
   }
 
+  // Whether the way to a point is free and well clear of any wall.
+  straight(p: Point, to: Point) { return this.open(to.x,to.z) && this.clear(p,cell(to.x,to.z),TIGHT); }
+
   // The next point to steer for. A patient traveller already has one, and
   // gets null when this step has no time left for another flood.
   waypoint(p: Point, target: Point, patient = false): Point | null {
@@ -323,6 +340,8 @@ function reachable(mask: Uint8Array, starts: readonly Point[]) {
 export class Paths {
   private readonly common: Ground;
   private readonly ranger: Ground;
+  // Broad hulls do not fit through every gap between two buildings.
+  private readonly broad: Ground;
   // Ships keep to deep water. The amphibious tank only minds hills and woods.
   private readonly naval: Ground | null = null;
   private readonly swimmer: Ground;
@@ -386,23 +405,25 @@ export class Paths {
       if (!wade[i]) swim[i] = SOLID;
     }
     this.ranger = new Ground(bare);
+    this.broad = new Ground(wooded.slice(),land.trees,1.4);
     this.common = new Ground(wooded,land.trees);
     this.swimmer = field.wet ? new Ground(swim,land.trees) : this.common;
     if (sea) {
       // Ponds and creeks that lead nowhere are closed to ships.
       const deep = reachable(sea,[...field.moorings,...field.gates]);
       for (let i=0;i<SIZE;i++) if (!deep[i]) sea[i] = SOLID;
-      this.naval = new Ground(sea);
+      this.naval = new Ground(sea,[],1.4);
     }
   }
 
   of(kind: Kind) {
-    return isShip(kind) ? this.naval ?? this.common : kind === 'armadillo' ? this.swimmer : woodsman(kind) ? this.ranger : this.common;
+    return isShip(kind) ? this.naval ?? this.common : kind === 'armadillo' ? this.swimmer : woodsman(kind) ? this.ranger : broad(kind) ? this.broad : this.common;
   }
 
   rebuild(bases: Obstacle[]) {
     this.common.rebuild(bases);
     this.ranger.rebuild(bases);
+    this.broad.rebuild(bases);
     if (this.swimmer !== this.common) this.swimmer.rebuild(bases);
     this.naval?.rebuild(bases);
   }
@@ -410,7 +431,7 @@ export class Paths {
   // Called once per step, so a burst of new orders spreads its work out.
   refresh() {
     this.common.budget = 2;
-    this.ranger.budget = this.swimmer.budget = 1;
+    this.ranger.budget = this.swimmer.budget = this.broad.budget = 1;
     if (this.swimmer === this.common) this.common.budget = 2;
     if (this.naval) this.naval.budget = 1;
   }

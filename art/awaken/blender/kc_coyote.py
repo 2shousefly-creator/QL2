@@ -1,7 +1,7 @@
 """Coyote, the technical: a beaten pickup with a heavy machine gun in the bed."""
 from kc_fleet import *
 
-tan = material('truck', 0xb59a68, .55, wear=.8, dust=.55, grime=.55, noise_scale=6, camo=0x77793f, camo_scale=2.1, edge=.012)
+tan = material('truck', OXIDE, .55, wear=.8, dust=.45, grime=.45, noise_scale=6, camo=UMBER, camo2=SOOT, camo_scale=2.1, edge=.012)
 
 
 def tyre(x, y, z, r):

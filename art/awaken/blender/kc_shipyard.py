@@ -4,7 +4,7 @@ from yard import *
 
 plank = material('plank', 0x93714a, .9, planks=('X', .26), dust=.3, grime=.6, noise_scale=5)
 deckw = material('deckw', 0x87694a, .9, planks=('Z', .24), dust=.3, grime=.6, noise_scale=5)
-teal = material('teal', 0x4f8f8c, .8, wear=.8, bare=0xa88a62, dust=.25, grime=.55, noise_scale=7, edge=.016)
+teal = material('teal', 0x92301f, .8, wear=.8, bare=0xa88a62, dust=.25, grime=.55, noise_scale=7, edge=.016)
 rope = material('rope', 0xb89a62, .95, dust=.2, grime=.5, noise_scale=14)
 cream = material('cream', 0xe6dcc0, .6, wear=.4, dust=.15, edge=.01)
 star = material('star', 0xf4c534, .5, dust=.05, reach=.1)

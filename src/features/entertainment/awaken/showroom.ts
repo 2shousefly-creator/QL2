@@ -130,7 +130,7 @@ export class Showroom {
     void loadVolumes().then(sheet => {
       if (this.gone) return;
       this.sheet = sheet;
-      this.vfx = new Effects(this.smoke,{ dust:0x9fb8b2, dirt:0x6f8580, scar:0x0b2a28 },sheet,() => 0,PITCH);
+      this.vfx = new Effects(this.smoke,{ dust:0x9fb8b2, dirt:0x6f8580, scar:0x0b2a28 },sheet,() => 0,null,PITCH);
     }).catch(() => undefined);
   }
   private gone = false;

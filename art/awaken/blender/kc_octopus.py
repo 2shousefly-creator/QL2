@@ -4,9 +4,9 @@ from kc_fleet import *
 from hulls import *
 
 white = material('white', 0xeee9da, .55, wear=.5, dust=.1, edge=.008)
-steelgrey = material('hullgrey', 0x59655f, .6, wear=.8, bare=0x9aa39c, dust=.05, grime=.5, noise_scale=7, edge=.014)
-plankw = material('plank', 0x4f8f8c, .8, wear=.8, bare=0xa88a62, dust=.25, grime=.55, noise_scale=7, edge=.016)
-sail = material('sail', 0xb4532f, .92, dust=.2, grime=.5, noise_scale=6)
+steelgrey = material('hullgrey', 0x4a4740, .6, wear=.8, bare=0x9aa39c, dust=.05, grime=.5, noise_scale=7, edge=.014)
+plankw = material('plank', 0x92301f, .8, wear=.8, bare=0xa88a62, dust=.25, grime=.55, noise_scale=7, edge=.016)
+sail = material('sail', 0xb23a22, .92, dust=.2, grime=.5, noise_scale=6)
 bone('body')
 # The true hull: camouflaged steel with a raked bow and a knuckle.
 S = [(-2.4, .7, .74, .56, .1, -.1), (-1.8, .86, .68, .7, .06, -.26), (-1.0, .96, .62, .8, .04, -.32), (0, .97, .6, .82, .05, -.34),

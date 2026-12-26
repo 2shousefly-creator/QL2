@@ -31,6 +31,12 @@ if __name__ == '__main__':
         box(x, .115, cz + 2.35, 2.2, .03, 1.7, frame)
         for t in both:
             box(x + t * 1.06, .135, cz + 2.35, .07, .02, 1.7, hazard)
+    # Exhaust stacks of the test bench behind the hangar.
+    for i, h in enumerate((3.15, 2.8)):
+        x, z = cx + .9 + i * .56, cz - 1.86
+        octa(x, z, .19, .19, .06, .1, h, shell if i else frame, .86, .015)
+        octa(x, z, .2, .2, .06, h - .32, h - .1, trim, 1, .01)
+        cyl((x, h, z), (x, h + .03, z), .11, hole, n=10)
     # Control spire: stem, glazed disc, sensor ring.
     tx, tz = 2.95, -2.6
     octa(tx, tz, .72, .72, .22, .08, .5, frame, .92, .03)

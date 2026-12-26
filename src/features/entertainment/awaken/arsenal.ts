@@ -50,13 +50,13 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
   bunkers: { kc: twin(.85,2.42,5.26), ld: twin(.77,2.33,5.06) },
   sam: twin(.997,3.04,1.61), bastion: twin(1.5,.75,1.5),
   lynx: single(1.05,.86), scorpion: single(1.12,.72), owl: single(.24,1.75),
-  coyote: single(1.19,1.01,-.48), armadillo: single(.99,1.83,.3), jaguar: twin(.198,1.18,3.14,.02),
-  porcupine: { side: [-.43,.43,-.145,.145], height: 2.2, forward: .96, pivot: -.56 }, mammoth: single(4.28,2.57,-.55), salamander: twin(.464,2.36,.41,-.7),
+  coyote: single(1.19,1.01,-.48), armadillo: single(.894,1.78,.25), jaguar: twin(.198,1.18,3.14,.02),
+  porcupine: { side: [-.43,.43,-.145,.145], height: 2.2, forward: .96, pivot: -.56 }, mammoth: single(4.5,2.82,-1.04), salamander: twin(.464,2.36,.41,-.7),
   dragonfly: single(-.29,1.7), hawk: twin(.62,-.055,.2), 
   leviathan: { side: [-.077,.68,.077,-.68], rise: [0,.31,0,.31], reach: [0,-.95,0,-.95], height: -.29, forward: 1.83 },
   piranha: twin(.36,.5,1.15), octopus: block(4,.24,.16,1.12,.42), orca: single(.086,3.19),
   ares: single(1.08,.9), tyr: single(1.35,.7), vulcan: single(.95,1.15),
-  heimdall: twin(.26,1.26,.96,-.1), mars: single(1.24,2.62,-.16), zeus: single(1.5,3.64,-.22),
+  heimdall: twin(.26,1.26,.96,-.1), mars: single(1.24,2.62,-.16), zeus: single(1.66,3.58,-.3),
   artemis: { side: [-.39,.39,-.39,.39], rise: [.098,.098,-.098,-.098], height: 1.7, forward: .45, pivot: -.36 }, apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(1.06,2.12,1.75),
   horus: { side: [-.582,.582,-.458,.458], height: -.11, forward: .5 }, valkyrie: twin(.9,-.05,0), 
   seraphim: { side: [-.132,.51,.132,-.51], reach: [0,-2.12,0,-2.12], height: -.127, forward: 2.33 },
@@ -122,7 +122,7 @@ export interface Profile extends Attributes {
   brace: number; cloak?: Cloak;
   // Share of a hit that thick frontal plating turns away.
   front: number;
-  limit?: number; size: number; modelSize: number; income: number; production: number;
+  limit?: number; size: number; trim: number; income: number; production: number;
   zone: number; heal: number; repairRange: number;
   upgrades?: [cost: number, seconds: number][];
 }
@@ -134,80 +134,87 @@ function attributes(sheet: Sheet) {
     speed: world(speed) / 60, splash: world(splash) };
 }
 const passive = { income: 0, production: 0, zone: 0, heal: 0, repairRange: 0, brace: 0, front: 0 };
-function structure(name: string, hq: number, size: number, modelSize: number, height: number, limit: number,
+// Buildings leave a margin on their plot, so that neighbours keep apart. The
+// light ones take up even less of it.
+export const TRIM = .9;
+const LIGHT = .65;
+// How far a building is scaled up or down in height when its model is drawn
+// `fit` times as wide. Small ones stay a little taller, to be made out.
+export const storey = (fit: number) => Math.min(.95,fit*1.2);
+function structure(name: string, hq: number, size: number, height: number, limit: number,
   cost: number, seconds: number, values: Sheet, extra: Partial<Profile>, detail: string): Profile {
-  return { ...passive, ...attributes(values), name, role: detail, detail, weapon: '', traits: [], hq, size, modelSize, height, limit, cost, seconds,
+  return { ...passive, ...attributes(values), name, role: detail, detail, weapon: '', traits: [], hq, size, trim: TRIM, height, limit, cost, seconds,
     group: 5, factors: [0,0,0,0,0,0,0], tier: 1, qs: 0, air: false, mobile: false,
     radius: world(size) / 2, ...extra, detect: world(extra.detect ?? 0),
     zone: world(extra.zone ?? 0), repairRange: world(extra.repairRange ?? 0),
     ...(extra.gun === 'nuke' ? {cycle: 180} : {}) };
 }
-type Extra = { detect?: number; mobile?: boolean; brace?: number; cloak?: Cloak; front?: number; limit?: number; airDefense?: AirDefense; cruise?: Cruise };
+type Extra = { radius?: number; height?: number; detect?: number; mobile?: boolean; brace?: number; cloak?: Cloak; front?: number; limit?: number; airDefense?: AirDefense; cruise?: Cruise };
 function troop(name: string, role: string, faction: Faction, slot: number, gun: Gun, weapon: string,
   cost: number, qs: number, seconds: number, values: Sheet, factors: Factors, extra: Extra, detail: string, ...traits: Trait[]): Profile {
   const family = Math.floor(slot / 3), tier = slot % 3 + 1;
   const group = slot === 10 ? 4 : family === 4 ? SHIP : family;
   return { ...passive, ...attributes(values), mobile: family === 3, ...extra, name, role, detail, weapon, traits, faction, gun, group, factors,
     detect: world(extra.detect ?? 0),
-    cost, qs, seconds, size: 0, modelSize: 0, air: family === 3, tier, hq: tier + Number(family >= 2),
+    cost, qs, seconds, size: 0, trim: 1, air: family === 3, tier, hq: tier + Number(family >= 2),
     producer: (['barracks','factory','special','airfield','shipyard'] as const)[family],
-    radius: [.45,.49,.48,.64,.9,1.19,.8,1.1,1.27,1,1.05,1.52,1.05,1.5,1.98][slot],
-    height: [1.5,1.5,1.55,1.22,1.5,1.9,1.62,2,2.8,1.65,1,2.4,1.5,2.1,2.5][slot],
+    radius: extra.radius ?? [.45,.49,.48,.64,.9,1.19,.8,1.1,1.27,1,1.05,1.52,1.05,1.5,1.98][slot],
+    height: extra.height ?? [1.5,1.5,1.55,1.22,1.5,1.9,1.62,2,2.8,1.65,1,2.4,1.5,2.1,2.5][slot],
   };
 }
 
 // Both factions keep the same construction and research slot. Select the
 // weapon stats before applying the levels saved for that slot.
 function tower(name: string, height: number, hp: number, damage: number, range: number, rpm: number, sight: number, weapon: string) {
-  return structure(name, 1, 2, 6, height, 4, 160, 11,
+  return structure(name, 1, 2, height, 4, 160, 11,
     [hp,20,damage,range,rpm,sight,0,1.2],
-    { gun: 'burst', weapon, detect: 5, factors: [100,30,30,30,0,30,30] },
+    { trim: LIGHT, gun: 'burst', weapon, detect: 5, factors: [100,30,30,30,0,30,30] },
     'Tự động bắn mục tiêu mặt đất và trực thăng, phát hiện quân ẩn trong 5 ô.');
 }
 export const TOWERS: Record<Faction, Profile> = {
-  kc: tower('Tháp Canh', 5.3, 1250, 415, 11, 15, 12, 'Súng bắn tỉa hạng nặng'),
-  ld: tower('Lô Cốt', 2.6, 1650, 45, 6, 180, 6, 'Súng máy nòng xoay'),
+  kc: tower('Tháp Canh', 4.5, 1250, 415, 11, 15, 12, 'Súng bắn tỉa hạng nặng'),
+  ld: tower('Lô Cốt', 2.2, 1650, 45, 6, 180, 6, 'Súng máy nòng xoay'),
 };
 const FRONT = .15;
 const front: Trait = ['Giáp Mặt Trước', `Giảm ${FRONT*100}% sát thương từ phía trước mũi xe.`];
 
 export const SPECS: Record<Kind, Profile> = {
-  hq: structure('Trung Tâm Chỉ Huy', 1, 2, 6, 5, 1, 0, 0,
+  hq: structure('Trung Tâm Chỉ Huy', 1, 2, 5, 1, 0, 0,
     [10000,85,0,0,0,5,0,0], { zone: 8, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
     'Cung cấp tiếp tế, tăng tốc độ thu gom thùng 20% và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
-  yard: structure('Xưởng Xây Dựng', 1, 2, 4, 3.7, 4, 220, 16,
+  yard: structure('Xưởng Xây Dựng', 1, 2, 3.7, 4, 220, 16,
     [2000,42,0,0,0,5,0,0], { zone: 10, repairRange: 12, heal: 7 },
     'Mở rộng vùng xây về phía ngoài căn cứ, ra cả mặt biển, và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
-  barracks: structure('Doanh Trại', 1, 2, 3, 2.35, 2, 180, 12,
-    [1400,20,0,0,0,5,0,0], { production: 100, upgrades: [[220,18],[280,26]] },
+  barracks: structure('Doanh Trại', 1, 2, 2, 2, 180, 12,
+    [1400,20,0,0,0,5,0,0], { trim: LIGHT, production: 100, upgrades: [[220,18],[280,26]] },
     'Huấn luyện bộ binh. Nâng cấp để mở thêm hai loại lính.'),
-  factory: structure('Xưởng Xe Quân Sự', 1, 3, 5, 3, 2, 280, 18,
+  factory: structure('Xưởng Xe Quân Sự', 1, 3, 3, 2, 280, 18,
     [1800,24,0,0,0,5,0,0], { production: 100, upgrades: [[240,22],[300,32]] },
     'Chế tạo xe trinh sát và xe tăng chủ lực.'),
-  special: structure('Xưởng Xe Đặc Biệt', 2, 3, 5, 3.2, 2, 380, 22,
+  special: structure('Xưởng Xe Đặc Biệt', 2, 3, 3.2, 2, 380, 22,
     [2000,30,0,0,0,5,0,0], { production: 100, upgrades: [[280,28],[350,40]] },
     'Chế tạo xe phòng không, pháo và đơn vị đặc biệt hạng nặng.'),
-  airfield: structure('Xưởng Máy Bay', 2, 3, 5, 2.4, 2, 360, 22,
+  airfield: structure('Xưởng Máy Bay', 2, 3, 2.4, 2, 360, 22,
     [1800,25,0,0,0,5,0,0], { production: 100, upgrades: [[320,28],[400,40]] },
     'Chế tạo máy bay cánh quạt, tiêm kích và pháo đài bay.'),
-  runway: structure('Sân Bay', 3, 3, 6, 1.7, 4, 300, 18,
+  runway: structure('Sân Bay', 3, 3, 1.7, 4, 300, 18,
     [1500,28,0,0,0,5,0,0], { heal: 36, repairRange: 4 },
     'Hai chỗ đỗ tiêm kích. Tiêm kích đỗ nạp 5 năng lượng và hồi 5% máu mỗi giây. Sửa các máy bay khác trong 4 ô.'),
-  shipyard: structure('Xưởng Đóng Tàu', 2, 3, 5, 3.4, 2, 340, 20,
+  shipyard: structure('Xưởng Đóng Tàu', 2, 3, 3.4, 2, 340, 20,
     [1900,28,0,0,0,6,0,0], { production: 100, upgrades: [[300,28],[380,40]] },
     'Đóng tàu chiến. Đặt ở mép nước hoặc trên biển, trong vùng của Xưởng Xây Dựng. Tàu bắn được lên bờ và ngược lại.'),
   tower: TOWERS.kc,
-  bunker: structure('Tháp Chống Tăng', 2, 3, 9, 3.35, 4, 260, 15,
+  bunker: structure('Tháp Chống Tăng', 2, 2, 2.6, 4, 260, 15,
     [2200,35,380,7,26,7,0,1.8], { gun: 'cannon', weapon: 'Pháo đôi chống tăng', factors: [20,100,100,0,0,100,90] },
     'Hai nòng pháo luân phiên bắn từng phát, chuyên chống xe và tàu.'),
-  sam: structure('Tháp Phòng Không', 2, 2, 3, 3, 4, 240, 15,
+  sam: structure('Tháp Phòng Không', 2, 1, 1.8, 4, 240, 15,
     [1500,40,228,10,45,10,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', factors: [10,10,10,100,100,10,10] },
     'Ưu tiên máy bay. Khi không có máy bay trong tầm, gây 10% sát thương lên mặt đất.'),
-  bastion: structure('Hệ Thống Chống Ngầm', 2, 2, 6, 3.4, 4, 260, 16,
-    [2000,40,430,7.5,15,10,0,1.4], { gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, factors: [0,0,0,55,55,0,100],
+  bastion: structure('Hệ Thống Chống Ngầm', 2, 2, 2.8, 4, 260, 16,
+    [2000,40,430,7.5,15,10,0,1.4], { trim: LIGHT, gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, factors: [0,0,0,55,55,0,100],
       airDefense: { range: world(10.5), rate: 2.2 } },
     'Trụ nổi canh bờ biển, chỉ đặt trên mặt nước trong vùng của Xưởng Xây Dựng. Ngư lôi bắn tàu, tên lửa bắn máy bay ở tầm xa hơn. Hai hệ vũ khí bắn độc lập. Phát hiện tàu lặn trong 8 ô.'),
-  super: structure('Siêu Vũ Khí', 5, 3, 6, 4.5, 1, 2200, 65,
+  super: structure('Siêu Vũ Khí', 5, 3, 4.5, 1, 2200, 65,
     [2600,35,4500,999,.33,5,0,7], { gun: 'nuke', weapon: 'Đòn đánh chiến lược', qs: 40, factors: [100,100,100,100,0,100,100] },
     'Chọn tâm nổ ở vùng đã khám phá. Cảnh báo 10 giây, khai hỏa trong 5 giây cuối. Xuyên ngụy trang, giảm 35% ở rìa. Không trúng tiêm kích bay cao.'),
 
@@ -229,7 +236,7 @@ export const SPECS: Record<Kind, Profile> = {
     ['Phát Đầu','Sau 6 giây ngừng bắn, phát tiếp theo tăng 25% sát thương và xuyên 30% giáp.'],
     ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 6 giây ngừng bắn.']),
   coyote: troop('Coyote', 'Xe Quấy Rối', 'kc', 3, 'burst', 'Đại liên 12,7 mm', 138, 2, 11,
-    [1080,18,36,4.5,160,6,98,1], [100,35,30,40,0,30,30], { mobile: true },
+    [1080,18,36,4.5,160,6,75,1], [100,35,30,40,0,30,30], { mobile: true },
     'Xe jeep chạy thành cặp, vừa chạy vừa bắn, đánh thùng hàng và quân đi lẻ.',
     ['Bầy Đàn','Hai Coyote cùng bắn một lính hoặc trực thăng thì bắn nhanh hơn 15%.']),
   armadillo: troop('Armadillo', 'Xe Tăng Lội Nước', 'kc', 4, 'cannon', 'Pháo 76 mm', 236, 3, 16,
@@ -307,8 +314,8 @@ export const SPECS: Record<Kind, Profile> = {
     'Lái thẳng vào đội hình địch, vừa bắn vừa cán.',
     ['Cán Nát','Chạy đè lên lính địch thì mỗi 0,5 giây gây 60 sát thương.'], front),
   zeus: troop('Zeus', 'Xe Tăng Pháo Điện Từ', 'ld', 5, 'pulse', 'Đại pháo điện từ', 372, 4, 25,
-    [3550,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
-    'Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
+    [3900,70,705,5.5,13.5,6.5,32,1.7], [30,100,100,0,0,100,100], { front: FRONT, radius: 1.45, height: 2.5 },
+    'Siêu tăng bánh xích bản rộng, ì ạch nhưng gần như không gì cản nổi. Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
     ['Tê Liệt','Xe trúng đạn chậm đi 15% trong 1,5 giây.'], front),
   artemis: troop('Artemis', 'Giàn Tên Lửa Phòng Không', 'ld', 6, 'rocket', 'Bệ 4 tên lửa đánh chặn', 182, 3, 18,
     [1650,35,105,8.4,20,11,47,2], [0,0,0,100,100,0,0], { brace: .6 },
@@ -364,6 +371,9 @@ export const afloat = (k: Kind) => isShip(k) || seaborne(k);
 export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ? 3.25 : 0;
 
 // Half-extents in world units, measured from the centre of the map.
+// Goes on the address of every picture and model, so that a new edition of
+// the art never mixes with what a browser still holds of the last one.
+export const ART = '?v=16';
 export const X = 162;
 export const Z = 80;
 export const SITE_RADIUS = world(3);

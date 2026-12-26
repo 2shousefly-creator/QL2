@@ -21,7 +21,7 @@ const wrap = (n: number) => n - Math.floor(n);
 
 // Weight of a shot on the vehicle that fires it.
 const SHOVE: Partial<Record<Kind, number>> = {
-  coyote: .1, armadillo: .8, jaguar: 1.2, porcupine: .3, mammoth: 2.1, salamander: 1.1, heimdall: .14, mars: 1.25, zeus: 1.5,
+  coyote: .1, armadillo: .8, jaguar: 1.2, porcupine: .3, mammoth: 2.1, salamander: 1.1, heimdall: .14, mars: 1.25, zeus: 2.1,
   artemis: .4, apollo: .5, triton: .1, njord: .7, octopus: .4, piranha: .35, horus: .5, dragonfly: .2, atlas: .35, leviathan: .12, seraphim: .3,
 };
 // Outriggers bite first and the barrel rises after them. Packing up runs the

@@ -4,6 +4,7 @@ import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type B
 import { STYLES } from './campaign';
 import { profile } from './career';
 import { cast, rangeOf } from './combat';
+import type { Grudge } from './garrison';
 import { LIT } from './recon';
 import { supplied } from './tempo';
 
@@ -29,6 +30,8 @@ export class Enemy {
   choice = 0;
   nextWave: number;
   plots: Plot[] = [];
+  // Whoever hit the base or its troops last, seen or not.
+  struck: Grudge | null = null;
   private readonly style: typeof STYLES[keyof typeof STYLES];
 
   constructor(private b: Battle) {
@@ -241,6 +244,14 @@ export class Enemy {
       const defense = all.filter(a => this.near(a,46) && !a.order?.focus && canHit(a, intruder));
       b.command(defense, intruder, intruder);
       return;
+    }
+    // Shelled from out of sight, the army at home goes to where it came from.
+    const {struck} = this;
+    if (struck && struck.until > b.time && alive(struck.foe) && this.near(struck,72)) {
+      const party = army.filter(a => this.near(a,46) && !a.target && canHit(a,struck.foe) && a.spec.group !== 4 && this.reaches(a,struck) &&
+        !(a.order && dist2(a.order,struck) < 14**2));
+      if (party.length) b.command(party,struck);
+      if (party.length || army.some(a => a.target || a.order && dist2(a.order,struck) < 14**2)) return;
     }
     this.bury(army);
     this.perch(army);

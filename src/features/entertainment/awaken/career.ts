@@ -165,19 +165,16 @@ export function statText(s: Profile, key: Stat) {
   return (coarse(key) ? value : round(value)).toLocaleString('vi-VN',{ maximumFractionDigits: coarse(key) && value >= 100 ? 0 : coarse(key) ? 1 : undefined });
 }
 
-// What one module has added so far and what it would add a level higher,
-// milestone bonuses included. Stats it has not touched yet are left out.
-export type Gain = { stat: Stat; now: string; then: string; prize: boolean };
-export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction, more: boolean): Gain[] {
+// What the next level of one module would add, milestone bonuses included.
+export type Gain = { stat: Stat; plus: string; prize: boolean };
+export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction): Gain[] {
   const level = levels[track] ?? 0, { stat, bonus } = moduleOf(kind,track);
-  const at = (n: number) => profile(kind,{...levels,[track]:n},faction), base = at(0), here = at(level), next = more ? at(level+1) : here;
+  const at = (n: number) => profile(kind,{...levels,[track]:n},faction), here = at(level), next = at(level+1);
   return [...new Set([stat,...bonus.map(b => b[1])])].map(key => {
-    const text = (s: Profile) => {
-      const d = statValue(s,key)-statValue(base,key), n = Math.abs(d);
-      return n < .004 ? '' : (d < 0 ? '−' : '+') + n.toLocaleString('vi-VN',{ maximumFractionDigits: n >= 100 ? 0 : n >= 10 || coarse(key) ? 1 : 2 });
-    };
-    return { stat: key, now: text(here), then: text(next), prize: key !== stat };
-  }).filter(g => g.now || g.then);
+    const d = statValue(next,key)-statValue(here,key), n = Math.abs(d);
+    const plus = n < .004 ? '' : (d < 0 ? '−' : '+') + n.toLocaleString('vi-VN',{ maximumFractionDigits: n >= 100 ? 0 : n >= 10 || coarse(key) ? 1 : 2 });
+    return { stat: key, plus, prize: key !== stat };
+  }).filter(g => g.plus);
 }
 
 export function missileStats(s: Profile) {

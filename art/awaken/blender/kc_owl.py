@@ -1,7 +1,7 @@
 """Owl, the marksman: a cape of leaves and rags over a long scoped rifle."""
 from kc_troops import *
 
-rag = material('rag', 0x76803f, .98, camo=0x9a8d55, camo2=0x4f5a2b, camo_scale=11, grime=.4, dust=.15, reach=.1, occlusion=1.4, noise_scale=20)
+rag = material('rag', 0x5e6a31, .98, camo=0x84402a, camo2=0x39401f, camo_scale=11, grime=.4, dust=.15, reach=.1, occlusion=1.4, noise_scale=20)
 skeleton((.03, -.02, .24), (-.02, -.05, -.085))
 torso(cloth)
 arms(cloth, leather, cuff=web)

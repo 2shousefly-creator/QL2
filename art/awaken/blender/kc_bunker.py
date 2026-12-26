@@ -4,7 +4,7 @@
 """
 from yard import *
 
-cast = material('cast', 0x6f7347, .62, wear=.7, camo=0x8f7f55, camo_scale=.8, dust=.3, grime=.35, noise_scale=2.5, edge=.035, reach=.7)
+cast = material('cast', OXIDE, .62, wear=.7, camo2=SOOT, camo=UMBER, camo_scale=.8, dust=.3, grime=.35, noise_scale=2.5, edge=.035, reach=.7)
 
 if __name__ == '__main__':
     group('body')

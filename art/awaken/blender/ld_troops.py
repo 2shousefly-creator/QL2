@@ -1,11 +1,11 @@
 """Powered suits and arms of the Liên Đoàn infantry."""
 from trooper import *
 
-suit = material('suit', 0x39434f, .85, grime=.3, dust=.25, dust_top=.4, noise_scale=22, occlusion=1.3, reach=.1, ribs=('Z', .021, .3))
-knit = material('knit', 0x2c343e, .9, grime=.3, dust=.25, dust_top=.4, noise_scale=22, reach=.1)
-plate = material('plate', 0xc6cccd, .38, wear=.6, bare=0x6e7780, dust=.22, dust_top=.4, grime=.16, edge=.006, noise_scale=12, occlusion=1.25, reach=.1)
-cobalt = material('cobalt', 0x2264c0, .36, wear=.5, bare=0xb7c1c8, dust=.12, dust_top=.4, grime=.14, edge=.006, noise_scale=12, reach=.1)
-frame_ = material('exo', 0x59636d, .4, wear=.6, bare=0xb2bac0, dust=.2, edge=.006, noise_scale=16, reach=.08)
+suit = material('suit', 0x273341, .85, grime=.3, dust=.25, dust_top=.4, noise_scale=22, occlusion=1.3, reach=.1, ribs=('Z', .021, .3))
+knit = material('knit', 0x202934, .9, grime=.3, dust=.25, dust_top=.4, noise_scale=22, reach=.1)
+plate = material('plate', 0xb4c1cd, .38, wear=.6, bare=0x6e7780, dust=.22, dust_top=.4, grime=.16, edge=.006, noise_scale=12, occlusion=1.25, reach=.1)
+cobalt = material('cobalt', 0x185ed2, .36, wear=.5, bare=0xb7c1c8, dust=.12, dust_top=.4, grime=.14, edge=.006, noise_scale=12, reach=.1)
+frame_ = material('exo', 0x48545f, .4, wear=.6, bare=0xb2bac0, dust=.2, edge=.006, noise_scale=16, reach=.08)
 black = material('polymer', 0x22272d, .55, wear=.4, bare=0x7e868d, dust=.12, edge=.006, reach=.06, noise_scale=18)
 visor = material('visorglass', 0x0d5f7d, .08, dust=0, grime=.4, noise_scale=6)
 glowline = material('glowline', 0x7ff0ff, .3, glow=True)

@@ -1,48 +1,56 @@
-"""Armadillo, the light tank: a round dome and one fat short gun ahead of a
-back covered in overlapping shell plates."""
+"""Armadillo, the light tank: a narrow boat of a hull that swims as well as it
+drives, one small dome with a slim gun and a low back of overlapping plates."""
 from kc_fleet import *
 
-runninggear(.7, .27, [.7, .27, -.16, -.59], .2, (1.02, .36, .13), (-.98, .37, .14), 44)
+runninggear(.55, .19, [.8, .43, .06, -.31, -.68], .158, (1.12, .35, .105), (-1.04, .35, .115), 50)
 bone('body')
-# Tub with a round bow, and flat shelves over the bare wheels.
-solid([(s * a, y, z) for s in both for a, y, z in ((.54, .24, .78), (.54, .24, -.9), (.56, .56, 1.1), (.4, .56, 1.24), (.5, .76, .84), (.56, .78, .5), (.56, .78, -.95), (.52, .52, -1.12))], paint, .03)
-mudguard(.54, .87, .59, -1.0, .96, nose=.12, drop=.12)
-solid([(s * a, y, z) for s in both for a, y, z in ((.3, .52, 1.25), (.3, .72, .95), (.3, .54, 1.29), (.3, .76, .97))], red, .008)
-# The shell: five arched plates, each lapped over the next.
-for i in range(5):
-    z1 = -.14 - i * .2
-    z0, w, h = z1 - .25, .87 - i * .035, .5 - i * .07
-    rim = [(q, 1.0) for q in (z1,)] + [(z0, 1.07)]
-    solid([(k * w * math.cos(math.pi * j / 12), .56 + k * h * math.sin(math.pi * j / 12) ** .8, z) for z, k in rim for j in range(13)], paint if i % 2 == 0 else plain, .014)
-    solid([(1.085 * w * math.cos(math.pi * j / 12), .56 + 1.09 * h * math.sin(math.pi * j / 12) ** .8, z) for z in (z0, z0 + .035) for j in range(13)], dark if i != 2 else red, .006)
+# Keel and flared sides. The bow rises like that of a boat.
+solid([(s * a, y, z) for s in both for a, y, z in ((.42, .2, .92), (.42, .2, -1.0), (.43, .47, 1.3), (.16, .5, 1.5), (.43, .47, -1.2), (.42, .3, -1.18))], paint, .03)
+solid([(s * a, y, z) for s in both for a, y, z in ((.6, .5, .98), (.62, .5, -1.12), (.2, .5, 1.5), (.12, .56, 1.47), (.46, .7, .66), (.5, .7, -1.02), (.44, .5, -1.24), (.42, .62, -1.22))], paint, .03)
+mudguard(.43, .67, .515, -1.02, .98, nose=.14, drop=.1)
+# A splash board lies folded on the bow.
+solid([(s * a, y, z) for s in both for a, y, z in ((.4, .625, .97), (.24, .575, 1.36), (.4, .65, .98), (.24, .6, 1.37))], red, .008)
+for x in (-.18, 0, .18):
+    box(x, .637, 1.13, .03, .02, .38, dark, pitch=.12)
+# The shell: four low plates, each lapped over the next.
+for i in range(4):
+    z1 = -.22 - i * .2
+    z0, w, h = z1 - .25, .5 - i * .018, .25 - i * .028
+    solid([(k * w * math.cos(math.pi * j / 10), .62 + k * h * math.sin(math.pi * j / 10) ** .8, z) for z, k in ((z1, 1.0), (z0, 1.07)) for j in range(11)], paint if i % 2 == 0 else plain, .012)
+    solid([(1.085 * w * math.cos(math.pi * j / 10), .62 + 1.09 * h * math.sin(math.pi * j / 10) ** .8, z) for z in (z0, z0 + .03) for j in range(11)], dark if i != 1 else red, .006)
 for s in both:
-    headlight(s * .42, .76, .93, .055)
-    solid([(s * a, y, z) for a in (.44, .53) for y, z in ((.38, 1.05), (.47, 1.17), (.43, 1.21), (.33, 1.09))], dark, .005)
-    jerrycan(s * .74, .68, .62, 0, plain if s > 0 else None)
-    cyl((s * .3, .5, -1.1), (s * .3, .5, -1.2), .075, dark, n=14)
-    cyl((s * .3, .5, -1.195), (s * .3, .5, -1.205), .055, hole, n=12)
-crate(-.72, .6, .24, .2, .13, .32)
-bedroll(.72, .68, .22, .4, .06, 'z')
-cyl((0, .76, .3), (0, .84, .3), .5, dark, n=26)
-aerial(1, -.5, 1.0, -.3, .7, 'body')
+    headlight(s * .4, .62, 1.13, .045)
+    solid([(s * a, y, z) for a in (.24, .3) for y, z in ((.4, 1.2), (.5, 1.3), (.46, 1.38), (.36, 1.28))], dark, .005)
+    # Water jets under the stern.
+    cyl((s * .24, .38, -1.18), (s * .24, .38, -1.27), .1, dark, n=16, bevel=.01)
+    cyl((s * .24, .38, -1.268), (s * .24, .38, -1.275), .075, hole, n=14)
+    solid([(s * .24 + q * .012, y, z) for q in both for y, z in ((.3, -1.275), (.46, -1.275), (.3, -1.285), (.46, -1.285))], steel)
+    for i in range(5):
+        box(s * .674, .455, .72 - i * .37, .02, .1, .3, red if i == 1 else plain if i % 2 else paint, .005)
+log(.6, .575, -.32, .8, .05, 'z')
+jerrycan(-.58, .6, .52, 0, plain)
+bedroll(-.58, .575, -.1, .5, .05, 'z')
+shovel(.6, .56, .5, .4)
+cyl((0, .69, .24), (0, .745, .24), .37, dark, n=26)
+aerial(1, -.38, .84, -.36, .75, 'body')
 
-bone('turret', (0, .84, .3))
-# Cast dome like an upturned bowl.
+bone('turret', (0, .745, .24))
+# Shallow cone with a rounded roof.
 rows = []
-for y, w, d in ((.84, .52, .52), (.9, .52, .53), (1.02, .47, .48), (1.15, .36, .37), (1.24, .2, .21), (1.255, .004, .004)):
-    rows.append([(w * math.cos(q), y, .3 + d * math.sin(q)) for q in (TAU * i / 24 for i in range(24))])
+for y, w, d in ((.745, .4, .42), (.79, .405, .425), (.95, .29, .31), (1.0, .2, .22), (1.012, .004, .004)):
+    rows.append([(w * math.cos(q), y, .24 + d * math.sin(q)) for q in (TAU * i / 24 for i in range(24))])
 surface(rows, paint)
-surface([[(w * math.cos(TAU * i / 24), y, .3 + w * math.sin(TAU * i / 24)) for i in range(24)] for y, w in ((.94, .505), (.94, .52), (1.0, .497), (1.0, .475))], red, caps=False)
+surface([[(w * math.cos(TAU * i / 24), y, .24 + (w + .02) * math.sin(TAU * i / 24)) for i in range(24)] for y, w in ((.83, .372), (.835, .394), (.875, .362), (.87, .34))], red, caps=False)
 for s in both:
-    wire([(s * .5, .94, .42), (s * .56, 1.0, .38), (s * .56, 1.0, .1), (s * .5, .94, .06)], .014, steel, 5)
-    dischargers(s * .42, 1.03, .52, s, 3, .034)
-hatch(-.15, 1.21, .2, .13, open_=1)
-hatch(.17, 1.2, .22, .11)
-crewman(-.15, 1.33, .22, arms=((.1, -.2), (.1, -.2)))
-machinegun(.04, 1.42, .44, .8)
-box(0, .98, -.24, .5, .18, .16, canvas, .04)
-net([(.34, 1.1, .1), (-.4, 1.05, .12)], 8, .15)
-bone('gun', (0, .99, .7), 'turret')
-cyl((0, .99, .66), (0, .99, .9), .16, dark, .115, n=18, bevel=.02)
-cannon('barrel0', 0, .99, .84, 1.12, .078, extractor=.4, brake=True, k=.26, wraps=False)
-finish('kc-armadillo')
+    wire([(s * .38, .81, .34), (s * .43, .86, .3), (s * .43, .86, .06), (s * .38, .81, .02)], .012, steel, 5)
+    dischargers(s * .31, .87, .42, s, 3, .026)
+hatch(-.11, .99, .2, .105, open_=1)
+hatch(.13, .985, .22, .085)
+machinegun(-.02, 1.1, .3, .62)
+box(0, .86, -.2, .4, .13, .13, canvas, .03)
+redstar(0, .925, .03, .07, pitch=-.5)
+net([(.26, .92, .1), (-.3, .9, .3)], 7, .12)
+bone('gun', (0, .86, .56), 'turret')
+cyl((0, .86, .52), (0, .86, .74), .11, dark, .08, n=18, bevel=.015)
+cannon('barrel0', 0, .86, .68, 1.12, .052, extractor=.5, brake=True, k=.24, wraps=False)
+finish('kc-armadillo', scale=1.04)

@@ -1,7 +1,7 @@
 """Airframe parts of the Kháng Chiến aircraft."""
 from kc_fleet import *
 
-belly = material('belly', 0xb7b594, .7, wear=.5, dust=.2, dust_top=-9, grime=.4, noise_scale=6)
+belly = material('belly', 0x8f8260, .7, wear=.5, dust=.2, dust_top=-9, grime=.4, noise_scale=6)
 blade = material('blade', 0x2f3234, .5, wear=.4, dust=0, grime=.3)
 
 

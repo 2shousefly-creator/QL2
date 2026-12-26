@@ -7,6 +7,7 @@ import { difficulty, enemyLevels, hqIncome, profile, type Research } from './car
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Enemy } from './enemy';
 import type { Field } from './fields';
+import { CHASE, WATCH, keepPosts } from './garrison';
 import { deploy, judge, merits } from './rules';
 import { thaw, type Frozen } from './snapshot';
 import { CALM, supplied, tempoOf, type Tempo } from './tempo';
@@ -25,7 +26,7 @@ import {
 export const STEP = 1 / 30;
 // How fast heavy mounts traverse, in radians per second.
 const SLEW: Partial<Record<Kind, number>> = {
-  coyote:6, armadillo:4.2, jaguar:3.8, mars:3.4, zeus:2.8, mammoth:1.7, apollo:1.7, salamander:2.2, atlas:3, bunker:3, octopus:2, njord:2.4, orca:1.1,
+  coyote:6, armadillo:4.2, jaguar:3.8, mars:3.4, zeus:1.6, mammoth:1.7, apollo:1.7, salamander:2.2, atlas:3, bunker:3, octopus:2, njord:2.4, orca:.8,
 };
 type Army = { atlas: Actor | null; cash: number; income: number; count: number; kills: number; losses: number };
 export type Relay = Point & {
@@ -82,6 +83,8 @@ export type Impact = Point & {
   type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean; wet?: boolean;
   // Who fired, what class of target was struck and where a beam came from.
   kind?: Kind; on?: number; from?: Point;
+  // How far the skin of what was struck is from its middle.
+  girth?: number;
   // What stopped a round short of its target.
   wall?: Wall;
   // The round that a muzzle flash belongs to.
@@ -249,6 +252,7 @@ export class Battle {
   }
 
   obstacles() {
+    for (const a of this.actors) if (a.spec.size && alive(a)) this.land.clear(a,a.radius+1);
     this.contacts.rebuild(this.actors,this.paths);
     this.sight.rebuild(this.actors.filter(a => a.spec.size && alive(a)));
     this.grid.rebuild(this.actors);
@@ -490,7 +494,7 @@ export class Battle {
       const point = destinations.get(a)!;
       a.detour = null;
       a.digs = [];
-      a.stuck = a.dodge = a.passUntil = a.digging = 0;
+      a.stuck = a.dodge = a.passUntil = a.digging = a.waitUntil = a.waits = 0;
       if (a.spec.group === 4) { a.patrol = { x:p.x, z:p.z }; divert(a); }
       if (!a.side && a.cast && a.stance === 'hold') {
         a.cast = null;
@@ -566,11 +570,16 @@ export class Battle {
     }
   }
 
+  // Is there a unit on the bench right now? An upgrade takes the whole
+  // workshop, and a new fighter waits for a free bay.
+  working(a: Actor) {
+    const k = a.queue[0];
+    return !!k && !a.build && !a.upgrading && !(SPECS[k].group === 4 && this.count(a.side,k) >= this.capacity(a.side));
+  }
+
   private produce(a: Actor) {
     const k = a.queue[0];
-    if (k && SPECS[k].group === 4 && this.count(a.side,k) >= this.capacity(a.side)) return;
-    // An upgrade takes the whole workshop. The unit on the bench waits.
-    if (!k || a.upgrading || (a.production += STEP * a.spec.production / 100) < SPECS[k].seconds) return;
+    if (!this.working(a) || (a.production += STEP * a.spec.production / 100) < SPECS[k].seconds) return;
     if (SPECS[k].group === 4) {
       const slot = reserveBay(this,a.side,a);
       if (!slot) return;
@@ -583,33 +592,40 @@ export class Battle {
     }
     const face = this.field.facing(a.side ? 1 : 0);
     // Distribute exits around each factory and prefer the front of the base.
-    const p = this.vacancy(k,a,a.radius,face);
+    const home = this.field.homes[a.side ? 1 : 0];
+    const goal = a.rally ?? (a.kind === 'shipyard' ? { x:a.x+Math.sin(a.yaw)*14, z:a.z+Math.cos(a.yaw)*14 } : { x:home.x+face*13, z:home.z });
+    const p = this.vacancy(k,a,a.radius,face,goal);
     if (!p) return;
     const unit = this.spawn(k, a.side, p.x, p.z);
     a.queue.shift();
     a.production = 0;
     if (a.kind === 'shipyard') unit.yaw = unit.oldYaw = unit.aim = unit.oldAim = a.yaw;
     if (a.rally) this.command([unit], a.rally);
-    else if (a.kind === 'shipyard') this.command([unit], { x: a.x + Math.sin(a.yaw)*14, z: a.z + Math.cos(a.yaw)*14 });
-    else {
-      const home = this.field.homes[a.side ? 1 : 0];
-      this.command([unit], { x: home.x + face*13, z: home.z + (unit.id % 9 - 4) * 1.85 });
-    }
+    else if (a.kind === 'shipyard') this.command([unit],goal);
+    else this.command([unit], { x: goal.x, z: goal.z + (unit.id % 9 - 4) * 1.85 });
     if (a.side === 0) this.notify(SPECS[k].name + ' đã sẵn sàng', 1.5);
   }
 
   // Nearest free ground around a point for a new unit.
-  vacancy(kind: Unit, from: Point, clear = 0, face = 1) {
-    const box = footprint(kind,SPECS[kind].radius);
+  // With a goal the place has to lie on a way out to it, wide enough for the
+  // hull, and rather on the side that faces it. A gap between two buildings
+  // that leads nowhere is no use to anybody.
+  vacancy(kind: Unit, from: Point, clear = 0, face = 1, goal: Point | null = null) {
+    const box = footprint(kind,SPECS[kind].radius), ground = this.paths.of(kind), {air} = SPECS[kind];
     box.sin = face;
     box.cos = 0;
-    for (let i = 0; i < 72; i++) {
-      const rad = clear + Math.max(1.85,box.bound) + Math.floor(i / 12) * 1.7;
-      const theta = i * 2.4;
-      const p = { x: from.x + face * rad * Math.cos(theta), z: from.z + rad * Math.sin(theta) };
-      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !(this.paths.of(kind).open(p.x, p.z) || SPECS[kind].air && this.field.afloat(p.x, p.z)) ||
-          !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[kind]))) continue;
-      return p;
+    const front = goal && dist2(goal,from) > 9 ? heading(from,goal) : Math.atan2(face,0);
+    const way = goal && !air ? ground.reach(goal,from) : null;
+    for (let ring = 0; ring < (goal ? 12 : 6); ring++) {
+      const rad = clear + Math.max(1.85,box.bound) + ring * 1.7;
+      for (let i = 0; i < 16; i++) {
+        // Front first, then to either side by turns.
+        const theta = front + (i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/8;
+        const p = { x: from.x + rad * Math.sin(theta), z: from.z + rad * Math.cos(theta) };
+        if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !(ground.open(p.x, p.z) || air && this.field.afloat(p.x, p.z)) ||
+            way && !way(p) || !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[kind]))) continue;
+        return p;
+      }
     }
     return null;
   }
@@ -848,7 +864,7 @@ export class Battle {
       for (const b of this.actors) {
         if (a.side === b.side || !seenBy(b,a.side) || !alive(b) || !canHit(a,b)) continue;
         if (a.guardPost && b.target?.guardPost !== a.guardPost &&
-            dist2(a.guardPost,b) > world(8)**2) continue;
+            dist2(a.guardPost,b) > (a.roused ? CHASE : WATCH)**2) continue;
         const d = dist2(a,b);
         const inRange = d <= (rangeOf(a,b,rush) + b.radius)**2 && this.aims(a,b) && !this.fouled(a,b);
         if (!inRange && !pursue) continue;
@@ -862,7 +878,10 @@ export class Battle {
           }) && (b.hidden || !this.relays.some(r => r.owner === a.side &&
             dist2(a,r) <= SUPPORT_RANGE**2 && dist2(r,b) <= SITE_SIGHT**2))) continue;
         }
-        const score = d / (CELL * CELL) + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
+        // Stay with the foe it is already firing at unless another one is
+        // clearly closer, or the gun swings to and fro between the two.
+        const near = d / (CELL * CELL) * (b === current && inRange ? .55 : 1);
+        const score = near + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
           + (a.spec.airDefense && b.spec.group === 4 ? 1000 : 0)
           - (airFirst && b.spec.air && inRange ? 2000 : 0);
         if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
@@ -873,6 +892,21 @@ export class Battle {
     if (a.order?.focus && !(a.target?.spec.air && dist2(a,a.target) <= (rangeOf(a,a.target,rush) + a.target.radius) ** 2))
       return a.order.focus;
     return a.target;
+  }
+
+  // On a long march the members of a group keep abreast of each other in the
+  // order they will stand in at the end, where there is room for it. All of
+  // them making for the same point would only squeeze into a single file.
+  private lane(a: Actor, step: Point) {
+    const order = a.order!, dx = step.x-a.x, dz = step.z-a.z, d = Math.hypot(dx,dz);
+    if (!order.center || d < 5) return step;
+    const across = ((order.x-order.center.x)*dz-(order.z-order.center.z)*dx)/d;
+    const ground = this.paths.of(a.kind);
+    for (const share of [1,.5]) {
+      const off = clamp(across*share,-8,8)*Math.min(1,d/14), p = { x:step.x+dz/d*off, z:step.z-dx/d*off };
+      if (Math.abs(p.x) < X-3 && Math.abs(p.z) < Z-3 && ground.straight(a,p)) return p;
+    }
+    return step;
   }
 
   private walk(a: Actor, target: Point | null) {
@@ -894,7 +928,7 @@ export class Battle {
       const step = a.spec.air ? goal : ground.waypoint(a, dest, !!a.next);
       // Busy with other routes in this step. Hold the course and ask again.
       if (step) {
-        a.next = step;
+        a.next = !target && a.order?.approach ? this.lane(a,step) : step;
         a.navigateAt = this.time + .3 + (a.id % 5) * .02;
       }
     }
@@ -918,6 +952,13 @@ export class Battle {
   private bearing(a: Actor, p: Point) {
     const ring = fixed(a.kind) ? 0 : mounts[a.kind]?.pivot ?? 0;
     return ring ? heading({ x:a.x+Math.sin(a.yaw)*ring, z:a.z+Math.cos(a.yaw)*ring },p) : heading(a,p);
+  }
+
+  // With nothing to aim at the weapon stays where it points for a moment, then
+  // swings back to the front.
+  private rest(a: Actor) {
+    if (!a.moving && a.spec.group !== 0 && !fixed(a.kind) && this.time-Math.max(a.lastHit,a.lastFire) < 3) return a.aim;
+    return a.station && a.stance === 'hold' ? a.station.aim : a.yaw;
   }
 
   // Swing the weapon towards a bearing. Returns how far off it still is. A
@@ -1047,7 +1088,7 @@ export class Battle {
   }
   private wary(a: Actor) {
     const {shun} = a;
-    return !!shun && alive(shun) && !a.guardPost && Math.sqrt(dist2(a,shun))-shun.radius < rangeOf(a,undefined,true)*.98;
+    return !!shun && alive(shun) && !(a.guardPost && !a.roused) && Math.sqrt(dist2(a,shun))-shun.radius < rangeOf(a,undefined,true)*.98;
   }
 
   // Give ground to an attacker that has come too close, facing it all the
@@ -1055,7 +1096,8 @@ export class Battle {
   private yields(a: Actor, was: boolean, moving: boolean) {
     const s = a.spec, shun = !a.menace && !a.target && !a.order?.rush && this.wary(a), foe = shun ? a.shun : a.menace, focus = a.order?.focus;
     if (this.time-Math.max(a.lastFire,a.lastHit,a.lastDamage) > PEACE_TIME) a.leash = LEASH;
-    if (!foe || !alive(foe) || a.leash <= 0 || a.guardPost || a.kind === 'vulcan') return false;
+    // Helpless and under fire it keeps going.
+    if (!foe || !alive(foe) || a.leash <= 0 && !(shun && this.time-a.lastHit < 2) || a.guardPost && !a.roused || a.kind === 'vulcan') return false;
     const range = shun ? rangeOf(a,undefined,true) : rangeOf(a,foe,true), d = Math.sqrt(dist2(a,foe))-foe.radius;
     const near = shun ? .86 : s.brace ? .55 : a.kind === 'jaguar' && !moving ? .55 : .78;
     if (d > range*(was ? .94 : near)) return false;
@@ -1132,7 +1174,7 @@ export class Battle {
       if (target || order || a.quest && a.quest.until < this.time) a.quest = null;
       if (order && !order.focus && !halt && this.presses(a,target,siege)) { this.walk(a,null); steady = false; }
       // On the way to a clear shot nothing but an order turns a unit round.
-      else if (target && !going && (!inRange || a.post) && !a.guardPost && this.blocked(a,target,open) && this.flank(a,target)) steady = false;
+      else if (target && !going && (!inRange || a.post) && this.blocked(a,target,open) && this.flank(a,target)) steady = false;
       else if (this.yields(a,was,previousMove)) steady = false;
       else if (a.quest) {
         if (dist2(a,a.quest) < .5) a.quest = null; else { this.walk(a,a.quest); steady = false; }
@@ -1142,6 +1184,13 @@ export class Battle {
           a.boostReady = this.time + 8;
           a.boost = this.time + .55;
           if (visible(a)) this.effects.push({ type: 'jump', x:a.x, z:a.z, y:.3, size:1, side:a.side });
+        }
+        // Stuck behind its own side, it looks for another place to fire from.
+        if (target && a.waits >= 2 && !a.post && !s.air && this.searches < SEARCHES) {
+          this.searches++;
+          a.waits = 0;
+          const spot = this.vantage(a,target);
+          if (spot) a.post = { ...spot, foe:target, until:this.time+1.5+2.2*Math.sqrt(dist2(a,spot))/s.speed };
         }
         this.walk(a,target);
         steady = false;
@@ -1161,7 +1210,7 @@ export class Battle {
     const spot = a.lost;
     // A turret that may not fire on the move still covers the nearest threat.
     a.mark = foe ?? (s.group !== 0 && !spot && !fixed(a.kind) ? a.menace : null);
-    const point = a.mark ?? spot ?? a.alarm, turn = this.track(a,point ? this.bearing(a,point) : a.yaw);
+    const point = a.mark ?? spot ?? a.alarm, turn = this.track(a,point ? this.bearing(a,point) : this.rest(a));
     // Guns keep firing for a moment at a foe that has just slipped away.
     const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
       (gunTarget === a.lineOn || gunTarget === target ? this.clears(a,gunTarget) || this.time-a.lineSeen < HOLD : this.aims(a,gunTarget));
@@ -1198,6 +1247,7 @@ export class Battle {
       this.gather();
       this.supportHealing();
       this.updateVision();
+      keepPosts(this);
     }
     if (this.time > this.tempo.wane && this.tick % 300 === 0) this.updateIncome();
     if (this.tick % this.ai.cadence === 0) this.enemy.think();

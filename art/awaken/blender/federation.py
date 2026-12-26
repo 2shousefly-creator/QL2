@@ -2,12 +2,12 @@
 from kit import *
 
 both = (-1, 1)
-white = material('white', 0xb2b9bc, .42, wear=.55, bare=0x737a82, dust=.3, dust_top=.75, grime=.22, noise_scale=4)
-blue = material('blue', 0x2463b4, .38, wear=.5, bare=0xa9b4bd, dust=.18, grime=.2)
-navy = material('navy', 0x29425f, .5, wear=.5, bare=0x9aa6b0, dust=.3, grime=.3)
-graphite = material('graphite', 0x434b54, .5, wear=.5, bare=0x9aa1a8, dust=.3, grime=.3)
-steel = material('alloy', 0x868e95, .36, wear=.5, bare=0xc4c9cc, dust=.25)
-dark = material('black', 0x2a2f35, .55, wear=.35, dust=.3)
+white = material('white', 0x9fadb9, .42, wear=.55, bare=0x737a82, dust=.3, dust_top=.75, grime=.22, noise_scale=4, flank=0xb4cbe6)
+blue = material('blue', 0x1a5cc4, .38, wear=.5, bare=0xa9b4bd, dust=.18, grime=.2)
+navy = material('navy', 0x1f3a60, .5, wear=.5, bare=0x9aa6b0, dust=.3, grime=.3)
+graphite = material('graphite', 0x333d48, .5, wear=.5, bare=0x9aa1a8, dust=.3, grime=.3)
+steel = material('alloy', 0x76828d, .36, wear=.5, bare=0xc4c9cc, dust=.25)
+dark = material('black', 0x20262d, .55, wear=.35, dust=.3)
 rubber = material('tyre', 0x303236, .92, dust=.7, dust_top=.7)
 glass = material('visor', 0x174a66, .1, dust=.05, grime=.45, noise_scale=1.4)
 cyan = material('cyan', 0x86f0ff, .3, glow=True)
@@ -15,14 +15,14 @@ lamp = material('headlamp', 0xeefbff, .3, glow=True)
 ember = material('ember', 0xff8a3c, .4, glow=True)
 yellow = material('crane', 0xe0a62f, .55, wear=.6, dust=.25)
 # Buildings carry panel seams at the scale of the construction grid.
-shell = material('shell', 0xabb2b3, .5, blocks=.74, wear=.5, bare=0x7b828a, streaks=.28, dust=.3, grime=.25, noise_scale=2, edge=.03, reach=.7, occlusion=1.15)
-trim = material('trim', 0x2a68b8, .42, blocks=.98, wear=.5, bare=0xa9b4bd, streaks=.25, dust=.2, grime=.25, noise_scale=2, edge=.03, reach=.7)
-frame = material('frame', 0x4c5661, .55, blocks=.74, wear=.5, bare=0x9aa1a8, streaks=.3, dust=.35, grime=.3, noise_scale=2, edge=.03, reach=.7)
-deck = material('deck', 0x7f878d, .9, blocks=1.47, dust=.6, grime=.35, noise_scale=1.6, reach=.7, occlusion=1.0)
+shell = material('shell', 0x98a6b3, .5, blocks=.74, wear=.5, bare=0x7b828a, streaks=.28, dust=.3, grime=.25, noise_scale=2, edge=.03, reach=.7, occlusion=1.15, flank=0xb4cbe6)
+trim = material('trim', 0x1c5fc6, .42, blocks=.98, wear=.5, bare=0xa9b4bd, streaks=.25, dust=.2, grime=.25, noise_scale=2, edge=.03, reach=.7)
+frame = material('frame', 0x3b4856, .55, blocks=.74, wear=.5, bare=0x9aa1a8, streaks=.3, dust=.35, grime=.3, noise_scale=2, edge=.03, reach=.7)
+deck = material('deck', 0x68737d, .9, blocks=1.47, dust=.6, grime=.35, noise_scale=1.6, reach=.7, occlusion=1.0)
 pane = material('pane', 0x1d5677, .1, blocks=.37, dust=.08, grime=.45, noise_scale=1.1, reach=.35)
 hazard = material('chevron', 0xe0a72e, .7, stripes=(0x2b2c2d, .34), dust=.35, wear=.4)
 hole = material('void', 0x14191e, .9, dust=.08, reach=.9)
-raw = material('raw', 0x9aa3a8, .4, wear=.3, grime=.5, dust=.15)
+raw = material('raw', 0x828d97, .4, wear=.3, grime=.5, dust=.15)
 
 
 def octa(x, z, w, d, cut, y0, y1, mat, top=1.0, bevel=0):

@@ -66,7 +66,6 @@ export class Sight {
   constructor(private land: Landscape) {
     const {field} = land;
     for (const g of land.groves) for (const p of g.patches) this.disc(this.solid,p,p.radius,LEAF);
-    for (const t of land.trees) this.disc(this.solid,t,1.1,LEAF);
     for (const r of land.ridges) this.disc(this.solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
     for (const r of field.ruins) for (const p of r.patches) this.disc(this.solid,p,p.radius,r.kind === 'house' || r.kind === 'wall' ? BRICK : IRON);
     for (const m of field.mounds) this.each(m,m.reach,(x,z,i) => { if (field.height(x,z) > CREST_HEIGHT) this.solid[i] |= CREST; });
@@ -82,11 +81,13 @@ export class Sight {
     this.each(p,r,(x,z,i) => { if ((x-p.x)**2+(z-p.z)**2 <= r*r) grid[i] |= bit; });
   }
 
-  // Foundations clear the trees under them and stand in the way themselves.
+  // Trees of their own may have been cleared since. Buildings stand in the way
+  // themselves.
   rebuild(buildings: readonly Actor[]) {
     this.cover.set(this.solid);
+    for (const t of this.land.trees) this.disc(this.cover,t,1.1,LEAF);
     for (const b of buildings) {
-      const half = b.radius-.35;
+      const half = b.radius*b.spec.trim;
       if (b.kind === 'runway') { this.each(b,b.radius,(_x,_z,i) => { this.cover[i] &= ~LEAF; }); continue; }
       this.each(b,half,(x,z,i) => { if (Math.abs(x-b.x) <= half && Math.abs(z-b.z) <= half) this.cover[i] = HOUSE; });
     }
