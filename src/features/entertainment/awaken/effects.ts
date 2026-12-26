@@ -369,7 +369,7 @@ export class Effects {
 
   // A patch of flames that keeps burning, with soot rising from it.
   private blaze(x: number, y: number, z: number, size: number, seconds: number, cold = false) {
-    this.cloud('flame',x,y,z,size,seconds,0x3a3230,{ loop:21+Math.random()*7, from:Math.random(), heat:1.05, cold:Number(cold), spin:0 });
+    this.cloud('flame',x,y,z,size,seconds,0x3a3230,{ loop:21+Math.random()*7, from:Math.random(), heat:.7, cold:Number(cold), spin:0 });
     this.emit(CRATER,x,.25,z,size*2.5,0,seconds,cold ? 0x2a7cff : 0xff6a1c,.5,1).turn = 0;
   }
 
@@ -1001,7 +1001,7 @@ export class Effects {
     const { x, z, radius: r } = a, dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), room = this.count < MAX*.8 && this.volumes.load < .75;
     const ship = isShip(a.kind), floats = ship || a.wading;
     if (a.burnUntil > b.time) {
-      this.cloud('flame',x+(Math.random()-.5)*r*1.2,elevation(a)+.5,z+(Math.random()-.5)*r,.42+r*.34,.55,0x3a3230,{ loop:30, from:Math.random(), heat:1.1, vy:.7, spin:0 });
+      this.cloud('flame',x+(Math.random()-.5)*r*1.2,elevation(a)+.5,z+(Math.random()-.5)*r,.42+r*.34,.55,0x3a3230,{ loop:30, from:Math.random(), heat:.72, vy:.7, spin:0 });
       if (Math.random() < .5) this.cloud('puff',x,1.2,z,.35+r*.2,1.2,0x3f3936,{ growth:.9, opacity:.6, vx:.5, vy:1.7 });
     }
     if (a.kind === 'salamander' && a.moving && a.hp < a.spec.hp*.4 && room)
@@ -1039,7 +1039,7 @@ export class Effects {
     } else if (a.hp < a.spec.hp * .49 && r > .6 && this.volumes.load < .9) {
       const y = elevation(a) + a.spec.height * .8, s = Math.min(1.5,.3+r*.26);
       if (Math.random() < .7) this.cloud('puff',x,y,z,s,1.9,0x39342f,{ growth:s*1.7, opacity:.72, vx:.83, vy:1.79, vz:.21 });
-      if (a.hp < a.spec.hp * .3) this.cloud('flame',x+(Math.random()-.5)*r*.7,y-.2,z,s*1.25,.6,0x2f2927,{ loop:30, from:Math.random(), heat:1.1, vx:.3, vy:.8, spin:0 });
+      if (a.hp < a.spec.hp * .3) this.cloud('flame',x+(Math.random()-.5)*r*.7,y-.2,z,s*1.25,.6,0x2f2927,{ loop:30, from:Math.random(), heat:.72, vx:.3, vy:.8, spin:0 });
     }
   }
 }

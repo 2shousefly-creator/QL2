@@ -67,7 +67,8 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, 10);
   m.dig = towards(m.dig, a.digging > 0 ? 1 : 0, dt, 7);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
-  m.veil = clamp(m.veil + (a.hidden ? dt : -dt) * 1.3, 0, 1);
+  // A disguise drops as soon as the crew runs to the guns.
+  m.veil = clamp(m.veil + (a.hidden && a.posture < .05 ? dt : -dt) * 1.3, 0, 1);
   m.lift = towards(m.lift, a.posture, dt, 14);
   m.loaded = towards(m.loaded, a.reload < a.spec.cycle * .34 ? 1 : 0, dt, a.reload < a.spec.cycle * .34 ? 6 : 60);
   const facing = a.moving ? f.yaw : f.aim, gap = shortTurn(facing - m.facing);
@@ -337,7 +338,7 @@ export class Puppet {
       const many = this.barrels.length, t = this.since(m, f, this.bore[n] ?? n, many);
       const back = recoil(t, .045, Math.min(.55, a.spec.cycle * many * .7)) * (bones[i].k ?? .2);
       arm.set(i, 0, 0, -back);
-      arm.glow(i, 1.1 * Math.exp(-t * 2.4) * (a.spec.cycle > 1 ? 1 : .35));
+      arm.glow(i, .34 * Math.exp(-t * 3) * (a.spec.cycle > 1 ? 1 : .5));
     }
     // A missile leaves its own tube empty until the next one slides in.
     for (const [n, i] of this.rounds.entries()) {
@@ -450,7 +451,7 @@ export class Puppet {
       for (let k = 0; k < 2; k++) {
         const pipe = this.bone('barrel' + (2 * i + k)), t = fired - k * gap;
         arm.set(pipe, 0, 0, -recoil(t < 0 ? Infinity : t, .045, .5) * (this.rig.bones[pipe].k ?? .3));
-        arm.glow(pipe, t < 0 || !gun.kick ? 0 : 1.1 * Math.exp(-t * 2.4));
+        arm.glow(pipe, t < 0 || !gun.kick ? 0 : .34 * Math.exp(-t * 3));
       }
     }
     if (!a.turrets.length) this.lay(a, m, f, f.aim - f.yaw);

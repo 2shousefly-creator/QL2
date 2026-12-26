@@ -40,6 +40,9 @@ export class Enemy {
     const own = b.actors.filter(a => a.side === 1 && ready(a));
     const level = hq.tier, pace = 1 + b.ai.tech * .09;
     const elapsed = b.time * pace + (level > 1 && b.plan.index >= 18 ? 70 : 0);
+    // A base without an army fills its ranks before it saves for anything.
+    const troops = own.reduce((n,a) => n + (a.spec.speed ? a.spec.qs : 0),0);
+    if (b.time > 40 && troops < Math.min(16,5+b.time/35)*style.reserve && this.recruit(own,0)) return;
     let reserve = 0;
     const next = upgradeOf(hq);
     if (next && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
@@ -69,21 +72,30 @@ export class Enemy {
         if (!b.upgrade(workshop)) return;
       }
     }
-    if (team.count >= Math.min(b.cap(1), b.ai.reserve*style.reserve + Math.floor(b.time / 10))) return;
+    this.recruit(own,reserve);
+  }
+
+  // Trains the next unit on the list. Says whether it is worth waiting for.
+  private recruit(own: Actor[], reserve: number) {
+    const {b,style} = this, team = b.armies[1], level = b.hqs[1]!.tier;
+    const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
+    if (team.count >= Math.min(b.cap(1), b.ai.reserve*style.reserve + Math.floor(b.time / 10))) return false;
     const units = ROSTER[b.factions[1]], n = style.roster.length;
     const aa = b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,units[6]) < 3;
     const menu = style.roster.map((_,j) => style.roster[(this.choice + j) % n]);
     if (aa) menu.unshift(6);
     // The first troops of each kind keep any style moving before it tiers up.
-    menu.push(0,3);
+    // Riflemen are no use to an island base.
+    menu.push(...(b.paths.linked ? [0,3] : [12,9]));
     for (const [j,slot] of menu.entries()) {
       const k = units[slot], s = SPECS[k], producer = producers.find(a => a.kind === s.producer && a.tier >= s.tier);
       if (!producer || b.unitLimit(1,k) || s.group === 4 && b.fighters(1) >= b.capacity(1) ||
           b.reserved(1) + s.qs > b.cap(1) - (level === 5 && !b.count(1,'super') ? SPECS.super.qs : 0)) continue;
-      if (team.cash < reserve + s.cost) break;
+      if (team.cash < reserve + s.cost) return true;
       if (!b.train(producer,k)) this.choice = (this.choice + Math.max(0,j - Number(aa)) + 1) % n;
-      break;
+      return true;
     }
+    return false;
   }
 
   // Whether troops can get from where they stand to a place at all. Ships only
@@ -228,9 +240,31 @@ export class Enemy {
     return column;
   }
 
+  // How far each building of the player stands from open water. Worked out
+  // once per turn for the whole fleet.
+  private shores: { tick: number; list: { u: Actor; at: Point; gap: number }[] } = { tick: -1, list: [] };
+  private shore(a: Actor) {
+    const {b,shores} = this;
+    if (shores.tick !== b.tick) {
+      shores.tick = b.tick;
+      shores.list = b.actors.filter(u => !u.side && !u.spec.speed && alive(u)).map(u => {
+        const at = b.paths.of(a.kind).snap(u);
+        return { u, at, gap:Math.sqrt(dist2(at,u))-u.radius };
+      });
+    }
+    return shores.list;
+  }
+
   // What a column marches on: the nearest flag it lost, or the player's base.
   private prey(a: Actor): Point | null {
     const {b} = this, hq = b.hqs[0];
+    // Ships shell whatever their guns can reach from the water, and wait off
+    // the nearest beach otherwise.
+    if (hq && isShip(a.kind)) {
+      const near = this.shore(a).filter(s => s.gap < a.spec.range-1 && a.spec.factors[s.u.spec.group] > 0).sort((s,t) => dist2(s.at,a)-dist2(t.at,a))[0];
+      const at = near?.at ?? b.paths.of(a.kind).snap(hq);
+      return !near && dist2(at,a) < 12**2 ? null : at;
+    }
     const marks: Point[] = b.goal.type === 'storm' ? b.relays.filter(r => r.owner === 0) : [];
     if (hq) marks.push(hq);
     else marks.push(...b.actors.filter(u => !u.side && alive(u)));

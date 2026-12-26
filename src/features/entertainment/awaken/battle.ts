@@ -570,7 +570,7 @@ export class Battle {
       const rad = clear + Math.max(1.85,box.bound) + Math.floor(i / 12) * 1.7;
       const theta = i * 2.4;
       const p = { x: from.x + face * rad * Math.cos(theta), z: from.z + rad * Math.sin(theta) };
-      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !this.paths.of(kind).open(p.x, p.z) ||
+      if (Math.abs(p.x) > X - 1.5 || Math.abs(p.z) > Z - 1.5 || !(this.paths.of(kind).open(p.x, p.z) || SPECS[kind].air && this.field.afloat(p.x, p.z)) ||
           !this.contacts.vacant(this.actors,p,box,layerOf(SPECS[kind]))) continue;
       return p;
     }
