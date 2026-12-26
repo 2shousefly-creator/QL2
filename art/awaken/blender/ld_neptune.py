@@ -76,13 +76,16 @@ for i, (z, y, d) in enumerate(((2.05, .84, 1), (.72, 1.16, 1), (-2.1, .72, -1)))
         box(q * .74, y + .32, f(-.2), .02, .06, .07, visor)
     hatch(-.18, y + .43, f(-.1), .09)
     bone(f'gun{i}', (0, y + .24, f(.42)), f'turret{i}')
-    for q in both:
-        x = q * .24
+    for n, q in enumerate(both):
+        # The left gun of a house stays its left gun when it looks astern.
+        x = q * .24 * d
+        bone(f'gun{i}')
         solid([(x + p * a, h, f(c)) for p in both for a, h, c in ((.12, y + .12, .36), (.12, y + .38, .26), (.08, y + .16, .74), (.08, y + .32, .72))], graphite, .012)
-        cyl((x, y + .24, f(.6)), (x, y + .24, f(1.0)), .068, hull_, .062, n=8)
-        cyl((x, y + .24, f(1.0)), (x, y + .24, f(1.58)), .045, graphite, .042, n=14)
+        bone(f'barrel{2 * i + n}', (x, y + .24, f(.6)), f'gun{i}', k=.36 * d)
+        cyl((x, y + .24, f(.6)), (x, y + .24, f(1.04)), .1, hull_, .088, n=8)
+        cyl((x, y + .24, f(1.0)), (x, y + .24, f(1.7)), .066, graphite, .058, n=14)
         for t in (1.0, 1.24):
-            cyl((x, y + .24, f(t)), (x, y + .24, f(t + .04)), .06, cobalt, n=14)
-        cyl((x, y + .24, f(1.5)), (x, y + .24, f(1.62)), .062, graphite, n=14)
-        cyl((x, y + .24, f(1.618)), (x, y + .24, f(1.622)), .04, hole, n=12)
+            cyl((x, y + .24, f(t)), (x, y + .24, f(t + .05)), .082, cobalt, n=14)
+        cyl((x, y + .24, f(1.6)), (x, y + .24, f(1.74)), .084, graphite, n=14)
+        cyl((x, y + .24, f(1.738)), (x, y + .24, f(1.742)), .055, hole, n=12)
 finish('ld-neptune')

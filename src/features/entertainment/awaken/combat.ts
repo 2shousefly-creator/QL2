@@ -1,6 +1,6 @@
 import {
-  APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
-  clamp, dist2, heading, isAA, isShip, mounts, racks, shortTurn, world, type Gun, type Kind, type Point, type Profile, type Side,
+  APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
+  clamp, dist2, heading, isAA, isShip, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
 import { alive, aimHeight, canHit, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
@@ -83,17 +83,18 @@ function scatter(p: Point, radius: number) {
 // Where a round leaves the weapon. Turrets and soldiers point along their
 // aim, launch racks sit square on the hull.
 function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
-  const rack = a.spec.airDefense && gun === 'rocket' ? racks[a.kind] : undefined;
+  const rack = gun !== a.spec.gun ? racks[a.kind] : undefined;
   const mount = rack ?? (a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind]);
   const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16;
   if (!mount) return { x:a.x, z:a.z, y:base+a.spec.height*.74, lateral:0 };
-  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? rack && a.kind === 'bastion' ? a.sky : rack && a.kind !== 'atlas' ? a.yaw : a.aim : a.yaw+a.turrets[turret!].turn;
+  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? rack && a.kind === 'bastion' ? a.sky : rack && a.kind === 'njord' ? a.yaw : a.aim : a.yaw+a.turrets[turret!].turn;
   const cx = a.x+Math.sin(a.yaw)*ring, cz = a.z+Math.cos(a.yaw)*ring, cells = mount.cells;
   // Salvo racks and missile wings fan their tubes out over the mount.
   const lateral = cells ? (tube%cells.row-(cells.row-1)/2)*cells.wide : gun === 'plasma' ? (tube%2 ? 1 : -1)*(.62+.42*Math.floor(tube/2)) :
     mount.side[tube % mount.side.length];
-  return { x:cx+Math.sin(aim)*mount.forward+Math.cos(aim)*lateral, z:cz+Math.cos(aim)*mount.forward-Math.sin(aim)*lateral,
-    y:base+mount.height+(cells ? Math.floor(tube/cells.row)*cells.high : turret == null ? 0 : TURRET_RISE[turret]), lateral };
+  const forward = mount.forward+(mount.reach?.[tube % mount.side.length] ?? 0), rise = mount.rise?.[tube % mount.side.length] ?? 0;
+  return { x:cx+Math.sin(aim)*forward+Math.cos(aim)*lateral, z:cz+Math.cos(aim)*forward-Math.sin(aim)*lateral,
+    y:base+mount.height+rise+(cells ? Math.floor(tube/cells.row)*cells.high : turret == null ? 0 : TURRET_RISE[turret]), lateral };
 }
 
 type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number };
@@ -190,7 +191,7 @@ export function fire(b: Battle, a: Actor, target: Actor) {
   if (a.noFire || (s.group === 4 && a.energy < VOLLEY_COST)) return;
   const critical = a.kind === 'owl' && b.time - a.lastFire >= 6;
   if (a.kind === 'lynx' && a.hidden) a.ambush = b.time + 2;
-  const gun = s.gun!;
+  const gun = s.gun!, [rounds,gap] = volley(a.kind);
   let rate = a.kind === 'jaguar' && !a.moving ? 2 : 1;
   if (a.kind === 'coyote' && (target.spec.group === 0 || target.spec.group === 3) &&
       b.actors.some(c => c !== a && c.side === a.side && c.kind === 'coyote' && c.target === target &&
@@ -211,20 +212,25 @@ export function fire(b: Battle, a: Actor, target: Actor) {
       else shot(scatter({ x:target.x+target.stepX*15, z:target.z+target.stepZ*15 },world(.35)),null,s.damage/2,{ delay:i*.14, tube:i });
     }
   } else if (gun === 'salvo') {
-    const n = a.kind === 'octopus' ? 8 : 10, pause = .075;
-    a.salvoEnd = b.time + (n-1)*pause;
-    for (let i=0;i<n;i++) shot(scatter(target,world(.8)),null,s.damage/n,{ delay:i*pause, tube:i });
+    const bow = a.kind === 'octopus' ? BOW_GUNS : [], n = rounds+bow.length;
+    a.salvoEnd = b.time + (rounds-1)*gap;
+    for (let i=0;i<rounds;i++) shot(scatter(target,world(.8)),null,s.damage/n,{ delay:i*gap, tube:i });
+    for (const [i,delay] of bow.entries()) shot(scatter(target,world(.6)),null,s.damage/n,{ delay, tube:i },'naval');
   } else if (a.kind === 'artemis') {
-    const list = flock(b,a,target,4);
-    for (let i=0;i<4;i++) { const u = list[i%list.length]; shot(u,u,s.damage,{ delay:i*.12, tube:i }); }
-    a.salvoEnd = b.time + .36;
+    const list = flock(b,a,target,rounds);
+    for (let i=0;i<rounds;i++) { const u = list[i%list.length]; shot(u,u,s.damage,{ delay:i*gap, tube:i }); }
+    a.salvoEnd = b.time + (rounds-1)*gap;
   } else if (gun === 'torpedo') {
     // Torpedoes need water all the way. Targets ashore get a missile.
     shot(target,target,s.damage,{},isShip(target.kind) ? 'torpedo' : 'rocket');
     if (a.kind === 'piranha') a.boost = b.time + 3;
+  } else if (a.kind === 'jaguar') {
+    for (let i=0;i<rounds;i++) shot(target,target,s.damage,{ delay:i*gap, tube:i });
+  } else if (a.kind === 'dragonfly' && a.fired%5 === 0) {
+    // Every fifth round is a rocket from one of the pods.
+    shot(target,target,s.damage,{ tube:a.fired/5 },'rocket');
   } else {
     shot(target,target,s.damage * (critical ? 1.25 : a.ambush > b.time ? 1.5 : 1),{ pierce:critical ? .3 : 0 });
-    if (a.kind === 'jaguar') shot(target,target,s.damage,{ delay:.1 });
     if (a.kind === 'ares' && a.fired%5 === 0) shot(target,target,s.damage*.3,{},'grenade',world(1.8));
   }
   a.reload = s.cycle / rate + Math.max(-STEP,a.reload);
@@ -259,7 +265,8 @@ export function broadside(b: Battle, a: Actor) {
     const off = shortTurn(aim-gun.turn);
     gun.turn += clamp(off,-STEP*1.7,STEP*1.7);
     if (!gun.target || gun.reload > 0 || Math.abs(off) > .12) continue;
-    for (let k=0;k<2;k++) launch(b,a,gun.target,gun.target,'naval',a.spec.damage/2,a.spec.splash,{ tube:k, turret:i, delay:k*.09 });
+    const [rounds,gap] = volley(a.kind);
+    for (let k=0;k<rounds;k++) launch(b,a,gun.target,gun.target,'naval',a.spec.damage/rounds,a.spec.splash,{ tube:k, turret:i, delay:k*gap });
     gun.reload = a.spec.cycle*(.96+i*.04);
     gun.kick = 1;
     a.kick = 1;

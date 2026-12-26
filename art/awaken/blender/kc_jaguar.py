@@ -1,5 +1,5 @@
 """Jaguar, the heavy tank: a toothed plough, blocks of reactive armour, missile
-boxes on the cheeks and the thickest gun the Kháng Chiến can cast."""
+boxes on the cheeks and a pair of heavy guns that fire one after the other."""
 from kc_fleet import *
 
 white = material('white', 0xeee9da, .55, wear=.5, dust=.1, edge=.008)
@@ -82,11 +82,17 @@ redstar(.0, 1.158, -.22, .1)
 net([(.42, 1.1, -.2), (-.44, 1.08, .05), (.0, 1.02, -.62), (-.4, .99, -.45), (.45, 1.05, .22)], 3, .16)
 pennant(1, -.36, 1.05, -.42, 1.0, parent='turret')
 bone('gun', (0, .985, .56), 'turret')
-solid([(s * a, y, z) for s in both for a, y, z in ((.13, .87, .5), (.13, 1.1, .5), (.1, .9, .74), (.1, 1.07, .74))], dark, .02)
-box(0, 1.1, .56, .2, .05, .16, canvas, .016)
-cyl((0, .985, .6), (0, .985, .86), .165, dark, .13, n=18, bevel=.02)
-cannon('barrel0', 0, .985, .72, 1.9, .092, k=.34)
-for q in both:
-    box(q * .098, .985, 2.55, .07, .13, .2, dark, .015)
-box(0, 1.115, 1.0, .1, .06, .22, dark, .012)
+# One wide mantlet for both guns, each with its own sleeve.
+solid([(s * a, y, z) for s in both for a, y, z in ((.33, .85, .48), (.33, 1.11, .48), (.29, .88, .76), (.29, 1.085, .76))], dark, .03)
+box(0, 1.11, .56, .46, .05, .16, canvas, .016)
+box(0, .985, .8, .1, .15, .1, paint, .012)
+for i, s in enumerate(both):
+    bone('gun')
+    x = s * .165
+    cyl((x, .985, .6), (x, .985, .88), .148, dark, .122, n=18, bevel=.02)
+    cannon(f'barrel{i}', x, .985, .72, 1.9, .084, extractor=.5, k=.42)
+    for q in both:
+        box(x + q * .088, .985, 2.55, .06, .12, .2, dark, .015)
+    bone(f'barrel{i}')
+    cyl((x, .985, 1.36), (x, .985, 1.41), .108, red, n=16)
 finish('kc-jaguar', scale=1.14)

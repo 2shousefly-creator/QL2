@@ -38,8 +38,9 @@ export const MINE_GLOW = 1;
 // Local muzzle coordinates shared by the meshes and weapon simulation. The
 // barrels of one gun fire in turn from each `side`. `forward` is measured from
 // the ring the weapon turns on, which sits `pivot` ahead of the hull's middle.
-// A launcher fills its cells row by row.
-type Mount = { side: readonly number[]; height: number; forward: number; pivot?: number; cells?: { row: number; wide: number; high: number } };
+// `rise` and `reach` set a barrel apart from `height` and `forward`. A
+// launcher fills its cells row by row.
+export type Mount = { side: readonly number[]; rise?: readonly number[]; reach?: readonly number[]; height: number; forward: number; pivot?: number; cells?: { row: number; wide: number; high: number } };
 const single = (height: number, forward: number, pivot = 0): Mount => ({ side: [0], height, forward, pivot });
 const twin = (offset: number, height: number, forward: number, pivot = 0): Mount => ({ side: [-offset,offset], height, forward, pivot });
 const block = (row: number, wide: number, high: number, height: number, forward: number, pivot = 0): Mount =>
@@ -49,20 +50,27 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
   bunkers: { kc: twin(.85,2.42,5.26), ld: twin(.77,2.33,5.06) },
   sam: twin(.997,3.04,1.61), bastion: twin(1.5,.75,1.5),
   lynx: single(1.05,.86), scorpion: single(1.12,.72), owl: single(.24,1.55),
-  coyote: single(1.38,1.18,-.56), armadillo: single(.99,1.83,.3), jaguar: single(1.12,2.98,.02),
-  porcupine: twin(.25,1.36,1.82,-.74), mammoth: single(4.28,2.57,-.55), salamander: twin(.44,2.24,.39,-.66),
-  dragonfly: single(-.29,1.7), hawk: twin(.62,-.055,.2), leviathan: twin(.07,-.26,1.66),
+  coyote: single(1.38,1.18,-.56), armadillo: single(.99,1.83,.3), jaguar: twin(.188,1.12,2.98,.02),
+  porcupine: { side: [-.25,.25,-.25,.25], rise: [.13,-.13,-.13,.13], height: 1.36, forward: 1.82, pivot: -.74 }, mammoth: single(4.28,2.57,-.55), salamander: twin(.44,2.24,.39,-.66),
+  dragonfly: single(-.29,1.7), hawk: twin(.62,-.055,.2), 
+  leviathan: { side: [-.07,.62,.07,-.62], rise: [0,.28,0,.28], reach: [0,-.86,0,-.86], height: -.26, forward: 1.66 },
   piranha: twin(.36,.5,1.15), octopus: block(4,.24,.16,1.12,.42), orca: single(.08,2.95),
   ares: single(1.08,.9), tyr: single(1.35,.7), vulcan: single(.95,1.05),
   heimdall: twin(.3,1.46,1.12,-.12), mars: single(1.24,2.62,-.16), zeus: twin(.84,1.33,2.71,-.04),
-  artemis: twin(.52,2.1,.5,-.12), apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(.98,1.96,1.62),
-  horus: twin(.52,-.11,.5), valkyrie: twin(.9,-.05,0), seraphim: twin(.13,-.12,2.2),
-  triton: single(.73,.74,.76), njord: single(1,1.4,1.34), neptune: twin(.24,.96,1.62),
+  artemis: { side: [-.52,.52,-.52,.52], rise: [.1,.1,-.11,-.11], height: 2.1, forward: .5, pivot: -.12 }, apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(.98,1.96,1.62),
+  horus: { side: [-.582,.582,-.458,.458], height: -.11, forward: .5 }, valkyrie: twin(.9,-.05,0), 
+  seraphim: { side: [-.125,.48,.125,-.48], reach: [0,-2,0,-2], height: -.12, forward: 2.2 },
+  triton: twin(.04,.73,.74,.76), njord: single(1,1.4,1.34), neptune: twin(.24,.96,1.74),
 };
-// Launch tubes of a secondary battery, on the upper hull.
+// Where the second weapon of a unit fires from.
 export const racks: Partial<Record<Kind, Mount>> = {
-  atlas: twin(.52,2.95,-.25), njord: twin(.2,1.5,-1.15), bastion: twin(.55,2.6,.7),
+  atlas: twin(.52,2.95,-.25), njord: twin(.2,1.5,-1.15), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
 };
+// Rounds of one volley and the seconds between them.
+export const volley = (k: Kind): readonly [rounds: number, gap: number] => k === 'jaguar' || k === 'neptune' ? [2,.16] : k === 'artemis' ? [4,.12] :
+  k === 'octopus' ? [8,.075] : k === 'apollo' ? [10,.075] : [1,0];
+// The bow guns of the Octopus join in behind its rockets.
+export const BOW_GUNS = [.7,.86] as const;
 // Where each turret of the battleship stands along the hull, and how far its
 // guns look over the ones in front.
 export const TURRETS = [2.05,.72,-2.1] as const;
@@ -211,9 +219,9 @@ export const SPECS: Record<Kind, Profile> = {
     [1900,34,115,5.2,52,6.5,70,1.2], [35,100,100,0,0,90,80], { mobile: true },
     'Bơi qua sông biển để đánh vào sườn và phía sau, không cần qua cầu.',
     ['Lội Nước','Đi được trên sông và biển với 60% tốc độ.']),
-  jaguar: troop('Jaguar', 'Pháo Tăng Trận Địa', 'kc', 5, 'cannon', 'Pháo tăng 100 mm', 355, 4, 24,
+  jaguar: troop('Jaguar', 'Pháo Tăng Trận Địa', 'kc', 5, 'cannon', 'Pháo đôi 100 mm', 355, 4, 24,
     [2400,56,146,6,20,8.5,60,1.5], [30,100,100,0,0,100,90], { mobile: true, cloak: { after: 5, where: 'still' } },
-    'Đậu ở vị trí tốt, chờ địch vào tầm. Mỗi loạt 2 viên, mỗi viên gây 100% hỏa lực.',
+    'Đậu ở vị trí tốt, chờ địch vào tầm. Hai nòng khai hỏa nối nhau, mỗi viên gây 100% hỏa lực.',
     ['Vào Trận Địa','Đứng yên thì tầm bắn thêm 2 ô và bắn nhanh gấp đôi.'],
     ['Phủ Lưới','Đứng yên và ngừng bắn 5 giây thì ẩn.']),
   porcupine: troop('Porcupine', 'Pháo Phòng Không', 'kc', 6, 'flak', 'Pháo 4 nòng 23 mm', 170, 3, 17,
@@ -238,7 +246,7 @@ export const SPECS: Record<Kind, Profile> = {
     [1350,20,225,10.6,70,12,385,1.2], [35,35,35,100,100,35,35], {},
     '6 tên lửa mỗi loạt, tốn 5 năng lượng. Bay 20 ô tốn 5 năng lượng. Dưới 5 tự về Sân Bay để nạp đầy 100 và hồi máu.',
     ['Đánh Úp','Loạt đầu tiên của mỗi lần cất cánh gây thêm 50% sát thương lên máy bay.']),
-  leviathan: troop('Leviathan', 'Tàu Bay Mẹ', 'kc', 11, 'burst', 'Dàn súng máy hông', 1450, 15, 44,
+  leviathan: troop('Leviathan', 'Tàu Bay Mẹ', 'kc', 11, 'burst', 'Súng máy mũi và hông', 1450, 15, 44,
     [4900,53,380,7.2,68,9.5,54,1.4], [100,100,100,100,0,100,100], { limit: 1 },
     'Tàu bay khổng lồ đứng xa thả drone cảm tử, súng chỉ để tự vệ.',
     ['Bầy Drone','Cứ 8 giây tự thả 4 drone cảm tử vào mục tiêu mặt đất hoặc tàu trong 9 ô, mỗi chiếc gây 60% hỏa lực.'],
@@ -247,7 +255,7 @@ export const SPECS: Record<Kind, Profile> = {
     [980,13,176,5.7,34,7,110,1.5], [40,30,30,0,0,50,100], { mobile: true },
     'Lao thành bầy vào tàu lớn, phóng ngư lôi rồi chạy.',
     ['Phóng Rồi Chạy','Sau mỗi phát ngư lôi chạy nhanh hơn 30% trong 3 giây.']),
-  octopus: troop('Octopus', 'Tàu Pháo Giả Dạng', 'kc', 13, 'salvo', 'Dàn 8 rocket', 275, 4, 22,
+  octopus: troop('Octopus', 'Tàu Pháo Giả Dạng', 'kc', 13, 'salvo', 'Dàn 8 rocket và pháo mũi', 275, 4, 22,
     [1700,27,430,11,15,9,54,1.6], [100,80,80,0,0,100,75], { brace: 1, cloak: { after: 6, where: 'calm' } },
     'Trông như tàu cá, trà trộn sát bờ địch rồi bất ngờ bắn 8 rocket vào căn cứ.',
     ['Giả Dạng','Ngừng bắn 6 giây thì trông như tàu cá và địch không nhắm bắn.']),
@@ -303,12 +311,12 @@ export const SPECS: Record<Kind, Profile> = {
     [1650,31,540,4.6,26,11,330,2.3], [80,100,100,40,40,100,100], {},
     '2 bom mỗi loạt, tốn 5 năng lượng. Bay 20 ô tốn 5 năng lượng. Dưới 5 tự về Sân Bay để nạp đầy 100 và hồi máu.',
     ['Bom Xuyên Phá','Gây thêm 40% sát thương lên công trình.']),
-  seraphim: troop('Seraphim', 'Pháo Hạm Bay', 'ld', 11, 'burst', 'Pháo tự động đôi', 1520, 15, 46,
+  seraphim: troop('Seraphim', 'Pháo Hạm Bay', 'ld', 11, 'burst', 'Pháo tự động mũi và hông', 1520, 15, 46,
     [5500,64,500,5.8,54,8.5,45,1.6], [100,100,100,100,100,100,100], { limit: 1 },
     'Bay chậm trên đầu quân nhà, dội hỏa lực xuống mọi thứ phía dưới.',
     ['Trừng Phạt','Cứ 12 giây giao tranh tự thả 6 đầu đạn xuống mục tiêu mặt đất gần nhất, tổng 120% hỏa lực.'],
     ['Vỏ Dày','Giảm 20% sát thương trực diện từ đạn thường.']),
-  triton: troop('Triton', 'Tàu Tuần Tra', 'ld', 12, 'burst', 'Pháo tự động 30 mm', 155, 2, 13,
+  triton: troop('Triton', 'Tàu Tuần Tra', 'ld', 12, 'burst', 'Pháo đôi 30 mm', 155, 2, 13,
     [1320,22,56,4.7,96,8,66,1.4], [100,40,35,60,0,40,90], { mobile: true, detect: 5 },
     'Hộ tống tàu lớn, soi tàu ngầm và quét lính trên bờ.',
     ['Sóng Âm','Phát hiện tàu ẩn và quân ẩn trong 5 ô.']),

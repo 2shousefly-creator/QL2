@@ -50,34 +50,31 @@ function sprites() {
     }
   }
   ctx.putImageData(data, 0, 0);
-  // Fins, two-stage casing and ceramic nose for the heavy missile. Paint
-  // once in the shared sprite atlas so neither launch nor flight adds a mesh.
+  // A slender missile: steel casing lit from above, swept fins, a painted
+  // band and a dark seeker. Soft shading instead of outlines.
   ctx.save();
-  ctx.translate(MISSILE*n,0);
-  const alloy = ctx.createLinearGradient(0,39,0,89);
-  alloy.addColorStop(0,'#778490');
-  alloy.addColorStop(.32,'#ffffff');
-  alloy.addColorStop(.6,'#d2dde2');
-  alloy.addColorStop(1,'#4d5765');
-  ctx.strokeStyle = '#242a36';
-  ctx.lineWidth = 5;
-  ctx.lineJoin = 'round';
-  for (const sign of [-1,1]) {
-    ctx.fillStyle = '#e35829';
+  ctx.translate(MISSILE*n,64);
+  const metal = (top: number, dark: string, mid: string, light: string) => {
+    const g = ctx.createLinearGradient(0,-top,0,top);
+    g.addColorStop(0,mid); g.addColorStop(.28,light); g.addColorStop(.62,mid); g.addColorStop(1,dark);
+    return g;
+  };
+  const shape = (fill: string | CanvasGradient, ...points: number[]) => {
+    ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.moveTo(8,64+sign*15); ctx.lineTo(6,64+sign*57);
-    ctx.lineTo(22,64+sign*57); ctx.lineTo(49,64+sign*15);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1]);
+    ctx.closePath(); ctx.fill();
+  };
+  for (const q of [-1,1]) {
+    shape(q < 0 ? '#8b959c' : '#4c565e',5,q*13,3,q*38,13,q*38,33,q*13);
+    shape(q < 0 ? '#98a2a8' : '#59636b',70,q*13,75,q*27,81,q*27,92,q*13);
   }
-  ctx.fillStyle = alloy;
-  ctx.beginPath();
-  ctx.moveTo(7,42); ctx.lineTo(89,42);
-  ctx.quadraticCurveTo(108,45,124,64);
-  ctx.quadraticCurveTo(108,83,89,86);
-  ctx.lineTo(7,86); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#273641'; ctx.fillRect(21,42,7,44); ctx.fillRect(79,42,5,44);
-  ctx.fillStyle = '#ff5428'; ctx.fillRect(66,42,9,44);
-  ctx.fillStyle = '#ffecd0'; ctx.fillRect(9,51,97,4);
+  shape(metal(15,'#59646c','#aeb8be','#f2f5f6'),7,-14,94,-14,94,14,7,14);
+  shape('#22272b',2,-11,8,-13,8,13,2,11);
+  shape(metal(15,'#7c2a18','#c4472a','#ee8a63'),60,-14,69,-14,69,14,60,14);
+  shape(metal(15,'#30373c','#626d74','#a4aeb4'),30,-14,33,-14,33,14,30,14);
+  ctx.fillStyle = metal(15,'#23282c','#4b555c','#9ba6ad');
+  ctx.beginPath(); ctx.moveTo(94,-14); ctx.quadraticCurveTo(114,-11,125,0); ctx.quadraticCurveTo(114,11,94,14); ctx.closePath(); ctx.fill();
   ctx.restore();
   // A suicide drone from above: crossed arms, four rotor discs, a warhead.
   ctx.save();
@@ -838,21 +835,21 @@ export class Effects {
       part(HALO,-length*.52,length*1.9,length*1.4,flame,.85,1);
       part(BEAM,-length*.95*flick,length*1.35*flick,length*.36,flame,1,1);
       part(BEAM,-length*.7,length*.75,length*.18,core,1,1);
-      part(MISSILE,0,length,length*.44,0xffffff,1,0);
+      part(MISSILE,0,length*1.15,length*.5,0xffffff,1,0);
     };
     const smoke = (gap: number, size: number, life: number, tint = 0xdedad2, opacity = .62) => this.trail(s,dt,delay,pace,gap/(this.volumes.load > .8 ? .4 : 1),() => {
-      this.cloud('puff',s.x-ux*size,s.y-uy*size,s.z-uz*size,size*(.8+Math.random()*.4),life*(.8+Math.random()*.4),tint,{ growth:size*2.3, opacity, vx:.35, vy:.35 });
+      this.cloud('puff',s.x-ux*size*1.6,s.y-uy*size*1.6,s.z-uz*size*1.6,size*(.75+Math.random()*.35),life*(.75+Math.random()*.5),tint,{ growth:size*(2.2+Math.random()), opacity, vx:.35+(Math.random()-.5)*.5, vy:.3+Math.random()*.25, vz:(Math.random()-.5)*.5 });
     });
     switch (gun) {
       case 'fusion':
         missile(2.5,0xff7a24);
         part(HALO,.2,4.6+.5*Math.sin(s.age*58),4.4,0xff4a1c,.55,1);
-        smoke(.62,.5,1.25,0xd2c6b6,.78);
-        this.trail(s,dt,delay,pace,1.1,() => { this.cloud('air',s.x-ux*1.5,s.y-uy*1.5,s.z-uz*1.5,.62,.42,0x8f8478,{ heat:1.3, to:.7 }); });
+        smoke(.46,.52,1.5,0xc9bdae,.66);
+        this.trail(s,dt,delay,pace,.8,() => { this.cloud('air',s.x-ux*1.7,s.y-uy*1.7,s.z-uz*1.7,.55+Math.random()*.25,.5,0x6d6259,{ heat:.86, growth:.5, to:.8 }); });
         return;
-      case 'rocket': missile(1.35,0xff8a2e); smoke(1,.34,.95); return;
-      case 'plasma': missile(.95,0xffa65a); smoke(1.6,.22,.8,0xf1f4f6,.5); return;
-      case 'salvo': missile(1,0xff7d28); smoke(1.25,.3,.95,0xcfc9bf,.55); return;
+      case 'rocket': missile(1.45,0xff8a2e); smoke(.62,.32,1.15,0xdedad2,.54); return;
+      case 'plasma': missile(.95,0xffa65a); smoke(1,.21,.95,0xf1f4f6,.44); return;
+      case 'salvo': missile(1,0xff7d28); smoke(.85,.28,1.1,0xcfc9bf,.48); return;
       case 'howitzer':
         part(HALO,0,1.5,1.2,0xffa352,.8,1);
         part(BEAM,0,1.15,.42,0x2c2a28,1,0); part(BEAM,.12,.8,.16,0xffc27a,1,.8);

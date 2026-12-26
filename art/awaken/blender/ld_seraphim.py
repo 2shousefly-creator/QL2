@@ -97,6 +97,7 @@ for s, side in ((1, 'L'), (-1, 'R')):
     bone('side' + side, (s * .46, -.12, -.5), 'body')
     ball(s * .46, -.12, -.5, .17, .16, .17, graphite, 14, 8)
     solid([(s * .46 + q * a, y - .08, z - .4) for q in both for a, y, z in ((.13, -.1, -.1), (.13, .06, -.1), (.1, -.1, .12), (.1, .04, .1))], hull_, .01)
+    bone('barrel2' if s > 0 else 'barrel3', (s * .46, -.12, -.35), 'side' + side, k=.12)
     for d in (-.05, .05):
         cyl((s * .46 + d, -.12, -.35), (s * .46 + d, -.12, .12), .022, graphite, n=8)
         cyl((s * .46 + d, -.12, .08), (s * .46 + d, -.12, .16), .032, steel, n=8)

@@ -84,12 +84,14 @@ for s, side in ((1, 'L'), (-1, 'R')):
     cyl((s * .4, .02, .1), (s * .62, .02, .1), .14, plain, .12, n=14)
     bone('side' + side, (s * .62, .02, .1), 'body')
     ball(s * .62, .02, .1, .15, .15, .15, green, 14, 8)
+    bone('barrel2' if s > 0 else 'barrel3', (s * .62, .02, .18), 'side' + side, k=.12)
     for d in (-.05, .05):
         cyl((s * .62 + d, .02, .18), (s * .62 + d, .02, .72), .022, dark, n=8)
         cyl((s * .62 + d, .02, .7), (s * .62 + d, .02, .8), .032, dark, n=9)
 bone('gun', (0, -.24, .98), 'body')
 ball(0, -.25, .98, .16, .13, .16, dark, 12, 7)
-for s in both:
+for i, s in enumerate(both):
+    bone(f'barrel{i}', (s * .07, -.26, 1.02), 'gun', k=.12)
     cyl((s * .07, -.26, 1.02), (s * .07, -.26, 1.56), .026, dark, n=8)
     cyl((s * .07, -.26, 1.54), (s * .07, -.26, 1.66), .036, dark, n=9)
 # Four motors on outriggers push it along.

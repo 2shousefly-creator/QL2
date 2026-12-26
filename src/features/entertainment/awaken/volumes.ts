@@ -176,9 +176,15 @@ export class Debris {
   private tint = new T.Color();
 
   constructor(scene: T.Scene) {
-    this.mesh = new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),SHARDS);
+    // A bent, torn plate rather than a brick.
+    const plate = new T.BufferGeometry();
+    plate.setAttribute('position',new T.Float32BufferAttribute([-.5,.1,-.34, .12,.5,-.5, .52,-.1,-.06, .2,.2,.5, -.42,-.3,.3, .04,-.5,.06],3));
+    plate.setIndex([0,3,1, 1,3,2, 0,4,3, 5,2,3, 5,3,4, 5,4,0, 5,0,1, 5,1,2]);
+    const bare = plate.toNonIndexed();
+    bare.computeVertexNormals();
+    this.mesh = new T.InstancedMesh(bare,new T.MeshStandardMaterial({ roughness:.62, metalness:.35, side:T.DoubleSide }),SHARDS);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    for (let i=0;i<SHARDS;i++) this.mesh.setColorAt(i,this.tint.setHex([0x26231f,0x3b3733,0x5a4a3a,0x191817][i%4]));
+    for (let i=0;i<SHARDS;i++) this.mesh.setColorAt(i,this.tint.setHex([0x4b4640,0x8a8478,0x6b4f38,0x2f2c29,0xa8a59b,0x5b5d45,0x7a3a24][i%7]));
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
@@ -187,7 +193,7 @@ export class Debris {
 
   burst(x: number, y: number, z: number, n: number, power: number, size: number) {
     for (let i=0;i<n;i++) {
-      const p = this.list[this.next++%SHARDS], a = Math.random()*6.28, v = power*(.35+Math.random()*.9), s = size*(.35+Math.random());
+      const p = this.list[this.next++%SHARDS], a = Math.random()*6.28, v = power*(.35+Math.random()*.9), s = size*(.2+Math.random()**2*.9);
       Object.assign(p,{ x, y, z, vx:Math.cos(a)*v, vz:Math.sin(a)*v, vy:power*(.7+Math.random()*1.25), a:a, b:a*2, va:(Math.random()-.5)*22, vb:(Math.random()-.5)*22,
         sx:s*(.4+Math.random()), sy:s*.22*(1+Math.random()), sz:s*(.4+Math.random()*.8), age:0, life:2.6+Math.random()*3 });
     }
