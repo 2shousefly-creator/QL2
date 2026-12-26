@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
-import { Rig, articulate, type Bone } from './rig';
+import { Rig, articulate, type Bone, type Ends } from './rig';
 import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 
 // Every unit and building is modelled in Blender. Sources and the export
@@ -13,7 +13,7 @@ const FOLDER = '/games/awaken/models/';
 const GARRISON = new Set<Kind>(['ares','scorpion','armadillo','zeus','porcupine','dragonfly']);
 
 // `reach` is how far the body of a building extends from its centre.
-export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; map: T.Texture; metal: number; reach: number };
+export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; ends: Ends; map: T.Texture; metal: number; reach: number };
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
 export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
@@ -47,6 +47,24 @@ function rigged(mesh: T.Mesh, geometry: T.BufferGeometry) {
   }
   geometry.setAttribute('bone', new T.BufferAttribute(bone, 1));
   geometry.setAttribute('belt', new T.BufferAttribute(belt, 2));
+}
+
+// The foremost and the hindmost point of every part. Rounds leave a barrel
+// right there, however the pose has turned it.
+function extremes(geometry: T.BufferGeometry, count: number): Ends {
+  const at = geometry.getAttribute('position'), bone = geometry.getAttribute('bone');
+  const far = new Float64Array(count * 2).fill(-Infinity), sum = new Float64Array(count * 8);
+  for (let i = 0; i < at.count; i++) for (const s of [0, 1]) {
+    const k = bone.getX(i) * 2 + s;
+    far[k] = Math.max(far[k], s ? -at.getZ(i) : at.getZ(i));
+  }
+  for (let i = 0; i < at.count; i++) for (const s of [0, 1]) {
+    const k = bone.getX(i) * 2 + s;
+    if ((s ? -at.getZ(i) : at.getZ(i)) < far[k] - .03) continue;
+    sum[k * 4] += at.getX(i); sum[k * 4 + 1] += at.getY(i); sum[k * 4 + 2] += at.getZ(i); sum[k * 4 + 3]++;
+  }
+  const end = (k: number) => [0, 1, 2].map(n => sum[k * 4 + n] / (sum[k * 4 + 3] || 1)) as [number, number, number];
+  return Array.from({ length: count }, (_, i) => [end(i * 2), end(i * 2 + 1)] as const);
 }
 
 // Buildings are loose groups that all turn about the centre: the body, a
@@ -114,7 +132,7 @@ async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Prom
   const body = groups.get('body') ?? (SPECS[kind].size ? geometry : undefined);
   body?.computeBoundingBox();
   const { min, max } = body?.boundingBox ?? new T.Box3(new T.Vector3(-1,0,-1), new T.Vector3(1,1,1));
-  return { geometry, coarse, rig, map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
+  return { geometry, coarse, rig, ends: extremes(geometry,rig.bones.length), map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
     reach: Math.max(-min.x,max.x,-min.z,max.z) };
 }
 

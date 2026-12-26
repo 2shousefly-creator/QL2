@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { SPECS, X, Z, descent, clamp, isShip, type Kind, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
-import { STEP, visible, elevation, type Actor, type Battle, type Impact } from './battle';
+import { STEP, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
 import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
@@ -12,7 +12,7 @@ import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { skinGhost, skinKey, skinMaterial, type Ruins, type Skins } from './skins';
 import { BoneStore, articulate, troupe, type Troupe } from './rig';
-import { Puppet, memory, type Memory } from './motion';
+import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
 
@@ -68,6 +68,8 @@ export class Battlefield {
   private stroke = new SelectionStroke(this.bones.map);
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
   private mines: Minefield;
+  // Rounds that have just left a gun, by the unit that fired them.
+  private firing = new Map<Actor, Shot[]>();
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
   private sun = new T.DirectionalLight();
   private landscape: Canyon;
@@ -170,7 +172,7 @@ export class Battlefield {
       // Even protruding base plates fit inside touching foundations. The
       // moving turret and barrel are free to overhang.
       const fit = spec.size && kind !== 'tower' && kind !== 'bunker' ? Math.min(2.9,(spec.radius-.025)/skin.reach) : 1;
-      batch = { ...crew, puppet: new Puppet(skin.rig,kind), fit };
+      batch = { ...crew, puppet: new Puppet(skin.rig,kind,skin.ends), fit };
       this.batches.set(key,batch);
     }
     return batch;
@@ -188,7 +190,7 @@ export class Battlefield {
       const skin = this.skins.get(skinKey(kind,b.factions[0]))!, crew = troupe(skin.geometry,skinGhost(skin,this.previewPaint,this.bones.map),1);
       crew.mesh.renderOrder = 2;
       this.scene.add(crew.mesh);
-      this.preview = { ...crew, kind, puppet: new Puppet(skin.rig,kind), actor: null };
+      this.preview = { ...crew, kind, puppet: new Puppet(skin.rig,kind,skin.ends), actor: null };
     }
     const {mesh,address,puppet} = this.preview!, {fit} = this.batch(kind,0,b.factions[0]);
     const yaw = kind === 'shipyard' ? b.field.seaward(point.x,point.z) : 0, base = this.bones.reserve(puppet.rig.bones.length);
@@ -247,6 +249,7 @@ export class Battlefield {
     }
     m.scale.set(fit,spec.size ? tall : fit,fit);
     m.updateMatrix();
+    if (!frozen && !dying) this.fire(a,puppet,m.matrix);
     const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < spec.hp*.35 ? damaged : normal;
     mesh.setMatrixAt(index,m.matrix);
     mesh.setColorAt(index,color);
@@ -254,6 +257,19 @@ export class Battlefield {
     mesh.count++;
     if (this.marked.has(a) && !dying) this.stroke.add(mesh,m.matrix,base,a);
     if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
+  }
+
+  // Note where the barrel of the pose just drawn lets go of each new round.
+  private fire(a: Actor, puppet: Puppet, matrix: T.Matrix4) {
+    const place = (gun: NonNullable<Actor['spec']['gun']>, tube: number, turret?: number) => {
+      const o = puppet.muzzle(a.faction,gun,tube,turret,{} as Muzzle), p = this.slope.set(o.x,o.y,o.z).applyMatrix4(matrix);
+      o.x = p.x; o.y = p.y; o.z = p.z;
+      p.set(o.ux,o.uy,o.uz).transformDirection(matrix);
+      o.ux = p.x; o.uy = p.y; o.uz = p.z;
+      return o;
+    };
+    for (const s of this.firing.get(a) ?? []) this.vfx.muzzles.set(s,place(s.gun,s.tube ?? 0,s.turret));
+    if (a.kind === 'vulcan') this.vfx.nozzles.set(a,place('flame',0));
   }
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
@@ -272,6 +288,7 @@ export class Battlefield {
       if (this.wrecks.length >= 44) this.wrecks.shift();
       this.wrecks.push({ actor:e.wreck, start:now });
     }
+    this.draw(b,delay,plan);
     this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
     const shake = this.reduced ? 0 : this.vfx.shake;
     v.shakeX = shake * Math.sin(now * 171);
@@ -297,6 +314,24 @@ export class Battlefield {
       shadow.updateProjectionMatrix();
     }
 
+    this.emphasis.finish();
+    this.mines.draw(b,now,v);
+    this.renderer.render(this.scene, cam);
+    this.stroke.render(this.renderer,cam,v.scale);
+  }
+
+  // Pose and place everybody. The effects come after, so that every round
+  // starts from the barrel as it is seen in this frame.
+  private draw(b: Battle, delay: number, plan: Placement | null) {
+    const v = this.view, now = b.time+delay;
+    this.firing.clear();
+    const launch = (s: Shot) => {
+      if (s.age+delay < 0 || s.age > .2 || this.vfx.muzzles.has(s)) return;
+      const list = this.firing.get(s.source);
+      if (list) list.push(s); else this.firing.set(s.source,[s]);
+    };
+    b.shots.forEach(launch);
+    for (const e of b.effects) if (e.round) launch(e.round);
     for (const batch of this.batches.values()) batch.mesh.count = 0;
     this.bones.begin();
     this.emphasis.begin(v);
@@ -320,10 +355,6 @@ export class Battlefield {
     this.drawPreview(b,plan);
     for (const { mesh, address } of this.batches.values()) this.upload(mesh,address);
     this.bones.upload();
-    this.emphasis.finish();
-    this.mines.draw(b,now,v);
-    this.renderer.render(this.scene, cam);
-    this.stroke.render(this.renderer,cam,v.scale);
   }
 
   private drawWarhead(a: Actor, now: number) {

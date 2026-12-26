@@ -205,14 +205,14 @@ export function plant(land: Landscape): Card[] {
   // Meadows grow in drifts, never as an even sprinkle.
   for (let i=0;i<flora.meadow;i++) {
     const cx = (rand()*2-1)*(X-1), cz = (rand()*2-1)*(Z-1), roll = rand();
-    const count = 2+Math.floor(rand()*7), spread = .7+rand()*2.2;
+    const count = 4+Math.floor(rand()*9), spread = .7+rand()*1.7;
     for (let j=0;j<count;j++) {
       const a = rand()*6.283, d = spread*Math.sqrt(rand()), x = cx+Math.cos(a)*d, z = cz+Math.sin(a)*d;
       if (!open(x,z) || near(x,z,.36)) continue;
       claim(x,z);
       const sprite: Sprite = roll < .62 ? pick(tufts,rand()) : roll < .7 ? 'flower0' : roll < .75 ? 'flower1' :
-        roll < .86 ? pick(['fern0','shrub2','grass1','grass0'] as const,rand()) : pick(['pebble0','pebble1','boulder2','boulder0','grass2'] as const,rand());
-      put(sprite,x,z,.62+rand()*.48,.7+rand()*.24,SMALL);
+        pick(['fern0','shrub2','grass1','grass0'] as const,rand());
+      put(sprite,x,z,.72+rand()*.5,.8+rand()*.24,SMALL);
     }
   }
   for (let i=0;i<flora.rocks;i++) {
@@ -337,9 +337,9 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     blot(x+(rand()-.5),z+(rand()-.5),2.3+rand()*1.3,1.9+rand(),EARTH,d < 2.4 ? .7 : .34);
   }
   for (const c of field.crates) blot(c.x,c.z,2.7,2.2,EARTH,.7);
-  for (let i=0;i<330;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,1.2+rand()*4.8,.9+rand()*3,EARTH,.24+rand()*.46);
+  for (let i=0;i<150;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,3.4+rand()*5.5,2.4+rand()*3.6,EARTH,.2+rand()*.3);
   // Damp hollows and rises keep wide meadows from looking flat.
-  for (let i=0;i<260;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,3+rand()*8,2+rand()*5,SHADE,.08+rand()*.2);
+  for (let i=0;i<190;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,5+rand()*9,3.4+rand()*6,SHADE,.06+rand()*.13);
   for (const r of land.ridges) {
     blot(r.x,r.z,r.radius*1.55,r.radius*1.5,EARTH,.72,.4);
     blot(r.x,r.z,r.radius*1.3,r.radius*1.25,WOOD,.7,.5);

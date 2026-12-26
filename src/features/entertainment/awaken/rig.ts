@@ -7,6 +7,9 @@ import * as T from 'three';
 // wheel steers.
 export type Bone = { name: string; parent: number; at: readonly [number, number, number]; r?: number; k?: number };
 
+// The front and rear end of each part in the resting model.
+export type Ends = readonly (readonly [front: Vec, back: Vec])[];
+
 const WIDTH = 2048, ROWS = 24, TEXELS = 4;
 const CAPACITY = WIDTH * ROWS / TEXELS;
 

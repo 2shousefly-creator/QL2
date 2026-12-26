@@ -184,7 +184,7 @@ export class Showroom {
     muzzle.y += lift;
     // Sights sit on the turret, the mast or the head where there is one.
     const eye = ['head','bridge','turret','part','dish'].map(n => skin.rig.bones[skin.rig.find(n)]).find(Boolean);
-    return { skin, crew, paint, puppet: new Puppet(skin.rig,kind), actor, memory: memory(), scale, lift, anchors: {
+    return { skin, crew, paint, puppet: new Puppet(skin.rig,kind,skin.ends), actor, memory: memory(), scale, lift, anchors: {
       body: new T.Vector3(reach*scale*.3,lift+(air ? 0 : height*.3),-reach*scale*.3),
       weapon: muzzle,
       top: eye ? new T.Vector3(eye.at[0]*scale,lift+Math.min(height*.9,(eye.at[1]+.3)*scale),eye.at[2]*scale) : new T.Vector3(0,lift+height*.8,-reach*scale*.08),

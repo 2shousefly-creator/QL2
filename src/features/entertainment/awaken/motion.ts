@@ -1,6 +1,6 @@
-import { BOW_GUNS, STRIKE_WARNING, SPECS, ascent, clamp, mounts, shortTurn, volley, type Kind, type Mount } from './arsenal';
+import { BOW_GUNS, STRIKE_WARNING, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { elevation, type Actor } from './battle';
-import { Armature, type Rig, type Vec } from './rig';
+import { Armature, type Ends, type Rig, type Vec } from './rig';
 
 // How a unit is drawn right now. Everything here is in model space, with the
 // muzzle towards +z, the left hand towards +x and the ground at y 0.
@@ -64,15 +64,17 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   }
   const engaged = !!a.target || f.now - a.lastFire < 1.4;
   m.run = towards(m.run, a.moving && Math.abs(m.speed) > .15 ? 1 : 0, dt, 11);
-  m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, 10);
+  m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, engaged ? 15 : 7);
   m.dig = towards(m.dig, a.digging > 0 ? 1 : 0, dt, 7);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
   // A disguise drops as soon as the crew runs to the guns.
   m.veil = clamp(m.veil + (a.hidden && a.posture < .05 ? dt : -dt) * 1.3, 0, 1);
   m.lift = towards(m.lift, a.posture, dt, 14);
   m.loaded = towards(m.loaded, a.reload < a.spec.cycle * .34 ? 1 : 0, dt, a.reload < a.spec.cycle * .34 ? 6 : 60);
-  const facing = a.moving ? f.yaw : f.aim, gap = shortTurn(facing - m.facing);
-  m.facing += clamp(gap, -dt * 9, dt * 9);
+  // A man on the move turns his body as far as it takes to hold the weapon on
+  // the target, and his legs carry him sideways or backwards.
+  const aside = shortTurn(f.aim - f.yaw), facing = a.moving ? f.yaw + Math.sign(aside) * Math.max(0, Math.abs(aside) - .8) : f.aim;
+  m.facing += clamp(shortTurn(facing - m.facing), -dt * 11, dt * 11);
   return dt;
 }
 
@@ -161,10 +163,13 @@ class Soldier {
 
   // Feet stay planted while they carry the body and swing through the air on
   // the way back, so they never slide over the ground.
-  private walk(m: Memory, dt: number) {
+  private walk(m: Memory, f: Frame, dt: number) {
+    // Which way the feet travel, seen from the hips.
+    let way = shortTurn(f.yaw - m.facing), gear = 1;
+    if (Math.abs(way) > 1.75) { way -= Math.sign(way) * Math.PI; gear = -1; }
     const s = this.stride, pace = Math.abs(m.speed) / this.k, jog = clamp((pace - 1.1) / 1.2, 0, 1);
     const length = clamp(.72 + pace * .44, .8, 2.05), planted = mix(.6, .4, jog), half = planted * length / 2;
-    m.cycle = wrap(m.cycle + m.speed / this.k * dt / length);
+    m.cycle = wrap(m.cycle + gear * m.speed / this.k * dt / length);
     for (const [at, shift, side] of [[LEFT, 0, 1], [RIGHT, .5, -1]] as const) {
       const p = wrap(m.cycle + shift);
       if (p < planted) {
@@ -178,7 +183,8 @@ class Soldier {
         s[at + 2] = -half + 2 * half * ease(t);
         s[at + 3] = mix(mix(.75, 1.15, jog), -.28, ease(t));
       }
-      s[at] = side * mix(.11, .08, jog);
+      s[at] = side * mix(.11, .08, jog) + s[at + 2] * Math.sin(way);
+      s[at + 2] *= Math.cos(way);
     }
     const swing = Math.sin(m.cycle * 2 * Math.PI + 1);
     s[HIP] = -.035 - .03 * jog + mix(.018, .04, jog) * Math.cos(m.cycle * 4 * Math.PI + .5);
@@ -190,7 +196,7 @@ class Soldier {
   pose(a: Actor, m: Memory, f: Frame, dt: number) {
     const { arm, now: p, style, k, at } = this;
     if (!this.armL || !this.armR || !this.legL || !this.legR) return;
-    const swing = this.walk(m, dt), t = f.now + a.id * 1.7, calm = (1 - m.run) * (1 - m.aimed);
+    const swing = this.walk(m, f, dt), t = f.now + a.id * 1.7, calm = (1 - m.run) * (1 - m.aimed);
     p.set(style.idle);
     blend(p, style.run, m.run, CHEST);
     blend(p, style.aim, m.aimed, CHEST, LEFT);
@@ -256,6 +262,11 @@ class Soldier {
 // Quick snap back and a slower return to battery.
 const recoil = (t: number, back = .05, out = .5) => t < 0 ? 0 : t < back ? t / back : Math.max(0, 1 - (t - back) / out) ** 2;
 
+// Where a round leaves a model: a point at rest, the part that carries it
+// and whether that part was modelled looking astern.
+type Outlet = { bone: number; at: Vec; astern: boolean };
+export type Muzzle = { x: number; y: number; z: number; ux: number; uy: number; uz: number };
+
 export class Puppet {
   readonly arm: Armature;
   private soldier: Soldier | null = null;
@@ -266,7 +277,9 @@ export class Puppet {
   private named = new Map<string, number>();
   private bore: number[]; private cell: number[];
   private legs;
-  constructor(readonly rig: Rig, readonly kind: Kind) {
+  private outlets = new Map<string, Outlet>();
+  private tail: Vec = [0, 0, 0];
+  constructor(readonly rig: Rig, readonly kind: Kind, private ends: Ends) {
     const arm = this.arm = new Armature(rig);
     this.body = rig.find('body'); this.turret = rig.find('turret'); this.gun = rig.find('gun'); this.part = rig.find('part');
     this.wheels = rig.series('w'); this.belts = [rig.find('beltL'), rig.find('beltR')];
@@ -301,12 +314,53 @@ export class Puppet {
     if (a.spec.size) { this.building(a, f, frozen); return f.yaw; }
     if (this.soldier) { this.soldier.pose(a, m, f, dt); return m.facing; }
     if (this.part >= 0) { arm.set(this.part, 0, 0, 0, 0, a.spec.air ? f.now * 31 : f.aim - f.yaw); return f.yaw; }
-    this.common(a, m, f);
     if (a.spec.air) this.flyer(a, m, f);
     else if (a.kind === 'atlas') this.walker(a, m, f, dt);
     else if (a.spec.group === 6) this.ship(a, m, f);
     else this.vehicle(a, m, f);
+    // Barrels and rounds ride on the turret, so they come after it.
+    this.common(a, m, f);
     return a.spec.air ? f.aim : f.yaw;
+  }
+
+  private outlet(faction: Faction, gun: Gun, tube: number, turret?: number): Outlet {
+    const { rig, kind, ends } = this, { bones } = rig;
+    const tip = (part: number, bone = bones[part].parent, astern = false): Outlet => ({ bone, at: ends[part][astern ? 1 : 0], astern });
+    const seat = (name: string, mount: Mount): Outlet => {
+      const n = tube % mount.side.length;
+      return { bone: Math.max(0, rig.find(name)), at: [mount.side[n], mount.height + (mount.rise?.[n] ?? 0), (mount.pivot ?? 0) + mount.forward + (mount.reach?.[n] ?? 0)], astern: false };
+    };
+    const second = gun !== SPECS[kind].gun, weapon = rig.find('weapon');
+    if (weapon >= 0) return tip(weapon, weapon);
+    if (turret != null) return tip(this.bone('barrel' + (2 * turret + tube % 2)), this.bone('gun' + turret), !!bones[this.bone('turret' + turret)].k);
+    if (gun === 'drone' || gun === 'nova' || gun === 'bomb') return { bone: this.body, at: [tube % 2 ? .2 : -.2, -.3, 0], astern: false };
+    if (kind === 'atlas') return second ? seat('chest', racks.atlas!) : tip(rig.find(tube & 1 ? 'spinL' : 'spinR'));
+    if (kind === 'octopus' && second) return tip(rig.find('bow' + tube % 2));
+    if (kind === 'bastion') return second ? tip(this.rounds[tube * (this.rounds.length >> 1)] ?? this.part) : seat('ring', mounts.bastion!);
+    if (second && racks[kind]) return seat('body', racks[kind]!);
+    if (kind === 'tower') return seat('part', mounts.towers[faction]);
+    if (kind === 'bunker') return tip(rig.find('tube' + tube % 2));
+    for (const [list, order] of [[this.barrels, this.bore], [this.rounds, this.cell]] as const) if (list.length) {
+      const n = tube % list.length, k = order.indexOf(n);
+      return tip(list[k < 0 ? n : k]);
+    }
+    if (this.gun >= 0) return tip(this.gun, this.gun);
+    const mount = mounts[kind as keyof typeof mounts] as Mount | undefined;
+    return mount ? seat(this.part >= 0 ? 'part' : 'body', mount) : { bone: Math.max(0, this.body), at: [0, SPECS[kind].height * .7, 0], astern: false };
+  }
+
+  // The mouth of a barrel in the pose just struck, in model space, and which
+  // way it points. Recoil and an empty launch tube do not move it.
+  muzzle(faction: Faction, gun: Gun, tube: number, turret: number | undefined, out: Muzzle) {
+    const key = gun + tube + ',' + turret, { arm, at, tail } = this;
+    let o = this.outlets.get(key);
+    if (!o) this.outlets.set(key, o = this.outlet(faction, gun, tube, turret));
+    const pivot = this.rig.bones[o.bone].at, x = o.at[0] - pivot[0], y = o.at[1] - pivot[1], z = o.at[2] - pivot[2];
+    arm.spot(o.bone, at, x, y, z);
+    arm.spot(o.bone, tail, x, y, z + (o.astern ? 1 : -1));
+    out.x = at[0]; out.y = at[1]; out.z = at[2];
+    out.ux = at[0] - tail[0]; out.uy = at[1] - tail[1]; out.uz = at[2] - tail[2];
+    return out;
   }
 
   // Which muzzle of the simulation each barrel or missile stands for. The

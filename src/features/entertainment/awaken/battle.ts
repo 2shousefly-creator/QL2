@@ -17,7 +17,7 @@ import { NEAR, POST, Sight, facing, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
 import { Landscape } from './landscape';
 import {
-  FLAT, LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, detectionOf, domeActive, fire, rangeOf, suppress,
+  LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, detectionOf, domeActive, fire, fixed, flat, rangeOf, suppress,
   type CombatState, type Mine,
 } from './combat';
 
@@ -25,7 +25,7 @@ export const STEP = 1 / 30;
 const MAX_QUEUE = 5;
 // How fast heavy mounts traverse, in radians per second.
 const SLEW: Partial<Record<Kind, number>> = {
-  coyote:6, armadillo:4.2, jaguar:3.8, mars:3.4, zeus:2.8, mammoth:1.7, apollo:1.7, salamander:2.2, atlas:3, bunker:3, octopus:2, njord:2.4, orca:9,
+  coyote:6, armadillo:4.2, jaguar:3.8, mars:3.4, zeus:2.8, mammoth:1.7, apollo:1.7, salamander:2.2, atlas:3, bunker:3, octopus:2, njord:2.4, orca:1.1,
 };
 type Army = { atlas: Actor | null; cash: number; income: number; count: number; kills: number; losses: number };
 export type Relay = Point & {
@@ -68,6 +68,8 @@ export type Shot = Point & {
   mode: 'aimed' | 'guided' | 'area'; miss: boolean; speed: number; launchRange: number;
   // Set when something stands in the way. The round ends there.
   wall?: Wall;
+  // Which barrel of its unit fired it, and in which gun house.
+  tube?: number; turret?: number;
 };
 export type Impact = Point & {
   type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean; wet?: boolean;
@@ -75,6 +77,8 @@ export type Impact = Point & {
   kind?: Kind; on?: number; from?: Point;
   // What stopped a round short of its target.
   wall?: Wall;
+  // The round that a muzzle flash belongs to.
+  round?: Shot;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
@@ -728,7 +732,7 @@ export class Battle {
   // Whether nothing solid stands between a flat-firing gun and its target.
   // Shells and missiles pass over whatever is in the way.
   aims(a: Actor, target: Actor) {
-    return a.spec.air || target.spec.air || !FLAT.has(a.spec.gun!) || this.sight.open(a,target);
+    return a.spec.air || target.spec.air || !flat(a) || this.sight.open(a,target);
   }
 
   // The same for the current target, looked up a few times a second.
@@ -773,7 +777,7 @@ export class Battle {
       const d = dist2(a,current);
       if (!alive(current) || !seenBy(current,a.side) ||
           (!(pursue && a.assisting) && d > (reach + current.radius)**2) || (!pursue && !this.clears(a,current))) {
-        if (alive(current) && !seenBy(current,a.side) && this.time-a.lastFire < 3 && FLAT.has(a.spec.gun!) && a.kind !== 'vulcan')
+        if (alive(current) && !seenBy(current,a.side) && this.time-a.lastFire < 3 && flat(a) && a.kind !== 'vulcan')
           a.lost = { x:current.x, z:current.z, until:this.time+2.2 };
         a.target = null;
         a.assisting = false;
@@ -856,11 +860,17 @@ export class Battle {
     a.moving = true;
   }
 
-  // Swing the weapon towards a bearing. Returns how far off it was.
+  // Swing the weapon towards a bearing. Returns how far off it still is. A
+  // hull that has to point the way itself comes round on the spot.
   private track(a: Actor, bearing: number) {
-    const turn = shortTurn(bearing - a.aim), rate = SLEW[a.kind] ?? (a.spec.group === 0 ? 8 : 4.6);
-    a.aim += clamp(turn, -STEP * rate, STEP * rate);
-    return turn;
+    const stuck = fixed(a.kind);
+    if (stuck && a.moving) a.aim = a.yaw;
+    const turn = shortTurn(bearing - a.aim), rate = stuck && a.moving ? 0 : SLEW[a.kind] ?? (a.spec.group === 0 ? 8 : 4.6);
+    const swing = clamp(turn, -STEP * rate, STEP * rate);
+    a.aim += swing;
+    if (stuck) a.yaw = a.aim;
+    // Homing torpedoes find the way from a rough bearing.
+    return Math.max(0,Math.abs(turn-swing)-(stuck ? .3 : 0));
   }
 
   // Kneel, lie down, raise a barrel or open a launcher, and the way back.
@@ -1000,7 +1010,7 @@ export class Battle {
     // Stay down between shots, then rise once the field is quiet.
     if (steady) this.pose(a,fits || !!spot || this.time-a.lastFire < 1.6);
     if (spot) {
-      if (a.reload <= 0 && !a.lift && (!s.brace || a.posture === 1) && Math.abs(turn) < .21) suppress(this,a,spot);
+      if (a.reload <= 0 && !a.lift && (!s.brace || a.posture === 1) && turn < .05) suppress(this,a,spot);
       return;
     }
     if (!fits || (a.moving && !s.mobile) || a.lift > 0) {
@@ -1009,7 +1019,8 @@ export class Battle {
     }
     a.locked += STEP;
     // A stable target can be aimed at during the last part of a reload.
-    if (a.reload <= 0 && a.locked >= (artillery(a.kind) ? .35 : 0) && (!s.brace || a.posture === 1) && Math.abs(turn) < .21) fire(this,a,gunTarget);
+    // Men need a moment to bring the weapon to the shoulder.
+    if (a.reload <= 0 && a.locked >= (artillery(a.kind) ? .35 : s.group === 0 ? .16 : 0) && (!s.brace || a.posture === 1) && turn < .05) fire(this,a,gunTarget);
   }
 
   step() {

@@ -18,6 +18,8 @@ const SPEEDS: Partial<Record<Gun, number>> = {
   burst: 48, flak: 54, sniper: 87, cannon: 31, pulse: 48, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
 };
 export const LEASH = world(4);
+// A torpedo tube in the bow only points where the hull does.
+export const fixed = (k: Kind) => k === 'orca';
 export const combatState = (kind: Kind, s: Profile) => ({
   fired: 0, barrel: 0, salvoEnd: 0, lastFire: -Infinity, locked: 0, lastHit: -Infinity, lastDamage: -Infinity,
   missileReload: 0, missileBarrel: 0, lastTargeted: -Infinity,
@@ -52,6 +54,8 @@ export const laterState = (kind: Kind) => ({
 export type CombatState = ReturnType<typeof combatState>;
 // Guns whose rounds fly straight and stop at the first thing in the way.
 export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','flak','sniper','cannon','pulse','flame']);
+// A rocket from the shoulder flies as straight as a shell.
+export const flat = (a: Actor) => FLAT.has(a.spec.gun!) || a.spec.gun === 'rocket' && a.spec.group === 0;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
   a.spec.airDefense && b?.spec.air && (b.spec.group === 4 || a.kind === 'njord' || a.kind === 'bastion') ? a.spec.airDefense.range :
     (a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0))*(uphill(a) ? 1.1 : 1);
@@ -139,9 +143,10 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
       toZ -= Math.sin(side)*offset;
     }
   }
-  if (!guided && !a.spec.air && !target?.spec.air && (gun === 'rocket' || gun === 'fusion' || FLAT.has(gun))) {
+  const level = FLAT.has(gun) || gun === 'rocket' && a.spec.group === 0;
+  if (!guided && !a.spec.air && !target?.spec.air && (gun === 'rocket' || gun === 'fusion' || level)) {
     const hit = b.sight.trace({x,z},{x:toX,z:toZ},b.sight.eyes(a),.4,(target?.radius ?? 0)+.7);
-    if (hit && FLAT.has(gun)) {
+    if (hit && level) {
       // The wall takes the round instead.
       toX = x+(toX-x)*hit.t; toZ = z+(toZ-z)*hit.t; toY = y+(toY-y)*hit.t;
       duration = Math.max(.05,duration*hit.t);
@@ -154,7 +159,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   }
   b.shots.push({
     ...(wall && {wall}), gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
-    arc, bend:gun === 'salvo' ? lateral*1.6 : gun === 'nova' ? (tube-2.5)*.84 : 0, pierce, age:-delay,
+    tube, turret, arc, bend:gun === 'salvo' ? lateral*1.6 : gun === 'nova' ? (tube-2.5)*.84 : 0, pierce, age:-delay,
     mode, speed, miss, launchRange:distance, duration:guided ? MISSILE_LIFE : duration,
     damage, splash:radius, target,
   });
@@ -594,7 +599,7 @@ export function advanceShots(b: Battle) {
     }
     if (launchFrame && visible(s.source)) {
       // One muzzle flash per launch, even for a multi-missile volley.
-      b.effects.push({type:'shot',x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,kind:s.source.kind,size:1,
+      b.effects.push({type:'shot',round:s,x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,kind:s.source.kind,size:1,
         vertical: s.gun === 'rocket' && !!s.source.spec.airDefense, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     }
     if (s.mode === 'guided') {

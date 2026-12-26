@@ -158,7 +158,8 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         // Half a step towards the sun, which stands low in the west.
         vec2 sunward=vec2(${(-.34/(EXTENT*2)).toFixed(6)},${(-.25/(DEPTH*2)).toFixed(6)});
         vec3 plan=vec3(texture2D(guide,sheet+bend).rg,texture2D(guide,sheet).b);
-        float fray=(close.r-.5)*.85+(texture2D(noise,p/2.3).g-.5)*.4;
+        // Only broad waves shape an edge. Fine ones would pepper it with holes.
+        float fray=(close.r-.5)*.6+(texture2D(noise,p/3.9).g-.5)*.2;
         // The same turf at two sizes and angles hides the repeat.
         vec3 lawn=texture2D(field,p/8.).rgb;
         vec3 other=texture2D(field,mat2(.8,.6,-.6,.8)*p/10.9+.41).rgb;
@@ -168,19 +169,19 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         vec4 swell=texture2D(noise,p/52.+.17), knoll=texture2D(noise,p/21.+.5);
         vec3 tussock=texture2D(noise,p/4.7+.6).rgb;
         float lit=clamp((swell.a-.5)*2.5+(knoll.a-.5)*2.6,-1.,1.);
-        float rise=swell.g*.7+knoll.g*.3+(close.b-.5)*.34+(tussock.g-.5)*.2+fray*.16;
-        lawn*=mix(mix(${glsl(lush)},${glsl(lawn[0])},smoothstep(.3,.47,rise)),${glsl(lawn[1])},smoothstep(.47,.68,rise));
+        float rise=swell.g*.72+knoll.g*.28+(close.b-.5)*.16+(tussock.g-.5)*.07+fray*.08;
+        lawn*=mix(mix(${glsl(lush)},${glsl(lawn[0])},smoothstep(.27,.49,rise)),${glsl(lawn[1])},smoothstep(.45,.72,rise));
         // Drier turf on open ground.
         lawn=mix(lawn,lawn*${glsl(dry)},smoothstep(.52,.76,wide.g+fray*.25)*.8);
         lawn*=1.+${clump.toFixed(3)}*(tussock.r-.5);
         vec3 leaves=texture2D(grove,p/7.3).rgb*${glsl(leaves)};
         vec3 earth=texture2D(track,p/8.).rgb;
         earth*=mix(${glsl(earth[0])},${glsl(earth[1])},smoothstep(.3,.7,close.g*.55+wide.b*.45));
-        float wood=smoothstep(.34,.66,plan.g+fray*.55);
-        float bare=smoothstep(.36,.68,plan.r+fray*.6);
+        float wood=smoothstep(.3,.7,plan.g+fray*.5);
+        float bare=smoothstep(.3,.74,plan.r+fray*.55);
         // Turf stands a little above the earth it borders. It throws a shadow
         // on the near side and shows a bright edge on the far one.
-        float lee=smoothstep(.36,.68,texture2D(guide,sheet+bend+sunward).r+fray*.6);
+        float lee=smoothstep(.3,.74,texture2D(guide,sheet+bend+sunward).r+fray*.55);
         float brink=(max(0.,lee-bare)*.5-max(0.,bare-lee))*(1.-wood);
         vec3 c=mix(lawn,leaves,wood);
         // Grass thins out before the earth is quite bare.

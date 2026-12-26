@@ -883,20 +883,22 @@ def swell(x, y, seed, octaves=(1, 2, 3, 5, 8)):
     return total / 3
 
 
-def soil(dark, light, bump, seed, snow=0.0):
+def soil(dark, light, bump, seed, snow=0.0, grain=.16):
     """Earth relief as real geometry, so it lights and repeats exactly.
 
-    `snow` is the share of the tile buried under soft drifts.
+    `snow` is the share of the tile buried under soft drifts and `grain` the
+    finest roughness. Seen from the height of the game camera strong grain
+    turns into dark pits, so it stays faint.
     """
     n = 900 if not FAST else 420
     g = np.linspace(-.5, TILE + .5, n)
     x, y = np.meshgrid(g, g, indexing='ij')
-    z = swell(x, y, seed) * bump + swell(x, y, seed + 1, (13, 21, 34)) * bump * .55 + swell(x, y, seed + 2, (55, 80, 110)) * bump * .5
-    tone = np.clip(.5 + swell(x, y, seed + 3) * .28 + swell(x, y, seed + 4, (21, 34, 60, 90)) * .3 + z / bump * .1, 0, 1)
+    z = swell(x, y, seed) * bump + swell(x, y, seed + 1, (6, 9, 14, 21)) * bump * .55 + swell(x, y, seed + 2, (34, 55, 80)) * bump * grain
+    tone = np.clip(.5 + swell(x, y, seed + 3) * .28 + swell(x, y, seed + 4, (13, 21, 34)) * (.1 + grain * .5) + z / bump * .12, 0, 1)
     tint = linear(dark) + (linear(light) - linear(dark)) * tone.reshape(-1, 1)
     if snow:
-        lie = swell(x, y, seed + 6, (2, 3, 5, 8)) + .35 * swell(x, y, seed + 7, (13, 21, 34)) - .6 * z / bump * .2
-        deep = np.clip((lie - np.quantile(lie, 1 - snow)) * 3.2 + .5, 0, 1)
+        lie = swell(x, y, seed + 6, (2, 3, 5, 8)) + .14 * swell(x, y, seed + 7, (8, 13, 21)) - .6 * z / bump * .2
+        deep = np.clip((lie - np.quantile(lie, 1 - snow)) * 1.1 + .5, 0, 1)
         deep = deep * deep * (3 - 2 * deep)
         z = z * (1 - .75 * deep) + bump * 1.6 * deep
         white = linear(0xdfe8f1) * (.93 + .06 * swell(x, y, seed + 8).reshape(-1, 1))
@@ -961,10 +963,10 @@ def ripples(dark, light, height, seed):
     n = 900 if not FAST else 420
     g = np.linspace(-.5, TILE + .5, n)
     x, y = np.meshgrid(g, g, indexing='ij')
-    phase = TAU * (3 * x + 17 * y) / TILE + 1.5 * swell(x, y, seed, (1, 2, 3))
-    fade = np.clip(.62 + .5 * swell(x, y, seed + 1, (1, 2, 3)), .1, 1)
-    z = height * fade * (np.sin(phase) + .28 * np.sin(2 * phase + .7)) + swell(x, y, seed + 2, (55, 80, 110)) * .003
-    tone = np.clip(.52 + .2 * swell(x, y, seed + 3) + .22 * swell(x, y, seed + 4, (60, 90, 120)) + .12 * np.sin(phase), 0, 1)
+    phase = TAU * (2 * x + 11 * y) / TILE + 1.7 * swell(x, y, seed, (1, 2, 3))
+    fade = np.clip(.5 + .62 * swell(x, y, seed + 1, (1, 2, 3)), .04, 1)
+    z = height * fade * (np.sin(phase) + .28 * np.sin(2 * phase + .7)) 
+    tone = np.clip(.52 + .24 * swell(x, y, seed + 3) + .07 * swell(x, y, seed + 4, (21, 34, 55)) + .1 * np.sin(phase), 0, 1)
     tint = linear(dark) + (linear(light) - linear(dark)) * tone.reshape(-1, 1)
     k = np.arange((n - 1) ** 2).reshape(n - 1, n - 1)
     k = (k + k // (n - 1)).ravel()
@@ -972,62 +974,52 @@ def ripples(dark, light, height, seed):
 
 
 def field():
-    many = 90000 if FAST else 430000
+    # Broad overlapping blades over earth of nearly the same tone. Thin blades
+    # over a dark floor shrink to salt and pepper in the game.
+    few = 26000 if FAST else 120000
     if DRY:
-        ripples(0xb98d57, 0xe0bb84, .018, 3)
-        gravel(2, 900, .006, .03, (0xa98256, 0x8f6b45, 0xcfae7f))
+        ripples(0xc49a64, 0xdcb77f, .02, 3)
     elif SNOWY:
-        soil(0xbccada, 0xe9f0f7, .055, 3)
-        turf(7, 900, .13, (0xa79a6a, 0x8c7f52), .5, .3, .006)
+        soil(0xcdd9e6, 0xe9f0f7, .06, 3, grain=.04)
     elif BIOME == 'plains':
-        soil(0x4d4226, 0x6d5e38, .02, 3)
-        turf(1, many, .12, (0x7f9440, 0x92a24a, 0x6e8a3a, 0xa5a852), 0, .14)
-        turf(7, many // 8, .22, (0xa8a552, 0xbdb163, 0x86984a), .5, .3, .009)
-        litter(4, 1500, .045, (0x74903f, 0x86a04a), .3, .42)
-        litter(5, 420, .05, (0xe3d9a4, 0xd9b23f, 0xc9d0e0), .3, .5)
+        soil(0x6f7a3a, 0x838c45, .03, 3, grain=.05)
+        turf(1, few, .21, (0x7f9440, 0x8a9b45, 0x76903e), 0, .05, .02)
+        turf(7, few // 6, .3, (0x95a04c, 0x86984a), .5, .12, .022)
     else:
-        soil(0x2d2917, 0x4b4425, .02, 3)
-        turf(1, many, .105, (0x5d7030, 0x6b7d35, 0x51662c, 0x7a873c), 0, .07)
-        turf(7, many // 9, .2, (0x6b7d35, 0x82903f, 0x5a6f2f), .55, .12, .009)
-        litter(4, 2600, .045, (0x5c7a35, 0x62803a, 0x4c692e), .3, .42)
-        litter(5, 260, .06, (0x8f7440, 0x6f5630), .3)
+        soil(0x4d5c2a, 0x5c6b31, .03, 3, grain=.05)
+        turf(1, few, .2, (0x5d7030, 0x667934, 0x576a2e), 0, .03, .02)
+        turf(7, few // 6, .28, (0x6b7d35, 0x73863a), .55, .06, .022)
 
 
 def track():
     if DRY:
-        soil(0x9a6f45, 0xc99a66, .03, 11)
-        gravel(2, 6200, .008, .055, (0xb58a5d, 0x8f6540, 0xd3ac7c, 0x7d573a))
+        soil(0xa07245, 0xcb9b65, .075, 11, grain=.1)
     elif SNOWY:
-        soil(0x6b645d, 0x958e86, .045, 11, .34)
-        gravel(2, 2600, .008, .045, (0x6d6a66, 0x8c8a86, 0x56524e))
+        soil(0x7f776d, 0xa0988e, .07, 11, .4, grain=.1)
     else:
         plains = BIOME == 'plains'
-        soil(0x86683f if plains else 0x71583a, 0xbc9a68 if plains else 0xa88a5f, .03, 11)
-        gravel(2, 5200, .008, .05, (0x9a8465, 0x7b6a52, 0xb7a383, 0x67543c))
-        turf(12, 9000 if FAST else 26000, .1, (0x6b7135, 0x838445, 0x98905a), .72, .4)
-        litter(6, 260, .08, (0x8f7440, 0x5f4a2b), .3)
+        soil(0x927146 if plains else 0x7d6240, 0xbf9e68 if plains else 0xaa8b5f, .075, 11, grain=.1)
 
 
 def grove():
     if DRY:
-        soil(0x8f6a41, 0xc0935f, .05, 21)
-        gravel(5, 3000, .01, .07, (0xa67c52, 0x7d5a3b, 0xc49b6c))
-        turf(22, 9000 if FAST else 30000, .13, (0xb09a59, 0x958048, 0xc4ae70), .6, .3)
-        litter(3, 2600, .08, (0x8c6a3e, 0x6d5230), .3, .3)
+        soil(0x9c7548, 0xc39763, .08, 21, grain=.1)
     elif SNOWY:
-        soil(0x5a5249, 0x7d7467, .06, 21, .6)
-        litter(8, 9000, .09, (0x4a3d2c, 0x5d4a33, 0x34432f), .35, .09)
+        soil(0x7b7265, 0x958b7c, .06, 21, .72)
     else:
         plains = BIOME == 'plains'
-        soil(0x211b11, 0x43351f, .05, 21)
-        litter(3, 26000, .13, (0x8a6a34, 0xa07c3c, 0x6b5229, 0xb08e4a, 0x6a7034) if plains else (0x5e4626, 0x74582f, 0x463520, 0x8a6c3b, 0x4f4a25), .32, .34)
-        turf(22, 14000 if FAST else 60000, .13, (0x6b8038, 0x7f9043, 0x587031) if plains else (0x42552a, 0x526731, 0x38491f), .5, .1)
-        litter(8, 5200, .12, (0x3f5a28, 0x55722f, 0x4a6630), .45, .36)
-        gravel(5, 420, .015, .06, (0x5c5140, 0x74685a))
+        soil(0x5c4527 if plains else 0x43331e, 0x74592f if plains else 0x584427, .05, 21)
+        litter(3, 15000, .2, (0x8a6a34, 0x94723a, 0x7b5f2f, 0x7f7437) if plains else (0x654c2a, 0x6f552e, 0x594325, 0x5f5630), .16, .36)
+        turf(22, 8000 if FAST else 26000, .19, (0x74873d, 0x6b8038) if plains else (0x4d6130, 0x55692f), .5, .1, .018)
+
+
+# Even light keeps the hollows between blades and clods from going black.
+EVEN = 2.6, 1.55
 
 
 def capture_tile(name, build, pixels=1024):
     build()
+    sun.data.energy, world.node_tree.nodes['Background'].inputs[1].default_value = EVEN
     # The floor squeezes this image back by the same tilt.
     w, h = pixels, round(pixels * SIN)
     scene.render.resolution_x, scene.render.resolution_y = w, h

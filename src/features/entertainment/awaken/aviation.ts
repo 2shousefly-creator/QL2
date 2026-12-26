@@ -93,7 +93,8 @@ function targets(b: Battle, a: Actor) {
     const priority = u === focus ? 0 : u.spec.group === 4 ? 1 : u.spec.air ? 2 : 3;
     const score = priority*1000 + (a.lastVictim === u ? -100 : d);
     if (score < best) { pursuit = u; best = score; }
-    if (inRange && score < bestShot) { shot = u; bestShot = score; }
+    // Nothing leaves the wings but straight ahead.
+    if (inRange && score < bestShot && Math.abs(shortTurn(heading(a,u)-a.yaw)) < .45) { shot = u; bestShot = score; }
   }
   a.target = pursuit;
   if (shot && a.lift > -2 && a.reload <= 0 && a.energy >= VOLLEY_COST) fire(b,a,shot);

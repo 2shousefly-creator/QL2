@@ -3,6 +3,7 @@ import { LIT } from './recon';
 import { domeActive } from './combat';
 import { ascent, descent, LAUNCH_TIME, clamp, isShip, type Gun } from './arsenal';
 import { PITCH } from './view';
+import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Debris, Volumes, type Cloud } from './volumes';
@@ -270,6 +271,10 @@ type Boom = { dirt?: number; shards?: number; cold?: boolean; scar?: number; lin
 const SOOT = 0x5a534e, STEAM = 0xe9f5ff;
 
 export class Effects {
+  // The mouth of the barrel each round left, as it was drawn, and of every
+  // flame thrower in sight.
+  readonly muzzles = new WeakMap<Shot, Muzzle>();
+  readonly nozzles = new WeakMap<Actor, Muzzle>();
   private sprites: Sprites;
   private volumes: Volumes;
   private debris: Debris;
@@ -604,22 +609,22 @@ export class Effects {
 
   // Muzzle flash, its glow on the ground and the smoke that drifts away.
   private flash(e: Impact) {
-    const {x,y,z,gun} = e;
-    if (e.vertical) {
+    const {gun} = e, mouth = e.round && this.muzzles.get(e.round), x = mouth?.x ?? e.x, z = mouth?.z ?? e.z, y = mouth ? mouth.y-this.base : e.y;
+    if (e.vertical && !mouth) {
       this.emit(HALO,x,y,z,2.1,.4,.18,0xffac40,1,1);
       this.cloud('puff',x,y-.2,z,.42,.9,0xd9d5cc,{ growth:.9, opacity:.7, vy:-.5 });
       this.emit(FIRE,x,y+.12,z,.6,.24,.19,0xfff6c9,1,.91,0,2.17);
       return;
     }
-    const angle = e.bearing ?? 0, dx = Math.sin(angle), dz = Math.cos(angle), blue = energy(gun);
-    const tint = blue ? 0x74d4ff : 0xffb14a, spin = this.slant(dx,dz);
+    const angle = e.bearing ?? 0, dx = mouth?.ux ?? Math.sin(angle), dz = mouth?.uz ?? Math.cos(angle), dy = mouth?.uy ?? 0, blue = energy(gun);
+    const tint = blue ? 0x74d4ff : 0xffb14a, spin = this.slant(dx,dz,dy);
     const tongue = (length: number, width: number, life: number, color: number, back = false) => {
-      const s = back ? -1 : 1, p = this.emit(BEAM,x+dx*length*.42*s,y,z+dz*length*.42*s,length,length*.25,life,color,1,.95);
+      const s = back ? -1 : 1, p = this.emit(BEAM,x+dx*length*.42*s,y+dy*length*.42*s,z+dz*length*.42*s,length,length*.25,life,color,1,.95);
       p.spin = spin; p.turn = 0; p.wide = width/length;
     };
     const star = (size: number, life = .09) => {
       this.emit(HALO,x,y,z,size*3.1,0,life*1.9,tint,1,1);
-      this.emit(FIRE,x+dx*size*.3,y,z+dz*size*.3,size,size*.3,life,blue ? 0xe4faff : 0xfff3cb,1,.9);
+      this.emit(FIRE,x+dx*size*.3,y+dy*size*.3,z+dz*size*.3,size,size*.3,life,blue ? 0xe4faff : 0xfff3cb,1,.9);
     };
     switch (gun) {
       case 'sniper': star(.8); tongue(2.6,.3,.09,0xfff0c4); this.cloud('puff',x,y,z,.28,.7,0xcfc6b8,{ growth:.5, opacity:.45, vx:dx*1.6, vz:dz*1.6, drag:2 }); break;
@@ -643,8 +648,8 @@ export class Effects {
           p.spin = this.slant(dz*q,-dx*q); p.turn = 0; p.wide = .34;
         }
         this.emit(CRATER,x,.25,z,5.2*s,1.4,.17,tint,.85,1);
-        for (let i=0;i<4;i++) this.cloud('puff',x+dx*(.4+i*.42)*s,y,z+dz*(.4+i*.42)*s,(.34+i*.07)*s,.8+Math.random()*.4,blue ? 0xaebccb : 0xc9c0b2,
-          { growth:.8*s, opacity:.62, vx:dx*(5-i)*s, vz:dz*(5-i)*s, vy:.35, drag:3.2 });
+        for (let i=0;i<4;i++) this.cloud('puff',x+dx*(.4+i*.42)*s,y+dy*(.4+i*.42)*s,z+dz*(.4+i*.42)*s,(.34+i*.07)*s,.8+Math.random()*.4,blue ? 0xaebccb : 0xc9c0b2,
+          { growth:.8*s, opacity:.62, vx:dx*(5-i)*s, vz:dz*(5-i)*s, vy:.35+dy*(5-i)*s, drag:3.2 });
         if (!e.wet) for (let i=0;i<4;i++) {
           const a = i*1.57+.6;
           this.cloud('puff',x+Math.cos(a)*.6,.35,z+Math.sin(a)*.6,.42*s,.9,this.soil.dust,{ growth:.9*s, opacity:.42, vx:Math.cos(a)*3.4, vz:Math.sin(a)*3.4, drag:2.6 });
@@ -656,7 +661,7 @@ export class Effects {
       case 'fusion':
         star(2,.14);
         tongue(4.4,1.5,.16,0xff9c3c,true);
-        for (let i=0;i<7;i++) this.cloud(i < 3 ? 'air' : 'puff',x-dx*(.5+i*.4),y-.1,z-dz*(.5+i*.4),.5+i*.07,.9+Math.random()*.4,0xcfc5b8,
+        for (let i=0;i<7;i++) this.cloud(i < 3 ? 'air' : 'puff',x-dx*(.5+i*.4),Math.max(.3,y-.1-dy*(.5+i*.4)),z-dz*(.5+i*.4),.5+i*.07,.9+Math.random()*.4,0xcfc5b8,
           { growth:1.1, heat:1.1, opacity:.8, vx:-dx*(6-i*.5), vz:-dz*(6-i*.5), vy:.3, drag:2.8 });
         this.emit(CRATER,x,.25,z,7,2,.25,0xff7a2a,.9,1);
         this.shock(.08);
@@ -665,7 +670,7 @@ export class Effects {
         const s = gun === 'salvo' ? .7 : gun === 'plasma' ? .6 : 1;
         star(.72*s);
         tongue(1.9*s,.62*s,.11,blue ? 0xa8e8ff : 0xffb45a,true);
-        if (this.volumes.load < .7) for (let i=0;i<(gun === 'rocket' ? 3 : 1);i++) this.cloud('puff',x-dx*(.4+i*.4),y,z-dz*(.4+i*.4),.32*s,.8+Math.random()*.3,0xd6d2ca,
+        if (this.volumes.load < .7) for (let i=0;i<(gun === 'rocket' ? 3 : 1);i++) this.cloud('puff',x-dx*(.4+i*.4),Math.max(.2,y-dy*(.4+i*.4)),z-dz*(.4+i*.4),.32*s,.8+Math.random()*.3,0xd6d2ca,
           { growth:.95*s, opacity:.62, vx:-dx*(4.4-i), vz:-dz*(4.4-i), vy:.3, drag:2.8 });
         break;
       }
@@ -854,22 +859,44 @@ export class Effects {
     else this.strike(e);
   }
 
+  // Where a round is right now. The battle reckons from the middle of its
+  // unit, so the start of the path bends over to the real barrel.
+  private place(s: Shot, delay: number) {
+    flight(s,delay);
+    const o = this.muzzles.get(s);
+    if (!o) return;
+    const t = s.age+delay;
+    if (s.mode === 'guided') {
+      // The path of a homing round is made up of short steps.
+      const k = Math.exp(-Math.max(0,t)*7);
+      if (k < .01) return;
+      const h = this.homes.get(s) ?? { x:o.x-s.x, y:o.y-s.y, z:o.z-s.z };
+      this.homes.set(s,h);
+      s.x += h.x*k; s.y += h.y*k; s.z += h.z*k;
+    } else {
+      const k = 1-clamp(t/s.duration,0,1);
+      s.x += (o.x-s.fromX)*k; s.y += (o.y-s.fromY)*k; s.z += (o.z-s.fromZ)*k;
+    }
+  }
+  private homes = new WeakMap<Shot, { x: number; y: number; z: number }>();
+
   // Smoke left along the flight path, spaced evenly whatever the frame rate.
   private trail(s: Shot, dt: number, delay: number, speed: number, gap: number, puff: () => void) {
     if (dt <= 0) return;
     const n = Math.min(6,Math.floor(dt*speed/gap+Math.random()));
-    for (let i=0;i<n;i++) { flight(s,delay-dt*(i+Math.random()*.5)/n); puff(); }
-    flight(s,delay);
+    for (let i=0;i<n;i++) { this.place(s,delay-dt*(i+Math.random()*.5)/n); puff(); }
+    this.place(s,delay);
   }
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number, showSource: boolean) {
     const draw = this.sprites.draw.bind(this.sprites), {gun} = s;
-    const t = (s.age+delay)/s.duration, dx = s.toX-s.fromX, dz = s.toZ-s.fromZ;
-    const dy = s.toY-s.fromY+4*s.arc*(1-2*t);
+    const guided = s.mode === 'guided', {x:fromX,y:fromY,z:fromZ} = !guided && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
+    const t = (s.age+delay)/s.duration, dx = s.toX-fromX, dz = s.toZ-fromZ;
+    const dy = s.toY-fromY+4*s.arc*(1-2*t);
     const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz) || 1);
     const v = dy*Math.cos(pitch)-(dz+dx*bend)*Math.sin(pitch), h = dx-dz*bend;
     const angle = Math.atan2(v,h), ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
-    const guided = s.mode === 'guided', pace = guided ? s.speed : Math.hypot(dx,dz,dy)/s.duration;
+    const pace = guided ? s.speed : Math.hypot(dx,dz,dy)/s.duration;
     // Draw a part of the round at `d` along its axis.
     const part = (shape: number, d: number, w: number, tall: number, color: number, alpha: number, glow: number) =>
       draw(shape,s.x+ux*d,s.y+uy*d,s.z+uz*d,w,tall,angle,color,alpha,glow);
@@ -926,7 +953,7 @@ export class Effects {
       case 'sniper': {
         if (showSource) {
           const far = Math.hypot(dx,dy*Math.cos(pitch)-dz*Math.sin(pitch))*t;
-          draw(BEAM,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,.09,angle,0xfff5d7,.9,1);
+          draw(BEAM,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,.09,angle,0xfff5d7,.9,1);
         }
         part(BEAM,0,3.4,.2,0xffe7ac,1,1); part(HALO,0,1.2,.9,0xffd58a,.9,1);
         return;
@@ -934,9 +961,9 @@ export class Effects {
       case 'pulse':
         if (showSource) {
           const far = Math.hypot(dx,dy*Math.cos(pitch)-dz*Math.sin(pitch))*t;
-          draw(BEAM,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,.5,angle,0x2f8dff,.55,1);
-          draw(ARC,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,1.1*(Math.random()<.5 ? 1 : -1),angle,0xbfeeff,.95,1);
-          draw(BEAM,(s.x+s.fromX)*.5,(s.y+s.fromY)*.5,(s.z+s.fromZ)*.5,far,.12,angle,0xeafcff,1,1);
+          draw(BEAM,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,.5,angle,0x2f8dff,.55,1);
+          draw(ARC,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,1.1*(Math.random()<.5 ? 1 : -1),angle,0xbfeeff,.95,1);
+          draw(BEAM,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,.12,angle,0xeafcff,1,1);
         }
         part(HALO,0,3,2.4,0x4ab6ff,1,1); part(SPARK,0,1.1,.7,0xffffff,1,1);
         return;
@@ -1019,7 +1046,7 @@ export class Effects {
     this.debris.update(dt);
     for (const s of b.shots) {
       if (s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
-      flight(s, delay);
+      this.place(s, delay);
       if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch, visible(s.source));
     }
     this.sprites.flush();
@@ -1027,15 +1054,16 @@ export class Effects {
 
   // Burning fuel shot along the aim, widening into rolling flames.
   private torch(b: Battle, a: Actor, dt: number) {
-    const dx = Math.sin(a.aim), dz = Math.cos(a.aim), reach = a.spec.range+.8;
+    const o = this.nozzles.get(a), dx = Math.sin(a.aim), dz = Math.cos(a.aim), reach = a.spec.range+.8;
+    const fromX = o?.x ?? a.x+dx*.95, fromZ = o?.z ?? a.z+dz*.95, y = o?.y ?? elevation(a)+1, gap = Math.hypot(fromX-a.x,fromZ-a.z);
     const n = Math.floor(dt*46+Math.random());
     for (let i=0;i<n;i++) {
-      const q = Math.random()*.4, side = (Math.random()-.5)*1.6, v = reach*(1.9+Math.random()*.5);
-      const x = a.x+dx*(.95+q)+dz*.05, z = a.z+dz*(.95+q)-dx*.05;
+      const q = Math.random()*.4, side = (Math.random()-.5)*1.6, v = (reach-gap+.95)*(1.9+Math.random()*.5);
+      const x = fromX+dx*q, z = fromZ+dz*q;
       if (b.recon.at(x,z) !== LIT) continue;
-      this.volumes.add('air',x,elevation(a)+1,z,.3,.56+Math.random()*.2,0x4a3d35,{ growth:1.5, heat:1.3, vx:dx*v+dz*side, vz:dz*v-dx*side, vy:-.7+Math.random()*.5, drag:.9, from:.06, to:.78 });
+      this.volumes.add('air',x,y,z,.3,.56+Math.random()*.2,0x4a3d35,{ growth:1.5, heat:1.3, vx:dx*v+dz*side, vz:dz*v-dx*side, vy:-.7+Math.random()*.5, drag:.9, from:.06, to:.78 });
     }
-    this.sprites.draw(HALO,a.x+dx*1.1,elevation(a)+1,a.z+dz*1.1,2.2,1.8,0,0xff8a2e,.9,1);
+    this.sprites.draw(HALO,fromX+dx*.15,y,fromZ+dz*.15,2.2,1.8,0,0xff8a2e,.9,1);
     if (Math.random() < dt*9) this.emit(CRATER,a.x+dx*reach*.7,.25+a.ground,a.z+dz*reach*.7,reach*1.3,0,.3,0xff7a22,.7,1);
   }
 
