@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
 import { Rig, articulate, type Bone } from './rig';
+import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 
 // Every unit and building is modelled in Blender. Sources and the export
 // steps are in art/awaken/blender.
@@ -171,6 +172,47 @@ export async function loadSkins(progress: (done: number) => void): Promise<Skins
   catch { throw new Error('Không tải được mô hình. Hãy kiểm tra mạng rồi thử lại.'); }
   finally { listeners.delete(progress); }
   return ready;
+}
+
+// Ruins stand still and look the same to everybody, so they are plain meshes.
+// Only the kinds on the next map are fetched, once each.
+export type Ruins = Map<RuinKind, { geometry: T.BufferGeometry; map: T.Texture }>;
+const wrecked = new Map<RuinKind, Promise<{ geometry: T.BufferGeometry; map: T.Texture }>>();
+async function fetchRuin(kind: RuinKind) {
+  loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { scene } = await loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb');
+      scene.updateMatrixWorld(true);
+      let geometry: T.BufferGeometry | null = null, map: T.Texture | null = null;
+      scene.traverse(node => {
+        if (!(node instanceof T.Mesh) || node.name === 'low') return;
+        geometry = unpack(node);
+        map = (node.material as T.MeshStandardMaterial).map;
+        node.geometry.dispose();
+      });
+      if (!geometry || !map) throw new Error('Incomplete model ' + kind);
+      await reduce(map);
+      (map as T.Texture).anisotropy = 4;
+      return { geometry: geometry as T.BufferGeometry, map: map as T.Texture };
+    } catch (reason) {
+      if (attempt === 2) throw reason;
+      await new Promise(done => setTimeout(done, 400 + attempt * 900));
+    }
+  }
+}
+export async function loadRuins(field: Field): Promise<Ruins> {
+  const kinds = RUIN_KINDS.filter(kind => field.ruins.some(r => r.kind === kind));
+  try {
+    return new Map(await Promise.all(kinds.map(async kind => {
+      let load = wrecked.get(kind);
+      if (!load) {
+        wrecked.set(kind, load = fetchRuin(kind));
+        load.catch(() => wrecked.delete(kind));
+      }
+      return [kind, await load] as const;
+    })));
+  } catch { throw new Error('Không tải được cảnh vật. Hãy kiểm tra mạng rồi thử lại.'); }
 }
 
 // The texture stores roughness in alpha, saving a second lookup and image.

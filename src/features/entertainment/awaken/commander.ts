@@ -140,6 +140,8 @@ export class Commander {
 
   constructor(private audio: AudioBus, readonly refresh: () => void, setup: Setup, saved?: Saved) {
     this.b = new Battle(setup,saved?.battle);
+    const {field} = this.b;
+    if (field.mounds.length) this.view.relief = (x,z) => field.height(x,z);
     if (saved) {
       const {x,z,zoom} = saved.view;
       Object.assign(this.view,{x,z,zoom});
@@ -459,7 +461,7 @@ export class Commander {
   }
 
   private tap(cursor: Cursor) {
-    const p = this.view.ground(cursor.x, cursor.y);
+    const p = this.placement ? this.view.ground(cursor.x, cursor.y) : this.view.touch(cursor.x, cursor.y);
     const found = this.pressedEnemy ?? this.pick(cursor);
     const now = performance.now(), last = this.previousTap;
     this.forgetTap();

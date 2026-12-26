@@ -339,6 +339,14 @@ export class Paths {
       if (sea && (Math.abs(x) > X - 2 || Math.abs(z) > Z - 2 || bank > -2)) sea[i] = SOLID;
     }
     for (const h of land.ridges) { block(bare,h,h.radius+.9); block(open,h,h.radius+.9); }
+    for (const w of land.walls) { block(bare,w,w.radius+.6); block(open,w,w.radius+.6); }
+    // The sides of a hill are too steep. Its ramps and its top are not.
+    for (const m of field.mounds) {
+      const steep = (x: number, z: number) => Math.max(
+        Math.abs(field.height(x+.5,z)-field.height(x-.5,z)),Math.abs(field.height(x,z+.5)-field.height(x,z-.5))) > .62;
+      for (let z=Math.floor(m.z-m.reach)+.5;z<m.z+m.reach;z++) for (let x=Math.floor(m.x-m.reach)+.5;x<m.x+m.reach;x++)
+        if (steep(x,z)) bare[cell(x,z)] = open[cell(x,z)] = SOLID;
+    }
     const {homes} = field, start = cell(homes[0].x,homes[0].z);
     const plain = survey(bare,start);
     this.linked = !!plain[cell(homes[1].x,homes[1].z)];

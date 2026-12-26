@@ -2,6 +2,9 @@ import * as T from 'three';
 import type { Actor } from './battle';
 import { POSED, POSE_HEAD, troupe, type Troupe } from './rig';
 
+// Thickness of the line in points, close up and from the overview.
+const WIDTH = 1.9, SLIM = 1.15;
+
 // Draw selected instances into an ID mask. The hull, gun, legs and moving
 // parts share one ID, so only the outer silhouette receives a stroke.
 export class SelectionStroke {
@@ -38,21 +41,29 @@ export class SelectionStroke {
       uniform vec2 stepUV;
       varying vec2 p;
       void main(){
-        vec3 center=texture2D(mask,p).rgb;
-        vec3 other=vec3(0.);
-        for(int i=0;i<8;i++){
-          float t=float(i)*.78539816;
-          vec3 tap=texture2D(mask,p+vec2(cos(t),sin(t))*stepUV).rgb;
-          if(tap.r>.1 && distance(center,tap)>.001) { other=tap; break; }
+        vec3 center=texture2D(mask,p).rgb, other=vec3(0.);
+        bool inside=center.r>.1;
+        float far=0., near=0.;
+        for(int i=0;i<12;i++){
+          float t=float(i)*.52359878;
+          vec2 way=vec2(cos(t),sin(t))*stepUV;
+          vec3 wide=texture2D(mask,p+way).rgb, tight=texture2D(mask,p+way*.45).rgb;
+          if(distance(center,wide)>.001) { far+=1.; if(wide.r>.1) other=wide; }
+          if(distance(center,tight)>.001) near+=1.;
         }
-        if(other.r<.1) discard;
-        vec3 source=center.r>.1 ? center : other;
-        vec3 tint=source.r<.35 ? vec3(1.,.82,.35) : source.r>.75 ? vec3(.44,.88,1.) : vec3(1.,.58,.48);
-        gl_FragColor=vec4(tint,.96);
+        // The line hugs the outside of a model and leaves its paint alone.
+        // Between two chosen units that overlap, only one of them draws it.
+        bool front=inside && other.r>.1 && dot(center-other,vec3(1.,7.,53.))<0.;
+        float ink=inside && !front ? smoothstep(0.,.6,near/12.)*.45 : smoothstep(.02,.3,far/12.);
+        if((!inside && other.r<.1) || ink<.02) discard;
+        vec3 source=inside ? center : other;
+        vec3 tint=source.r<.35 ? vec3(1.,.82,.3) : source.r>.75 ? vec3(.3,.84,1.) : vec3(1.,.5,.22);
+        gl_FragColor=vec4(tint,ink);
       }`,
   });
   private quad = new T.Mesh(new T.PlaneGeometry(2,2),this.line);
   private active = false;
+  private size = new T.Vector2(1,1);
 
   constructor(bones: { value: T.Texture }) {
     this.ids.uniforms.bones = bones;
@@ -62,7 +73,7 @@ export class SelectionStroke {
 
   resize(w: number, h: number, dpr: number) {
     this.mask.setSize(Math.max(1,Math.floor(w*dpr)),Math.max(1,Math.floor(h*dpr)));
-    this.line.uniforms.stepUV.value.set(1.08/w,1.08/h);
+    this.size.set(w,h);
   }
 
   begin() {
@@ -85,8 +96,10 @@ export class SelectionStroke {
     mesh.setMatrixAt(mesh.count++,matrix);
   }
 
-  render(renderer: T.WebGLRenderer, camera: T.Camera) {
+  render(renderer: T.WebGLRenderer, camera: T.Camera, zoom: number) {
     if (!this.active) return;
+    const width = T.MathUtils.clamp(zoom/17,SLIM,WIDTH);
+    this.line.uniforms.stepUV.value.set(width/this.size.x,width/this.size.y);
     for (const { mesh, address } of this.copies.values()) if (mesh.visible)
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = address.needsUpdate = true;
     renderer.getClearColor(this.clear);

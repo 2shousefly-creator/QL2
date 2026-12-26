@@ -75,6 +75,17 @@ export const BOW_GUNS = [.7,.86] as const;
 // guns look over the ones in front.
 export const TURRETS = [2.05,.72,-2.1] as const;
 export const TURRET_RISE = [.12,.44,0] as const;
+// How wide each unit looks, in degrees around the way it faces. Buildings
+// keep watch all round.
+const VIEW: Partial<Record<Kind, number>> = {
+  lynx:105, scorpion:90, owl:60, ares:100, tyr:90, vulcan:90,
+  coyote:115, armadillo:80, jaguar:80, heimdall:110, mars:80, zeus:75,
+  porcupine:110, artemis:110, mammoth:65, apollo:65, salamander:80, atlas:120,
+  dragonfly:150, horus:140, hawk:110, valkyrie:110, leviathan:200, seraphim:200,
+  piranha:130, triton:150, octopus:140, njord:160, orca:110, neptune:190,
+};
+export const viewDegrees = (k: Kind) => VIEW[k] ?? 360;
+export const viewAngle = (k: Kind) => viewDegrees(k)*Math.PI/180;
 export const cells = (world: number) => world / CELL;
 export const cellText = (world: number) => cells(world).toLocaleString('vi-VN', {maximumFractionDigits: 2});
 export const HQ_INCOME = [600, 900, 1200, 1500, 1800];
@@ -286,7 +297,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Lái thẳng vào đội hình địch, vừa bắn vừa cán.',
     ['Cán Nát','Chạy đè lên lính địch thì mỗi 0,5 giây gây 60 sát thương.'], front),
   zeus: troop('Zeus', 'Xe Tăng Pháo Điện Từ', 'ld', 5, 'pulse', 'Pháo điện từ đôi', 372, 4, 25,
-    [3200,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
+    [3350,70,705,5.5,13.5,6.5,39,1.7], [30,100,100,0,0,100,100], { front: FRONT },
     'Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
     ['Tê Liệt','Xe trúng đạn chậm đi 15% trong 1,5 giây.'], front),
   artemis: troop('Artemis', 'Giàn Tên Lửa Phòng Không', 'ld', 6, 'rocket', 'Bệ 4 tên lửa đánh chặn', 182, 3, 18,

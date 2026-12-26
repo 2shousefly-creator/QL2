@@ -42,11 +42,11 @@ function paintSites(ctx: CanvasRenderingContext2D, cmd: Commander,
 export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   const { b, view: v, selected, marker, placement } = cmd;
   const colors = palette[b.factions[0]], [ally,enemy] = colors;
-  const k = v.scale;
+  const k = v.scale, rise = (x: number, z: number) => b.field.height(x,z);
   ctx.clearRect(0, 0, v.width, v.height);
   const ring = (x: number, z: number, r: number, color: string, fill = '', width = 1.8) => {
     ctx.beginPath();
-    ctx.ellipse(v.screenX(x), v.screenY(z), r * k, r * k * SIN, 0, 0, Math.PI * 2);
+    ctx.ellipse(v.screenX(x), v.screenY(z,rise(x,z)), r * k, r * k * SIN, 0, 0, Math.PI * 2);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     ctx.lineWidth = width + 1.6;
     ctx.strokeStyle = '#19201e73';
@@ -100,7 +100,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   };
 
   for (const c of b.crates) if (c.respawn <= b.time && b.lit(c) && v.inView(c.x,c.z)) {
-    const x = v.screenX(c.x), y = v.screenY(c.z,1.1);
+    const x = v.screenX(c.x), y = v.screenY(c.z,1.1+rise(c.x,c.z));
     const size = clamp(k*.94,10,26);
     ctx.fillStyle = '#392d21';
     ctx.fillRect(x-size/2-2,y-size/2-2,size+4,size+4);
@@ -138,7 +138,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (a.side) continue;
     const focus = a.order?.focus;
     const goal = focus && visible(focus) ? focus : a.digs[0] ?? a.order?.center ?? a.order ?? a.rally;
-    if (goal) line(v.screenX(a.x),v.screenY(a.z),v.screenX(goal.x),v.screenY(goal.z),
+    if (goal) line(v.screenX(a.x),v.screenY(a.z,rise(a.x,a.z)),v.screenX(goal.x),v.screenY(goal.z,rise(goal.x,goal.z)),
       focus ? enemy : selected.length > 5 ? '#ddffff65' : '#ddffffbd');
   }
   for (const a of b.actors) {
@@ -382,6 +382,32 @@ export function radarTerrain(land: Landscape) {
     ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);
     ctx.fill();
   }
+  // Hills with a way up are paler, with their ramps showing.
+  for (const m of field.mounds) {
+    ctx.fillStyle = radar.hill;
+    ctx.beginPath();
+    ctx.arc(m.x,m.z,m.radius+1.6,0,6.29);
+    ctx.fill();
+    ctx.fillStyle = radar.road;
+    ctx.beginPath();
+    ctx.arc(m.x,m.z,m.radius-.6,0,6.29);
+    ctx.fill();
+    ctx.strokeStyle = radar.road;
+    ctx.lineWidth = 3.4;
+    for (const turn of m.ramps) {
+      ctx.beginPath();
+      ctx.moveTo(m.x,m.z);
+      ctx.lineTo(m.x+Math.sin(turn)*(m.radius+5),m.z+Math.cos(turn)*(m.radius+5));
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#b9ab96';
+  for (const w of land.walls) {
+    ctx.beginPath();
+    ctx.arc(w.x,w.z,w.radius,0,6.29);
+    ctx.fill();
+  }
+  ctx.fillStyle = radar.wood;
   for (const t of land.trees) {
     ctx.beginPath();
     ctx.arc(t.x,t.z,1,0,Math.PI*2);

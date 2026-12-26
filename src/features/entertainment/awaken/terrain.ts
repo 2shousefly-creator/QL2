@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { X, Z, SITE_RADIUS } from './arsenal';
-import { LOOKS, glsl, type Look } from './biomes';
-import { SEA_H, SEA_W, type Crossing, type Field } from './fields';
+import { LOOKS, glsl, type Look, type Rgb } from './biomes';
+import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type Mound } from './fields';
+import type { Ruins } from './skins';
 import { truss } from './scenery';
 import { Kit, seed } from './mesh';
 import { COS, SIN } from './view';
@@ -108,24 +109,47 @@ type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform }
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
 function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
-  {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump}: Look['floor']) {
+  {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump,rock}: Look['floor']) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
-  return new T.ShaderMaterial({
-    uniforms: {
+  const uniforms = {
       ...shared, guide:{value:guide}, field:{value:image(nature.field,true)},
       track:{value:image(nature.track,true)}, grove:{value:image(nature.grove,true)},
-    },
+  };
+  // Hills wear the same ground, broken open to the rock where it is steep.
+  const paint = (hill: boolean) => new T.ShaderMaterial({
+    defines: hill ? { HILL:'' } : {},
+    uniforms,
     vertexShader: fogVertex + `
       varying vec2 sheet;
+      #ifdef HILL
+        varying vec3 slant;
+        varying float high;
+      #endif
       void main(){
+        #ifdef HILL
+          slant=normal;
+          high=position.y;
+        #endif
         sheet=uv;
         mapXZ=position.xz;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: fogFragment + `
       varying vec2 sheet;
-      uniform sampler2D guide,field,track,grove,noise;
+      #ifdef HILL
+        varying vec3 slant;
+        varying float high;
+        uniform sampler2D noise;
+        // Ledges, upright cracks and broken faces of a rock wall.
+        float crag(vec2 q){
+          float crack=abs(texture2D(noise,q/vec2(4.6,17.)).g-.5)*2.;
+          return texture2D(noise,q/vec2(23.,5.2)).r*1.5+smoothstep(0.,.2,crack)*.5+texture2D(noise,q/3.4).b*.7;
+        }
+        uniform sampler2D guide,field,track,grove;
+      #else
+        uniform sampler2D guide,field,track,grove,noise;
+      #endif
       void main(){
         vec2 p=vec2(mapXZ.x,-mapXZ.y);
         vec3 wide=texture2D(noise,p/61.).rgb, close=texture2D(noise,p/9.7+.3).rgb;
@@ -163,11 +187,87 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         c=mix(c,c*${glsl(thin)},smoothstep(.12,.5,plan.r+fray*.5)*.55);
         c=mix(c,earth,bare*(1.-.35*wood));
         c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;
+        #ifdef HILL
+          vec3 n=normalize(slant);
+          float sheer=smoothstep(.14,.34,1.-n.y+(close.g-.5)*.16+(tussock.r-.5)*.1);
+          vec3 rock=mix(texture2D(track,vec2(mapXZ.x,high*1.7)/4.3).rgb,texture2D(track,vec2(mapXZ.y,high*1.7)/4.3+.37).rgb,smoothstep(.35,.65,abs(n.x)));
+          rock=mix(rock,vec3(dot(rock,vec3(.3333))),.5)*${glsl(rock)};
+          float turn=smoothstep(.4,.6,abs(n.x)), up=high*1.25;
+          vec2 off=vec2(-.13,.16);
+          float face=mix(crag(vec2(mapXZ.x,up)),crag(vec2(mapXZ.y+7.,up)),turn);
+          float next=mix(crag(vec2(mapXZ.x,up)+off),crag(vec2(mapXZ.y+7.,up)+off),turn);
+          rock*=(.3+.62*face)*(1.+clamp((face-next)*2.6,-.62,.9));
+          rock*=.62+.38*smoothstep(0.,1.3,high);
+          // Turf hangs over the brink in places and clings to ledges.
+          float cling=smoothstep(.55,.75,wide.r*.5+close.b*.5+smoothstep(2.1,3.,high)*.22);
+          c=mix(c,mix(rock,c*.8,cling*.75),sheer);
+          // The crest catches the sun before it breaks off.
+          c*=1.+.3*sheer*smoothstep(${(MOUND_HEIGHT*.72).toFixed(2)},${MOUND_HEIGHT.toFixed(2)},high);
+          c*=.46+.54*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.5);
+        #endif
         c*=mix(vec3(1.),${glsl(shade)},min(.94,plan.b*1.06));
         gl_FragColor=vec4(veil(c),1.);
         #include <colorspace_fragment>
       }`,
   });
+  return { flat:paint(false), hill:paint(true) };
+}
+
+// The raised ground of one hill. Its sides are rougher to look at than the
+// smooth shape that the troops walk on.
+function knoll(field: Field, m: Mound) {
+  const step = .42, n = Math.ceil(m.reach*2/step), shape = (x: number, z: number) => {
+    const h = field.height(x,z);
+    if (h <= 0 || h >= MOUND_HEIGHT) return h;
+    const steep = Math.min(1,Math.max(0,Math.hypot(field.height(x+.2,z)-field.height(x-.2,z),field.height(x,z+.2)-field.height(x,z-.2))*2.5-.6));
+    const bump = Math.sin(x*2.3+z*1.1)*Math.sin(z*2.9-x*.7)+.6*Math.sin(x*4.7-z*3.1);
+    return Math.max(0,h+steep*bump*.24);
+  };
+  const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [], up = new T.Vector3();
+  const number = new Map<number,number>();
+  const corner = (i: number, j: number) => {
+    const key = i*(n+1)+j, old = number.get(key);
+    if (old != null) return old;
+    const x = m.x-m.reach+i*step, z = m.z-m.reach+j*step, id = position.length/3;
+    position.push(x,shape(x,z)+.004,z);
+    up.set(shape(x-.2,z)-shape(x+.2,z),.4,shape(x,z-.2)-shape(x,z+.2)).normalize();
+    normal.push(up.x,up.y,up.z);
+    uv.push(x/(EXTENT*2)+.5,.5-z/(DEPTH*2));
+    number.set(key,id);
+    return id;
+  };
+  const above = (i: number, j: number) => field.height(m.x-m.reach+i*step,m.z-m.reach+j*step) > 0;
+  for (let i=0;i<n;i++) for (let j=0;j<n;j++) {
+    if (!above(i,j) && !above(i+1,j) && !above(i,j+1) && !above(i+1,j+1)) continue;
+    const a = corner(i,j), b = corner(i+1,j), c = corner(i,j+1), d = corner(i+1,j+1);
+    index.push(a,c,b,b,c,d);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(position,3));
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(index);
+  return geo;
+}
+
+// Ruins take on the colour of the land: snow, sand or moss on whatever faces
+// the sky, thicker the longer nobody has touched it.
+const CAPS: Record<Biome, readonly [color: Rgb, amount: number]> = {
+  jungle:[[.16,.21,.07],.62], desert:[[.62,.44,.27],.6], snow:[[.82,.88,.95],.95], plains:[[.27,.27,.12],.42],
+};
+function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogFade) {
+  const mat = cover(new T.MeshStandardMaterial({ map, metalness:.03 }),mask,fade), veil = mat.onBeforeCompile, [cap,amount] = CAPS[biome];
+  mat.onBeforeCompile = (shader,renderer) => {
+    veil.call(mat,shader,renderer);
+    shader.vertexShader = 'varying float skyward;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>',
+      '#include <beginnormal_vertex>\nskyward=objectNormal.y;');
+    shader.fragmentShader = 'varying float skyward;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        float patches=sin(mapXZ.x*2.7+mapXZ.y*1.9)*sin(mapXZ.y*3.3-mapXZ.x*1.3)*.5+.5*sin(mapXZ.x*7.1)*sin(mapXZ.y*6.3);
+        diffuseColor.rgb=mix(diffuseColor.rgb,${glsl(cap)}*(.75+.5*dot(diffuseColor.rgb,vec3(.3333))),smoothstep(.5,.95,skyward+patches*.22)*${amount.toFixed(2)});`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=max(.5,diffuseColor.a);');
+  };
+  return mat;
 }
 
 function water(shared: Shared, field: Field, look: Look['water']) {
@@ -306,17 +406,17 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
 // ground in front of its root and the top leans back over it, which sorts
 // it against vehicles and aircraft just like the solid object would.
 const LOW_FLIGHT = 3;
-function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture) {
+function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number) {
   const n = cards.length;
   const position = new Float32Array(n*12), uv = new Float32Array(n*8), root = new Float32Array(n*8), mood = new Float32Array(n*12);
   const index = new Uint32Array(n*6);
   cards.forEach((card,i) => {
     const [,,,,left,bottom,width,height,tall] = nature.atlas.sprites[card.sprite], s = card.size;
     const [u0,v0,u1,v1] = atlasRect(nature.atlas,card.sprite);
-    const top = Math.min(tall*s*.95,LOW_FLIGHT), low = Math.min(0,bottom*s), high = (bottom+height)*s;
+    const base = relief(card.x,card.z), top = Math.min(tall*s*.95,LOW_FLIGHT), low = Math.min(0,bottom*s), high = (bottom+height)*s;
     for (let k=0;k<4;k++) {
       const right = k%2, up = k > 1 ? 1 : 0, y = up ? top : .035;
-      position.set([card.x+(left+right*width)*s, y, card.z-((up ? high : low)-y*COS)/SIN],(i*4+k)*3);
+      position.set([card.x+(left+right*width)*s, y+base, card.z-((up ? high : low)-y*COS)/SIN],(i*4+k)*3);
       uv.set([right ? u1 : u0, up ? v0 : v1],(i*4+k)*2);
       root.set([card.x,card.z],(i*4+k)*2);
       mood.set([card.tint,card.kind,up && card.kind !== 2 ? .017+tall*s*.013 : 0],(i*4+k)*3);
@@ -483,13 +583,31 @@ export class Canyon {
   private readonly river: ReturnType<typeof water> | null;
   // Height of the surface that ships float on.
   readonly sea = SEA_LEVEL;
+  // The surfaces of hills one can climb, for whatever is cast on them.
+  readonly hills: readonly T.BufferGeometry[];
 
-  constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean) {
+  constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins) {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
-    const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),
-      floorMaterial(nature,survey(nature,land,cards,EXTENT,DEPTH),shared,look.floor));
+    const floor = floorMaterial(nature,survey(nature,land,cards,EXTENT,DEPTH),shared,look.floor);
+    const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
+    this.hills = field.mounds.map(m => knoll(field,m));
+    for (const geo of this.hills) {
+      const hill = new T.Mesh(geo,floor.hill);
+      hill.castShadow = true;
+      scene.add(hill);
+    }
+    for (const [kind,{geometry,map}] of ruins) {
+      const paint = weathered(map,field.biome,this.mask,this.fog);
+      for (const r of field.ruins) if (r.kind === kind) {
+        const mesh = new T.Mesh(geometry,paint);
+        mesh.position.set(r.x,.02,r.z);
+        mesh.rotation.y = r.turn;
+        mesh.castShadow = mesh.receiveShadow = true;
+        scene.add(mesh);
+      }
+    }
     const post = flagPost();
     this.flags = field.sites.map(({x,z}) => {
       const flag = new T.Mesh(post,material);
@@ -507,7 +625,7 @@ export class Canyon {
       scene.add(deck);
     }
     this.river = field.sea ? ocean(shared,field,look.water,look.sea) : field.crossings.length ? water(shared,field,look.water) : null;
-    this.plants = foliage(cards,nature,shared,this.clearing.map);
+    this.plants = foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
     scene.add(ground,this.plants);
     if (this.river) scene.add(this.river);
   }

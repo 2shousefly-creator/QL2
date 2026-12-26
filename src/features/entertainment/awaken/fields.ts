@@ -1,4 +1,4 @@
-import { CELL, SITE_RADIUS, X, Z, clamp, dist2, type Point } from './arsenal';
+import { CELL, SITE_RADIUS, X, Z, clamp, dist2, heading, type Point } from './arsenal';
 import { seed as dice } from './mesh';
 
 export type Biome = 'jungle' | 'desert' | 'snow' | 'plains';
@@ -6,6 +6,22 @@ export const BIOMES: Record<Biome, string> = { jungle: 'Rừng núi', desert: 'S
 export type Patch = Point & { radius: number };
 export type Crossing = Point & { wide: boolean };
 export type Road = { points: Point[]; width: number };
+// A hill one can climb: steep all round apart from its ramps, flat on top.
+export type Mound = Point & { radius: number; reach: number; ramps: readonly number[] };
+// Remains of the war to hide behind, and the discs that make up each.
+const RUINS = {
+  house: [[-1.55,-.95,1.6],[1.55,-.95,1.6],[-1.55,1,1.6],[1.55,1,1.6]],
+  wall: [[-3,0,.95],[-1.5,0,.95],[0,0,.95],[1.5,0,.95],[3,0,.95]],
+  wreck: [[0,-.95,1.15],[0,.95,1.15]],
+  crates: [[-1.9,0,1.3],[0,0,1.3],[1.9,0,1.3]],
+} as const satisfies Record<string, readonly (readonly [x: number, z: number, radius: number])[]>;
+export type RuinKind = keyof typeof RUINS;
+export const RUIN_KINDS = Object.keys(RUINS) as RuinKind[];
+export type Ruin = Point & { kind: RuinKind; turn: number; patches: Patch[] };
+const ruinAt = (kind: RuinKind, x: number, z: number, turn: number): Ruin => {
+  const sin = Math.sin(turn), cos = Math.cos(turn);
+  return { kind, x, z, turn, patches:RUINS[kind].map(([u,v,radius]) => ({ x:x+u*cos+v*sin, z:z-u*sin+v*cos, radius })) };
+};
 type Pair = readonly [x: number, z: number];
 
 // A layout is authored for one half of the map. With `mirror` the hills,
@@ -355,6 +371,21 @@ function flood({basins,lands = []}: NonNullable<Layout['sea']>, mirror: boolean,
 
 const ease = (t: number) => t*t*(3-2*t);
 
+// Height of the climbable hills, the width of their steep sides, and the
+// length and half width of a ramp.
+export const MOUND_HEIGHT = 3;
+const SIDE = 1.7, RAMP = 7.8, LANE = 2.5;
+function climb(m: Mound, x: number, z: number) {
+  const dx = x-m.x, dz = z-m.z, d = Math.hypot(dx,dz);
+  if (d > m.reach) return 0;
+  let h = ease(clamp((m.radius+SIDE-d)/SIDE,0,1));
+  for (const turn of m.ramps) {
+    const u = dx*Math.sin(turn)+dz*Math.cos(turn), v = Math.abs(dx*Math.cos(turn)-dz*Math.sin(turn));
+    if (u > 0 && v < LANE+1) h = Math.max(h,clamp((m.radius+RAMP-u)/(RAMP+.5),0,1)*clamp(LANE+1-v,0,1));
+  }
+  return h*MOUND_HEIGHT;
+}
+
 // Everything fixed about a battlefield. The same recipe always gives the
 // same field, so a saved match can rebuild it.
 export class Field {
@@ -372,8 +403,11 @@ export class Field {
   readonly sea: Float32Array | null;
   readonly moorings: Point[];
   readonly gates: Point[];
+  readonly mounds: Mound[] = [];
+  readonly ruins: Ruin[] = [];
 
-  constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false) {
+  // A match saved before there was cover on the maps goes on without it.
+  constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false, cover = true) {
     const plan: Layout = layouts[layout], s = flip ? -1 : 1, roll = dice(seed || 1);
     const at = (p: Pair): Point => ({x:p[0], z:p[1]*s || 0});
     const both = <V,>(list: readonly V[], turn: (v: V) => V) => plan.mirror ? [...list,...list.map(turn)] : [...list];
@@ -415,6 +449,109 @@ export class Field {
     const wall = 1+Math.floor(roll()*1e9);
     chain(plan.chains ?? [],1,dice(wall));
     if (plan.mirror) chain(plan.chains ?? [],-1,dice(wall));
+    if (cover) this.furnish(dice(seed*17+5),!!plan.mirror);
+  }
+
+  // Height of the ground above the plain.
+  height(x: number, z: number) {
+    let h = 0;
+    for (const m of this.mounds) h = Math.max(h,climb(m,x,z));
+    return h;
+  }
+
+  // Hills to climb, rocks and ruins to hide behind. They keep to the edges
+  // of the tracks and leave a way through on every side.
+  private furnish(rand: () => number, mirror: boolean) {
+    const {homes,roads,ridges,mounds,ruins} = this;
+    const level = homes[0].z === homes[1].z && homes[0].x === -homes[1].x;
+    // The same thing for the other army, where the map is fair.
+    const twin = (p: Point): Point | null => mirror ? {x:-p.x,z:-p.z} : level ? {x:-p.x,z:p.z} : null;
+    const paths = roads.flatMap(r => r.points.filter((_,i) => i%2 === 0));
+    const near = (p: Point) => {
+      let best = Infinity, at = p;
+      for (const q of paths) { const d = dist2(p,q); if (d < best) { best = d; at = q; } }
+      return { gap:Math.sqrt(best), at };
+    };
+    const home = (p: Point) => Math.min(...homes.map(h => Math.sqrt(dist2(h,p))));
+    const solid: Patch[] = [...ridges], belts = this.woods.map(w => ({ w, u:Math.cos(w.angle), v:Math.sin(w.angle) }));
+    const clear = (p: Patch, gap: number) => !this.blocked(p,.5) && !solid.some(s => dist2(s,p) < (s.radius+p.radius+gap)**2);
+    // Woods grow later. Small things stay out of them, big ones replace them.
+    const wooded = (p: Patch) => belts.some(({w,u,v}) => {
+      const t = clamp((p.x-w.x)*u+(p.z-w.z)*v,-w.length,w.length);
+      return dist2({x:w.x+t*u,z:w.z+t*v},p) < (p.radius+5.4)**2;
+    });
+    const spot = () => ({ x:(rand()*2-1)*(X-6), z:(rand()*2-1)*(Z-6) });
+
+    const raise = (x: number, z: number, radius: number, turns: readonly number[]) => {
+      if (!clear({x,z,radius:radius+SIDE+.4},3.4)) return null;
+      const ramps = turns.filter(turn => [2,5,RAMP].every(d => {
+        const at = radius+d, foot = { x:x+Math.sin(turn)*at, z:z+Math.cos(turn)*at, radius:LANE+1 };
+        return !solid.some(s => dist2(s,foot) < (s.radius+foot.radius+2.6)**2) && Math.abs(foot.x) < X-6 && Math.abs(foot.z) < Z-6 &&
+          (!this.wet || this.bank(foot.x,foot.z) > LANE+2) && !this.sites.some(s => dist2(s,foot) < (SITE_RADIUS+LANE)**2);
+      }));
+      return ramps.length ? { x, z, radius, reach:radius+RAMP+2, ramps } as Mound : null;
+    };
+    const settle = (m: Mound) => {
+      mounds.push(m);
+      solid.push({ x:m.x, z:m.z, radius:m.radius+SIDE });
+      for (const turn of m.ramps) solid.push({ x:m.x+Math.sin(turn)*(m.radius+5), z:m.z+Math.cos(turn)*(m.radius+5), radius:3.4 });
+    };
+    const goal = mirror || level ? 2 : 3;
+    for (let n=0;n<goal;n++) {
+      let best: [Mound, Mound | null] | null = null, score = -Infinity;
+      for (let i=0;i<340;i++) {
+        const p = spot(), way = near(p);
+        if (way.gap < 9 || way.gap > 26 || home(p) < 34 || mounds.some(m => dist2(m,p) < 46**2)) continue;
+        const radius = 5.2+rand()*2, turn = heading(p,way.at)+(rand()-.5)*.9, turns = [turn,turn+Math.PI*(.75+rand()*.5)];
+        const m = raise(p.x,p.z,radius,turns);
+        if (!m) continue;
+        const q = twin(p), other = q && dist2(p,q) > 40**2 ? raise(q.x,q.z,radius,turns.map(t => mirror ? t+Math.PI : -t)) : null;
+        // Worth climbing: close to a track and near the middle of the map.
+        const value = -Math.abs(way.gap-13)*.7-Math.abs(home(p)-62)*.12+radius*1.5+(other ? 9 : 0)+m.ramps.length*2;
+        if (value > score) { score = value; best = [m,other]; }
+      }
+      if (!best) break;
+      settle(best[0]);
+      if (best[1]) settle(best[1]);
+    }
+
+    // Broken lines of rock, most of them across the way an army comes.
+    const place = (p: Point, turn: number, build: (p: Point, turn: number) => Patch[], add: (list: Patch[], p: Point, turn: number) => void) => {
+      const list = build(p,turn);
+      if (!list.every(q => clear(q,4.2) && !wooded(q))) return false;
+      add(list,p,turn);
+      solid.push(...list);
+      return true;
+    };
+    const both = (p: Point, turn: number, build: (p: Point, turn: number) => Patch[], add: (list: Patch[], p: Point, turn: number) => void) => {
+      if (!place(p,turn,build,add)) return false;
+      const q = twin(p);
+      if (q && dist2(p,q) > 14**2) place(q,mirror ? turn+Math.PI : -turn,build,add);
+      return true;
+    };
+    // Where everything comes down one road, the open country gets its share.
+    const spread = roads.length === 1 && !this.wet ? 3 : 1, wanted = (mirror || level ? 8 : 15)+(spread > 1 ? 6 : 0);
+    for (let i=0,n=0;i<900 && n<wanted;i++) {
+      const p = spot(), way = near(p);
+      if (way.gap < 4 || way.gap > 17*spread || home(p) < 26) continue;
+      const count = 2+Math.floor(rand()*3), sizes = Array.from({length:count},() => 1.15+rand()*1.1), turn = heading(p,way.at)+(rand()-.5)*1.3;
+      const line = (o: Point, angle: number) => {
+        let d = 0;
+        return sizes.map((radius,k) => {
+          if (k) d += (sizes[k-1]+radius)*.86;
+          const sway = (k%2 ? .5 : -.4)*radius;
+          return { x:o.x+Math.sin(angle)*d+Math.cos(angle)*sway, z:o.z+Math.cos(angle)*d-Math.sin(angle)*sway, radius };
+        });
+      };
+      if (both(p,turn,line,list => { ridges.push(...list); })) n++;
+    }
+    // Ruins stand by the tracks and around the places worth fighting for.
+    for (let i=0,n=0;i<900 && n<(mirror || level ? 6 : 11)+(spread > 1 ? 4 : 0);i++) {
+      const p = spot(), way = near(p), kind = RUIN_KINDS[n % RUIN_KINDS.length];
+      if (way.gap < 4 || way.gap > 13*spread || home(p) < 27 || ruins.some(r => dist2(r,p) < 20**2)) continue;
+      const turn = kind === 'house' ? Math.round(rand()*4)*Math.PI/2+(rand()-.5)*.5 : heading(p,way.at)+(rand() < .5 ? Math.PI/2 : 0)+(rand()-.5)*.6;
+      if (both(p,turn,(o,angle) => ruinAt(kind,o.x,o.z,angle).patches,(_list,o,angle) => { ruins.push(ruinAt(kind,o.x,o.z,angle)); })) n++;
+    }
   }
 
   private fork(side: 0 | 1, c: Crossing): Point {

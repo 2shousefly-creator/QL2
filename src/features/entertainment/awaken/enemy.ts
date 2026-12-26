@@ -1,4 +1,4 @@
-import { BUILD_LIMIT, MINES, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, isShip, seaborne, type Point, type Unit } from './arsenal';
+import { BUILD_LIMIT, CELL, MINES, ROSTER, SITE_RADIUS, SPECS, Z, clamp, dist2, isAA, isShip, seaborne, type Point, type Unit } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
@@ -143,7 +143,7 @@ export class Enemy {
     const {b} = this;
     // Send a full patrol to unexplored sites. Only scout reports can
     // reduce the escort or prioritise a flag held by the other side.
-    const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && !isShip(a.kind) && this.near(a,42));
+    const patrol = army.filter(a => !a.order && !a.cast && a.spec.group !== 4 && a.ground < 1 && !isShip(a.kind) && this.near(a,42));
     if (patrol.length < 4) return false;
     const sites = b.relays.filter(site => site.owner !== 1 && !army.some(a =>
       dist2(a,site) <= SITE_RADIUS**2 || (a.order && dist2(a.order,site) <= SITE_RADIUS**2)));
@@ -170,6 +170,24 @@ export class Enemy {
     return true;
   }
 
+  // Two long-range units keep watch from the top of each hill near the base.
+  private perch(army: Actor[]) {
+    const {b} = this, [target,home] = b.field.homes;
+    if (b.time < 80) return;
+    for (const m of b.field.mounds) {
+      if (dist2(m,home) > 80**2 || dist2(m,home) > dist2(m,target)) continue;
+      if (army.filter(a => dist2(a.order?.route?.[0] ?? a.order ?? a,m) < m.radius**2).length > 1) continue;
+      const lookout = army.find(a => !a.order && !a.target && !a.digs.length && !a.spec.air && !isShip(a.kind) && a.ground < 1 &&
+        a.spec.range >= 6*CELL && a.spec.gun && !isAA(a.kind) && this.reaches(a,m));
+      if (!lookout) return;
+      // The last few steps turn it towards the enemy.
+      const d = Math.sqrt(dist2(m,target)) || 1, u = (target.x-m.x)/d, v = (target.z-m.z)/d, r = m.radius*.4;
+      b.command([lookout],{ x:m.x-u*r, z:m.z-v*r });
+      if (lookout.order) lookout.order.route = [{ x:m.x+u*r, z:m.z+v*r }];
+      return;
+    }
+  }
+
   private lead(hq: Actor) {
     const {b,style} = this, ai = b.ai, [target,home] = b.field.homes;
     this.develop(hq);
@@ -188,11 +206,12 @@ export class Enemy {
       return;
     }
     this.bury(army);
+    this.perch(army);
     if (b.goal.type === 'supply' && b.time > 12) this.forage(army);
     if (b.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
     if (b.time < this.nextWave || army.length < 4) return;
     const limit = Math.round((ai.size + this.wave * 2) * style.size);
-    const group = army.filter(a => dist2(a,home) < dist2(a,target) && !a.order && !a.cast && !a.digs.length && this.reaches(a,target))
+    const group = army.filter(a => dist2(a,home) < dist2(a,target) && a.ground < 1 && !a.order && !a.cast && !a.digs.length && this.reaches(a,target))
       .slice(0, Math.min(army.length - 2, limit));
     // A cautious commander waits until the column is worth sending.
     if (group.length < Math.max(2,Math.min(10,limit*(style.size > 1 ? .6 : .25)))) return;

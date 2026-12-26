@@ -1,6 +1,6 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
-  MINE_RADIUS, MINE_TIME, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
+  MINE_RADIUS, MINE_TIME, viewAngle, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
@@ -13,10 +13,11 @@ import { canCease, canCommand, flightCost, park, reserveBay, sortie } from './av
 import { Contacts, footprint, formation, layerOf, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
+import { NEAR, POST, Sight, facing, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
 import { Landscape } from './landscape';
 import {
-  LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, detectionOf, domeActive, fire, rangeOf,
+  FLAT, LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, detectionOf, domeActive, fire, rangeOf, suppress,
   type CombatState, type Mine,
 } from './combat';
 
@@ -40,7 +41,9 @@ export type Setup = { mission: number; seed: number; faction: Faction; rank: num
 export const REPAIR_COST = .16;
 export const PEACE_TIME = 6;
 export const repairWait = (a: Actor, time: number) => Math.max(0,Math.ceil(a.lastHit+PEACE_TIME-time-1e-6));
-export const sightOf = (a: Actor, moving = a.moving) => a.spec.sight + (a.kind === 'dragonfly' && !moving ? world(3) : 0);
+// Seconds a gun stays on a target that has just gone behind something.
+const HOLD = 1.2;
+export const sightOf = (a: Actor, moving = a.moving) => (a.spec.sight + (a.kind === 'dragonfly' && !moving ? world(3) : 0))*(uphill(a) ? 1.2 : 1);
 export type StopOrder = 'hold' | 'silent';
 // A rush ignores the enemy. A withdrawal leads away from one that was already
 // in contact when the order came.
@@ -63,18 +66,22 @@ export type Shot = Point & {
   damage: number; splash: number; target: Actor | null;
   source: Actor; pierce: number; bend: number;
   mode: 'aimed' | 'guided' | 'area'; miss: boolean; speed: number; launchRange: number;
+  // Set when something stands in the way. The round ends there.
+  wall?: Wall;
 };
 export type Impact = Point & {
   type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean; wet?: boolean;
   // Who fired, what class of target was struck and where a beam came from.
   kind?: Kind; on?: number; from?: Point;
+  // What stopped a round short of its target.
+  wall?: Wall;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
 export const seenBy = (a: Actor, side: Side) => a.side === side || !!(a.vision & (1 << side));
 export const visible = (a: Actor) => seenBy(a,0);
 export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && a.spec.factors[b.spec.group] > 0;
-export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lift;
+export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lift + a.ground;
 export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
 const team = (): Army => ({ atlas: null, cash: 580, income: HQ_INCOME[0], count: 0, kills: 0, losses: 0 });
 
@@ -115,6 +122,7 @@ export class Battle {
   readonly field: Field;
   readonly land: Landscape;
   readonly paths: Paths;
+  readonly sight: Sight;
   readonly grid: ConstructionGrid;
   private contacts = new Contacts();
   readonly armies = [team(), team()];
@@ -152,9 +160,10 @@ export class Battle {
   constructor(readonly setup: Setup, saved?: Frozen) {
     const plan = this.plan = missionOf(setup);
     this.goal = plan.goal;
-    this.field = fieldOf(plan);
+    this.field = fieldOf(plan,setup.edition ?? 1);
     this.land = new Landscape(this.field,setup.seed);
     this.paths = new Paths(this.land);
+    this.sight = new Sight(this.land);
     this.grid = new ConstructionGrid(this.land);
     this.relays = this.field.sites.map(p => ({ ...p, guards: [], owner: null, contender: null, seconds: 0, contested: false }));
     this.camps = this.field.camps.map(p => ({ ...p, garrison: [], cleared: false }));
@@ -195,6 +204,7 @@ export class Battle {
       rally: !side && spec.production ? this.globalRally : null, queue: [], production: 0, target: null, order: null, next: null,
       navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0, dodge: 0, stuck: 0, detour: null, detourUntil: 0, pace: 0, spin: 0,
     };
+    actor.ground = actor.oldGround = this.field.height(x,z);
     this.actors.push(actor);
     if (side !== GUARD) {
       this.armies[side].count += spec.qs;
@@ -212,6 +222,7 @@ export class Battle {
 
   obstacles() {
     this.contacts.rebuild(this.actors,this.paths);
+    this.sight.rebuild(this.actors.filter(a => a.spec.size && alive(a)));
     this.grid.rebuild(this.actors);
   }
 
@@ -658,11 +669,12 @@ export class Battle {
   }
 
   updateVision() {
+    const {sight} = this;
     for (const map of this.scouts) map.begin();
     for (const a of this.actors) if (a.side !== GUARD && ready(a))
-      this.scouts[a.side].reveal(a,sightOf(a));
+      sight.look(this.scouts[a.side],a,a,sightOf(a),sight.eyes(a),a.spec.size ? null : facing(a),viewAngle(a.kind),a.radius+NEAR);
     for (const site of this.relays) if (site.owner === 0 || site.owner === 1)
-      this.scouts[site.owner].reveal(site,SITE_SIGHT);
+      sight.look(this.scouts[site.owner],site,site,SITE_SIGHT,POST);
     for (const m of this.mines) if (m.side !== GUARD) this.scouts[m.side].reveal(m,MINE_RADIUS);
     const guards = this.actors.filter(a => a.side === GUARD && ready(a));
     const ranks = this.actors.filter(a => a.kind === 'ares' && ready(a));
@@ -671,13 +683,15 @@ export class Battle {
       // Three or more riflemen in close order cover each other.
       if (a.kind === 'ares') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2)**2).length >= 3;
       else if (a.kind === 'armadillo') a.wading = this.field.afloat(a.x,a.z);
-      a.vision = 0;
-      for (const observer of a.hidden ? this.actors : guards) {
+      a.vision = a.spotted = 0;
+      const {air} = a.spec;
+      for (const observer of a.hidden || air ? this.actors : guards) {
         if (seenBy(a,observer.side) || !ready(observer)) continue;
         const reach = a.hidden ? Math.min(detectionOf(observer,this.time),sightOf(observer)) : sightOf(observer);
-        if (reach && dist2(a,observer) <= reach*reach &&
-            (observer.side === GUARD || this.scouts[observer.side].state(a) === LIT))
-          a.vision |= 1 << observer.side;
+        if (!reach || !sight.notices(observer,a,reach)) continue;
+        a.vision |= 1 << observer.side;
+        // The sky is in plain view even over ground nobody can see.
+        if (air) a.spotted |= 1 << observer.side;
       }
     }
     this.recordSightings();
@@ -687,10 +701,11 @@ export class Battle {
     // Use the current position between mask refreshes. Fast aircraft can
     // cross the boundary in a single step and buildings may finish or die.
     for (const a of this.actors) {
-      if (!this.lit(a)) a.vision &= ~1;
-      else if (!a.hidden) a.vision |= 1;
-      if (this.scouts[1].state(a) !== LIT) a.vision &= ~2;
-      else if (!a.hidden) a.vision |= 2;
+      for (const side of [0,1] as const) {
+        const bit = 1 << side;
+        if (this.scouts[side].state(a) !== LIT && !(a.spotted & bit)) a.vision &= ~bit;
+        else if (!a.hidden) a.vision |= bit;
+      }
       if (a.side !== 1 || !a.spec.size || !visible(a)) continue;
       if (alive(a)) this.recon.remember(a,this.time);
       else this.recon.buildings.delete(a.id);
@@ -708,6 +723,24 @@ export class Battle {
         list.push(ally);
     }
     return list;
+  }
+
+  // Whether nothing solid stands between a flat-firing gun and its target.
+  // Shells and missiles pass over whatever is in the way.
+  aims(a: Actor, target: Actor) {
+    return a.spec.air || target.spec.air || !FLAT.has(a.spec.gun!) || this.sight.open(a,target);
+  }
+
+  // The same for the current target, looked up a few times a second.
+  private clears(a: Actor, target: Actor) {
+    if (a.lineOn !== target || a.lineAt <= this.time) {
+      if (a.lineOn !== target) a.lineSeen = -Infinity;
+      a.lineOn = target;
+      a.line = this.aims(a,target);
+      a.lineAt = this.time+.15;
+    }
+    if (a.line) a.lineSeen = this.time;
+    return a.line;
   }
 
   private acquire(a: Actor, moving: boolean) {
@@ -739,7 +772,9 @@ export class Battle {
       const reach = pursue ? Math.max(sight,range) : range;
       const d = dist2(a,current);
       if (!alive(current) || !seenBy(current,a.side) ||
-          (!(pursue && a.assisting) && d > (reach + current.radius)**2)) {
+          (!(pursue && a.assisting) && d > (reach + current.radius)**2) || (!pursue && !this.clears(a,current))) {
+        if (alive(current) && !seenBy(current,a.side) && this.time-a.lastFire < 3 && FLAT.has(a.spec.gun!) && a.kind !== 'vulcan')
+          a.lost = { x:current.x, z:current.z, until:this.time+2.2 };
         a.target = null;
         a.assisting = false;
         a.scanAt = 0;
@@ -757,7 +792,7 @@ export class Battle {
         if (a.guardPost && b.target?.guardPost !== a.guardPost &&
             dist2(a.guardPost,b) > world(8)**2) continue;
         const d = dist2(a,b);
-        const inRange = d <= (rangeOf(a,b,rush) + b.radius)**2;
+        const inRange = d <= (rangeOf(a,b,rush) + b.radius)**2 && this.aims(a,b);
         if (!inRange && !pursue) continue;
         const ownSight = b.hidden ? Math.min(sight,detectionOf(a,this.time)) : sight;
         const needsScout = !inRange && d > ownSight**2;
@@ -846,7 +881,7 @@ export class Battle {
       if (b.side === a.side || !b.spec.gun || b.kind === 'super' || !alive(b) || !seenBy(b,a.side)) continue;
       const d = Math.sqrt(dist2(a,b))-b.radius;
       if (d < sight) contact = true;
-      if (d < best && d < rangeOf(a,b)*1.05 && canHit(a,b)) { best = d; a.menace = b; }
+      if (d < best && d < rangeOf(a,b)*1.05 && canHit(a,b) && this.aims(a,b)) { best = d; a.menace = b; }
     }
     if (a.order?.withdraw && !contact) a.order.withdraw = undefined;
   }
@@ -920,8 +955,19 @@ export class Battle {
     if (a.menace && (!alive(a.menace) || !seenBy(a.menace,a.side))) a.menace = null;
     const order = a.order, going = !!order && (order.rush || !!order.withdraw);
     // A direct move takes precedence even over a Jaguar's siege bonus.
-    const siege = !going && a.kind === 'jaguar' && !!target && dist2(a,target) <= (rangeOf(a,target,false)+target.radius)**2;
-    const inRange = !!target && dist2(a, target) <= (rangeOf(a,target,previousMove && !siege) + target.radius) ** 2;
+    // A foe that slips behind cover still draws fire for a moment, and the
+    // cover takes it. Only then does the unit look for a better angle.
+    const open = !!target && (this.clears(a,target) || !order && this.time-a.lineSeen < HOLD);
+    const siege = !going && a.kind === 'jaguar' && open && dist2(a,target!) <= (rangeOf(a,target!,false)+target!.radius)**2;
+    const inRange = open && dist2(a, target!) <= (rangeOf(a,target!,previousMove && !siege) + target!.radius) ** 2;
+    // Hit from somewhere it was not looking, a unit turns round. The enemy
+    // also goes to see who that was.
+    if (a.alarm && (target || a.alarm.until < this.time)) a.alarm = null;
+    if (a.alarm && a.side === 1 && s.speed && a.stance === 'free' && !a.guardPost && (!order || order.route) && !going) {
+      const {x,z} = a.alarm;
+      a.alarm = null;
+      this.command([a],this.paths.of(a.kind).snap({x,z},a));
+    }
     let steady = true;
     if (s.speed && a.stance === 'free') {
       if (order && !order.focus && this.presses(a,target,siege)) { this.walk(a,null); steady = false; }
@@ -944,11 +990,19 @@ export class Battle {
     // A focus on a fighter steers the unit and its launcher, but leaves
     // the guns free to engage a different enemy on the ground or in a heli.
     const gunTarget = s.airDefense ? batteryTarget(this,a,false) : target;
-    const facing = gunTarget ?? (a.kind === 'bastion' ? null : target);
-    const turn = this.track(a,facing ? heading(a,facing) : a.yaw);
-    const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2;
+    const foe = gunTarget ?? (a.kind === 'bastion' ? null : target);
+    if (a.lost && (foe || a.moving || a.lost.until < this.time || dist2(a,a.lost) > rangeOf(a)**2)) a.lost = null;
+    const spot = a.lost;
+    const turn = this.track(a,foe ? heading(a,foe) : spot ? heading(a,spot) : a.alarm ? heading(a,a.alarm) : a.yaw);
+    // Guns keep firing for a moment at a foe that has just slipped away.
+    const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
+      (gunTarget === a.lineOn || gunTarget === target ? this.clears(a,gunTarget) || this.time-a.lineSeen < HOLD : this.aims(a,gunTarget));
     // Stay down between shots, then rise once the field is quiet.
-    if (steady) this.pose(a,fits || this.time-a.lastFire < 1.6);
+    if (steady) this.pose(a,fits || !!spot || this.time-a.lastFire < 1.6);
+    if (spot) {
+      if (a.reload <= 0 && !a.lift && (!s.brace || a.posture === 1) && Math.abs(turn) < .21) suppress(this,a,spot);
+      return;
+    }
     if (!fits || (a.moving && !s.mobile) || a.lift > 0) {
       a.locked = 0;
       return;
@@ -974,7 +1028,7 @@ export class Battle {
       if (this.winner != null) break;
       if (!alive(a)) continue;
       a.oldX = a.x; a.oldZ = a.z;
-      a.oldAim = a.aim; a.oldYaw = a.yaw;
+      a.oldAim = a.aim; a.oldYaw = a.yaw; a.oldGround = a.ground;
       a.pushX = a.pushZ = 0;
       const moving = a.moving;
       a.moving = false;
@@ -1015,7 +1069,12 @@ export class Battle {
       a.stepX = a.x-a.oldX;
       a.stepZ = a.z-a.oldZ;
       if (a.spec.group === 4) flightCost(a);
-      if (Math.abs(a.stepX)+Math.abs(a.stepZ) > .003) a.movedAt = this.time;
+      // Aircraft ease over a hill, everybody else follows the slope.
+      if (a.spec.air) a.ground += (this.field.height(a.x,a.z)-a.ground)*.09;
+      if (Math.abs(a.stepX)+Math.abs(a.stepZ) > .003) {
+        a.movedAt = this.time;
+        if (!a.spec.air) a.ground = this.field.height(a.x,a.z);
+      }
     }
     advanceShots(this);
     advanceMines(this);

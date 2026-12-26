@@ -81,10 +81,10 @@ export class Minefield {
     }
   }
 
-  private mark(x: number, z: number, armed: boolean, progress: number) {
+  private mark(x: number, y: number, z: number, armed: boolean, progress: number) {
     const {rings} = this, i = rings.count;
     if (i >= LIMIT) return;
-    rings.setMatrixAt(i,this.at.makeScale(MINE_RADIUS,1,MINE_RADIUS).setPosition(x,.17,z));
+    rings.setMatrixAt(i,this.at.makeScale(MINE_RADIUS,1,MINE_RADIUS).setPosition(x,.17+y,z));
     rings.setColorAt(i,this.tint.setRGB(armed ? 1 : 0,progress,0));
     rings.count++;
   }
@@ -95,12 +95,12 @@ export class Minefield {
     // Readable from the overview without growing past the size of a wheel.
     const size = Math.min(2.1,Math.max(1.15,26/view.scale));
     for (const m of b.mines) if (!m.side && !m.blown && view.inView(m.x,m.z) && charges.count < LIMIT) {
-      charges.setMatrixAt(charges.count,this.at.makeScale(size,size,size).setPosition(m.x,.16,m.z));
+      charges.setMatrixAt(charges.count,this.at.makeScale(size,size,size).setPosition(m.x,.16+b.field.height(m.x,m.z),m.z));
       charges.setColorAt(charges.count++,this.tint.setRGB(1,1,1));
-      this.mark(m.x,m.z,true,0);
+      this.mark(m.x,b.field.height(m.x,m.z),m.z,true,0);
     }
     for (const a of b.actors) if (!a.side && a.digs.length)
-      for (const [i,p] of a.digs.entries()) if (view.inView(p.x,p.z)) this.mark(p.x,p.z,false,i ? 0 : a.digging/MINE_TIME);
+      for (const [i,p] of a.digs.entries()) if (view.inView(p.x,p.z)) this.mark(p.x,b.field.height(p.x,p.z),p.z,false,i ? 0 : a.digging/MINE_TIME);
     (rings.material as T.ShaderMaterial).uniforms.clock.value = now;
     for (const mesh of [charges,rings]) {
       mesh.visible = !!mesh.count;

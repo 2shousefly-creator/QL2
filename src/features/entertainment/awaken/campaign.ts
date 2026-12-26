@@ -131,8 +131,9 @@ const mission = ([name,layout,goal,style,biome]: Row, index: number): MissionPla
 export const MISSIONS: readonly MissionPlan[] = table.map(mission);
 
 // Missions that took to the sea in the second edition. A match saved before
-// that is finished on the map it was started on.
-export const EDITION = 2;
+// that is finished on the map it was started on. The third edition brought
+// cover and hills to climb.
+export const EDITION = 3;
 const former: Readonly<Record<number, Row>> = {
   8: ['Ngã Ba Chợ','valleys',supply(6),'steady'],
   11: ['Ốc Đảo','corners',hold(2,2),'steady'],
@@ -159,7 +160,7 @@ export const CHAPTERS = chapterNames.map(([name],index) => ({
 }));
 
 // The same battlefield is mirrored and its cliffs redrawn when it returns.
-export const fieldOf = (m: MissionPlan) => new Field(m.layout,m.biome,7001+m.index*613,m.index%2 === 1);
+export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,7001+m.index*613,m.index%2 === 1,edition > 2);
 
 const clock = (n: number) => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 export function goalText(goal: Goal) {

@@ -18,7 +18,7 @@ import { credits, finish, loadCareer, persist, rankOf, RANKS, type Career, type 
 import { overlays, minimap } from './indicators';
 import { medalsOf } from './rules';
 import { Battlefield } from './scene';
-import { loadSkins, preloadSkins } from './skins';
+import { loadRuins, loadSkins, preloadSkins } from './skins';
 import { loadNature } from './nature';
 import { loadVolumes } from './volumes';
 import { dropMatch, readMatch, type Saved } from './snapshot';
@@ -190,9 +190,9 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       frame = requestAnimationFrame(loop);
     };
 
-    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); }), loadVolumes()]).then(([nature, skins, volumes]) => {
+    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); }), loadVolumes(), loadRuins(b.field)]).then(([nature, skins, volumes, ruins]) => {
       if (disposed || failed) return;
-      scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins, volumes);
+      scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins, volumes, ruins);
       resize();
       cmd.paused = document.hidden;
       setPhase(cmd.paused ? 'pause' : 'live');

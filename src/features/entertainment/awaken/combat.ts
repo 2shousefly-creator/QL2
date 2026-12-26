@@ -2,6 +2,7 @@ import {
   APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
   clamp, dist2, heading, isAA, isShip, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
+import { uphill, wallOf } from './sight';
 import { alive, aimHeight, canHit, elevation, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
@@ -32,6 +33,14 @@ export const combatState = (kind: Kind, s: Profile) => ({
 export const laterState = (kind: Kind) => ({
   // From 0 on the march to 1 once kneeling, prone or with the barrel up.
   posture: 0, movedAt: -Infinity, wading: false,
+  // Height of the ground below, and which armies see it against the sky.
+  ground: 0, oldGround: 0, spotted: 0,
+  // Whether the line to the current target is free, and when it last was.
+  lineOn: null as Actor | null, line: true, lineAt: 0, lineSeen: -Infinity,
+  // Where a shot from out of sight came from.
+  alarm: null as (Point & { until: number }) | null,
+  // Where a foe went out of sight, worth a few more rounds.
+  lost: null as (Point & { until: number }) | null,
   // Ground left to give before a unit stops backing away from an attacker.
   leash: LEASH, backing: false, menace: null as Actor | null,
   // Bearing of a missile launcher with a mind of its own.
@@ -41,9 +50,11 @@ export const laterState = (kind: Kind) => ({
   turrets: kind === 'neptune' ? TURRETS.map((): Turret => ({ turn: 0, reload: 0, kick: 0, target: null })) : [] as Turret[],
 });
 export type CombatState = ReturnType<typeof combatState>;
+// Guns whose rounds fly straight and stop at the first thing in the way.
+export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','flak','sniper','cannon','pulse','flame']);
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
   a.spec.airDefense && b?.spec.air && (b.spec.group === 4 || a.kind === 'njord' || a.kind === 'bastion') ? a.spec.airDefense.range :
-    a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0);
+    (a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0))*(uphill(a) ? 1.1 : 1);
 export const domeActive = (a: Actor, now: number) => a.kind === 'atlas' && alive(a) &&
   now - Math.max(a.lastFire,a.lastHit,a.lastTargeted) < 5-1e-6;
 export const detectionOf = (a: Actor, now: number) =>
@@ -85,7 +96,7 @@ function scatter(p: Point, radius: number) {
 function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
   const rack = gun !== a.spec.gun ? racks[a.kind] : undefined;
   const mount = rack ?? (a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind]);
-  const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16;
+  const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16+a.ground;
   if (!mount) return { x:a.x, z:a.z, y:base+a.spec.height*.74, lateral:0 };
   const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? rack && a.kind === 'bastion' ? a.sky : rack && a.kind === 'njord' ? a.yaw : a.aim : a.yaw+a.turrets[turret!].turn;
   const cx = a.x+Math.sin(a.yaw)*ring, cz = a.z+Math.cos(a.yaw)*ring, cells = mount.cells;
@@ -107,13 +118,14 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   const distance = Math.sqrt(dist2(a,p));
   const speed = gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED : guided ? AA_SPEED :
     gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' ? APOLLO_SPEED : world(SPEEDS[gun] ?? 48);
-  const arc = gun === 'salvo' ? clamp(distance*.34,3,12) + Math.random()*1.5 :
+  let arc = gun === 'salvo' ? clamp(distance*.34,3,12) + Math.random()*1.5 :
     gun === 'howitzer' ? clamp(distance*.32,3,15) : gun === 'fusion' ? clamp(distance*.16,1,4) : gun === 'naval' ? clamp(distance*.13,.5,3.4) :
     gun === 'grenade' ? 2 : gun === 'nova' ? 1.4 : 0;
   // A hard 1.6s flight cap would speed long-range artillery back up.
-  const duration = gun === 'bomb' ? .5 : Math.max(.095,distance/speed);
+  let duration = gun === 'bomb' ? .5 : Math.max(.095,distance/speed);
   let toX = p.x, toZ = p.z;
-  const toY = target ? aimHeight(target) : .34;
+  let toY = target ? aimHeight(target) : .34+b.field.height(p.x,p.z);
+  let wall: Shot['wall'];
   const miss = mode === 'aimed' && Math.random() >= .9;
   if (target && !guided) {
     // Commit the line of fire once. Lead steady motion but never curve
@@ -127,8 +139,21 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
       toZ -= Math.sin(side)*offset;
     }
   }
+  if (!guided && !a.spec.air && !target?.spec.air && (gun === 'rocket' || gun === 'fusion' || FLAT.has(gun))) {
+    const hit = b.sight.trace({x,z},{x:toX,z:toZ},b.sight.eyes(a),.4,(target?.radius ?? 0)+.7);
+    if (hit && FLAT.has(gun)) {
+      // The wall takes the round instead.
+      toX = x+(toX-x)*hit.t; toZ = z+(toZ-z)*hit.t; toY = y+(toY-y)*hit.t;
+      duration = Math.max(.05,duration*hit.t);
+      wall = wallOf(hit.bit);
+    } else if (hit) {
+      // Missiles climb over it and come down on the far side.
+      arc += clamp(distance*.32,3.4,8);
+      duration *= 1.2;
+    }
+  }
   b.shots.push({
-    gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
+    ...(wall && {wall}), gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
     arc, bend:gun === 'salvo' ? lateral*1.6 : gun === 'nova' ? (tube-2.5)*.84 : 0, pierce, age:-delay,
     mode, speed, miss, launchRange:distance, duration:guided ? MISSILE_LIFE : duration,
     damage, splash:radius, target,
@@ -144,7 +169,7 @@ export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
     if (u.side === a.side || !alive(u) || !seenBy(u,a.side)) continue;
     if (missile ? !u.spec.air : u.spec.group === 4 || !canHit(a,u) || ((a.kind === 'njord' || a.kind === 'bastion') && u.spec.air)) continue;
     const d = dist2(a,u);
-    if (d > (range+u.radius)**2) continue;
+    if (d > (range+u.radius)**2 || !missile && !b.aims(a,u)) continue;
     if (u === a.order?.focus) return u;
     // Reserve the guns for ground threats and intercept fighters first.
     // Helicopters can be engaged by both batteries at once.
@@ -186,6 +211,13 @@ function flock(b: Battle, a: Actor, first: Actor, count: number) {
   return [first,...list].slice(0,count);
 }
 
+// Open water all the way from one ship to the other.
+function swims(b: Battle, a: Point, p: Point) {
+  const n = Math.ceil(Math.sqrt(dist2(a,p))/1.5);
+  for (let i=1;i<n;i++) if (b.field.bank(a.x+(p.x-a.x)*i/n,a.z+(p.z-a.z)*i/n) > 0) return false;
+  return true;
+}
+
 export function fire(b: Battle, a: Actor, target: Actor) {
   const s = a.spec;
   if (a.noFire || (s.group === 4 && a.energy < VOLLEY_COST)) return;
@@ -222,7 +254,7 @@ export function fire(b: Battle, a: Actor, target: Actor) {
     a.salvoEnd = b.time + (rounds-1)*gap;
   } else if (gun === 'torpedo') {
     // Torpedoes need water all the way. Targets ashore get a missile.
-    shot(target,target,s.damage,{},isShip(target.kind) ? 'torpedo' : 'rocket');
+    shot(target,target,s.damage,{},isShip(target.kind) && swims(b,a,target) ? 'torpedo' : 'rocket');
     if (a.kind === 'piranha') a.boost = b.time + 3;
   } else if (a.kind === 'jaguar') {
     for (let i=0;i<rounds;i++) shot(target,target,s.damage,{ delay:i*gap, tube:i });
@@ -234,6 +266,18 @@ export function fire(b: Battle, a: Actor, target: Actor) {
     if (a.kind === 'ares' && a.fired%5 === 0) shot(target,target,s.damage*.3,{},'grenade',world(1.8));
   }
   a.reload = s.cycle / rate + Math.max(-STEP,a.reload);
+  a.kick = 1;
+  a.lastFire = b.time;
+  a.hidden = false;
+}
+
+// Rounds at the spot where a foe took cover. Whatever hides it takes them.
+export function suppress(b: Battle, a: Actor, p: Point) {
+  const s = a.spec, n = a.kind === 'jaguar' ? volley(a.kind)[0] : 1, gap = volley(a.kind)[1];
+  a.fired++;
+  a.barrel = a.fired;
+  for (let i=0;i<n;i++) launch(b,a,scatter(p,.8),null,s.gun!,s.damage,s.splash,{ delay:i*gap, tube:n > 1 ? i : a.fired });
+  a.reload = s.cycle+Math.max(-STEP,a.reload);
   a.kick = 1;
   a.lastFire = b.time;
   a.hidden = false;
@@ -290,6 +334,7 @@ function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0,
   unit.hit = .5;
   unit.repairing = false;
   unit.lastHit = source.lastDamage = b.time;
+  if (from && unit.spec.speed && !unit.spec.air && !unit.target) unit.alarm = { x:source.x, z:source.z, until:b.time+3.5 };
   if (!unit.side && unit.spec.size) b.attacked.add(unit);
   if (unit.hp > 0) return;
   destroy(b,unit,source);
@@ -319,10 +364,18 @@ function resolve(b: Battle, s: Shot) {
   const a = s.source, strategic = a.kind === 'super';
   const special = strategic || s.gun === 'nova';
   const flame = s.gun === 'flame', wet = b.field.afloat(s.x,s.z);
+  if (s.wall) {
+    const {wall} = s, bearing = Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ);
+    if (b.lit(s) || visible(a)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, side:s.side, size:s.splash, wall, bearing });
+    // Whoever hides behind a hostile building lets it take the damage.
+    const house = wall === 'house' && b.actors.find(u => u.spec.size && alive(u) && Math.max(Math.abs(u.x-s.x),Math.abs(u.z-s.z)) < u.radius+.7);
+    if (house && house.side !== s.side) hurt(b,house,a,s.damage*a.spec.factors[5]/100,s.pierce,a);
+    return;
+  }
   // A miss must never trigger splash, burn, slow or a direct damage shortcut.
   if (s.miss || (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target)))) {
     // It still lands somewhere. Rounds fired at aircraft fly on into the sky.
-    if (!s.target?.spec.air && b.lit(s)) b.effects.push({type:'ground', x:s.x,y:.3,z:s.z,gun:s.gun,side:s.side,size:s.splash,
+    if (!s.target?.spec.air && b.lit(s)) b.effects.push({type:'ground', x:s.x,y:.3+b.field.height(s.x,s.z),z:s.z,gun:s.gun,side:s.side,size:s.splash,
       wet, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     return;
   }

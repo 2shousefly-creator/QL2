@@ -34,6 +34,8 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   }
   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
   if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
+  if (land.walls.some(r => distance(r) < (r.radius+.7)**2)) return 'Vướng đổ nát';
+  if (field.mounds.some(m => distance(m) < m.reach**2 && [-half,0,half].some(dx => [-half,0,half].some(dz => field.height(x+dx,z+dz) > 0)))) return 'Vướng đồi';
   if (land.inForest(x,z,half)) return 'Vướng rừng';
   if (field.crates.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
   if (field.sites.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối đi';

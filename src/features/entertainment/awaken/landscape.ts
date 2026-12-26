@@ -16,11 +16,16 @@ export class Landscape {
   // Trees out in the open, alone or up to three together. They offer no
   // cover. Vehicles go round them and a foundation clears them away.
   readonly trees: Point[] = [];
+  // Everything ruins and climbable hills keep people from, as plain discs.
+  readonly walls: readonly Patch[];
 
   constructor(readonly field: Field, start: number, rocky = true) {
     this.ridges = [...field.ridges];
+    this.walls = field.ruins.flatMap(r => r.patches);
     const rand = seed(start || 1);
-    const free = (p: Patch) => !field.blocked(p) && !this.ridges.some(h => dist2(h,p) < (p.radius+h.radius+.34)**2);
+    // Trees keep off the hills one can climb, and off the way up.
+    const free = (p: Patch) => !field.blocked(p) && !this.walls.some(w => dist2(w,p) < (p.radius+w.radius+1.6)**2) &&
+      !field.mounds.some(m => dist2(m,p) < (m.reach+p.radius+1)**2 && this.climbs(m,p)) && !this.ridges.some(h => dist2(h,p) < (p.radius+h.radius+.34)**2);
     for (const wood of field.woods) {
       const turn = wood.angle + (rand()-.5)*.58;
       const u = Math.cos(turn), v = Math.sin(turn);
@@ -47,7 +52,7 @@ export class Landscape {
       // hill, so it can never close a passage.
       if (rocky && rand() < .45) {
         const hill = point((rand()-.5)*wood.length,(rand()<.5 ? -1 : 1)*(5.2+rand()*1.4)+bend,1.7+rand()*.8);
-        if (!field.blocked(hill,1) && !this.ridges.some(h => dist2(h,hill) < (h.radius+hill.radius+7)**2) &&
+        if (!field.blocked(hill,1) && !this.nearRidge(hill,hill.radius+7) &&
             !patches.some(p => dist2(p,hill) < (p.radius+hill.radius-.44)**2)) this.ridges.push(hill);
       }
       this.groves.push({patches,seed:1+Math.floor(rand()*0xfffffffe),
@@ -97,7 +102,14 @@ export class Landscape {
     }
   }
 
+  private climbs(m: Field['mounds'][number], p: Patch) {
+    if (dist2(m,p) < (m.radius+2.6+p.radius)**2) return true;
+    return m.ramps.some(turn => [3,6,9].some(d =>
+      dist2({ x:m.x+Math.sin(turn)*(m.radius+d), z:m.z+Math.cos(turn)*(m.radius+d) },p) < (4.6+p.radius)**2));
+  }
+
   nearRidge(p: Point, gap: number) {
-    return this.ridges.some(r => dist2(r,p) < (r.radius+gap)**2);
+    return this.ridges.some(r => dist2(r,p) < (r.radius+gap)**2) || this.walls.some(r => dist2(r,p) < (r.radius+gap)**2) ||
+      this.field.mounds.some(m => this.climbs(m,{ ...p, radius:gap }));
   }
 }

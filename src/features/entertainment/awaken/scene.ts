@@ -10,7 +10,7 @@ import { Effects } from './effects';
 import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
-import { skinGhost, skinKey, skinMaterial, type Skins } from './skins';
+import { skinGhost, skinKey, skinMaterial, type Ruins, type Skins } from './skins';
 import { BoneStore, articulate, troupe, type Troupe } from './rig';
 import { Puppet, memory, type Memory } from './motion';
 import { Minefield } from './minefield';
@@ -29,6 +29,7 @@ const building = new T.Color(.75, .92, 1.21);
 const drab = new T.Color(1.2,1.18,1.1);
 // Late afternoon sun over the camera's left shoulder, so the faces turned to
 // the player are the lit ones and shadows fall away behind each unit.
+const UP = new T.Vector3(0,1,0);
 const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
 
 // Soft sky for reflections on steel, glass and glossy paint. It is filtered
@@ -78,6 +79,9 @@ export class Battlefield {
   private renderer: T.WebGLRenderer;
   private batches = new Map<string, Batch>();
   private transform = new T.Object3D();
+  private slope = new T.Vector3();
+  private tilt = new T.Quaternion();
+  private readonly field: Battle['field'];
   private preview: { kind: string; puppet: Puppet; mesh: T.InstancedMesh; address: T.InstancedBufferAttribute; actor: Actor | null } | null = null;
   private previewPaint = new T.MeshLambertMaterial({
     transparent:true, opacity:.72, depthWrite:false,
@@ -85,7 +89,7 @@ export class Battlefield {
 
   constructor(canvas: HTMLCanvasElement, private view: View, private audio: AudioBus,
     private reduced: boolean, nature: Nature, land: Battle['land'],
-    private skins: Skins, volumes: T.Texture) {
+    private skins: Skins, volumes: T.Texture, ruins: Ruins) {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!context) throw new Error('Thiết bị cần hỗ trợ WebGL 2. Hãy bật tăng tốc phần cứng hoặc mở bằng trình duyệt khác.');
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: true });
@@ -93,6 +97,7 @@ export class Battlefield {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
+    this.field = land.field;
     const {light,dome,soil,lift} = LOOKS[land.field.biome];
     renderer.toneMappingExposure = light.exposure;
     this.sky = skylight(renderer,dome);
@@ -109,16 +114,25 @@ export class Battlefield {
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
-    this.landscape = new Canyon(this.scene, this.material, nature, land, reduced);
-    this.vfx = new Effects(this.scene,soil,volumes);
+    this.landscape = new Canyon(this.scene, this.material, nature, land, reduced, ruins);
+    this.vfx = new Effects(this.scene,soil,volumes,(x,z) => land.field.height(x,z));
     this.emphasis = new Emphasis(this.scene,lift);
-    const shade = new T.Mesh(new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),
-      new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false }));
-    shade.position.y = .153;
-    shade.receiveShadow = true;
-    // Drawn after the river and before the leaves that stand above it.
-    shade.renderOrder = -2;
-    this.scene.add(shade);
+    const dusk = new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false });
+    // Low down, the plane over the plain already covers the foot of a hill.
+    const slopes = dusk.clone();
+    slopes.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying float high;\n' + shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhigh=position.y;');
+      shader.fragmentShader = 'varying float high;\n' + shader.fragmentShader.replace('void main() {','void main() {\nif(high<.153) discard;');
+    };
+    for (const [ground,lift] of [[new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),.153],
+      ...this.landscape.hills.map(hill => [hill,.1] as const)] as const) {
+      const shade = new T.Mesh(ground,lift > .15 ? dusk : slopes);
+      shade.position.y = lift;
+      shade.receiveShadow = true;
+      // Drawn after the river and before the leaves that stand above it.
+      shade.renderOrder = -2;
+      this.scene.add(shade);
+    }
     this.mines = new Minefield(this.scene,this.material);
     this.camera.rotation.x = -PITCH;
   }
@@ -131,7 +145,7 @@ export class Battlefield {
     // surface. The HUD has its own backing store for crisp text and markers.
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)));
     this.renderer.setDrawingBufferSize(width, height, ratio);
-    this.stroke.resize(width,height,Math.min(ratio,1.25));
+    this.stroke.resize(width,height,Math.min(ratio,1.6));
   }
 
   private batch(kind: Kind, side: Side, faction: Faction) {
@@ -210,6 +224,9 @@ export class Battlefield {
       spec.speed && !air && !ship ? clamp(13/this.view.scale,1,1.19) : parkingScale(a);
     const m = this.transform, hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748) : 0;
     let y = a.landed ? .49 : air ? Math.max(.17,elevation(a)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
+    // Vehicles lean with the slope they stand on.
+    const grade = spec.speed && !walking && !ship && !air && a.ground > .02;
+    if (spec.speed && !ship) y += a.oldGround+(a.ground-a.oldGround)*alpha-a.ground;
     let tall = 1;
     if (spec.size) {
       tall = (a.build ? Math.max(.07,1-a.build/a.buildTime) : 1)*Math.max(.02,1-death**1.7);
@@ -221,6 +238,13 @@ export class Battlefield {
     puppet.arm.write(this.bones.buffer,base);
     m.position.set(x,y,z);
     m.rotation.set(0,heading,spec.size && death ? .1*death*(a.id%2 ? 1 : -1) : 0);
+    if (grade) {
+      const {field,slope} = this, d = Math.max(.5,a.box.length*.6);
+      slope.set(field.height(x-d,z)-field.height(x+d,z),2*d,field.height(x,z-d)-field.height(x,z+d)).normalize();
+      // The rim of the top must not tip anybody over.
+      slope.y = Math.max(slope.y,.9);
+      m.quaternion.premultiply(this.tilt.setFromUnitVectors(UP,slope.normalize()));
+    }
     m.scale.set(fit,spec.size ? tall : fit,fit);
     m.updateMatrix();
     const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < spec.hp*.35 ? damaged : normal;
@@ -229,7 +253,7 @@ export class Battlefield {
     address.setX(index,base);
     mesh.count++;
     if (this.marked.has(a) && !dying) this.stroke.add(mesh,m.matrix,base,a);
-    if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(a,x,z,fit*a.box.bound*1.2);
+    if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
   }
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
@@ -299,7 +323,7 @@ export class Battlefield {
     this.emphasis.finish();
     this.mines.draw(b,now,v);
     this.renderer.render(this.scene, cam);
-    this.stroke.render(this.renderer,cam);
+    this.stroke.render(this.renderer,cam,v.scale);
   }
 
   private drawWarhead(a: Actor, now: number) {

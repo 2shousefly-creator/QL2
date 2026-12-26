@@ -168,7 +168,7 @@ const SHARDS = 260;
 export class Debris {
   private mesh: T.InstancedMesh;
   private list = Array.from({ length: SHARDS },() => ({
-    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, va: 0, vb: 0, sx: 1, sy: 1, sz: 1, age: 0, life: 0,
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, va: 0, vb: 0, sx: 1, sy: 1, sz: 1, age: 0, life: 0, floor: .2,
   }));
   private next = 0;
   private live = 0;
@@ -191,10 +191,10 @@ export class Debris {
     scene.add(this.mesh);
   }
 
-  burst(x: number, y: number, z: number, n: number, power: number, size: number) {
+  burst(x: number, y: number, z: number, n: number, power: number, size: number, floor = 0) {
     for (let i=0;i<n;i++) {
       const p = this.list[this.next++%SHARDS], a = Math.random()*6.28, v = power*(.35+Math.random()*.9), s = size*(.2+Math.random()**2*.9);
-      Object.assign(p,{ x, y, z, vx:Math.cos(a)*v, vz:Math.sin(a)*v, vy:power*(.7+Math.random()*1.25), a:a, b:a*2, va:(Math.random()-.5)*22, vb:(Math.random()-.5)*22,
+      Object.assign(p,{ x, y:y+floor, z, floor:floor+.2, vx:Math.cos(a)*v, vz:Math.sin(a)*v, vy:power*(.7+Math.random()*1.25), a:a, b:a*2, va:(Math.random()-.5)*22, vb:(Math.random()-.5)*22,
         sx:s*(.4+Math.random()), sy:s*.22*(1+Math.random()), sz:s*(.4+Math.random()*.8), age:0, life:2.6+Math.random()*3 });
     }
     this.live = Math.max(this.live,5.7);
@@ -210,8 +210,8 @@ export class Debris {
       p.age += dt;
       p.vy -= 21*dt;
       p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
-      if (p.y < .2 && p.vy < 0) {
-        p.y = .2;
+      if (p.y < p.floor && p.vy < 0) {
+        p.y = p.floor;
         p.vy = p.vy < -3 ? -p.vy*.34 : 0;
         p.vx *= .5; p.vz *= .5; p.va *= .4; p.vb *= .4;
       }

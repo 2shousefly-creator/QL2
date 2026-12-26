@@ -12,6 +12,8 @@ export class View {
   // Opens wide enough to show the whole base and what comes at it.
   zoom = .42;
   scale = 1;
+  // Height of the ground, on maps with hills to climb.
+  relief: ((x: number, z: number) => number) | null = null;
   shakeX = 0;
   shakeZ = 0;
 
@@ -49,6 +51,16 @@ export class View {
   screenY(z: number, y = 0) { return ((z - this.z - this.shakeZ) * SIN - y * COS) * this.scale + this.height / 2; }
   ground(sx: number, sy: number): Point {
     return { x: this.x + (sx - this.width / 2) / this.scale, z: this.z + (sy - this.height / 2) / (this.scale * SIN) };
+  }
+  // What a finger on the screen really touches. The top of a hill covers the
+  // plain behind it.
+  touch(sx: number, sy: number): Point {
+    const p = this.ground(sx,sy);
+    if (this.relief) for (let h=3.2;h>0;h-=.1) {
+      const z = p.z+h*COS/SIN;
+      if (this.relief(p.x,z) >= h) return { x:p.x, z };
+    }
+    return p;
   }
   inView = (x: number, z: number) =>
     Math.abs(x - this.x) < this.width / (2 * this.scale) + 5 &&

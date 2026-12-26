@@ -9,6 +9,7 @@ export const DARK = 0, REMEMBERED = 102, LIT = 255;
 
 export class Recon {
   readonly mask = new Uint8Array(FOG_W*FOG_H);
+  private words = new Uint32Array(this.mask.buffer);
   readonly buildings = new Map<number, {actor: Actor; time: number}>();
   version = 0;
 
@@ -20,7 +21,12 @@ export class Recon {
   }
 
   begin() {
-    for (let i=0;i<this.mask.length;i++) if (this.mask[i] === LIT) this.mask[i] = REMEMBERED;
+    // Four samples at a time. Only LIT has the top bit of its byte set.
+    const {words} = this;
+    for (let i=0;i<words.length;i++) {
+      const lit = (words[i] >>> 7) & 0x01010101;
+      if (lit) words[i] = words[i] & ~(lit*255) | lit*REMEMBERED;
+    }
     this.version++;
   }
 

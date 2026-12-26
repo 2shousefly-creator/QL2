@@ -114,6 +114,31 @@ export function plant(land: Landscape): Card[] {
     }
     skirt(r.x,r.z,r.radius);
   }
+  // Rocks shore up the sides of the hills one can climb, clear of the ramps.
+  rand = seed(1187+field.seed);
+  for (const m of field.mounds) {
+    const free = (a: number, gap: number) => m.ramps.every(turn => {
+      const u = Math.sin(a-turn)*(m.radius+1), v = Math.cos(a-turn);
+      return v < 0 || Math.abs(u) > gap;
+    });
+    for (let a=0;a<6.283;a+=(.8+rand()*.9)/m.radius) {
+      if (!free(a,4)) continue;
+      const d = m.radius+1.25+rand()*.6, x = m.x+Math.sin(a)*d, z = m.z+Math.cos(a)*d, roll = rand();
+      if (roll < .62) put(pick(outcrops,rand()),x,z,.42+rand()*.4,.9+rand()*.18,SOLID);
+      else if (roll < .86) put(pick(['boulder0','boulder1','boulder2'] as const,rand()),x,z,.9+rand()*.7,.88+rand()*.2,SOLID);
+      else put(pick(edge,rand()),x,z,.7+rand()*.5,.8+rand()*.3,SMALL);
+      if (rand() < .6) put(rand() < .6 ? pick(tufts,rand()) : pick(edge,rand()),x+Math.sin(a)*.6,z+Math.cos(a)*.6,.6+rand()*.4,.85+rand()*.25,SMALL);
+    }
+    // Stones mark both edges of a ramp and the brink of the top.
+    for (const turn of m.ramps) for (const s of [-1,1]) for (let d=.4;d<6.6;d+=.9+rand()*.7) {
+      const x = m.x+Math.sin(turn)*(m.radius+d)+Math.cos(turn)*s*3.2, z = m.z+Math.cos(turn)*(m.radius+d)-Math.sin(turn)*s*3.2;
+      put(rand() < .55 ? pick(['boulder0','boulder1','boulder2'] as const,rand()) : pick(tufts,rand()),x,z,.55+rand()*.4,.88+rand()*.2,SMALL);
+    }
+  }
+  for (const r of field.ruins) for (const p of r.patches) for (let i=0;i<3;i++) {
+    const a = rand()*6.283, x = p.x+Math.cos(a)*(p.radius+.5), z = p.z+Math.sin(a)*(p.radius+.5);
+    if (r.patches.every(q => dist2(q,{x,z}) > (q.radius+.3)**2)) put(rand() < .6 ? pick(tufts,rand()) : rand() < .5 ? pick(edge,rand()) : 'pebble0',x,z,.6+rand()*.4,.8+rand()*.3,SMALL);
+  }
   for (const grove of land.groves) {
     rand = seed(grove.seed);
     const inside = (x: number, z: number, margin: number) =>
@@ -145,7 +170,15 @@ export function plant(land: Landscape): Card[] {
   // is trodden bare.
   const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.inForest(x,z) &&
     !field.homes.some(h => Math.abs(x-h.x) < 5 && Math.abs(z-h.z) < 5) &&
-    !land.ridges.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !field.crossings.some(c => Math.abs(x-c.x) < 13 && Math.abs(z-c.z) < field.span(c)+.8) &&
+    !land.ridges.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !land.walls.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) &&
+    !field.mounds.some(m => {
+      // Grass grows on top. The sides are rock and the ramps are worn bare.
+      const d = Math.sqrt(dist2(m,{x,z}));
+      return d > m.radius-.7 && d < m.radius+2.4 || d < m.reach && m.ramps.some(turn => {
+        const u = (x-m.x)*Math.sin(turn)+(z-m.z)*Math.cos(turn), v = (x-m.x)*Math.cos(turn)-(z-m.z)*Math.sin(turn);
+        return u > 0 && Math.abs(v) < 3.4;
+      });
+    }) && !field.crossings.some(c => Math.abs(x-c.x) < 13 && Math.abs(z-c.z) < field.span(c)+.8) &&
     !field.crates.some(c => dist2(c,{x,z}) < 2.5);
   // Trees in the open, with bushes and long grass in their shade.
   const exotic = flora.crowns[0]+rand()*flora.crowns[1]*.6;
@@ -310,6 +343,17 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
   for (const r of land.ridges) {
     blot(r.x,r.z,r.radius*1.55,r.radius*1.5,EARTH,.72,.4);
     blot(r.x,r.z,r.radius*1.3,r.radius*1.25,WOOD,.7,.5);
+  }
+  for (const m of field.mounds) {
+    // Trodden ground on top and up the ramps, with a soft shade round the foot.
+    blot(m.x+1.1,m.z-.8,m.radius+4.4,m.radius+4,SHADE,.34,.6);
+    blot(m.x,m.z,m.radius*.9,m.radius*.85,EARTH,.34);
+    for (const turn of m.ramps) for (let d=-3;d<10;d+=1.1)
+      blot(m.x+Math.sin(turn)*(m.radius+d)+(rand()-.5)*.7,m.z+Math.cos(turn)*(m.radius+d)+(rand()-.5)*.7,2.7,2.7,EARTH,.42+rand()*.2);
+  }
+  for (const p of land.walls) {
+    blot(p.x,p.z,p.radius*2,p.radius*1.9,EARTH,.5,.2);
+    blot(p.x+.3,p.z-.2,p.radius*1.5,p.radius*1.45,SHADE,.4,.3);
   }
   for (const grove of land.groves) for (const p of grove.patches) {
     blot(p.x,p.z,p.radius*1.32,p.radius*1.28,WOOD,.95,.55);

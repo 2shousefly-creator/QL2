@@ -1,6 +1,6 @@
 import type { Biome } from './fields';
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 type Mix = readonly [Rgb, Rgb];
 // How one climate paints the ground, water, light and radar. The sprites of
 // each climate are different files with the same names.
@@ -8,7 +8,9 @@ export type Look = {
   // Turf runs from the hollows over the slopes to the rises. `relief` lights
   // those slopes, `lip` the edge where turf breaks off above bare earth, and
   // `clump` is how much single tussocks differ.
-  floor: { lush: Rgb; lawn: Mix; dry: Rgb; leaves: Rgb; earth: Mix; thin: Rgb; shade: Rgb; relief: number; lip: number; clump: number };
+  floor: { lush: Rgb; lawn: Mix; dry: Rgb; leaves: Rgb; earth: Mix; thin: Rgb; shade: Rgb; relief: number; lip: number; clump: number;
+    // Bare rock on the sides of hills.
+    rock: Rgb };
   water: { shallow: Rgb; bed: Rgb; far: Rgb; sky: Rgb; glint: Rgb; silt: Rgb; foam: Rgb; lap: number };
   // Colour of the open sea from the beach to the deep.
   sea: { sand: Rgb; shallow: Rgb; deep: Rgb };
@@ -29,7 +31,7 @@ export type Look = {
 export const LOOKS: Record<Biome, Look> = {
   jungle: {
     floor: { lush:[.27,.46,.4], lawn:[[.5,.7,.52],[.98,1.06,.74]], dry:[1.3,1.04,.66], leaves:[.6,.66,.56], earth:[[.4,.32,.24],[.76,.64,.48]],
-      thin:[1.08,.9,.68], shade:[.15,.2,.29], relief:.27, lip:.42, clump:.5 },
+      thin:[1.08,.9,.68], shade:[.15,.2,.29], relief:.27, lip:.42, clump:.5, rock:[.92,.82,.66] },
     water: { shallow:[.105,.1,.038], bed:[.013,.036,.022], far:[.008,.02,.008], sky:[.075,.12,.125], glint:[.8,.72,.5],
       silt:[.022,.024,.01], foam:[.27,.28,.19], lap:.4 },
     sea: { sand:[.42,.34,.2], shallow:[.07,.3,.27], deep:[.008,.062,.1] },
@@ -42,7 +44,7 @@ export const LOOKS: Record<Biome, Look> = {
   },
   desert: {
     floor: { lush:[.47,.4,.34], lawn:[[.6,.54,.47],[.82,.77,.7]], dry:[1.08,.89,.72], leaves:[.58,.53,.47], earth:[[.36,.28,.22],[.6,.48,.38]],
-      thin:[.92,.82,.7], shade:[.24,.2,.27], relief:.18, lip:.32, clump:.2 },
+      thin:[.92,.82,.7], shade:[.24,.2,.27], relief:.18, lip:.32, clump:.2, rock:[1.05,.8,.58] },
     water: { shallow:[.1,.2,.17], bed:[.012,.085,.105], far:[.012,.03,.03], sky:[.1,.17,.2], glint:[.9,.82,.62],
       silt:[.03,.026,.012], foam:[.5,.5,.42], lap:.5 },
     sea: { sand:[.62,.5,.34], shallow:[.1,.4,.38], deep:[.008,.085,.135] },
@@ -55,7 +57,7 @@ export const LOOKS: Record<Biome, Look> = {
   },
   snow: {
     floor: { lush:[.46,.54,.64], lawn:[[.59,.67,.76],[.83,.87,.92]], dry:[.9,.94,1], leaves:[.55,.58,.63], earth:[[.27,.24,.23],[.5,.47,.45]],
-      thin:[.82,.84,.88], shade:[.2,.27,.4], relief:.17, lip:.36, clump:.16 },
+      thin:[.82,.84,.88], shade:[.2,.27,.4], relief:.17, lip:.36, clump:.16, rock:[.62,.62,.66] },
     water: { shallow:[.12,.2,.24], bed:[.01,.045,.075], far:[.02,.035,.05], sky:[.17,.24,.3], glint:[.95,.95,.95],
       silt:[.035,.045,.055], foam:[.62,.7,.76], lap:.85 },
     sea: { sand:[.46,.47,.48], shallow:[.13,.29,.35], deep:[.012,.055,.1] },
@@ -68,7 +70,7 @@ export const LOOKS: Record<Biome, Look> = {
   },
   plains: {
     floor: { lush:[.2,.33,.24], lawn:[[.42,.53,.4],[.72,.75,.52]], dry:[1.22,1,.66], leaves:[.48,.54,.46], earth:[[.4,.33,.26],[.7,.59,.46]],
-      thin:[1.05,.9,.7], shade:[.16,.21,.31], relief:.26, lip:.42, clump:.5 },
+      thin:[1.05,.9,.7], shade:[.16,.21,.31], relief:.26, lip:.42, clump:.5, rock:[1,.9,.74] },
     water: { shallow:[.085,.135,.085], bed:[.01,.05,.07], far:[.012,.03,.025], sky:[.1,.17,.215], glint:[.9,.86,.7],
       silt:[.02,.026,.018], foam:[.42,.47,.44], lap:.45 },
     sea: { sand:[.55,.46,.31], shallow:[.08,.31,.33], deep:[.008,.062,.125] },
