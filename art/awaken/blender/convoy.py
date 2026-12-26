@@ -1,6 +1,5 @@
 """Fittings shared by the Kháng Chiến vehicles and aircraft."""
 from kit import *
-from kc_armadillo import tracks
 
 both = (-1, 1)
 paint, plain, red, steel, dark = KC.paint(), KC.plain(), KC.red(), KC.steel(), KC.dark()

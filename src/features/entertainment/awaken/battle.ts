@@ -1,6 +1,6 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
-  MINE_RADIUS, MINE_TIME, viewAngle, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
+  MINE_RADIUS, MINE_TIME, mounts, viewAngle, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
@@ -875,6 +875,12 @@ export class Battle {
     a.moving = true;
   }
 
+  // Where the weapon has to point, seen from the ring it turns on.
+  private bearing(a: Actor, p: Point) {
+    const ring = fixed(a.kind) ? 0 : mounts[a.kind]?.pivot ?? 0;
+    return ring ? heading({ x:a.x+Math.sin(a.yaw)*ring, z:a.z+Math.cos(a.yaw)*ring },p) : heading(a,p);
+  }
+
   // Swing the weapon towards a bearing. Returns how far off it still is. A
   // hull that has to point the way itself comes round on the spot.
   private track(a: Actor, bearing: number) {
@@ -1040,15 +1046,20 @@ export class Battle {
     const s = a.spec, was = a.backing;
     if (s.group === 4) { sortie(this,a); return; }
     a.backing = false;
-    if (a.digs.length) { this.dig(a); return; }
+    if (a.mark && !alive(a.mark)) a.mark = null;
+    if (a.digs.length) { a.mark = null; this.dig(a); return; }
     if (a.stance === 'silent' || a.noFire) {
       if (a.order && a.stance !== 'silent') this.walk(a,null);
       else this.pose(a,false);
+      a.mark = null;
       if (a.noFire) this.track(a,a.yaw);
       if (a.turrets.length) broadside(this,a);
       return;
     }
-    if (a.salvoEnd > this.time) return;
+    if (a.salvoEnd > this.time) {
+      if (a.mark) this.track(a,this.bearing(a,a.mark));
+      return;
+    }
     const previous = a.target;
     const target = this.acquire(a,previousMove);
     if (previous !== target) {
@@ -1108,7 +1119,9 @@ export class Battle {
     const foe = gunTarget ?? (a.kind === 'bastion' ? null : target);
     if (a.lost && (foe || a.moving || a.lost.until < this.time || dist2(a,a.lost) > rangeOf(a)**2)) a.lost = null;
     const spot = a.lost;
-    const turn = this.track(a,foe ? heading(a,foe) : spot ? heading(a,spot) : a.alarm ? heading(a,a.alarm) : a.yaw);
+    // A turret that may not fire on the move still covers the nearest threat.
+    a.mark = foe ?? (s.group !== 0 && !spot && !fixed(a.kind) ? a.menace : null);
+    const point = a.mark ?? spot ?? a.alarm, turn = this.track(a,point ? this.bearing(a,point) : a.yaw);
     // Guns keep firing for a moment at a foe that has just slipped away.
     const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
       (gunTarget === a.lineOn || gunTarget === target ? this.clears(a,gunTarget) || this.time-a.lineSeen < HOLD : this.aims(a,gunTarget));

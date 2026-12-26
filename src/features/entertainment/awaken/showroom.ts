@@ -240,6 +240,8 @@ export class Showroom {
     if (driving) this.road += Math.min(spec.speed,5)*dt;
     if (!shooting) { a.target = null; this.next = 0; }
     else if (!a.target) a.target = this.foil(a);
+    a.mark = a.target;
+    a.flier = a.target?.spec.air ? a.target : null;
     const brace = spec.brace || .3;
     a.posture = clamp(a.posture+dt/(shooting ? brace : -brace*.7),0,1);
     a.hidden = a.kind === 'octopus' && !shooting && t < REST+DRIVE*.8;

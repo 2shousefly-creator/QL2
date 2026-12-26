@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
-import { Rig, articulate, type Bone, type Ends } from './rig';
+import { Rig, articulate, type Bone, type Ends, type Vec } from './rig';
 import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 
 // Every unit and building is modelled in Blender. Sources and the export
@@ -68,21 +68,32 @@ function extremes(geometry: T.BufferGeometry, count: number): Ends {
 }
 
 // Buildings are loose groups that all turn about the centre: the body, a
-// moving part, one barrel to mirror and an addition for each upgrade.
+// moving part, one barrel to mirror and an addition for each upgrade. The gun
+// or the launcher on the moving part tips about an axle of its own.
+const AXLES: Partial<Record<Kind, Record<Faction, Vec>>> = {
+  tower: { kc: [0,4.53,1], ld: [0,2.06,.95] }, sam: { kc: [0,2,-.08], ld: [0,2,-.08] },
+  bunker: { kc: [0,2.42,1.95], ld: [0,2.33,1.85] },
+};
 function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: Faction) {
   const bones: Bone[] = [{ name: 'root', parent: -1, at: [0, 0, 0] }], parts: T.BufferGeometry[] = [];
-  const attach = (name: string, geometry: T.BufferGeometry | undefined, parent = 0, x = 0) => {
+  const attach = (name: string, geometry: T.BufferGeometry | undefined, parent = 0, x = 0, at: Vec = [0, 0, 0]) => {
     if (!geometry) return;
     const piece = geometry.clone(), count = piece.getAttribute('position').count;
     if (x) piece.translate(x, 0, 0);
     piece.setAttribute('bone', new T.BufferAttribute(new Float32Array(count).fill(bones.length), 1));
     piece.setAttribute('belt', new T.BufferAttribute(new Float32Array(count * 2), 2));
-    bones.push({ name, parent, at: [0, 0, 0] });
+    bones.push({ name, parent, at });
     parts.push(piece);
   };
   attach('body', groups.get('body'));
   attach('part', groups.get('part'));
-  if (groups.has('tubes')) for (const [i, x] of mounts.bunkers[faction].side.entries()) attach('tube' + i, groups.get('tubes'), 2, x);
+  const axle = AXLES[kind]?.[faction] ?? [0, 0, 0];
+  attach('gun', groups.get('gun'), 2, 0, axle);
+  if (groups.has('tubes')) {
+    // Twin barrels share one axle and recoil on their own.
+    bones.push({ name: 'gun', parent: 2, at: axle });
+    for (const [i, x] of mounts.bunkers[faction].side.entries()) attach('tube' + i, groups.get('tubes'), 3, x, [x, axle[1], axle[2]]);
+  }
   for (let tier = 2; tier <= 5; tier++) attach('tier' + tier, groups.get('tier' + tier));
   if (!parts.length) throw new Error('Incomplete model ' + kind);
   return { geometry: mergeGeometries(parts), rig: new Rig(bones) };

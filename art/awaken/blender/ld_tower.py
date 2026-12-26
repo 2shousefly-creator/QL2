@@ -1,6 +1,7 @@
 """Pillbox: a low armoured star fort with a pulse turret.
 
-`part` is the turret. Its muzzle is at y 2.06, z 2.96.
+`part` is the turret and `gun` tips about z .95. Its muzzle is at y 2.06,
+z 2.96.
 """
 from federation import *
 
@@ -40,6 +41,7 @@ if __name__ == '__main__':
         ball(s * .4, 2.66, -.5, .11, .1, .11, cyan, 12, 6)
         for i in range(3):
             cyl((s * .82, 2.0, -.8 - i * .13), (s * .96, 2.14, -.74 - i * .13), .05, dark, n=8)
+    group('gun')
     y = 2.06
     box(0, y, 1.02, .52, .46, .62, graphite, .05)
     box(0, y + .24, 1.06, .3, .05, .44, blue, .012)
@@ -53,6 +55,7 @@ if __name__ == '__main__':
         cyl((0, y, z), (0, y, z + .12), .165, blue if z < 2.5 else graphite, n=16)
     cyl((0, y, 2.86), (0, y, 2.95), .15, graphite, n=16)
     cyl((0, y, 2.945), (0, y, 2.965), .1, cyan, n=14)
+    group('part')
     cyl((0, 2.44, -.1), (0, 2.54, -.1), .2, white, n=16, bevel=.015)
     cyl((0, 2.54, -.1), (0, 2.56, -.1), .13, blue, n=14)
     cyl((-.5, 2.4, -.9), (-.54, 3.4, -1.0), .014, dark, .006, n=4)

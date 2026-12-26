@@ -1,6 +1,7 @@
 """Air-defence array: two armoured cell banks around a phased radar.
 
-Missiles leave at y 3.04, z 1.61, x +-1.
+Missiles leave at y 3.04, z 1.61, x +-1. `gun` is the pair of cell banks;
+it tips about y 2, z -.08.
 """
 from federation import *
 
@@ -34,6 +35,7 @@ if __name__ == '__main__':
     octa(0, -.1, .5, .62, .16, 1.34, 2.3, white, .84, .03)
     box(0, 1.84, .5, .5, .4, .06, graphite, .02, pitch=-.1)
     box(0, 1.86, .54, .34, .08, .03, cyan, pitch=-.1)
+    group('gun')
     for s in both:
         cyl((s * .4, 2.0, -.08), (s * .7, 2.0, -.08), .22, graphite, n=16)
         # Bank of six cells, tilted .72 rad, doors open at the front.
@@ -51,6 +53,7 @@ if __name__ == '__main__':
                     cyl((x, y, 1.06), (x, y, 1.2), .085, white, n=10)
                     cyl((x, y, 1.2), (x, y, 1.42), .085, blue, .01, n=10)
                     cyl((x, y, -1.06), (x, y, -1.1), .09, hole, n=10)
+    group('part')
     # Phased-array mast.
     cyl((0, 2.28, -.2), (0, 2.6, -.2), .14, graphite, .1, n=12)
     with placed(0, 2.98, -.14, pitch=-.2):

@@ -79,14 +79,16 @@ for s, side in ((1, 'L'), (-1, 'R')):
     solid([(s * a, y, z) for a, y, z in ((1.16, 2.77, .02), (1.24, 2.67, .02), (1.16, 2.77, -.18), (1.24, 2.67, -.18), (1.36, 3.0, -.14), (1.38, 2.97, -.2))], graphite, .006)
     # Shoulder and rocket pod.
     cyl((s * .6, 2.42, -.1), (s * .84, 2.42, -.1), .2, graphite, n=18, bevel=.015)
+    box(s * .5, 2.75, -.54, .12, .1, .2, graphite, .01)
+    # It turns and tips on its own mount to follow aircraft.
+    bone('pod' + side, (s * .5, 2.8, -.54), 'chest')
     solid([(s * .52 + q * a, y, z) for q in both for a, y, z in ((.17, 2.78, -.78), (.21, 2.86, -.8), (.21, 3.06, -.8), (.15, 3.14, -.76), (.17, 2.78, -.3), (.21, 2.86, -.26), (.21, 3.06, -.26), (.15, 3.14, -.3))], hull_, .015)
     solid([(s * (.52 + d), y, z) for d in (.205, .22) for y, z in ((2.9, -.72), (2.9, -.4), (3.04, -.72), (3.04, -.36))], cobalt, .003)
     box(s * .52, 2.96, -.262, .34, .3, .02, graphite)
     for r in range(2):
         for c in range(3):
             cyl((s * .52 + (c - 1) * .11, 2.89 + r * .13, -.26), (s * .52 + (c - 1) * .11, 2.89 + r * .13, -.236), .042, steel, .004 if (r + c) % 2 else .042, n=9)
-    box(s * .5, 2.75, -.54, .12, .1, .2, graphite, .01)
-    bone('lid' + side, (s * .52, 3.12, -.22), 'chest')
+    bone('lid' + side, (s * .52, 3.12, -.22), 'pod' + side)
     solid([(s * .52 + q * a, y, z) for q in both for a, y in ((.2, 2.8), (.2, 3.06), (.15, 3.13)) for z in (-.235, -.205)], grey, .006)
     # Arm guns.
     bone('arm' + side, (s * .92, 2.34, -.06), 'chest')

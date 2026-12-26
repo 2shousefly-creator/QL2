@@ -43,15 +43,33 @@ for s in both:
     solid([(s * a, y, z) for a, y, z in ((.62, .7, -.75), (.62, .7, -1.3), (.55, .88, -.75), (.55, .88, -1.3), (.635, .705, -.75), (.635, .705, -1.3), (.565, .885, -.75), (.565, .885, -1.3))], graphite, .004)
 box(0, 1.76, -.24, .12, .14, .02, graphite, pitch=-.44)
 emblem(0, 1.505, .001, .001)
-# Missile cells: a square field abaft the funnel, ready lids open.
+# Missile launcher on a ring abaft the funnel: two banks of four cells on
+# trunnions, modelled level.
 bone('body')
-box(0, .68, -1.1, .01, .01, .01, graphite)
-box(0, 1.2, -1.2, .92, .5, .56, hull_, .03, topz=.8)
-box(0, 1.46, -1.17, .84, .02, .44, graphite, .005)
-for i in range(4):
-    for j in range(2):
-        x, z = (i - 1.5) * .2, -1.27 + j * .2
-        box(x, 1.475, z, .16, .02, .16, cobalt if (i + j) % 3 == 0 else grey, .006)
+box(0, .68, -1.2, .98, .12, .74, hull_, .02, topz=.94)
+cyl((0, .73, -1.2), (0, .775, -1.2), .33, graphite, n=26)
+bone('ring', (0, .76, -1.2), 'body')
+cyl((0, .765, -1.2), (0, .84, -1.2), .28, grey, .24, n=24)
+for s in both:
+    solid([(s * a, y, z) for a, y, z in ((.05, .82, -1.33), (.05, .82, -1.07), (.05, 1.24, -1.27), (.05, 1.24, -1.14), (.085, .82, -1.31), (.085, .82, -1.09), (.085, 1.22, -1.26), (.085, 1.22, -1.15))], hull_, .006)
+box(0, .96, -1.3, .1, .22, .1, graphite, .01)
+bone('rack', (0, 1.2, -1.2), 'ring')
+cyl((-.13, 1.2, -1.2), (.13, 1.2, -1.2), .055, steel, n=14)
+for s in both:
+    # Bank with a chamfered shell, dark mouths and a cobalt stripe.
+    solid([(s * .225 + q * x, y, z) for q in both for x, y, z in ((.13, 1.07, -1.6), (.13, 1.33, -1.6), (.1, 1.035, -1.6), (.1, 1.365, -1.6), (.13, 1.07, -.84), (.13, 1.33, -.84), (.1, 1.035, -.84), (.1, 1.365, -.84))], hull_, .01)
+    box(s * .225, 1.2, -.838, .225, .29, .012, graphite, .003)
+    box(s * .225, 1.2, -1.602, .2, .25, .012, graphite, .003)
+    box(s * .358, 1.2, -1.2, .008, .07, .6, cobalt, .002)
+    box(s * .225, 1.368, -1.2, .1, .008, .56, cobalt, .002)
+    for i in both:
+        for j in both:
+            x, y = s * .225 + i * .055, 1.2 + j * .068
+            cyl((x, y, -.84), (x, y, -.826), .047, steel, n=14)
+            cyl((x, y, -.8265), (x, y, -.824), .038, hole, n=14)
+            cyl((x, y, -.86), (x, y, -.815), .026, grey, .004, n=10)
+    wire([(s * .1, 1.03, -.85), (s * .1, 1.03, -1.58)], .008, glow, 4)
+bone('body')
 # Helicopter deck.
 cyl((0, .605, -2.42), (0, .612, -2.42), .4, grey, n=28)
 surface([[(k * math.sin(TAU * i / 28), .612 + d, -2.42 + k * math.cos(TAU * i / 28)) for i in range(28)] for k, d in ((.32, 0), (.36, 0), (.36, .006), (.32, .006), (.32, 0))], glow, caps=False)

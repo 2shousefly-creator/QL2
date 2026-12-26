@@ -64,7 +64,7 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
 };
 // Where the second weapon of a unit fires from.
 export const racks: Partial<Record<Kind, Mount>> = {
-  atlas: twin(.56,3.19,-.27), njord: twin(.2,1.5,-1.15), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
+  atlas: twin(.56,3.19,-.255), njord: twin(.225,1.2,.38,-1.2), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
 };
 // How far above the line of sight a homing missile leaves its rail.
 export const LOFT = .54;

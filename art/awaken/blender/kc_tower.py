@@ -69,7 +69,8 @@ if __name__ == '__main__':
         solid([(s * x, y, z) for x, y in ((.02, 4.92), (.02, 5.34), (.95, 4.98)) for z in (-1.18, -1.13)], timber)
     box(0, 5.46, -.04, .16, .1, 3.0, red, .02)
     box(0, 4.6, -1.12, 1.8, .7, .05, panels, .01)
-    # Autocannon in a sleeve; muzzle ring at 3.04.
+    # Autocannon in a sleeve; muzzle ring at 3.04. It tips about z 1.
+    group('gun')
     y = 4.53
     box(0, y - .02, .85, .46, .44, 1.0, dark, .04)
     box(0, y - .38, .7, .3, .4, .3, steel, .03)
@@ -80,6 +81,7 @@ if __name__ == '__main__':
     cyl((0, y, 2.72), (0, y, 3.02), .125, dark, n=12)
     cyl((0, y, 3.02), (0, y, 3.035), .07, hole, n=10)
     box(.32, y - .1, .75, .22, .3, .4, canvas, .02)
+    group('part')
     # Searchlight, dish, aerial.
     cyl((-1.18, 4.1, .8), (-1.32, 4.42, .95), .04, dark, n=6)
     cyl((-1.34, 4.5, .84), (-1.34, 4.5, 1.14), .2, dark, .22, n=14)

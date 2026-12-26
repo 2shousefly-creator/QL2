@@ -53,8 +53,10 @@ export const laterState = (kind: Kind) => ({
   quest: null as (Point & { until: number }) | null,
   // The closest thing in reach that the weapon can do nothing to.
   shun: null as Actor | null,
-  // Bearing of a missile launcher with a mind of its own.
-  sky: 0,
+  // What the main weapon is laid on, whether or not it may fire yet.
+  mark: null as Actor | null,
+  // Bearing of a missile launcher with a mind of its own, and its target.
+  sky: 0, flier: null as Actor | null,
   ambush: 0, fresh: true, guarded: false, nextSpecial: 0, streak: 0, streakOn: null as Actor | null,
   mines: kind === 'scorpion' ? MINES : 0, digs: [] as Point[], digging: 0,
   turrets: kind === 'neptune' ? TURRETS.map((): Turret => ({ turn: 0, reload: 0, kick: 0, target: null })) : [] as Turret[],
@@ -104,13 +106,13 @@ function scatter(p: Point, radius: number) {
 }
 
 // Where a round leaves the weapon. Turrets and soldiers point along their
-// aim, launch racks sit square on the hull.
+// aim, missile launchers along their own bearing.
 function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
   const rack = gun !== a.spec.gun ? racks[a.kind] : undefined;
   const mount = rack ?? (a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind]);
   const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16+a.ground;
   if (!mount) return { x:a.x, z:a.z, y:base+a.spec.height*.74, lateral:0 };
-  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? rack && a.kind === 'bastion' ? a.sky : rack && a.kind === 'njord' ? a.yaw : a.aim : a.yaw+a.turrets[turret!].turn;
+  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? rack && a.spec.airDefense ? a.sky : a.aim : a.yaw+a.turrets[turret!].turn;
   const cx = a.x+Math.sin(a.yaw)*ring, cz = a.z+Math.cos(a.yaw)*ring, cells = mount.cells;
   // Salvo racks and missile wings fan their tubes out over the mount.
   const lateral = cells ? (tube%cells.row-(cells.row-1)/2)*cells.wide : gun === 'plasma' ? (tube%2 ? 1 : -1)*(.62+.42*Math.floor(tube/2)) :
@@ -202,16 +204,14 @@ export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
 function intercept(b: Battle, a: Actor) {
   const rack = a.spec.airDefense!;
   a.missileReload = a.missileReload > 0 ? a.missileReload-STEP : 0;
-  // The launcher of a bastion turns on its own, whatever its torpedoes do.
-  const turns = a.kind === 'bastion';
-  if (a.noFire || a.stance === 'silent' || a.missileReload > (turns ? .6 : 1e-6)) return;
-  const target = batteryTarget(b,a,true);
-  if (!target) return;
-  if (turns) {
-    const turn = shortTurn(heading(a,target)-a.sky);
-    a.sky += clamp(turn,-STEP*3.4,STEP*3.4);
-    if (a.missileReload > 1e-6 || Math.abs(turn) > .25) return;
-  }
+  // The launcher turns on its own, whatever the guns do, and stays on an
+  // aircraft while it reloads. With a clear sky it goes back to its rest.
+  const ready = !a.noFire && a.stance !== 'silent', armed = a.missileReload <= 1e-6;
+  const held = a.flier && ready && alive(a.flier) && seenBy(a.flier,a.side) && dist2(a,a.flier) <= (rack.range+a.flier.radius)**2;
+  if (!held || armed || (b.tick+a.id)%9 === 0) a.flier = ready ? batteryTarget(b,a,true) : null;
+  const target = a.flier, turn = shortTurn(target ? heading(a,target)-a.sky : a.kind === 'atlas' ? a.aim-a.sky : a.kind === 'njord' ? a.yaw+Math.PI-a.sky : 0);
+  a.sky += clamp(turn,-STEP*4,STEP*4);
+  if (!target || !armed || Math.abs(turn) > .25) return;
   a.missileBarrel ^= 1;
   launch(b,a,target,target,'rocket',a.spec.damage,a.spec.splash,{ tube:a.missileBarrel });
   a.missileReload += a.spec.cycle / rack.rate;
@@ -305,7 +305,8 @@ export function broadside(b: Battle, a: Actor) {
     const silent = a.noFire || a.stance === 'silent';
     const fits = (u: Actor | null): u is Actor => !!u && alive(u) && seenBy(u,a.side) && u.side !== a.side && a.spec.factors[u.spec.group] > 0 &&
       dist2(a,u) <= (a.spec.range+u.radius)**2;
-    if (!fits(gun.target) || (b.tick+i*3)%9 === 0) {
+    const held = fits(gun.target) && !silent ? gun.target : null;
+    if (!held || (b.tick+i*3)%9 === 0) {
       gun.target = null;
       const focus = a.order?.focus ?? null;
       if (!silent && fits(focus) && i === 0) gun.target = focus;
@@ -314,12 +315,15 @@ export function broadside(b: Battle, a: Actor) {
         for (const u of b.actors) {
           if (!fits(u)) continue;
           const taken = a.turrets.some(o => o !== gun && o.target === u);
-          const score = dist2(a,u) + (taken ? 220 : 0) + (u.spec.gun ? 0 : 160) - (u === focus ? 90 : 0);
+          // A house only swings round to something clearly better.
+          const score = (dist2(a,u) + (taken ? 220 : 0) + (u.spec.gun ? 0 : 160) - (u === focus ? 90 : 0)) * (u === held ? .6 : 1);
           if (score < best) { best = score; gun.target = u; }
         }
       }
     }
-    const aim = gun.target ? heading({ x:a.x+Math.sin(a.yaw)*TURRETS[i], z:a.z+Math.cos(a.yaw)*TURRETS[i] },gun.target)-a.yaw : i === 2 ? Math.PI : 0;
+    // Out of reach yet, the ship brings all its guns to bear on the way.
+    const mark = gun.target ?? (silent ? null : a.target);
+    const aim = mark ? heading({ x:a.x+Math.sin(a.yaw)*TURRETS[i], z:a.z+Math.cos(a.yaw)*TURRETS[i] },mark)-a.yaw : i === 2 ? Math.PI : 0;
     const off = shortTurn(aim-gun.turn);
     gun.turn += clamp(off,-STEP*1.7,STEP*1.7);
     if (!gun.target || gun.reload > 0 || Math.abs(off) > .12) continue;

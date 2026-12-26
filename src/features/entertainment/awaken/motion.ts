@@ -11,7 +11,7 @@ export type Frame = { now: number; yaw: number; aim: number; fit: number; dying:
 export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
   run: 0, aimed: 0, dig: 0, open: 0, veil: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
-  fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1, tilt: 0,
+  fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1, tilt: 0, sky: 0, climb: 0,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -29,22 +29,33 @@ const SHOVE: Partial<Record<Kind, number>> = {
 const dug = (lift: number) => ease(clamp(lift / .38, 0, 1));
 const raised = (lift: number) => ease(clamp((lift - .26) / .74, 0, 1));
 // How far a carriage raises its barrel or launcher to fire.
-const RAISE: Partial<Record<Kind, number>> = { mammoth: .82, apollo: .72, salamander: .5, artemis: .62, octopus: .7 };
-// The angle at which a weapon looks at its target. Rails for homing missiles
-// point where the round will climb.
-function tilt(a: Actor) {
-  if (!a.target) return 0;
-  const flat = Math.max(1, Math.hypot(a.target.x - a.x, a.target.z - a.z));
-  const rise = elevation(a.target) + a.target.spec.height * .5 - (elevation(a) + a.spec.height * .7) + (a.kind === 'porcupine' ? Math.min(12, LOFT * flat) : 0);
-  return clamp(Math.atan2(rise, flat), -.6, 1.15);
+const RAISE: Partial<Record<Kind, number>> = { mammoth: .82, apollo: .72, salamander: .5, octopus: .7 };
+// Rails for homing missiles point where the round will climb.
+const RAILS = new Set<Kind>(['porcupine', 'artemis', 'sam']);
+// How launchers wait for the next aircraft.
+const REST: Partial<Record<Kind, number>> = { sam: .72, bastion: .5, njord: .3, atlas: 0 };
+// The angle at which a weapon at some height looks at its target. Long
+// barrels of a post tip about an axle well ahead of its middle.
+function angle(a: Actor, u: Actor, height: number, rails: boolean) {
+  const flat = Math.max(1.5, Math.hypot(u.x - a.x, u.z - a.z) - (a.kind === 'bunker' ? 1.95 : a.kind === 'tower' ? 1 : 0));
+  const rise = elevation(u) + u.spec.height * .5 - elevation(a) - height + (rails ? Math.min(12, LOFT * flat) : 0);
+  return Math.atan2(rise, flat);
 }
+function tilt(a: Actor) {
+  if (!a.mark) return a.kind === 'sam' ? REST.sam! : 0;
+  const mount = a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind];
+  // Guns under an aircraft look down as steeply as they have to.
+  return clamp(angle(a, a.mark, mount?.height ?? a.spec.height * .7, RAILS.has(a.kind)), a.spec.air ? -1.3 : a.kind === 'sam' ? .3 : a.kind === 'bunker' ? -.3 : -.6, a.kind === 'bunker' ? .4 : 1.15);
+}
+// The same for a launcher that picks its own targets.
+const climb = (a: Actor) => a.flier ? clamp(angle(a, a.flier, racks[a.kind]?.height ?? a.spec.height * .7, true), .1, 1.15) : REST[a.kind] ?? 0;
 
 function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   if (m.at < 0 || f.now < m.at || f.now - m.at > 1.5) {
     m.at = f.now; m.x = x; m.z = z; m.yaw = f.yaw; m.facing = a.moving ? f.yaw : f.aim;
     m.speed = m.accel = m.turn = m.pitching = m.rolling = m.pitch = m.roll = 0;
     m.run = Number(a.moving); m.fired = a.fired; m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0);
-    m.depth = m.veil = Number(a.hidden); m.lift = a.posture; m.tilt = tilt(a); m.still = m.low = 0;
+    m.depth = m.veil = Number(a.hidden); m.lift = a.posture; m.tilt = tilt(a); m.climb = climb(a); m.sky = a.sky; m.still = m.low = 0;
     return 0;
   }
   const dt = Math.min(.1, f.now - m.at);
@@ -78,7 +89,9 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.run = towards(m.run, a.moving && Math.abs(m.speed) > .15 ? 1 : 0, dt, 11);
   m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, engaged ? 15 : 7);
   // Launchers follow an aircraft smoothly and sink back once the sky is clear.
-  m.tilt = towards(m.tilt, a.target ? tilt(a) : engaged ? m.tilt : 0, dt, a.target ? 13 : 4);
+  m.tilt = towards(m.tilt, a.mark || !engaged ? tilt(a) : m.tilt, dt, a.mark ? 13 : 4);
+  m.climb = towards(m.climb, climb(a), dt, a.flier ? 11 : 3);
+  m.sky += shortTurn(a.sky - m.sky) * (1 - Math.exp(-dt * 22));
   m.dig = clamp(m.dig + (a.digging > 0 ? dt : -dt) / .5, 0, 1);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
   // A disguise drops as soon as the crew runs to the guns.
@@ -135,7 +148,7 @@ function follow(p: Stance, track: Track, t: number) {
 // gun: x, y, z, pitch, yaw, roll. hands: free, x, y, z for left then right.
 const STAND = stance({ hip: [-.015, 0, 0, -.3, 0], chest: [.05, .1, 0], left: [.13, .09, .1, 0], right: [-.14, .09, -.09, 0],
   knees: [.25, 0, 1, -.25, 0, 1], gun: [-.05, .93, .22, .42, .62, 0] });
-type Style = { idle: Stance; run: Stance; aim: Stance; down?: Track; low?: Track };
+type Style = { idle: Stance; run: Stance; aim: Stance; down?: Track; low?: Track; high?: Stance };
 // Weight on the left foot, the right one sliding back, weapon in both hands.
 const DIP = stance({ hip: [-.2, -.03, .14, -.32, 0], chest: [.2, .05, 0], left: [.16, .09, .25, 0], right: [-.16, .13, -.3, .75],
   knees: [.22, .2, 1, -.24, -.3, 1], head: [.1, .05], gun: [-.12, .95, .24, .22, .2, .05] }, STAND);
@@ -149,17 +162,19 @@ const rifle: Style = {
   low: [[.45, DIP], [1, stance({ ...KNEE, chest: [.14, -.06, 0], head: [.05, .05], gun: [-.09, .8, .24, 0, 0, 0] })]],
 };
 const launcher: Style = {
-  // The tube rides on the right shoulder with both hands on it, also at a run.
-  idle: stance({ gun: [-.2, 1.13, .13, -.42, .08, 0] }, STAND),
-  run: stance({ chest: [.12, .06, 0], gun: [-.2, 1.14, .13, -.2, .06, 0] }, STAND),
-  aim: stance({ gun: [-.18, 1.24, .13, 0, 0, 0], head: [.05, .1] }, STAND),
+  // The tube rides on the right shoulder. The trigger grip hangs well ahead
+  // of it, so the arm has room to bend, and the left shoulder comes forward to
+  // bring the other hand to the front grip. At rest that arm hangs down.
+  idle: stance({ chest: [.03, -.2, 0], gun: [-.18, 1.34, .27, -.36, .06, 0], hands: [1, .3, .75, .07, 0, 0, 0, 0] }, STAND),
+  run: stance({ chest: [.12, -.3, 0], gun: [-.18, 1.3, .29, -.16, .04, 0] }, STAND),
+  aim: stance({ chest: [.05, -.24, 0], gun: [-.175, 1.24, .28, 0, 0, 0], head: [.05, .1] }, STAND),
   down: [
     // Step forward and sink with the tube tipped up, touch down with the knee,
     // then bring the sight level.
-    [.42, stance({ hip: [-.16, -.02, .12, -.36, 0], chest: [.12, .1, 0], left: [.17, .12, .27, -.12], right: [-.15, .12, -.26, .6],
-      knees: [.22, .3, 1, -.2, -.3, 1], gun: [-.19, 1.03, .14, -.3, .06, 0], head: [.08, .08] })],
-    [.76, stance({ ...KNEE, hip: [-.355, -.02, .1, -.42, 0], chest: [.14, .1, 0], gun: [-.18, .87, .15, .1, .02, 0], head: [.1, .08] })],
-    [1, stance({ ...KNEE, gun: [-.18, .91, .13, 0, 0, 0], head: [.03, .08] })],
+    [.42, stance({ hip: [-.16, -.02, .12, -.36, 0], chest: [.12, -.22, 0], left: [.17, .12, .27, -.12], right: [-.15, .12, -.26, .6],
+      knees: [.22, .3, 1, -.2, -.3, 1], gun: [-.18, 1.17, .42, -.2, .04, 0], head: [.08, .08] })],
+    [.76, stance({ ...KNEE, hip: [-.355, -.02, .1, -.42, 0], chest: [.14, -.2, 0], gun: [-.175, .89, .41, .08, .02, 0], head: [.1, .08] })],
+    [1, stance({ ...KNEE, chest: [.05, -.2, 0], gun: [-.175, .925, .335, 0, 0, 0], head: [.03, .08] })],
   ],
 };
 const sniper: Style = {
@@ -181,6 +196,8 @@ const sniper: Style = {
       knees: [.6, -1, 0, -.6, -1, 0], gun: [-.09, .235, .33, 0, 0, 0], head: [.02, .02] })],
   ],
 };
+// Nobody shoots at an aircraft lying down.
+sniper.high = rifle.low![1][1];
 const hipfire: Style = {
   idle: stance({ gun: [-.17, .84, .2, .3, .35, 0] }, STAND),
   run: stance({ chest: [.16, .05, 0], gun: [-.17, .88, .22, .05, .5, 0] }, STAND),
@@ -271,6 +288,7 @@ class Soldier {
     p[HEAD + 1] += calm * .75 * Math.sin(t * .43) * Math.max(0, Math.sin(t * .27));
     if (style.down) follow(p, style.down, m.lift > .995 ? 1 : m.lift);
     if (style.low) follow(p, style.low, m.low);
+    if (style.high) blend(p, style.high, ease(clamp((m.tilt - .16) / .24, 0, 1)) * m.aimed * m.lift);
     // Recoil shoves the weapon and the shoulder behind it.
     const kick = a.kick * a.kick, heavy = this.kind === 'scorpion' || this.kind === 'tyr' ? 1.8 : this.kind === 'owl' ? 1.5 : .7;
     p[GUN + 2] -= .055 * kick * heavy; p[GUN + 3] -= .05 * kick * heavy; p[CHEST] -= .06 * kick * heavy;
@@ -287,6 +305,17 @@ class Soldier {
       p[CHEST] += m.dig * .06 * reach;
     }
     let turned = twist * (1 - m.dig);
+    // The weapon swings up or down about the shoulder and the back leans
+    // after it, so the muzzle looks straight at the target.
+    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (f.dying ? 0 : 1);
+    if (up) {
+      const pivot = 1.18 + p[HIP], high = p[GUN + 1] - pivot, ahead = p[GUN + 2] - p[HIP + 1], sin = Math.sin(up), cos = Math.cos(up);
+      p[GUN + 1] = pivot + high * cos + ahead * sin;
+      p[GUN + 2] = p[HIP + 1] + ahead * cos - high * sin;
+      p[GUN + 3] -= up;
+      p[CHEST] -= up * .22;
+      p[HEAD] -= up * .7;
+    }
     if (f.dying) {
       const fall = clamp(f.dying / .55, 0, 1);
       blend(p, FALLEN[a.id % 2], fall * fall * (2.4 - 1.4 * fall));
@@ -324,7 +353,7 @@ const recoil = (t: number, back = .05, out = .5) => t < 0 ? 0 : t < back ? t / b
 
 // Where a round leaves a model: a point at rest, the part that carries it
 // and whether that part was modelled looking astern.
-type Outlet = { bone: number; at: Vec; astern: boolean };
+type Outlet = { bone: number; at: Vec; astern: boolean; rise?: number };
 export type Muzzle = { x: number; y: number; z: number; ux: number; uy: number; uz: number };
 
 export class Puppet {
@@ -371,7 +400,7 @@ export class Puppet {
     const { arm } = this;
     arm.begin();
     const dt = frozen ? 0 : observe(m, a, x, z, f);
-    if (a.spec.size) { this.building(a, f, frozen); return f.yaw; }
+    if (a.spec.size) { this.building(a, m, f, frozen); return f.yaw; }
     if (this.soldier) { this.soldier.pose(a, m, f, dt); return m.facing; }
     if (this.part >= 0) { arm.set(this.part, 0, 0, 0, 0, a.spec.air ? f.now * 31 : f.aim - f.yaw); return f.yaw; }
     if (a.spec.air) this.flyer(a, m, f);
@@ -394,11 +423,12 @@ export class Puppet {
     if (weapon >= 0) return tip(weapon, weapon);
     if (turret != null) return tip(this.bone('barrel' + (2 * turret + tube % 2)), this.bone('gun' + turret), !!bones[this.bone('turret' + turret)].k);
     if (gun === 'drone' || gun === 'nova' || gun === 'bomb') return { bone: this.body, at: [tube % 2 ? .2 : -.2, -.3, 0], astern: false };
-    if (kind === 'atlas') return second ? seat('chest', racks.atlas!) : tip(rig.find(tube & 1 ? 'spinL' : 'spinR'));
+    if (kind === 'atlas') return second ? seat(tube & 1 ? 'podL' : 'podR', racks.atlas!) : tip(rig.find(tube & 1 ? 'spinL' : 'spinR'));
     if (kind === 'octopus' && second) return tip(rig.find('bow' + tube % 2));
     if (kind === 'bastion') return second ? tip(this.rounds[tube * (this.rounds.length >> 1)] ?? this.part) : seat('ring', mounts.bastion!);
-    if (second && racks[kind]) return seat('body', racks[kind]!);
-    if (kind === 'tower') return seat('part', mounts.towers[faction]);
+    if (second && racks[kind]) return seat(kind === 'njord' ? 'rack' : 'body', racks[kind]!);
+    if (kind === 'tower') return seat('gun', mounts.towers[faction]);
+    if (kind === 'sam') return { ...seat('gun', mounts.sam!), rise: REST.sam };
     if (kind === 'bunker') return tip(rig.find('tube' + tube % 2));
     for (const [list, order] of [[this.barrels, this.bore], [this.rounds, this.cell]] as const) if (list.length) {
       const n = tube % list.length, k = order.indexOf(n);
@@ -417,7 +447,7 @@ export class Puppet {
     if (!o) this.outlets.set(key, o = this.outlet(faction, gun, tube, turret));
     const pivot = this.rig.bones[o.bone].at, x = o.at[0] - pivot[0], y = o.at[1] - pivot[1], z = o.at[2] - pivot[2];
     arm.spot(o.bone, at, x, y, z);
-    arm.spot(o.bone, tail, x, y, z + (o.astern ? 1 : -1));
+    arm.spot(o.bone, tail, x, y - Math.sin(o.rise ?? 0), z + (o.astern ? 1 : -1) * Math.cos(o.rise ?? 0));
     out.x = at[0]; out.y = at[1]; out.z = at[2];
     out.ux = at[0] - tail[0]; out.uy = at[1] - tail[1]; out.uz = at[2] - tail[2];
     return out;
@@ -466,12 +496,13 @@ export class Puppet {
     for (const i of this.jacks) arm.set(i, 0, -(bones[i].k ?? .2) * dug(m.lift), 0);
   }
 
-  // The bearing and elevation of the main weapon.
-  private lay(a: Actor, m: Memory, f: Frame, yaw: number) {
-    const { arm } = this, raise = RAISE[a.kind];
-    const pitch = raise == null ? -m.tilt : -raise * (this.jacks.length ? raised(m.lift) : ease(clamp(m.lift, 0, 1)));
+  // The bearing and elevation of the main weapon. `lean` is how far the body
+  // that carries it has pitched forward.
+  private lay(a: Actor, m: Memory, yaw: number, lean = 0) {
+    const { arm } = this, raise = RAISE[a.kind], up = this.jacks.length ? raised(m.lift) : ease(clamp(m.lift, 0, 1));
+    const pitch = raise != null ? -raise * up : a.kind === 'artemis' ? -m.tilt * up : -m.tilt - lean;
     if (this.turret >= 0) arm.set(this.turret, 0, 0, 0, 0, yaw);
-    if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, pitch, this.turret >= 0 ? 0 : clamp(yaw, -2.2, 2.2));
+    if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, pitch, this.turret >= 0 ? 0 : yaw);
   }
 
   private vehicle(a: Actor, m: Memory, f: Frame) {
@@ -486,7 +517,7 @@ export class Puppet {
       arm.set(i, 0, bump, 0, roll, k * clamp(m.turn * (m.speed < -.1 ? -.45 : .45), -.55, .55));
     }
     for (const [n, i] of this.belts.entries()) if (i >= 0) arm.belt(i, wrap((n ? m.right : m.left) / (bones[i].r ?? .15)));
-    this.lay(a, m, f, f.aim - f.yaw);
+    this.lay(a, m, shortTurn(f.aim - f.yaw));
     if (blown > 0 && this.turret >= 0) {
       // The ammunition throws the turret clear.
       const up = 2.3 * Math.sin(Math.PI * Math.min(1, blown * 1.04)), side = a.id % 2 ? 1 : -1;
@@ -520,7 +551,7 @@ export class Puppet {
       if (duct >= 0) arm.set(duct, 0, 0, 0, jet ? 0 : v * (bones[duct].k ?? .5) - pitch * .5, 0, -roll * .4);
       if (vane >= 0) arm.set(vane, 0, 0, 0, bones[vane].k ? clamp(-m.turn * .25 * bones[vane].k!, -.4, .4) : 0, bones[vane].k ? 0 : clamp(-m.turn * .7, -.45, .45));
     }
-    this.lay(a, m, f, 0);
+    this.lay(a, m, 0, pitch + m.pitch);
     const target = a.target, eye = this.bone('eye');
     if (eye >= 0) arm.set(eye, 0, 0, 0, .35 * m.aimed + .12 * Math.sin(f.now * .8), target ? 0 : .8 * Math.sin(f.now * .6 + a.id));
     for (const [side, name] of [[1, 'sideL'], [-1, 'sideR']] as const) {
@@ -567,12 +598,13 @@ export class Puppet {
         arm.glow(pipe, t < 0 || !gun.kick ? 0 : .34 * Math.exp(-t * 3));
       }
     }
-    if (!a.turrets.length) this.lay(a, m, f, f.aim - f.yaw);
+    if (!a.turrets.length) this.lay(a, m, shortTurn(f.aim - f.yaw));
     if (a.kind === 'octopus') this.unmask(a, m, f);
     const mast = this.bone('mast');
     if (mast >= 0) arm.set(mast, 0, .5 * m.depth, 0, 0, .8 * Math.sin(f.now * .5 + a.id));
-    const rack = this.bone('rack'), fresh = f.now - a.lastFire;
-    if (rack >= 0) arm.set(rack, 0, 0, 0, fresh < 2 ? -.5 : -.12, 0);
+    // The missile launcher astern follows aircraft on a ring of its own.
+    const ring = this.bone('ring');
+    if (ring >= 0) { arm.set(ring, 0, 0, 0, 0, shortTurn(m.sky - f.yaw)); arm.set(this.bone('rack'), 0, 0, 0, -m.climb); }
   }
 
   private walker(a: Actor, m: Memory, f: Frame, dt: number) {
@@ -597,11 +629,7 @@ export class Puppet {
       arm.reach(leg, side * Math.abs(foot[0]), y, z, side * .15, .1, 1, at);
       arm.put(leg.end, at[0], at[1], at[2], pitch, side * .06);
     }
-    let pitch = .32 * (1 - m.aimed);
-    if (a.target) {
-      const far = Math.hypot(a.target.x - a.x, a.target.z - a.z);
-      pitch -= m.aimed * clamp(Math.atan2(elevation(a.target) + a.target.spec.height * .5 - 1.9, Math.max(1, far)), -.7, .8);
-    }
+    const pitch = mix(.32, -clamp(m.tilt, -.7, .9), m.aimed);
     if (f.now - a.lastFire < .5) m.spin += dt * 34;
     for (const [i, name] of ['armL', 'armR'].entries()) {
       const shot = i !== (a.fired & 1) ? kick : 0;
@@ -610,7 +638,8 @@ export class Puppet {
       arm.glow(this.bone(i ? 'spinR' : 'spinL'), Math.exp(-(f.now - a.lastFire) * 2) * (shot ? .7 : .2));
     }
     // The shoulder pods open whenever an aircraft may come into reach.
-    m.open = towards(m.open, a.missileReload > 0 || a.target?.spec.air ? 1 : 0, dt, 6);
+    m.open = towards(m.open, a.missileReload > 0 || a.flier ? 1 : 0, dt, 6);
+    for (const name of ['podL', 'podR']) arm.set(this.bone(name), 0, 0, 0, -m.climb, shortTurn(m.sky - f.aim));
     arm.set(this.bone('lidL'), 0, 0, 0, -1.7 * m.open); arm.set(this.bone('lidR'), 0, 0, 0, -1.7 * m.open);
     arm.set(this.bone('head'), 0, 0, 0, 0, (1 - m.aimed) * .5 * Math.sin(t * .6), 0);
   }
@@ -628,28 +657,28 @@ export class Puppet {
     drop('mask1', .1, .7); drop('mask0', .22, 1.1); drop('mask2', .02, .3, 0, -1.4);
     arm.set(this.bone('cover'), 0, 0, 0, -1.9 * ease(clamp(show / .7, 0, 1)), 0, 0, m.veil > .02 ? 1 : 0);
     arm.set(this.bone('bridge'), 0, -.25 * (1 - rise), 0, 0, 0, 0, .82 + .18 * rise, .06 + .94 * rise, .82 + .18 * rise);
-    const turn = (f.aim - f.yaw) * rise, fired = this.since(m, f, 0, 1);
+    const turn = shortTurn(f.aim - f.yaw) * rise, fired = this.since(m, f, 0, 1);
     arm.set(this.bone('fore'), 0, -.3 * (1 - rise), 0, 0, turn, 0, .6 + .4 * rise, .1 + .9 * rise, .6 + .4 * rise);
     arm.set(this.bone('foregun'), 0, 0, -.7 * (1 - rise), -.12 * m.aimed - .05 * rise);
     for (const [i, delay] of BOW_GUNS.entries()) arm.set(this.bone('bow' + i), 0, 0, -.22 * recoil(fired === Infinity ? fired : fired - delay, .045, .5));
   }
 
   // Torpedo ring and missile launcher look for their own targets.
-  private bastion(a: Actor, f: Frame) {
+  private bastion(a: Actor, m: Memory, f: Frame) {
     const { arm } = this, t = f.now * .9 + a.id;
     arm.set(this.body, 0, .05 * Math.sin(t), 0, .012 * Math.sin(t * .8), 0, .014 * Math.sin(t * .63 + 1));
     arm.set(this.bone('ring'), 0, 0, 0, 0, f.aim - f.yaw);
-    arm.set(this.part, 0, 0, 0, 0, a.sky - f.yaw);
-    arm.set(this.gun, 0, 0, 0, a.build ? 0 : -.5 - .04 * Math.sin(f.now * .7 + a.id));
+    arm.set(this.part, 0, 0, 0, 0, m.sky - f.yaw);
+    arm.set(this.gun, 0, 0, 0, a.build ? 0 : -m.climb - .03 * Math.sin(f.now * .7 + a.id));
     arm.set(this.dish, 0, 0, 0, 0, f.now * 1.4);
     // The cell that has just fired stays empty for a moment.
     if (a.missileReload > .5) arm.hide(this.rounds[a.missileBarrel * (this.rounds.length >> 1)] ?? -1);
   }
 
-  private building(a: Actor, f: Frame, frozen: boolean) {
+  private building(a: Actor, m: Memory, f: Frame, frozen: boolean) {
     const { arm } = this;
     for (let tier = 2; tier <= 5; tier++) if (a.tier < tier) arm.hide(this.bone('tier' + tier));
-    if (a.kind === 'bastion') { this.bastion(a, f); return; }
+    if (a.kind === 'bastion') { this.bastion(a, m, f); return; }
     if (this.body >= 0 && this.rig.find('hips') < 0) arm.set(this.body);
     const { part } = this;
     if (part < 0) return;
@@ -672,6 +701,8 @@ export class Puppet {
     const tubes = this.rig.series('tube');
     arm.set(part, 0, a.kind === 'yard' && a.faction === 'ld' ? Math.sin(f.now * 2.6 + a.id * 1.7) * .12 : 0, 0, 0, yaw);
     if (gun && !tubes.length) arm.set(part, -Math.sin(yaw) * kick * .16, 0, -Math.cos(yaw) * kick * .16, 0, yaw);
+    // Rails and cells are modelled at the angle at which they wait.
+    if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, (REST[a.kind] ?? 0) - m.tilt);
     for (const [i, tube] of tubes.entries()) {
       const mine = i === (a.fired & 1) ? kick : 0;
       arm.set(tube, 0, 0, -mine * .51);

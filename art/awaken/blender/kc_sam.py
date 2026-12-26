@@ -1,6 +1,7 @@
 """Air-defence site: a slewing four-rail launcher with a tracking radar.
 
-Missiles leave at y 3.04, z 1.61, x +-1.
+Missiles leave at y 3.04, z 1.61, x +-1. `gun` is the cross-beam with the
+rails; it tips about y 2, z -.08.
 """
 from yard import *
 from convoy import missile
@@ -36,8 +37,10 @@ if __name__ == '__main__':
     box(0, 1.58, -.15, .9, .56, 1.0, panels, .05)
     for s in both:
         solid([(s * a, y, z) for a in (.42, .6) for y, z in ((1.3, -.6), (1.3, .5), (2.2, -.3), (2.2, .15))], plain, .03)
-        cyl((s * .55, 2.0, -.08), (s * 1.5, 2.0, -.08), .13, dark, n=12)
         cyl((s * .3, 1.5, .4), (s * .7, 2.1, .7), .05, steel, n=8)
+    group('gun')
+    for s in both:
+        cyl((s * .55, 2.0, -.08), (s * 1.5, 2.0, -.08), .13, dark, n=12)
     # Four rails with finned missiles at .72 rad.
     for x in (-1.32, -.68, .68, 1.32):
         with placed(x, 2.0, -.08, pitch=-.72):
@@ -52,6 +55,7 @@ if __name__ == '__main__':
                 with placed(0, .24, 0, roll=math.pi / 4 + k * math.pi / 2):
                     solid([(d, y, z) for d in (-.012, .012) for y, z in ((.12, -1.1), (.36, -1.1), (.12, -.55))], plain)
                     solid([(d, y, z) for d in (-.01, .01) for y, z in ((.12, .55), (.26, .5), (.12, .82))], plain)
+    group('part')
     # Tracking radar and operator shield between the rails.
     box(0, 2.0, -.35, .5, .4, .5, dark, .04)
     cyl((0, 2.15, -.4), (0, 2.62, -.4), .08, steel, n=8)
