@@ -128,6 +128,7 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
     if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level);
     else if (track === 'range') {
       p.range = s.range + reach(s.range) * level;
+      if (s.cruise) p.cruise = { ...s.cruise, range: s.cruise.range + reach(s.range) * level };
       if (s.airDefense) p.airDefense = { ...s.airDefense, range: s.airDefense.range + reach(s.range) * level };
     }
     else if (track === 'production') p.production = 100 / (1 - .022 * level);
@@ -180,9 +181,10 @@ export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction
 }
 
 export function missileStats(s: Profile) {
-  if (!s.airDefense) return '';
-  const rpm = round(60 * s.airDefense.rate / s.cycle);
-  return cellText(s.airDefense.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';
+  const rack = s.airDefense ?? s.cruise;
+  if (!rack) return '';
+  const rpm = round(60 * rack.rate / s.cycle);
+  return cellText(rack.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';
 }
 
 // Rounds in one pull of the trigger, for the damage figure on a unit card.

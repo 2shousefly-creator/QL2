@@ -426,6 +426,8 @@ export class Puppet {
     if (kind === 'atlas') return second ? seat(tube & 1 ? 'podL' : 'podR', racks.atlas!) : tip(rig.find(tube & 1 ? 'spinL' : 'spinR'));
     if (kind === 'octopus' && second) return tip(rig.find('bow' + tube % 2));
     if (kind === 'bastion') return second ? tip(this.rounds[tube * (this.rounds.length >> 1)] ?? this.part) : seat('ring', mounts.bastion!);
+    // Straight up through the deck.
+    if (gun === 'cruise') return { ...seat('body', racks.orca!), rise: Math.PI / 2 };
     if (second && racks[kind]) return seat(kind === 'njord' ? 'rack' : 'body', racks[kind]!);
     if (kind === 'tower') return seat('gun', mounts.towers[faction]);
     if (kind === 'sam') return { ...seat('gun', mounts.sam!), rise: REST.sam };
@@ -602,6 +604,11 @@ export class Puppet {
     if (a.kind === 'octopus') this.unmask(a, m, f);
     const mast = this.bone('mast');
     if (mast >= 0) arm.set(mast, 0, .5 * m.depth, 0, 0, .8 * Math.sin(f.now * .5 + a.id));
+    // The lid of a launch cell flies open, lets its missile out and shuts.
+    if (sub) for (let i = 0; i < 4; i++) {
+      const lid = this.bone('lid' + i), t = i === a.missileBarrel && a.missileReload ? a.spec.cycle / a.spec.cruise!.rate - a.missileReload : Infinity;
+      if (lid >= 0) arm.set(lid, 0, 0, 0, 0, 0, (i % 2 ? -1 : 1) * 2 * ease(clamp(t / .26, 0, 1)) * (1 - ease(clamp((t - 1.3) / .7, 0, 1))));
+    }
     // The missile launcher astern follows aircraft on a ring of its own.
     const ring = this.bone('ring');
     if (ring >= 0) { arm.set(ring, 0, 0, 0, 0, shortTurn(m.sky - f.yaw)); arm.set(this.bone('rack'), 0, 0, 0, -m.climb); }

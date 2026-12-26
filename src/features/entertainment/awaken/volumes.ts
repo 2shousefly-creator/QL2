@@ -76,7 +76,12 @@ export class Volumes {
           vec4 p=modelViewMatrix*vec4(place.xyz,1.);
           p.xy+=(q+vec2(0.,look.z*r))*unit;
           // A cloud has depth, so its front stands ahead of its centre.
-          p.z+=min(6.,r*.75)*unit;
+          float ahead=min(6.,r*.75);
+          // Corners that would dip into the ground come further forward, so the
+          // cloud lies on it instead of ending in a straight line.
+          float low=place.y+(q.y+look.z*r)*viewMatrix[1][1]+ahead*viewMatrix[1][2];
+          ahead+=max(0.,.12-low)/max(.2,viewMatrix[1][2]);
+          if(projectionMatrix[3][3]>.5) p.z+=ahead*unit; else p.xyz*=1.+ahead*unit/p.z;
           gl_Position=projectionMatrix*p;
           float tile=abs(tone.w);
           vec2 uv=vec2(position.x*.5+.5,.5-position.y*.5)*vec2(tile/${W}.,tile/${H}.);
@@ -103,7 +108,8 @@ export class Volumes {
           float a=s.b*opacity;
           gl_FragColor=vec4(min(c,vec3(1.15))*a,a);
         }`,
-      transparent: true, depthWrite: false, blending: T.CustomBlending,
+      // Half of the clouds are mirrored, which turns their back to the camera.
+      side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending,
       blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
     });
     const mesh = new T.Mesh(this.geo,mat);

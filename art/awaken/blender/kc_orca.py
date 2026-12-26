@@ -77,10 +77,25 @@ crewman(0, 1.2, .5, arms=((.06, -.16), (.06, -.16)))
 rail([(.12, .57, 1.2), (.12, .57, 1.7), (.1, .53, 2.2)], .14, steel)
 rail([(-.12, .57, 1.2), (-.12, .57, 1.7), (-.1, .53, 2.2)], .14, steel)
 hatch(0, .55, 1.0, .11)
-hatch(0, .55, -1.3, .11)
+# Launch deck behind the sail: a low hump with four vertical missile cells.
+solid([(sx * a, y, z) for sx in both for a, y, z in ((.3, .52, -1.0), (.33, .5, -1.08), (.27, .4, -1.98), (.2, .38, -2.1), (.24, .615, -1.06), (.23, .6, -1.9), (.14, .56, -2.0))], skinblack, .02)
+CELLS = [(sx * .15, z) for z in (-1.22, -1.6) for sx in (-1, 1)]
+for x, z in CELLS:
+    cyl((x, .6, z), (x, .628, z), .138, steel, n=18, bevel=.006)
+    cyl((x, .628, z), (x, .632, z), .108, hole, n=18)
+    # The nose of the missile that waits inside.
+    cyl((x, .56, z), (x, .634, z), .074, red, .03, n=12)
+for sx in both:
+    box(sx * .285, .575, -1.41, .02, .02, .74, red, .004)
 wire([(0, 1.2, -.4), (0, .7, -2.7)], .007, dark, 4)
 wire([(0, 1.18, .76), (0, .5, 2.5)], .007, dark, 4)
 redstar(0, .562, -.78, .15, ring_=False)
+for i, (x, z) in enumerate(CELLS):
+    out = 1 if x > 0 else -1
+    bone('lid%d' % i, (x + out * .13, .645, z), 'body')
+    cyl((x, .632, z), (x, .665, z), .12, skinblack, .108, n=18, bevel=.006)
+    cyl((x, .665, z), (x, .669, z), .058, white, n=14)
+    box(x + out * .125, .652, z, .04, .03, .1, steel, .004)
 bone('mast', (0, 1.2, .05), 'body')
 cyl((.05, .9, .1), (.05, 1.62, .1), .022, steel, n=8)
 box(.05, 1.64, .11, .05, .07, .07, dark, .01)

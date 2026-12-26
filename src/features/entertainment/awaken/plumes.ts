@@ -1,0 +1,290 @@
+import * as T from 'three';
+import { seed } from './mesh';
+
+// Smoke that a round draws behind it. The path flown is kept as one string
+// of marks and drawn as a single ribbon that faces the camera, so the trail
+// never falls apart into puffs. It leaves the nozzle thin and dense, swells
+// as it ages and thins out towards the tail.
+const ROOM = 12000, N = 128;
+
+export type Fume = {
+  // Half the width at the nozzle, what age adds to it, and how long it hangs.
+  size: number; swell: number; life: number;
+  tint: number; opacity: number;
+  // Fire right behind the nozzle, blue when negative, and whether the trail
+  // shines by itself.
+  heat?: number; shine?: boolean;
+  // Foam lies flat on the water it was made in.
+  flat?: boolean;
+  // How far behind the middle of the round, as seen on the screen, its nozzle is.
+  back?: number;
+  // The flame of the engine. It burns along the very path the smoke takes, so
+  // the two stay in one line through every turn.
+  fire?: { long: number; wide: number; tint: number };
+};
+interface Mark { x: number; y: number; z: number; time: number; way: number }
+interface Plume { marks: Mark[]; fume: Fume; start: number }
+
+// Four octaves of noise that repeat without a seam.
+function billows() {
+  const data = new Uint8Array(N*N*4), roll = seed(4127);
+  const layers = [4,9,19,41].map(cells => ({ cells, at:Float32Array.from({ length:cells*cells*2 },roll) }));
+  const read = ({cells,at}: typeof layers[number], u: number, v: number, c: number) => {
+    const x = u*cells, y = v*cells, i = Math.floor(x), j = Math.floor(y);
+    const p = (x-i)**2*(3-2*(x-i)), q = (y-j)**2*(3-2*(y-j)), k = (a: number, b: number) => at[((b%cells)*cells+a%cells)*2+c];
+    return (k(i,j)*(1-p)+k(i+1,j)*p)*(1-q)+(k(i,j+1)*(1-p)+k(i+1,j+1)*p)*q;
+  };
+  for (let i=0;i<N*N;i++) for (let c=0;c<2;c++) {
+    const u = (i%N)/N, v = Math.floor(i/N)/N;
+    const n = read(layers[0],u,v,c)*.46+read(layers[1],u,v,c)*.28+read(layers[2],u,v,c)*.17+read(layers[3],u,v,c)*.09;
+    data[i*4+c] = 255*Math.min(1,Math.max(0,(n-.22)/.56));
+  }
+  const map = new T.DataTexture(data,N,N,T.RGBAFormat);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.minFilter = map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+export class Plumes {
+  private of = new WeakMap<object, Plume>();
+  private list: Plume[] = [];
+  private clock = 0;
+  // How steeply the camera looks down.
+  private cos = 1;
+  private sin = 0;
+  private total = 0;
+  private count = 0;
+  private fill = 0;
+  private spot = new Float32Array(ROOM*3);
+  private flow = new Float32Array(ROOM*4);
+  private look = new Float32Array(ROOM*4);
+  private tone = new Float32Array(ROOM*4);
+  private index = new Uint16Array(ROOM*3);
+  private geometry = new T.BufferGeometry();
+
+  constructor(scene: T.Object3D) {
+    for (const [name,data,size] of [['position',this.spot,3],['flow',this.flow,4],['look',this.look,4],['tone',this.tone,4]] as const)
+      this.geometry.setAttribute(name,new T.BufferAttribute(data,size).setUsage(T.DynamicDrawUsage));
+    this.geometry.setIndex(new T.BufferAttribute(this.index,1).setUsage(T.DynamicDrawUsage));
+    const mesh = new T.Mesh(this.geometry,new T.ShaderMaterial({
+      uniforms: { noise: { value: billows() } },
+      vertexShader: `
+        // flow: across, way flown, share of its life gone, breadth of the grain
+        // look: light on the rim, seconds since the nozzle, fire, how far from an end
+        // tone: colour and density, which is negative on a trail that shines
+        attribute vec4 flow, look, tone;
+        varying vec4 f, k, c;
+        void main(){ f=flow; k=look; c=tone; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `
+        varying vec4 f, k, c;
+        uniform sampler2D noise;
+        void main(){
+          float across=f.x, age=f.z;
+          if(k.z>9.){
+            // The flame: a white core in a coloured sheath that narrows to a
+            // point where the smoke takes over.
+            float s=age, lick=texture2D(noise,vec2(f.y*.35-k.y*2.,across*.3)).g-.5;
+            float wide=mix(.5,1.,smoothstep(0.,.16,s))*pow(max(0.,1.-s),.7)*(1.+lick*.7*s);
+            float r=abs(across)/max(wide,.02), edge=1.-smoothstep(.7,1.,abs(across));
+            float sheath=exp(-r*r*2.6)*(1.-s*s)*edge, core=exp(-r*r*13.)*(1.-smoothstep(.1,.8,s));
+            vec3 glow=c.rgb*sheath*1.15+mix(c.rgb,vec3(1.,.97,.86),.85)*core*1.1;
+            if(sheath+core<.01) discard;
+            gl_FragColor=vec4(min(glow,vec3(1.3)),clamp(sheath*.35+core*.5,0.,1.));
+            return;
+          }
+          // The smoke rolls outwards while it slows down.
+          vec2 p=vec2(f.y*.12,f.y*.017+across*f.w);
+          float big=texture2D(noise,p-vec2(k.y*.03,0.)).r;
+          float fine=texture2D(noise,p*vec2(2.9,2.3)+vec2(k.y*.05,big*.09)).g;
+          float puff=big*.6+fine*.4, tip=1.-clamp(k.w,0.,1.);
+          float deep=sqrt(max(0.,1.-across*across-tip*tip));
+          // Billows eat into the rim only. The core always holds together.
+          float body=smoothstep(.02,mix(.5,.86,age),deep-(1.-puff)*mix(.4,.78,sqrt(age)));
+          float left=1.-age, alpha=body*abs(c.a)*left*left*(1.+age);
+          if(alpha<.004) discard;
+          vec3 rgb=c.rgb*(.76+.24*k.x*across+.55*(puff-.5)+.12*deep);
+          float burn=abs(k.z)*exp(-k.y*30.)*(.3+.7*deep);
+          vec3 fire=vec3(1.25,.6,.19)*burn+vec3(.7,.62,.4)*burn*burn*deep;
+          if(k.z<0.) fire=fire.bgr;
+          gl_FragColor=vec4(min(rgb+fire,vec3(1.2))*alpha,alpha*(c.a<0. ? .1 : 1.));
+        }`,
+      transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending,
+      blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3.8;
+    scene.add(mesh);
+  }
+
+  clear() { this.list.length = 0; this.of = new WeakMap(); this.total = 0; }
+
+  // How far apart the marks may be. Many trails at once make do with fewer.
+  gap(fume: Fume) { return (.26+fume.size*1.3)*(1+3*Math.max(0,this.total/(ROOM/2)-.4)); }
+
+  has(owner: object) { return this.of.has(owner); }
+
+  // The marks a trail has left once it comes out of the nozzle, which sits
+  // on the path as well, one length of the tail behind the round.
+  private shown({marks,fume}: Plume): Mark[] {
+    const {back} = fume, last = marks[marks.length-1];
+    if (!back) return marks;
+    let near = 0;
+    for (let i=marks.length-2;i>=0;i--) {
+      const m = marks[i], far = Math.hypot(last.x-m.x,(last.y-m.y)*this.cos-(last.z-m.z)*this.sin);
+      if (far >= back) {
+        const o = marks[i+1], k = (far-back)/(far-near || 1), mix = (a: number, b: number) => a+(b-a)*k;
+        const tail = { x:mix(m.x,o.x), y:mix(m.y,o.y), z:mix(m.z,o.z), time:mix(m.time,o.time), way:mix(m.way,o.way) };
+        const list = marks.slice(0,i+1), long = fume.fire ? fume.fire.long*.9 : back;
+        // The jet leaves straight out of the nozzle and only then eases over
+        // into the curve that was flown.
+        const ax = last.x-tail.x, ay = last.y-tail.y, az = last.z-tail.z, length = Math.hypot(ax,ay,az) || 1;
+        for (let j=i;j>=0;j--) {
+          const p = list[j], d = tail.way-p.way;
+          if (d >= long) break;
+          const w = (1-d/long)**2, e = d/length;
+          list[j] = { ...p, x:p.x+(tail.x-ax*e-p.x)*w, y:p.y+(tail.y-ay*e-p.y)*w, z:p.z+(tail.z-az*e-p.z)*w };
+        }
+        list.push(tail);
+        return list;
+      }
+      near = far;
+    }
+    return [];
+  }
+
+  // Where the nozzle of a round is. A round that is not all the way out yet
+  // gives the place it came from and how long ago that was.
+  nozzle(owner: object) {
+    const q = this.of.get(owner);
+    if (!q) return null;
+    const tail = this.shown(q).at(-1);
+    return tail ? { at:tail, ago:-1 } : { at:q.marks[0], ago:this.clock-q.marks[0].time };
+  }
+
+  // The middle of a round was here `ago` seconds before now.
+  trace(owner: object, fume: Fume, x: number, y: number, z: number, ago = 0) {
+    const time = this.clock-ago;
+    let q = this.of.get(owner), last = q?.marks.at(-1);
+    // It was out of sight for a while: the trail starts again.
+    if (!q || !last || time-last.time > .25) {
+      q = { marks:[], fume, start:Math.random()*60 };
+      last = undefined;
+      this.of.set(owner,q);
+      this.list.push(q);
+    }
+    const prior = q.marks.at(-2), step = last ? Math.hypot(x-last.x,y-last.y,z-last.z) : 0;
+    // The last mark rides along with the nozzle until it is far enough out.
+    if (last && prior && Math.hypot(last.x-prior.x,last.y-prior.y,last.z-prior.z) < this.gap(fume)) {
+      last.x = x; last.y = y; last.z = z; last.time = time; last.way += step;
+    } else if (!last || step > .01) q.marks.push({ x, y, z, time, way:(last?.way ?? q.start)+step });
+  }
+
+  update(dt: number, pitch: number) {
+    this.clock += dt;
+    this.cos = Math.cos(pitch); this.sin = Math.sin(pitch);
+    this.total = 0;
+    for (let i=this.list.length-1;i>=0;i--) {
+      const {marks,fume} = this.list[i];
+      let gone = 0;
+      // The mark that has just faded still ends the last visible stretch.
+      while (gone < marks.length-1 && this.clock-marks[gone+1].time > fume.life) gone++;
+      if (gone) marks.splice(0,gone);
+      if (this.clock-marks[marks.length-1].time > fume.life) this.list.splice(i,1);
+      else this.total += marks.length;
+    }
+  }
+
+  draw() {
+    this.count = this.fill = 0;
+    for (const q of this.list) this.ribbon(q);
+    this.geometry.setDrawRange(0,this.fill);
+    if (!this.fill) return;
+    for (const [name,size] of [['position',3],['flow',4],['look',4],['tone',4]] as const) {
+      const attr = this.geometry.getAttribute(name) as T.BufferAttribute;
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,this.count*size);
+      attr.needsUpdate = true;
+    }
+    const index = this.geometry.getIndex()!;
+    index.clearUpdateRanges();
+    index.addUpdateRange(0,this.fill);
+    index.needsUpdate = true;
+  }
+
+  // The strip along one trail, `half` wide on either side of each mark.
+  private strip(marks: readonly Mark[], from: number, flat: boolean, put: (m: Mark, at: number, light: number) => readonly [half: number, sway: number]) {
+    const {spot,look,index,cos,sin} = this, n = marks.length;
+    let sx = 1, sy = 0, sz = 0;
+    for (let i=from;i<n;i++) {
+      const m = marks[i], p = marks[Math.max(0,i-1)], o = marks[Math.min(n-1,i+1)];
+      const tx = o.x-p.x, ty = o.y-p.y, tz = o.z-p.z;
+      // Across the flight as the camera sees it. A round that comes straight
+      // at the camera keeps the last side.
+      const ax = flat ? -tz : ty*cos-tz*sin, ay = flat ? 0 : -tx*cos, az = flat ? tx : tx*sin;
+      const long = Math.hypot(ax,ay,az);
+      if (long > .12*Math.hypot(tx,ty,tz)) { sx = ax/long; sy = ay/long; sz = az/long; }
+      const at = this.count, light = flat ? 0 : (sy*cos-sz*sin)*.88-sx*.47;
+      const [half,sway] = put(m,at,light), age = look[at*4+1];
+      this.count += 2;
+      // The air carries it off and bends it slowly.
+      const up = flat ? 0 : .34*age, wind = flat ? 0 : .32*age;
+      for (let v=0;v<2;v++) {
+        const d = (v ? half : -half)+sway, k = (at+v)*3;
+        spot[k] = m.x+sx*d+wind; spot[k+1] = m.y+sy*d+up; spot[k+2] = m.z+sz*d;
+      }
+      if (i > from) {
+        const e = at+1;
+        index[this.fill++] = e-3; index[this.fill++] = e-2; index[this.fill++] = e-1;
+        index[this.fill++] = e-1; index[this.fill++] = e-2; index[this.fill++] = e;
+      }
+    }
+  }
+
+  private flame({fume,start}: Plume, marks: readonly Mark[]) {
+    const {long,wide,tint} = fume.fire!, n = marks.length, last = marks[n-1], {flow,look,tone} = this;
+    const reach = long*(1+.13*Math.sin(this.clock*61+start)+.07*Math.sin(this.clock*97+start*3));
+    let from = n-1;
+    while (from > 0 && last.way-marks[from].way < reach) from--;
+    if (this.count+(n-from)*2 > ROOM) return;
+    this.strip(marks,from,false,(m,at) => {
+      for (let v=0;v<2;v++) {
+        const k = (at+v)*4;
+        flow[k] = v*2-1; flow[k+1] = m.way; flow[k+2] = (last.way-m.way)/reach; flow[k+3] = 0;
+        look[k] = 0; look[k+1] = last.time-m.time; look[k+2] = 10; look[k+3] = 1;
+        tone[k] = (tint>>16)/255; tone[k+1] = ((tint>>8)&255)/255; tone[k+2] = (tint&255)/255; tone[k+3] = 1;
+      }
+      return [wide,0];
+    });
+  }
+
+  private ribbon(q: Plume) {
+    const {fume,start} = q, marks = this.shown(q), n = marks.length;
+    if (n < 2 || this.count+n*2 > ROOM) return;
+    const {size,swell,life,tint,opacity,heat = 0,shine,flat = false,fire} = fume, {flow,look,tone} = this;
+    const r = (tint>>16)/255, g = ((tint>>8)&255)/255, b = (tint&255)/255, fineness = 1/(size+swell*.6+.12);
+    // Smoke is as old as the time since the nozzle went by.
+    const last = marks[n-1], end = q.marks[q.marks.length-1].time, now = this.clock-(end-last.time);
+    const broad = (m: Mark) => {
+      const t = Math.min(1,Math.max(0,now-m.time)/life);
+      return size*(.5+Math.min(1,t*life*9)*.5)+swell*(1-Math.exp(-3*t));
+    };
+    // Both ends are round once the round that drew the trail is gone.
+    const loose = Math.min(1,(this.clock-end)*5), first = broad(marks[0])*1.4, final = broad(last)*1.4*loose;
+    this.strip(marks,0,flat,(m,at,light) => {
+      const age = Math.max(0,now-m.time), t = Math.min(1,age/life), open = 1-Math.exp(-3*t);
+      const half = broad(m)*(1+(.16*Math.sin(m.way*1.7)+.1*Math.sin(m.way*3.9))*open);
+      const rim = Math.min((m.way-start)/first,final > 0 ? (last.way-m.way)/final : 1);
+      // Fire turns into smoke along its length, not before.
+      const born = fire ? Math.max(loose,Math.min(1,Math.max(0,(last.way-m.way)/fire.long-.12)*1.5)) : 1;
+      for (let v=0;v<2;v++) {
+        const k = (at+v)*4;
+        flow[k] = v*2-1; flow[k+1] = m.way*fineness; flow[k+2] = t; flow[k+3] = .15*half*fineness+.04;
+        look[k] = light; look[k+1] = age; look[k+2] = heat; look[k+3] = rim;
+        tone[k] = r; tone[k+1] = g; tone[k+2] = b; tone[k+3] = (shine ? -opacity : opacity)*born;
+      }
+      return [half,flat ? 0 : (Math.sin(m.way*.61)+.6*Math.sin(m.way*1.37))*swell*.24*open];
+    });
+    if (fire && this.clock-end < .02) this.flame(q,marks);
+  }
+}

@@ -3,8 +3,9 @@ import { canCommand } from './aviation';
 import { alive, canHit, ready, requiredHQ, seenBy, upgradeOf, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
 import { profile } from './career';
-import { cast } from './combat';
+import { cast, rangeOf } from './combat';
 import { LIT } from './recon';
+import { supplied } from './tempo';
 
 // The commander of side 1. With a base it develops, scouts and attacks under
 // the same rules as the player. Without one it sends columns from the edge.
@@ -21,12 +22,14 @@ export class Enemy {
       ...style, roster: style.roster.flatMap((slot,i) => i%3 === 1 ? [slot,[12,13,12,14][(i-1)/3%4]] : [slot]),
       plan: style.plan.toSpliced(2,0,['shipyard',1,140] as const).concat([['bastion',1,250],['shipyard',2,460],['bastion',2,520]]).sort((a,b) => a[2]-b[2]),
     } : {
-      ...style, roster: [12,9,12,13,b.factions[1] === 'kc' ? 4 : 12,9,12,14,13,10,12,11],
+      ...style, // Torpedo boats are no use against a base, so the Resistance builds more
+      // rocket ships.
+      roster: b.factions[1] === 'kc' ? [12,9,13,9,4,13,9,12,14,13,10,13,11] : [12,9,12,13,12,9,12,14,13,10,12,11],
       plan: [['shipyard',1,30],['factory',1,60],['yard',1,90],['airfield',1,120],['tower',2,150],['bastion',1,180],['shipyard',2,240],['sam',1,280],
         ['yard',2,300],['runway',1,360],['bastion',2,340],['bunker',1,400],['special',1,440],['bastion',3,520],['sam',2,560],['super',1,900]],
     };
     const {type} = b.goal;
-    this.nextWave = type === 'survive' ? 22 : type === 'storm' ? 110 : type === 'trek' ? 75 : b.ai.opening*this.style.opening;
+    this.nextWave = type === 'survive' ? b.tempo.relaunch ? 45 : 22 : type === 'storm' ? 110 : type === 'trek' ? 75 : b.ai.opening*this.style.opening;
   }
 
   think() {
@@ -45,13 +48,13 @@ export class Enemy {
     if (b.time > 40 && troops < Math.min(16,5+b.time/35)*style.reserve && this.recruit(own,0)) return;
     let reserve = 0;
     const next = upgradeOf(hq);
-    if (next && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
+    if (next && level < b.tempo.summit && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
       reserve = next[0];
       if (!b.upgrade(hq)) return;
     }
     if (!reserve) for (const [kind, count, after] of style.plan) {
       const s = SPECS[kind];
-      if (elapsed < after || level < s.hq || b.count(1,kind) >= Math.min(count,s.limit!)) continue;
+      if (elapsed < after || level < s.hq || s.gun && kind !== 'super' && b.time > b.tempo.wane || b.count(1,kind) >= Math.min(count,s.limit!,s.gun ? b.tempo.works : 9)) continue;
       if (team.cash < s.cost) { reserve = s.cost; break; }
       if (team.count + s.qs > b.cap(1)) continue;
       if (b.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) break;
@@ -79,7 +82,9 @@ export class Enemy {
   private recruit(own: Actor[], reserve: number) {
     const {b,style} = this, team = b.armies[1], level = b.hqs[1]!.tier;
     const producers = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
-    if (team.count >= Math.min(b.cap(1), b.ai.reserve*style.reserve + Math.floor(b.time / 10))) return false;
+    // Later on it can no longer replace all it loses.
+    const ranks = (b.ai.reserve*style.reserve + Math.min(b.time,b.tempo.wane) / 10)*supplied(b.tempo,b.time);
+    if (team.count >= Math.min(b.cap(1), Math.floor(ranks))) return false;
     const units = ROSTER[b.factions[1]], n = style.roster.length;
     const aa = b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,units[6]) < 3;
     const menu = style.roster.map((_,j) => style.roster[(this.choice + j) % n]);
@@ -247,7 +252,7 @@ export class Enemy {
       if (s.group === 4 || s.hq > level || s.qs > left+1) {
         if (tries % 3 !== 2) continue;
         // Never let a picky roster leave the column short.
-        const spare = units[b.paths.linked ? tries % 2 ? 0 : 3 : 12];
+        const spare = units[b.paths.linked ? tries % 2 ? 0 : 3 : b.factions[1] === 'kc' && tries % 2 ? 9 : 12];
         column.push(spare);
         left -= SPECS[spare].qs;
         continue;
@@ -280,7 +285,7 @@ export class Enemy {
     // Ships shell whatever their guns can reach from the water, and wait off
     // the nearest beach otherwise.
     if (hq && isShip(a.kind)) {
-      const near = this.shore(a).filter(s => s.gap < a.spec.range-1 && a.spec.factors[s.u.spec.group] > 0).sort((s,t) => dist2(s.at,a)-dist2(t.at,a))[0];
+      const near = this.shore(a).filter(s => s.gap < rangeOf(a,s.u)-1 && canHit(a,s.u)).sort((s,t) => dist2(s.at,a)-dist2(t.at,a))[0];
       const at = near?.at ?? b.paths.of(a.kind).snap(hq);
       return !near && dist2(at,a) < 12**2 ? null : at;
     }
@@ -301,7 +306,9 @@ export class Enemy {
     if (b.time < this.nextWave) return;
     const siege = type === 'survive', fraction = i/54;
     if (b.armies[1].count > 40+i*.7) { this.nextWave = b.time+6; return; }
-    const budget = siege ? 3 + i*.08 + this.wave*(.45 + i*.014) : 3.5 + i*.13 + this.wave*.35;
+    // Columns stop growing and come less often once supplies run down.
+    const {wane} = b.tempo, spent = 1-supplied(b.tempo,b.time), growth = this.wave*Math.min(1,wane/b.time);
+    const budget = siege ? 3 + i*.08 + growth*(.45 + i*.014)*b.tempo.swell : (3.5 + i*.13 + growth*.35)*(1-spent*.7)/Math.sqrt(b.tempo.lull);
     const {entries} = b.field, fronts = siege ? clamp(1+Math.floor(this.wave/3),1,3) : 1;
     for (const [n,kind] of this.muster(budget*style.size).entries()) {
       const {gates} = b.field, doors = isShip(kind) && gates.length ? gates : entries;
@@ -314,7 +321,7 @@ export class Enemy {
     }
     this.wave++;
     const pause = siege ? 40-fraction*13 : type === 'storm' ? 78-fraction*24 : 58-fraction*16;
-    this.nextWave = b.time + pause*style.interval;
+    this.nextWave = b.time + pause*style.interval*(1+spent)*b.tempo.lull;
     if (siege) b.notify('Đợt tấn công ' + this.wave);
   }
 }

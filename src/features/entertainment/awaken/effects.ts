@@ -6,6 +6,7 @@ import { PITCH } from './view';
 import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
+import { Plumes, type Fume } from './plumes';
 import { Debris, Volumes, type Cloud } from './volumes';
 
 const MAX = 1650;
@@ -154,7 +155,14 @@ class Sprites {
           vec4 p=modelViewMatrix*vec4(centerScale.xyz,1.);
           if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5 || spriteStyle.z>19.5))
             p+=modelViewMatrix*vec4(q.x,0.,q.y,0.);
-          else p.xy+=q*unit;
+          else {
+            p.xy+=q*unit;
+            // A glow faces the camera, so its lower half would end in a
+            // straight line where it runs into the ground. Those corners
+            // come forward along the line of sight until they clear it.
+            float sunk=max(0.,.12-centerScale.y-q.y*viewMatrix[1][1])*unit/max(.2,viewMatrix[1][2]);
+            if(projectionMatrix[3][3]>.5) p.z+=sunk; else p.xyz*=1.+sunk/p.z;
+          }
           tex=vec2((position.x+.5+mod(spriteStyle.z,20.))/${SHAPES}.,position.y+.5);
           gl_Position=projectionMatrix*p;
           color=tint;
@@ -204,6 +212,25 @@ const fresh = () => ({
 });
 // Shapes numbered from here lie flat on the ground.
 const FLAT = 20;
+// What each kind of round leaves in the air.
+const FUMES = {
+  fusion: { back:1.2, size:.17, swell:.36, life:1.5, tint:0xd6cdc0, opacity:.9, heat:.7, fire:{ long:3.2, wide:.5, tint:0xff7a24 } },
+  rocket: { back:.7, size:.095, swell:.19, life:1.15, tint:0xeae7e0, opacity:.84, heat:.5, fire:{ long:1.8, wide:.27, tint:0xff8a2e } },
+  // Fired from the shoulder, no longer than the tube it comes out of.
+  bazooka: { back:.38, size:.06, swell:.13, life:.85, tint:0xeae7e0, opacity:.8, heat:.45, fire:{ long:1.05, wide:.16, tint:0xff8a2e } },
+  cruise: { back:.78, size:.12, swell:.25, life:1.5, tint:0xeeebe4, opacity:.88, heat:.6, fire:{ long:2.2, wide:.32, tint:0xff8a2e } },
+  salvo: { back:.5, size:.08, swell:.16, life:1, tint:0xe0dbd2, opacity:.78, heat:.5, fire:{ long:1.3, wide:.2, tint:0xff7d28 } },
+  plasma: { back:.45, size:.065, swell:.13, life:.9, tint:0xf4f6f8, opacity:.76, heat:.4, fire:{ long:1.15, wide:.18, tint:0xffa65a } },
+  howitzer: { back:.4, size:.05, swell:.13, life:.6, tint:0xcfc7ba, opacity:.42 },
+  naval: { back:.1, size:.06, swell:.14, life:.6, tint:0xd6d0c5, opacity:.42, fire:{ long:2.2, wide:.17, tint:0xff9a3e } },
+  cannon: { back:1, size:.035, swell:.1, life:.38, tint:0xd4c9b8, opacity:.34 },
+  grenade: { size:.035, swell:.09, life:.5, tint:0xd4cfc6, opacity:.42 },
+  drone: { back:.4, size:.035, swell:.08, life:.5, tint:0xb9bfad, opacity:.34 },
+  nova: { back:.1, size:.16, swell:.12, life:.45, tint:0x3f9dff, opacity:.85, heat:-1, shine:true, fire:{ long:2.4, wide:.3, tint:0x4fb4ff } },
+  torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
+  lift: { size:.5, swell:1, life:3, tint:0xe0d9ce, opacity:.92, heat:1.8 },
+  dive: { size:.42, swell:.6, life:1.4, tint:0xe6dccc, opacity:.86, heat:1.6 },
+} satisfies Record<string, Fume>;
 const energy = (g?: Gun) => g === 'pulse' || g === 'nova';
 
 // Atlas and the smaller shields of protected allies share one draw call.
@@ -280,6 +307,7 @@ export class Effects {
   private sprites: Sprites;
   private volumes: Volumes;
   private debris: Debris;
+  private plumes: Plumes;
   private pool = Array.from({ length: MAX }, fresh);
   private count = 0;
   private recycle = 0;
@@ -293,6 +321,7 @@ export class Effects {
   constructor(scene: T.Object3D, private soil: { dust: number; dirt: number; scar: number }, sheet: T.Texture,
     private height: (x: number, z: number) => number, private tilt = PITCH) {
     this.volumes = new Volumes(scene,sheet);
+    this.plumes = new Plumes(scene);
     this.sprites = new Sprites(scene);
     this.domes = new Domes(scene);
     this.debris = new Debris(scene);
@@ -463,8 +492,7 @@ export class Effects {
           this.sprites.draw(HALO,a.x,h,a.z,5.5,5.5,0,0xff8c25,.95,1);
           if (dt>0) {
             const dx=Math.sin(now*74), dz=Math.cos(now*74);
-            this.volumes.add('air',a.x,h-.6,a.z,.9,.55,0x6d6158,{ growth:1, heat:1.4, vx:dx, vy:-5, vz:dz });
-            this.volumes.add('puff',a.x,h-1.4,a.z,.85,2.4,0xd9d2c6,{ growth:1.7, opacity:.9, vx:dx*.5, vy:-1.2, vz:dz*.5 });
+            for (let i=4;i>=0;i--) this.plumes.trace(p,FUMES.lift,a.x,.6+ascent(t+dt*i/5),a.z,dt*i/5);
             if (lift<11) this.volumes.add('puff',a.x+dx,.8,a.z+dz,1.1,1.9,0xc4b7a4,{ growth:2.4, opacity:.85, vx:dx*8, vy:.4, vz:dz*8, drag:1.4 });
           }
         }
@@ -495,7 +523,7 @@ export class Effects {
       const h=descent(t)+3.2;
       this.column(p.x,p.z,h,h+5.5,.97,0xff8c33,pitch);
       this.sprites.draw(HALO,p.x,h-2,p.z,4,4,0,0xff7023,.82,1);
-      if (dt>0) this.volumes.add('puff',p.x,h+2,p.z,.9,1.2,0xe6d6be,{ growth:1.2, opacity:.8, vy:3 });
+      if (dt>0) for (let i=4;i>=0;i--) this.plumes.trace(a,FUMES.dive,p.x,descent(t+dt*i/5)+7,p.z,dt*i/5);
     }
   }
 
@@ -669,6 +697,17 @@ export class Effects {
         this.emit(CRATER,x,.25,z,7,2,.25,0xff7a2a,.9,1);
         this.shock(.08);
         break;
+      case 'cruise':
+        // The booster lights inside the hull and steam rolls over the deck.
+        star(1.1,.14);
+        for (let i=0;i<8;i++) {
+          const a = i*.785+.3;
+          this.cloud(i%4 ? 'puff' : 'air',x+Math.cos(a)*.25,Math.max(.3,y+.1),z+Math.sin(a)*.25,.36,1.1+Math.random()*.4,0xe6e2da,
+            { growth:.95, heat:.9, opacity:.72, vx:Math.cos(a)*3.2, vz:Math.sin(a)*3.2, vy:.7, drag:2.6 });
+        }
+        this.emit(CRATER,x,.2,z,5,1.5,.24,0xff8a2e,.85,1);
+        this.shock(.05);
+        break;
       case 'rocket': case 'salvo': case 'plasma': case 'nova': case 'torpedo': {
         const s = gun === 'salvo' ? .7 : gun === 'plasma' ? .6 : 1;
         star(.72*s);
@@ -739,6 +778,11 @@ export class Effects {
         this.ring(x,z,.6,size*1.15,.4,0xffffff,.6,.6);
         return;
       case 'rocket': this.boom(x,y,z,y > 2.1 ? 1.4 : 1.5,{ dirt, scar, wet, linger:Number(y < 2) }); if (metal) this.sparks(x,y,z,6,6.5); return;
+      case 'cruise':
+        this.boom(x,y,z,2.15,{ dirt:dirt*1.15, scar, shards:5, linger:Number(!wet)*2, heat:1.35, wet });
+        if (metal) this.sparks(x,y,z,8,7);
+        this.shock(.1);
+        return;
       case 'drone': this.boom(x,y,z,1.7,{ dirt, scar, wet, shards:4, linger:1 }); return;
       case 'grenade': this.boom(x,y,z,1.2,{ dirt, scar, wet }); return;
       case 'torpedo':
@@ -872,74 +916,101 @@ export class Effects {
   }
   private homes = new WeakMap<Shot, { x: number; y: number; z: number }>();
 
-  // Smoke left along the flight path, spaced evenly whatever the frame rate.
-  private trail(s: Shot, dt: number, delay: number, speed: number, gap: number, puff: () => void) {
+  // One unbroken trail along the flight path. The path is sampled between two
+  // frames as well, so a curve stays a curve at any frame rate.
+  private fume(s: Shot, dt: number, delay: number, pace: number, fume: Fume) {
     if (dt <= 0) return;
-    const n = Math.min(6,Math.floor(dt*speed/gap+Math.random()));
-    for (let i=0;i<n;i++) { this.place(s,delay-dt*(i+Math.random()*.5)/n); puff(); }
-    this.place(s,delay);
+    const n = clamp(Math.ceil(dt*pace/this.plumes.gap(fume)),1,8), mouth = this.muzzles.get(s);
+    // However few frames there are, the trail begins at the muzzle.
+    if (mouth && s.age+delay < .3 && !this.plumes.has(s)) this.plumes.trace(s,fume,mouth.x,fume.flat ? .1 : mouth.y,mouth.z,Math.min(dt,Math.max(0,s.age+delay)));
+    for (let i=n-1;i>=0;i--) {
+      if (dt*i/n > s.age+delay) continue;
+      this.place(s,delay-dt*i/n);
+      this.plumes.trace(s,fume,s.x,fume.flat ? .1 : s.y,s.z,dt*i/n);
+    }
+  }
+
+  // The body of a round lies on its own trail: it points away from where its
+  // nozzle is, so body, flame and smoke stay in one line through every turn.
+  private bearing(s: Shot, delay: number, pitch: number, fume: Fume | null) {
+    const tail = fume?.back && this.plumes.nozzle(s);
+    if (!tail) return null;
+    let v = (s.y-tail.at.y)*Math.cos(pitch)-(s.z-tail.at.z)*Math.sin(pitch), h = s.x-tail.at.x;
+    if (tail.ago >= 0) {
+      // The rest of it is still inside the barrel.
+      const {angle} = this.course(s,delay-tail.ago,pitch), rest = Math.max(0,fume.back!-Math.hypot(v,h));
+      v += Math.sin(angle)*rest; h += Math.cos(angle)*rest;
+    }
+    return Math.hypot(v,h) > .01 ? Math.atan2(v,h) : null;
+  }
+
+  // Which way a round flies on the screen at a moment of its flight, and how
+  // fast it goes.
+  private course(s: Shot, delay: number, pitch: number) {
+    const {gun} = s, guided = s.mode === 'guided';
+    const {x:fromX,y:fromY,z:fromZ} = !guided && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
+    const t = (s.age+delay)/s.duration;
+    let dx = s.toX-fromX, dz = s.toZ-fromZ, dy = s.toY-fromY+4*s.arc*(1-2*t);
+    if (gun === 'cruise') {
+      const {x:ox,y:oy,z:oz} = s;
+      this.place(s,delay+.02);
+      const {x,y,z} = s;
+      this.place(s,delay-.02);
+      dx = x-s.x; dy = y-s.y; dz = z-s.z;
+      s.x = ox; s.y = oy; s.z = oz;
+    }
+    const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz) || 1);
+    const v = dy*Math.cos(pitch)-(dz+dx*bend)*Math.sin(pitch), h = dx-dz*bend, angle = Math.atan2(v,h);
+    return { fromX, fromY, fromZ, dx, dy, dz, t, angle,
+      pace:guided ? s.speed : Math.hypot(dx,dz,dy)/(gun === 'cruise' ? .04 : s.duration) };
   }
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number, showSource: boolean) {
     const draw = this.sprites.draw.bind(this.sprites), {gun} = s;
-    const guided = s.mode === 'guided', {x:fromX,y:fromY,z:fromZ} = !guided && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
-    const t = (s.age+delay)/s.duration, dx = s.toX-fromX, dz = s.toZ-fromZ;
-    const dy = s.toY-fromY+4*s.arc*(1-2*t);
-    const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz) || 1);
-    const v = dy*Math.cos(pitch)-(dz+dx*bend)*Math.sin(pitch), h = dx-dz*bend;
-    const angle = Math.atan2(v,h), ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
-    const pace = guided ? s.speed : Math.hypot(dx,dz,dy)/s.duration;
+    const course = this.course(s,delay,pitch), {fromX,fromY,fromZ,dx,dy,dz,t,pace} = course;
+    const light = gun === 'rocket' && s.source.spec.group === 0;
+    const fume: Fume | null = light ? FUMES.bazooka : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
+    if (fume) this.fume(s,dt,delay,pace,fume);
+    const angle = this.bearing(s,delay,pitch,fume) ?? course.angle;
+    const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
     // Draw a part of the round at `d` along its axis.
     const part = (shape: number, d: number, w: number, tall: number, color: number, alpha: number, glow: number) =>
       draw(shape,s.x+ux*d,s.y+uy*d,s.z+uz*d,w,tall,angle,color,alpha,glow);
-    const missile = (length: number, flame: number, core = 0xffffe2) => {
-      const flick = 1+.16*Math.sin(s.age*73+s.fromX);
-      part(HALO,-length*.52,length*1.9,length*1.4,flame,.85,1);
-      part(BEAM,-length*.95*flick,length*1.35*flick,length*.36,flame,1,1);
-      part(BEAM,-length*.7,length*.75,length*.18,core,1,1);
+    // The flame itself burns along the trail. Here is only its light.
+    const missile = (length: number, flame: number) => {
+      part(HALO,-length*.56,length*1.5,length*1.25,flame,.7,1);
       part(MISSILE,0,length*1.15,length*.5,0xffffff,1,0);
     };
-    const smoke = (gap: number, size: number, life: number, tint = 0xdedad2, opacity = .62) => this.trail(s,dt,delay,pace,gap/(this.volumes.load > .8 ? .4 : 1),() => {
-      this.cloud('puff',s.x-ux*size*1.6,s.y-uy*size*1.6,s.z-uz*size*1.6,size*(.75+Math.random()*.35),life*(.75+Math.random()*.5),tint,{ growth:size*(2.2+Math.random()), opacity, vx:.35+(Math.random()-.5)*.5, vy:.3+Math.random()*.25, vz:(Math.random()-.5)*.5 });
-    });
     switch (gun) {
       case 'fusion':
         missile(2.5,0xff7a24);
         part(HALO,.2,4.6+.5*Math.sin(s.age*58),4.4,0xff4a1c,.55,1);
-        smoke(.46,.52,1.5,0xc9bdae,.66);
-        this.trail(s,dt,delay,pace,.8,() => { this.cloud('air',s.x-ux*1.7,s.y-uy*1.7,s.z-uz*1.7,.55+Math.random()*.25,.5,0x6d6259,{ heat:.86, growth:.5, to:.8 }); });
         return;
-      case 'rocket': missile(1.45,0xff8a2e); smoke(.62,.32,1.15,0xdedad2,.54); return;
-      case 'plasma': missile(.95,0xffa65a); smoke(1,.21,.95,0xf1f4f6,.44); return;
-      case 'salvo': missile(1,0xff7d28); smoke(.85,.28,1.1,0xcfc9bf,.48); return;
+      case 'cruise': missile(1.6,0xff8a2e); return;
+      case 'rocket': missile(light ? .76 : 1.45,0xff8a2e); return;
+      case 'plasma': missile(.95,0xffa65a); return;
+      case 'salvo': missile(1,0xff7d28); return;
       case 'howitzer':
         part(HALO,0,1.5,1.2,0xffa352,.8,1);
         part(BEAM,0,1.15,.42,0x2c2a28,1,0); part(BEAM,.12,.8,.16,0xffc27a,1,.8);
-        smoke(1.7,.2,.7,0xbdb4a6,.4);
         return;
       case 'naval':
         part(HALO,0,2,1.7,0xffb765,.9,1);
-        part(BEAM,-.7,2.6,.34,0xff9a3e,.9,1); part(SPARK,0,.62,.4,0xfff4cf,1,.8);
-        smoke(1.5,.22,.6,0xc9c2b6,.36);
+        part(SPARK,0,.62,.4,0xfff4cf,1,.8);
         return;
       case 'drone':
         draw(HALO,s.x,s.y,s.z,1.5,1.5,0,0xff5a34,.35+.3*Math.sin(s.age*22),1);
         draw(QUAD,s.x,s.y,s.z,1.45,1.45,angle,0xffffff,1,0);
-        this.trail(s,dt,delay,pace,1.6,() => { this.emit(CLOUD,s.x,s.y,s.z,.22,.4,.4,0xaab09c,.35,0); });
         return;
       case 'bomb': draw(BOMB,s.x,s.y,s.z,1.5,.62,-1.25,0xffffff,1,0); return;
       case 'torpedo':
         draw(SPARK,s.x,.09,s.z,.5,.3,0,0xffffff,.7,.4);
-        this.trail(s,dt,delay,pace,.55,() => {
-          this.emit(FLAT+CLOUD,s.x,.075,s.z,.42,.75,1.5,0xf2fbff,.75,.12);
-        });
         return;
       case 'nova':
-        part(HALO,0,2.6,2.2,0x3aa6ff,.95,1); part(BEAM,-.6,3,.5,0x8fe2ff,1,1); part(SPARK,0,.8,.6,0xffffff,1,1);
-        this.trail(s,dt,delay,pace,.8,() => { this.emit(HALO,s.x,s.y,s.z,1,.4,.34,0x3f9dff,.8,1); });
+        part(HALO,0,2.6,2.2,0x3aa6ff,.95,1); part(SPARK,0,.8,.6,0xffffff,1,1);
         return;
       case 'grenade':
-        part(HALO,0,.9,.9,0xffb060,.6,1); part(SPARK,0,.3,.3,0x2f3330,1,0); smoke(1.1,.14,.5,0xc9c4ba,.4);
+        part(HALO,0,.9,.9,0xffb060,.6,1); part(SPARK,0,.3,.3,0x2f3330,1,0);
         return;
       case 'flame': return;
       case 'sniper': {
@@ -961,7 +1032,6 @@ export class Effects {
         return;
       case 'cannon':
         part(HALO,0,1.7,1.3,0xffa24a,.95,1); part(BEAM,-1.1,3.1,.4,0xff9c3d,.9,1); part(BEAM,-.5,1.7,.17,0xfff6d8,1,1); part(SPARK,.1,.5,.3,0xffffff,1,.8);
-        this.trail(s,dt,delay,pace,2.2,() => { this.emit(CLOUD,s.x,s.y,s.z,.16,.45,.45,0xc9bba6,.42,0,.2,.2); });
         return;
     }
     // Machine guns. Friend and foe fire tracers of different colours.
@@ -1017,6 +1087,7 @@ export class Effects {
       this.place(s, delay);
       if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch, visible(s.source));
     }
+    this.plumes.draw();
     this.sprites.flush();
   }
 
@@ -1033,10 +1104,11 @@ export class Effects {
       this.place(s,delay);
       this.projectile(s,dt,delay,this.tilt,true);
     }
+    this.plumes.draw();
     this.sprites.flush();
   }
 
-  clear() { this.count = 0; this.volumes.clear(); }
+  clear() { this.count = 0; this.volumes.clear(); this.plumes.clear(); }
 
   private settle(dt: number, pitch: number, shown: (p: Point) => boolean) {
     for (let i = 0; i < this.count;) {
@@ -1062,6 +1134,7 @@ export class Effects {
       } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
     }
     this.volumes.update(dt,shown);
+    this.plumes.update(dt,pitch);
     this.debris.update(dt);
   }
 

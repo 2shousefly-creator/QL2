@@ -714,7 +714,10 @@
   .aw-root h2 { font-size: 20px; }
   .aw-root .aw-primary { min-height: 42px; font-size: 15px; }
   .aw-root .aw-resume { min-height: 40px; }
+  /* The chart gives way first, so the button never slides under the footer. */
+  .aw-campaign { grid-template-rows: minmax(0,1fr); }
   .aw-briefing { gap: 6px; padding: 8px; }
+  .aw-chart-frame { min-height: 28px; }
   .aw-order h3 { font-size: 17px; }
   .aw-order > small { display: none; }
   .aw-order p { font-size: 13px; }
@@ -727,6 +730,11 @@
   .aw-factions button { min-height: 34px; }
   .aw-module:is([data-spot="0"],[data-spot="1"]) { bottom: 6px; }
   .aw-module[data-spot="2"] { top: 6px; }
+}
+@media (max-height: 480px) and (max-width: 720px) {
+  .aw-order .aw-goals { gap: 2px 6px; font-size: 10px; }
+  .aw-order .aw-goals li { gap: 2px; white-space: nowrap; }
+  .aw-order .aw-goals svg { width: 13px; height: 13px; }
 }
 @media (max-width: 720px) {
   .aw-root { --tile: 38px; }

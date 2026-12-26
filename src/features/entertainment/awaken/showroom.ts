@@ -260,6 +260,7 @@ export class Showroom {
       gun.turn += clamp((shooting ? BROADSIDE : i === 2 ? Math.PI : 0)-gun.turn,-dt*2.4,dt*2.4);
     }
     a.reload = shooting ? Math.max(0,this.next) : 0;
+    a.missileReload = Math.max(0,a.missileReload-dt);
     return m;
   }
 

@@ -95,8 +95,8 @@ export class AudioBus {
       case 'shot': {
         const sound: Sound = gun === 'burst' ? 'burst' : gun === 'sniper' ? 'sniper' : gun === 'flame' ? 'flame' :
           gun === 'howitzer' || gun === 'naval' ? 'heavy' : gun === 'pulse' ? 'zap' :
-          gun === 'rocket' || gun === 'salvo' || gun === 'plasma' || gun === 'nova' || gun === 'fusion' || gun === 'torpedo' || gun === 'drone' ? 'engine' : 'gun';
-        this.play(sound,pan,gun === 'fusion' ? 1.6 : 1);
+          gun === 'rocket' || gun === 'salvo' || gun === 'plasma' || gun === 'nova' || gun === 'fusion' || gun === 'torpedo' || gun === 'drone' || gun === 'cruise' ? 'engine' : 'gun';
+        this.play(sound,pan,gun === 'fusion' || gun === 'cruise' ? 1.6 : 1);
         return;
       }
     }

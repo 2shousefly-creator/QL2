@@ -4,7 +4,7 @@ export type Faction = 'kc' | 'ld';
 export const FACTIONS = { kc: 'Kháng Chiến', ld: 'Liên Đoàn' };
 export type Point = { x: number; z: number };
 export type Gun = 'burst' | 'rocket' | 'cannon' | 'howitzer' | 'sniper' | 'pulse' | 'plasma'
-  | 'salvo' | 'flame' | 'fusion' | 'grenade' | 'nova' | 'drone' | 'bomb' | 'torpedo' | 'naval'
+  | 'salvo' | 'flame' | 'fusion' | 'grenade' | 'nova' | 'drone' | 'bomb' | 'torpedo' | 'cruise' | 'naval'
   | 'mine' | 'nuke' | 'orbital';
 export const BUILDINGS = ['hq','yard','barracks','factory','special','airfield','runway','shipyard','tower','bunker','sam','bastion','super'] as const;
 export const ROSTER = {
@@ -64,6 +64,7 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
 };
 // Where the second weapon of a unit fires from.
 export const racks: Partial<Record<Kind, Mount>> = {
+  orca: { side: [-.162,.162,-.162,.162], reach: [0,0,-.41,-.41], height: .62, forward: -1.32 },
   atlas: twin(.56,3.19,-.255), njord: twin(.225,1.2,.38,-1.2), dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
 };
 // How far above the line of sight a homing missile leaves its rail.
@@ -103,6 +104,9 @@ type Sheet = [hp: number, armor: number, damage: number, range: number,
 
 // A second battery with its own reload, which follows the researched rate.
 type AirDefense = { range: number; rate: number };
+// Missiles that leave a submarine straight up, for targets ashore and on the
+// water. `power` is their share of the damage of the main weapon.
+type Cruise = { range: number; rate: number; power: number; factors: Factors };
 // Where a unit melts out of sight once it has held its fire for `after`
 // seconds: in the woods, while parked, over the treetops, anywhere, or under
 // water, where it stays hidden until it fires.
@@ -113,7 +117,7 @@ export interface Profile extends Attributes {
   faction?: Faction; group: number; factors: Factors;
   hq: number; producer?: Base; tier: number; qs: number;
   cost: number; seconds: number; radius: number; height: number;
-  gun?: Gun; airDefense?: AirDefense; air: boolean; mobile: boolean; detect: number;
+  gun?: Gun; airDefense?: AirDefense; cruise?: Cruise; air: boolean; mobile: boolean; detect: number;
   // Seconds to kneel, lie down, raise a barrel or open a launcher.
   brace: number; cloak?: Cloak;
   // Share of a hit that thick frontal plating turns away.
@@ -138,7 +142,7 @@ function structure(name: string, hq: number, size: number, modelSize: number, he
     zone: world(extra.zone ?? 0), repairRange: world(extra.repairRange ?? 0),
     ...(extra.gun === 'nuke' ? {cycle: 180} : {}) };
 }
-type Extra = { detect?: number; mobile?: boolean; brace?: number; cloak?: Cloak; front?: number; limit?: number; airDefense?: AirDefense };
+type Extra = { detect?: number; mobile?: boolean; brace?: number; cloak?: Cloak; front?: number; limit?: number; airDefense?: AirDefense; cruise?: Cruise };
 function troop(name: string, role: string, faction: Faction, slot: number, gun: Gun, weapon: string,
   cost: number, qs: number, seconds: number, values: Sheet, factors: Factors, extra: Extra, detail: string, ...traits: Trait[]): Profile {
   const family = Math.floor(slot / 3), tier = slot % 3 + 1;
@@ -265,17 +269,21 @@ export const SPECS: Record<Kind, Profile> = {
     ['Bầy Drone','Cứ 8 giây tự thả 4 drone cảm tử vào mục tiêu mặt đất hoặc tàu trong 9 ô, mỗi chiếc gây 60% hỏa lực.'],
     ['Bẫy Nhiệt','Khi trúng hỏa lực phòng không thì giảm 45% sát thương và bay nhanh hơn 20% trong 2,5 giây, hồi 12 giây.']),
   piranha: troop('Piranha', 'Xuồng Phóng Lôi', 'kc', 12, 'torpedo', 'Ngư lôi', 145, 2, 12,
-    [980,13,176,5.7,34,7,110,1.5], [40,30,30,0,0,50,100], { mobile: true },
+    [980,13,176,5.7,34,7,110,1.5], [0,0,0,0,0,80,100], { mobile: true },
     'Lao thành bầy vào tàu lớn, phóng ngư lôi rồi chạy.',
-    ['Phóng Rồi Chạy','Sau mỗi phát ngư lôi chạy nhanh hơn 30% trong 3 giây.']),
+    ['Phóng Rồi Chạy','Sau mỗi phát ngư lôi chạy nhanh hơn 30% trong 3 giây.'],
+    ['Ngư Lôi','Chỉ đánh được tàu, tàu ngầm và công trình nổi trên mặt nước.']),
   octopus: troop('Octopus', 'Tàu Pháo Giả Dạng', 'kc', 13, 'salvo', 'Dàn 8 rocket và pháo mũi', 275, 4, 22,
     [1700,27,430,11,15,9,54,1.6], [100,80,80,0,0,100,75], { brace: 1, cloak: { after: 6, where: 'calm' } },
     'Trông như tàu cá, trà trộn sát bờ địch rồi bất ngờ bắn 8 rocket vào căn cứ.',
     ['Giả Dạng','Ngừng bắn 6 giây thì trông như tàu cá và địch không nhắm bắn.']),
   orca: troop('Orca', 'Tàu Ngầm', 'kc', 14, 'torpedo', 'Ngư lôi hạng nặng', 610, 6, 37,
-    [2700,36,560,8.2,18,9,60,2], [0,40,60,0,0,100,100], { mobile: true, limit: 2, cloak: { after: 3, where: 'deep' } },
-    'Rình dưới nước, hạ tàu lớn bằng ngư lôi hoặc phóng tên lửa vào công trình ven biển.',
-    ['Lặn','Luôn ẩn dưới nước. Sau mỗi phát bắn nổi lên 3 giây.']),
+    [2700,36,560,8.2,14,9,60,2], [0,0,0,0,0,80,100], { mobile: true, limit: 2, cloak: { after: 3, where: 'deep' },
+      cruise: { range: world(10), rate: .7, power: 1, factors: [60,70,80,0,0,100,50] } },
+    'Rình dưới nước, hạ tàu lớn bằng ngư lôi và phóng tên lửa lên bờ.',
+    ['Lặn','Luôn ẩn dưới nước. Sau mỗi phát bắn nổi lên 3 giây.'],
+    ['Bệ Phóng Đứng','Tự phóng tên lửa vào quân trên bờ và tàu nổi trong 10 ô, độc lập với ngư lôi.'],
+    ['Ngư Lôi','Chỉ đánh được tàu, tàu ngầm và công trình nổi trên mặt nước.']),
   ares: troop('Ares', 'Bộ Binh Đội Hình', 'ld', 0, 'burst', 'Súng trường xung điện', 50, 1, 7,
     [640,17,34,3.3,88,5,46,1.2], [100,30,30,30,0,45,20], { mobile: true },
     'Đi thành khối, tiến thẳng vào và giữ đất.',
@@ -352,6 +360,7 @@ export const isAA = (k: Kind) => k === 'porcupine' || k === 'artemis' || k === '
 // Built on the water, inside the zone of a construction yard.
 export const seaborne = (k: Kind) => k === 'shipyard' || k === 'bastion';
 export const isShip = (k: Kind) => SPECS[k].group === SHIP;
+export const afloat = (k: Kind) => isShip(k) || seaborne(k);
 export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ? 3.25 : 0;
 
 // Half-extents in world units, measured from the centre of the map.

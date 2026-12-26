@@ -195,9 +195,13 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
       <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.factors[4]/100))} share={Math.log10(Math.max(10,spec.damage*spec.factors[4]/100)/10)/2.4}/>
       <Bar label="Tầm bắn (ô)" value={cellText(spec.airDefense.range)} share={cells(spec.airDefense.range)/13}/>
       <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.5}/></section>}
+    {spec.cruise && <section className="aw-weapon"><h3>Tên lửa phóng đứng</h3>
+      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.cruise.power))} share={Math.log10(Math.max(10,spec.damage*spec.cruise.power)/10)/2.4}/>
+      <Bar label="Tầm bắn (ô)" value={cellText(spec.cruise.range)} share={cells(spec.cruise.range)/13}/>
+      <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.3}/></section>}
     {armed && <div className="aw-matchups" aria-label="Hiệu quả theo mục tiêu">
-      {TARGETS.map((group,i) => <span key={group} data-level={!spec.factors[i] ? 'none' : spec.factors[i] >= 80 ? 'strong' : spec.factors[i] >= 50 ? 'fair' : 'weak'}>
-        <small>{group}</small><b>{spec.factors[i] ? spec.factors[i]+'%' : '—'}</b></span>)}
+      {TARGETS.map((group,i) => { const share = Math.max(spec.factors[i],spec.cruise?.factors[i] ?? 0); return <span key={group} data-level={!share ? 'none' : share >= 80 ? 'strong' : share >= 50 ? 'fair' : 'weak'}>
+        <small>{group}</small><b>{share ? share+'%' : '—'}</b></span>; })}
     </div>}
     {spec.traits.map(([name,text]) => <p className="aw-trait" key={name}><b>{name}</b>{text}</p>)}
     {rows.length > 0 && <dl>{rows.map(([k,v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>}

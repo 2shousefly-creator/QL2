@@ -1,4 +1,4 @@
-import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SITE_INCOME, SPECS, X, Z, clamp } from './arsenal';
+import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp } from './arsenal';
 import { LOOKS } from './biomes';
 import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
@@ -122,7 +122,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const status = r.contested ? 'Tranh chấp' :
       r.contender != null ? (r.contender ? 'Địch chiếm ' : 'Đang chiếm ') + Math.ceil(CAPTURE_TIME-r.seconds) + 's' :
       r.owner ? 'Địch giữ' : 'Đã giữ';
-    label(x,y,status + (b.hqs[0] ? '  ·  +' + SITE_INCOME : ''),color);
+    label(x,y,status + (b.hqs[0] ? '  ·  +' + b.levy : ''),color);
     if (r.contender != null) bar(x,y+6,116,r.seconds/CAPTURE_TIME,colors[r.contender]);
   }
   for (const {actor:a} of b.recon.buildings.values()) {
@@ -166,6 +166,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         ctx.setLineDash([5, 6]);
         ring(a.x, a.z, rangeOf(a), '#ffc155ee', '', 1);
         if (a.spec.airDefense) ring(a.x,a.z,a.spec.airDefense.range,'#75e3ffee','',1);
+        if (a.spec.cruise) ring(a.x,a.z,a.spec.cruise.range,'#ff8f6bee','',1);
         ctx.setLineDash([]);
       }
       if (!a.side && a.rally) ring(a.rally.x, a.rally.z, .56, ally);

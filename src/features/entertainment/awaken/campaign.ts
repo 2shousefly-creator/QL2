@@ -58,11 +58,15 @@ export const journeyOf = (faction: Faction) => journeys[faction];
 export const LENGTH = journeys.kc.missions.length;
 
 // The second edition took missions to the sea, the third brought cover and
-// hills to climb, and the fourth gave each army its own journey. A match is
-// finished on the map it was started on, whatever has changed since.
-export const EDITION = 4;
+// hills to climb, the fourth gave each army its own journey and the fifth set
+// the tempo of every mission. A match is finished on the map and under the
+// terms it was started on, whatever has changed since.
+export const EDITION = 5;
 export function missionOf({mission,edition,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
-  if (edition && edition > 3) return journeys[faction].missions[mission];
+  if (edition && edition > 3) {
+    const plan = journeys[faction].missions[mission];
+    return edition > 4 ? plan : { ...plan, goal:oldRow(mission,edition)[2] };
+  }
   const [name,layout,goal,style,biome] = oldRow(mission,edition);
   return { index:mission, name, chapter:Math.floor(mission/CHAPTER), layout, goal, style, biome:biome!, seed:7001+mission*613, flip:mission%2 === 1,
     brief:'', outcome:'' };
@@ -77,8 +81,8 @@ export function goalText(goal: Goal) {
     case 'storm': return 'Chiếm mọi cứ điểm địch';
     case 'hold': return `Giữ ${goal.sites} cứ điểm trong ${clock(goal.seconds)}`;
     case 'survive': return `Bảo vệ HQ trong ${clock(goal.seconds)}`;
-    case 'trek': return `Đưa ${goal.units} đơn vị tới điểm rút`;
-    case 'hunt': return `Phá siêu vũ khí trong ${clock(goal.seconds)}`;
+    case 'trek': return `Đưa ${goal.units} đơn vị tới điểm rút` + (goal.seconds ? ` sau ${clock(goal.seconds)}` : '');
+    case 'hunt': return `Phá siêu vũ khí trước ${clock(goal.seconds)}`;
     case 'supply': return `Gom ${goal.crates} thùng hàng trước địch`;
   }
 }
@@ -91,12 +95,11 @@ export const GOAL_NAMES: Record<GoalType, string> = {
 // the health of the headquarters instead.
 export function parTime(m: MissionPlan) {
   switch (m.goal.type) {
-    case 'raze': return minutes(12+Math.floor(m.index/9));
-    case 'storm': return minutes(10+Math.floor(m.index/12));
-    case 'hold': return m.goal.seconds+minutes(5);
-    case 'trek': return minutes(7);
-    case 'hunt': return m.goal.seconds*.7;
-    case 'supply': return minutes(4+m.goal.crates*.5);
+    case 'raze': case 'storm': return minutes(m.index < 18 ? 10 : 11);
+    case 'hold': return m.goal.seconds+minutes(3.5);
+    case 'trek': return m.goal.seconds ? m.goal.seconds+minutes(1.5) : minutes(7);
+    case 'hunt': return m.goal.seconds;
+    case 'supply': return minutes(10);
     case 'survive': return 0;
   }
 }

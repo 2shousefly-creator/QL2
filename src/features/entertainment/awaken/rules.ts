@@ -1,10 +1,13 @@
-import { GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
+import { CELL, GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
 import { alive, type Actor, type Battle, type Relay } from './battle';
 import { parTime } from './campaign';
+import { profile } from './career';
+import { cast } from './combat';
 import { snapBuilding } from './construction';
 
-export const EXIT_RADIUS = 9;
-export const RESCUE = 3;
+// Ships need far more room than tanks. The circle has to hold a whole convoy
+// that drew up in its usual formation after one single order.
+const exitRadius = (b: Battle) => b.field.afloat(b.field.exit!.x,b.field.exit!.z) ? 25 : 12;
 const GARRISON: readonly Unit[] = ['ares','scorpion','armadillo','ares','porcupine','scorpion','armadillo','dragonfly','zeus'];
 // Later chapters open with a stronger base, so matches skip the slow start.
 export const stageOf = (index: number) => index < 18 ? 1 : index < 38 ? 2 : 3;
@@ -28,7 +31,19 @@ function base(b: Battle, side: 0 | 1) {
     const mooring = b.field.moorings[side] ?? home;
     for (const kind of stage > 1 ? ['yard','shipyard'] as const : ['yard'] as const) {
       b.obstacles();
-      const p = b.grid.suggest(kind,mooring,side);
+      let p = b.grid.suggest(kind,mooring,side);
+      if (kind === 'yard') {
+        // On a wide island the zone around the headquarters ends short of
+        // the beach. The yard goes down there then.
+        const {left,right,top,bottom} = b.grid.zone(p,profile(kind,b.tech[side].yard,b.factions[side]).zone,side);
+        let coast = false;
+        for (let x=left+CELL/2;x<right;x+=CELL) for (let z=top+CELL/2;z<bottom;z+=CELL) coast ||= b.field.bank(x,z) < 0;
+        if (!coast) {
+          p = b.grid.clearing(kind,mooring);
+          b.spawn(kind,side,p.x,p.z);
+          continue;
+        }
+      }
       if (!b.grid.footprintError(side,kind,p)) b.spawn(kind,side,p.x,p.z).tier = kind === 'yard' ? 1 : stage-1;
     }
   }
@@ -65,11 +80,11 @@ function neutral(b: Battle, site: Relay) {
 }
 
 // Enemy troops and guns dug in around a post, facing the player.
-function fortify(b: Battle, post: Point, list: Actor[], guns: number) {
+function fortify(b: Battle, post: Point, list: Actor[], guns: number, troops = 0, boats = true) {
   const {index} = b.plan, units = ROSTER[b.factions[1]], home = b.field.homes[0];
   const level = 1+Math.floor((index+6)/12);
   const slots = [0,1,4,0,6,3,5,1,9,2,8,7].filter(i => SPECS[units[i]].hq <= level && !SPECS[units[i]].limit);
-  const n = clamp(4+Math.floor(index/5),4,12), aim = Math.atan2(home.x-post.x,home.z-post.z);
+  const n = troops || Math.round(clamp(4+Math.floor(index/5),4,12)*b.tempo.posts), aim = Math.atan2(home.x-post.x,home.z-post.z);
   for (let i=0;i<guns;i++) {
     const kind: Base = i%3 === 1 ? 'bunker' : i%3 === 2 && index > 12 ? 'sam' : 'tower';
     const turn = aim+(i%2 ? -1 : 1)*(.55+.4*Math.floor(i/2));
@@ -86,23 +101,27 @@ function fortify(b: Battle, post: Point, list: Actor[], guns: number) {
     list.push(guard(b,kind,1,p,post,aim));
   }
   // Patrol boats lie off a post on the coast.
-  if (!b.field.sea) return;
+  if (!b.field.sea || !boats) return;
   for (let i=0;i<1+Math.floor(index/16);i++) {
     const kind = units[i%3 === 2 ? 13 : 12], water = b.paths.of(kind).snap({ x:home.x*.12+post.x*.88, z:home.z*.12+post.z*.88 });
     if (dist2(water,post) > 34**2) return;
     const p = b.vacancy(kind,water);
-    if (p) list.push(guard(b,kind,1,p,post,aim));
+    if (!p) continue;
+    // Only a fleet can be asked to sink them before the post counts as taken.
+    const boat = guard(b,kind,1,p,post,aim);
+    if (b.field.bank(home.x,home.z) < 0) list.push(boat);
   }
 }
 
 export function deploy(b: Battle) {
   const {goal,plan,field} = b, stage = stageOf(plan.index);
-  for (const army of b.armies) army.cash += (stage-1)*400;
+  for (const army of b.armies) army.cash += (stage-1)*400+b.tempo.cash;
   if (goal.type === 'survive') b.armies[0].cash += 400;
   if (goal.type === 'trek') {
-    const units = ROSTER[b.factions[0]], home = field.homes[0], n = goal.units+4+stage;
-    const fleet = b.field.bank(home.x,home.z) < 0;
-    const slots = (fleet ? [12,12,13,12,12,13,14,12,13,12,12,13,12,12,13] : [0,3,1,4,0,3,1,4,6,0,4,5,2,7,5]).slice(0,n);
+    const units = ROSTER[b.factions[0]], home = field.homes[0], fleet = field.bank(home.x,home.z) < 0;
+    const n = goal.units+stage+(b.tempo.relaunch ? 1 : 4);
+    // No ship of the rebels can fire at aircraft, so gunships escort theirs.
+    const slots = (fleet ? b.factions[0] === 'kc' ? [12,13,9,12,12,13,14,9,13,12,9,13,12,12,13] : [12,12,13,12,12,13,14,12,13,12,12,13,12,12,13] : [0,3,1,4,0,3,1,4,6,0,4,5,2,7,5]).slice(0,n);
     slots.forEach((slot,i) => {
       const gap = fleet ? 6.2 : 3.6;
       const p = b.paths.of(units[slot]).snap({x:home.x+7-Math.floor(i/4)*gap,z:home.z+(i%4-1.5)*gap});
@@ -111,15 +130,21 @@ export function deploy(b: Battle) {
   } else base(b,0);
   if (enemyBase(b)) base(b,1);
   b.obstacles();
+  if (enemyBase(b) && b.tempo.guard) {
+    // The home guard stands in front of the headquarters.
+    const home = field.homes[1];
+    fortify(b,{ x:home.x+9*field.facing(1), z:home.z },[],b.tempo.guns,b.tempo.guard,false);
+    b.obstacles();
+  }
   if (goal.type === 'hunt') {
     // The silo stands behind the headquarters and counts down from the start.
     const home = field.homes[1];
     const p = b.grid.clearing('super',{x:home.x-9*field.facing(1),z:home.z-8*field.facing(1)});
     const silo = b.prize = guard(b,'super',1,p,p,Math.PI);
-    silo.cooldown = goal.seconds+30;
+    silo.cooldown = goal.seconds+(b.tempo.relaunch ? 0 : 30);
     b.obstacles();
   }
-  const guns = 1+Math.floor(plan.index/10);
+  const guns = Math.min(1+Math.floor(plan.index/10),goal.type === 'trek' && b.tempo.relaunch ? 3 : 9);
   for (const camp of b.camps) if (goal.type !== 'storm' || !b.relays.some(site => dist2(site,camp) < 1)) fortify(b,camp,camp.garrison,guns);
   for (const site of b.relays) {
     if (goal.type === 'storm') {
@@ -127,6 +152,23 @@ export function deploy(b: Battle) {
       fortify(b,site,site.guards,guns+1);
     } else neutral(b,site);
   }
+}
+
+// The superweapon of a hunt goes off when its count runs out, at whatever the
+// player has the most of in one place, and is loaded again. The heart of the
+// base is the last thing it aims at.
+function bombard(b: Battle, silo: Actor) {
+  const hq = b.hqs[0], team = b.actors.filter(a => !a.side && alive(a) && !a.spec.air), reach = silo.spec.splash**2;
+  let mark: Actor | null = null, best = 0;
+  for (const a of team) {
+    let worth = 0;
+    for (const u of team) if (dist2(a,u) < reach) worth += u.spec.cost;
+    if (hq && dist2(a,hq) < reach) worth *= .3;
+    if (worth > best) { best = worth; mark = a; }
+  }
+  if (!mark) return;
+  cast(b,silo,mark);
+  silo.cooldown = b.tempo.relaunch;
 }
 
 // Decide whether the mission is over. Losing a headquarters ends it at the
@@ -141,11 +183,11 @@ export function judge(b: Battle, dt: number) {
     // Prisoners held at the post join the column.
     const units = ROSTER[b.factions[0]], stage = stageOf(b.plan.index);
     const fleet = b.field.sea && b.field.bank(b.field.homes[0].x,b.field.homes[0].z) < 0;
-    for (const slot of fleet ? [12,12,13] : [[3,1,0],[4,1,3],[5,4,6]][stage-1]) {
+    for (const slot of fleet ? (b.factions[0] === 'kc' ? [13,12,9,12,13] : [12,12,13,12,13]).slice(0,b.tempo.rescue) : [[3,1,0,0,3],[4,1,3,0,1],[5,4,6,1,3]][stage-1].slice(0,b.tempo.rescue)) {
       const p = b.vacancy(units[slot],isShip(units[slot]) ? b.paths.of(units[slot]).snap(camp) : camp);
       if (p) b.spawn(units[slot],0,p.x,p.z);
     }
-    b.notify('Giải cứu ' + RESCUE + ' đơn vị');
+    b.notify('Giải cứu ' + b.tempo.rescue + ' đơn vị');
   }
   if (goal.type === 'storm') {
     if (b.relays.every(r => r.owner === 0)) b.winner = 0;
@@ -159,12 +201,14 @@ export function judge(b: Battle, dt: number) {
   } else if (goal.type === 'survive') {
     if (b.time >= goal.seconds) b.winner = 0;
   } else if (goal.type === 'hunt') {
-    if (b.time >= goal.seconds) b.winner = 1;
+    if (!b.tempo.relaunch) { if (b.time >= goal.seconds) b.winner = 1; }
+    else if (b.prize && b.prize.cooldown <= 0 && !b.prize.cast) bombard(b,b.prize);
   } else if (goal.type === 'trek') {
-    const exit = b.field.exit!, team = b.actors.filter(a => !a.side && a.spec.speed && alive(a));
-    b.score[0] = team.filter(a => dist2(a,exit) <= EXIT_RADIUS**2).length;
-    if (b.score[0] >= goal.units) b.winner = 0;
-    else if (!team.length || team.length+RESCUE*b.camps.filter(c => !c.cleared).length < goal.units) b.winner = 1;
+    if (b.time >= goal.seconds && b.time-dt < goal.seconds && b.time > 1) b.notify('Điểm rút đã mở',4);
+    const exit = b.field.exit!, reach = exitRadius(b), team = b.actors.filter(a => !a.side && a.spec.speed && alive(a));
+    b.score[0] = team.filter(a => dist2(a,exit) <= reach**2).length;
+    if (b.score[0] >= goal.units && b.time >= goal.seconds) b.winner = 0;
+    else if (!team.length || team.length+b.tempo.rescue*b.camps.filter(c => !c.cleared).length < goal.units) b.winner = 1;
   }
 }
 
@@ -172,7 +216,7 @@ export function medalsOf(b: Battle): [boolean, boolean, boolean] {
   if (b.winner !== 0) return [false,false,false];
   const hq = b.hqs[0], health = hq ? hq.hp/hq.spec.hp : 0, par = parTime(b.plan);
   return [true, par ? b.time <= par : health >= .85,
-    b.goal.type === 'trek' ? b.actors.filter(a => !a.side && a.spec.speed && alive(a)).length >= b.goal.units+RESCUE : health >= .6];
+    b.goal.type === 'trek' ? b.actors.filter(a => !a.side && a.spec.speed && alive(a)).length >= b.goal.units+3 : health >= .6];
 }
 
 // One short figure for the HUD, with the enemy's figure where there is a race.
@@ -192,9 +236,12 @@ export function progressOf(b: Battle): Progress {
         foe:score[1] ? clock(goal.seconds-score[1]) : undefined, urgent:score[1] > goal.seconds*.6 };
     }
     case 'survive': return { value:clock(goal.seconds-b.time), part:b.time/goal.seconds };
-    case 'hunt': return { value:clock(goal.seconds-b.time), part:b.time/goal.seconds, urgent:goal.seconds-b.time < 90 };
+    case 'hunt': {
+      const left = b.tempo.relaunch && b.prize ? b.prize.cooldown : goal.seconds-b.time;
+      return { value:clock(left), part:1-clamp(left/goal.seconds,0,1), urgent:left < 90 };
+    }
     case 'supply': return { value:score[0]+'/'+goal.crates, part:score[0]/goal.crates, foe:String(score[1]), urgent:score[1] >= goal.crates-1 };
-    case 'trek': return { value:score[0]+'/'+goal.units, part:score[0]/goal.units };
+    case 'trek': return { value:(b.time < goal.seconds ? clock(goal.seconds-b.time)+' · ' : '')+score[0]+'/'+goal.units, part:score[0]/goal.units };
   }
 }
 
@@ -202,7 +249,7 @@ export function progressOf(b: Battle): Progress {
 export function targetsOf(b: Battle): (Point & { radius: number; done: boolean })[] {
   switch (b.goal.type) {
     case 'storm': case 'hold': return b.relays.map(r => ({ x:r.x, z:r.z, radius:SITE_RADIUS, done:r.owner === 0 }));
-    case 'trek': return [{ ...b.field.exit!, radius:EXIT_RADIUS, done:false },
+    case 'trek': return [{ ...b.field.exit!, radius:exitRadius(b), done:false },
       ...b.camps.filter(c => !c.cleared).map(c => ({ x:c.x, z:c.z, radius:4, done:false }))];
     case 'hunt': return b.prize ? [{ x:b.prize.x, z:b.prize.z, radius:6, done:false }] : [];
     default: return [];
