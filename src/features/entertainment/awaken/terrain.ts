@@ -10,6 +10,7 @@ import { atlasRect, plant, survey, type Card, type Nature } from './nature';
 import { visible, type Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
+import { WAKE_HEAD, type Stir } from './wake';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
 const EXTENT = X + 24, DEPTH = Z + 20;
@@ -271,7 +272,7 @@ function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogF
   return mat;
 }
 
-function water(shared: Shared, field: Field, look: Look['water']) {
+function water(shared: Shared, field: Field, look: Look['water'], stir: Stir) {
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
   for (let i = 0; i <= DEPTH * 4; i++) {
     const z = i / 2 - DEPTH, x = field.course(z), r = field.shore(z);
@@ -287,7 +288,7 @@ function water(shared: Shared, field: Field, look: Look['water']) {
   geo.setIndex(indices);
   const mat = new T.ShaderMaterial({
     transparent:true, depthWrite:false,
-    uniforms: { ...shared, clock:{ value:0 } },
+    uniforms: { ...shared, ...stir, clock:{ value:0 } },
     vertexShader: fogVertex + `
       varying vec2 river;
       void main(){
@@ -299,6 +300,7 @@ function water(shared: Shared, field: Field, look: Look['water']) {
       varying vec2 river;
       uniform float clock;
       uniform sampler2D noise;
+      ${WAKE_HEAD}
       float swell(vec2 p){
         return texture2D(noise,p/vec2(5.3,8.1)-vec2(.004,clock*.052)).r
           +texture2D(noise,p/vec2(6.7,7.9)+vec2(clock*.011,-clock*.047)).g*.7
@@ -307,7 +309,10 @@ function water(shared: Shared, field: Field, look: Look['water']) {
       void main(){
         vec2 p=mapXZ;
         float h=swell(p);
-        vec2 slope=vec2(h-swell(p+vec2(.16,0.)),h-swell(p+vec2(0.,.16)));
+        vec2 slope=vec2(h-swell(p+vec2(.16,0.)),h-swell(p+vec2(0.,.16))), lean;
+        vec3 wake=wakeAt(p,lean);
+        slope+=lean*.85;
+        h+=wake.y*.5;
         float bank=river.y-abs(river.x)+(texture2D(noise,p/3.7).g-.5)*.9;
         float deep=smoothstep(.1,3.2,bank);
         // Clear or silty shallows over a dark bed.
@@ -322,7 +327,9 @@ function water(shared: Shared, field: Field, look: Look['water']) {
         float lap=bank-.14-.08*sin(clock*.9+p.y*.8+h*4.);
         float foam=smoothstep(.13,0.,abs(lap))*smoothstep(.4,.75,texture2D(noise,p/1.1+vec2(0.,clock*.05)).r);
         c=mix(c,${glsl(look.foam)},foam*${look.lap.toFixed(2)});
-        gl_FragColor=vec4(veil(c),smoothstep(-.12,.55,bank)*(.66+.32*deep));
+        vec2 churn=wakeFoam(p,wake,lean);
+        c=mix(c,(${glsl(look.foam)}*.5+vec3(.4,.46,.48))*churn.y,churn.x*.92);
+        gl_FragColor=vec4(veil(c),smoothstep(-.12,.55,bank)*min(1.,.66+.32*deep+churn.x*.3));
         #include <colorspace_fragment>
       }`,
   });
@@ -334,7 +341,7 @@ function water(shared: Shared, field: Field, look: Look['water']) {
 // The sea fills every hollow of the shore map. Waves roll in, break in the
 // shallows and leave the sand dark, and further out the wind draws caps.
 export const SEA_LEVEL = .04;
-function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['sea']) {
+function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['sea'], stir: Stir) {
   const shore = new Uint16Array(field.sea!.length);
   field.sea!.forEach((d,i) => { shore[i] = T.DataUtils.toHalfFloat(d); });
   const map = new T.DataTexture(shore,SEA_W,SEA_H,T.RedFormat,T.HalfFloatType);
@@ -342,7 +349,7 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
   map.needsUpdate = true;
   const mat = new T.ShaderMaterial({
     transparent:true, depthWrite:false,
-    uniforms: { ...shared, shore:{ value:map }, clock:{ value:0 } },
+    uniforms: { ...shared, ...stir, shore:{ value:map }, clock:{ value:0 } },
     vertexShader: fogVertex + `
       void main(){
         mapXZ=position.xz;
@@ -351,6 +358,7 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
     fragmentShader: fogFragment + `
       uniform float clock;
       uniform sampler2D noise, shore;
+      ${WAKE_HEAD}
       // Each layer runs on its own heading, so no tile lines up with another.
       const mat2 port=mat2(.86,.51,-.51,.86), starboard=mat2(.77,-.64,.64,.77);
       float swell(vec2 p){
@@ -374,7 +382,10 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
           return;
         }
         float h=swell(p);
-        vec2 slope=vec2(h-swell(p+vec2(.22,0.)),h-swell(p+vec2(0.,.22)));
+        vec2 slope=vec2(h-swell(p+vec2(.22,0.)),h-swell(p+vec2(0.,.22))), lean;
+        vec3 wake=wakeAt(p,lean);
+        slope+=lean*.85;
+        h+=wake.y*.5;
         float deep=smoothstep(.2,13.,d+(texture2D(noise,p/29.).r-.5)*7.);
         vec3 c=mix(${glsl(look.shallow)},${glsl(look.deep)},pow(deep,.6));
         c=mix(${glsl(look.sand)}*.62,c,smoothstep(0.,2.4,d));
@@ -393,6 +404,8 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
         float cap=smoothstep(.6,.74,fleck)*smoothstep(1.12,1.36,h)*gust*deep*.7;
         float foam=clamp(edge+crest*.85+cap,0.,1.);
         c=mix(c,${glsl(water.foam)}*1.35+.1,foam*.86);
+        vec2 churn=wakeFoam(p,wake,lean);
+        c=mix(c,(${glsl(water.foam)}*.25+vec3(.74,.83,.88))*churn.y,churn.x*.94);
         gl_FragColor=vec4(veil(c),smoothstep(0.,.35,d)*mix(.6,.9,smoothstep(.3,6.,d))+foam*.1);
         #include <colorspace_fragment>
       }`,
@@ -587,7 +600,7 @@ export class Canyon {
   // The surfaces of hills one can climb, for whatever is cast on them.
   readonly hills: readonly T.BufferGeometry[];
 
-  constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins) {
+  constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
@@ -625,7 +638,7 @@ export class Canyon {
       deck.castShadow = deck.receiveShadow = true;
       scene.add(deck);
     }
-    this.river = field.sea ? ocean(shared,field,look.water,look.sea) : field.crossings.length ? water(shared,field,look.water) : null;
+    this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
     this.plants = foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
     scene.add(ground,this.plants);
     if (this.river) scene.add(this.river);

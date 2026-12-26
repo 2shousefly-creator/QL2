@@ -15,6 +15,7 @@ import { BoneStore, articulate, troupe, type Troupe } from './rig';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
+import { Wakes } from './wake';
 
 type Batch = Troupe & { puppet: Puppet; fit: number };
 // Seconds a wreck stays: men, vehicles, special vehicles, helicopters,
@@ -74,6 +75,7 @@ export class Battlefield {
   private sun = new T.DirectionalLight();
   private landscape: Canyon;
   private vfx: Effects;
+  private wakes: Wakes;
   private emphasis: Emphasis;
   private material = new T.MeshLambertMaterial({ vertexColors: true });
   private paints = new Map<string, T.MeshStandardMaterial>();
@@ -116,7 +118,8 @@ export class Battlefield {
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
-    this.landscape = new Canyon(this.scene, this.material, nature, land, reduced, ruins);
+    this.wakes = new Wakes(reduced);
+    this.landscape = new Canyon(this.scene, this.material, nature, land, reduced, ruins, this.wakes.uniforms);
     this.vfx = new Effects(this.scene,soil,volumes,(x,z) => land.field.height(x,z));
     this.emphasis = new Emphasis(this.scene,lift);
     const dusk = new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false });
@@ -148,6 +151,7 @@ export class Battlefield {
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)));
     this.renderer.setDrawingBufferSize(width, height, ratio);
     this.stroke.resize(width,height,Math.min(ratio,1.6));
+    this.wakes.resize(width*ratio,height*ratio,ratio);
   }
 
   private batch(kind: Kind, side: Side, faction: Faction) {
@@ -284,6 +288,7 @@ export class Battlefield {
     const v = this.view;
     const now = b.time + delay;
     this.landscape.update(b, now);
+    this.wakes.update(b,delay,v);
     for (const e of b.effects) if (e.wreck && v.inView(e.x,e.z)) {
       if (this.wrecks.length >= 44) this.wrecks.shift();
       this.wrecks.push({ actor:e.wreck, start:now });
@@ -316,6 +321,7 @@ export class Battlefield {
 
     this.emphasis.finish();
     this.mines.draw(b,now,v);
+    this.wakes.render(this.renderer,cam,v,SIN);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam,v.scale);
   }
@@ -399,6 +405,7 @@ export class Battlefield {
     }
     for (const geo of geometries) geo.dispose();
     this.landscape.dispose();
+    this.wakes.dispose();
     this.stroke.dispose();
     this.bones.dispose();
     this.depth.dispose();

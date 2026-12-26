@@ -1128,10 +1128,9 @@ export class Effects {
     }
     if (a.moving && floats && room) {
       const l = a.box.length, w = a.box.width, pace = Math.min(1,a.spec.speed/4.5);
-      for (const s of [-1,1]) {
-        this.emit(FLAT+CLOUD,x+dx*l*.75+dz*s*w*.5,.074,z+dz*l*.75-dx*s*w*.5,.35+w*.3,.9+w*.5,1.1,0xf0faff,.55*pace+.2,.1,dz*s*1.5,0,-dx*s*1.5);
-      }
-      this.emit(FLAT+CLOUD,x-dx*l*.95,.072,z-dz*l*.95,w*1.5,w*1.6,2.4,0xe6f6ff,.5,.08);
+      // The wake itself is part of the water. Only spray flies above it.
+      if (!a.hidden || a.kind !== 'orca') for (const s of [-1,1]) if (Math.random() < .3+.6*pace)
+        this.cloud('splash',x+dx*l*.8+dz*s*w*.55,.05,z+dz*l*.8-dx*s*w*.55,.3+w*.22,.5,STEAM,{ opacity:.35+.3*pace, vx:dz*s*1.3, vz:-dx*s*1.3 });
       if (pace > .8) this.cloud('splash',x-dx*l,.05,z-dz*l,.55,.5,STEAM,{ opacity:.7 });
     } else if (ship && !a.hidden && Math.random() < .06) this.emit(WAVE,x,.08,z,a.box.length*1.3,1.6,1.6,0xe6f7ff,.2,.05);
     if (a.moving && !a.spec.air && !floats && r > .6 && room) {
