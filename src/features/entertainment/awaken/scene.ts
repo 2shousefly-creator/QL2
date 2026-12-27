@@ -320,8 +320,13 @@ export class Battlefield {
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
     this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.smoulder(x,z,cold); });
-    for (const card of this.landscape.felled) this.vfx.fell(card,b.land.field.biome);
-    this.landscape.felled.length = 0;
+    const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
+    for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);
+    for (const [list,down] of [[toppled,true],[struck,false]] as const) for (const o of list) if (v.inView(o.x,o.z) && b.lit(o)) {
+      this.vfx.topple(o,biome,down);
+      if (down) this.audio.crash(o.kind,o.large,(o.x-v.x)*v.scale/(v.width*.58));
+    }
+    felled.length = toppled.length = struck.length = 0;
     this.birds?.update(now, v);
     this.wakes.update(b,delay,v);
     for (const e of b.effects) if (e.wreck && v.inView(e.x,e.z)) {
@@ -330,8 +335,8 @@ export class Battlefield {
     }
     for (const e of b.effects) if (e.type === 'impact' && (e.gun === 'nuke' || e.gun === 'orbital')) {
       this.wasteland.add(e.x,e.z,e.size,e.gun === 'orbital',now);
-      this.landscape.burn(e.x,e.z,e.size*.94,now);
-    }
+      this.scars.wipe(e.x,e.z,e.size);
+    } else if (e.force && !e.wet) this.landscape.pound(e.x,e.z,e.size,e.force,now);
     this.draw(b,delay,plan);
     if (b.drops) {
       this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());

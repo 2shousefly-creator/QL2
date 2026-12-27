@@ -64,12 +64,20 @@ export class Sight {
   private views = new WeakMap<object, View>();
 
   constructor(private land: Landscape) {
-    const {field} = land;
-    for (const g of land.groves) for (const p of g.patches) this.disc(this.solid,p,p.radius,LEAF);
-    for (const r of land.ridges) this.disc(this.solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
-    for (const r of field.ruins) for (const p of r.patches) this.disc(this.solid,p,p.radius,r.kind === 'house' || r.kind === 'wall' ? BRICK : IRON);
-    for (const m of field.mounds) this.each(m,m.reach,(x,z,i) => { if (field.height(x,z) > CREST_HEIGHT) this.solid[i] |= CREST; });
+    this.reform();
     this.cover.set(this.solid);
+  }
+
+  // Draws up woods, rocks, ruins and hills as they are now.
+  reform() {
+    const {land,solid} = this, {field} = land;
+    solid.fill(0);
+    for (const g of land.groves) for (const p of g.patches) this.disc(solid,p,p.radius,LEAF);
+    for (const r of land.ridges) if (r.rank === 'hill') this.disc(solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
+    for (const b of land.blasts) this.disc(solid,b,b.radius,0,0);
+    for (const r of land.ridges) if (r.rank !== 'hill') this.disc(solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
+    for (const r of land.ruins) for (const p of r.patches) this.disc(solid,p,p.radius,r.kind === 'house' || r.kind === 'wall' ? BRICK : IRON);
+    for (const m of field.mounds) this.each(m,m.reach,(x,z,i) => { if (field.height(x,z) > CREST_HEIGHT) solid[i] |= CREST; });
   }
 
   private each(p: Point, r: number, act: (x: number, z: number, i: number) => void) {
@@ -77,8 +85,8 @@ export class Sight {
     const top = Math.max(0,Math.floor((p.z-r+Z)*density)), bottom = Math.min(H-1,Math.ceil((p.z+r+Z)*density));
     for (let j=top;j<=bottom;j++) for (let i=left;i<=right;i++) act((i+.5)/density-X,(j+.5)/density-Z,j*W+i);
   }
-  private disc(grid: Uint8Array, p: Point, r: number, bit: number) {
-    this.each(p,r,(x,z,i) => { if ((x-p.x)**2+(z-p.z)**2 <= r*r) grid[i] |= bit; });
+  private disc(grid: Uint8Array, p: Point, r: number, bit: number, keep = 255) {
+    this.each(p,r,(x,z,i) => { if ((x-p.x)**2+(z-p.z)**2 <= r*r) grid[i] = grid[i] & keep | bit; });
   }
 
   // Trees of their own may have been cleared since. Buildings stand in the way

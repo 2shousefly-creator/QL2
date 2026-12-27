@@ -5,8 +5,10 @@ import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type
 import type { Ruins } from './skins';
 import { truss } from './scenery';
 import { Kit, seed } from './mesh';
-import { COS, SIN } from './view';
-import { SMALL, TALL, atlasRect, plant, survey, type Card, type Nature, type Patch } from './nature';
+import { SMALL, SOLID, isStone, plant, survey, type Card, type Nature, type Patch } from './nature';
+import { Foliage } from './foliage';
+import { Rubble } from './rubble';
+import { REGROWTH, type Blast, type Block, type Landscape } from './landscape';
 import { visible, type Actor, type Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
@@ -257,8 +259,10 @@ function knoll(field: Field, m: Mound) {
 const CAPS: Record<Biome, readonly [color: Rgb, amount: number]> = {
   jungle:[[.16,.21,.07],.62], desert:[[.62,.44,.27],.6], snow:[[.82,.88,.95],.95], plains:[[.27,.27,.12],.42],
 };
-function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogFade) {
-  const mat = cover(new T.MeshStandardMaterial({ map, metalness:.03 }),mask,fade), veil = mat.onBeforeCompile, [cap,amount] = CAPS[biome];
+function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogFade, light = 1) {
+  const mat = cover(new T.MeshStandardMaterial({ map, color:new T.Color(light,light*.95,light*.9), metalness:.03, side:T.DoubleSide, shadowSide:T.BackSide }),mask,fade), veil = mat.onBeforeCompile, [cap,full] = CAPS[biome];
+  // Nothing has had the time to settle on what has just been broken.
+  const amount = light < 1 ? full*.2 : full;
   mat.onBeforeCompile = (shader,renderer) => {
     veil.call(mat,shader,renderer);
     shader.vertexShader = 'varying float skyward;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>',
@@ -269,6 +273,7 @@ function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogF
         diffuseColor.rgb=mix(diffuseColor.rgb,${glsl(cap)}*(.75+.5*dot(diffuseColor.rgb,vec3(.3333))),smoothstep(.5,.95,skyward+patches*.22)*${amount.toFixed(2)});`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=max(.5,diffuseColor.a);');
   };
+  mat.customProgramCacheKey = () => 'awaken-ruin-'+biome+amount;
   return mat;
 }
 
@@ -426,122 +431,6 @@ function ocean(shared: Shared, field: Field, water: Look['water'], look: Look['s
   return sea;
 }
 
-// Every plant and rock is one card of a single mesh, stored far to near so
-// that soft leaf edges blend correctly. The foot of a card lies on the
-// ground in front of its root and the top leans back over it, which sorts
-// it against vehicles and aircraft just like the solid object would.
-const LOW_FLIGHT = 3;
-function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number) {
-  const n = cards.length;
-  const position = new Float32Array(n*12), uv = new Float32Array(n*8), root = new Float32Array(n*8), mood = new Float32Array(n*12);
-  const felled = new T.BufferAttribute(new Float32Array(n*4).fill(1e9),1);
-  const index = new Uint32Array(n*6);
-  cards.forEach((card,i) => {
-    const [,,,,left,bottom,width,height,tall] = nature.atlas.sprites[card.sprite], s = card.size;
-    const [u0,v0,u1,v1] = atlasRect(nature.atlas,card.sprite);
-    const base = relief(card.x,card.z), top = Math.min(tall*s*.95,LOW_FLIGHT), low = Math.min(0,bottom*s), high = (bottom+height)*s;
-    for (let k=0;k<4;k++) {
-      const right = k%2, up = k > 1 ? 1 : 0, y = up ? top : .035;
-      position.set([card.x+(left+right*width)*s, y+base, card.z-((up ? high : low)-y*COS)/SIN],(i*4+k)*3);
-      uv.set([right ? u1 : u0, up ? v0 : v1],(i*4+k)*2);
-      root.set([card.x,card.z],(i*4+k)*2);
-      mood.set([card.tint,card.kind,up && card.kind !== 2 ? .017+tall*s*.013 : 0],(i*4+k)*3);
-    }
-    index.set([0,1,2,1,3,2].map(k => k+i*4),i*6);
-  });
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position',new T.BufferAttribute(position,3));
-  geo.setAttribute('uv',new T.BufferAttribute(uv,2));
-  geo.setAttribute('root',new T.BufferAttribute(root,2));
-  geo.setAttribute('mood',new T.BufferAttribute(mood,3));
-  geo.setAttribute('felled',felled);
-  geo.setIndex(new T.BufferAttribute(index,1));
-  // Colour multiplied by coverage keeps every mip level free of halos.
-  const atlas = image(nature.plants,false);
-  atlas.colorSpace = T.NoColorSpace;
-  atlas.premultiplyAlpha = true;
-  atlas.flipY = false;
-  const mat = new T.ShaderMaterial({
-    transparent:true, depthWrite:false, blending:T.CustomBlending,
-    blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-    uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, clock:{value:0}, now:{value:0} },
-    vertexShader: fogVertex + `
-      attribute vec2 root;
-      attribute vec3 mood;
-      attribute float felled;
-      uniform float now;
-      uniform sampler2D gaps;
-      uniform float clock;
-      varying vec2 at;
-      varying vec2 look;
-      float peopled(vec2 p){ return texture2D(gaps,(p+vec2(${X}.,${Z}.))/vec2(${2*X}.,${2*Z}.)).r; }
-      void main(){
-        vec3 p=position;
-        p.x+=mood.z*(sin(clock*1.15+root.x*.37+root.y*.21)+.5*sin(clock*2.7+root.x*1.9));
-        float crowd=peopled(root);
-        // Crowns open over troops. Undergrowth only gives way to buildings.
-        float open=mood.y<.5 ? crowd : mood.y<1.5 ? max(0.,crowd*4.-3.) : 0.;
-        // An ancient crown reaches far behind its foot and out to both sides.
-        if(mood.y>2.5) {
-          open=max(crowd,max(max(peopled(root+vec2(0.,-1.9)),peopled(root+vec2(-1.7,-1.5))),max(peopled(root+vec2(1.7,-1.5)),
-            max(peopled(root+vec2(0.,-3.8)),max(peopled(root+vec2(-1.8,-3.4)),peopled(root+vec2(1.8,-3.4))))))*.92);
-        }
-        // One that gives way to a foundation topples to its side.
-        float fall=clamp((now-felled)*1.7,0.,1.);
-        if(mood.z>0.) p.x+=fall*fall*(mood.z-.017)*56.*(fract(root.x*7.3)<.5 ? -1. : 1.);
-        look=vec2(mood.x,(1.-open)*(1.-smoothstep(.5,1.,fall)));
-        at=uv;
-        mapXZ=vec2(p.x,mix(root.y,p.z,.4));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-      }`,
-    fragmentShader: fogFragment + `
-      uniform sampler2D plants;
-      varying vec2 at;
-      varying vec2 look;
-      void main(){
-        vec4 leaf=texture2D(plants,at);
-        if(leaf.a<.012) discard;
-        float shade=abs(look.x);
-        vec3 c=pow(leaf.rgb/leaf.a,vec3(2.2))*shade;
-        c.r*=1.+(shade-1.)*.5;
-        // Burnt to charcoal by a superweapon.
-        if(look.x<0.) c=dot(c,vec3(.3,.5,.2))*vec3(.27,.21,.18);
-        gl_FragColor=vec4(veil(c),1.);
-        #include <colorspace_fragment>
-        gl_FragColor=vec4(gl_FragColor.rgb,1.)*leaf.a*look.y;
-      }`,
-  });
-  const mesh = new T.Mesh(geo,mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -1;
-  // Clears the plot of a building of trees, bushes and stones, for good. What
-  // stands right behind it goes too, as it would seem to grow on the roof.
-  const raze = (x: number, z: number, half: number, time: number, round = false) => {
-    const gone: Card[] = [];
-    cards.forEach((card,i) => {
-      if (card.kind > SMALL || felled.array[i*4] < 1e9) return;
-      const gap = half+(card.kind === TALL ? 1 : .35);
-      if (Math.abs(card.x-x) > gap || Math.abs(card.z-z) > gap || (round && Math.hypot(card.x-x,card.z-z) > gap)) return;
-      (felled.array as Float32Array).fill(time,i*4,i*4+4);
-      gone.push(card);
-    });
-    if (gone.length) felled.needsUpdate = true;
-    return gone;
-  };
-  // Trees too large to fall stay in the way, burnt black.
-  const char = (x: number, z: number, radius: number) => {
-    const tint = geo.attributes.mood as T.BufferAttribute;
-    let some = false;
-    cards.forEach((card,i) => {
-      if (tint.getX(i*4) < 0 || Math.hypot(card.x-x,card.z-z) > radius) return;
-      for (let k=0;k<4;k++) tint.setX(i*4+k,-tint.getX(i*4+k));
-      some = true;
-    });
-    if (some) tint.needsUpdate = true;
-  };
-  return { mesh, raze, char };
-}
-
 // Coarse map of who stands where. Crowns fade over troops on the march so
 // that a thick jungle never swallows the player's own army.
 const CELL = 2, COLS = X*2/CELL, ROWS = Z*2/CELL;
@@ -639,19 +528,30 @@ function flagPost() {
   return m.geometry();
 }
 
+// Undergrowth stays away until the wound of a superweapon has healed.
+const HEALED = 150;
+// Grass goes flat under any shell. Everything else in the undergrowth takes
+// as much as a small tree or a small rock.
+const soft = (card: Card) => /^(grass|flower|fern|reed)/.test(card.sprite);
+
 export class Canyon {
   readonly fog = new FogFade();
   private mask = new T.DataTexture(this.fog.pixels,FOG_W,FOG_H,T.RGBAFormat);
   private noise = cloud();
   private clearing = new Clearing();
   private readonly flags: T.Mesh[];
-  private readonly plants: ReturnType<typeof foliage>;
+  private readonly plants: Foliage;
   private readonly plots = new WeakSet<Actor>();
-  // Plants that have just been cut down, for whoever draws the debris.
+  // Plants and obstacles that have just come down, and those that have been
+  // hit but still stand, for whoever draws the debris.
   readonly felled: Card[] = [];
-  // Their shadows go once they are down.
-  private readonly shades: { cards: Card[]; at: number }[] = [];
+  readonly toppled: Block[] = [];
+  readonly struck: Block[] = [];
+  // Shadows that go once a plant is down, or return as it grows back.
+  private readonly shades: { cards: Card[]; at: number; back?: boolean; crater?: Blast }[] = [];
   private readonly lift: (gone: Card[]) => Patch;
+  private readonly lay: (back: Card[]) => Patch;
+  private readonly trim: (cut: Card[], crater: Blast) => Patch;
   private readonly guide: T.Texture;
   private readonly river: ReturnType<typeof water> | null;
   // What everything else needs that has to vanish in the fog.
@@ -662,13 +562,24 @@ export class Canyon {
   readonly sea = SEA_LEVEL;
   // The surfaces of hills one can climb, for whatever is cast on them.
   readonly hills: readonly T.BufferGeometry[];
+  private readonly rubble: Rubble[] = [];
+  // The cards of every tree and rock, and how everything looks right now.
+  private readonly owned = new Map<object, number[]>();
+  private readonly shown: { standing: boolean; wear: number }[];
+  private readonly wear = new Map<number, number>();
+  private readonly land: Landscape;
+  private craters = 0;
+  private seen = '';
 
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
+    this.land = land;
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
     const plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor);
     this.lift = plan.lift;
+    this.lay = plan.lay;
+    this.trim = plan.trim;
     this.guide = floor.flat.uniforms.guide.value;
     this.track = floor.flat.uniforms.track.value;
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
@@ -679,13 +590,14 @@ export class Canyon {
       scene.add(hill);
     }
     for (const [kind,{geometry,map}] of ruins) {
-      const paint = weathered(map,field.biome,this.mask,this.fog);
-      for (const r of field.ruins) if (r.kind === kind) {
+      const paint = weathered(map,field.biome,this.mask,this.fog), dusty = weathered(map,field.biome,this.mask,this.fog,.6);
+      for (const r of land.ruins) if (r.kind === kind) {
         const mesh = new T.Mesh(geometry,paint);
         mesh.position.set(r.x,.02,r.z);
         mesh.rotation.y = r.turn;
         mesh.castShadow = mesh.receiveShadow = true;
         scene.add(mesh);
+        this.rubble.push(new Rubble(r,mesh,dusty));
       }
     }
     const post = flagPost();
@@ -705,7 +617,13 @@ export class Canyon {
       scene.add(deck);
     }
     this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
-    this.plants = foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
+    this.plants = new Foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
+    cards.forEach((card,i) => {
+      if (!card.of) return;
+      const list = this.owned.get(card.of);
+      if (list) list.push(i); else this.owned.set(card.of,[i]);
+    });
+    this.shown = land.blocks.map(() => ({ standing:true, wear:0 }));
     scene.add(ground,this.plants.mesh);
     if (this.river) scene.add(this.river);
   }
@@ -715,6 +633,8 @@ export class Canyon {
     const {uniforms} = this.plants.mesh.material;
     if (!this.still) uniforms.clock.value = time;
     uniforms.now.value = time;
+    this.follow(time);
+    for (const heap of this.rubble) heap.update(time);
     this.settle(battle,time);
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;
@@ -727,7 +647,7 @@ export class Canyon {
   mend(renderer: T.WebGLRenderer, time: number) {
     const i = this.shades.findIndex(s => s.at <= time);
     if (i < 0) return;
-    const {left,bottom,width,height,data} = this.lift(this.shades.splice(i,1)[0].cards);
+    const {cards,back,crater} = this.shades.splice(i,1)[0], {left,bottom,width,height,data} = crater ? this.trim(cards,crater) : back ? this.lay(cards) : this.lift(cards);
     const patch = new T.DataTexture(new Uint8Array(data.buffer),width,height);
     renderer.copyTextureToTexture(patch,this.guide,null,new T.Vector2(left,bottom));
     patch.dispose();
@@ -740,6 +660,8 @@ export class Canyon {
       if (!a.spec.size || this.plots.has(a) || !visible(a)) continue;
       this.plots.add(a);
       const fresh = a.build > 0 && a.buildTime-a.build < 2;
+      for (const {ruin,mesh} of this.rubble)
+        if (!ruin.patches.length && Math.max(Math.abs(ruin.x-a.x),Math.abs(ruin.z-a.z)) < a.radius+1.5) mesh.visible = false;
       const cards = this.plants.raze(a.x,a.z,a.radius,fresh ? time : -9);
       if (!cards.length) continue;
       if (fresh) this.felled.push(...cards);
@@ -747,11 +669,124 @@ export class Canyon {
     }
   }
 
-  // Nothing small is left standing inside the blast of a superweapon.
-  burn(x: number, z: number, radius: number, time: number) {
-    this.plants.char(x,z,radius);
-    const cards = this.plants.raze(x,z,radius,time,true);
-    if (cards.length) this.shades.push({ cards, at:time+.3 });
+  // Brings the picture in line with what has been destroyed or has grown back
+  // since the last frame. A match that is opened again starts out as it was.
+  private follow(time: number) {
+    const {land,shown} = this, key = land.version+'.'+land.hits, first = !this.seen;
+    if (key === this.seen) return;
+    this.seen = key;
+    for (;this.craters < land.blasts.length;this.craters++) this.crater(land.blasts[this.craters],first);
+    for (const b of land.blocks) {
+      const was = shown[b.id];
+      if (first && b.lost && b.standing) for (const i of this.owned.get(b.tree!) ?? []) this.vanish([i],-9,0);
+      if (b.standing !== was.standing) {
+        if (b.standing) this.revive(b,first ? b.at : time);
+        else this.drop(b,first ? null : time);
+      } else if (b.wear > was.wear && b.standing) {
+        const heap = b.ruin && this.rubble.find(r => r.ruin === b.ruin);
+        // The upper floors go before the rest does.
+        if (heap && b.wear >= .5) heap.crumble(.2+b.wear*.3,b.push,first ? null : time);
+        if (!first) this.struck.push(b);
+      }
+      was.standing = b.standing;
+      was.wear = b.wear;
+    }
+  }
+
+  private vanish(list: number[], time: number, lean: number, back?: number) {
+    const {plants} = this, cards = list.map(i => plants.cards[i]);
+    for (const i of list) plants.fell(i,time,lean,back);
+    if (cards.length) this.shades.push({ cards, at:Math.max(0,time)+(Math.abs(lean) === 1 ? 1.1 : .3) });
+  }
+
+  private drop(b: Block, time: number | null) {
+    const when = time ?? -9, nuked = this.land.blasts.some(c => c.at === b.at && Math.hypot(c.x-b.x,c.z-b.z) < c.radius);
+    if (b.ruin) {
+      const heap = this.rubble.find(r => r.ruin === b.ruin)!;
+      // Nothing is left of it in the middle of a nuclear blast.
+      if (nuked) heap.mesh.visible = false;
+      else heap.crumble(1,b.push,time);
+    }
+    if (b.tree) {
+      const lean = (b.push?.x || Math.random()-.5) < 0 ? -1 : 1;
+      b.push = { x:lean, z:0 };
+      this.vanish(this.owned.get(b.tree) ?? [],when,nuked ? 0 : lean);
+    }
+    if (b.rock) {
+      // Some of the stones and bushes round its foot are left.
+      const {cards} = this.plants;
+      this.vanish((this.owned.get(b.rock) ?? []).filter(i => this.plants.stands(i,when) &&
+        (cards[i].kind === SOLID || nuked || Math.hypot(cards[i].x-b.x,cards[i].z-b.z) < b.radius || i%3 > 0)),when,2);
+      // Broken stones are left lying about once the dust has gone.
+      if (!nuked) for (const i of this.owned.get(b.rock) ?? []) if (cards[i].rest) this.plants.grow(i,when-5.5);
+    }
+    if (time != null && !nuked) this.toppled.push(b);
+  }
+
+  private revive(b: Block, time: number) {
+    const list = this.owned.get(b.tree!) ?? [];
+    for (const i of list) this.plants.grow(i,time);
+    if (list.length) this.shades.push({ cards:list.map(i => this.plants.cards[i]), at:Math.max(0,time)+4, back:true });
+  }
+
+  // Nothing but mountains is left inside the blast of a superweapon. A hill
+  // or a house that reaches past the rim loses the part inside.
+  private crater({x,z,radius,at}: Blast, old: boolean) {
+    const {plants,land} = this, {field} = land, swept: number[] = [], cut: number[] = [];
+    for (const i of plants.near(x,z,radius+8)) {
+      const card = plants.cards[i], {of,kind} = card, d = Math.hypot(card.x-x,card.z-z), stone = isStone(card.sprite);
+      if (!plants.stands(i,at)) { if (d < radius && (card.wild || card.edge)) plants.bury(i); continue; }
+      if (of && 'rank' in of && kind === SOLID) {
+        const reach = of.radius*1.1;
+        if (of.rank === 'range') { if (d < radius) plants.char(i); }
+        else if (of.rank === 'hill' && d+reach*.8 < radius) swept.push(i);
+        else if (of.rank === 'hill' && d-reach < radius) cut.push(i);
+        continue;
+      }
+      // Single trees and loose rocks are blocks of their own.
+      if (of && !('rank' in of)) continue;
+      const slope = field.mounds.some(m => Math.hypot(m.x-card.x,m.z-card.z) < m.radius+3);
+      if (d < radius || slope && d < radius+3) {
+        if (card.edge && kind === SOLID) plants.char(i);
+        else swept.push(i);
+      } else if (d < radius+2.8 && (kind !== SMALL || card.wild) && (i*7)%10 > 3) plants.char(i);
+    }
+    for (const i of swept) {
+      const card = plants.cards[i], grass = !card.wild && !card.edge && card.kind < SOLID && !isStone(card.sprite) && !(card.of && 'rank' in card.of);
+      plants.fell(i,old ? -9 : at+Math.hypot(card.x-x,card.z-z)/radius*.2,0,grass ? at+HEALED+i%30 : undefined);
+    }
+    if (swept.length) this.shades.push({ cards:swept.map(i => plants.cards[i]), at:old ? 0 : at+.4 });
+    plants.slice(cut,x,z,radius,at);
+    if (cut.length) this.shades.push({ cards:cut.map(i => plants.cards[i]), at:old ? 0 : at+.4, crater:{x,z,radius,at} });
+    for (const heap of this.rubble) if (heap.mesh.visible && Math.hypot(heap.ruin.x-x,heap.ruin.z-z) < radius+6) {
+      if (heap.ruin.patches.length || Math.hypot(heap.ruin.x-x,heap.ruin.z-z) > radius) heap.carve({x,z},radius);
+      else heap.mesh.visible = false;
+    }
+    field.mounds.forEach((m,i) => {
+      if (Math.hypot(m.x-x,m.z-z) > radius+m.reach+4) return;
+      const geo = this.hills[i];
+      geo.dispose();
+      geo.copy(knoll(field,m));
+    });
+  }
+
+  // A shell or a missile goes off in the undergrowth.
+  pound(x: number, z: number, size: number, force: number, time: number) {
+    const {plants} = this, reach = .5+size*.3, down: number[] = [];
+    for (const i of plants.near(x,z,reach+.4)) {
+      const card = plants.cards[i], {of,kind} = card;
+      if (kind >= SOLID || card.edge || card.wild || of && !('rank' in of) || !plants.stands(i,time)) continue;
+      if (!soft(card) || Math.hypot(card.x-x,card.z-z) > reach*.8) {
+        const wear = (this.wear.get(i) ?? 0)+force;
+        if (wear < .999) { this.wear.set(i,wear); continue; }
+        this.wear.delete(i);
+      }
+      const stone = isStone(card.sprite);
+      plants.fell(i,time,stone ? 2 : kind === SMALL ? 0 : card.x < x ? -1 : 1,stone ? undefined : time+REGROWTH+i%12);
+      if (stone || kind !== SMALL) down.push(i);
+      this.felled.push(card);
+    }
+    if (down.length) this.shades.push({ cards:down.map(i => plants.cards[i]), at:time+.6 });
   }
 
   dispose() {

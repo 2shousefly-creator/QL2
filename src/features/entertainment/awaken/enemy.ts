@@ -258,7 +258,7 @@ export class Enemy {
     const {b} = this, [target,home] = b.field.homes;
     if (b.time < 80) return;
     for (const m of b.field.mounds) {
-      if (dist2(m,home) > 80**2 || dist2(m,home) > dist2(m,target)) continue;
+      if (m.broken || dist2(m,home) > 80**2 || dist2(m,home) > dist2(m,target)) continue;
       if (army.filter(a => dist2(a.order?.route?.[0] ?? a.order ?? a,m) < m.radius**2).length > 1) continue;
       const lookout = army.find(a => !a.order && !a.target && !a.digs.length && !a.spec.air && !isShip(a.kind) && a.ground < 1 &&
         a.spec.range >= 6*CELL && a.spec.gun && !isAA(a.kind) && this.reaches(a,m));

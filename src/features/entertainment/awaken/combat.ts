@@ -462,13 +462,36 @@ function onTarget(s: Shot, u: Actor) {
     Math.abs(s.y-aimHeight(u)) <= u.spec.height*.6+.16;
 }
 
+// How much of what it takes to bring down a small and a large obstacle one
+// round does: four or eight missiles, three or six shells, one or three bombs.
+const ROCKETRY: ReadonlySet<Gun> = new Set<Gun>(['rocket','salvo','fusion','cruise','drone']);
+const HEAVY: ReadonlySet<Gun> = new Set<Gun>(['cannon','howitzer','pulse','naval','nova']);
+const BOMB = [1,1/3] as const, MISSILE = [1/4,1/8] as const, SHELL = [1/3,1/6] as const, LIGHT_SHELL = [1/3,0] as const;
+export function might({gun,source:{spec}}: Pick<Shot, 'gun' | 'source'>): readonly [small: number, large: number] | null {
+  if (gun === 'bomb' || gun === 'mine') return BOMB;
+  if (ROCKETRY.has(gun)) return MISSILE;
+  // Only the third tier has a machine gun with the punch of a cannon.
+  if (!HEAVY.has(gun) && !(gun === 'burst' && spec.tier > 2)) return null;
+  if (spec.size) return LIGHT_SHELL;
+  return spec.tier < 2 ? null : spec.tier < 3 && (spec.group === 1 || spec.group === 2) ? LIGHT_SHELL : SHELL;
+}
+// It counts as a hit within this part of the reach of the blast.
+const TOUCH = .55;
+function shake(b: Battle, s: Shot) {
+  const power = s.target?.spec.air || s.y-b.field.height(s.x,s.z) > 3 ? null : might(s);
+  if (power) b.land.batter(s,.5+s.splash*TOUCH*(s.gun === 'bomb' ? 1.6 : 1),...power,b.time);
+  return power?.[0];
+}
+
 function resolve(b: Battle, s: Shot) {
   const a = s.source, strategic = a.kind === 'super';
+  if (strategic) b.devastate(s,s.splash);
+  const force = strategic ? undefined : shake(b,s);
   const special = strategic || s.gun === 'nova';
   const flame = s.gun === 'flame', wet = b.field.afloat(s.x,s.z);
   if (s.wall) {
     const {wall} = s, bearing = Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ);
-    if (b.lit(s) || visible(a)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, side:s.side, size:s.splash, wall, bearing });
+    if (b.lit(s) || visible(a)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, side:s.side, size:s.splash, wall, bearing, force });
     // Whoever hides behind a hostile building lets it take the damage.
     const house = wall === 'house' && b.actors.find(u => u.spec.size && alive(u) && Math.max(Math.abs(u.x-s.x),Math.abs(u.z-s.z)) < u.radius+.7);
     if (house && house.side !== s.side) hurt(b,house,a,s.damage*a.spec.factors[5]/100,s.pierce,a);
@@ -478,11 +501,11 @@ function resolve(b: Battle, s: Shot) {
   if (s.miss || (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target)))) {
     // It still lands somewhere. Rounds fired at aircraft fly on into the sky.
     if (!s.target?.spec.air && b.lit(s)) b.effects.push({type:'ground', x:s.x,y:.3+b.field.height(s.x,s.z),z:s.z,gun:s.gun,side:s.side,size:s.splash,
-      wet, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+      wet, force, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     return;
   }
   if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash,
-    wet:wet && !s.target?.spec.air, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+    wet:wet && !s.target?.spec.air, force, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
   for (const u of b.actors) {
     if (s.side === u.side || !alive(u)) continue;
     if (strategic ? u.spec.group === 4 && !u.landed : u.spec.air !== !!s.target?.spec.air) continue;
@@ -598,7 +621,8 @@ export function advanceMines(b: Battle) {
     const prey = (u: Actor) => u.side !== m.side && alive(u) && !u.spec.air && (u.spec.group === 1 || u.spec.group === 2);
     if (!b.actors.some(u => prey(u) && dist2(u,m) <= MINE_RADIUS**2 && !b.field.afloat(u.x,u.z))) continue;
     m.blown = b.time;
-    if (b.lit(m)) b.effects.push({ type:'impact', x:m.x, y:.2, z:m.z, gun:'mine', side:m.side, size:MINE_RADIUS });
+    b.land.batter(m,1+MINE_RADIUS*.5,...BOMB,b.time);
+    if (b.lit(m)) b.effects.push({ type:'impact', x:m.x, y:.2, z:m.z, gun:'mine', side:m.side, size:MINE_RADIUS, force:BOMB[0] });
     for (const u of b.actors) {
       if (u.side === m.side || !alive(u) || u.spec.air || u.spec.size || dist2(u,m) > (MINE_RADIUS+u.radius)**2) continue;
       hurt(b,u,m.owner,m.owner.spec.damage*MINE_POWER*(prey(u) ? 1 : .35));

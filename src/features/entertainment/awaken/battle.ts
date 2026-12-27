@@ -93,6 +93,8 @@ export type Impact = Point & {
   girth?: number;
   // What stopped a round short of its target.
   wall?: Wall;
+  // How much of what it takes to flatten something small it does.
+  force?: number;
   // The round that a muzzle flash belongs to.
   round?: Shot;
 };
@@ -217,6 +219,7 @@ export class Battle {
     this.enemy = new Enemy(this);
     if (saved) thaw(this,saved);
     else deploy(this);
+    this.reshape();
     this.obstacles();
     this.updateVision();
     if (!saved) this.updateIncome();
@@ -278,6 +281,34 @@ export class Battle {
     this.contacts.rebuild(this.actors,this.paths);
     this.sight.rebuild(this.actors.filter(a => a.spec.size && alive(a)));
     this.grid.rebuild(this.actors);
+  }
+
+  // Trees, rocks, ruins or hills have come down, or a tree has grown back.
+  // The maps everybody finds their way by are drawn up again.
+  private reshape() {
+    const {land} = this;
+    if (!land.spots.length) return false;
+    if (land.torn) {
+      this.paths.reform();
+      this.sight.reform();
+    }
+    for (const spot of land.spots) this.grid.reform(spot);
+    land.spots = [];
+    land.torn = false;
+    return true;
+  }
+
+  // A superweapon has gone off. Hills it hits collapse under whoever is on them.
+  devastate(p: Point, radius: number) {
+    const slid = this.land.blast({ ...p, radius },this.time);
+    if (!slid.length) return;
+    for (const a of this.actors) {
+      if (a.spec.air || !slid.some(m => dist2(m,a) < (m.reach+2)**2)) continue;
+      a.ground = a.oldGround = this.field.height(a.x,a.z);
+      a.crest = false;
+      a.quest = null;
+      if (a.order) { a.order.climbs = a.order.perched = undefined; a.navigateAt = 0; }
+    }
   }
 
   notify(message: string, duration = 2.4) {
@@ -1429,6 +1460,10 @@ export class Battle {
       this.actors = this.actors.filter(alive);
       this.updateVision();
     }
+    // Trees grow back where nobody is about. What a barrage brings down is
+    // dealt with twice a second, and a superweapon at once.
+    if (this.tick % 20 === 0) this.land.sprout(this.time,t => this.actors.some(a => !a.spec.air && dist2(a,t) < (a.spec.size ? a.radius+2.4 : a.radius+1.9)**2));
+    if ((this.tick % 10 === 0 || this.land.blasts.at(-1)?.at === this.time) && this.reshape()) changed = true;
     if (changed) this.obstacles();
   }
 }

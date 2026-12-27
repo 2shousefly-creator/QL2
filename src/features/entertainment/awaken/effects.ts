@@ -8,7 +8,8 @@ import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume } from './plumes';
-import type { Card } from './nature';
+import { isStone, type Card } from './nature';
+import type { Block } from './landscape';
 import type { Biome } from './fields';
 import type { Scar, Scars } from './scars';
 import { Debris, Volumes, type Cloud } from './volumes';
@@ -956,7 +957,7 @@ export class Effects {
   // A plant or a stone that gives way to a building.
   fell({x,z,sprite,size}: Card, biome: Biome) {
     this.base = this.height(x,z);
-    const stone = /^(boulder|pebble|outcrop)/.test(sprite), tree = /^(tree|palm|banana)/.test(sprite), rand = Math.random;
+    const stone = isStone(sprite), tree = /^(tree|palm|banana)/.test(sprite), rand = Math.random;
     const [leaf,pale] = biome === 'snow' ? [0xd8e2ea,0x6d8068] : biome === 'desert' ? [0xa89a5e,0xc9b27c] : [0x5f8a34,0x86a548];
     this.wait = tree ? .35 : rand()*.15;
     this.cloud('puff',x,.3,z,tree ? .6 : .3,.9+rand()*.4,this.soil.dust,{ growth:tree ? 1.3 : .7, opacity:.5, vx:(rand()-.5)*.8, vy:.6 });
@@ -964,6 +965,65 @@ export class Effects {
     else {
       this.lumps(x,tree ? .9 : .3,z,tree ? 14 : 3,tree ? 3 : 1.8,leaf,pale,0,0,true);
       if (tree) this.lumps(x,.3,z,5,2.6,0x7a5a38,this.soil.dirt);
+    }
+    this.wait = this.base = 0;
+  }
+
+  // A tree, a rock or a ruin takes a heavy hit, or comes down for good.
+  topple(b: Block, biome: Biome, down: boolean) {
+    const {x,z,kind,radius} = b, rand = Math.random, size = b.tree ? b.tree.size*[1,1,1.5][b.tree.age] : radius;
+    const [leaf,pale] = biome === 'snow' ? [0xd8e2ea,0x6d8068] : biome === 'desert' ? [0xa89a5e,0xc9b27c] : [0x5f8a34,0x86a548];
+    this.base = this.height(x,z);
+    // Dust that rolls away over the ground on every side.
+    const roll = (r: number, n: number, tint: number, big: number, life: number) => {
+      for (let i=0;i<n;i++) {
+        const a = i/n*6.283+rand()*.6, u = Math.cos(a), v = Math.sin(a);
+        this.cloud('puff',x+u*r*.5,.3+rand()*.4,z+v*r*.5,big*(.7+rand()*.5),life*(.7+rand()*.6),tint,{ growth:big*1.5, opacity:.72, vx:u*(1.6+r*.7), vz:v*(1.6+r*.7), vy:.5+rand()*.5, drag:1.7 });
+      }
+    };
+    if (kind === 'tree') {
+      this.lumps(x,1.5*size,z,down ? 20 : 9,down ? 3.4 : 2.4,leaf,pale,0,0,true);
+      if (down) {
+        const lean = b.push?.x ?? 1, length = 2.4*size;
+        this.lumps(x,.35,z,9,3,0x8a6844,0x5f4630);
+        this.cloud('clods',x,.05,z,.9*size,.6,this.soil.dirt);
+        // It hits the ground with its whole length.
+        this.wait = b.large ? 1.55 : 1;
+        for (let i=1;i<=4;i++) this.cloud('puff',x+lean*length*i/4,.2,z+.2+rand()*.4,.5*size+rand()*.2,1+rand()*.5,this.soil.dust,{ growth:1.2*size, opacity:.6, vx:lean*.6*rand(), vz:(rand()-.3)*1.6, vy:.5, drag:1.6 });
+        this.lumps(x+lean*length*.8,.4,z,20,3,leaf,pale,lean*.3,0,true);
+        this.lumps(x+lean*length*.5,.2,z,6,2,0x7a5a38,this.soil.dirt);
+      }
+    } else if (kind === 'rock') {
+      const [first,second,dust] = biome === 'snow' ? [0xb9c2cc,0x7c858f,0xd9e2ea] : biome === 'desert' ? [0xb98d62,0x8a6443,0xcfa87c] : [0x9b9486,0x6f6a60,0x8d8678];
+      this.lumps(x,.7*size,z,down ? 26 : 8,down ? 5.2 : 3.4,first,second);
+      if (down) {
+        this.cloud('dirt',x,.05,z,1.5*size,.9,dust);
+        for (let i=0;i<3;i++) this.cloud('clods',x+(rand()-.5)*size,.05,z+(rand()-.5)*size,1.3*size,.8,first);
+        roll(size,9,dust,.55*size,1.5);
+        this.shock(.07);
+      } else this.cloud('puff',x,.6*size,z,.5,.9,dust,{ growth:1.1, opacity:.6, vy:.7 });
+    } else {
+      const metal = kind === 'wreck' || kind === 'crates';
+      const [first,second,dust] = metal ? [0x6a5140,0x3f3833,0x8f857a] : [0xa5614a,0xc2b190,0xc4b59d];
+      const half = Math.min(3,radius);
+      if (!down) {
+        this.lumps(x+(rand()-.5)*half,1.6,z+(rand()-.5)*half,12,3.6,first,second);
+        for (let i=0;i<3;i++) this.cloud('puff',x+(rand()-.5)*half*1.4,1+rand(),z+(rand()-.5)*half,.7,1.3,dust,{ growth:1.6, opacity:.66, vy:.4 });
+      } else {
+        for (let i=0;i<5;i++) {
+          this.wait = i*.11;
+          this.lumps(x+(rand()-.5)*half*1.6,.6+rand()*1.4,z+(rand()-.5)*half*1.4,9,4.4,first,second);
+          this.cloud('dirt',x+(rand()-.5)*half*1.5,.05,z+(rand()-.5)*half*1.3,1.6+rand()*.8,1,dust);
+        }
+        // The cloud swallows the ruin while it goes down.
+        this.wait = .12;
+        roll(half,16,dust,1.05,2.6);
+        for (let i=0;i<5;i++) this.cloud('puff',x+(rand()-.5)*half*1.5,.8+rand(),z+(rand()-.5)*half,1.3,2.4+rand(),dust,{ growth:2.1, opacity:.7, vy:1+rand()*.6, vx:.3, drag:.9 });
+        if (metal) { this.wait = 0; this.sparks(x,.9,z,8,5); this.debris.burst(x,.8,z,9,7,.34,this.base,kind === 'wreck' ? 2 : 0); }
+        if (kind === 'wreck') { this.wait = .2; this.blaze(x,.15,z,1.1,4); }
+        this.wait = 0;
+        this.shock(.13);
+      }
     }
     this.wait = this.base = 0;
   }

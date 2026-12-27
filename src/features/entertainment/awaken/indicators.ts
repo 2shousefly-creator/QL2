@@ -460,12 +460,13 @@ function paintSea(ctx: CanvasRenderingContext2D, field: Field, water: string) {
   ctx.drawImage(sheet.canvas,-SEA_X,-SEA_Z,SEA_W,SEA_H);
 }
 
-// The terrain is static for a match. Cache the curved forest footprints
-// so animating fog doesn't redraw hundreds of paths on each radar update.
-const charts = new WeakMap<Landscape,HTMLCanvasElement>();
+// The terrain only changes when something is destroyed. Cache the curved
+// forest footprints so animating fog doesn't redraw hundreds of paths on each
+// radar update.
+const charts = new WeakMap<Landscape,{ sheet: HTMLCanvasElement; version: number }>();
 export function radarTerrain(land: Landscape) {
-  const cached = charts.get(land);
-  if (cached) return cached;
+  const cached = charts.get(land), {version} = land;
+  if (cached?.version === version) return cached.sheet;
   const ctx = paintCanvas(X*4,Z*4);
   ctx.setTransform(2,0,0,2,X*2,Z*2);
   const {field} = land, {radar} = LOOKS[field.biome];
@@ -483,28 +484,29 @@ export function radarTerrain(land: Landscape) {
   if (field.crossings.length) for (let z=-Z;z<Z;z++) { const width = field.shore(z); ctx.fillRect(field.course(z)-width,z,2*width,1.2); }
   ctx.fillStyle = '#c3ae8c';
   for (const c of field.crossings) ctx.fillRect(c.x-6,c.z-(c.wide ? 4 : 2.4),12,c.wide ? 8 : 4.8);
+  const disc = (p: Point, r: number) => {
+    ctx.beginPath();
+    ctx.arc(p.x,p.z,r,0,6.29);
+    ctx.fill();
+  };
+  // Nothing but mountains is left inside the crater of a superweapon.
+  ctx.save();
+  for (const b of land.blasts) {
+    ctx.beginPath();
+    ctx.rect(-X,-Z,2*X,2*Z);
+    ctx.arc(b.x,b.z,b.radius,0,6.29);
+    ctx.clip('evenodd');
+  }
   ctx.fillStyle = radar.hill;
-  for (const r of land.ridges) {
-    ctx.beginPath();
-    ctx.arc(r.x, r.z, r.radius, 0, 6.29);
-    ctx.fill();
-  }
+  for (const r of land.ridges) if (r.rank === 'hill') disc(r,r.radius);
   ctx.fillStyle = radar.wood;
-  for (const grove of land.groves) for (const r of grove.patches) {
-    ctx.beginPath();
-    ctx.arc(r.x,r.z,r.radius,0,Math.PI*2);
-    ctx.fill();
-  }
+  for (const grove of land.groves) for (const p of grove.patches) disc(p,p.radius);
   // Hills with a way up are paler, with their ramps showing.
   for (const m of field.mounds) {
     ctx.fillStyle = radar.hill;
-    ctx.beginPath();
-    ctx.arc(m.x,m.z,m.radius+1.6,0,6.29);
-    ctx.fill();
+    disc(m,m.radius+1.6);
     ctx.fillStyle = radar.road;
-    ctx.beginPath();
-    ctx.arc(m.x,m.z,m.radius-.6,0,6.29);
-    ctx.fill();
+    disc(m,m.radius-.6);
     ctx.strokeStyle = radar.road;
     ctx.lineWidth = 3.4;
     for (const turn of m.ramps) {
@@ -514,19 +516,14 @@ export function radarTerrain(land: Landscape) {
       ctx.stroke();
     }
   }
+  ctx.restore();
+  ctx.fillStyle = radar.hill;
+  for (const r of land.ridges) if (r.rank !== 'hill') disc(r,r.radius);
   ctx.fillStyle = '#b9ab96';
-  for (const w of land.walls) {
-    ctx.beginPath();
-    ctx.arc(w.x,w.z,w.radius,0,6.29);
-    ctx.fill();
-  }
+  for (const w of land.walls) disc(w,w.radius);
   ctx.fillStyle = radar.wood;
-  for (const t of land.trees) {
-    ctx.beginPath();
-    ctx.arc(t.x,t.z,1,0,Math.PI*2);
-    ctx.fill();
-  }
-  charts.set(land,ctx.canvas);
+  for (const t of land.trees) disc(t,1);
+  charts.set(land,{ sheet:ctx.canvas, version });
   return ctx.canvas;
 }
 

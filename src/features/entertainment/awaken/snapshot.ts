@@ -20,6 +20,8 @@ export type Frozen = {
   plots?: Fields[];
   // The crate of a gathering mission.
   drops?: Fields;
+  // What has become of trees, rocks, ruins and hills.
+  land?: Battle['land']['state'];
 };
 
 const plain = ['time','serial','tick','captured','globalRally','score','secured','armies'] as const;
@@ -68,7 +70,7 @@ export function freeze(b: Battle): Frozen {
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
     crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)),
-    enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
+    land: pack(b.land.state) as Frozen['land'], enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
   // Writing one actor can reveal others that are gone but still referenced.
@@ -131,6 +133,7 @@ export function thaw(b: Battle, f: Frozen) {
     if ((s.gun as string) === 'flak') s.gun = 'burst';
   }
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
+  if (f.land) b.land.restore(f.land);
   b.enemy.plots = (f.plots ?? []).map(p => unpack(p) as Plot);
   if (b.drops && f.drops) { fill(b.drops.state,f.drops); b.grid.keep(b.drops.spot); }
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));

@@ -148,5 +148,11 @@ export class Scars {
     this.touch();
   }
 
+  // The wound of a superweapon takes the place of all the others.
+  wipe(x: number, z: number, radius: number) {
+    for (let i=0;i<MAX;i++) if ((this.place.getX(i)-x)**2+(this.place.getY(i)-z)**2 < radius*radius) { this.life.setY(i,0); this.kinds[i] = null; }
+    this.touch();
+  }
+
   private touch() { for (const attr of [this.place,this.form,this.life,this.slope]) attr.needsUpdate = true; }
 }

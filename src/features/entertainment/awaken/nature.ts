@@ -1,8 +1,8 @@
 import { ART, X, Z, dist2, type Point } from './arsenal';
 import { LOOKS } from './biomes';
-import type { Biome, Road } from './fields';
+import type { Biome, Ridge, Road } from './fields';
 import { paintCanvas, seed } from './mesh';
-import { ANCIENT, type Landscape } from './landscape';
+import { ANCIENT, type Landscape, type Tree } from './landscape';
 
 // Path-traced scenery. Sources are in art/awaken/blender/nature.py, which
 // draws the same list of names for every climate.
@@ -59,7 +59,10 @@ export function loadNature(biome: Biome): Promise<Nature> {
 
 // How a card reacts to the troops around it.
 export const TALL = 0, SMALL = 1, SOLID = 2, GIANT = 3;
-export type Card = Point & { sprite: Sprite; size: number; tint: number; kind: number };
+// `of` is the tree or rock it stands for. `wild` ones grow in a wood, and
+// `edge` ones beyond the border of the map.
+export type Card = Point & { sprite: Sprite; size: number; tint: number; kind: number; of?: Tree | Ridge; wild?: boolean; edge?: boolean; rest?: boolean };
+export const isStone = (sprite: Sprite) => /^(boulder|pebble|outcrop|cliff|log)/.test(sprite);
 
 const pick = <V,>(list: readonly V[], roll: number) => list[Math.floor(roll*list.length)];
 const canopy: Sprite[] = ['tree0','tree1','tree2','tree3','tree0','tree3'];
@@ -71,9 +74,10 @@ const cliffs: Sprite[] = ['cliff0','cliff1','cliff2','cliff3'];
 const outcrops: Sprite[] = ['outcrop0','outcrop1','outcrop2'];
 const elders: Sprite[] = ['elder0','elder1','elder2'];
 
-// Everything that stands on the map, already in painter's order.
+// Everything that stands on the map at the start of a match, already in
+// painter's order. What has been destroyed since is taken away later.
 export function plant(land: Landscape): Card[] {
-  const {field} = land, tracks = field.roads, {flora} = LOOKS[field.biome];
+  const {field} = land, tracks = field.roads, {flora} = LOOKS[field.biome], walls = field.ruins.flatMap(r => r.patches);
   const cards: Card[] = [];
   const cell = 2, stride = Math.ceil(2*X/cell)+12, busy = new Map<number,Point[]>();
   const key = (x: number, z: number) => Math.floor((z+Z)/cell+6)*stride+Math.floor((x+X)/cell+6);
@@ -90,8 +94,9 @@ export function plant(land: Landscape): Card[] {
   const paved = new Set<number>();
   for (const road of tracks) for (const p of road.points)
     for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) paved.add(key(p.x+i*road.width,p.z+j*road.width));
+  let of: Card['of'], wild: boolean | undefined, edging: boolean | undefined;
   const put = (sprite: Sprite, x: number, z: number, size: number, tint: number, kind: number) =>
-    cards.push({sprite,x,z,size,tint,kind});
+    cards.push({sprite,x,z,size,tint,kind,of,wild,edge:edging});
   // Beaches stay bare for a few paces.
   const beach = field.sea ? 2.4 : 0;
   const wet = (x: number, z: number, gap: number) => field.wet && field.bank(x,z) < gap+beach;
@@ -107,14 +112,22 @@ export function plant(land: Landscape): Card[] {
       put(sprite,u,v,.7+rand()*.4,.86+rand()*.24,SMALL);
     }
   };
-  for (const r of land.ridges) {
+  for (const r of land.rocks) {
+    of = r;
     if (r.radius < 2.8) put(pick(outcrops,rand()),r.x,r.z,r.radius/2.02,.94+rand()*.14,SOLID);
     else {
       put(pick(cliffs,rand()),r.x,r.z,r.radius/4.45,.94+rand()*.13,SOLID);
       put(pick(outcrops,rand()),r.x+(rand()-.5)*r.radius,r.z+r.radius*.52,r.radius*.21,.92+rand()*.16,SOLID);
     }
     skirt(r.x,r.z,r.radius);
+    // Rubble that only shows once the rock has been blown to pieces.
+    if (r.rank === 'rock') for (let i=Math.round(r.radius*3)+2,n=i;i--;) {
+      const a = i*2.4, d = r.radius*.85*Math.sqrt((i+.4)/n), roll = (i*5+cards.length)%7;
+      cards.push({ sprite:roll < 2 ? 'boulder2' : roll < 4 ? 'boulder0' : roll < 5 ? 'pebble1' : 'pebble0', x:r.x+Math.sin(a)*d, z:r.z+Math.cos(a)*d*.9,
+        size:.6+roll*.07, tint:.8+roll*.05, kind:SMALL, of, rest:true });
+    }
   }
+  of = undefined;
   // Rocks shore up the sides of the hills one can climb, clear of the ramps.
   rand = seed(1187+field.seed);
   for (const m of field.mounds) {
@@ -149,6 +162,7 @@ export function plant(land: Landscape): Card[] {
     put(pick(elders,rand()),x,z,size,.82+rand()*.24,GIANT);
     return true;
   };
+  wild = true;
   for (const grove of land.groves) {
     rand = seed(grove.seed*3+5);
     // They rise out of the middle of the larger woods.
@@ -182,12 +196,13 @@ export function plant(land: Landscape): Card[] {
       put(rand() < .14 ? pick(edge,rand()) : pick(tufts,rand()),x,z,.6+rand()*.5,.86+rand()*.26,SMALL);
     }
   }
+  wild = undefined;
   rand = seed(7331+field.seed);
   // Undergrowth gives way to buildings by itself. Only the middle of a base
   // is trodden bare.
-  const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.inForest(x,z) &&
+  const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.wooded(x,z) &&
     !field.homes.some(h => Math.abs(x-h.x) < 5 && Math.abs(z-h.z) < 5) &&
-    !land.ridges.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !land.walls.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) &&
+    !land.rocks.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !walls.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) &&
     !field.mounds.some(m => {
       // Grass grows on top. The sides are rock and the ramps are worn bare.
       const d = Math.sqrt(dist2(m,{x,z}));
@@ -199,9 +214,11 @@ export function plant(land: Landscape): Card[] {
     !field.crates.some(c => dist2(c,{x,z}) < 2.5);
   // Trees in the open, with bushes and long grass in their shade.
   const exotic = flora.crowns[0]+rand()*flora.crowns[1]*.6;
-  for (const t of land.trees) {
+  for (const t of land.flora) {
+    of = t;
     if (t.age === ANCIENT) {
       giant(t.x,t.z,t.size);
+      of = undefined;
       for (let i=0;i<7;i++) {
         const a = rand()*6.283, d = 1+rand()*1.9, x = t.x+Math.cos(a)*d, z = t.z+Math.sin(a)*d;
         if (!open(x,z) || near(x,z,.6)) continue;
@@ -212,6 +229,7 @@ export function plant(land: Landscape): Card[] {
     }
     claim(t.x,t.z);
     put(rand() < exotic ? pick(crowns,rand()) : pick(canopy,rand()),t.x,t.z,t.size,.7+rand()*.36,TALL);
+    of = undefined;
     for (let i=0;i<3;i++) {
       const a = rand()*6.283, d = .8+rand()*1.7, x = t.x+Math.cos(a)*d, z = t.z+Math.sin(a)*d, roll = rand();
       if (!open(x,z) || near(x,z,.6)) continue;
@@ -266,6 +284,7 @@ export function plant(land: Landscape): Card[] {
     put(sprite,x,z,.6+rand()*.45,.86+rand()*.24,sprite.startsWith('palm') ? TALL : SMALL);
   }
   // Jungle and cliffs wall in the arena without touching a walkable cell.
+  edging = true;
   const wall = (x: number, z: number, depth: number) => {
     const roll = rand();
     if (wet(x,z,1.6)) return;
@@ -369,7 +388,7 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
   for (let i=0;i<56;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,4.4+rand()*6.5,3.2+rand()*4.4,EARTH,.16+rand()*.26);
   // Damp hollows and rises keep wide meadows from looking flat.
   for (let i=0;i<110;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,8+rand()*12,5.5+rand()*8,SHADE,.05+rand()*.08);
-  for (const r of land.ridges) {
+  for (const r of land.rocks) {
     blot(r.x,r.z,r.radius*1.55,r.radius*1.5,EARTH,.72,.4);
     blot(r.x,r.z,r.radius*1.3,r.radius*1.25,WOOD,.7,.5);
   }
@@ -380,7 +399,7 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     for (const turn of m.ramps) for (let d=-3;d<10;d+=1.1)
       blot(m.x+Math.sin(turn)*(m.radius+d)+(rand()-.5)*.7,m.z+Math.cos(turn)*(m.radius+d)+(rand()-.5)*.7,2.7,2.7,EARTH,.42+rand()*.2);
   }
-  for (const p of land.walls) {
+  for (const {patches} of field.ruins) for (const p of patches) {
     blot(p.x,p.z,p.radius*2,p.radius*1.9,EARTH,.5,.2);
     blot(p.x+.3,p.z-.2,p.radius*1.5,p.radius*1.45,SHADE,.4,.3);
   }
@@ -405,11 +424,11 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     const [,,,,,,,,,u,v,side] = nature.atlas.sprites[card.sprite], r = span(card);
     if (Math.abs(card.x) <= X+5 && Math.abs(card.z) <= Z+5) on.drawImage(stamp.canvas,u,v,side,side,card.x-r,card.z-r,2*r,2*r);
   };
-  for (const card of cards) print(ctx,card);
+  const alive = new Set(cards.filter(c => !c.rest));
+  for (const card of alive) print(ctx,card);
   // Takes the shadows of plants that are gone off the sheet again. Screen
   // blending can be undone, except where a shadow was so deep that nothing
   // else came through. There the plants still standing are printed anew.
-  const alive = new Set(cards);
   const lift = (gone: Card[]): Patch => {
     for (const card of gone) alive.delete(card);
     const {width,height} = ctx.canvas;
@@ -420,8 +439,19 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     const top = edge((north+halfH)*px-1,height), bottom = edge((south+halfH)*px+1,height);
     const w = Math.max(1,right-left), h = Math.max(1,bottom-top), image = ctx.getImageData(left,top,w,h), {data} = image;
     // Share of the light that gets past the shadows of all these plants.
-    const passed = (list: Iterable<Card>) => {
+    const passed = (list: Card[]) => {
       const lone = paintCanvas(w,h), share = new Float32Array(w*h).fill(1);
+      // One by one is more exact. A whole wood is printed in one go.
+      if (list.length > 6) {
+        lone.fillStyle = '#000';
+        lone.fillRect(0,0,w,h);
+        lone.globalCompositeOperation = 'screen';
+        lone.setTransform(px,0,0,px,halfW*px-left,halfH*px-top);
+        for (const card of list) print(lone,card);
+        const all = lone.getImageData(0,0,w,h).data;
+        for (let i=0;i<share.length;i++) share[i] = 1-all[i*4+2]/255;
+        return share;
+      }
       for (const card of list) {
         lone.setTransform(1,0,0,1,0,0);
         lone.fillStyle = '#000';
@@ -445,7 +475,29 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     ctx.putImageData(image,left,top);
     return { left, bottom:height-top-h, width:w, height:h, data };
   };
-  return { sheet:ctx.canvas, lift };
+  // A plant that has grown back throws its shadow again.
+  const lay = (back: Card[]): Patch => {
+    const {width,height} = ctx.canvas, edge = (n: number, size: number) => Math.max(0,Math.min(size,Math.round(n)));
+    for (const card of back) { alive.add(card); print(ctx,card); }
+    const left = edge((Math.min(...back.map(c => c.x-span(c)))+halfW)*px-1,width), right = edge((Math.max(...back.map(c => c.x+span(c)))+halfW)*px+1,width);
+    const top = edge((Math.min(...back.map(c => c.z-span(c)))+halfH)*px-1,height), bottom = edge((Math.max(...back.map(c => c.z+span(c)))+halfH)*px+1,height);
+    const w = Math.max(1,right-left), h = Math.max(1,bottom-top);
+    return { left, bottom:height-top-h, width:w, height:h, data:ctx.getImageData(left,top,w,h).data };
+  };
+  // What a crater has left of a hill throws a shadow of its own shape.
+  const trim = (cut: Card[], {x,z,radius}: {x: number; z: number; radius: number}): Patch => {
+    const patch = lift(cut), {left,bottom,width,height} = patch;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-halfW,-halfH,halfW*2,halfH*2);
+    ctx.moveTo(x+radius,z);
+    ctx.arc(x,z,radius,0,6.2832);
+    ctx.clip('evenodd');
+    for (const card of cut) print(ctx,card);
+    ctx.restore();
+    return { left, bottom, width, height, data:ctx.getImageData(left,ctx.canvas.height-bottom-height,width,height).data };
+  };
+  return { sheet:ctx.canvas, lift, lay, trim };
 }
 // Part of the survey that has changed, measured from its lower left corner.
 export type Patch = { left: number; bottom: number; width: number; height: number; data: Uint8ClampedArray };

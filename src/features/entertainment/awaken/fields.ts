@@ -4,10 +4,14 @@ import { seed as dice } from './mesh';
 export type Biome = 'jungle' | 'desert' | 'snow' | 'plains';
 export const BIOMES: Record<Biome, string> = { jungle: 'Rừng núi', desert: 'Sa mạc', snow: 'Núi tuyết', plains: 'Đồng bằng' };
 export type Patch = Point & { radius: number };
+// Loose rock breaks under heavy fire. A single hill only gives way to a
+// superweapon and a mountain range to nothing at all.
+export type Ridge = Patch & { rank: 'rock' | 'hill' | 'range' };
 export type Crossing = Point & { wide: boolean };
 export type Road = { points: Point[]; width: number };
 // A hill one can climb: steep all round apart from its ramps, flat on top.
-export type Mound = Point & { radius: number; reach: number; ramps: readonly number[] };
+// A broken one has lost part of its top. What is left is just rough ground.
+export type Mound = Point & { radius: number; reach: number; ramps: readonly number[]; broken?: boolean };
 // Remains of the war to hide behind, and the discs that make up each.
 const RUINS = {
   house: [[-1.55,-.95,1.6],[1.55,-.95,1.6],[-1.55,1,1.6],[1.55,1,1.6]],
@@ -375,6 +379,8 @@ const ease = (t: number) => t*t*(3-2*t);
 // length and half width of a ramp.
 export const MOUND_HEIGHT = 3;
 const SIDE = 1.7, RAMP = 7.8, LANE = 2.5;
+// Half the width of the slope at the edge of a crater, and how steep it is.
+const RUBBLE = 3, SCREE = .5;
 function climb(m: Mound, x: number, z: number) {
   const dx = x-m.x, dz = z-m.z, d = Math.hypot(dx,dz);
   if (d > m.reach) return 0;
@@ -392,7 +398,7 @@ export class Field {
   readonly homes: readonly [Point, Point];
   readonly crossings: Crossing[];
   readonly sites: Point[];
-  readonly ridges: Patch[] = [];
+  readonly ridges: Ridge[] = [];
   readonly crates: Point[];
   readonly woods: { x: number; z: number; length: number; angle: number }[];
   readonly lanes: Point[][];
@@ -405,6 +411,8 @@ export class Field {
   readonly gates: Point[];
   readonly mounds: Mound[] = [];
   readonly ruins: Ruin[] = [];
+  // Where superweapons have levelled the ground.
+  readonly craters: Patch[] = [];
 
   // A match saved before there was cover on the maps goes on without it.
   constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false, cover = true) {
@@ -430,9 +438,9 @@ export class Field {
     this.lanes = plan.lanes ? plan.lanes.map(lane => lane.map(at)) :
       this.crossings.map(c => [this.fork(0,c),{x:c.x-6.5,z:c.z},{x:c.x+6.5,z:c.z},this.fork(1,c)]);
     this.pave();
-    const raise = (p: Patch) => { if (!this.clips(p)) this.ridges.push(p); };
+    const raise = (p: Ridge) => { if (!this.clips(p)) this.ridges.push(p); };
     for (const [x,z,r] of both(plan.hills ?? [],([x,z,r]) => [-x,-z,r] as const))
-      raise({x,z:z*s,radius:r});
+      raise({x,z:z*s,radius:r,rank:'hill'});
     const chain = (list: NonNullable<Layout['chains']>, turn: number, rand: () => number) => {
       for (const [x,z,x2,z2,r] of list) {
         const length = Math.hypot(x2-x,z2-z), n = Math.max(1,Math.round(length/(r*1.12)));
@@ -440,7 +448,7 @@ export class Field {
           const t = i/n, sway = i && i < n ? (rand()-.5)*r*.44 : 0;
           raise({
             x:turn*(x+(x2-x)*t-(z2-z)/(length || 1)*sway), z:turn*s*(z+(z2-z)*t+(x2-x)/(length || 1)*sway),
-            radius:r*(.86+rand()*.26),
+            radius:r*(.86+rand()*.26), rank:'range',
           });
         }
       }
@@ -456,7 +464,20 @@ export class Field {
   height(x: number, z: number) {
     let h = 0;
     for (const m of this.mounds) h = Math.max(h,climb(m,x,z));
+    // A slope of rubble leads out of the crater to whatever is left.
+    if (h) for (const c of this.craters) h = Math.min(h,Math.max(0,Math.hypot(x-c.x,z-c.z)-c.radius+RUBBLE)*SCREE);
     return h;
+  }
+
+  // Levels the hills inside a blast. Returns those that have changed.
+  level(crater: Patch) {
+    this.craters.push(crater);
+    return this.mounds.filter(m => {
+      const d = Math.sqrt(dist2(m,crater));
+      if (d > crater.radius+RUBBLE+m.radius+SIDE+RAMP) return false;
+      m.broken ||= d < crater.radius+RUBBLE+m.radius*.45;
+      return true;
+    });
   }
 
   // Hills to climb, rocks and ruins to hide behind. They keep to the edges
@@ -543,7 +564,7 @@ export class Field {
           return { x:o.x+Math.sin(angle)*d+Math.cos(angle)*sway, z:o.z+Math.cos(angle)*d-Math.sin(angle)*sway, radius };
         });
       };
-      if (both(p,turn,line,list => { ridges.push(...list); })) n++;
+      if (both(p,turn,line,list => { ridges.push(...list.map(r => ({ ...r, rank:'rock' as const }))); })) n++;
     }
     // Ruins stand by the tracks and around the places worth fighting for.
     for (let i=0,n=0;i<900 && n<(mirror || level ? 6 : 11)+(spread > 1 ? 4 : 0);i++) {

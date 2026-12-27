@@ -1,6 +1,6 @@
 import { X, Z, dist2, type Point } from './arsenal';
 import { LOOKS } from './biomes';
-import type { Field, Patch } from './fields';
+import type { Field, Mound, Patch, Ridge, Ruin, RuinKind } from './fields';
 import { seed } from './mesh';
 
 export type Grove = {
@@ -13,20 +13,53 @@ export type Grove = {
 export const YOUNG = 0, GROWN = 1, ANCIENT = 2;
 export type Tree = Point & { age: number; size: number };
 
+// Something heavy fire brings down: a tree in the open, a loose rock or a
+// ruin. `wear` counts up to one with every hit. It fell or grew back `at`.
+export type Block = Patch & {
+  id: number; kind: 'tree' | 'rock' | RuinKind; large: boolean; wear: number; standing: boolean; at: number;
+  tree?: Tree; rock?: Ridge; ruin?: Ruin;
+  // The side it goes over to, as a direction east and south.
+  push?: Point;
+  // A building has taken its place, so it never comes back.
+  lost?: boolean;
+};
+// The crater of a superweapon. Nothing but mountains is left inside.
+export type Blast = Patch & { at: number };
+// Rocks up to this size are small.
+const PEBBLE = 1.6;
+// How long it takes a tree that has fallen to come back.
+export const REGROWTH = 60;
+
 // The woods and loose rocks of one match. Hills and tracks belong to the
 // field, so only the greenery changes between two plays of a mission.
 export class Landscape {
-  readonly ridges: Patch[];
+  // What stands at the moment. The full list from the start of the match is
+  // in `rocks` and `flora`, and in the ruins of the field.
+  readonly ridges: Ridge[];
+  readonly rocks: readonly Ridge[];
   readonly groves: Grove[] = [];
   // Trees out in the open, alone or up to three together. They offer no
   // cover. Vehicles go round them.
   readonly trees: Tree[] = [];
+  readonly flora: readonly Tree[];
+  readonly ruins: Ruin[];
   // Everything ruins and climbable hills keep people from, as plain discs.
-  readonly walls: readonly Patch[];
+  walls: readonly Patch[];
+  readonly blocks: readonly Block[];
+  readonly blasts: Blast[] = [];
+  // Places that have changed since the maps were last drawn up, and whether
+  // anything but single trees was among them.
+  spots: Patch[] = [];
+  torn = false;
+  // Count up with everything that falls or grows back, and with every hit,
+  // for whoever keeps a picture of the land.
+  version = 0;
+  hits = 0;
 
   constructor(readonly field: Field, start: number, rocky = true) {
     this.ridges = [...field.ridges];
-    this.walls = field.ruins.flatMap(r => r.patches);
+    this.ruins = field.ruins.map(r => ({ ...r }));
+    this.walls = this.ruins.flatMap(r => r.patches);
     const rand = seed(start || 1);
     // Trees keep off the hills one can climb, and off the way up.
     const free = (p: Patch) => !field.blocked(p) && !this.walls.some(w => dist2(w,p) < (p.radius+w.radius+1.6)**2) &&
@@ -58,7 +91,7 @@ export class Landscape {
       if (rocky && rand() < .45) {
         const hill = point((rand()-.5)*wood.length,(rand()<.5 ? -1 : 1)*(5.2+rand()*1.4)+bend,1.7+rand()*.8);
         if (!field.blocked(hill,1) && !this.nearRidge(hill,hill.radius+7) &&
-            !patches.some(p => dist2(p,hill) < (p.radius+hill.radius-.44)**2)) this.ridges.push(hill);
+            !patches.some(p => dist2(p,hill) < (p.radius+hill.radius-.44)**2)) this.ridges.push({ ...hill, rank:'rock' });
       }
       this.groves.push({patches,seed:1+Math.floor(rand()*0xfffffffe),
         minX:Math.min(...patches.map(p=>p.x-p.radius)), maxX:Math.max(...patches.map(p=>p.x+p.radius)),
@@ -66,6 +99,16 @@ export class Landscape {
       });
     }
     this.scatter(seed(start*7+61));
+    this.rocks = [...this.ridges];
+    this.flora = [...this.trees];
+    let id = 0;
+    const block = (p: Patch, kind: Block['kind'], large: boolean, part: Partial<Block>): Block =>
+      ({ id:id++, x:p.x, z:p.z, radius:p.radius, kind, large, wear:0, standing:true, at:-99, ...part });
+    this.blocks = [
+      ...this.flora.map(t => block({ ...t, radius:[.7,.9,1.3][t.age] },'tree',t.age !== YOUNG,{ tree:t })),
+      ...this.rocks.filter(r => r.rank === 'rock').map(r => block(r,'rock',r.radius > PEBBLE,{ rock:r })),
+      ...this.ruins.map(r => block({ x:r.x, z:r.z, radius:Math.max(...r.patches.map(p => Math.sqrt(dist2(p,r))+p.radius)) },r.kind,true,{ ruin:r })),
+    ];
   }
 
   // A free lane stays open on every side, so they never close a passage.
@@ -106,16 +149,27 @@ export class Landscape {
     }
   }
 
-  // A building levels whatever small grows on its plot, for good.
+  // A building levels whatever small grows on its plot, for good. That goes
+  // for a tree that would have come back there as well.
   clear(p: Point, half: number) {
-    for (let i=this.trees.length-1;i>=0;i--) {
-      const t = this.trees[i];
-      if (Math.max(Math.abs(t.x-p.x),Math.abs(t.z-p.z)) < half) this.trees.splice(i,1);
+    for (const block of this.blocks) {
+      const {tree} = block;
+      if (!tree || block.lost || Math.max(Math.abs(tree.x-p.x),Math.abs(tree.z-p.z)) >= half) continue;
+      block.lost = true;
+      this.uproot(tree);
     }
+  }
+  private uproot(tree: Tree) {
+    const i = this.trees.indexOf(tree);
+    if (i >= 0) this.trees.splice(i,1);
   }
 
   // One footprint drives camouflage, foundation clearance and both views.
   inForest(x: number, z: number, half = 0) {
+    return this.wooded(x,z,half) && !this.levelled(x,z,half);
+  }
+  // The same before any superweapon went off.
+  wooded(x: number, z: number, half = 0) {
     for (const g of this.groves) {
       if (x+half < g.minX || x-half > g.maxX || z+half < g.minZ || z-half > g.maxZ) continue;
       for (const p of g.patches) {
@@ -126,6 +180,12 @@ export class Landscape {
     return false;
   }
 
+  // Whether a point, or a whole square, lies inside a crater, at least `gap`
+  // away from its rim.
+  levelled(x: number, z: number, half = 0, gap = 0) {
+    return this.blasts.some(b => (Math.abs(x-b.x)+half)**2+(Math.abs(z-b.z)+half)**2 < Math.max(0,b.radius-gap)**2);
+  }
+
   // Clear the trees along a track. Paths does this while a match is set up,
   // so the ground, the plants and the radar all show the gap.
   fell(track: Point[], gap: number) {
@@ -134,6 +194,101 @@ export class Landscape {
       grove.patches = grove.patches.filter(p => !track.some(q => dist2(p,q) < (p.radius+gap)**2));
       if (!grove.patches.length) this.groves.splice(i,1);
     }
+  }
+
+  // How far a point is from the outside of an obstacle.
+  private gap(b: Block, p: Point) {
+    return b.ruin ? Math.min(...b.ruin.patches.map(q => Math.sqrt(dist2(q,p))-q.radius)) : Math.sqrt(dist2(b,p))-b.radius;
+  }
+
+  // A round goes off next to trees, rocks or ruins. `small` and `large` are
+  // the share it takes of what it needs to bring one of either size down.
+  batter(p: Point, reach: number, small: number, large: number, time: number) {
+    for (const b of this.blocks) {
+      const power = b.large ? large : small;
+      if (!power || !b.standing || b.lost || Math.abs(b.x-p.x) > b.radius+reach || Math.abs(b.z-p.z) > b.radius+reach || this.gap(b,p) > reach) continue;
+      b.wear += power;
+      b.push = { x:b.x-p.x, z:b.z-p.z };
+      this.hits++;
+      if (b.wear > .999) this.topple(b,time);
+    }
+  }
+
+  private topple(b: Block, time: number) {
+    b.standing = false;
+    b.at = time;
+    b.wear = 1;
+    if (b.tree) this.uproot(b.tree);
+    else {
+      if (b.rock) this.ridges.splice(this.ridges.indexOf(b.rock),1);
+      if (b.ruin) b.ruin.patches = [];
+      this.walls = this.ruins.flatMap(r => r.patches);
+      this.torn = true;
+    }
+    this.spots.push({ x:b.x, z:b.z, radius:b.radius });
+    this.version++;
+  }
+
+  // A superweapon levels everything inside its reach apart from mountains.
+  // Whatever stretches past the rim only loses the part inside. Returns the
+  // climbable hills that have changed.
+  blast(p: Patch, time: number): Mound[] {
+    const {radius} = p, crater: Blast = { x:p.x, z:p.z, radius, at:time };
+    this.blasts.push(crater);
+    for (const b of this.blocks) {
+      if (!b.standing || dist2(b,p) > (radius+b.radius)**2) continue;
+      if (b.ruin) {
+        const left = b.ruin.patches.filter(q => dist2(q,p) > radius*radius);
+        if (left.length === b.ruin.patches.length) continue;
+        b.ruin.patches = left;
+        if (left.length) continue;
+      } else if (dist2(b,p) > radius*radius) continue;
+      b.push = { x:b.x-p.x, z:b.z-p.z };
+      this.topple(b,time);
+    }
+    this.walls = this.ruins.flatMap(r => r.patches);
+    for (let i=this.ridges.length-1;i>=0;i--) {
+      const r = this.ridges[i];
+      if (r.rank === 'hill' && Math.sqrt(dist2(r,p))+r.radius < radius) this.ridges.splice(i,1);
+    }
+    this.spots.push(crater);
+    this.torn = true;
+    this.version++;
+    return this.field.level(crater);
+  }
+
+  // Trees come back a minute after they fell, as soon as nobody is in the way.
+  sprout(time: number, occupied: (t: Tree) => boolean) {
+    for (const b of this.blocks) {
+      if (b.standing || !b.tree || b.lost || time < b.at+REGROWTH || occupied(b.tree)) continue;
+      this.trees.push(b.tree);
+      b.standing = true;
+      b.at = time;
+      b.wear = 0;
+      this.spots.push({ x:b.x, z:b.z, radius:b.radius });
+      this.version++;
+    }
+  }
+
+  // What a saved match has to remember.
+  get state() {
+    return {
+      blasts:this.blasts.map(b => [b.x,b.z,b.radius,b.at]),
+      blocks:this.blocks.filter(b => b.wear || !b.standing || b.lost || b.at > 0).map(b => [b.id,b.wear,Number(b.standing),b.at,Number(!!b.lost)]),
+    };
+  }
+  restore({blasts,blocks}: Landscape['state']) {
+    for (const [x,z,radius,at] of blasts) this.blast({x,z,radius},at);
+    for (const [id,wear,standing,at,lost] of blocks) {
+      const b = this.blocks[id];
+      if (!b) continue;
+      if (!standing && b.standing) this.topple(b,at);
+      else if (standing && !b.standing && b.tree) { this.trees.push(b.tree); b.standing = true; }
+      b.wear = wear;
+      b.at = at;
+      if (lost && b.tree) { b.lost = true; this.uproot(b.tree); }
+    }
+    this.version++;
   }
 
   private climbs(m: Field['mounds'][number], p: Patch) {

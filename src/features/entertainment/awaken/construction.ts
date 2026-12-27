@@ -33,7 +33,7 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
     if (field.bank(x,z - half + j) < half + 1.5) return field.sea ? 'Không thể xây trên nước' : 'Không thể xây trên sông hoặc cầu';
   }
   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
-  if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2)) return 'Vướng vách núi';
+  if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2 && (r.rank !== 'hill' || !land.levelled(x,z,half,.9)))) return 'Vướng vách núi';
   if (land.walls.some(r => distance(r) < (r.radius+.7)**2)) return 'Vướng đổ nát';
   if (field.mounds.some(m => distance(m) < m.reach**2 && [-half,0,half].some(dx => [-half,0,half].some(dz => field.height(x+dx,z+dz) > 0)))) return 'Vướng đồi';
   if (land.inForest(x,z,half)) return 'Vướng rừng';
@@ -68,17 +68,33 @@ export class ConstructionGrid {
   private clear: Point | null = null;
   keep(p: Point | null) { this.clear = p; }
   private readonly terrain: string[];
+  private readonly surveys: { ground: Ground; errors: string[] }[] = [];
   // The same for slipways, which may stand on either side of the waterline,
   // and for bastions, which float.
   private readonly shore: string[] | null;
   private readonly water: string[] | null;
 
   constructor(private land: Landscape) {
-    const survey = (ground: Ground) => Array.from({length:this.mask.length},(_,i) =>
-      terrainError(land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half, ground));
+    const survey = (ground: Ground) => {
+      const errors = Array.from({length:this.mask.length},(_,i) => this.probe(i,ground));
+      this.surveys.push({ground,errors});
+      return errors;
+    };
     this.terrain = survey('dry');
     this.shore = land.field.sea && survey('shore');
     this.water = land.field.sea && survey('water');
+  }
+
+  private probe(i: number, ground: Ground) {
+    return terrainError(this.land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half, ground);
+  }
+  // Looks again at the ground round a place where something has fallen, or a
+  // tree has grown back.
+  reform({x,z,radius}: Point & { radius: number }) {
+    const reach = radius+CELL*2;
+    for (let j=Math.max(0,Math.floor((z-reach)/CELL)+rows);j<=Math.min(2*rows-1,Math.floor((z+reach)/CELL)+rows);j++)
+      for (let k=Math.max(0,Math.floor((x-reach)/CELL)+cols);k<=Math.min(2*cols-1,Math.floor((x+reach)/CELL)+cols);k++)
+        for (const {ground,errors} of this.surveys) errors[j*2*cols+k] = this.probe(j*2*cols+k,ground);
   }
 
   zone(p: Point, span: number, side: Side, hq = false) {

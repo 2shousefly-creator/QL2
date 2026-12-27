@@ -13,13 +13,16 @@ const sounds = {
   doom: [7, 30, 1, 1, .016, 3.1],
   thud: [.42, 64, .6, .3, .3, 5.4],
   engine: [.75, 210, .34, .62, .2, 3.6],
+  // Wood that splinters, stone that bursts and a wall that comes down.
+  crack: [.62, 118, .5, .95, .4, 4.2],
+  rubble: [2.1, 41, .95, .95, .07, 3],
   splash: [.95, 58, .5, .62, .3, 4.2],
   zap: [.3, 1240, .3, .3, .5, 6],
   flame: [.7, 70, .3, .8, .12, 2.6],
   ping: [.12, 752, .28, 0, .34, 5.4],
 } as const;
 type Sound = keyof typeof sounds;
-const LARGE: readonly Sound[] = ['blast','boom','heavy','doom'];
+const LARGE: readonly Sound[] = ['blast','boom','heavy','doom','rubble'];
 
 // Render the transients once. Every weapon reuses the buffers and only needs
 // a short source node, gain and stereo panner when it fires within the view.
@@ -84,6 +87,11 @@ export class AudioBus {
   }
 
   ping() { this.play('ping', 0); }
+  // Something that stood in the way has come down.
+  crash(kind: string, large: boolean, pan: number) {
+    this.play(kind === 'tree' || !large ? 'crack' : 'rubble',pan,large ? 1.3 : .8);
+    if (large) this.play('thud',pan,.9);
+  }
   combat(e: Impact, pan: number) {
     const {gun} = e, light = gun === 'burst' || gun === 'grenade';
     switch (e.type) {

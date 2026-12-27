@@ -32,9 +32,10 @@ const ring: number[][] = Array.from({length:16},() => []);
 const queue = new Uint16Array(SIZE);
 const spare: Uint16Array[] = [];
 
-function block(mask: Uint8Array, p: Point, r: number) {
+// `gone` tells where a superweapon has taken the obstacle away.
+function block(mask: Uint8Array, p: Point, r: number, gone?: ((x: number, z: number) => boolean) | null) {
   for (let x=Math.floor(p.x-r)+.5;x<p.x+r;x++) for (let z=Math.floor(p.z-r)+.5;z<p.z+r;z++)
-    if (dist2({x,z},p) < r*r) mask[cell(x,z)] = SOLID;
+    if (dist2({x,z},p) < r*r && !gone?.(x,z)) mask[cell(x,z)] = SOLID;
 }
 
 // Steps from one cell to every other that can be reached. 0 is out of reach.
@@ -69,6 +70,14 @@ export class Ground {
   // The margin is what the middle of a hull has to keep from a wall. `high`
   // marks the upper half of the hills one can climb.
   constructor(private terrain: Uint8Array, private trees: readonly Point[] = [], private margin = .85, private high: Uint8Array | null = null) {
+    this.reform(terrain);
+    this.rebuild([]);
+  }
+
+  // The land itself has changed. Buildings follow with the next rebuild.
+  reform(terrain: Uint8Array) {
+    this.terrain = terrain;
+    this.zones = null;
     const zones = new Uint8Array(SIZE);
     let count = 0;
     for (let i=0;i<SIZE && count<250;i++) {
@@ -82,7 +91,6 @@ export class Ground {
       if (terrain[i] === SOLID) continue;
       for (const step of AROUND) if (terrain[i+step] === SOLID) { terrain[i] = TIGHT; break; }
     }
-    this.rebuild([]);
   }
 
   rebuild(bases: Obstacle[]) {
@@ -365,38 +373,31 @@ export class Paths {
   // Whether an army can walk from one base to the other.
   readonly linked: boolean;
   private readonly field: Field;
+  // Water and the border of the map, on foot, for the amphibious tank and
+  // for ships. None of it ever changes.
+  private readonly banks = new Uint8Array(SIZE);
+  private readonly rim = new Uint8Array(SIZE);
+  private readonly high: Uint8Array | null;
+  private readonly seeds: readonly Point[];
 
-  constructor(land: Landscape) {
-    const {field} = land;
+  constructor(private land: Landscape) {
+    const {field} = land, {banks,rim} = this;
     this.field = field;
-    const high = field.mounds.length ? new Uint8Array(SIZE) : null;
-    if (high) for (let i=0;i<SIZE;i++) if (field.height(cx(i),cz(i)) > MOUND_HEIGHT*.5) high[i] = 1;
-    const bare = new Uint8Array(SIZE), open = new Uint8Array(SIZE), sea = field.sea && new Uint8Array(SIZE);
+    this.high = field.mounds.length ? new Uint8Array(SIZE) : null;
+    this.seeds = [...field.homes,...field.camps,...field.sites];
+    const sea = field.sea && new Uint8Array(SIZE);
     for (let i = 0; i < SIZE; i++) {
       const x = cx(i), z = cz(i), edge = Math.abs(x) > X - 1 || Math.abs(z) > Z - 1;
       const bank = field.bank(x,z);
-      if (edge || (bank < 1 && !field.crossed(z))) bare[i] = SOLID;
-      if (edge) open[i] = SOLID;
+      if (edge || (bank < 1 && !field.crossed(z))) banks[i] = SOLID;
+      if (edge) rim[i] = SOLID;
       if (sea && (Math.abs(x) > X - 2 || Math.abs(z) > Z - 2 || bank > -2)) sea[i] = SOLID;
     }
-    for (const h of land.ridges) { block(bare,h,h.radius+.9); block(open,h,h.radius+.9); }
-    for (const w of land.walls) { block(bare,w,w.radius+.6); block(open,w,w.radius+.6); }
-    // The sides of a hill are too steep. Its ramps and its top are not.
-    for (const m of field.mounds) {
-      const steep = (x: number, z: number) => Math.max(
-        Math.abs(field.height(x+.5,z)-field.height(x-.5,z)),Math.abs(field.height(x,z+.5)-field.height(x,z-.5))) > .62;
-      for (let z=Math.floor(m.z-m.reach)+.5;z<m.z+m.reach;z++) for (let x=Math.floor(m.x-m.reach)+.5;x<m.x+m.reach;x++)
-        if (steep(x,z)) bare[cell(x,z)] = open[cell(x,z)] = SOLID;
-    }
+    const [bare] = this.outline();
     const {homes} = field, start = cell(homes[0].x,homes[0].z);
     const plain = survey(bare,start);
     this.linked = !!plain[cell(homes[1].x,homes[1].z)];
-    const plant = () => {
-      const mask = bare.slice();
-      for (const grove of land.groves) for (const p of grove.patches) block(mask,p,p.radius+.8);
-      return mask;
-    };
-    let wooded = plant(), reach = survey(wooded,start);
+    let reach = survey(this.plant(bare),start);
     // Trees must not seal off a place both armies fight over. Fell the ones
     // across the shortest way in, before anything is drawn.
     const places = [homes[1],...field.sites,...field.crates,...field.camps,...field.entries];
@@ -410,32 +411,75 @@ export class Paths {
         for (let d=0;d<4;d++) if (plain[i+AROUND[d]] === plain[i]-1) { i += AROUND[d]; break; }
       }
       land.fell(track,2.2);
-      wooded = plant();
-      reach = survey(wooded,start);
+      reach = survey(this.plant(bare),start);
     }
-    // Clearings nobody can walk to count as part of the obstacle round them,
-    // so an order into one leads to the nearest ground outside. An island
-    // with a base or a camp of its own stays open to whoever stands there.
-    const seeds = [...homes,...field.camps,...field.sites];
-    const dry = reachable(bare,seeds), clear = reachable(wooded,seeds);
-    const swim = open.slice();
-    for (const grove of land.groves) for (const p of grove.patches) block(swim,p,p.radius+.8);
-    const wade = reachable(swim,seeds);
-    for (let i=0;i<SIZE;i++) {
-      if (!dry[i]) bare[i] = SOLID;
-      if (!clear[i]) wooded[i] = SOLID;
-      if (!wade[i]) swim[i] = SOLID;
-    }
-    this.ranger = new Ground(bare,[],.85,high);
-    this.broad = new Ground(wooded.slice(),land.trees,1.4,high);
-    this.common = new Ground(wooded,land.trees,.85,high);
-    this.swimmer = field.wet ? new Ground(swim,land.trees,.85,high) : this.common;
+    const [ranger,common,swimmer] = this.chart();
+    this.ranger = new Ground(ranger,[],.85,this.high);
+    this.broad = new Ground(common.slice(),land.trees,1.4,this.high);
+    this.common = new Ground(common,land.trees,.85,this.high);
+    this.swimmer = field.wet ? new Ground(swimmer,land.trees,.85,this.high) : this.common;
     if (sea) {
       // Ponds and creeks that lead nowhere are closed to ships.
       const deep = reachable(sea,[...field.moorings,...field.gates]);
       for (let i=0;i<SIZE;i++) if (!deep[i]) sea[i] = SOLID;
       this.naval = new Ground(sea,[],1.4);
     }
+  }
+
+  // Inside a crater nothing is in the way, up to `gap` from its rim.
+  private gone(gap: number) { return this.land.blasts.length ? (x: number, z: number) => this.land.levelled(x,z,0,gap) : null; }
+
+  // Everything but the woods, on foot and for whoever can swim.
+  private outline() {
+    const {land,field,high} = this, bare = this.banks.slice(), open = this.rim.slice();
+    const gone = this.gone(.9);
+    for (const h of land.ridges) for (const mask of [bare,open]) block(mask,h,h.radius+.9,h.rank === 'hill' ? gone : null);
+    for (const w of land.walls) for (const mask of [bare,open]) block(mask,w,w.radius+.6);
+    if (high) this.climb(high);
+    for (const i of this.steep) bare[i] = open[i] = SOLID;
+    return [bare,open] as const;
+  }
+
+  // The sides of a hill are too steep. Its ramps and its top are not.
+  private steep: number[] = [];
+  private craters = -1;
+  private climb(high: Uint8Array) {
+    const {field} = this;
+    if (this.craters === field.craters.length) return;
+    this.craters = field.craters.length;
+    this.steep = [];
+    high.fill(0);
+    for (const m of field.mounds) for (let z=Math.floor(m.z-m.reach)+.5;z<m.z+m.reach;z++) for (let x=Math.floor(m.x-m.reach)+.5;x<m.x+m.reach;x++) {
+      const i = cell(x,z);
+      if (field.height(x,z) > MOUND_HEIGHT*.5) high[i] = 1;
+      if (Math.abs(field.height(x+.5,z)-field.height(x-.5,z)) > .62 || Math.abs(field.height(x,z+.5)-field.height(x,z-.5)) > .62) this.steep.push(i);
+    }
+  }
+  private plant(mask: Uint8Array) {
+    const wooded = mask.slice(), gone = this.gone(.8);
+    for (const grove of this.land.groves) for (const p of grove.patches) block(wooded,p,p.radius+.8,gone);
+    return wooded;
+  }
+
+  // Clearings nobody can walk to count as part of the obstacle round them,
+  // so an order into one leads to the nearest ground outside. An island
+  // with a base or a camp of its own stays open to whoever stands there.
+  private chart() {
+    const [bare,open] = this.outline();
+    return [bare,this.plant(bare),this.plant(open)].map(mask => {
+      const seen = reachable(mask,this.seeds);
+      for (let i=0;i<SIZE;i++) if (!seen[i]) mask[i] = SOLID;
+      return mask;
+    });
+  }
+
+  // Rocks, ruins, hills or woods have been destroyed.
+  reform() {
+    const [ranger,common,swimmer] = this.chart();
+    this.ranger.reform(ranger);
+    this.broad.reform(common.slice());
+    this.common.reform(common);
+    if (this.swimmer !== this.common) this.swimmer.reform(swimmer);
   }
 
   of(kind: Kind) {
@@ -459,12 +503,17 @@ export class Paths {
   }
 
   // On top of a hill, with solid ground all round.
-  aloft(p: Point) { return this.field.height(p.x,p.z) > MOUND_HEIGHT*.9; }
+  aloft(p: Point) {
+    const {field} = this;
+    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
+  }
+  // Those that are still whole.
+  private get hills() { return this.field.mounds.filter(m => !m.broken); }
   // Anywhere on a hill, its ramps included.
   raised(p: Point) { return this.field.height(p.x,p.z) > 0; }
   // The way up a hill and the space before it. Nobody parks there.
   ramp(p: Point) {
-    return this.field.mounds.some(m => dist2(m,p) < (m.reach+6)**2 && !this.aloft(p) && m.ramps.some(turn => {
+    return this.field.mounds.some(m => !m.broken && dist2(m,p) < (m.reach+6)**2 && !this.aloft(p) && m.ramps.some(turn => {
       const u = (p.x-m.x)*Math.sin(turn)+(p.z-m.z)*Math.cos(turn), v = (p.x-m.x)*Math.cos(turn)-(p.z-m.z)*Math.sin(turn);
       return u > m.radius-1 && u < m.reach+4 && Math.abs(v) < 4.4;
     }));
@@ -474,7 +523,7 @@ export class Paths {
     const m = this.mound(p);
     return m.ramps.some(turn => Math.hypot(m.x+Math.sin(turn)*m.radius-p.x,m.z+Math.cos(turn)*m.radius-p.z) < gap);
   }
-  private mound(p: Point) { return this.field.mounds.reduce((a,b) => dist2(a,p) < dist2(b,p) ? a : b); }
+  private mound(p: Point) { const {hills} = this; return (hills.length ? hills : this.field.mounds).reduce((a,b) => dist2(a,p) < dist2(b,p) ? a : b); }
   hill(p: Point): Point { const {x,z} = this.mound(p); return {x,z}; }
   // Beside the ramp nearest to a point on a hill, on the side turned away
   // from those still on their way there.
@@ -486,7 +535,7 @@ export class Paths {
   }
   // Close to a hill whose top is where somebody is going.
   climbing(p: Point, to: Point) {
-    return this.aloft(to) && this.field.mounds.some(m => dist2(m,to) < (m.radius+2)**2 && dist2(m,p) < (m.reach+5)**2);
+    return this.aloft(to) && this.field.mounds.some(m => !m.broken && dist2(m,to) < (m.radius+2)**2 && dist2(m,p) < (m.reach+5)**2);
   }
 
   // Inside the trees, where only some of the troops can follow.
