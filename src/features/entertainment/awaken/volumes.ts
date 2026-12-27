@@ -49,7 +49,7 @@ export function loadVolumes() {
   })().catch(reason => { sheet = null; throw reason; });
 }
 
-const MAX = 620;
+const MAX = 860;
 const blank = () => ({
   book: 'puff' as Volume, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, drag: 0, age: 0, life: 0, size: 0, growth: 0,
   tint: 0, heat: 0, cold: 0, opacity: 0, spin: 0, turn: 0, mirror: 1, loop: 0, from: 0, to: 1,

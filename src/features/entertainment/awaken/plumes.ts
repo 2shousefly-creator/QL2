@@ -23,8 +23,10 @@ export type Fume = {
   // the two stay in one line through every turn.
   fire?: { long: number; wide: number; tint: number };
 };
-interface Mark { x: number; y: number; z: number; time: number; way: number }
-interface Plume { marks: Mark[]; fume: Fume; start: number }
+// `load` is how hard the engine burnt when the nozzle went by.
+export interface Mark { x: number; y: number; z: number; time: number; way: number; load: number }
+// `grow` is how much larger than its design the round is drawn.
+interface Plume { marks: Mark[]; fume: Fume; start: number; grow: number }
 
 // Noise that repeats without a seam: two fields with fine detail and two
 // smooth ones.
@@ -137,16 +139,16 @@ export class Plumes {
 
   // The marks a trail has left once it comes out of the nozzle, which sits
   // on the path as well, one length of the tail behind the round.
-  private shown({marks,fume}: Plume): Mark[] {
-    const {back} = fume, last = marks[marks.length-1];
+  private shown({marks,fume,grow}: Plume): Mark[] {
+    const back = (fume.back ?? 0)*grow, last = marks[marks.length-1];
     if (!back) return marks;
     let near = 0;
     for (let i=marks.length-2;i>=0;i--) {
       const m = marks[i], far = Math.hypot(last.x-m.x,(last.y-m.y)*this.cos-(last.z-m.z)*this.sin);
       if (far >= back) {
         const o = marks[i+1], k = (far-back)/(far-near || 1), mix = (a: number, b: number) => a+(b-a)*k;
-        const tail = { x:mix(m.x,o.x), y:mix(m.y,o.y), z:mix(m.z,o.z), time:mix(m.time,o.time), way:mix(m.way,o.way) };
-        const list = marks.slice(0,i+1), long = fume.fire ? fume.fire.long*.9 : back;
+        const tail = { x:mix(m.x,o.x), y:mix(m.y,o.y), z:mix(m.z,o.z), time:mix(m.time,o.time), way:mix(m.way,o.way), load:mix(m.load,o.load) };
+        const list = marks.slice(0,i+1), long = fume.fire ? fume.fire.long*.9*grow : back;
         // The jet leaves straight out of the nozzle and only then eases over
         // into the curve that was flown.
         const ax = last.x-tail.x, ay = last.y-tail.y, az = last.z-tail.z, length = Math.hypot(ax,ay,az) || 1;
@@ -174,12 +176,12 @@ export class Plumes {
   }
 
   // The middle of a round was here `ago` seconds before now.
-  trace(owner: object, fume: Fume, x: number, y: number, z: number, ago = 0) {
+  trace(owner: object, fume: Fume, x: number, y: number, z: number, ago = 0, load = 1, grow = 1) {
     const time = this.clock-ago;
     let q = this.of.get(owner), last = q?.marks.at(-1);
     // It was out of sight for a while: the trail starts again.
     if (!q || !last || time-last.time > .25) {
-      q = { marks:[], fume, start:Math.random()*60 };
+      q = { marks:[], fume, start:Math.random()*60, grow };
       last = undefined;
       this.of.set(owner,q);
       this.list.push(q);
@@ -187,8 +189,8 @@ export class Plumes {
     const prior = q.marks.at(-2), step = last ? Math.hypot(x-last.x,y-last.y,z-last.z) : 0;
     // The last mark rides along with the nozzle until it is far enough out.
     if (last && prior && Math.hypot(last.x-prior.x,last.y-prior.y,last.z-prior.z) < this.gap(fume)) {
-      last.x = x; last.y = y; last.z = z; last.time = time; last.way += step;
-    } else if (!last || step > .01) q.marks.push({ x, y, z, time, way:(last?.way ?? q.start)+step });
+      last.x = x; last.y = y; last.z = z; last.time = time; last.way += step; last.load = load;
+    } else if (!last || step > .01) q.marks.push({ x, y, z, time, way:(last?.way ?? q.start)+step, load });
   }
 
   update(dt: number, pitch: number) {
@@ -204,6 +206,19 @@ export class Plumes {
       if (this.clock-marks[marks.length-1].time > fume.life) this.list.splice(i,1);
       else this.total += marks.length;
     }
+  }
+
+  // A trail whose whole line is known: it takes the place of the one drawn
+  // for this owner before. The marks go from the oldest to the nozzle.
+  lay(owner: object, fume: Fume, marks: Mark[], grow = 1) {
+    let q = this.of.get(owner);
+    if (!q || !this.list.includes(q)) {
+      q = { marks, fume, start:marks[0].way, grow };
+      this.of.set(owner,q);
+      this.list.push(q);
+    }
+    for (const m of marks) m.time = this.clock-m.time;
+    q.marks = marks;
   }
 
   draw() {
@@ -237,11 +252,20 @@ export class Plumes {
       if (long > .12*Math.hypot(tx,ty,tz)) { sx = ax/long; sy = ay/long; sz = az/long; }
       const at = this.count, light = flat ? 0 : (sy*cos-sz*sin)*.88-sx*.47;
       const [half,sway] = put(m,at,light), age = look[at*4+1];
+      // In a tight turn a broad trail would fold over itself on the inside, so
+      // it never gets wider than the turn has room for.
+      let room = 1e3;
+      if (!flat && n > 4) {
+        const j = Math.min(n-3,Math.max(2,i)), c = marks[j], q = marks[j-2], r = marks[j+2];
+        const u1 = c.x-q.x, v1 = (c.y-q.y)*cos-(c.z-q.z)*sin, u2 = r.x-c.x, v2 = (r.y-c.y)*cos-(r.z-c.z)*sin, l1 = Math.hypot(u1,v1), l2 = Math.hypot(u2,v2);
+        if (l1 > .2 && l2 > .2) room = .42*(l1+l2)/Math.max(1e-3,Math.abs(Math.atan2(u1*v2-v1*u2,u1*u2+v1*v2)));
+      }
+      const fits = room*(1-Math.exp(-half/room));
       this.count += 2;
       // The air carries it off and bends it slowly.
       const up = flat ? 0 : .34*age, wind = flat ? 0 : .32*age;
       for (let v=0;v<2;v++) {
-        const d = (v ? half : -half)+sway, k = (at+v)*3;
+        const d = (v ? fits : -fits)+sway, k = (at+v)*3;
         spot[k] = m.x+sx*d+wind; spot[k+1] = m.y+sy*d+up; spot[k+2] = m.z+sz*d;
       }
       if (i > from) {
@@ -252,9 +276,10 @@ export class Plumes {
     }
   }
 
-  private flame({fume,start}: Plume, marks: readonly Mark[]) {
+  private flame({fume,start,grow}: Plume, marks: readonly Mark[]) {
     const {long,wide,tint} = fume.fire!, n = marks.length, last = marks[n-1], {flow,look,tone} = this;
-    const reach = long*(1+.13*Math.sin(this.clock*61+start)+.07*Math.sin(this.clock*97+start*3));
+    if (last.load < .05) return;
+    const reach = long*grow*(.3+.7*last.load)*(1+.13*Math.sin(this.clock*61+start)+.07*Math.sin(this.clock*97+start*3));
     let from = n-1;
     while (from > 0 && last.way-marks[from].way < reach) from--;
     if (this.count+(n-from)*2 > ROOM) return;
@@ -265,14 +290,14 @@ export class Plumes {
         look[k] = 0; look[k+1] = last.time-m.time; look[k+2] = 10; look[k+3] = 1;
         tone[k] = (tint>>16)/255; tone[k+1] = ((tint>>8)&255)/255; tone[k+2] = (tint&255)/255; tone[k+3] = 1;
       }
-      return [wide,0];
+      return [wide*grow*(.6+.4*last.load),0];
     });
   }
 
   private ribbon(q: Plume) {
     const {fume,start} = q, marks = this.shown(q), n = marks.length;
     if (n < 2 || this.count+n*2 > ROOM) return;
-    const {size,swell,life,tint,opacity,heat = 0,shine,flat = false,fire} = fume, {flow,look,tone} = this;
+    const {swell,life,tint,opacity,heat = 0,shine,flat = false,fire} = fume, size = fume.size*q.grow, {flow,look,tone} = this;
     const r = (tint>>16)/255, g = ((tint>>8)&255)/255, b = (tint&255)/255, fineness = 1/(size+swell*.6+.12);
     // Smoke is as old as the time since the nozzle went by.
     const last = marks[n-1], end = q.marks[q.marks.length-1].time, now = this.clock-(end-last.time);
@@ -286,14 +311,14 @@ export class Plumes {
       const age = Math.max(0,now-m.time), t = Math.min(1,age/life), open = 1-Math.exp(-3*t);
       const wide = broad(m), half = wide*SOFT*(1+(.13*Math.sin(m.way*1.1)+.08*Math.sin(m.way*2.7))*open);
       // The same smoke in more room is thinner.
-      const thin = (size/Math.max(size,wide))**.45;
+      const thin = (size/Math.max(size,wide))**.45*Math.min(1.15,.3+.7*m.load);
       const rim = Math.min((m.way-start)/first,final > 0 ? (last.way-m.way)/final : 1);
       // Fire turns into smoke along its length, not before.
-      const born = fire ? Math.max(loose,Math.min(1,Math.max(0,(last.way-m.way)/fire.long-.12)*1.5)) : 1;
+      const born = fire ? Math.max(loose,Math.min(1,Math.max(0,(last.way-m.way)/(fire.long*q.grow)-.12)*1.5)) : 1;
       for (let v=0;v<2;v++) {
         const k = (at+v)*4;
         flow[k] = v*2-1; flow[k+1] = m.way*fineness; flow[k+2] = t; flow[k+3] = .15*half*fineness+.04;
-        look[k] = light; look[k+1] = age; look[k+2] = heat; look[k+3] = rim;
+        look[k] = light; look[k+1] = age; look[k+2] = heat*Math.min(1,m.load); look[k+3] = rim;
         tone[k] = r; tone[k+1] = g; tone[k+2] = b; tone[k+3] = (shine ? -opacity : opacity)*born*thin;
       }
       return [half,flat ? 0 : (Math.sin(m.way*.61)+.6*Math.sin(m.way*1.37))*swell*.24*open];

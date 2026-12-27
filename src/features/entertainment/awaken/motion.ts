@@ -1,4 +1,5 @@
-import { BOW_GUNS, LAUNCH_TIME, LOFT, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { BOW_GUNS, LAUNCH_TIME, LOFT, SPECS, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { TALL, rising } from './warhead';
 import { elevation, type Actor } from './battle';
 import { Armature, type Ends, type Rig, type Vec } from './rig';
 
@@ -702,9 +703,9 @@ export class Puppet {
     const { part } = this;
     if (part < 0) return;
     if (a.spec.gun === 'nuke') {
-      const lift = ascent(a.cast ? a.cast.end - f.now : Infinity);
+      const lift = rising(a, a.cast, f.now) / TALL;
       const reload = a.cast ? 1 : a.armed ? clamp(1 - a.cooldown / a.spec.cycle, 0, 1) : 0;
-      if (lift >= 60 || !a.armed) arm.hide(part); else arm.set(part, 0, lift - (1 - reload) * 3, 0);
+      if (lift === Infinity || !a.armed) arm.hide(part); else arm.set(part, 0, lift - (1 - reload) * 3, 0);
       return;
     }
     if (a.spec.gun === 'orbital') {

@@ -410,6 +410,10 @@ export const isAA = (k: Kind) => k === 'porcupine' || k === 'artemis' || k === '
 export const seaborne = (k: Kind) => k === 'shipyard' || k === 'bastion';
 export const isShip = (k: Kind) => SPECS[k].group === SHIP;
 export const afloat = (k: Kind) => isShip(k) || seaborne(k);
+// How much larger than life soldiers and vehicles are drawn when the camera,
+// which shows `scale` pixels a metre, is far away. What they fire grows along.
+export const stature = (k: Kind, scale: number) => SPECS[k].group === 0 ? clamp(17/scale,1.1,1.62) :
+  SPECS[k].speed && !SPECS[k].air && !isShip(k) ? clamp(13/scale,1,1.19) : 1;
 export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ? 3.25 : 0;
 
 // Half-extents in world units, measured from the centre of the map.
@@ -427,8 +431,6 @@ export const STRIKE_WARNING = 10;
 // ties up part of the army until it has gone off.
 export const WARHEAD = { cost: 2000, qs: 50, name: { kc: 'Đầu Đạn Hạt Nhân', ld: 'Vệ Tinh Tấn Công' } } as const;
 export const LAUNCH_TIME = 5;
-export const ascent = (remaining: number) => Math.min(75, Math.max(0,LAUNCH_TIME-remaining-.24)**2*12);
-export const descent = (remaining: number) => Math.max(0,remaining)*38;
 // The tip of the missile as it stands in its silo, and its engines.
 export const NOSE = 9.1, BELLS = .86;
 export const BUILD_LIMIT = 2;

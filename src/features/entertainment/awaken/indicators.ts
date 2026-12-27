@@ -1,4 +1,5 @@
 import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp, type Point } from './arsenal';
+import { poseOf } from './warhead';
 import { LOOKS } from './biomes';
 import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
@@ -262,7 +263,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const p = a.cast, t = Math.max(0,p.end - b.time);
     if (a.kind === 'super') {
       if (!b.explored(p)) continue;
-      if (v.inView(p.x,p.z)) readout(ctx,v,p,p.radius,a.side ? '#ff5a45' : amber,a.spec.name,t);
+      if (v.inView(p.x,p.z)) readout(ctx,v,p,p.radius,a.side ? '#ff5a45' : amber,a.spec.name,t,a.spec.gun === 'nuke' ? a : undefined);
       // Far from what the camera shows, but nothing to miss.
       else if (a.side) objective(ctx,v,{ ...p },b.time,{ text:t.toFixed(0)+'s', color:'#ff4a33', waiting:true });
       continue;
@@ -344,11 +345,13 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
 
 // The plate of a targeting computer beside a strike: the grid square, the
 // weapon and the seconds, on a line that comes from the locked brackets.
-function readout(ctx: CanvasRenderingContext2D, v: View, p: Point, radius: number, color: string, weapon: string, left?: number) {
+function readout(ctx: CanvasRenderingContext2D, v: View, p: Point, radius: number, color: string, weapon: string, left?: number, from?: Point) {
   const r = radius*v.scale*LOCK, cx = v.screenX(p.x), cy = v.screenY(p.z), wide = left == null ? 104 : 112, high = left == null ? 32 : 46;
   // To the right as long as there is room for it.
   const flip = cx+r+30+wide > v.width-(v.upright ? 8 : 70) ? -1 : 1;
-  const x0 = cx+flip*r, y0 = cy-r*SIN, top = Math.max(v.upright ? 176 : 58,y0-20-high/2);
+  // Below the brackets when a missile comes in over that corner.
+  const low = from && (from.x-p.x)*flip > 0;
+  const x0 = cx+flip*r, y0 = cy+(low ? r : -r)*SIN, top = clamp(y0+(low ? 20 : -20)-high/2,v.upright ? 176 : 58,v.height-high-(v.upright ? 150 : 72));
   const x1 = clamp(x0+flip*18,flip > 0 ? 0 : wide+8,v.width), y1 = top+high/2, x = flip > 0 ? x1 : x1-wide;
   const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', square = (n: number, half: number) => String(Math.round((n+half)*10)).padStart(4,'0');
   const last = left != null && left < 3 && left*4%1 > .5;
@@ -634,6 +637,29 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.lineWidth = 1.7;
     ctx.beginPath();
     ctx.arc(0,0,r+2.2,-Math.PI/2,-Math.PI/2+Math.PI*2*left);
+    ctx.stroke();
+  }
+  // A nuclear missile on its way, with the path it has left behind.
+  for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) {
+    const p = poseOf(a,a.cast,b.time);
+    if (!p.way || a.side && !b.explored(p)) continue;
+    const color = a.side ? '#ff2a1c' : '#fff2c4';
+    ctx.setTransform(1,0,0,1,width/2,height/2);
+    ctx.strokeStyle = color+'90';
+    ctx.lineWidth = u*1.1;
+    ctx.beginPath();
+    if (!a.side || b.explored(a)) ctx.moveTo(a.x*sx,a.z*sz);
+    ctx.lineTo(p.x*sx,p.z*sz);
+    ctx.stroke();
+    at(p);
+    ctx.rotate(Math.atan2((a.cast.z-a.z)*sz,(a.cast.x-a.x)*sx));
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#1a0d08';
+    ctx.lineWidth = .8;
+    ctx.beginPath();
+    ctx.moveTo(6,0); ctx.lineTo(-3.6,-3.4); ctx.lineTo(-1.8,0); ctx.lineTo(-3.6,3.4);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   }
   // Always red, whatever colour the enemy wears on this map.

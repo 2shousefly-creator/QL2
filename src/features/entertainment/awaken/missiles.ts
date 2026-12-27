@@ -22,7 +22,11 @@ interface Airframe {
   fins: readonly Fins[];
   pods?: readonly Pod[];
 }
-interface Missile extends Airframe { long: number; fume: Fume }
+// `long` and `girth`, half the width of its thickest part, are metres. They are
+// the size of the round as it lies in the tube or on the rail of its launcher,
+// so it always fits the bore it comes out of.
+interface Round extends Airframe { long: number; girth: number }
+interface Missile extends Round { fume: Fume }
 
 // The curve of a nose from where it leaves the body to its tip.
 const nose = (from: number, radius: number, blunt = .5, to = 1): Knot[] =>
@@ -36,120 +40,138 @@ const smoke = (long: number, size: number, swell: number, life: number, tint: nu
 export const MISSILES = {
   // --- Kháng Chiến
   // The grenade of a shoulder launcher: a swollen warhead on a thin motor.
-  rpg: { long:.95, body:[...tube(.03),[.3,.032],[.42,.036],[.5,.095],[.62,.112],[.72,.092],[.9,.03],[.94,.026],[1,.008]],
+  rpg: { long:.82, girth:.056, body:[...tube(.03),[.3,.032],[.42,.036],[.5,.095],[.62,.112],[.72,.092],[.9,.03],[.94,.026],[1,.008]],
     paint:[[0,.42,0x6f6a58],[.4,.5,0x2f3326],[.5,.94,0x7d9440],[.6,.65,0xe0452a],[.93,1,0x3d423a]],
     fins:[{ root:[.02,.1], tip:[0,.05], span:.13, color:0x9a9684 }],
-    fume:smoke(.95,.07,.24,1,0xcfc9bd,.62,[1,.15,0xff8430]) },
+    fume:smoke(.82,.055,.22,1,0xcfc9bd,.62,[1.05,.13,0xff8430]) },
   // A truck battery's heavy round: long narrow wings and big tail fins.
-  buk: { long:1.75, body:[...tube(.052),...nose(.74,.052,.25)],
+  buk: { long:1.67, girth:.076, body:[...tube(.052),...nose(.74,.052,.25)],
     paint:[[0,.74,0xe6e0d0],[.06,.09,0xd8432a],[.64,.68,0xd8432a],[.75,1,0xe04a2c]],
     fins:[{ root:[.24,.66], tip:[.27,.44], span:.135, color:0x6f7848 },{ root:[.02,.13], tip:[0,.07], span:.16, color:0x6f7848 }],
-    fume:smoke(1.75,.12,.46,2,0xdcd3c4,.74,[2.2,.29,0xff8a35]) },
+    fume:smoke(1.67,.095,.44,2,0xdcd3c4,.74,[2.4,.24,0xff8a35]) },
   // Two stages: a fat booster with paddle fins behind a slim dart.
-  volga: { long:1.8, body:[...tube(.072),[.34,.072],[.39,.042],...nose(.78,.042,.2)],
+  volga: { long:1.36, girth:.064, body:[...tube(.072),[.34,.072],[.39,.042],...nose(.78,.042,.2)],
     paint:[[0,.36,0x616c44],[.3,.34,0xd9d2bf],[.36,.8,0xb7a26c],[.52,.56,0xe6dcc6],[.8,1,0xd03c22]],
     fins:[{ root:[.02,.22], tip:[.02,.2], span:.19, color:0x525d38 },{ root:[.44,.6], tip:[.43,.49], span:.15, color:0x7d7a4c },
       { root:[.8,.86], tip:[.79,.82], span:.085, color:0x8b2a1e }],
-    fume:smoke(1.8,.15,.52,2.1,0xcabdaa,.78,[2.7,.36,0xff7426],.7) },
+    fume:smoke(1.36,.11,.48,2.1,0xcabdaa,.78,[2.5,.27,0xff7426],.7) },
   // Four ramjet ducts around a needle of a nose.
-  ramjet: { long:1.6, body:[...tube(.05),...nose(.68,.05,.05)],
+  ramjet: { long:1, girth:.05, body:[...tube(.05),...nose(.68,.05,.05)],
     paint:[[0,.68,0xe6dfcf],[.03,.08,0xa8321f],[.62,.66,0xa8321f],[.72,1,0xe2502c]],
     fins:[{ root:[.03,.16], tip:[0,.08], span:.17, color:0x7a8352 },{ root:[.4,.6], tip:[.4,.46], span:.16, color:0x7a8352 }],
     pods:[0,1,2,3].map(i => ({ from:.1, to:.58, radius:.022, off:.062, turn:.35+i*Math.PI/2, color:0x9c2f1f })),
-    fume:smoke(1.6,.1,.4,1.7,0xd6cbbb,.64,[2.6,.26,0xffb24e]) },
+    fume:smoke(1,.075,.36,1.7,0xd6cbbb,.64,[2.1,.2,0xffb24e]) },
   // Unguided, from the pods of a helicopter.
-  hydra: { long:1.05, body:[...tube(.036),[.62,.036],[.66,.042],...nose(.8,.042,.4)],
+  hydra: { long:.66, girth:.036, body:[...tube(.036),[.62,.036],[.66,.042],...nose(.8,.042,.4)],
     paint:[[0,.62,0x75805a],[.1,.13,0x20231c],[.62,1,0x9c3a22],[.95,1,0xc9c3b0]],
     fins:[{ root:[0,.07], tip:[-.02,.02], span:.12, color:0x8d8f80 }],
-    fume:smoke(1.05,.055,.2,.85,0xbfb9ae,.52,[1.15,.14,0xff8e3c]) },
+    fume:smoke(.66,.042,.18,.85,0xbfb9ae,.52,[1,.115,0xff8e3c]) },
   // A dogfight missile: double canards in front of large tail wings.
-  archer: { long:1.12, body:[...tube(.045),...nose(.84,.045,.8)],
+  archer: { long:.86, girth:.042, body:[...tube(.045),...nose(.84,.045,.8)],
     paint:[[0,.84,0xd5d3c8],[.14,.18,0xb9301e],[.56,.6,0xb9301e],[.84,.95,0x7d2018],[.95,1,0x14181a]],
     fins:[{ root:[.02,.24], tip:[0,.1], span:.17, color:0xb4b2a6 },{ root:[.7,.78], tip:[.69,.73], span:.13, color:0x8b2a1e },
       { root:[.8,.86], tip:[.8,.83], span:.085, color:0x55584e }],
-    fume:smoke(1.12,.075,.27,1.15,0xdad6cd,.58,[1.6,.19,0xff9340]) },
+    fume:smoke(.86,.06,.26,1.15,0xdad6cd,.58,[1.5,.16,0xff9340]) },
   // The heaviest warhead of the army, bulging over its motor.
-  thermo: { long:2.7, body:[...tube(.066),[.5,.066],[.57,.098],...nose(.8,.098,.55)],
+  thermo: { long:2.86, girth:.286, body:[...tube(.066),[.5,.066],[.57,.098],...nose(.8,.098,.55)],
     paint:[[0,.56,0xeae6da],[.06,.1,0xd8432a],[.4,.425,0x26241f],[.425,.45,0xf0b52e],[.45,.475,0x26241f],[.475,.5,0xf0b52e],[.5,.525,0x26241f],[.56,1,0xd63f1f],[.64,.67,0xf0b52e],[.93,1,0x2b2824]],
     fins:[{ root:[.02,.24], tip:[-.02,.1], span:.17, color:0xcf4124 },{ root:[.3,.4], tip:[.29,.33], span:.11, color:0xcf4124 }],
-    fume:smoke(2.7,.24,.82,2.7,0xa89a89,.86,[4,.58,0xff6418],.85) },
+    fume:smoke(2.86,.24,.82,2.7,0xa89a89,.86,[4.2,.58,0xff6418],.85) },
   // Barrage rockets, slender as an arrow, with folded tail blades.
-  grad: { long:1.25, body:[...tube(.034),[.66,.034],[.67,.04],...nose(.82,.04,.35)],
+  grad: { long:1.15, girth:.062, body:[...tube(.034),[.66,.034],[.67,.04],...nose(.82,.04,.35)],
     paint:[[0,.66,0x7e8654],[.05,.08,0x1f221a],[.44,.47,0xc9bf9f],[.66,.95,0xa9341f],[.95,1,0x8d9090]],
     fins:[{ root:[0,.1], tip:[-.015,.04], span:.095, color:0x35392a, roll:.9 }],
-    fume:smoke(1.25,.075,.3,1.35,0xbdb09c,.56,[1.5,.18,0xff7a26]) },
+    fume:smoke(1.15,.07,.3,1.35,0xbdb09c,.56,[1.55,.18,0xff7a26]) },
   // A cruise missile: a cigar with straight wings and a scoop below.
-  kalibr: { long:2.2, body:[[0,.026],[.06,.046],[.12,.052],...nose(.86,.052,.75)],
+  kalibr: { long:1.6, girth:.08, body:[[0,.026],[.06,.046],[.12,.052],...nose(.86,.052,.75)],
     paint:[[0,.86,0xb8b9ae],[.1,.13,0x8b2a1e],[.6,.64,0x8b2a1e],[.86,1,0xa22e1e]],
     fins:[{ root:[.4,.52], tip:[.32,.39], span:.19, color:0x8f9186, count:2, roll:.62 },{ root:[.03,.12], tip:[0,.06], span:.12, color:0x6d2018 }],
     pods:[{ from:.3, to:.44, radius:.02, off:.056, turn:-1.2, color:0x33352f }],
-    fume:smoke(2.2,.11,.42,1.9,0xd0c9be,.56,[1.9,.24,0xffa24a],.6) },
+    fume:smoke(1.6,.095,.42,1.9,0xd0c9be,.56,[1.9,.22,0xffa24a],.6) },
   // --- Liên Đoàn
   // Man-portable: eight wings around the middle, a blue tip.
-  javelin: { long:.98, body:[...tube(.056),...nose(.8,.056,.35)],
+  javelin: { long:.72, girth:.038, body:[...tube(.056),...nose(.8,.056,.35)],
     paint:[[0,.8,0x55626c],[.12,.17,0x4a9cf0],[.56,.8,0xe8edf0],[.8,1,0x4a9cf0]],
     fins:[{ root:[.4,.54], tip:[.36,.42], span:.15, color:0x39434b },{ root:[.02,.1], tip:[-.02,.04], span:.14, color:0x9fb0bb }],
-    fume:smoke(.98,.05,.19,.85,0xeef2f5,.46,[.95,.13,0xffc27a],.35) },
+    fume:smoke(.72,.04,.18,.85,0xeef2f5,.46,[.95,.11,0xffc27a],.35) },
   // An interceptor that hits by itself: a needle with tiny fins.
-  patriot: { long:1.7, body:[...tube(.041),...nose(.66,.041,.08)],
+  patriot: { long:1.08, girth:.05, body:[...tube(.041),...nose(.66,.041,.08)],
     paint:[[0,.66,0xf0f3f5],[.06,.1,0x2f6fce],[.4,.43,0x2f6fce],[.6,.64,0x2c333a],[.66,1,0x86bdee]],
     fins:[{ root:[.02,.12], tip:[0,.05], span:.115, color:0xc9d3da },{ root:[.3,.44], tip:[.31,.36], span:.075, color:0xdfe6ea }],
-    fume:smoke(1.7,.09,.36,1.8,0xf6f9fb,.72,[2.5,.23,0xffdc9c],.4) },
+    fume:smoke(1.08,.07,.35,1.8,0xf6f9fb,.72,[2.4,.19,0xffdc9c],.4) },
   // A slim dart with long strakes on a short booster.
-  aster: { long:1.55, body:[...tube(.062),[.24,.062],[.29,.038],...nose(.82,.038,.2)],
+  aster: { long:1.05, girth:.044, body:[...tube(.062),[.24,.062],[.29,.038],...nose(.82,.038,.2)],
     paint:[[0,.27,0xdfe5e9],[.18,.215,0x2f6fce],[.27,.82,0x4a78c8],[.76,.79,0xe8edf0],[.82,1,0x22386b]],
     fins:[{ root:[.02,.11], tip:[0,.05], span:.15, color:0x9fb0bd },{ root:[.33,.7], tip:[.36,.6], span:.09, color:0x6f9be0 },
       { root:[.3,.35], tip:[.28,.31], span:.11, color:0xdfe5e9 }],
-    fume:smoke(1.55,.085,.34,1.6,0xeef3f7,.66,[2.1,.22,0xffcf86],.4) },
+    fume:smoke(1.05,.065,.33,1.6,0xeef3f7,.66,[2,.18,0xffcf86],.4) },
   // The close defence of a platform: short, ivory, two canards.
-  ram: { long:1.2, body:[...tube(.044),...nose(.86,.044,.85)],
+  ram: { long:.82, girth:.042, body:[...tube(.044),...nose(.86,.044,.85)],
     paint:[[0,.86,0xeae6d6],[.3,.34,0x2f6fce],[.68,.71,0x2f6fce],[.86,1,0xf2b152]],
     fins:[{ root:[.02,.1], tip:[0,.04], span:.12, color:0xb7bdbd },{ root:[.72,.77], tip:[.71,.73], span:.11, color:0x4b5a66, count:2, roll:.9 }],
-    fume:smoke(1.2,.065,.26,1.15,0xf0f2f2,.56,[1.45,.16,0xffc173],.4) },
+    fume:smoke(.82,.055,.25,1.15,0xf0f2f2,.56,[1.45,.145,0xffc173],.4) },
   // A drone's hunter: dark and stubby, a glass eye in front.
-  hellfire: { long:1.05, body:[...tube(.056),...nose(.86,.056,.97)],
+  hellfire: { long:.62, girth:.041, body:[...tube(.056),...nose(.86,.056,.97)],
     paint:[[0,.86,0x3d474f],[.24,.27,0xe0b32f],[.5,.54,0x4aa3ff],[.86,1,0x7fb6d8]],
     fins:[{ root:[.02,.22], tip:[.02,.12], span:.125, color:0x343d44 },{ root:[.7,.77], tip:[.69,.73], span:.095, color:0x55636d }],
-    fume:smoke(1.05,.045,.17,.8,0xdfe6ea,.4,[1.2,.15,0xffb06a],.35) },
+    fume:smoke(.62,.038,.16,.8,0xdfe6ea,.4,[1.15,.13,0xffb06a],.35) },
   // An air-to-air missile with a white radome and two intakes.
-  meteor: { long:1.2, body:[...tube(.044),...nose(.72,.044,.15)],
+  meteor: { long:.84, girth:.041, body:[...tube(.044),...nose(.72,.044,.15)],
     paint:[[0,.72,0x9fb1c0],[.1,.13,0x2f6fce],[.64,.72,0x2f6fce],[.72,1,0xf4f7f9]],
     fins:[{ root:[.02,.14], tip:[0,.06], span:.15, color:0x6f8496 }],
     pods:[-.75,.75].map(turn => ({ from:.12, to:.56, radius:.022, off:.052, turn:turn-Math.PI/2, color:0x4e606f })),
-    fume:smoke(1.2,.05,.2,.95,0xe6f1fa,.42,[1.8,.17,0x9ed2ff],.3) },
+    fume:smoke(.84,.045,.2,.95,0xe6f1fa,.42,[1.75,.15,0x9ed2ff],.3) },
   // A guided barrage rocket: white, with small canards behind the tip.
-  gmlrs: { long:1.35, body:[...tube(.047),...nose(.78,.047,.12)],
+  gmlrs: { long:1.25, girth:.07, body:[...tube(.047),...nose(.78,.047,.12)],
     paint:[[0,.78,0xeef1f3],[.12,.15,0x20272d],[.5,.58,0x2f6fce],[.78,1,0xf2a540]],
     fins:[{ root:[0,.09], tip:[-.02,.03], span:.12, color:0xaab6bf },{ root:[.82,.87], tip:[.8,.83], span:.085, color:0x2f6fce }],
-    fume:smoke(1.35,.085,.33,1.4,0xf3f4f3,.6,[1.7,.21,0xffa65a]) },
+    fume:smoke(1.25,.08,.33,1.4,0xf3f4f3,.6,[1.8,.2,0xffa65a]) },
   // The shoulder missiles of the walker: blunt, with a ring of blue light.
-  titan: { long:1.05, body:[...tube(.07),[.2,.07],[.24,.058],...nose(.7,.07,.6)],
+  titan: { long:.62, girth:.041, body:[...tube(.07),[.2,.07],[.24,.058],...nose(.7,.07,.6)],
     paint:[[0,.7,0xe9eef2],[.2,.27,0x55c8ff],[.58,.62,0x55c8ff],[.7,1,0x2b3947]],
     fins:[{ root:[.02,.2], tip:[-.02,.08], span:.15, color:0x3d5872 }],
-    fume:smoke(1.05,.06,.24,1,0xe4eef7,.5,[1.5,.19,0x7cc4ff],-.35) },
+    fume:smoke(.62,.05,.23,1,0xe4eef7,.5,[1.4,.16,0x7cc4ff],-.35) },
   // The fleet's shield: long strakes and a dark radome.
-  essm: { long:1.5, body:[...tube(.05),[.2,.05],[.23,.056],...nose(.8,.056,.2)],
+  essm: { long:1.22, girth:.049, body:[...tube(.05),[.2,.05],[.23,.056],...nose(.8,.056,.2)],
     paint:[[0,.8,0xd3dade],[.05,.09,0x27323b],[.2,.23,0x27323b],[.7,.735,0xe0a92f],[.8,1,0x35434e]],
     fins:[{ root:[.26,.68], tip:[.31,.6], span:.1, color:0xa5b2bb },{ root:[.02,.12], tip:[-.01,.05], span:.15, color:0x4a5b69 }],
-    fume:smoke(1.5,.08,.32,1.5,0xf0f4f6,.62,[2,.21,0xffcb80],.4) },
+    fume:smoke(1.22,.07,.32,1.5,0xf0f4f6,.62,[2,.18,0xffcb80],.4) },
   // --- What drops or swims
   // Torpedoes on their way from the tube to the water.
-  eel: { long:1.5, body:[[0,.012],[.06,.02],[.2,.05],...nose(.88,.05,.97)],
+  eel: { long:1.45, girth:.085, body:[[0,.012],[.06,.02],[.2,.05],...nose(.88,.05,.97)],
     paint:[[0,.08,0xc08a3c],[.08,.88,0x55603a],[.66,.7,0xb9301e],[.88,1,0x7d2018]],
     fins:[{ root:[.08,.18], tip:[.07,.12], span:.075, color:0x3c4429 },{ root:[.01,.035], tip:[.005,.03], span:.055, color:0xd19a48, roll:.2 }],
-    fume:{ back:.75, size:.1, swell:.2, life:.5, tint:0xf2fbff, opacity:.3 } },
-  mark: { long:1.3, body:[[0,.02],[.05,.03],[.16,.058],...nose(.9,.058,.97)],
+    fume:{ back:.725, size:.1, swell:.2, life:.5, tint:0xf2fbff, opacity:.3 } },
+  mark: { long:1.3, girth:.066, body:[[0,.02],[.05,.03],[.16,.058],...nose(.9,.058,.97)],
     paint:[[0,.07,0x9aa4aa],[.07,.9,0x4b80b8],[.3,.34,0xeef2f4],[.6,.63,0x24435f],[.9,1,0xe8a23a]],
     fins:[{ root:[.06,.15], tip:[.05,.1], span:.085, color:0xd8dfe3 }],
     fume:{ back:.65, size:.1, swell:.2, life:.5, tint:0xf2fbff, opacity:.3 } },
   // A gliding bomb with a guidance tail.
-  glide: { long:1.6, body:[[0,.05],[.06,.054],[.2,.05],[.3,.085],[.55,.098],...nose(.62,.098,.2)],
+  glide: { long:1.1, girth:.11, body:[[0,.05],[.06,.054],[.2,.05],[.3,.085],[.55,.098],...nose(.62,.098,.2)],
     paint:[[0,.24,0xc9d2d8],[.24,.86,0x5d6b76],[.78,.815,0xe5b62e],[.86,1,0x2b353d]],
     fins:[{ root:[.02,.16], tip:[-.02,.07], span:.17, color:0x3f8fe0 },{ root:[.34,.72], tip:[.38,.6], span:.13, color:0x46535d }],
-    fume:{ back:.8, size:.05, swell:.12, life:.4, tint:0xe8f0f5, opacity:.22 } },
+    fume:{ back:.55, size:.05, swell:.12, life:.4, tint:0xe8f0f5, opacity:.22 } },
 } satisfies Record<string, Missile>;
+// What comes out of a barrel. Shells are blunt and heavy with a copper band,
+// darts long and thin with fins at the end.
+const SHELLS = {
+  he: { long:.62, girth:.085, body:[[0,.105],[.07,.13],[.5,.13],...nose(.5,.13,.3)],
+    paint:[[0,.5,0xa8672f],[0,.09,0xff9a3c],[.09,.17,0xf0b45a],[.42,.47,0xe2492a],[.5,.9,0xc25a24],[.9,1,0xffe08a]], fins:[] },
+  ap: { long:.44, girth:.055, body:[[0,.1],[.08,.125],[.52,.125],...nose(.52,.125,.6)],
+    paint:[[0,.52,0xc06a34],[.1,.19,0xf0b45a],[.52,1,0xffa45a]], fins:[] },
+  dart: { long:.86, girth:.05, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
+    paint:[[0,.8,0xd9b48e],[.16,.22,0xe0452a],[.8,1,0xffc27a]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.14, color:0xb23a22 }] },
+  lance: { long:.86, girth:.05, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
+    paint:[[0,.8,0xdfe7ee],[.16,.22,0x2f6fce],[.8,1,0x9fd8ff]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.14, color:0x4a78c8 }] },
+  hvp: { long:.52, girth:.045, body:[[0,.09],[.06,.1],[.45,.1],...nose(.45,.1,.1)],
+    paint:[[0,.45,0xe6ecf1],[.08,.16,0xe0a92f],[.3,.35,0x2f6fce],[.45,1,0x4a6b94]], fins:[{ root:[0,.12], tip:[-.03,.04], span:.2, color:0x93a5b3 }] },
+  egg: { long:.24, girth:.06, body:[[0,.12],[.1,.2],[.5,.25],...nose(.5,.25,.8)],
+    paint:[[0,.12,0xc9cfd3],[.12,1,0x3f5568],[.5,.6,0x63c4ff]], fins:[] },
+} satisfies Record<string, Round>;
+export type Shell = keyof typeof SHELLS;
 export type Make = keyof typeof MISSILES;
-const MAKES = Object.keys(MISSILES) as Make[];
+const ROUNDS: Record<string, Round> = { ...MISSILES, ...SHELLS };
+const MAKES = Object.keys(ROUNDS);
 
 const ROCKETS: Partial<Record<Shot['source']['kind'], Make>> = {
   scorpion:'rpg', porcupine:'buk', dragonfly:'hydra', tyr:'javelin', artemis:'patriot', horus:'hellfire', atlas:'titan', neptune:'essm',
@@ -190,7 +212,10 @@ const split = (hex: number) => [(hex>>16)/255,((hex>>8)&255)/255,(hex&255)/255];
 function picture() {
   const data = new Uint8Array(W*COLUMNS*H*ROWS*4), out = [0,0,0], SUB = 2;
   for (const [cell,make] of MAKES.entries()) {
-    const {body,paint,fins,pods = []}: Airframe = MISSILES[make], left = cell%COLUMNS*W, top = Math.floor(cell/COLUMNS)*H;
+    const {long,girth,body,paint,...rest} = ROUNDS[make], left = cell%COLUMNS*W, top = Math.floor(cell/COLUMNS)*H;
+    // Everything across the axis is drawn to the girth it should have.
+    const broad = girth/(long*STOUT*Math.max(...body.map(([,r]) => r)));
+    const fins = rest.fins.map(f => ({ ...f, span:f.span*broad })), pods = (rest.pods ?? []).map(p => ({ ...p, radius:p.radius*broad, off:p.off*broad }));
     const coats = paint.map(([from,to,color]) => ({ from, to, rgb:split(color) }));
     // Everything around the body: which way it stands, up and to the viewer.
     const blades = fins.flatMap(({root,tip,span,color,count = 4,roll = .52}) => Array.from({ length:count },(_,i) => {
@@ -205,7 +230,7 @@ function picture() {
       let i = 1;
       while (i < body.length-1 && body[i][0] < x) i++;
       const [a,r] = body[i-1], [b,s] = body[i], k = (x-a)/(b-a || 1);
-      return [r+(s-r)*Math.min(1,Math.max(0,k)),(s-r)/(b-a || 1)];
+      return [(r+(s-r)*Math.min(1,Math.max(0,k)))*broad,(s-r)*broad/(b-a || 1)];
     };
     for (let i=0;i<W;i++) {
       const x = ((i+.5)/W-.5)*ROOM+.5, [radius,slope] = profile(x);
@@ -257,7 +282,7 @@ let sheet: T.DataTexture | null = null;
 
 // How long the shutter stays open. Whatever moves is drawn at every place it
 // was in during that time.
-const SHUTTER = 1/64;
+const SHUTTER = 1/50;
 const MOST = 320;
 
 export class Missiles {
@@ -333,14 +358,15 @@ export class Missiles {
     scene.add(mesh);
   }
 
-  // `angle` is the way it points on the screen and `pace` how fast it crosses
-  // the screen, in metres a second.
-  draw(make: Make, x: number, y: number, z: number, angle: number, pace: number) {
+  // `angle` is the way it points on the screen, `pace` how fast it crosses the
+  // screen in metres a second and `grow` how much larger than life it is. What
+  // trails off behind it is lit in `tint`, and at most `smear` lengths long.
+  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = .62) {
     if (this.length >= MOST) return;
-    const i = this.length++, {long,fume}: Missile = MISSILES[make], tint = fume.fire?.tint ?? 0;
+    const i = this.length++, long = ROUNDS[make].long*grow;
     this.place.setXYZW(i,x,y,z,angle);
     // The light always comes from the upper left.
-    this.form.setXYZW(i,MAKES.indexOf(make),long,Math.min(pace*SHUTTER,long*.55),Math.cos(angle)*.88+Math.sin(angle)*.47 < 0 ? -1 : 1);
+    this.form.setXYZW(i,MAKES.indexOf(make),long,Math.min(pace*SHUTTER,long*smear),Math.cos(angle)*.88+Math.sin(angle)*.47 < 0 ? -1 : 1);
     this.glow.setXYZW(i,(tint>>16)/255,((tint>>8)&255)/255,(tint&255)/255,tint ? 1 : 0);
   }
 

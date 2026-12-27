@@ -103,6 +103,7 @@ export class AudioBus {
         return;
       case 'ruin': this.play(e.wreck?.spec.group === 0 ? 'thud' : e.size > 2 || e.wreck?.spec.size ? 'boom' : 'blast',pan); return;
       case 'shot': {
+        if (gun === 'nuke') { this.play('doom',pan*.5,.8); this.play('engine',pan,2.4); return; }
         const sound: Sound = gun === 'burst' ? 'burst' : gun === 'sniper' ? 'sniper' : gun === 'flame' ? 'flame' :
           gun === 'howitzer' || gun === 'naval' ? 'heavy' : gun === 'pulse' ? 'zap' :
           gun === 'rocket' || gun === 'salvo' || gun === 'plasma' || gun === 'nova' || gun === 'fusion' || gun === 'torpedo' || gun === 'drone' || gun === 'cruise' ? 'engine' : 'gun';

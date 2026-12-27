@@ -7,6 +7,7 @@ import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { targetsOf } from './rules';
 import { View, COS, SIN } from './view';
+import { poseOf } from './warhead';
 import type { AudioBus } from './audio';
 import { Sightings } from './sightings';
 import { freeze, storeMatch, type Saved } from './snapshot';
@@ -97,6 +98,8 @@ export class Commander {
   readonly groups: Actor[][] = Array.from({length:GROUPS},() => []);
   // Where the camera is easing to. Any hand on the map takes over.
   private glide: Point | null = null;
+  // The silo whose missile the camera flies along with.
+  chased: Actor | null = null;
   // Keeps floating menus pinned to the ground between HUD refreshes.
   pin: (() => void) | null = null;
   placement: Placement | null = null;
@@ -208,7 +211,10 @@ export class Commander {
     if (dx || dy) this.look({ x:v.x+dx/v.scale, z:v.z+dy/(v.scale*SIN) });
   }
 
-  look(p: Point) { this.glide = { x:p.x, z:p.z }; }
+  look(p: Point) { this.chased = null; this.glide = { x:p.x, z:p.z }; }
+
+  // Ride along with a missile from its silo to where it hits.
+  chase(a: Actor) { this.chased = this.chased === a ? null : a; this.refresh(); }
 
   // The device was turned. Drop any half-made gesture and keep what the
   // player was working on inside the reshaped view.
@@ -453,10 +459,19 @@ export class Commander {
 
   // Camera easing and edge scrolling, once per frame.
   drive(dt: number) {
-    const v = this.view, goal = this.glide;
+    const v = this.view, silo = this.chased;
+    if (silo) {
+      if (this.touches.size || !silo.cast) { this.chased = null; this.refresh(); }
+      else {
+        // It stays a little behind the middle, with the way ahead in sight.
+        const p = poseOf(silo,silo.cast,this.b.time), lead = clamp(v.width/v.scale*.14,2,8);
+        this.glide = { x:p.x+p.dx*lead, z:p.z-p.y*COS/SIN*.8+p.dz*lead };
+      }
+    }
+    const goal = this.glide;
     if (this.touches.size) this.glide = null;
     else if (goal) {
-      const step = 1-Math.exp(-dt*9), x = v.x, z = v.z;
+      const step = 1-Math.exp(-dt*(silo ? 5 : 9)), x = v.x, z = v.z;
       v.pan(x+(goal.x-x)*step,z+(goal.z-z)*step);
       if (Math.hypot(v.x-x,v.z-z) < .02) this.glide = null;
     }
@@ -753,7 +768,7 @@ export class Commander {
       if (this.paused) return;
       this.previousTap = null;
       const rect = mini.getBoundingClientRect();
-      this.glide = null;
+      this.glide = this.chased = null;
       const p = { x: clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1) * X,
         z: clamp((e.clientY - rect.top) / rect.height * 2 - 1, -1, 1) * Z };
       if (this.mode === 'skill') {

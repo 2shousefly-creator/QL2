@@ -1,5 +1,5 @@
 import React from 'react';
-import { Ban } from 'lucide-react';
+import { Ban, Video } from 'lucide-react';
 import type { Faction } from './arsenal';
 import { ready } from './battle';
 import { loaded } from './combat';
@@ -28,7 +28,8 @@ export function QuickActions({ cmd }: { cmd: Commander }) {
   const own = cmd.b.actors.filter(a => !a.side && ready(a));
   const count = own.filter(a => a.noFire).length;
   const skills = own.filter(loaded);
-  if (!count && !skills.length) return null;
+  const flying = own.filter(a => a.cast && a.spec.gun === 'nuke');
+  if (!count && !skills.length && !flying.length) return null;
   return <div className="aw-quick" role="group" aria-label="Lệnh nhanh">
     {skills.map(a => {
       const state = a.noFire ? 'Ngừng bắn' : '', label = a.spec.name + ' · ' + (state || 'Khai hỏa');
@@ -37,6 +38,9 @@ export function QuickActions({ cmd }: { cmd: Commander }) {
         <Emblem faction={a.faction}/><span>{state || 'Khai hỏa'}</span>
       </button>;
     })}
+    {flying.map(a => <button key={a.id} className="aw-shortcut" data-super data-flying aria-pressed={cmd.chased === a}
+      title="Camera bay theo tên lửa" aria-label="Theo dõi tên lửa hạt nhân" onClick={() => cmd.chase(a)}>
+      <Video/><span>Theo dõi</span></button>)}
     {!!count && <button className="aw-release" onClick={()=>cmd.toggleCease(true)}
       aria-label={'Hủy Ngừng bắn cho '+count+' quân'} title="Cho phép tất cả khai hỏa">
       <Ban size={15}/><span>Ngừng bắn</span><b>{count}</b>

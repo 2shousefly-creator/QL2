@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { NOSE, SPECS, X, Z, descent, clamp, isShip, storey, type Kind, type Side, type Faction } from './arsenal';
+import { SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
@@ -21,6 +21,8 @@ import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
 import { Strikes, type Aim } from './strike';
 import { Wakes } from './wake';
+import { CLIMB, poseOf } from './warhead';
+import { Warheads } from './warheads';
 
 type Batch = Troupe & { puppet: Puppet; fit: number };
 // Seconds a wreck stays: men, vehicles, special vehicles, helicopters,
@@ -91,6 +93,7 @@ export class Battlefield {
   private sun = new T.DirectionalLight();
   private landscape: Canyon;
   private vfx: Effects;
+  private warheads: Warheads;
   private scars: Scars;
   private wasteland: Wasteland;
   private wakes: Wakes;
@@ -163,6 +166,7 @@ export class Battlefield {
     }
     this.mines = new Minefield(this.scene,this.material);
     this.strikes = new Strikes(this.scene,land.field,this.landscape.sea);
+    this.warheads = new Warheads(this.scene,this.bones.map,this.depth,this.sky.texture,light,new T.Vector3(SUN_X,SUN_Y,SUN_Z));
     this.camera.rotation.x = -PITCH;
   }
 
@@ -250,8 +254,8 @@ export class Battlefield {
     const aim = a.oldAim + (a.aim-a.oldAim)*alpha;
     const yaw = spec.size && a.kind !== 'shipyard' ? a.side ? Math.PI : 0 : a.oldYaw + (a.yaw-a.oldYaw)*alpha;
     // Readable silhouettes at overview zoom without changing collision or range.
-    const fit = spec.size ? batch.fit*spec.radius/SPECS[a.kind].radius : walking ? clamp(17/this.view.scale,1.1,1.62) :
-      spec.speed && !air && !ship ? clamp(13/this.view.scale,1,1.19) : parkingScale(a);
+    const fit = spec.size ? batch.fit*spec.radius/SPECS[a.kind].radius : 
+      spec.speed && !air && !ship ? stature(a.kind,this.view.scale) : parkingScale(a);
     const m = this.transform, jet = spec.group === 4, sag = jet ? (a.oldLift-a.lift)*(1-alpha) : 0,
       hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;
     let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
@@ -372,6 +376,7 @@ export class Battlefield {
     this.mines.draw(b,now,v);
     this.strikes.draw(b,now,v.inView,aim);
     this.wakes.render(this.renderer,cam,v,SIN);
+    this.warheads.render(this.renderer);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam,v.scale);
   }
@@ -381,6 +386,7 @@ export class Battlefield {
   private draw(b: Battle, delay: number, plan: Placement | null) {
     const v = this.view, now = b.time+delay;
     this.firing.clear();
+    this.vfx.scale = v.scale;
     const launch = (s: Shot) => {
       if (s.age+delay < 0 || s.age > .2 || this.vfx.muzzles.has(s)) return;
       const list = this.firing.get(s.source);
@@ -402,10 +408,10 @@ export class Battlefield {
       if (age >= REST[a.spec.group]) this.wrecks.splice(i,1);
       else if (v.inView(a.x,a.z) && (!a.side || b.lit(a))) this.drawActor(a,1,now,false,Math.max(.001,age));
     }
-    // The descending warhead is visible at the target even when the silo
-    // lies outside the camera or the attacker is concealed.
-    for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast && b.explored(a.cast) &&
-        v.inView(a.cast.x,a.cast.z) && a.cast.end-now < 1.65) this.drawWarhead(a,now);
+    // A nuclear missile in the air belongs to nobody on the ground: it is seen
+    // even when its silo is far away or out of sight.
+    this.warheads.begin();
+    for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) this.drawWarhead(b,a,now);
     for (const {actor,time} of b.recon.buildings.values())
       if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
     this.drawPreview(b,plan);
@@ -413,20 +419,15 @@ export class Battlefield {
     this.bones.upload();
   }
 
-  private drawWarhead(a: Actor, now: number) {
-    const { mesh, address, puppet } = this.batch(a.kind,a.side,a.faction), base = this.bones.reserve(puppet.rig.bones.length), index = mesh.count;
-    if (base < 0 || index >= address.count) return;
+  private drawWarhead(b: Battle, a: Actor, now: number) {
+    const p = poseOf(a,a.cast!,now), v = this.view;
+    if (p.way < CLIMB || a.side && !b.explored(p) || !v.inView(p.x,p.z-p.y*COS/SIN)) return;
+    const {puppet,fit} = this.batch(a.kind,a.side,a.faction), base = this.bones.reserve(puppet.rig.bones.length);
+    if (base < 0) return;
     puppet.only('part');
     puppet.arm.write(this.bones.buffer,base);
-    const m = this.transform, cast = a.cast!;
-    m.rotation.set(Math.PI,0,0);
-    m.position.set(cast.x,descent(cast.end-now)+NOSE,cast.z);
-    m.scale.setScalar(1);
-    m.updateMatrix();
-    mesh.setMatrixAt(index,m.matrix);
-    mesh.setColorAt(index,normal);
-    address.setX(index,base);
-    mesh.count++;
+    const name = skinKey(a.kind,a.faction);
+    this.warheads.add(name+a.side,this.skins.get(name)!,a.side,base,p,fit);
   }
 
   private upload(mesh: T.InstancedMesh, address: T.InstancedBufferAttribute) {
@@ -457,6 +458,7 @@ export class Battlefield {
     this.landscape.dispose();
     this.wakes.dispose();
     this.vfx.cataclysm.dispose();
+    this.warheads.dispose();
     this.stroke.dispose();
     this.bones.dispose();
     this.depth.dispose();

@@ -19,6 +19,7 @@ import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { NEAR, POST, Sight, facing, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
+import { progress } from './ballistics';
 import { Landscape } from './landscape';
 import {
   LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, discovery, domeActive, fire, fixed, flat, promote, rangeOf, suppress, swims,
@@ -123,11 +124,11 @@ export function flight(shot: Shot, delay: number) {
   // Guided rounds interpolate only the last fixed simulation step.
   const span = clamp(shot.age,1e-6,STEP);
   const elapsed = shot.age + delay - (shot.gun === 'plasma' ? STEP : 0);
-  const t = clamp(shot.mode === 'guided' ? 1+(delay-STEP)/span : elapsed/shot.duration, 0, 1);
+  const t = shot.mode === 'guided' ? clamp(1+(delay-STEP)/span,0,1) : progress(shot,elapsed);
   const dx = shot.toX - shot.fromX, dz = shot.toZ - shot.fromZ;
   if (shot.gun === 'cruise') {
     // Straight up out of the hull, over in a bow and down on the target.
-    const u = t*(.5+.5*t), v = 1-u, rise = v*v*v, bow = 3*v*v*u, dive = 3*v*u*u, end = u*u*u, far = dive*.74+end;
+    const u = t, v = 1-u, rise = v*v*v, bow = 3*v*v*u, dive = 3*v*u*u, end = u*u*u, far = dive*.74+end;
     shot.x = shot.fromX+dx*far;
     shot.z = shot.fromZ+dz*far;
     shot.y = shot.fromY*(rise+bow)+shot.toY*(dive+end)+shot.arc*(bow+dive);
@@ -137,7 +138,8 @@ export function flight(shot: Shot, delay: number) {
   const turn = shot.bend ? shot.bend * curve / (Math.hypot(dx, dz) || 1) : 0;
   shot.x = shot.fromX + dx * t - turn * dz;
   shot.z = shot.fromZ + dz * t + turn * dx;
-  shot.y = shot.fromY + (shot.toY - shot.fromY) * t + shot.arc * curve;
+  // A bomb is let go and falls faster and faster.
+  shot.y = shot.fromY + (shot.toY - shot.fromY) * (shot.gun === 'bomb' ? t*(.2+.8*t) : t) + shot.arc * curve;
 }
 
 // How close the straight way from a to b leads past somebody.

@@ -5,6 +5,8 @@ import {
 import type { Leg } from './aviation';
 import { provoke, type Grudge } from './garrison';
 import { uphill, wallOf } from './sight';
+import { timeFor, travel } from './ballistics';
+import { CLIMB, airtime, poseOf } from './warhead';
 import { alive, aimHeight, canHit, cruiseHits, elevation, gunHits, flight, ready, seenBy, STEP, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
@@ -18,14 +20,14 @@ const AA_SPEED = world(11);
 const TORPEDO_SPEED = world(6.5), CLEAR = .95, DRONE_SPEED = world(5.6);
 const DRONE_RANGE = world(9), DRONE_PAUSE = 8, PUNISH_PAUSE = 12, SCREEN_PAUSE = 6;
 const SPEEDS: Partial<Record<Gun, number>> = {
-  cruise: 9, burst: 48, sniper: 87, cannon: 31, pulse: 48, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
+  cruise: 9, burst: 30, sniper: 50, cannon: 20, pulse: 42, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
 };
 // Missiles fly slowly enough for the eye to follow. This is what is left of
 // the speeds above, launcher by launcher. Interceptors still have to catch a
 // fighter, so they keep the most, and what a soldier carries keeps the least.
 const MISSILES = new Set<Gun>(['rocket','plasma','nova','cruise','fusion']);
 const FLIGHT: Partial<Record<Kind, number>> = {
-  hawk:.75, valkyrie:.75, sam:.73, porcupine:.72, artemis:.72, salamander:.75, scorpion:.65, tyr:.67, horus:.68, dragonfly:.68,
+  hawk:.75, valkyrie:.75, sam:.73, porcupine:.72, artemis:.72, salamander:.75, scorpion:.55, tyr:.57, horus:.62, dragonfly:.62,
 };
 const flightSpeed = (a: Actor, gun: Gun, guided: boolean) => gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED :
   gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' && !guided ? APOLLO_SPEED*(a.kind === 'octopus' ? .92 : 1) :
@@ -189,7 +191,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     gun === 'howitzer' ? clamp(distance*.32,3,15) : gun === 'fusion' ? clamp(distance*.16,1,4) : gun === 'naval' ? clamp(distance*.13,.5,3.4) :
     gun === 'grenade' ? 2 : gun === 'nova' ? 1.4 : gun === 'cruise' ? clamp(distance*.34,7,11) : 0;
   // A hard 1.6s flight cap would speed long-range artillery back up.
-  let duration = gun === 'bomb' ? .5 : gun === 'cruise' ? .75+distance/speed : Math.max(.095,distance/speed);
+  let duration = gun === 'bomb' ? .5 : Math.max(.095,(gun === 'cruise' ? .75 : 0)+timeFor(a.kind,gun,speed,distance));
   let toX = p.x, toZ = p.z;
   let toY = target ? aimHeight(target) : .34+b.field.height(p.x,p.z);
   let wall: Shot['wall'];
@@ -511,6 +513,11 @@ export function destroy(b: Battle, unit: Actor, source?: Actor) {
     if (unit.kind === 'hq') b.topple(unit.side);
     else if (unit === b.prize && !b.secured) b.winner ??= 0;
   }
+  // Without its silo a missile in the air has nobody to guide it.
+  if (unit.cast && unit.spec.gun === 'nuke') {
+    const p = poseOf(unit,unit.cast,b.time);
+    if (p.way > CLIMB) b.effects.push({ type:'impact', x:p.x, y:p.y, z:p.z, gun:'fusion', side:unit.side, size:world(2), on:4 });
+  }
   b.task?.fallen(unit);
   if (unit.kind === 'depot') cookOff(b,unit);
 }
@@ -737,7 +744,12 @@ export function advanceCombat(b: Battle, a: Actor) {
   }
   const p = a.cast;
   if (!p) return false;
-  if (p.end > b.time) return true;
+  if (p.end > b.time) {
+    // The moment the engines of the missile light.
+    if (a.spec.gun === 'nuke' && Math.abs(p.end-b.time-airtime(a,p)) <= STEP/2)
+      b.effects.push({ type:'shot', x:a.x, z:a.z, y:1, gun:'nuke', side:a.side, kind:a.kind, size:1 });
+    return true;
+  }
   a.lastFire = b.time;
   resolve(b,{x:p.x,z:p.z,y:.25,gun:a.spec.gun!,source:a,side:a.side,
     fromX:a.x,fromY:0,fromZ:a.z,toX:p.x,toY:0,toZ:p.z,duration:5,age:5,bend:0,arc:0,
@@ -753,7 +765,10 @@ export function advanceCombat(b: Battle, a: Actor) {
 // The integrator owns from/to. The renderer may sample x/y/z repeatedly for
 // interpolation and exhaust trails without changing the missile's course.
 function guide(b: Battle, s: Shot) {
-  const target = s.target && alive(s.target) ? s.target : null;
+  const target = s.target && alive(s.target) ? s.target : null, {kind} = s.source;
+  // How far it has come, and what it adds in this step. The first step may be
+  // fractional (10 ms between fighter missiles).
+  const flown = travel(kind,s.gun,s.speed,s.age), step = flown-travel(kind,s.gun,s.speed,s.age-STEP);
   let dx = s.toX-s.fromX, dy = s.toY-s.fromY, dz = s.toZ-s.fromZ;
   if (s.age > STEP+1e-6) {
     s.fromX = s.toX;
@@ -771,30 +786,28 @@ function guide(b: Battle, s: Shot) {
     if (swims) {
       // Off the deck and into the water at once, on along the tube, then round.
       if (s.fromY > .2) dy = Math.min(dy,-.5*horizontal);
-      const free = s.swing == null ? 0 : clamp(1.2-1.7*s.age*s.speed/Math.max(3,s.launchRange),0,1);
+      const free = s.swing == null ? 0 : clamp(1.2-1.7*flown/Math.max(3,s.launchRange),0,1);
       if (free > 0 && horizontal > 1) {
         const course = Math.atan2(dx,dz), way = course+shortTurn(s.swing!-course)*free;
         dx = Math.sin(way)*horizontal; dz = Math.cos(way)*horizontal;
       }
-      if (s.fromY > .2 && s.fromY-.5*s.speed*STEP <= .2 && (visible(s.source) || b.lit(s)))
+      if (s.fromY > .2 && s.fromY-.5*step <= .2 && (visible(s.source) || b.lit(s)))
         b.effects.push({ type:'ground', x:s.fromX, y:.1, z:s.fromZ, gun:'torpedo', side:s.side, size:.6, wet:true });
     }
     if (!swims) dy += Math.min(12, (s.gun === 'drone' ? .12 : LOFT) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
     // Clear the launcher vertically, then turn onto the homing path.
-    if (s.source.spec.airDefense && !swims && s.age < .14) {
-      const t = clamp((s.age-STEP)/.1,0,1);
+    if (s.source.spec.airDefense && !swims && flown < 3) {
+      const t = clamp((flown-step)/2.4,0,1);
       const lift = Math.hypot(dx,dy,dz) || 1;
       dx *= t; dz *= t;
       dy = lift*(1-t)+dy*t;
     }
   }
   const d = Math.hypot(dx,dy,dz);
-  // First step may be fractional (10 ms between fighter missiles).
-  const step = s.speed*Math.min(s.age,STEP);
-  const travel = target && d <= step ? 1 : step/Math.max(d,1e-6);
-  s.x = s.toX = s.fromX+dx*travel;
-  s.y = s.toY = s.fromY+dy*travel;
-  s.z = s.toZ = s.fromZ+dz*travel;
+  const share = target && d <= step ? 1 : step/Math.max(d,1e-6);
+  s.x = s.toX = s.fromX+dx*share;
+  s.y = s.toY = s.fromY+dy*share;
+  s.z = s.toZ = s.fromZ+dz*share;
   if (target && d <= step) { resolve(b,s); return true; }
   if (s.age < MISSILE_LIFE-1e-6) return false;
   if (b.lit(s)) b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash,wet:s.y < 1 && b.field.afloat(s.x,s.z)});
