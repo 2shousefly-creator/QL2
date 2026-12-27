@@ -752,7 +752,7 @@ export class Effects {
     switch (gun) {
       case 'sniper': star(.8); tongue(2.6,.3,.09,0xfff0c4); this.cloud('puff',x,y,z,.28,.7,0xcfc6b8,{ growth:.5, opacity:.45, vx:dx*1.6, vz:dz*1.6, drag:2 }); break;
       case 'burst': {
-        const big = e.kind === 'atlas' || e.kind === 'seraphim' || e.kind === 'leviathan' || e.kind === 'triton';
+        const big = e.kind === 'atlas' || e.kind === 'seraphim' || e.kind === 'leviathan' || e.kind === 'triton' || e.kind === 'tower';
         star(big ? 1.05 : .56,.06);
         tongue(big ? 2.1 : 1.15,big ? .5 : .28,.055,0xffd98a);
         if (big) this.cloud('puff',x+dx*.3,y,z+dz*.3,.3,.7,0xb9b0a4,{ growth:.55, opacity:.4, vx:dx*2, vz:dz*2, drag:2.4 });
@@ -1151,8 +1151,13 @@ export class Effects {
     // Machine guns. Friend and foe fire tracers of different colours.
     const own = s.source.faction === 'kc' ? 0xff8f45 : 0xffd45e, big = s.splash > 3.6;
     const long = Math.min(big ? 3.6 : 2.7,pace*.026), wide = big ? .3 : .16;
-    part(BEAM,0,long*1.3,wide*2.6,own,.55,1);
-    part(BEAM,0,long,wide,0xfff3c8,1,1);
+    // A gatling gun fires faster than the battle counts its rounds. The ones in
+    // between follow at even distances, as soon as they have left the barrels.
+    const gap = s.source.kind === 'tower' ? pace*s.source.spec.cycle/3 : 0, flown = pace*Math.max(0,s.age+delay);
+    for (let d=0;d<=flown && d<=gap*2;d+=gap || Infinity) {
+      part(BEAM,-d,long*1.3,wide*2.6,own,.55,1);
+      part(BEAM,-d,long,wide,0xfff3c8,1,1);
+    }
     part(HALO,long*.3,big ? 1.3 : .8,big ? 1 : .6,own,.9,1);
   }
 

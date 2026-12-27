@@ -29,7 +29,7 @@
   --right: max(8px, env(safe-area-inset-right));
   --bottom: max(8px, env(safe-area-inset-bottom));
   --tile: 44px;
-  --map: clamp(104px, 30vh, 190px);
+  --map: clamp(84px, 24vh, 152px);
   --card: 96px;
 }
 .aw-root[data-faction="ld"] { --army: #5fb2f4; --ice: #b4defc; --wash: #1f4767; }
@@ -255,6 +255,12 @@
 .aw-notes p { padding: 4px 13px; border-radius: 16px; background: #0c1216d9; color: #ffe2a4; font-size: 13px; text-align: center; }
 .aw-notes .aw-threat { background: #a52b1fd9; color: #fff; }
 .aw-notes .aw-ready { color: #9ff5cb; }
+.aw-notes .aw-news {
+  display: flex; align-items: center; gap: 7px; padding: 6px 15px;
+  border: 1px solid #ffd06e8c; background: #0c1216e6; color: var(--sun); font-size: 14px; font-weight: 800;
+  animation: aw-drop .4s ease-out;
+}
+.aw-news svg { flex: none; color: #7dff9f; }
 .aw-banner {
   display: flex; align-items: center; gap: 12px; padding: 9px 20px; margin-top: 8px;
   border-radius: 12px; border: 1px solid #ffd06e8c; background: #0c1216e6; color: var(--sun);
@@ -885,7 +891,7 @@
   .aw-root {
     --tile: 42px;
     --span: calc(100vw - var(--left) - var(--right));
-    --map: min(36vw,240px);
+    --map: min(28.8vw,192px);
     --slot: min((var(--span) - 38px) / 8,64px);
     --under: calc(var(--top) + 38px);
     --dock: calc(var(--bottom) + 58px);

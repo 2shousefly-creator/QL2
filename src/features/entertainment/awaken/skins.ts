@@ -89,6 +89,8 @@ function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: F
   attach('part', groups.get('part'));
   const axle = AXLES[kind]?.[faction] ?? [0, 0, 0];
   attach('gun', groups.get('gun'), 2, 0, axle);
+  // The barrels of a gatling gun turn about their common axis.
+  attach('spin', groups.get('spin'), 3, 0, axle);
   if (groups.has('tubes')) {
     // Twin barrels share one axle and recoil on their own.
     bones.push({ name: 'gun', parent: 2, at: axle });

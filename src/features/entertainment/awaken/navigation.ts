@@ -1,5 +1,6 @@
 import type { Actor } from './battle';
 import type { Landscape } from './landscape';
+import { MOUND_HEIGHT, type Field } from './fields';
 import { SPECS, X, Z, clamp, dist2, isShip, type Kind, type Point } from './arsenal';
 
 const LOCAL = 25, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID;
@@ -65,8 +66,9 @@ export class Ground {
   // Which island a cell belongs to, on maps cut up by the sea.
   private zones: Uint8Array | null = null;
 
-  // The margin is what the middle of a hull has to keep from a wall.
-  constructor(private terrain: Uint8Array, private trees: readonly Point[] = [], private margin = .85) {
+  // The margin is what the middle of a hull has to keep from a wall. `high`
+  // marks the upper half of the hills one can climb.
+  constructor(private terrain: Uint8Array, private trees: readonly Point[] = [], private margin = .85, private high: Uint8Array | null = null) {
     const zones = new Uint8Array(SIZE);
     let count = 0;
     for (let i=0;i<SIZE && count<250;i++) {
@@ -111,13 +113,18 @@ export class Ground {
   private nearest(p: Point) {
     const i = cell(p.x, p.z);
     if (this.solid[i] !== SOLID) return i;
-    let best = Infinity, k = i;
-    for (let r = 1; r <= 70 && best > (r - 1) ** 2; r++) {
+    // The brow of a hill belongs to its top, never to the foot of the cliff.
+    return this.high?.[i] && this.seek(i,12,this.high) || this.seek(i,70) || i;
+  }
+
+  private seek(i: number, limit: number, among?: Uint8Array) {
+    let best = Infinity, k = 0;
+    for (let r = 1; r <= limit && best > (r - 1) ** 2; r++) {
       for (let z = -r; z <= r; z++) {
         for (let x = -r; x <= r; x++) {
           if (Math.abs(x) !== r && Math.abs(z) !== r) continue;
           const j = cell(cx(i) + x, cz(i) + z), d = x * x + z * z;
-          if (d < best && this.solid[j] !== SOLID) { best = d; k = j; }
+          if (d < best && this.solid[j] !== SOLID && (!among || among[j])) { best = d; k = j; }
         }
       }
     }
@@ -139,6 +146,14 @@ export class Ground {
     let some = false;
     for (let z=-9;z<=9 && !some;z++) for (let x=-9;x<=9;x++) if (field[clamp(at+x+W*z,0,SIZE-1)]) { some = true; break; }
     return some ? (p: Point) => !!field[cell(p.x,p.z)] : null;
+  }
+
+  // How far it is to walk from one point to others, or Infinity.
+  walk(to: Point) {
+    const end = this.nearest(to);
+    if (!this.fields.has(end)) this.flood(end);
+    const field = this.fields.get(end)!;
+    return (p: Point) => (field[cell(p.x,p.z)] || Infinity)/STRAIGHT;
   }
 
   // The closest open cell, on the same island as the traveller if one is given.
@@ -225,7 +240,9 @@ export class Ground {
     let best = -1, reach = slack*slack;
     for (const [g,field] of this.fields) {
       const d = (cx(g)-cx(goal))**2 + (cz(g)-cz(goal))**2;
-      if (d <= reach && field[from]) { best = g; reach = d; }
+      // One that is close by but has a cliff or a wall in between leads
+      // round the wrong side.
+      if (d <= reach && field[from] && field[goal] && field[goal] <= 9*Math.sqrt(d)+10) { best = g; reach = d; }
     }
     return best;
   }
@@ -347,9 +364,14 @@ export class Paths {
   private readonly swimmer: Ground;
   // Whether an army can walk from one base to the other.
   readonly linked: boolean;
+  private readonly field: Field;
 
   constructor(land: Landscape) {
-    const {field} = land, bare = new Uint8Array(SIZE), open = new Uint8Array(SIZE), sea = field.sea && new Uint8Array(SIZE);
+    const {field} = land;
+    this.field = field;
+    const high = field.mounds.length ? new Uint8Array(SIZE) : null;
+    if (high) for (let i=0;i<SIZE;i++) if (field.height(cx(i),cz(i)) > MOUND_HEIGHT*.5) high[i] = 1;
+    const bare = new Uint8Array(SIZE), open = new Uint8Array(SIZE), sea = field.sea && new Uint8Array(SIZE);
     for (let i = 0; i < SIZE; i++) {
       const x = cx(i), z = cz(i), edge = Math.abs(x) > X - 1 || Math.abs(z) > Z - 1;
       const bank = field.bank(x,z);
@@ -404,10 +426,10 @@ export class Paths {
       if (!clear[i]) wooded[i] = SOLID;
       if (!wade[i]) swim[i] = SOLID;
     }
-    this.ranger = new Ground(bare);
-    this.broad = new Ground(wooded.slice(),land.trees,1.4);
-    this.common = new Ground(wooded,land.trees);
-    this.swimmer = field.wet ? new Ground(swim,land.trees) : this.common;
+    this.ranger = new Ground(bare,[],.85,high);
+    this.broad = new Ground(wooded.slice(),land.trees,1.4,high);
+    this.common = new Ground(wooded,land.trees,.85,high);
+    this.swimmer = field.wet ? new Ground(swim,land.trees,.85,high) : this.common;
     if (sea) {
       // Ponds and creeks that lead nowhere are closed to ships.
       const deep = reachable(sea,[...field.moorings,...field.gates]);
@@ -434,6 +456,37 @@ export class Paths {
     this.ranger.budget = this.swimmer.budget = this.broad.budget = 1;
     if (this.swimmer === this.common) this.common.budget = 2;
     if (this.naval) this.naval.budget = 1;
+  }
+
+  // On top of a hill, with solid ground all round.
+  aloft(p: Point) { return this.field.height(p.x,p.z) > MOUND_HEIGHT*.9; }
+  // Anywhere on a hill, its ramps included.
+  raised(p: Point) { return this.field.height(p.x,p.z) > 0; }
+  // The way up a hill and the space before it. Nobody parks there.
+  ramp(p: Point) {
+    return this.field.mounds.some(m => dist2(m,p) < (m.reach+6)**2 && !this.aloft(p) && m.ramps.some(turn => {
+      const u = (p.x-m.x)*Math.sin(turn)+(p.z-m.z)*Math.cos(turn), v = (p.x-m.x)*Math.cos(turn)-(p.z-m.z)*Math.sin(turn);
+      return u > m.radius-1 && u < m.reach+4 && Math.abs(v) < 4.4;
+    }));
+  }
+  // Close to where a ramp comes out on top.
+  brink(p: Point, gap: number) {
+    const m = this.mound(p);
+    return m.ramps.some(turn => Math.hypot(m.x+Math.sin(turn)*m.radius-p.x,m.z+Math.cos(turn)*m.radius-p.z) < gap);
+  }
+  private mound(p: Point) { return this.field.mounds.reduce((a,b) => dist2(a,p) < dist2(b,p) ? a : b); }
+  hill(p: Point): Point { const {x,z} = this.mound(p); return {x,z}; }
+  // Beside the ramp nearest to a point on a hill, on the side turned away
+  // from those still on their way there.
+  foot(p: Point, from: Point): Point {
+    const m = this.mound(p), turn = Math.atan2(p.x-m.x,p.z-m.z);
+    const way = m.ramps.reduce((a,b) => Math.cos(a-turn) > Math.cos(b-turn) ? a : b);
+    const [near,far] = [.8,-.8].map(d => ({ x:m.x+Math.sin(way+d)*(m.reach+3), z:m.z+Math.cos(way+d)*(m.reach+3) })).sort((a,b) => dist2(a,from)-dist2(b,from));
+    return this.common.linked(far,p) && Math.abs(far.x) < X-6 && Math.abs(far.z) < Z-6 ? far : near;
+  }
+  // Close to a hill whose top is where somebody is going.
+  climbing(p: Point, to: Point) {
+    return this.aloft(to) && this.field.mounds.some(m => dist2(m,to) < (m.radius+2)**2 && dist2(m,p) < (m.reach+5)**2);
   }
 
   // Inside the trees, where only some of the troops can follow.

@@ -173,14 +173,14 @@ function tower(name: string, height: number, hp: number, damage: number, range: 
 }
 export const TOWERS: Record<Faction, Profile> = {
   kc: tower('Tháp Canh', 4.5, 1250, 415, 11, 15, 12, 'Súng bắn tỉa hạng nặng'),
-  ld: tower('Lô Cốt', 2.2, 1650, 45, 6, 180, 6, 'Súng máy nòng xoay'),
+  ld: tower('Lô Cốt', 2.2, 1650, 18, 6, 450, 6, 'Gatling 6 nòng'),
 };
 const FRONT = .15;
 const front: Trait = ['Giáp Mặt Trước', `Giảm ${FRONT*100}% sát thương từ phía trước mũi xe.`];
 
 export const SPECS: Record<Kind, Profile> = {
-  hq: structure('Trung Tâm Chỉ Huy', 1, 2, 5, 1, 0, 0,
-    [10000,85,0,0,0,5,0,0], { zone: 8, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
+  hq: structure('Trung Tâm Chỉ Huy', 1, 4, 6, 1, 0, 0,
+    [10000,85,0,0,0,6,0,0], { zone: 10, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
     'Cung cấp tiếp tế, tăng tốc độ thu gom thùng 20% và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
   yard: structure('Xưởng Xây Dựng', 1, 2, 3.7, 4, 220, 16,
     [2000,42,0,0,0,5,0,0], { zone: 10, repairRange: 12, heal: 7 },

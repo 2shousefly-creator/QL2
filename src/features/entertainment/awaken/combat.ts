@@ -74,7 +74,7 @@ export const laterState = (kind: Kind) => ({
   // A better firing position the unit is on its way to.
   post: null as (Point & { foe: Actor; until: number }) | null, postAt: 0, misses: 0,
   // From where it hopes to see a foe again that slipped behind something.
-  quest: null as (Point & { until: number }) | null,
+  quest: null as (Point & { until: number; firm?: boolean }) | null,
   // The closest thing in reach that the weapon can do nothing to.
   shun: null as Actor | null,
   // What the main weapon is laid on, whether or not it may fire yet.

@@ -400,7 +400,7 @@ export class Puppet {
     const { arm } = this;
     arm.begin();
     const dt = frozen ? 0 : observe(m, a, x, z, f);
-    if (a.spec.size) { this.building(a, m, f, frozen); return f.yaw; }
+    if (a.spec.size) { this.building(a, m, f, frozen, dt); return f.yaw; }
     if (this.soldier) { this.soldier.pose(a, m, f, dt); return m.facing; }
     if (this.part >= 0) { arm.set(this.part, 0, 0, 0, 0, a.spec.air ? f.now * 31 : f.aim - f.yaw); return f.yaw; }
     if (a.spec.air) this.flyer(a, m, f);
@@ -686,7 +686,7 @@ export class Puppet {
     if (a.missileReload > .5) arm.hide(this.rounds[a.missileBarrel * (this.rounds.length >> 1)] ?? -1);
   }
 
-  private building(a: Actor, m: Memory, f: Frame, frozen: boolean) {
+  private building(a: Actor, m: Memory, f: Frame, frozen: boolean, dt: number) {
     const { arm } = this;
     for (let tier = 2; tier <= 5; tier++) if (a.tier < tier) arm.hide(this.bone('tier' + tier));
     if (a.kind === 'bastion') { this.bastion(a, m, f); return; }
@@ -714,6 +714,12 @@ export class Puppet {
     if (gun && !tubes.length) arm.set(part, -Math.sin(yaw) * kick * .16, 0, -Math.cos(yaw) * kick * .16, 0, yaw);
     // Rails and cells are modelled at the angle at which they wait.
     if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, (REST[a.kind] ?? 0) - m.tilt);
+    const spin = this.bone('spin');
+    if (spin >= 0) {
+      // The motor holds full speed between two rounds and runs down after.
+      m.spin = (m.spin + dt * 30 * Math.exp(-Math.max(0, since - .3) * 1.5)) % (Math.PI * 2);
+      arm.set(spin, 0, 0, 0, 0, 0, m.spin);
+    }
     for (const [i, tube] of tubes.entries()) {
       const mine = i === (a.fired & 1) ? kick : 0;
       arm.set(tube, 0, 0, -mine * .51);

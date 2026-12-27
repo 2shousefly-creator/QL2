@@ -12,7 +12,7 @@ import { EDITION, LENGTH, goalText, journeyOf, medalText, type MissionPlan } fro
 import { ARMS, type Arm } from './callup';
 import { Commander } from './commander';
 import { ArmIcon, Controls, RadarPanel, Squads, Stats } from './Hud';
-import { GoalIcon } from './icons';
+import { GoalIcon, Rise } from './icons';
 import { QuickActions } from './QuickActions';
 import { Management, type Tab } from './Management';
 import { credits, finish, loadCareer, persist, rankOf, RANKS, type Career, type Report } from './career';
@@ -283,6 +283,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <div className="aw-notes" role="status">
         {b.time < 6 && <div className="aw-banner"><GoalIcon type={plan.goal.type} size={26}/><span><small>Màn {plan.index+1} · {plan.name}</small><b>{goalText(plan.goal)}</b></span></div>}
         {b.secured && b.time - b.secured.time < 8 && <div className="aw-banner" data-won><Trophy size={28}/><span><small>Sở chỉ huy địch đã sụp đổ · Bạn đã thắng</small><b>Phá nốt {b.works.length} công trình, hoặc thoát bất cứ lúc nào</b></span></div>}
+        {b.news.map(n => n.until > b.time && <p key={n.id} className="aw-news"><Rise size={17}/>{n.text}</p>)}
         {attack && <p className="aw-threat">Bị tấn công</p>}
         {b.readyUntil > b.time && <p className="aw-ready">{b.readyMessage}</p>}
         {message && <p>{message}</p>}

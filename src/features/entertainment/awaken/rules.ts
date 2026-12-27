@@ -23,9 +23,9 @@ function base(b: Battle, side: 0 | 1) {
   const stage = stageOf(b.plan.index);
   const hq = b.hqs[side] = put('hq',0,0);
   hq.tier = stage;
-  put('barracks',0,-6).tier = stage;
+  put('barracks',0,-9).tier = stage;
   put('tower',12,0);
-  if (stage > 1) put('factory',-1.5,7.5).tier = stage-1;
+  if (stage > 1) put('factory',-1.5,10.5).tier = stage-1;
   if (b.field.sea) {
     // A yard by the water makes room for building at sea.
     const mooring = b.field.moorings[side] ?? home;
@@ -50,13 +50,13 @@ function base(b: Battle, side: 0 | 1) {
   if (!side && b.goal.type === 'survive') {
     // Every side of the base can come under fire here.
     put('tower',-12,0);
-    put('tower',0,-12);
+    put('tower',0,-15);
   }
-  put(units[3],6,-2);
-  put(units[3],8,-5);
-  put(units[0],6,2);
-  put(units[0],5,3.5);
-  put(units[0],7,4);
+  put(units[3],9,-5);
+  put(units[3],11,-8);
+  put(units[0],9,4.5);
+  put(units[0],8,6.5);
+  put(units[0],10.5,6);
 }
 
 function guard(b: Battle, kind: Kind, side: Side, p: Point, post: Point, aim: number) {

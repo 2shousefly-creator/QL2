@@ -1,7 +1,7 @@
-"""Pillbox: a low armoured star fort with a pulse turret.
+"""Pillbox: a low armoured star fort with a six-barrelled gatling gun.
 
-`part` is the turret and `gun` tips about z .95. Its muzzle is at y 2.06,
-z 2.96.
+`part` is the turret and `gun` tips about z .95. The barrels are the group
+`spin`, which turns about the axis at y 2.06. Its muzzle is at z 2.96.
 """
 from federation import *
 
@@ -42,19 +42,34 @@ if __name__ == '__main__':
         for i in range(3):
             cyl((s * .82, 2.0, -.8 - i * .13), (s * .96, 2.14, -.74 - i * .13), .05, dark, n=8)
     group('gun')
+    # Gatling gun: a fat receiver with its motor on top, fed from two drums.
     y = 2.06
-    box(0, y, 1.02, .52, .46, .62, graphite, .05)
-    box(0, y + .24, 1.06, .3, .05, .44, blue, .012)
-    # Triple-barrelled pulse gun in a square shroud.
-    box(0, y, 1.7, .34, .34, .9, white, .04)
-    box(0, y + .185, 1.7, .08, .03, .7, cyan)
-    for k in range(3):
-        a = k * TAU / 3 + math.pi / 2
-        cyl((.075 * math.cos(a), y + .075 * math.sin(a), 2.1), (.075 * math.cos(a), y + .075 * math.sin(a), 2.92), .05, dark, n=10)
-    for z in (2.24, 2.66):
-        cyl((0, y, z), (0, y, z + .12), .165, blue if z < 2.5 else graphite, n=16)
-    cyl((0, y, 2.86), (0, y, 2.95), .15, graphite, n=16)
-    cyl((0, y, 2.945), (0, y, 2.965), .1, cyan, n=14)
+    box(0, y, 1.06, .66, .56, .84, graphite, .06)
+    box(0, y + .31, 1.02, .4, .09, .6, blue, .02)
+    cyl((0, y + .42, .74), (0, y + .42, 1.36), .13, steel, n=14, bevel=.015)
+    cyl((0, y + .42, 1.36), (0, y + .42, 1.44), .09, cyan, n=12)
+    cyl((0, y, 1.44), (0, y, 1.66), .34, white, .31, n=20, bevel=.02)
+    cyl((0, y, 1.655), (0, y, 1.69), .27, dark, n=20)
+    for s in both:
+        # Drums and the chutes that lead to the breech.
+        cyl((s * .5, y + .02, .86), (s * .84, y + .02, .86), .36, white, n=20, bevel=.03)
+        cyl((s * .84, y + .02, .86), (s * .88, y + .02, .86), .27, blue, .24, n=18)
+        cyl((s * .88, y + .02, .86), (s * .905, y + .02, .86), .1, cyan, n=12)
+        box(s * .4, y + .2, 1.2, .26, .14, .22, yellow, .02, roll=s * .3)
+        # Two rails carry the front bearing past the turning barrels.
+        box(s * .315, y, 2.08, .045, .1, .9, graphite, .012)
+    cyl((0, y, 2.46), (0, y, 2.58), .345, graphite, n=20, bevel=.015)
+    group('spin')
+    # Six barrels that turn about their common axis.
+    for k in range(6):
+        a = k * TAU / 6
+        x, h = .185 * math.cos(a), y + .185 * math.sin(a)
+        cyl((x, h, 1.62), (x, h, 2.96), .07, steel if k % 2 else dark, n=10)
+        cyl((x, h, 2.8), (x, h, 2.97), .088, graphite, n=10)
+        cyl((x, h, 2.965), (x, h, 2.975), .045, hole, n=8)
+    cyl((0, y, 1.62), (0, y, 2.9), .075, dark, n=10)
+    for z in (1.86, 2.2, 2.66):
+        cyl((0, y, z), (0, y, z + .07), .285, white if z > 2.5 else steel, n=18)
     group('part')
     cyl((0, 2.44, -.1), (0, 2.54, -.1), .2, white, n=16, bevel=.015)
     cyl((0, 2.54, -.1), (0, 2.56, -.1), .13, blue, n=14)

@@ -12,7 +12,7 @@ import { deploy, judge, merits } from './rules';
 import { thaw, type Frozen } from './snapshot';
 import { CALM, supplied, tempoOf, type Tempo } from './tempo';
 import { canCease, canCommand, divert, flightCost, reserveBay, rollOut, sortie } from './aviation';
-import { Contacts, footprint, formation, layerOf, type Footprint } from './contacts';
+import { Contacts, footprint, formation, layerOf, perch, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { NEAR, POST, Sight, facing, uphill, type Wall } from './sight';
@@ -55,9 +55,14 @@ export type Order = Point & { focus: Actor | null; rush: boolean; withdraw?: boo
   // A target that has slipped out of sight, to be taken up again on sight.
   quarry?: Actor; seen?: number;
   // The top speed of a column that stays together.
-  pace?: number };
+  pace?: number;
+  // On the way up a hill it was sent to the top of. Members of a squad pick
+  // their place once they get there.
+  climbs?: boolean; squad?: boolean; perched?: boolean };
 export type Actor = Point & CombatState & {
   id: number; side: Side; faction: Faction; kind: Kind; spec: Profile; radius: number; box: Footprint;
+  // Sent to the top of a hill by the player, to stay there.
+  crest?: boolean;
   tier: number; stance: 'free' | StopOrder; assisting: boolean; guardPost: Point | null; upgrading: number; buildTime: number;
   hp: number; build: number; queue: Unit[]; production: number; rally: Point | null;
   oldX: number; oldZ: number; stepX: number; stepZ: number; yaw: number; aim: number; oldYaw: number; oldAim: number; moving: boolean;
@@ -173,6 +178,8 @@ export class Battle {
   alertUntil = 0;
   readyMessage = '';
   readyUntil = 0;
+  // Upgrades that have just been finished. Other messages never replace them.
+  news: { id: number; text: string; until: number }[] = [];
   readonly attacked = new Set<Actor>();
   // Seconds in control, crates gathered or units evacuated.
   score: [number, number] = [0,0];
@@ -261,6 +268,10 @@ export class Battle {
   notify(message: string, duration = 2.4) {
     this.alert = message;
     this.alertUntil = this.time + duration;
+  }
+
+  private announce(text: string) {
+    this.news = [...this.news.filter(n => n.until > this.time).slice(-2),{ id:this.tick*4+this.news.length, text, until:this.time+5 }];
   }
 
   cap(side: Side) { return HQ_CAP[(this.hqs[side]?.tier ?? 1) - 1] + this.rankBonus; }
@@ -501,6 +512,7 @@ export class Battle {
         a.cooldown = 0;
       }
       a.stance = 'free';
+      a.crest = !focus && !a.side && !a.spec.air && this.paths.aloft(point);
       a.assisting = false;
       // Sent away from an enemy it is already fighting, a unit disengages.
       const foe = a.menace ?? a.target;
@@ -508,7 +520,7 @@ export class Battle {
         (Math.cos(heading(a,point)-heading(a,foe)) < .3 || approach(a,point,foe) > rangeOf(a,foe,true)*.8+foe.radius);
       a.order = { x:point.x, z:point.z, focus: focus && canHit(a, focus) ? focus : null, rush, withdraw: withdraw || undefined,
         approach: shared ? this.paths.of(a.kind).snap(p,a) : undefined,
-        center: focus ? undefined : { x:p.x, z:p.z } };
+        center: focus ? undefined : { x:p.x, z:p.z }, squad: units.length > 1 || undefined };
       // Discard the previous path and aiming setup when switching orders.
       // Repeating the same attack must not restart artillery deployment.
       a.next = null;
@@ -835,7 +847,7 @@ export class Battle {
     const rush = !!a.order && (a.order.rush || !!a.order.withdraw);
     // Troops lying in ambush let the enemy come to them.
     const ambush = a.hidden && !a.order && a.spec.cloak?.where !== 'deep';
-    const pursue = !!a.spec.speed && a.stance === 'free' && !rush && !ambush;
+    const pursue = !!a.spec.speed && a.stance === 'free' && !rush && !ambush && !this.keeps(a);
     const airFirst = isAA(a.kind);
     if (a.order?.focus && (!a.side || !airFirst)) return a.order.focus;
     if (rush && !a.spec.mobile) return null;
@@ -899,7 +911,7 @@ export class Battle {
   // them making for the same point would only squeeze into a single file.
   private lane(a: Actor, step: Point) {
     const order = a.order!, dx = step.x-a.x, dz = step.z-a.z, d = Math.hypot(dx,dz);
-    if (!order.center || d < 5) return step;
+    if (!order.center || d < 5 || this.paths.climbing(a,order.center)) return step;
     const across = ((order.x-order.center.x)*dz-(order.z-order.center.z)*dx)/d;
     const ground = this.paths.of(a.kind);
     for (const share of [1,.5]) {
@@ -1070,7 +1082,7 @@ export class Battle {
   // passes by or away from one, but never drives closer than its own range.
   private presses(a: Actor, target: Actor | null, siege: boolean) {
     const order = a.order!, foe = a.menace ?? target;
-    if (order.rush) return true;
+    if (order.rush || order.climbs) return true;
     if (!foe) return true;
     const ahead = Math.cos(heading(a,a.next ?? order)-heading(a,foe));
     const gap = Math.sqrt(dist2(a,foe))-foe.radius, reach = rangeOf(a,foe,true);
@@ -1079,11 +1091,32 @@ export class Battle {
     return !foe.spec.gun || gap > reach*.97 || ahead < .15;
   }
 
+  // A unit the player has sent up a hill stays on top, where it sees and
+  // shoots further. It does not run down after every foe.
+  private keeps(a: Actor) { return !!a.crest && !a.order && this.paths.raised(a); }
+
+  // The nearest foe is just out of range from up here. A step or two towards
+  // the edge may do, as long as nobody stands there.
+  private brow(a: Actor) {
+    const sight = sightOf(a), ground = this.paths.of(a.kind);
+    let step = Infinity, foe: Actor | null = null;
+    for (const b of this.actors) {
+      if (b.side === a.side || !alive(b) || !seenBy(b,a.side) || !canHit(a,b)) continue;
+      const d = Math.sqrt(dist2(a,b)), short = d-b.radius-rangeOf(a,b)*.96;
+      if (d < sight+b.radius && short < step) { step = short; foe = b; }
+    }
+    if (!foe || step < 0 || step > 12) return null;
+    const turn = heading(a,foe), x = a.x+Math.sin(turn)*(step+.5), z = a.z+Math.cos(turn)*(step+.5);
+    if (!this.paths.aloft({x,z}) || !ground.open(x,z) || this.actors.some(u => u !== a && alive(u) && !u.spec.air &&
+      ((u.x-x)**2+(u.z-z)**2 < (u.radius+a.radius)**2 || u.quest && (u.quest.x-x)**2+(u.quest.z-z)**2 < (u.radius+a.radius)**2))) return null;
+    return { x, z, until:this.time+1.5+2*step/a.spec.speed };
+  }
+
   // Nothing to shoot at but something it cannot harm: a unit goes no closer
   // to that than its full range.
   private halts(a: Actor, target: Actor | null) {
     const {order,shun} = a;
-    return !!order && !!shun && !target && !order.focus && !order.rush && !order.withdraw && this.wary(a) &&
+    return !!order && !!shun && !target && !order.focus && !order.rush && !order.withdraw && !order.climbs && this.wary(a) &&
       Math.cos(heading(a,a.next ?? order)-heading(a,shun)) > .15;
   }
   private wary(a: Actor) {
@@ -1154,6 +1187,14 @@ export class Battle {
     if (s.speed && (this.tick+a.id)%6 === 0) this.threat(a);
     if (a.menace && (!alive(a.menace) || !seenBy(a.menace,a.side))) a.menace = null;
     const order = a.order, going = !!order && (order.rush || !!order.withdraw);
+    // Halfway up a hill is no place to stop. It fights from the top.
+    if (order && (this.tick+a.id)%12 === 0) order.climbs = !s.air && !order.focus && !order.route?.length &&
+      this.paths.climbing(a,order) && !(a.menace && this.paths.aloft(a.menace) && this.paths.climbing(a.menace,order)) || undefined;
+    if (order?.climbs && !order.perched && order.squad && order.center && this.paths.aloft(a)) {
+      Object.assign(order,perch(a,order.center,this.paths,this.actors) ?? this.paths.hill(a),{ perched:true, approach:undefined });
+      a.next = a.detour = null;
+      a.navigateAt = 0;
+    }
     // A direct move takes precedence even over a Jaguar's siege bonus.
     // A foe that slips behind cover still draws fire for a moment, and the
     // cover takes it. Only then does the unit look for a better angle.
@@ -1169,7 +1210,25 @@ export class Battle {
       this.command([a],this.paths.of(a.kind).snap({x,z},a));
     }
     let steady = true;
-    if (s.speed && a.stance === 'free') {
+    // Fired on up there by something out of its reach, it goes after that.
+    if (a.crest && !order && !target && this.time-a.lastHit < 1) a.crest = false;
+    if (this.keeps(a) && a.stance === 'free') {
+      const up = this.paths.aloft(a);
+      if (a.quest && (a.quest.until < this.time || dist2(a,a.quest) < .3 || target && !a.quest.firm)) a.quest = null;
+      else if (!a.quest && a.postAt <= this.time) {
+        a.postAt = this.time+.8+(a.id%5)*.07;
+        // Pushed over the edge by the others, it goes back up.
+        const spot = up ? null : perch(a,this.paths.hill(a),this.paths,this.actors);
+        a.quest = up ? target ? null : this.brow(a) : spot && { ...spot, until:this.time+4, firm:true };
+        a.next = a.detour = null;
+        a.navigateAt = 0;
+        if (!up && !spot) {
+          a.crest = false;
+          a.order = { ...this.paths.of(a.kind).snap(this.paths.foot(a,a),a), focus:null, rush:false };
+        }
+      }
+      if (a.quest) { this.walk(a,a.quest); steady = false; }
+    } else if (s.speed && a.stance === 'free') {
       const halt = this.halts(a,target);
       if (target || order || a.quest && a.quest.until < this.time) a.quest = null;
       if (order && !order.focus && !halt && this.presses(a,target,siege)) { this.walk(a,null); steady = false; }
@@ -1279,7 +1338,7 @@ export class Battle {
           if (!a.upgrading) {
             a.tier++;
             if (a.kind === 'hq') this.updateIncome();
-            if (!a.side) this.notify(a.spec.name + ' đã lên cấp ' + a.tier);
+            if (!a.side) this.announce(a.spec.name[0] + a.spec.name.slice(1).toLowerCase() + ' đã được nâng lên cấp ' + a.tier);
           }
         }
         if (!a.build && !a.upgrading && visible(a))

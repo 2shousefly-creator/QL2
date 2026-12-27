@@ -44,7 +44,7 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   return '';
 }
 
-// An 8×8 zone leaves three rows on each side of the centred 2×2 HQ.
+// A 10×10 zone leaves three rows on each side of the centred 4×4 HQ.
 // Yards still extend outwards, with both edges aligned to the grid.
 function zoneBounds(p: Point, span: number, side: Side, home: Point, hq = false) {
   const sign = side ? -1 : 1;

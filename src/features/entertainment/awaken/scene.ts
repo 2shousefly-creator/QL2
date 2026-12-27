@@ -242,7 +242,7 @@ export class Battlefield {
     const aim = a.oldAim + (a.aim-a.oldAim)*alpha;
     const yaw = spec.size && a.kind !== 'shipyard' ? a.side ? Math.PI : 0 : a.oldYaw + (a.yaw-a.oldYaw)*alpha;
     // Readable silhouettes at overview zoom without changing collision or range.
-    const fit = spec.size ? batch.fit : walking ? clamp(17/this.view.scale,1.1,1.62) :
+    const fit = spec.size ? batch.fit*spec.radius/SPECS[a.kind].radius : walking ? clamp(17/this.view.scale,1.1,1.62) :
       spec.speed && !air && !ship ? clamp(13/this.view.scale,1,1.19) : parkingScale(a);
     const m = this.transform, jet = spec.group === 4, sag = jet ? (a.oldLift-a.lift)*(1-alpha) : 0,
       hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;

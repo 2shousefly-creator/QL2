@@ -96,9 +96,12 @@ export function thaw(b: Battle, f: Frozen) {
     fill(a,source);
     if (!SPECS[a.kind]) throw new Error('Unknown unit');
     a.spec = profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction);
-    a.box = footprint(a.kind,a.spec.radius);
     a.hp = Math.min(a.hp,a.spec.hp);
+    // Headquarters used to be half as wide. In a match saved back then the
+    // other buildings stand right next to it, so that one stays as it was.
+    if (a.kind === 'hq' && a.radius < a.spec.radius) a.spec = { ...a.spec, size:2, radius:a.radius };
     a.radius = a.spec.radius;
+    a.box = footprint(a.kind,a.radius);
     // Some buildings used to have a larger plot. Set them back on the grid.
     if (a.spec.size && a.hp > 0) Object.assign(a,snapBuilding(a.kind as Base,a));
   });

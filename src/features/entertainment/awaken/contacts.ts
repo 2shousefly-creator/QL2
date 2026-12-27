@@ -40,6 +40,65 @@ const turning = (a: Actor) => TURNING[a.kind as Unit]*
 
 export const layerOf = (s: Profile) => s.air ? s.group : 0;
 
+// Places on top of a hill, the ones furthest from a point first.
+function perches(top: Point, from: Point, ground: Ground, paths: Paths) {
+  const spots: Point[] = [], c = ground.snap(top);
+  for (let z=-11;z<=11;z++) for (let x=-11;x<=11;x++) {
+    const p = { x:c.x+x, z:c.z+z };
+    if (paths.aloft(p) && ground.open(p.x,p.z)) spots.push(p);
+  }
+  return spots.sort((p,q) => dist2(q,from)-dist2(p,from));
+}
+const elbow = (a: Actor) => a.box.bound*.86;
+
+// One narrow way leads up a hill. Whoever comes over the edge with a group
+// goes right through to the far side, and leaves room for those behind.
+export function perch(a: Actor, top: Point, paths: Paths, actors: Actor[]): Point | null {
+  const others: (Point & { r: number; wide: number })[] = [];
+  for (const u of actors) if (u !== a && u.hp > 0 && u.spec.speed && !u.spec.air && dist2(u,top) < 15**2 && paths.aloft(u)) {
+    const at = u.order?.perched ? u.order : u;
+    others.push({ x:at.x, z:at.z, r:elbow(u), wide:a.box.width+(u.box.width+u.box.length)/2 });
+  }
+  const spots = perches(top,a,paths.of(a.kind),paths);
+  // Hulls are longer than they are wide, so there is some room to squeeze in.
+  for (const snug of [.92,.8,.7]) {
+    const free = spots.filter(p => others.every(q => dist2(p,q) > ((elbow(a)+q.r)*snug)**2));
+    // Better a nearer place than one behind somebody who has parked already.
+    const spot = free.find(p => {
+      const dx = p.x-a.x, dz = p.z-a.z, d = dx*dx+dz*dz || 1;
+      return others.every(q => {
+        const t = clamp(((q.x-a.x)*dx+(q.z-a.z)*dz)/d,0,1);
+        return dist2(q,{ x:a.x+dx*t, z:a.z+dz*t }) > q.wide**2;
+      });
+    }) ?? free[0];
+    if (spot) return spot;
+  }
+  return null;
+}
+
+// Those of a group there is room for on top. The first to arrive go first.
+// Returns where the others wait, beside the foot of the ramp.
+function summit(group: Actor[], top: Point, ground: Ground, paths: Paths, free: (p: Point, r: number) => boolean, orders: Map<Actor,Point>) {
+  const walk = ground.walk(top), eta = new Map(group.map(u => [u,walk(u)/u.spec.speed])), from = { x:group[0].x, z:group[0].z };
+  group.sort((a,b) => eta.get(a)!-eta.get(b)!);
+  let gate: Point = group[0];
+  for (let n=0;n<60 && !paths.aloft(gate);n++) {
+    const next = ground.waypoint(gate,top), d = next ? Math.sqrt(dist2(gate,next)) : 0;
+    if (!next || d < .01) break;
+    const s = Math.min(1,2/d);
+    gate = { x:gate.x+(next.x-gate.x)*s, z:gate.z+(next.z-gate.z)*s };
+  }
+  const spots = perches(top,gate,ground,paths), taken: (Point & { r: number })[] = [];
+  for (const u of [...group]) {
+    const r = elbow(u), p = spots.find(p => free(p,r) && !taken.some(q => dist2(p,q) < (r+q.r+.1)**2));
+    if (!p) continue;
+    taken.push({ ...p, r });
+    orders.set(u,p);
+    group.splice(group.indexOf(u),1);
+  }
+  return ground.snap(paths.foot(gate,from));
+}
+
 // Allocate centre-out formation slots on free terrain, then match the
 // nearest unassigned member to each slot to avoid crossing the whole group.
 export function formation(units: Actor[], goal: Point, paths: Paths, actors: Actor[]) {
@@ -67,15 +126,20 @@ export function formation(units: Actor[], goal: Point, paths: Paths, actors: Act
       const ground = paths.of((group.find(u => broad(u.kind)) ?? group.find(u => !woodsman(u.kind)) ?? group[0]).kind);
       const radius = Math.max(...group.map(u => u.box.bound));
       const stride = 2*radius+.2;
-      const pivot = layer ? goal : ground.snap(goal,group[0]);
+      let pivot = layer ? goal : ground.snap(goal,group[0]);
+      const free = (p: Point, r: number) => !occupied.some(a => dist2(p,a)<(r+a.box.bound)**2);
+      if (!layer && group.length > 1 && paths.aloft(pivot) && !paths.aloft(group[0])) pivot = summit(group,pivot,ground,paths,free,orders);
+      // Nobody is sent to the far side of a wall or to the foot of a cliff
+      // only because it is close by, and nobody blocks the way up a hill.
+      const walk = layer || group.length < 2 ? null : ground.walk(pivot), keep = !!walk && !paths.ramp(pivot), low = keep && !paths.raised(pivot);
       for (let i=0; group.length && i<1500; i++) {
         const theta = i*2.39996323, d = .61*stride*Math.sqrt(i);
         const x = pivot.x + d*Math.sin(theta), z = pivot.z + d*Math.cos(theta);
         if (Math.abs(x)>X-radius || Math.abs(z)>Z-radius || (!layer && (!ground.open(x,z) || !ground.linked({x,z},pivot)))) continue;
         const p = layer ? {x,z} : {x:Math.floor(x)+.5,z:Math.floor(z)+.5};
         if (structures.some(u => Math.abs(u.x-p.x)<u.radius+radius && Math.abs(u.z-p.z)<u.radius+radius)) continue;
-        if (assigned.some(q => dist2(p,q)<stride*stride) ||
-            occupied.some(a => dist2(p,a)<(radius+a.box.bound)**2)) continue;
+        if (assigned.some(q => dist2(p,q)<stride*stride) || !free(p,radius)) continue;
+        if (walk && i && (walk(p) > 1.7*Math.sqrt(dist2(p,pivot))+4 || keep && paths.ramp(p) || low && paths.raised(p))) continue;
         let best = 0;
         for (let j=1;j<group.length;j++) if (dist2(group[j],p) < dist2(group[best],p)) best = j;
         orders.set(group.splice(best,1)[0],p);
@@ -312,6 +376,7 @@ export class Contacts {
       for (const s of [step,-Math.sign(step)*(room+Math.abs(off)+.6)]) {
         const p = { x:b.x+fz*s, z:b.z-fx*s };
         if (Math.abs(p.x) > X-2 || Math.abs(p.z) > Z-2 || !b.spec.air && !ground.open(p.x,p.z)) continue;
+        if (b.crest && !paths.aloft(p)) continue;
         b.order = { ...p, focus:null, rush:false };
         b.next = b.detour = null;
         b.navigateAt = b.waitUntil = 0;
@@ -366,8 +431,11 @@ export class Contacts {
           const goal = (a.order?.rush ? a.order : a.target) ?? a.order?.approach ?? a.order ?? next;
           a.stuck = 0;
           const {order} = a, plain = !!order && !order.focus && !order.route?.length && !a.target;
-          // Somebody else has taken the place it was sent to.
-          if (plain && dist2(a,order) < (a.box.bound*2+1.6)**2 && nearby.some(b => !b.moving && dist2(b,order) < (b.box.bound+a.box.width)**2)) {
+          // Being close to the top of a hill is not being there.
+          const below = plain && !a.spec.air && paths.aloft(order) && !paths.aloft(a);
+          // Somebody else has taken the place it was sent to. On top of a hill
+          // any place will do that leaves the way up clear.
+          if (plain && order.perched && paths.aloft(a) && !paths.brink(a,a.box.bound*2) || plain && !below && dist2(a,order) < (a.box.bound*2+1.6)**2 && nearby.some(b => !b.moving && dist2(b,order) < (b.box.bound+a.box.width)**2)) {
             a.order = null;
             a.moving = false;
             a.pushX = a.pushZ = a.spin = 0;
@@ -381,7 +449,9 @@ export class Contacts {
             // Nowhere better to go. Close to the goal this is near enough.
             a.waits++;
             const near = a.box.bound*2+2.4*a.waits;
-            if (plain && nearby.length && dist2(a,order) < near*near) a.order = null;
+            // There is no way through to the top, so it leaves the ramp free.
+            if (below && a.waits >= 5) { a.crest = false; Object.assign(order,ground.snap(paths.foot(a,a),a),{ center:undefined, approach:undefined }); }
+            else if (plain && !below && nearby.length && dist2(a,order) < near*near) a.order = null;
             else a.waitUntil = time+.45+(a.id%4)*.12;
             a.moving = false;
             a.pushX = a.pushZ = a.spin = 0;
