@@ -14,7 +14,8 @@ export type Mine = Point & { side: Side; owner: Actor; born: number; blown: numb
 const MISSILE_LIFE = 8;
 // Dedicated air defense batteries also use their guided round against ground targets.
 const AA_SPEED = world(11);
-const TORPEDO_SPEED = world(6.5), DRONE_SPEED = world(5.6);
+// Tubes on deck stay this far off the bow, clear of the bridge.
+const TORPEDO_SPEED = world(6.5), CLEAR = .95, DRONE_SPEED = world(5.6);
 const DRONE_RANGE = world(9), DRONE_PAUSE = 8, PUNISH_PAUSE = 12, SCREEN_PAUSE = 6;
 const SPEEDS: Partial<Record<Gun, number>> = {
   cruise: 9, burst: 48, sniper: 87, cannon: 31, pulse: 48, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
@@ -27,7 +28,7 @@ const FLIGHT: Partial<Record<Kind, number>> = {
   hawk:.75, valkyrie:.75, sam:.73, porcupine:.72, artemis:.72, salamander:.75, scorpion:.65, tyr:.67, horus:.68, dragonfly:.68,
 };
 const flightSpeed = (a: Actor, gun: Gun, guided: boolean) => gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED :
-  gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' ? APOLLO_SPEED*(a.kind === 'octopus' ? .92 : 1) :
+  gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' && !guided ? APOLLO_SPEED*(a.kind === 'octopus' ? .92 : 1) :
   (guided ? AA_SPEED : world(SPEEDS[gun] ?? 48))*(guided || MISSILES.has(gun) ? FLIGHT[a.kind] ?? .7 : 1);
 // Rockets of a salvo are in the air longer than they used to be. They are laid
 // ahead of a moving target by as much, so it is no easier to walk out of them.
@@ -108,7 +109,7 @@ export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','sniper','cannon','p
 export const flat = (a: Actor) => FLAT.has(a.spec.gun!) || a.spec.gun === 'rocket' && a.spec.group === 0;
 export const rangeOf = (a: Actor, b?: Actor, moving = a.moving) =>
   a.spec.cruise && b && !gunHits(a,b) ? a.spec.cruise.range :
-  a.spec.airDefense && b?.spec.air && (b.spec.group === 4 || a.kind === 'njord' || a.kind === 'bastion') ? a.spec.airDefense.range :
+  a.spec.airDefense && b?.spec.air && (b.spec.group === 4 || a.spec.airDefense.only) ? a.spec.airDefense.range :
     (a.spec.range + (a.kind === 'jaguar' && !moving ? world(2) : 0))*(uphill(a) ? 1.1 : 1);
 export const domeActive = (a: Actor, now: number) => a.kind === 'atlas' && alive(a) &&
   now - Math.max(a.lastFire,a.lastHit,a.lastTargeted) < 5-1e-6;
@@ -162,7 +163,7 @@ function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
   const mount = rack ?? (a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind]);
   const base = a.spec.air ? elevation(a) : a.spec.group === 0 && a.kind !== 'owl' ? elevation(a) : .16+a.ground;
   if (!mount) return { x:a.x, z:a.z, y:base+a.spec.height*.74, lateral:0 };
-  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? gun === 'cruise' ? a.yaw : rack && a.spec.airDefense ? a.sky : a.aim : a.yaw+a.turrets[turret!].turn;
+  const house = turret == null ? null : TURRETS[turret], ring = house ?? mount.pivot ?? 0, aim = house == null ? gun === 'cruise' ? a.yaw : rack && (a.spec.airDefense || a.spec.tubes) ? a.sky : a.aim : a.yaw+a.turrets[turret!].turn;
   // The guns shrink along with a building. The models stand on plots 6 metres
   // wide, that of the anti-tank tower on 9.
   const fit = a.spec.size ? a.spec.trim*a.radius/(a.kind === 'bunker' ? 4.5 : 3) : 1, tall = a.spec.size ? storey(fit) : 1;
@@ -175,12 +176,12 @@ function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
     y:base+tall*(mount.height+rise)+(cells ? tall*Math.floor(tube/cells.row)*cells.high : turret == null ? 0 : TURRET_RISE[turret]), lateral };
 }
 
-type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number };
+type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number; swing?: number };
 function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
-  damage: number, radius: number, {delay = 0, pierce = 0, tube = 0, turret}: Launch = {}) {
+  damage: number, radius: number, {delay = 0, pierce = 0, tube = 0, turret, swing}: Launch = {}) {
   const {x,y,z,lateral} = muzzle(a,gun,tube,turret);
   const guided = !!target && (gun === 'drone' || gun === 'torpedo' || isAA(a.kind) ||
-    (target.spec.air && (gun === 'rocket' || gun === 'plasma')));
+    (target.spec.air && (gun === 'rocket' || gun === 'plasma' || gun === 'salvo')));
   const mode = !target || gun === 'cruise' ? 'area' : guided ? 'guided' : 'aimed';
   const distance = Math.sqrt(dist2(a,p));
   const speed = flightSpeed(a,gun,guided);
@@ -224,7 +225,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     ...(wall && {wall}), gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
     tube, turret, arc, bend:gun === 'salvo' ? lateral*1.6 : gun === 'nova' ? (tube-2.5)*.84 : 0, pierce, age:-delay,
     mode, speed, miss, launchRange:distance, duration:guided ? MISSILE_LIFE : duration,
-    damage, splash:radius, target,
+    damage, splash:radius, target, ...(swing != null && {swing}),
   });
 }
 
@@ -235,7 +236,7 @@ export function batteryTarget(b: Battle, a: Actor, missile: boolean) {
   let best: Actor | null = null, bestScore = Infinity, fallback = true;
   for (const u of b.actors) {
     if (u.side === a.side || !alive(u) || !seenBy(u,a.side)) continue;
-    if (missile ? !u.spec.air : u.spec.group === 4 || !gunHits(a,u) || ((a.kind === 'njord' || a.kind === 'bastion') && u.spec.air)) continue;
+    if (missile ? !u.spec.air : u.spec.group === 4 || !gunHits(a,u) || a.spec.airDefense?.only && u.spec.air) continue;
     const d = dist2(a,u);
     if (d > (range+u.radius)**2 || !missile && !(a.spec.gun === 'torpedo' ? swims(b,a,u) : b.aims(a,u))) continue;
     if (u === a.order?.focus) return u;
@@ -261,13 +262,46 @@ function intercept(b: Battle, a: Actor) {
   const ready = !a.noFire && a.stance !== 'silent', armed = a.missileReload <= 1e-6;
   const held = a.flier && ready && alive(a.flier) && seenBy(a.flier,a.side) && dist2(a,a.flier) <= (rack.range+a.flier.radius)**2;
   if (!held || armed || (b.tick+a.id)%9 === 0) a.flier = ready ? batteryTarget(b,a,true) : null;
-  const target = a.flier, turn = shortTurn(target ? heading(a,target)-a.sky : a.kind === 'atlas' ? a.aim-a.sky : a.kind === 'njord' ? a.yaw+Math.PI-a.sky : 0);
+  const target = a.flier, turn = shortTurn(target ? heading(a,target)-a.sky : a.kind === 'atlas' ? a.aim-a.sky : a.kind === 'neptune' ? a.yaw+Math.PI-a.sky : 0);
   a.sky += clamp(turn,-STEP*4,STEP*4);
   if (!target || !armed || Math.abs(turn) > .25) return;
-  a.missileBarrel ^= 1;
-  launch(b,a,target,target,'rocket',a.spec.damage,a.spec.splash,{ tube:a.missileBarrel });
+  a.missileBarrel = (a.missileBarrel+1)%(racks[a.kind]?.side.length ?? 2);
+  launch(b,a,target,target,'rocket',a.spec.damage*rack.power,rack.splash ?? a.spec.splash,{ tube:a.missileBarrel });
   a.missileReload += a.spec.cycle / rack.rate;
   a.lastFire = b.time;
+}
+
+// The torpedo tubes on deck train over the side nearer to their target. What
+// leaves them drops into the water and only then turns towards it.
+export const abeam = (yaw: number, course: number) => {
+  const off = shortTurn(course-yaw);
+  return yaw+(off < 0 ? -1 : 1)*Math.max(CLEAR,Math.abs(off));
+};
+export function plunge(b: Battle, a: Actor, target: Actor) {
+  const {rate,power} = a.spec.tubes!;
+  a.missileBarrel = (a.missileBarrel+1)%racks[a.kind]!.side.length;
+  launch(b,a,target,target,'torpedo',a.spec.damage*power,a.spec.splash,{ tube:a.missileBarrel, swing:a.sky });
+  a.missileReload = Math.max(0,a.missileReload)+a.spec.cycle/rate;
+  a.lastFire = b.time;
+}
+export const tubesHit = (a: Actor, u: Actor) => !u.sealed && !!a.spec.tubes && a.spec.tubes.factors[u.spec.group] > 0;
+function trail(b: Battle, a: Actor) {
+  const {range} = a.spec.tubes!, idle = a.noFire || a.stance === 'silent';
+  a.missileReload = a.missileReload > 0 ? a.missileReload-STEP : 0;
+  const fits = (u: Actor | null | undefined): u is Actor => !!u && u.side !== a.side && alive(u) && tubesHit(a,u) && seenBy(u,a.side) && dist2(a,u) <= (range+u.radius)**2;
+  if (idle) a.flier = null;
+  else if (!fits(a.flier) || (b.tick+a.id)%9 === 0) {
+    let best = Infinity, near: Actor | null = null;
+    for (const u of b.actors) {
+      if (!fits(u) || !swims(b,a,u)) continue;
+      const score = u === a.order?.focus ? -1 : dist2(a,u)*(u === a.flier ? .7 : 1)+(u.spec.gun ? 0 : world(4)**2);
+      if (score < best) { best = score; near = u; }
+    }
+    a.flier = near;
+  }
+  const turn = shortTurn((a.flier ? abeam(a.yaw,heading(a,a.flier)) : a.yaw+Math.PI)-a.sky);
+  a.sky += clamp(turn,-STEP*2.6,STEP*2.6);
+  if (a.flier && a.missileReload <= 1e-6 && Math.abs(turn) < .16) plunge(b,a,a.flier);
 }
 
 // The launch cells of a submarine. They pick, load and fire on their own,
@@ -341,8 +375,10 @@ export function fire(b: Battle, a: Actor, target: Actor) {
     const bow = a.kind === 'octopus' ? BOW_GUNS : [], n = rounds+bow.length;
     a.salvoEnd = b.time + (rounds-1)*gap;
     const mark = ahead(a,target);
-    for (let i=0;i<rounds;i++) shot(scatter(mark,world(.8)),null,s.damage/n,{ delay:i*gap, tube:i });
-    for (const [i,delay] of bow.entries()) shot(scatter(target,world(.6)),null,s.damage/n,{ delay, tube:i },'naval');
+    // At a helicopter the rockets steer, and the bow guns stay silent.
+    if (target.spec.air) for (let i=0;i<rounds;i++) shot(target,target,s.damage/rounds,{ delay:i*gap, tube:i });
+    else for (let i=0;i<rounds;i++) shot(scatter(mark,world(.8)),null,s.damage/n,{ delay:i*gap, tube:i });
+    if (!target.spec.air) for (const [i,delay] of bow.entries()) shot(scatter(target,world(.6)),null,s.damage/n,{ delay, tube:i },'naval');
   } else if (a.kind === 'artemis') {
     const list = flock(b,a,target,rounds);
     for (let i=0;i<rounds;i++) { const u = list[i%list.length]; shot(u,u,s.damage,{ delay:i*gap, tube:i }); }
@@ -383,7 +419,7 @@ export function broadside(b: Battle, a: Actor) {
     gun.reload = Math.max(0,gun.reload-STEP);
     gun.kick = Math.max(0,gun.kick-STEP*3);
     const silent = a.noFire || a.stance === 'silent';
-    const fits = (u: Actor | null): u is Actor => !!u && alive(u) && seenBy(u,a.side) && u.side !== a.side && a.spec.factors[u.spec.group] > 0 &&
+    const fits = (u: Actor | null): u is Actor => !!u && alive(u) && seenBy(u,a.side) && u.side !== a.side && !u.spec.air && gunHits(a,u) &&
       dist2(a,u) <= (a.spec.range+u.radius)**2;
     const held = fits(gun.target) && !silent ? gun.target : null;
     if (!held || (b.tick+i*3)%9 === 0) {
@@ -402,7 +438,7 @@ export function broadside(b: Battle, a: Actor) {
       }
     }
     // Out of reach yet, the ship brings all its guns to bear on the way.
-    const mark = gun.target ?? (silent ? null : a.target);
+    const mark = gun.target ?? (silent || a.target?.spec.air ? null : a.target);
     const aim = mark ? heading({ x:a.x+Math.sin(a.yaw)*TURRETS[i], z:a.z+Math.cos(a.yaw)*TURRETS[i] },mark)-a.yaw : i === 2 ? Math.PI : 0;
     const off = shortTurn(aim-gun.turn);
     gun.turn += clamp(off,-STEP*1.7,STEP*1.7);
@@ -417,7 +453,12 @@ export function broadside(b: Battle, a: Actor) {
 }
 
 // A full volley from every gun of a unit at a practice target.
-export function drill(b: Battle, a: Actor, target: Actor) {
+export function drill(b: Battle, a: Actor, target: Actor, bird?: Actor) {
+  if (bird) {
+    a.missileBarrel = (a.missileBarrel+1)%racks[a.kind]!.side.length;
+    launch(b,a,bird,bird,'rocket',0,0,{ tube:a.missileBarrel });
+  }
+  if (a.spec.tubes) plunge(b,a,target);
   if (!a.turrets.length) { fire(b,a,target); if (a.spec.cruise) loose(b,a,target); return; }
   const [rounds,gap] = volley(a.kind);
   for (const [i,gun] of a.turrets.entries()) {
@@ -547,7 +588,7 @@ function resolve(b: Battle, s: Shot) {
     if (a.spec.airDefense && s.gun === 'burst' && u.spec.group === 4) continue;
     const direct = s.target === u;
     if (s.gun === 'cruise' ? !cruiseHits(a,u) : s.gun === 'torpedo' && !afloat(u.kind)) continue;
-    let factor = special ? 1 : (s.gun === 'cruise' ? a.spec.cruise! : a.spec).factors[u.spec.group] / 100;
+    let factor = special ? 1 : (s.gun === 'cruise' ? a.spec.cruise! : s.gun === 'torpedo' && a.spec.tubes || a.spec).factors[u.spec.group] / 100;
     if (!factor) continue;
     if (flame) {
       const dx = u.x - s.fromX, dz = u.z - s.fromZ;
@@ -678,6 +719,7 @@ export function advanceBurn(b: Battle, a: Actor) {
 export function advanceCombat(b: Battle, a: Actor) {
   if (a.spec.airDefense) intercept(b,a);
   if (a.spec.cruise) salvo(b,a);
+  if (a.spec.tubes) trail(b,a);
   switch (a.kind) {
     case 'atlas': if (b.time-Math.max(a.lastHit,a.lastFire,a.lastDamage) >= 8) a.shield = a.spec.hp*.2; break;
     case 'heimdall': screen(b,a); break;
@@ -726,6 +768,17 @@ function guide(b: Battle, s: Shot) {
     // Pitch above the line of sight on launch. The bias falls quadratically
     // with distance, so the final approach converges on the moving model.
     const horizontal = Math.hypot(dx,dz);
+    if (swims) {
+      // Off the deck and into the water at once, on along the tube, then round.
+      if (s.fromY > .2) dy = Math.min(dy,-.5*horizontal);
+      const free = s.swing == null ? 0 : clamp(1.2-1.7*s.age*s.speed/Math.max(3,s.launchRange),0,1);
+      if (free > 0 && horizontal > 1) {
+        const course = Math.atan2(dx,dz), way = course+shortTurn(s.swing!-course)*free;
+        dx = Math.sin(way)*horizontal; dz = Math.cos(way)*horizontal;
+      }
+      if (s.fromY > .2 && s.fromY-.5*s.speed*STEP <= .2 && (visible(s.source) || b.lit(s)))
+        b.effects.push({ type:'ground', x:s.fromX, y:.1, z:s.fromZ, gun:'torpedo', side:s.side, size:.6, wet:true });
+    }
     if (!swims) dy += Math.min(12, (s.gun === 'drone' ? .12 : LOFT) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
     // Clear the launcher vertically, then turn onto the homing path.
     if (s.source.spec.airDefense && !swims && s.age < .14) {

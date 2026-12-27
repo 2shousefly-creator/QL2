@@ -85,6 +85,8 @@ export type Shot = Point & {
   wall?: Wall;
   // Which barrel of its unit fired it, and in which gun house.
   tube?: number; turret?: number;
+  // Bearing of the tube a torpedo leaves before it turns to its target.
+  swing?: number;
 };
 export type Impact = Point & {
   type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean; wet?: boolean;
@@ -950,7 +952,7 @@ export class Battle {
         a.target = null;
         a.assisting = false;
         a.scanAt = 0;
-      } else if (artillery(a.kind) && d <= (range+current.radius)**2) {
+      } else if (artillery(a.kind) && d <= (range+current.radius)**2 && (a.kind !== 'octopus' || isShip(current.kind))) {
         // Do not keep resetting a valid firing solution as enemies cross.
         return current;
       }
@@ -980,7 +982,9 @@ export class Battle {
         // clearly closer, or the gun swings to and fro between the two.
         const near = d / (CELL * CELL) * (b === current && inRange ? .55 : 1);
         const score = near + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
-          + (a.spec.airDefense && b.spec.group === 4 ? 1000 : 0)
+          + (a.spec.airDefense && (b.spec.group === 4 || a.spec.airDefense.only && b.spec.air) ? 1000 : 0)
+          // Rockets that reach helicopters as well still go for ships first.
+          - (a.kind === 'octopus' && isShip(b.kind) && inRange ? 2000 : 0)
           - (airFirst && b.spec.air && inRange ? 2000 : 0);
         if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
       }

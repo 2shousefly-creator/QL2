@@ -121,7 +121,7 @@ const RAID = [0,3,1,4,0,3,1,4,6,0,4,5,2,7,5], PARTIES: Record<Gear, readonly num
   air: [9,9,3,9,0,9,9,6,9,3,9,0,9,9,6], navy: [12,12,13,12,12,13,14,12,13,12,12,13,12,12,13], armour: [4,4,3,1,4,6,5,4,7,3,4,5,1,4,8],
   foot: [0,0,1,2,0,1,0,2,3,1,0,2,1,0,0], guns: [7,4,0,7,3,1,6,7,4,0,1,7,5,3,7],
 };
-// No ship of the rebels can fire at aircraft, so gunships escort theirs.
+// Hardly any ship of the rebels can fire at aircraft, so gunships escort theirs.
 const REBELS = [12,13,9,12,12,13,14,9,13,12,9,13,12,12,13];
 function column(b: Battle, n: number) {
   const units = ROSTER[b.factions[0]], {field,plan} = b, {gear} = plan, home = field.homes[0], fleet = field.bank(home.x,home.z) < 0 || gear === 'navy';

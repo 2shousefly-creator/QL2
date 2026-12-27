@@ -242,7 +242,7 @@ export class Enemy {
     if (patrol.length < size+2) return false;
     // Include anti-air and anti-vehicle fire before filling in the squad.
     const escort = patrol.find(a => isAA(a.kind)) ?? patrol.find(a => a.spec.factors[3]);
-    const armor = patrol.find(a => a.spec.factors[1] >= 100 && a !== escort);
+    const armor = patrol.find(a => a.spec.factors[1] >= 75 && a !== escort);
     if (guards && (!escort || !armor)) return false;
     const squad = new Set<Actor>();
     if (escort) squad.add(escort);

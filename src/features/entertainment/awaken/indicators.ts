@@ -196,6 +196,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         ctx.setLineDash([5, 6]);
         ring(a.x, a.z, rangeOf(a), '#ffc155ee', '', 1);
         if (a.spec.airDefense) ring(a.x,a.z,a.spec.airDefense.range,'#75e3ffee','',1);
+        if (a.spec.tubes) ring(a.x,a.z,a.spec.tubes.range,'#8fb6ffee','',1);
         if (a.spec.cruise) ring(a.x,a.z,a.spec.cruise.range,'#ff8f6bee','',1);
         ctx.setLineDash([]);
       }

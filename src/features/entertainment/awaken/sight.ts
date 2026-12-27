@@ -197,6 +197,6 @@ export class Sight {
 
 // Everybody notices what stands right next to them.
 export const NEAR = 1.6;
-export const radar = (a: Actor) => !!a.spec.size || a.spec.factors[4] >= 100 && !a.spec.air || !!a.spec.airDefense;
+export const radar = (a: Actor) => !!a.spec.size || a.spec.factors[4] >= 100 && !a.spec.air || !!a.spec.airDefense || !!a.spec.tubes;
 // Troops and turrets look along their weapon, aircraft and ships ahead.
 export const facing = (a: Actor) => a.spec.air || a.spec.group === 6 ? a.yaw : a.aim;

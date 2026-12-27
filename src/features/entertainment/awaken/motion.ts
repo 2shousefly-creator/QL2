@@ -33,7 +33,7 @@ const RAISE: Partial<Record<Kind, number>> = { mammoth: .82, apollo: .72, salama
 // Rails for homing missiles point where the round will climb.
 const RAILS = new Set<Kind>(['porcupine', 'artemis', 'sam']);
 // How launchers wait for the next aircraft.
-const REST: Partial<Record<Kind, number>> = { sam: .72, bastion: .5, njord: .3, atlas: 0 };
+const REST: Partial<Record<Kind, number>> = { sam: .72, bastion: .5, neptune: .34, atlas: 0 };
 // The angle at which a weapon at some height looks at its target. Long
 // barrels of a post tip about an axle well ahead of its middle.
 function angle(a: Actor, u: Actor, height: number, rails: boolean) {
@@ -434,7 +434,7 @@ export class Puppet {
     if (kind === 'bastion') return second ? tip(this.rounds[tube * (this.rounds.length >> 1)] ?? this.part) : seat('ring', mounts.bastion!);
     // Straight up through the deck.
     if (gun === 'cruise') return { ...seat('body', racks.orca!), rise: Math.PI / 2 };
-    if (second && racks[kind]) return seat(kind === 'njord' ? 'rack' : 'body', racks[kind]!);
+    if (second && racks[kind]) return seat(kind === 'neptune' ? 'rack' : kind === 'njord' ? 'ring' : 'body', racks[kind]!);
     if (kind === 'tower') return seat('gun', mounts.towers[faction]);
     if (kind === 'sam') return { ...seat('gun', mounts.sam!), rise: REST.sam };
     if (kind === 'bunker') return tip(rig.find('tube' + tube % 2));
@@ -619,9 +619,11 @@ export class Puppet {
       const lid = this.bone('lid' + i), t = i === a.missileBarrel && a.missileReload ? a.spec.cycle / a.spec.cruise!.rate - a.missileReload : Infinity;
       if (lid >= 0) arm.set(lid, 0, 0, 0, 0, 0, (i % 2 ? -1 : 1) * 2 * ease(clamp(t / .26, 0, 1)) * (1 - ease(clamp((t - 1.3) / .7, 0, 1))));
     }
-    // The missile launcher astern follows aircraft on a ring of its own.
-    const ring = this.bone('ring');
-    if (ring >= 0) { arm.set(ring, 0, 0, 0, 0, shortTurn(m.sky - f.yaw)); arm.set(this.bone('rack'), 0, 0, 0, -m.climb); }
+    // A second weapon turns on a ring of its own: torpedo tubes, or missiles
+    // that also climb after their aircraft.
+    const ring = this.bone('ring'), rack = this.bone('rack');
+    if (ring >= 0) arm.set(ring, 0, 0, 0, 0, shortTurn(m.sky - f.yaw));
+    if (rack >= 0) arm.set(rack, 0, 0, 0, -m.climb);
   }
 
   private walker(a: Actor, m: Memory, f: Frame, dt: number) {

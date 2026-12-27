@@ -696,8 +696,8 @@ export class Effects {
   private splash(e: Impact) {
     const {x,z,gun} = e, heading = e.bearing ?? 0, fx = Math.sin(heading), fz = Math.cos(heading);
     const big = gun === 'howitzer' || gun === 'fusion' || gun === 'naval' || gun === 'bomb' || gun === 'nova';
-    const shell = big || gun === 'cannon' || gun === 'rocket' || gun === 'salvo' || gun === 'drone' || gun === 'pulse';
-    if (e.wet) { this.spout(x,z,big ? 1.9 : shell ? 1.2 : energy(gun) || gun === 'grenade' ? .8 : .42); if (gun === 'fusion') this.boom(x,.3,z,1.6,{ dirt:0 }); return; }
+    const shell = big || gun === 'torpedo' || gun === 'cannon' || gun === 'rocket' || gun === 'salvo' || gun === 'drone' || gun === 'pulse';
+    if (e.wet) { this.spout(x,z,big ? 1.9 : gun === 'torpedo' ? .75 : shell ? 1.2 : energy(gun) || gun === 'grenade' ? .8 : .42); if (gun === 'fusion') this.boom(x,.3,z,1.6,{ dirt:0 }); return; }
     if (shell) {
       this.boom(x,.3,z,big ? 1.75 : gun === 'salvo' ? 1.05 : 1.15,{ cold:energy(gun), dirt:1.15, heat:big ? 1 : .9 });
       return;
@@ -1199,7 +1199,7 @@ export class Effects {
     const course = this.course(s,delay,pitch), {fromX,fromY,fromZ,dx,dy,dz,pace} = course;
     const light = gun === 'rocket' && s.source.spec.group === 0;
     const fume: Fume | null = light ? FUMES.bazooka : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
-    if (fume) this.fume(s,dt,delay,pace,fume);
+    if (fume && !(gun === 'torpedo' && s.y > .2)) this.fume(s,dt,delay,pace,fume);
     const angle = this.bearing(s,delay,pitch,fume) ?? course.angle;
     const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
     // The way it flies through space, and how far it has come from its barrel.
@@ -1248,6 +1248,8 @@ export class Effects {
         return;
       case 'bomb': draw(BOMB,s.x,s.y,s.z,1.5,.62,-1.25,0xffffff,1,0); return;
       case 'torpedo':
+        // Nothing but steel until it is in the water.
+        if (s.y > .2) { part(MISSILE,0,1.25,.4,0x8d99a6,1,0); return; }
         draw(SPARK,s.x,.09,s.z,.5,.3,0,0xffffff,.7,.4);
         return;
       case 'nova':

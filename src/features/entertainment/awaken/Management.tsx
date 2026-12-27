@@ -194,9 +194,13 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
       {kind !== 'super' && <Bar label="DPS" value={nf(Math.round(dps(kind,spec)))} share={dps(kind,spec)/420}/>}
     </section>}
     {spec.airDefense && <section className="aw-weapon"><h3>Tên lửa phòng không</h3>
-      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.factors[4]/100))} share={Math.log10(Math.max(10,spec.damage*spec.factors[4]/100)/10)/2.4}/>
+      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.airDefense.power*spec.factors[4]/100))} share={Math.log10(Math.max(10,spec.damage*spec.airDefense.power*spec.factors[4]/100)/10)/2.4}/>
       <Bar label="Tầm bắn (ô)" value={cellText(spec.airDefense.range)} share={cells(spec.airDefense.range)/13}/>
       <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.5}/></section>}
+    {spec.tubes && <section className="aw-weapon"><h3>Ngư lôi</h3>
+      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.tubes.power))} share={Math.log10(Math.max(10,spec.damage*spec.tubes.power)/10)/2.4}/>
+      <Bar label="Tầm bắn (ô)" value={cellText(spec.tubes.range)} share={cells(spec.tubes.range)/13}/>
+      <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.3}/></section>}
     {spec.cruise && <section className="aw-weapon"><h3>Tên lửa phóng đứng</h3>
       <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.cruise.power))} share={Math.log10(Math.max(10,spec.damage*spec.cruise.power)/10)/2.4}/>
       <Bar label="Tầm bắn (ô)" value={cellText(spec.cruise.range)} share={cells(spec.cruise.range)/13}/>
@@ -224,7 +228,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const spec = useMemo(() => profile(kind,levels,faction), [kind,levels,faction]);
   const rack = useRef<HTMLDivElement>(null);
   useEffect(() => { rack.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [kind]);
-  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || spec.gun || spec.airDefense || spec.cruise);
+  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || spec.gun || spec.airDefense || spec.cruise || spec.tubes);
   const page = leaves.some(([id]) => id === leaf) ? leaf : 'tune';
   return <section className="aw-management" role="dialog" aria-modal="true" aria-label="Quản lý lực lượng">
     <header>

@@ -134,6 +134,7 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
     else if (track === 'range') {
       p.range = s.range + reach(s.range) * level;
       if (s.cruise) p.cruise = { ...s.cruise, range: s.cruise.range + reach(s.range) * level };
+      if (s.tubes) p.tubes = { ...s.tubes, range: s.tubes.range + reach(s.range) * level };
       if (s.airDefense) p.airDefense = { ...s.airDefense, range: s.airDefense.range + reach(s.range) * level };
     }
     else if (track === 'production') p.production = 100 / (1 - .022 * level);
@@ -184,7 +185,7 @@ export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction
 }
 
 export function missileStats(s: Profile) {
-  const rack = s.airDefense ?? s.cruise;
+  const rack = s.airDefense ?? s.cruise ?? s.tubes;
   if (!rack) return '';
   const rpm = round(60 * rack.rate / s.cycle);
   return cellText(rack.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';

@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { SPECS, TURRETS, clamp, isShip, mounts, type Faction, type Kind, type Profile } from './arsenal';
+import { SPECS, TURRETS, clamp, isShip, mounts, shortTurn, type Faction, type Kind, type Profile } from './arsenal';
 import { STEP, flight, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { LOOKS } from './biomes';
-import { advanceShots, combatState, drill } from './combat';
+import { abeam, advanceShots, combatState, drill } from './combat';
 import { footprint } from './contacts';
 import { Effects } from './effects';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
@@ -259,6 +259,12 @@ export class Showroom {
       gun.target = a.target;
       gun.turn += clamp((shooting ? BROADSIDE : i === 2 ? Math.PI : 0)-gun.turn,-dt*2.4,dt*2.4);
     }
+    // Launchers on a ring of their own wait looking astern.
+    if (spec.tubes || a.kind === 'neptune') {
+      const side = !shooting ? Math.PI : spec.tubes ? abeam(0,0) : BROADSIDE;
+      a.sky += clamp(shortTurn(side-a.sky),-dt*3,dt*3);
+      if (shooting && !spec.tubes) a.flier = this.bird(a,BROADSIDE);
+    }
     a.reload = shooting ? Math.max(0,this.next) : 0;
     a.missileReload = Math.max(0,a.missileReload-dt);
     return m;
@@ -271,11 +277,18 @@ export class Showroom {
     return { ...a, kind, side: 1, spec: SPECS[kind], x: 0, z: this.road+a.spec.range } as Actor;
   }
 
+  // An aircraft out there for the missiles of a battleship.
+  private bird(a: Actor, side: number) {
+    const {range} = a.spec.airDefense!;
+    return { ...a, kind: 'dragonfly', side: 1, spec: SPECS.dragonfly, landed: false, lift: 0, ground: 0, x: Math.sin(side)*range, z: Math.cos(side)*range } as Actor;
+  }
+
   // Runs something with the model standing where the table shows it.
   private onTable(a: Actor, act: () => void) {
     const {x,z,yaw,aim,sky,landed} = a;
     a.x = a.z = 0;
-    a.yaw = a.aim = a.sky = this.turn;
+    a.yaw = a.aim = this.turn;
+    a.sky = this.turn+sky;
     a.landed = true;
     act();
     Object.assign(a,{x,z,yaw,aim,sky,landed});
@@ -287,8 +300,9 @@ export class Showroom {
     const foe = { ...this.foil(a), x: Math.sin(side)*far, z: Math.cos(side)*far } as Actor;
     this.range.time = this.clock;
     this.range.actors = [foe];
+    const bird = a.kind === 'neptune' ? this.bird(a,side) : undefined;
     a.energy = 1e6;
-    this.onTable(a,() => drill(this.range,a,foe));
+    this.onTable(a,() => drill(this.range,a,foe,bird));
   }
 
   // Moves the rounds on and ties each one to the barrel it leaves.
