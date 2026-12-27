@@ -135,7 +135,7 @@ function attributes(sheet: Sheet) {
 }
 const passive = { income: 0, production: 0, zone: 0, heal: 0, repairRange: 0, brace: 0, front: 0 };
 // Buildings leave a margin on their plot, so that neighbours keep apart. The
-// light ones take up even less of it.
+// barracks and most defences take up even less of it.
 export const TRIM = .9;
 const LIGHT = .65;
 // How far a building is scaled up or down in height when its model is drawn
@@ -204,8 +204,8 @@ export const SPECS: Record<Kind, Profile> = {
     [1900,28,0,0,0,6,0,0], { production: 100, upgrades: [[300,28],[380,40]] },
     'Đóng tàu chiến. Đặt ở mép nước hoặc trên biển, trong vùng của Xưởng Xây Dựng. Tàu bắn được lên bờ và ngược lại.'),
   tower: TOWERS.kc,
-  bunker: structure('Tháp Chống Tăng', 2, 2, 2.6, 4, 260, 15,
-    [2200,35,380,7,26,7,0,1.8], { gun: 'cannon', weapon: 'Pháo đôi chống tăng', factors: [20,100,100,0,0,100,90] },
+  bunker: structure('Tháp Chống Tăng', 2, 2, 1.9, 4, 260, 15,
+    [2200,35,380,7,26,7,0,1.8], { trim: LIGHT, gun: 'cannon', weapon: 'Pháo đôi chống tăng', factors: [20,100,100,0,0,100,90] },
     'Hai nòng pháo luân phiên bắn từng phát, chuyên chống xe và tàu.'),
   sam: structure('Tháp Phòng Không', 2, 1, 1.8, 4, 240, 15,
     [1500,40,228,10,45,10,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', factors: [10,10,10,100,100,10,10] },
