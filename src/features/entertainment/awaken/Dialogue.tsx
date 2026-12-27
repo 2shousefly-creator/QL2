@@ -8,7 +8,7 @@ const PACE = 62;
 
 function Bust({ line, faction, active, mine }: { line?: Line; faction: Faction; active: boolean; mine?: true }) {
   return <div className="aw-bust" data-mine={mine} data-active={active || undefined} data-air={line?.air}>
-    {line && <span key={line.who+(line.air === 'stranger' || line.air === 'hidden')} style={{ '--face':`url(${faceOf(line.who,faction)})` } as React.CSSProperties}><img src={faceOf(line.who,faction)} alt="" draggable={false} onError={e => { e.currentTarget.hidden = true; }}/></span>}
+    {line && <span key={line.who+(line.look ?? '')+(line.air === 'stranger' || line.air === 'hidden')} style={{ '--face':`url(${faceOf(line,faction)})` } as React.CSSProperties}><img src={faceOf(line,faction)} alt="" draggable={false} onError={e => { e.currentTarget.hidden = true; }}/></span>}
   </div>;
 }
 

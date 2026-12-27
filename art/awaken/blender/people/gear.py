@@ -24,9 +24,9 @@ class Person:
     def __init__(self, b, who):
         self.b, self.who = b, who
         self.p = shape(b,who); k = who.get('turn',1); t = who.get('pose',{})
-        yaw, nod, tilt = who.get('yaw',24), who.get('nod',0), who.get('tilt',0)
-        arm = who.get('arm',50); body = who.get('body',16)
-        turns = {'spine05':[('Y',k*body)],'neck01':[('Y',k*yaw*.25),('X',nod*.4)],'neck02':[('Y',k*yaw*.2)],'head':[('Y',k*yaw*.55),('X',nod*.6),('Z',k*tilt)],
+        nod, tilt = who.get('nod',0), who.get('tilt',0); body = who.get('body',12)
+        arm = who.get('arm',50); yaw = who.get('turned',10)-body; gaze = who.get('gaze',-.5)*who.get('turned',10)  # the face stays close to the front, the shoulders turn more
+        turns = {'spine05':[('Y',k*body)],'neck01':[('Y',k*yaw*.25),('X',nod*.4)],'neck02':[('Y',k*yaw*.2)],'head':[('Y',k*yaw*.55),('X',nod*.6),('Z',k*tilt)],'eye.L':[('Y',k*gaze)],'eye.R':[('Y',k*gaze)],
                  'clavicle.L':[('Z',-3)],'clavicle.R':[('Z',3)],'upperarm01.L':[('Z',-arm)],'upperarm01.R':[('Z',arm)],'lowerarm01.L':[('Z',-8)],'lowerarm01.R':[('Z',8)],**t}
         self.q, self.j, self.w = pose(b,self.p,turns)
         self.f = b.a['faceVerts'].reshape(-1,4).astype(int); self.t = b.a['faceUVs'].reshape(-1,4).astype(int); self.uv = b.a['uvs'].reshape(-1,2)
@@ -160,7 +160,7 @@ class Person:
         u,v = rng.random(n),rng.random(n); W = np.stack([(1-u)*(1-v),u*(1-v),u*v,(1-u)*v],1)
         def at(a): return np.einsum('nk,nkj->nj',W,a[self.f[i]])
         N = at(self.n); return at(self.p),N/np.linalg.norm(N,axis=1)[:,None],np.einsum('nk,nk->n',W,density[self.f[i]])
-    def beard(self, color, length=.3, n=9000, full=True, moustache=True, chin=1., gray=0., radius=.0055, curl=.14, droop=.7, clump=.55, cheek=0., stub=False):
+    def beard(self, color, length=.3, n=9000, full=True, moustache=True, chin=1., gray=0., radius=.0055, curl=.14, droop=.7, clump=.55, cheek=0., stub=False, side=.55):
         p = self.p; a = np.abs(self.az(p)); m = self.mouth; ey = self.eye[1]; d = np.zeros(len(p)); y = p[:,1]
         jaw = np.interp(a,[0,18,30,52,72,84],[m[1]-.17,m[1]-.12,m[1]+.14+cheek,m[1]+.42+cheek,ey-.05,ey-.02]); low = np.interp(a,[0,30,60,84],[m[1]-1.02,m[1]-.92,m[1]-.42,m[1]+.05]); front = (p[:,2] > self.mid[2]-.02)&(self.wh > .3)
         if full: d[(y < jaw)&(y > low)&(a < 84)&front] = 1
@@ -168,8 +168,8 @@ class Person:
         if moustache: d[(y > m[1]+.1)&(y < m[1]+.27)&(np.abs(p[:,0]) < .36)&front] = 1
         if moustache and full: d[(y > m[1]-.25)&(y < m[1]+.25)&(np.abs(p[:,0]) > .3)&(np.abs(p[:,0]) < .45)&front] = 1
         d[self.lips] = 0; d[self.ears] = 0
-        r,N,w = self.scatter(d,n); down = np.array([0,-1.,0]); side = np.sign(r[:,0])[:,None]*np.array([1.,0,0])
-        up = r[:,1] > m[1]+.08; dirs = N*(.9 if stub else .45)+down*(.25 if stub else .8)+np.where((up&(np.abs(r[:,0]) < .4))[:,None],side*.55,0)
+        r,N,w = self.scatter(d,n); down = np.array([0,-1.,0]); way = np.sign(r[:,0])[:,None]*np.array([1.,0,0])
+        up = r[:,1] > m[1]+.08; dirs = N*(.9 if stub else .45)+down*(.25 if stub else .8)+np.where((up&(np.abs(r[:,0]) < .4))[:,None],way*side,0)
         L = length*(.35+.65*np.clip((m[1]+.4-r[:,1])/.9,0,1)) if not stub else np.full(n,length); L = np.where(up,np.minimum(L,length*.6 if not stub else length),L)
         hw = np.array(self.w['head']); jaww = hw; R = r@hw[:3,:3].T+hw[:3,3]; NN = N@hw[:3,:3].T; D = dirs@hw[:3,:3].T
         # the skin itself bends a little more under the jaw: start from there
@@ -194,9 +194,11 @@ def scar(P, im, pts, width=7, color=(150,82,72), light=(214,160,146)):
     xy = [(u*im.width,(1-v)*im.height) for u,v in (uvof(P,p) for p in pts)]; m = Image.new('L',im.size); d = ImageDraw.Draw(m); d.line(xy,fill=215,width=width,joint='curve'); m = m.filter(ImageFilter.GaussianBlur(2.2)); im.paste(Image.new('RGB',im.size,color),(0,0),m)
     m = Image.new('L',im.size); d = ImageDraw.Draw(m); d.line([(x+width*.4,y-width*.3) for x,y in xy],fill=150,width=max(2,width//3)); m = m.filter(ImageFilter.GaussianBlur(1.2)); im.paste(Image.new('RGB',im.size,light),(0,0),m)
 def eyes(P, kind='brown', shine=.1):
-    m = Mat('eye'); tx = m.image(f'eyes_{kind}.png'); m.link(tx,'Color',m.p,'Base Color'); m.link(tx,'Alpha',m.p,'Alpha'); m.set(Roughness=shine,Specular_IOR_Level=.6,Coat_Weight=.6,Coat_Roughness=.03); return worn(P.q,'proxies/eyes_high-poly.pack',m.m,'eyes',1)[0]
-def brows(P, n, tint=(.05,.035,.03), gain=1.6): return worn(P.q,f'proxies/eyebrows_eyebrow{n:03}.pack',card('brow',f'eyebrows_eyebrow{n:03}.png',tint,gain=gain),'brow',0)
-def lashes(P, n=1): return worn(P.q,f'proxies/eyelashes_eyelashes{n:02}.pack',card('lash',f'eyelashes_eyelashes{n:02}.png',(.02,.015,.015)),'lash',0)
+    m = Mat('eye'); tx = m.image(f'eyes_{kind}.png'); c = m.mix('MULTIPLY',(tx,'Color'),P.who.get('iristone',(1,1,1)),1.0); m.t.links.new(c[0].outputs[c[1]],m.p.inputs['Base Color']); m.link(tx,'Alpha',m.p,'Alpha'); m.set(Roughness=shine,Specular_IOR_Level=.6,Coat_Weight=.6,Coat_Roughness=.03); return worn(P.q,'proxies/eyes_high-poly.pack',m.m,'eyes',1)[0]
+def brows(P, n, tint=(.05,.035,.03), gain=1.6):
+    if isinstance(n,tuple): return [brows(P,k,tint,gain) for k in n]
+    return worn(P.q,f'proxies/eyebrows_eyebrow{n:03}.pack',card('brow',f'eyebrows_eyebrow{n:03}.png',tint,gain=gain*3,flat=True),'brow',0)
+def lashes(P, n=1): return worn(P.q,f'proxies/eyelashes_eyelashes{n:02}.pack',card('lash',f'eyelashes_eyelashes{n:02}.png',(.02,.015,.015),thin=P.who.get('thin',.45 if P.who['sex'] == 'male' else .9)),'lash',0)
 def hair(P, kind, tint=None, gain=1.0, rough=.5, fine=1): 
     dye = f'hair_{kind}_dye.png'; own = f'hair_{kind}.png'; have = os.path.exists(os.path.join(DATA_(),'textures',dye)); return roots(P,worn(P.q,f'proxies/hair_{kind}.pack',card('hair',dye if have else own,tint,rough,gain if not have else 1.0),'hair',fine),tint)
 def roots(P, made, tint):
@@ -256,7 +258,7 @@ def shoot(P, path, w=512, h=640, samples=96, side='kc', shift=0., power=1.):
     o.location = aim+Vector((0,-14.6/zoom,.5)); o.rotation_euler = (aim-o.location).to_track_quat('-Z','Y').to_euler(); k = P.who.get('turn',1)
     warm = side == 'kc'; L = lambda x,y,z: aim+Vector((x*k,y,z))
     lamp(L(4.5,-6.5,4.2),aim,680*power,(1,.94,.87) if warm else (.98,.98,1),2.6)      # from the side the face looks to
-    lamp(L(-5,-6,.5),aim,190*power,(.66,.76,.95) if warm else (.55,.72,1),5)
+    lamp(L(-4,-7,.8),aim,(300 if warm else 210)*power,(.66,.76,.95) if warm else (.70,.80,1),5)
     lamp(L(-4.5,5,3.5),aim,1000*power,(1,.36,.16) if warm else (.2,.5,1),2.2)     # rim, in the colour of the army
     lamp(L(4.8,5,2),aim,420*power,(1,.72,.45) if warm else (.75,.9,1),1.8)
     render(path,w,h,samples)

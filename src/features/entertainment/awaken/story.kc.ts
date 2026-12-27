@@ -57,14 +57,14 @@ thao: Cho em theo với. Ở đâu có đánh nhau thì ở đó cần người 
 
 # 6 Thuế Hạt Giống
 thao: Kho giống bị niêm phong hết rồi. Qua tuần này mà không gieo là mất trắng một vụ.
-cuong: Đứng lại! À, người rừng. Hạ súng đi, tôi không đánh mấy người.
+cuong/soldier: Đứng lại! À, người rừng. Hạ súng đi, tôi không đánh mấy người.
 me: Anh đang mặc áo lính Liên Đoàn.
-cuong: Áo thì phải, người thì hết rồi. Hôm qua họ bảo tôi bắn vào đám nông dân xin lại hạt giống.
-cuong: Tôi là Cương, mười hai năm lái tăng. Đám trong sở thuế đánh nhanh lắm, dựng phòng thủ trước đã.
+cuong/soldier: Áo thì phải, người thì hết rồi. Hôm qua họ bảo tôi bắn vào đám nông dân xin lại hạt giống.
+cuong/soldier: Tôi là Cương, mười hai năm lái tăng. Đám trong sở thuế đánh nhanh lắm, dựng phòng thủ trước đã.
 me: Được. Đứng vững đợt đầu rồi phản công. Hạt giống phải kịp xuống ruộng.
 --
 thao: Mỗi nhà một túi giống. Có bà cụ ôm túi thóc mà khóc như ôm cháu.
-cuong: Mười hai năm lính, hôm nay tôi mới thấy mình có ích. Cho tôi theo.
+cuong/soldier: Mười hai năm lính, hôm nay tôi mới thấy mình có ích. Cho tôi theo.
 
 # 7 Bãi Vượt Cạn
 cuong: Muốn sang bờ kia phải qua bãi cạn. Đồn nào ở đó cũng có súng lớn.
@@ -421,18 +421,18 @@ me: Nhiên ở một trong mấy đồn đó. Tôi đi trước.
 thao: Chỉ huy đi trước mà ngã thì ai đón em ấy về? Đi cùng cả đoàn.
 pao: Cô ấy nói đúng. Đi chậm, đi đủ.
 --
-nhien: ...Hai? Có phải Hai không? Sao Hai già vậy?
+nhien/camp: ...Hai? Có phải Hai không? Sao Hai già vậy?
 me: Ba năm chèo đò không có ai cãi nhau cùng thì phải già chứ. Về thôi, Nhiên.
 
 # 43 Khúc Sông Băng
-nhien: Hai ơi, chúng đuổi theo kìa. Trong đoàn còn nhiều người không chạy nổi.
+nhien/camp: Hai ơi, chúng đuổi theo kìa. Trong đoàn còn nhiều người không chạy nổi.
 me: Vậy mình không chạy nữa. Quay lại, dựng căn cứ ngay bờ sông này.
 cuong: Truy binh đánh nhanh và liều. Dựng phòng thủ trước, rồi đập tan chúng.
-nhien: Ngày xưa Hai dạy em bơi ở khúc sông y như vầy.
+nhien/camp: Ngày xưa Hai dạy em bơi ở khúc sông y như vầy.
 me: Khúc này đóng băng rồi. Đứng sau lưng Hai.
 --
 cuong: Hết truy binh rồi. Cô em chỉ huy vừa vá xong cái radio bằng kẹp tóc.
-nhien: Ba năm họ bắt em gõ điện tín mà. Máy nào em cũng mở được.
+nhien/camp: Ba năm họ bắt em gõ điện tín mà. Máy nào em cũng mở được.
 
 # 44 Đảo Cô Độc
 nhien: Cho em lên sóng. Em nhớ tên từng người trong trại, cả những người không về được nữa.

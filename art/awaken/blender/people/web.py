@@ -3,7 +3,7 @@ import sys,os,glob
 from PIL import Image,ImageFilter,ImageEnhance,ImageChops
 import numpy as np
 src,dst=sys.argv[1],sys.argv[2]; os.makedirs(dst,exist_ok=True); tot=0
-for n in 'kc-player ld-player moc thao cuong tram sa hai pao nguyet nhien varo elara claire brandt leo grace sigrid iris'.split():
+for n in 'cuong-soldier nhien-camp kc-player ld-player moc thao cuong tram sa hai pao nguyet nhien varo elara claire brandt leo grace sigrid iris'.split():
     im=Image.open(f'{src}/{n}.png').convert('RGBA')
     if im.size!=(480,600): im=im.resize((480,600),Image.LANCZOS)
     a=np.asarray(im).astype(float)/255; rgb,al=a[...,:3],a[...,3]

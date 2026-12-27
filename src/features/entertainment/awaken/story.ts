@@ -25,12 +25,13 @@ export const CAST = {
 export type Who = keyof typeof CAST;
 // Over the radio, a voice whose face nobody has seen, one nobody knows.
 export type Air = 'radio' | 'hidden' | 'stranger';
-export type Line = { who: Who | 'me'; air?: Air; text: string };
+// What somebody wears for a part of the story only, as a picture of its own.
+export type Line = { who: Who | 'me'; look?: string; air?: Air; text: string };
 export type Talk = { opening: Line[]; closing: Line[] };
 
 const MARKS: Record<string, Air | undefined> = { '*': 'radio', '~': 'hidden', '?': 'stranger' };
-const lines = (part = ''): Line[] => [...part.matchAll(/^(\w+)([*~?]?): (.+)$/gm)]
-  .map(([,who,mark,text]) => ({ who: who as Line['who'], air: MARKS[mark], text }));
+const lines = (part = ''): Line[] => [...part.matchAll(/^(\w+)(?:\/(\w+))?([*~?]?): (.+)$/gm)]
+  .map(([,who,look,mark,text]) => ({ who: who as Line['who'], look, air: MARKS[mark], text }));
 const parse = (script: string): Talk[] => script.split(/^# .+$/m).slice(1).map(mission => {
   const [opening,closing] = mission.split(/^--$/m);
   return { opening: lines(opening), closing: lines(closing) };
@@ -46,7 +47,8 @@ function story(faction: Faction) {
   return talks;
 }
 
-export const faceOf = (who: Line['who'], faction: Faction) => `/games/awaken/people/${who === 'me' ? faction+'-player' : who}.webp`;
+// The number goes up with every new set of pictures, or browsers would keep the old one.
+export const faceOf = ({who,look}: Pick<Line, 'who' | 'look'>, faction: Faction) => `/games/awaken/people/${who === 'me' ? faction+'-player' : who+(look ? '-'+look : '')}.webp?v=2`;
 const faces = new Map<string, Promise<unknown>>();
 function face(src: string) {
   let ready = faces.get(src);
@@ -61,7 +63,7 @@ function face(src: string) {
 export async function loadTalk(faction: Faction, mission: number): Promise<Talk | undefined> {
   try {
     const talk = (await story(faction))[mission];
-    const cast = new Set([...talk?.opening ?? [],...talk?.closing ?? []].map(l => faceOf(l.who,faction)));
+    const cast = new Set([...talk?.opening ?? [],...talk?.closing ?? []].map(l => faceOf(l,faction)));
     // Nobody waits long for a picture on a slow line.
     await Promise.race([Promise.all([...cast].map(face)),new Promise(done => window.setTimeout(done,4000))]);
     return talk;

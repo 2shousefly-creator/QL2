@@ -78,7 +78,7 @@ def pose(b, p, turns):
 def fit(p, meta, a):
     """A thing worn on the body: every corner hangs on three points of it."""
     r, w, o = a['refs'].reshape(-1,3), a['weights'].reshape(-1,3), a['offsets'].reshape(-1,3).astype(float)
-    s = [abs(p[u][k]-p[v][k])/den for k,(u,v,den) in enumerate(meta['scale'])] if meta.get('scale') else [1,1,1]
+    s = [abs(p[x[0]][k]-p[x[1]][k])/x[2] if x else 1 for k,x in enumerate(meta['scale'])] if meta.get('scale') else [1,1,1]
     return np.einsum('nk,nkj->nj',w,p[r]) + o*np.array(s)
 
 flip = lambda v: np.stack([v[:,0],-v[:,2],v[:,1]],1)
@@ -150,14 +150,18 @@ def skin(who):
     m.set(Subsurface_Weight=.22,Subsurface_Radius=(1,.36,.2),Subsurface_Scale=.09,Specular_IOR_Level=.42)
     return m.m
 
-def card(name, file, tint=None, rough=.55, gain=1.0):
+def card(name, file, tint=None, rough=.55, gain=1.0, thin=1.0, flat=False):
     """Hair, brows and lashes painted on cards with holes."""
     m = Mat(name); tex = m.image(file); src = (tex,'Color')
     if tint:
         bw = m.node('ShaderNodeRGBToBW'); m.link(tex,'Color',bw,'Color'); k = m.node('ShaderNodeMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = gain; m.link(bw,'Val',k,0)
         r = m.node('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position,e[1].position = 0,1
-        e[0].color = (*[c*.12 for c in tint],1); e[1].color = (*[min(1,c*1.75) for c in tint],1); mid = e.new(.45); mid.color = (*tint,1); m.link(k,'Value',r,'Fac'); src = (r,'Color')
-    m.t.links.new(src[0].outputs[src[1]],m.p.inputs['Base Color']); m.link(tex,'Alpha',m.p,'Alpha')
+        e[0].color = (*[c*.12 for c in tint],1); e[1].color = (*[min(1,c*1.75) for c in tint],1); mid = e.new(.45); mid.color = (*tint,1)
+        if flat: e[0].color = (*[c*.72 for c in tint],1); e[-1].color = (*[min(1,c*1.2) for c in tint],1)
+        m.link(k,'Value',r,'Fac'); src = (r,'Color')
+    m.t.links.new(src[0].outputs[src[1]],m.p.inputs['Base Color']); 
+    if thin < 1: q = m.node('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = thin; m.link(tex,'Alpha',q,0); m.link(q,'Value',m.p,'Alpha')
+    else: m.link(tex,'Alpha',m.p,'Alpha')
     m.set(Roughness=rough,Specular_IOR_Level=.4)
     try: m.set(Anisotropic=.6)
     except KeyError: pass
