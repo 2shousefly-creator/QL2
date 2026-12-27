@@ -1,8 +1,8 @@
-import type { Base, Faction } from './arsenal';
-import { Field, layouts, type Biome, type LayoutName } from './fields';
-import { CARGOES, type Goal, type GoalType, type Style } from './goals';
+import type { Base, Faction, Work } from './arsenal';
+import { Field, layouts, type Biome, type LayoutName, type Posts } from './fields';
+import { CARGOES, type Gear, type Goal, type GoalType, type Quarry, type Style } from './goals';
 import { JOURNEYS } from './journeys';
-import { oldRow } from './legacy';
+import { oldRow, trails } from './legacy';
 
 export type { Goal, GoalType, Style };
 
@@ -35,50 +35,81 @@ export const STYLES: Record<Style, Commander> = {
 
 export const CHAPTER = 5;
 export type MissionPlan = {
-  index: number; name: string; chapter: number; layout: LayoutName; biome: Biome; goal: Goal; style: Style;
+  // Its place in the journey, and how strong the enemy is there, from 0 to 54.
+  index: number; level: number;
+  name: string; chapter: number; layout: LayoutName; biome: Biome; goal: Goal; style: Style;
   // Where the dice of the battlefield start and whether it is mirrored.
   seed: number; flip: boolean;
+  // Without a base of its own, the player's army has to do with what it brings.
+  raid?: boolean;
+  // Without one, the enemy comes over the edge of the map.
+  loose: boolean;
+  gear?: Gear;
   // Why this battle is fought and what came of it.
   brief: string; outcome: string;
 };
+const LOOSE: ReadonlySet<GoalType> = new Set<GoalType>(['storm','survive','trek','rescue','escort','ambush','guard']);
 // Each army has a journey of its own. The same kind of ground comes back
 // with other cliffs and the other way round in the journey of the other one.
 function travel(faction: Faction) {
-  const {name,prologue,finale,chapters} = JOURNEYS[faction];
+  const {name,prologue,finale,chapters} = JOURNEYS[faction], last = chapters.length*CHAPTER-1;
   const list = chapters.map((c,chapter) => ({ name:c.name, intro:c.intro, index:chapter,
-    missions: c.missions.map(([title,layout,goal,style,brief,outcome,biome],i): MissionPlan => {
-      const index = chapter*CHAPTER+i;
-      return { index, name:title, chapter, layout, goal, style, brief, outcome, biome:biome ?? c.biome,
-        seed:(faction === 'kc' ? 20011 : 60013)+index*613, flip:index%2 === (faction === 'kc' ? 1 : 0) };
+    missions: c.missions.map(([title,layout,goal,style,brief,outcome,extra],i): MissionPlan => {
+      const index = chapter*CHAPTER+i, {biome = c.biome,raid = goal.type === 'trek',loose = raid || LOOSE.has(goal.type),gear} = typeof extra === 'string' ? { biome:extra } : extra ?? {};
+      return { index, level:Math.round(index*TOP/last), name:title, chapter, layout, goal, style, brief, outcome, biome, raid, loose, gear,
+        seed:(faction === 'kc' ? 30011 : 70013)+index*617, flip:index%2 === (faction === 'kc' ? 1 : 0) };
     }) }));
   return { name, prologue, finale, chapters:list, missions:list.flatMap(c => c.missions) };
 }
+// What the last mission of all asks for.
+const TOP = 54;
 const journeys = { kc: travel('kc'), ld: travel('ld') };
 export const journeyOf = (faction: Faction) => journeys[faction];
 export const LENGTH = journeys.kc.missions.length;
+// Where somebody stands on the present journey who got so far on one of
+// fifty-five missions.
+export const OLD_LENGTH = 55;
+export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_LENGTH-1));
 
 // The second edition took missions to the sea, the third brought cover and
 // hills to climb, the fourth gave each army its own journey, the fifth set the
 // tempo of every mission, the sixth lets the enemy grow for as long as a match
-// goes on and in the seventh both armies race for the crates of a mission one
-// by one. A match is finished on the map and under the terms it was started
-// on, whatever has changed since.
-export const EDITION = 7;
-export function missionOf({mission,edition,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
-  if (edition && edition > 3) {
-    const plan = journeys[faction].missions[mission];
-    // Crates used to be scattered all over the map, all of the same kind.
-    const goal = edition < 7 && plan.goal.type === 'supply' ? { type:'supply', crates:plan.goal.crates } as const : plan.goal;
-    return { ...plan, goal:edition > 4 ? goal : oldRow(mission,edition)[2] };
-  }
-  const [name,layout,goal,style,biome] = oldRow(mission,edition);
-  return { index:mission, name, chapter:Math.floor(mission/CHAPTER), layout, goal, style, biome:biome!, seed:7001+mission*613, flip:mission%2 === 1,
-    brief:'', outcome:'' };
+// goes on, in the seventh both armies race for the crates of a mission one by
+// one and the eighth tells the story anew in a hundred missions. A match is
+// finished on the map and under the terms it was started on, whatever has
+// changed since.
+export const EDITION = 8;
+export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
+  if (edition > 7) return journeys[faction].missions[mission];
+  const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);
+  let goal = edition === 4 ? oldRow(mission,edition)[2] : aim;
+  // Crates used to be scattered all over the map, all of the same kind.
+  if (later && edition < 7 && goal.type === 'supply') goal = { type:'supply', crates:goal.crates };
+  const index = nowadays(mission), raid = goal.type === 'trek';
+  return { index, level:mission, name, chapter:Math.floor(index/CHAPTER), layout, goal, style, biome:biome!, brief:'', outcome:'', raid, loose:LOOSE.has(goal.type),
+    seed:(later ? faction === 'kc' ? 20011 : 60013 : 7001)+mission*613, flip:mission%2 === (later && faction === 'ld' ? 0 : 1) };
 }
-export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,m.seed,m.flip,edition > 2);
+// The posts a mission is about, where the map brings none.
+export function postsOf({goal,layout,gear}: MissionPlan): Posts | undefined {
+  const sea = 'sea' in layouts[layout];
+  switch (goal.type) {
+    case 'strike': return { n:goal.count, where:sea && gear === 'navy' ? 'shore' : 'rear' };
+    case 'rescue': return { n:goal.camps, where:sea && gear === 'navy' ? 'shore' : 'wide' };
+    case 'slay': return goal.mark === 'flagship' ? undefined : { n:goal.count, where:'lair' };
+    case 'escort': return { n:3, where:'road' };
+    case 'guard': return { n:goal.count, where:'own' };
+    case 'final': return { n:3, where:'rear' };
+  }
+}
+export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,m.seed,m.flip,edition > 2,postsOf(m));
 
 const minutes = (n: number) => n*60;
 const clock = (n: number) => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+const within = (seconds: number) => seconds ? ` trong ${clock(seconds)}` : '';
+export const WORK_NAMES: Record<Work, string> = {
+  lab: 'cơ sở nghiên cứu', radar: 'đài phát sóng', depot: 'kho đạn', reactor: 'lò năng lượng', prison: 'trại giam', clinic: 'bệnh xá', ward: 'máy phát khiên',
+};
+export const QUARRY_NAMES: Record<Quarry, string> = { marshal: 'xe chỉ huy', gunship: 'pháo đài bay', flagship: 'soái hạm', colossus: 'cỗ máy đầu đàn' };
 export function goalText(goal: Goal) {
   switch (goal.type) {
     case 'raze': return 'Phá HQ địch';
@@ -88,28 +119,43 @@ export function goalText(goal: Goal) {
     case 'trek': return `Đưa ${goal.units} đơn vị tới điểm rút` + (goal.seconds ? ` sau ${clock(goal.seconds)}` : '');
     case 'hunt': return `Phá siêu vũ khí trước ${clock(goal.seconds)}`;
     case 'supply': return goal.cargo ? `Thu thập ${goal.crates} ${CARGOES[goal.cargo].name} trước địch` : `Gom ${goal.crates} thùng hàng trước địch`;
+    case 'strike': return `Phá ${goal.count > 1 ? goal.count+' ' : ''}${WORK_NAMES[goal.work]}` + within(goal.seconds);
+    case 'rescue': return `Đưa ${goal.units} con tin về nhà`;
+    case 'slay': return `Hạ ${goal.count > 1 ? goal.count+' ' : ''}${QUARRY_NAMES[goal.mark]}` + within(goal.seconds);
+    case 'escort': return `Hộ tống ${goal.units}/${goal.total} ${goal.sea ? 'tàu hàng' : 'xe tải'} tới nơi`;
+    case 'ambush': return `Chặn ${goal.units} ${goal.sea ? 'tàu hàng' : 'xe tải'} địch`;
+    case 'guard': return goal.keep < goal.count ? `Giữ ${goal.keep}/${goal.count} ${WORK_NAMES[goal.work]} trong ${clock(goal.seconds)}` : `Giữ ${goal.count > 1 ? goal.count+' ' : ''}${WORK_NAMES[goal.work]} trong ${clock(goal.seconds)}`;
+    case 'toll': return `Bắn ${goal.prey === 'air' ? `rơi ${goal.count} máy bay` : `chìm ${goal.count} tàu`} địch`;
+    case 'final': return 'Phá 3 máy phát khiên, rồi phá HQ địch';
   }
 }
 export const naval = (m: MissionPlan) => !!layouts[m.layout] && 'sea' in layouts[m.layout];
 export const GOAL_NAMES: Record<GoalType, string> = {
   raze: 'Phá hủy', storm: 'Công thành', hold: 'Chiếm giữ', survive: 'Phòng thủ', trek: 'Đột phá', hunt: 'Truy diệt', supply: 'Thu thập',
+  strike: 'Phá cơ sở', rescue: 'Giải cứu', slay: 'Trảm tướng', escort: 'Hộ tống', ambush: 'Phục kích', guard: 'Bảo vệ', toll: 'Săn diệt', final: 'Quyết chiến',
 };
 
 // Quick wins earn the second medal. A defence is timed, so it is judged by
-// the health of the headquarters instead.
+// the health of the headquarters instead. What there is to bring home or to
+// look after counts for the last one.
 export function parTime(m: MissionPlan) {
-  switch (m.goal.type) {
-    case 'raze': case 'storm': return minutes(m.index < 18 ? 10 : 11);
-    case 'hold': return m.goal.seconds+minutes(3.5);
-    case 'trek': return m.goal.seconds ? m.goal.seconds+minutes(1.5) : minutes(7);
-    case 'hunt': return m.goal.seconds;
+  const {goal} = m;
+  switch (goal.type) {
+    case 'raze': case 'storm': return minutes(m.level < 18 ? 10 : 11);
+    case 'hold': return goal.seconds+minutes(3.5);
+    case 'trek': return goal.seconds ? goal.seconds+minutes(1.5) : minutes(7);
+    case 'hunt': return goal.seconds;
     case 'supply': return minutes(10);
-    case 'survive': return 0;
+    case 'strike': case 'slay': return goal.seconds ? goal.seconds*.75 : minutes(m.raid ? 8 : 10);
+    case 'rescue': return minutes(m.raid ? 9 : 11);
+    case 'ambush': case 'toll': return minutes(11);
+    case 'final': return minutes(20);
+    case 'survive': case 'escort': case 'guard': return 0;
   }
 }
 export function medalText(m: MissionPlan): readonly [string, string, string] {
-  const par = parTime(m);
+  const par = parTime(m), {goal} = m;
   return ['Thắng',
-    par ? 'Dưới ' + clock(Math.round(par)) : 'HQ còn 85% máu',
-    m.goal.type === 'trek' ? `Cứu ${m.goal.units+3} đơn vị` : 'HQ còn 60% máu'];
+    par ? 'Dưới ' + clock(Math.round(par)) : goal.type === 'escort' ? `Mất nhiều nhất 1 ${goal.sea ? 'tàu' : 'xe'}` : goal.type === 'guard' ? 'Không mất cái nào' : 'HQ còn 85% máu',
+    goal.type === 'trek' ? `Cứu ${goal.units+3} đơn vị` : goal.type === 'rescue' ? `Cứu ${goal.units+2} con tin` : m.raid ? 'Còn 5 đơn vị' : 'HQ còn 60% máu'];
 }

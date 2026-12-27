@@ -7,7 +7,7 @@ deckw = material('deckw', 0x87694a, .9, planks=('Z', .24), dust=.3, grime=.6, no
 teal = material('teal', 0x92301f, .8, wear=.8, bare=0xa88a62, dust=.25, grime=.55, noise_scale=7, edge=.016)
 rope = material('rope', 0xb89a62, .95, dust=.2, grime=.5, noise_scale=14)
 cream = material('cream', 0xe6dcc0, .6, wear=.4, dust=.15, edge=.01)
-star = material('star', 0xf4c534, .5, dust=.05, reach=.1)
+gilt = material('gilt', 0xf4c534, .5, dust=.05, reach=.1)
 weed = material('weed', 0x55603a, .95, grime=.7, dust=0)
 
 
@@ -193,6 +193,6 @@ if __name__ == '__main__':
     banner(-1.35 - 1.1, 2.5, F + .28, .55, .8)
     banner(-1.35 + 1.1, 2.5, F + .28, .55, .8)
     cyl((-1.35, 2.5, -2.6), (-1.35, 4.5, -2.6), .035, dark, .015, n=6)
-    cloth_sheet([[(-1.35 + .02 * math.sin(t * 9), 4.45 - .6 * k, -2.6 + .95 * t) for t in (0, .25, .5, .75, 1)] for k in (0, .5, 1)], red, (.012, 0, 0))
+    ensign(lambda t, v: (-1.35 + .02 * math.sin(t * 9), 4.46 - .64 * v, -2.6 + t), red, panels_plain, (.012, 0, 0), panels_plain)
     models = bake('kc-shipyard', 1024)
     portrait('kc-shipyard', models, yaw=.5, pitch=.62)

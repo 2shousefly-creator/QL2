@@ -67,7 +67,7 @@ box(0, 1.05, -.2, .2, .24, .1, leather, .02)
 cyl((-.08, 1.16, -.2), (-.1, 1.72, -.3), .006, gunmetal, .003, n=4)
 bedroll_ = cyl((-.15, 1.2, -.22), (.15, 1.2, -.22), .05, rag, n=9, bevel=.012)
 for i in range(5):
-    cyl((-.09 + i * .042, 1.0 + i * .035, .118), (-.075 + i * .042, 1.075 + i * .035, .11), .0125, star, .004, n=7)
+    cyl((-.09 + i * .042, 1.0 + i * .035, .118), (-.075 + i * .042, 1.075 + i * .035, .11), .0125, gilt, .004, n=7)
 bone('weapon')
 with placed(*GUN, scale=1.12):
     # Skeleton stock with a cheek rest, long barrel, scope and folding legs.

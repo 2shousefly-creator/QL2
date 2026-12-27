@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, MessageCircle, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
+  BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Crown, Lock, Medal, MessageCircle, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
 import { FACTIONS, X, Z, timer } from './arsenal';
 import { GOAL_NAMES, STYLES, fieldOf, goalText, journeyOf, medalText, missionOf, naval, type MissionPlan, type Style } from './campaign';
@@ -38,7 +38,7 @@ export function Grade({ data, open }: { data: Career; open: () => void }) {
   return <button className="aw-grade" onClick={open} aria-label={'Quân hàm ' + rank.name}>
     <span className="aw-emblem"><ChevronsUp size={22}/></span>
     <span><b>{rank.name}</b><progress max={RANKS.length-1} value={rank.index}/></span>
-    <small>{rank.index+1}/{RANKS.length}</small>{!next && <Star size={14} fill="currentColor"/>}
+    <small>{rank.index+1}/{RANKS.length}</small>{!next && <Crown size={14} fill="currentColor"/>}
   </button>;
 }
 
@@ -124,7 +124,7 @@ export function Campaign({ data, reduced, saved, start, resume, discard, focus, 
             data-shut={c.missions[0].index > open || undefined} onClick={() => turn(i-page)}><i style={{ width: won/c.missions.length*100 + '%' }}/></button>;
         })}
       </div>
-      <button className="aw-lore" onClick={() => setReading(true)}><BookOpen size={17}/>{chapter.intro}</button>
+      <button className="aw-lore" onClick={() => setReading(true)}><BookOpen size={17}/><span>{chapter.intro}</span></button>
       <div className="aw-path" style={{ '--passed': chapter.missions.filter(m => medals[m.index] & 1).length } as React.CSSProperties}>
         {chapter.missions.map(m => {
           const locked = m.index > open, got = medals[m.index] ?? 0;

@@ -1,4 +1,4 @@
-import { ROSTER, SPECS, clamp, dist2, isShip, type Point, type Unit } from './arsenal';
+import { CELL, ROSTER, SPECS, X, Z, clamp, dist2, isShip, type Point, type Unit } from './arsenal';
 import { alive, canHit, type Actor, type Battle } from './battle';
 import { canCommand } from './aviation';
 import { rangeOf } from './combat';
@@ -20,7 +20,7 @@ type Column = keyof typeof KINDS;
 // Draw a column from the roster, within a population budget.
 function muster(e: Enemy, budget: number, slots: readonly number[] = e.style.roster) {
   const {b} = e, units = ROSTER[b.factions[1]];
-  const level = 1 + Math.floor(b.plan.index/14) + Math.floor(b.time/150);
+  const level = 1 + Math.floor(b.plan.level/14) + Math.floor(b.time/150);
   const column: Unit[] = [];
   for (let tries = 0, left = budget; left >= 1 && tries < 60; tries++) {
     const kind = units[slots[e.choice++ % slots.length]], s = SPECS[kind];
@@ -65,11 +65,30 @@ export function prey(e: Enemy, a: Actor): Point | null {
     return !near && dist2(at,a) < 12**2 ? null : at;
   }
   const marks: Point[] = b.goal.type === 'storm' ? b.relays.filter(r => r.owner === 0) : [];
+  // Convoys and freed prisoners are easy game, and so is what has to be kept.
+  marks.push(...b.task?.bait ?? []);
   if (hq) marks.push(hq);
   else marks.push(...b.actors.filter(u => !u.side && alive(u)));
   let best: Point | null = null;
   for (const p of marks) if ((!best || dist2(p,a) < dist2(best,a)) && e.reaches(a,p)) best = p;
   return best;
+}
+
+// A convoy is waylaid from the hills on either side of its road. Were they to
+// come out of its destination, it would drive straight into every one of them.
+const flanks = new WeakMap<Battle, Point[]>();
+function waylay(b: Battle) {
+  let list = flanks.get(b);
+  if (!list) {
+    const from = b.field.homes[0], to = b.task!.goalpost!, ground = b.paths.of(ROSTER[b.factions[1]][5]);
+    list = [];
+    for (let x = CELL*3-X; x < X-CELL*2; x += CELL*3) for (const z of [4-Z,Z-4]) {
+      const p = {x,z}, far = Math.sqrt(dist2(p,from));
+      if (far > 82 && dist2(p,to) > 70**2 && ground.open(x,z) && ground.linked(p,to)) list.push(p);
+    }
+    flanks.set(b,list);
+  }
+  return list;
 }
 
 // Whoever stands about goes on towards it.
@@ -82,7 +101,8 @@ export function press(e: Enemy) {
 }
 
 export function surge(e: Enemy) {
-  const {b,style} = e, i = b.plan.index, {type} = b.goal, {entries,gates} = b.field, siege = type === 'survive';
+  const {b,style} = e, i = b.plan.level, {type} = b.goal, {gates} = b.field, siege = type === 'survive';
+  const road = b.goal.type === 'escort' && !b.goal.sea ? waylay(b) : [], entries = road.length > 1 ? road : b.field.entries;
   press(e);
   const enter = (kind: Unit, n: number) => {
     const doors = isShip(kind) && gates.length ? gates : entries, gate = doors[n%doors.length];
@@ -126,14 +146,16 @@ export function surge(e: Enemy) {
   const fraction = i/54, flow = supplied(b.tempo,b.time), rich = Math.max(1,flow), spent = Math.max(0,1-flow);
   const {wave} = e, growth = wave*Math.min(1,b.tempo.wane/b.time);
   const budget = (siege ? 3 + i*.058 + growth*(.4 + i*.009)*b.tempo.swell : (3.5 + i*.13 + growth*.35)*(1-spent*.7)/Math.sqrt(b.tempo.lull))*Math.sqrt(rich);
+  // People to look after are trouble enough by themselves early in a campaign.
+  const ease = type === 'escort' || type === 'rescue' ? Math.min(1,.68+i*.008) : 1;
   // Every so often they come from all sides at once, and the attacks in
   // between are a little smaller for it.
-  const all = type !== 'trek' && i > 1 && (siege ? wave%5 === 4 : wave%4 === 3);
+  const all = !b.plan.raid && i > 1 && (siege ? wave%5 === 4 : wave%4 === 3);
   const fronts = all ? Math.min(i < 10 ? 3 : 6,entries.length) : siege ? clamp(1+Math.floor(wave/3),1,3) : i > 7 && wave%3 === 1 ? 2 : 1;
   const deck: Column[] = ['mixed','light',...i > 3 ? ['armour'] as const : [],...i > 6 ? ['wings'] as const : [],...i > 12 ? ['guns'] as const : []];
   const [slots,share] = KINDS[all || wave < 2 || !b.paths.linked || !b.tempo.surge ? 'mixed' : deck[(seed+wave*3)%deck.length]];
   const columns = new Map<number,Actor[]>();
-  for (const [n,kind] of muster(e,budget*style.size*share*(all ? siege ? 1.15 : 1.5 : i > 3 && type !== 'trek' ? .9 : 1),slots ?? undefined).entries()) {
+  for (const [n,kind] of muster(e,budget*ease*style.size*share*(all ? siege ? 1.15 : 1.5 : i > 3 && !b.plan.raid ? .9 : 1),slots ?? undefined).entries()) {
     const unit = enter(kind,seed+wave+n%fronts), goal = unit && prey(e,unit);
     if (!goal) continue;
     b.command([unit],goal);

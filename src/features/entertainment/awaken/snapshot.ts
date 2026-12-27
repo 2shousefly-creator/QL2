@@ -1,9 +1,9 @@
 import { GUARD, SPECS, type Base, type Point } from './arsenal';
 import type { Actor, Battle, Relay, Setup, Shot } from './battle';
 import type { Plot } from './enemy';
-import { LENGTH } from './campaign';
+import { LENGTH, OLD_LENGTH } from './campaign';
 import { profile } from './career';
-import { laterState } from './combat';
+import { laterState, promote } from './combat';
 import { snapBuilding } from './construction';
 import { footprint } from './contacts';
 
@@ -20,6 +20,8 @@ export type Frozen = {
   plots?: Fields[];
   // The crate of a gathering mission.
   drops?: Fields;
+  // What the mission itself keeps track of.
+  task?: Fields;
   // What has become of trees, rocks, ruins and hills.
   land?: Battle['land']['state'];
 };
@@ -70,7 +72,7 @@ export function freeze(b: Battle): Frozen {
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
     crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)),
-    land: pack(b.land.state) as Frozen['land'], enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
+    land: pack(b.land.state) as Frozen['land'], enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, task: b.task ? fields(b.task.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
   // Writing one actor can reveal others that are gone but still referenced.
@@ -101,7 +103,7 @@ export function thaw(b: Battle, f: Frozen) {
     const a = actors[i];
     fill(a,source);
     if (!SPECS[a.kind]) throw new Error('Unknown unit');
-    a.spec = profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1);
+    a.spec = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1),a.elite);
     a.hp = Math.min(a.hp,a.spec.hp);
     // Headquarters used to be half as wide. In a match saved back then the
     // other buildings stand right next to it, so that one stays as it was.
@@ -136,6 +138,7 @@ export function thaw(b: Battle, f: Frozen) {
   if (f.land) b.land.restore(f.land);
   b.enemy.plots = (f.plots ?? []).map(p => unpack(p) as Plot);
   if (b.drops && f.drops) { fill(b.drops.state,f.drops); b.grid.keep(b.drops.spot); }
+  if (b.task && f.task) fill(b.task.state,f.task);
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
   for (const [id,actor,time] of f.memories) b.recon.buildings.set(id,{ actor:actors[actor], time });
 }
@@ -150,8 +153,8 @@ export function storeMatch(saved: Saved) {
 export function readMatch(): Saved | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null') as Saved | null;
-    const mission = saved?.battle?.version === 1 ? saved.battle.setup?.mission : undefined;
-    return Number.isInteger(mission) && mission! >= 0 && mission! < LENGTH ? saved : null;
+    const setup = saved?.battle?.version === 1 ? saved.battle.setup : undefined, mission = setup?.mission;
+    return Number.isInteger(mission) && mission! >= 0 && mission! < ((setup!.edition ?? 1) > 7 ? LENGTH : OLD_LENGTH) ? saved : null;
   } catch { return null; }
 }
 export function dropMatch() {

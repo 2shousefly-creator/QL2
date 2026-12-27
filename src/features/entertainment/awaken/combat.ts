@@ -85,10 +85,23 @@ export const laterState = (kind: Kind) => ({
   // it was already on its way when the match was saved.
   airspeed: -1, vario: 0, oldLift: 0, leg: '' as Leg, legAt: 0, approach: 0, recalled: false,
   ambush: 0, fresh: true, guarded: false, nextSpecial: 0, streak: 0, streakOn: null as Actor | null,
+  // Where somebody goes on their own account, and the end of the way they
+  // were last sent on. A driver has been waiting since the last danger.
+  errand: null as Point | null, goalX: 1e9, goalZ: 1e9, waited: -9,
+  // How much stronger than others of its kind it is, whether nothing can hurt
+  // it and whether it came as a guest that takes up no quarters.
+  elite: 1, sealed: false, guest: false,
   mines: kind === 'scorpion' ? MINES : 0, digs: [] as Point[], digging: 0,
   turrets: kind === 'neptune' ? TURRETS.map((): Turret => ({ turn: 0, reload: 0, kick: 0, target: null })) : [] as Turret[],
 });
 export type CombatState = ReturnType<typeof combatState>;
+// Some are more than their kind. Their profile follows from it.
+export const promote = (s: Profile, elite: number): Profile => elite === 1 ? s : { ...s, hp:Math.round(s.hp*elite), damage:Math.round(s.damage*(1+(elite-1)*.35)) };
+export function exalt(a: Actor, elite: number) {
+  a.elite = elite;
+  a.spec = promote(a.spec,elite);
+  a.hp = a.spec.hp;
+}
 // Guns whose rounds fly straight and stop at the first thing in the way.
 export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','sniper','cannon','pulse','flame']);
 // A rocket from the shoulder flies as straight as a shell.
@@ -417,6 +430,10 @@ export function drill(b: Battle, a: Actor, target: Actor) {
 
 function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0, from: Point | null = null) {
   if (amount <= 0 || !alive(unit)) return;
+  if (unit.sealed) {
+    if (visible(unit)) b.effects.push({ type:'shield', x:unit.x,z:unit.z,y:1, size:unit.radius, side:unit.side });
+    return;
+  }
   let damage = amount * 100/(100 + unit.spec.armor*(1-pierce)) * (b.covered(unit) ? .8 : 1);
   if (unit.guarded) damage *= .85;
   // Frontal plating covers an arc of 120 degrees ahead of the hull.
@@ -449,9 +466,26 @@ export function destroy(b: Battle, unit: Actor, source?: Actor) {
   if (unit.side !== GUARD) {
     b.armies[unit.side].losses++;
     // Garrisons and mission targets never took part in the population.
-    if (!unit.guardPost) b.armies[unit.side].count -= unit.spec.qs;
+    if (!unit.guardPost && !unit.guest) b.armies[unit.side].count -= unit.spec.qs;
     if (unit.kind === 'hq') b.topple(unit.side);
     else if (unit === b.prize && !b.secured) b.winner ??= 0;
+  }
+  b.task?.fallen(unit);
+  if (unit.kind === 'depot') cookOff(b,unit);
+}
+
+// A store of ammunition goes up with everything that stands close by.
+const COOK = world(4.6);
+function cookOff(b: Battle, depot: Actor) {
+  const {x,z} = depot;
+  if (b.lit(depot) || visible(depot)) for (let i=0;i<4;i++) {
+    const turn = i*2.4+depot.id, far = i ? 3.6 : 0;
+    b.effects.push({ type:'impact', x:x+Math.sin(turn)*far, z:z+Math.cos(turn)*far, y:1.2+b.field.height(x,z), gun:i ? 'howitzer' : 'nova', side:depot.side, size:world(i ? 1.6 : 2.6), on:5 });
+  }
+  b.land.batter({x,z},COOK*.7,1,.5,b.time);
+  for (const u of [...b.actors]) {
+    const d = Math.max(0,Math.sqrt(dist2(u,depot))-u.radius);
+    if (u !== depot && alive(u) && !u.spec.air && d < COOK) hurt(b,u,depot,1500*(1-.65*d/COOK),.3);
   }
 }
 
@@ -587,7 +621,7 @@ function crush(b: Battle, a: Actor) {
     if (Math.abs(dx*cos-dz*sin) > a.box.width+u.radius+.12 || Math.abs(dx*sin+dz*cos) > a.box.length+u.radius+.3) continue;
     a.nextSpecial = b.time+.5;
     if (visible(u)) b.effects.push({ type:'crush', x:u.x, y:.2, z:u.z, size:1, side:a.side });
-    hurt(b,u,a,60);
+    hurt(b,u,a,75);
   }
 }
 

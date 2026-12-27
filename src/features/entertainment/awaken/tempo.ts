@@ -1,6 +1,6 @@
 import type { Faction } from './arsenal';
 import type { LayoutName } from './fields';
-import type { Goal, GoalType, Style } from './goals';
+import { sieged, type Goal, type GoalType, type Style } from './goals';
 
 // The clock of a mission. At an ordinary pace every one of them takes about
 // ten minutes: supplies let short fights grow and long sieges get going, a
@@ -57,12 +57,17 @@ const goals: Partial<Record<GoalType, Partial<typeof styles[Style]>>> = {
   hold: { guard: 0, guns: 0 },
   supply: { guard: 0, guns: 0 },
   survive: { cash: 300, income: 1.2, wane: Infinity },
+  guard: { cash: 350, income: 1.25, wane: Infinity },
+  rescue: { cash: 300, income: 1.25 }, escort: { cash: 250, income: 1.25 }, ambush: { cash: 250, income: 1.2 },
+  final: { cash: 1500, income: 2.4, guard: 16, guns: 3 },
 };
 
 // Behind its wall the enemy needs no home guard.
 const grounds: Partial<Record<LayoutName, Partial<Tempo>>> = {
   fortress: { cash: 600, income: 1.4, guard: 0, guns: 0, works: 1, posts: .5, wane: 180 },
   convoy: { posts: .46 },
+  // Four landings one after the other, with the way home open all the while.
+  atoll: { posts: .62, lull: 1.3 },
   // Every post of the port has to fall, one after the other.
   port: { posts: .62, lull: 1.25 },
   // Landing on another island takes long enough as it is.
@@ -71,16 +76,25 @@ const grounds: Partial<Record<LayoutName, Partial<Tempo>>> = {
   citadel: { cash: 500, income: 1.3, swell: .34 },
 };
 
-export function tempoOf({index,goal,style,layout}: { index: number; goal: Goal; style: Style; layout: LayoutName }, edition: number, foe: Faction): Tempo {
-  const raid = goal.type === 'trek', calm = { heat:CALM.heat, surge:CALM.surge, draft:CALM.draft };
-  const t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : 1, swell: .7-Math.max(0,index-28)*.011, ...styles[style], ...goals[goal.type], ...grounds[layout] };
+export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { level: number; goal: Goal; style: Style; layout: LayoutName; raid?: boolean; loose: boolean }, edition: number, foe: Faction): Tempo {
+  // Missions about more than bases have posts and convoys on top of whatever
+  // else there is to deal with.
+  const told = edition > 7 && !['raze','storm','hold','survive','trek','hunt','supply'].includes(goal.type);
+  const calm = { heat:CALM.heat, surge:CALM.surge, draft:CALM.draft };
+  const t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : told ? .8 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : told && loose ? 1.25 : 1, swell: .7-Math.max(0,index-28)*.011, ...styles[style], ...goals[goal.type], ...grounds[layout] };
   // A bastion is open on every side, and a trek has no base to train
   // anybody new in.
-  const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1), wane:Infinity, heat:Math.max(270-index*1.2,390-index*20), surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : 1) } : calm;
+  // Tanks and warships were made stronger with the eighth edition, so fewer of
+  // them come at a time.
+  const heavy = edition > 7 ? .84 : 1;
+  const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1)*heavy, wane:Infinity, heat:Math.max(270-index*1.2,390-index*20), surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : 1) } : calm;
   // A race for crates is won with troops, from the first minute on. The League
   // is slower on the way there: it needs more of them and a head start.
-  const [host,purse,van] = edition < 7 || goal.type !== 'supply' ? [1,1,0] : foe === 'kc' ? [Math.min(1.35,.95+index*.03),1,0] : [index < 8 ? 3.2 : 2.4,1.5,layout === 'lagoon' ? 0 : index < 8 ? 8 : 5+Math.floor(index/5)];
-  return { ...t, ...rising, host, purse, van, waves: edition < 7 || goal.type !== 'survive' ? 0 : layout === 'citadel' ? .38 : 1, guard: t.guard && Math.round(t.guard+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
+  const [host,purse,van] = edition < 7 || goal.type !== 'supply' ? [1,1,0] : foe === 'kc' ? [Math.min(.84,.72+index*.01),1.3,0] : [index < 8 ? 3.2 : 2.4,1.5,layout === 'lagoon' ? 0 : index < 8 ? 8 : 5+Math.floor(index/5)];
+  // Rockets of the Resistance are hard on a column of nothing but vehicles,
+  // and there is no way around a post at sea.
+  const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
+  return { ...t, ...rising, posts, host, purse, van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: t.guard && Math.round(t.guard+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
 }
 
 // What the enemy gets at this moment, compared to its usual income.

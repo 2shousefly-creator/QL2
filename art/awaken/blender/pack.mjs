@@ -25,8 +25,8 @@ fs.mkdirSync(target, { recursive: true });
 // Garrison units share the models and wear amber where an army wears its own
 // colour. The game recolours the texture; only the portraits need a copy.
 const guards = new Set(['ld-ares', 'kc-scorpion', 'kc-armadillo', 'ld-zeus', 'kc-porcupine', 'kc-dragonfly']);
-const buildings = /-(hq|yard|barracks|factory|special|airfield|runway|tower|bunker|sam|super|shipyard)$/;
-const troops = /-(lynx|scorpion|owl|ares|tyr|vulcan)$/;
+const buildings = /-(hq|yard|barracks|factory|special|airfield|runway|tower|bunker|sam|super|shipyard|lab|radar|depot|reactor|prison|clinic|ward)$/;
+const troops = /-(lynx|scorpion|owl|ares|tyr|vulcan|captive)$/;
 async function amber(file) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {

@@ -22,7 +22,7 @@ lamp = material('lamp', 0xfff0c4, .3, glow=True)
 amber = material('amber', 0xffa52e, .4, glow=True)
 ruby = material('ruby', 0xff4a30, .3, glow=True)
 yellow = material('yellow', 0xe0a62c, .6, wear=.6, dust=.25, edge=.01)
-star = material('star', 0xf6bf26, .42, dust=.05, reach=.1, depth=.2)
+gilt = material('gilt', 0xf6bf26, .42, dust=.05, reach=.1, depth=.2)
 cream = material('cream', 0xe9dcba, .58, wear=.4, dust=.12, edge=.01, depth=.3)
 leaf = material('leaf', 0x668f36, .85, dust=.05, reach=.14, occlusion=1.1, noise_scale=12)
 dry = material('dryleaf', 0x9da24f, .88, dust=.05, reach=.14, occlusion=1.1, noise_scale=12)
@@ -184,13 +184,11 @@ def aerial(n, x, y, z, h, parent='body', lean=.06):
 
 
 def pennant(n, x, y, z, h, w=.32, parent='body'):
-    """Aerial with a small red flag."""
+    """Aerial with the flag of the rebels."""
     aerial(n, x, y, z, h, parent)
     here = state['group']
     group(f'aerial{n}')
-    cloth_sheet([[(x + .012 * math.sin(t * 9), y + h * (.96 - .2 * k), z - .06 - w * t + .0) for t in (0, .25, .5, .75, 1)] for k in (0, .5, 1)], red, (.008, 0, 0))
-    for q in both:
-        redstar(x + q * .012, y + h * .86, z - .06 - w * .42, .062, roll=q * math.pi / 2, mat=star, ring_=False)
+    ensign(lambda t, v: (x + .012 * math.sin(t * 9), y + h * (.97 - .24 * v), z - .06 - w * t), red, cream, (.008, 0, 0), cream, size=.36, cols=6)
     group(here)
 
 
@@ -285,15 +283,13 @@ def bricks(rows, mat=None, size=(.17, .06, .13), marked=()):
         i += 1
 
 
-def redstar(x, y, z, r, yaw=0, pitch=0, roll=0, mat=None, ring_=True):
-    """Five-pointed star lying in the plane that faces up at rest."""
+def badge(x, y, z, r, yaw=0, pitch=0, roll=0, mat=None, ring_=True):
+    """Their emblem on a pale disc, in the plane that faces up at rest."""
     with placed(x, y, z, yaw, pitch=pitch, roll=roll):
         if ring_:
-            cyl((0, 0, 0), (0, .006, 0), r * 1.22, cream, n=20)
-        for i in range(5):
-            a = TAU * i / 5
-            p = lambda q, k, h: (math.sin(q) * r * k, h, math.cos(q) * r * k)
-            solid([p(a, 1, .007), p(a + TAU / 10, .4, .007), p(a - TAU / 10, .4, .007), (0, .007, 0), (0, .02, 0), p(a, .5, .014)], mat or red)
+            cyl((0, -.03, 0), (0, .012, 0), r * 1.3, dark, r * 1.24, n=22)
+            cyl((0, 0, 0), (0, .017, 0), r * 1.16, cream, n=22)
+        crest(lambda u, v, k: (u, (.016 if ring_ else .004) + k, v), r * (1.02 if ring_ else 1.1), mat or red, cream if ring_ else None, max(.008, r * .09), r > .1)
 
 
 def grille(x, y, z, w, d, n=6, mat=None):

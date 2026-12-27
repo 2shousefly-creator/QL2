@@ -59,7 +59,7 @@ for s in both:
     for z in (-1.24, -1.46):
         box(s * .425, 1.45, z, .02, .1, .14, glass, .004)
     box(s * .6, 1.02, -1.42, .06, .34, .7, plain, .015)
-    redstar(s * .632, 1.02, -1.42, .13, roll=s * math.pi / 2)
+    badge(s * .632, 1.02, -1.42, .13, roll=s * math.pi / 2)
     # Quick-firing guns on the wings.
     box(s * .56, 1.32, -.96, .2, .08, .22, dark, .012)
     machinegun(s * .56, 1.52, -.86, .95, 0, shield=True)

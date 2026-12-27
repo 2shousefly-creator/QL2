@@ -19,7 +19,8 @@ export type Leg = '' | 'bench' | 'spool' | 'run' | 'final';
 const full = (a: Actor) => a.hp >= a.spec.hp && a.energy >= JET_ENERGY;
 // Called home early, a fighter can be sent out again with what it has left.
 const spare = (a: Actor) => a.recalled && a.energy >= VOLLEY_COST*3;
-export const canCommand = (a: Actor) => alive(a) && (a.landed ? full(a) || spare(a) : !a.returning || spare(a));
+// Whoever has an errand of their own takes no orders from the enemy commander.
+export const canCommand = (a: Actor) => alive(a) && !(a.side && a.errand) && (a.landed ? full(a) || spare(a) : !a.returning || spare(a));
 export const canCease = (a: Actor) => !a.side && a.spec.speed > 0 && canCommand(a) &&
   (a.spec.group !== 4 || a.energy > VOLLEY_COST);
 // Parked, fuelled and waiting for an order.

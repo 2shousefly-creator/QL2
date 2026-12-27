@@ -26,7 +26,7 @@ for i, (z0, z1) in enumerate(((.95, .6), (.55, .2), (-.2, -.55), (-.6, -.95))):
             for a in both:
                 for b in both:
                     cyl((a * .12, .035, b * .13), (a * .12, .045, b * .13), .012, dark, n=5)
-redstar(0, Y + .878, .2, .27)
+badge(0, Y + .878, .2, .27)
 # Red stripe around the nose, mooring cone.
 skinned([(1.99, 0, Y, .425, .345, 2.05), (1.8, 0, Y, .608, .488, 2.05), (1.8, 0, Y, .6, .48, 2.05)], red, 28)
 cyl((0, Y, 2.16), (0, Y, 2.32), .07, dark, .03, n=10)

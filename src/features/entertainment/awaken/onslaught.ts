@@ -1,6 +1,7 @@
 import { CELL, ROSTER, SPECS, X, Z, artillery, dist2, isShip, type Point, type Unit } from './arsenal';
 import type { Actor, Battle } from './battle';
 import type { Enemy } from './enemy';
+import { sieged } from './goals';
 import { press, prey } from './tide';
 
 // A siege. The enemy has no base that could be attacked instead: its troops
@@ -70,14 +71,14 @@ function doorsOf(b: Battle, sea: boolean) {
 // player starts from nothing as well.
 export const levelOf = (index: number, time: number) => 1+index/13*Math.min(1,.3+time/420)+time/60/Math.max(3.4,6-index*.06);
 const pauseOf = (b: Battle, e: Enemy, time: number) => {
-  const {plan,goal} = b, part = goal.type === 'survive' ? Math.min(1,time/goal.seconds) : 0;
-  return Math.max(15,(50-plan.index*.3)*Math.sqrt(e.style.interval)*(1-.2*part));
+  const {plan,goal} = b, part = sieged(goal) ? Math.min(1,time/goal.seconds) : 0;
+  return Math.max(15,(50-plan.level*.3)*Math.sqrt(e.style.interval)*(1-.2*part));
 };
 
 // What a wave is made of and where it comes in.
 function draw(b: Battle, wave: number, at: number) {
-  const {index:i} = b.plan, {seed} = b.setup, e = b.enemy, level = levelOf(i,at);
-  const left = b.goal.type === 'survive' ? b.goal.seconds-at : 0, final = left > 24 && left-pauseOf(b,e,at) < 26;
+  const {level:i} = b.plan, {seed} = b.setup, e = b.enemy, level = levelOf(i,at);
+  const left = sieged(b.goal) ? b.goal.seconds-at : 0, final = left > 24 && left-pauseOf(b,e,at) < 26;
   const all = final || i > 1 && wave%(i < 12 ? 6 : 5) === (i < 12 ? 5 : 4);
   const book: Record<string,Recipe> = b.paths.linked ? LAND : SEA;
   const deck = Object.values(book).filter(r => r.level <= level);
@@ -136,7 +137,7 @@ function enter(b: Battle, kind: Unit, door: Door, n: number) {
 }
 
 export function besiege(e: Enemy) {
-  const {b,style} = e, i = b.plan.index, units = ROSTER[b.factions[1]], hq = b.hqs[0];
+  const {b,style} = e, i = b.plan.level, units = ROSTER[b.factions[1]], hq = b.hqs[0];
   press(e);
   if (!hq) return;
   const crowd = Math.min(150,46+i*1.5), full = b.armies[1].count > crowd;
@@ -167,14 +168,17 @@ export function besiege(e: Enemy) {
     const k = n%doors.length, unit = enter(b,kind,doors[k],Math.floor(n/doors.length));
     if (unit) columns[k].push(unit);
   }
-  for (const column of columns) {
+  // What the player has to look after draws every other column.
+  const aims: Point[] = [hq,...b.task?.bait ?? []];
+  for (const [k,column] of columns.entries()) {
+    const aim = aims[(wave+k)%aims.length];
     const land = column.filter(a => !isShip(a.kind) && !a.spec.air), rest = column.filter(a => !land.includes(a));
-    if (land.length) b.command(land,{ x:hq.x, z:hq.z });
+    if (land.length) b.command(land,{ x:aim.x, z:aim.z });
     for (const a of rest) { const goal = prey(e,a); if (goal) b.command([a],goal); }
     // Whoever comes in by the same way arrives together. Guns on tracks follow.
     const line = land.filter(a => !artillery(a.kind)), pace = Math.min(...line.map(a => a.spec.speed));
     for (const a of line) if (a.order) a.order.pace = pace;
   }
   e.wave++;
-  e.nextWave = final && b.goal.type === 'survive' ? b.goal.seconds+30 : b.time+pauseOf(b,e,b.time);
+  e.nextWave = final && sieged(b.goal) ? b.goal.seconds+30 : b.time+pauseOf(b,e,b.time);
 }

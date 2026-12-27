@@ -1,4 +1,4 @@
-import { LENGTH } from './campaign';
+import { LENGTH, OLD_LENGTH, nowadays } from './campaign';
 import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 const grades: [string, number][] = [
@@ -62,7 +62,10 @@ export type Career = { faction: Faction; stars: number; researchVersion: 2; upgr
   // Older saves hold one list of medals or none, and no merit.
   medals: Record<Faction, number[]>; reach: Record<Faction, number>; merit: number;
   // Research as it stood before the modules, kept in case it is needed.
-  archive?: unknown };
+  archive?: unknown;
+  // How many missions the journeys had when it was written, and how far the
+  // player had come on the shorter ones of old.
+  route?: number; trail?: unknown };
 export type Report = { won: boolean; medals: [boolean, boolean, boolean]; before: number; after: number; earned: number };
 
 export function tracksOf(kind: Kind): Track[] {
@@ -203,7 +206,7 @@ export function finish(c: Career, faction: Faction, mission: number, won: boolea
   const list = blank(i => c.medals[faction][i] ?? 0);
   list[mission] = old | bits;
   // The first victory always reaches the next rank.
-  const stars = won ? Math.max(c.stars,RANKS[Math.min(mission+1,RANKS.length-1)].stars) : c.stars;
+  const stars = won ? Math.max(c.stars,RANKS[Math.round((mission+1)*(RANKS.length-1)/LENGTH)].stars) : c.stars;
   const extra = medalCount(list[mission] & ~old & 6);
   // Holding out longer against defeat teaches more, but never much.
   const merit = won ? extra*2 + 2*Number(stars === c.stars) : seconds < 90 ? 0 : Math.min(3,1+Math.floor(seconds/300));
@@ -243,7 +246,7 @@ function convert(c: Career, old: Stored) {
 
 export function loadCareer(): Career {
   const empty: Career = { faction: 'kc', stars: 0, researchVersion: 2, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
-    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0 };
+    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0, route: LENGTH };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
@@ -251,9 +254,21 @@ export function loadCareer(): Career {
     // was won and opened on it counts for both.
     const won = (faction: Faction) => { const list = Array.isArray(raw.medals) ? raw.medals : raw.medals?.[faction]; return blank(i => Math.min(7,count(list?.[i]))); };
     const open = (faction: Faction) => Math.min(LENGTH,raw.reach ? count(raw.reach[faction]) : rankOf(count(raw.stars)).index);
+    // Those who got anywhere on the shorter journeys of old stand at the same
+    // point of the story now, and what lies behind them counts as won.
+    const moved = raw.route !== LENGTH, legacy = { kc: open('kc'), ld: open('ld') };
+    const ahead = (faction: Faction) => moved ? Math.round(Math.min(OLD_LENGTH,legacy[faction])*LENGTH/OLD_LENGTH) : legacy[faction];
+    const kept = (faction: Faction) => {
+      const old = won(faction);
+      if (!moved) return old;
+      const list = blank(i => i < ahead(faction) && old[Math.round(i*(OLD_LENGTH-1)/(LENGTH-1))] & 1);
+      for (let i=0;i<OLD_LENGTH;i++) if (nowadays(i) < ahead(faction)) list[nowadays(i)] |= old[i];
+      return list;
+    };
     const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
       best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, merit: count(raw.merit),
-      medals: { kc: won('kc'), ld: won('ld') }, reach: { kc: open('kc'), ld: open('ld') }, ...(raw.archive ? { archive: raw.archive } : {}) };
+      medals: { kc: kept('kc'), ld: kept('ld') }, reach: { kc: ahead('kc'), ld: ahead('ld') },
+      route: LENGTH, ...(moved && (legacy.kc || legacy.ld) ? { trail: { medals: raw.medals, reach: legacy } } : raw.trail ? { trail: raw.trail } : {}), ...(raw.archive ? { archive: raw.archive } : {}) };
     if (raw.researchVersion !== 2) {
       if (raw.researchVersion === 1) convert(career,raw.upgrades ?? {});
       // The very first shared pool was refunded in full.

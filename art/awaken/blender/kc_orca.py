@@ -58,7 +58,7 @@ for s in both:
 solid([(a * .03, y, z) for a in both for y, z in ((.1, -2.3), (.1, -2.75), (.66, -2.62), (.66, -2.86))], skinblack, .008)
 solid([(a * .034, y, z) for a in both for y, z in ((.48, -2.52), (.48, -2.83), (.64, -2.61), (.64, -2.86))], red, .005)
 solid([(a * .03, y, z) for a in both for y, z in ((-.05, -2.3), (-.05, -2.75), (-.44, -2.55), (-.44, -2.8))], skinblack, .008)
-# Sail with a glazed bridge, planes and a red star.
+# Sail with a glazed bridge, planes and their badge.
 rows = []
 for y, w, f, b in ((.5, .24, .96, -.52), (.62, .22, .9, -.5), (1.12, .19, .82, -.46), (1.2, .14, .74, -.4)):
     rows.append([(w * abs(math.cos(q)) ** .7 * math.copysign(1, math.cos(q)), y, (f + b) / 2 + (f - b) / 2 * math.sin(q)) for q in (TAU * i / 20 for i in range(20))])
@@ -67,7 +67,7 @@ for s in both:
     solid([(s * x, y, z) for x, y, z in ((.18, .88, .52), (.18, .93, .52), (.18, .88, .2), (.18, .93, .2), (.62, .89, .42), (.62, .92, .42), (.62, .89, .22), (.62, .92, .22))], skinblack, .006)
     solid([(s * x, y, z) for x, y, z in ((.48, .885, .46), (.48, .927, .46), (.48, .885, .2), (.48, .927, .2), (.63, .888, .42), (.63, .924, .42), (.63, .888, .21), (.63, .924, .21))], red, .004)
     with placed(s * .205, .84, -.12, roll=s * 1.49):
-        redstar(0, 0, 0, .12)
+        badge(0, 0, 0, .12)
     for i in range(4):
         box(s * .16, 1.06, .72 - i * .1, .05, .06, .06, glass, .004, yaw=s * .35)
 solid([(d, y, z) for d in (-.035, .035) for y, z in ((.7, -.35), (.7, -1.0), (1.5, -.86), (1.42, -1.04), (1.2, -.56))], skinblack, .01)
@@ -89,7 +89,7 @@ for sx in both:
     box(sx * .285, .575, -1.41, .02, .02, .74, red, .004)
 wire([(0, 1.2, -.4), (0, .7, -2.7)], .007, dark, 4)
 wire([(0, 1.18, .76), (0, .5, 2.5)], .007, dark, 4)
-redstar(0, .562, -.78, .15, ring_=False)
+badge(0, .562, -.78, .15, ring_=False)
 for i, (x, z) in enumerate(CELLS):
     out = 1 if x > 0 else -1
     bone('lid%d' % i, (x + out * .13, .645, z), 'body')

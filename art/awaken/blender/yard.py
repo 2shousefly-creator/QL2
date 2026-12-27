@@ -106,21 +106,10 @@ def canopy(corners, sag, n=7, mat=None):
 
 
 def banner(x, y, z, w, h, yaw=0):
-    rows = []
+    """The rebels' flag hung from a rail."""
     with placed(x, y, z, yaw):
-        for i in range(5):
-            t = i / 4
-            rows.append([(w * (s - .5), -h * t, .035 * math.sin(s * 7 + t * 2)) for s in (0, .25, .5, .75, 1)])
-        cloth_sheet(rows, red, (0, 0, -.03))
+        ensign(lambda t, v: (w * (v - .5), -h * t, .035 * math.sin(v * 7 + t * 2)), red, panels_plain, (0, 0, -.03), panels_plain, hang=True, tail=.18)
         cyl((-w * .54, .01, 0), (w * .54, .01, 0), .022, dark, n=5)
-        # Plain white star, the only emblem in the set.
-        star = []
-        for k in range(10):
-            q = (.27 if k % 2 == 0 else .11) * w
-            star.append((q * math.sin(k * TAU / 10), -h * .42 + q * math.cos(k * TAU / 10)))
-        for k in range(10):
-            (x0, y0), (x1, y1) = star[k], star[(k + 1) % 10]
-            solid([(px, py, pz) for px, py in ((0, -h * .42), (x0, y0), (x1, y1)) for pz in (.045, .055)], panels_plain)
 
 
 def tracks(half, length, width, wheels, links, y=.0):

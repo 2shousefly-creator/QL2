@@ -1,3 +1,4 @@
+import { sieged } from './goals';
 import { BUILD_LIMIT, ROSTER, SPECS, WARHEAD, seaborne, type Unit } from './arsenal';
 import { REPAIR_COST, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor } from './battle';
 import { profile } from './career';
@@ -26,21 +27,21 @@ export function mobilise(e: Enemy) {
   // Whoever has more than it can spend does not wait as long.
   e.nextDraft = b.time+draft/b.ai.ease/(b.ai.ease < 1 ? 1 : 1+Math.min(1,Math.max(0,team.cash-4000)/12000));
   b.refit();
-  if (b.goal.type !== 'survive') b.notify('⚠ Địch nhận thêm viện trợ · Cấp '+e.drafts,3);
+  if (!sieged(b.goal)) b.notify('⚠ Địch nhận thêm viện trợ · Cấp '+e.drafts,3);
 }
 
 export function develop(e: Enemy, hq: Actor) {
   const {b,style} = e, team = b.armies[1], growing = b.tempo.surge > 0;
   const own = b.actors.filter(a => a.side === 1 && ready(a));
   const level = hq.tier, pace = 1 + b.ai.tech * .09;
-  const elapsed = b.time * pace + (level > 1 && b.plan.index >= 18 ? 70 : 0);
+  const elapsed = b.time * pace + (level > 1 && b.plan.level >= 18 ? 70 : 0);
   // Damaged buildings are mended once it has been quiet for a while and there
   // is something to spare.
   if (growing && team.cash > 150) for (const a of own)
-    if (!a.spec.speed && a.hp < a.spec.hp*.7 && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > (b.plan.index < 5 ? 45 : 18) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.5) b.repair(a);
+    if (!a.spec.speed && a.hp < a.spec.hp*.7 && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > (b.plan.level < 5 ? 45 : 18) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.5) b.repair(a);
   // A base without an army fills its ranks before it saves for anything.
   const troops = own.reduce((n,a) => n + (a.spec.speed ? a.spec.qs : 0),0);
-  if (b.time > (b.tempo.host > 1 ? 4 : 40) && troops < (growing ? Math.min(20+b.plan.index*.35+e.drafts*2,6+b.time/(24-b.plan.index*.12))*b.ai.ease*Math.sqrt(b.tempo.host) : Math.min(16,5+b.time/35))*style.reserve && recruit(e,own,0)) return;
+  if (b.time > (b.tempo.host > 1 ? 4 : 40) && troops < (growing ? Math.min(20+b.plan.level*.35+e.drafts*2,6+b.time/(24-b.plan.level*.12))*b.ai.ease*Math.sqrt(b.tempo.host) : Math.min(16,5+b.time/35))*style.reserve && recruit(e,own,0)) return;
   // A shot for the superweapon is worth waiting for once there is an army.
   const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed);
   if (silo && !b.arm(silo)) return;
@@ -95,7 +96,7 @@ function recruit(e: Enemy, own: Actor[], reserve: number) {
   const aa = b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,units[6]) < 3+Math.floor(e.drafts/3);
   const menu = style.roster.map((_,j) => style.roster[(e.choice + j) % n]);
   // What the scouts saw decides which of the next few comes first.
-  if (b.plan.index > 1) menu.splice(0,4,...menu.slice(0,4).map((slot,j) => [slot,e.intel.answer(units[slot])-j*.06]).sort((p,q) => q[1]-p[1]).map(([slot]) => slot));
+  if (b.plan.level > 1) menu.splice(0,4,...menu.slice(0,4).map((slot,j) => [slot,e.intel.answer(units[slot])-j*.06]).sort((p,q) => q[1]-p[1]).map(([slot]) => slot));
   if (aa) menu.unshift(6);
   // The first troops of each kind keep any style moving before it tiers up.
   // Riflemen are no use to an island base.

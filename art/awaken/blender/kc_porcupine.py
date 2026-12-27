@@ -44,7 +44,7 @@ for s in both:
     box(s * .635, .68, .2, .02, .03, .1, steel)
 cyl((-.56, 1.155, .352), (.56, 1.155, .352), .016, dark, n=6)
 crewman(.27, .98, .16, arms=((-.04, -.16), (-.04, -.16)))
-redstar(0, .925, .72, .11, pitch=.12)
+badge(0, .925, .72, .11, pitch=.12)
 # Short timber bed with sandbags for the crew.
 box(0, .54, -.6, 1.3, .07, 1.0, plank, .01)
 for s in both:
@@ -55,7 +55,7 @@ for s in both:
         with placed(s * .6, .79, -.28 - i * .26, yaw=.06 * (i % 3 - 1), roll=s * .1):
             ball(0, 0, 0, .085, .055, .13, canvas, 9, 6)
 box(0, .66, -1.1, 1.3, .2, .04, plank, .008)
-redstar(0, .66, -1.125, .085, pitch=-math.pi / 2)
+badge(0, .66, -1.125, .085, pitch=-math.pi / 2)
 jerrycan(.72, .6, .0)
 jerrycan(-.72, .6, .0)
 pennant(0, -.5, .47, 1.1, .85)

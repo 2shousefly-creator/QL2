@@ -1,10 +1,10 @@
-import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Unit, type Point } from './arsenal';
+import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Mover, type Point } from './arsenal';
 import type { Actor } from './battle';
 import { broad, woodsman, type Ground, type Paths } from './navigation';
 
 // Half-width and half-length of the solid body in model space. Exclude
 // muzzle overhangs, antennae and the swept disc of a rotor.
-const dimensions: Record<Unit, [number,number]> = {
+const dimensions: Record<Mover, [number,number]> = {
   lynx:[.47,.46], scorpion:[.53,.61], owl:[.57,.59],
   ares:[.52,.48], tyr:[.6,.62], vulcan:[.57,.59],
   coyote:[.64,.84], armadillo:[.72,1.36], jaguar:[1.3,1.84],
@@ -15,10 +15,11 @@ const dimensions: Record<Unit, [number,number]> = {
   horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.95,2.22],
   piranha:[.62,1.75], octopus:[1.05,2.7], orca:[.86,3.3],
   triton:[.75,1.95], njord:[1,3.1], neptune:[1.47,4.5],
+  captive:[.46,.48], truck:[.8,1.54], marshal:[.82,1.54], freighter:[1.02,2.85],
 };
 
 export function footprint(kind: Kind, radius: number) {
-  const [width,length] = dimensions[kind as Unit] ?? [radius,radius];
+  const [width,length] = dimensions[kind as Mover] ?? [radius,radius];
   return { width, length, bound:Math.hypot(width,length), cos:1, sin:0 };
 }
 export type Footprint = ReturnType<typeof footprint>;
@@ -27,15 +28,16 @@ export type Footprint = ReturnType<typeof footprint>;
 // whips round. The larger and the more advanced a hull, the longer it takes:
 // a heavy tank needs three seconds to face about, the Zeus more than four and
 // a battleship seven.
-const TURNING: Record<Unit, number> = {
+const TURNING: Record<Mover, number> = {
   lynx:8.5, scorpion:7.4, owl:6.8, ares:8.2, tyr:7, vulcan:6.4,
   coyote:3.5, armadillo:2.35, jaguar:1.2, heimdall:3, mars:1.75, zeus:.72,
   porcupine:2.2, mammoth:1.05, salamander:1, artemis:1.95, apollo:1.15, atlas:.95,
   dragonfly:3.1, hawk:0, leviathan:1.15, horus:3.3, valkyrie:0, seraphim:1.05,
   piranha:2.1, octopus:1.05, orca:.8, triton:1.7, njord:.85, neptune:.45,
+  captive:8, truck:2, marshal:2.2, freighter:.9,
 };
 // Faster engines come with sharper steering, so research never widens a turn.
-const turning = (a: Actor) => TURNING[a.kind as Unit]*
+const turning = (a: Actor) => TURNING[a.kind as Mover]*
   clamp(a.spec.speed/SPECS[a.kind].speed,1,1.6);
 
 export const layerOf = (s: Profile) => s.air ? s.group : 0;
@@ -158,7 +160,7 @@ function orient(a: Actor) {
   if (!a.spec.speed) return;
   const angle = a.spec.air || a.spec.group === 0 ? a.aim : a.yaw;
   if (a.spec.group === 4) {
-    const [w,d] = dimensions[a.kind as Unit];
+    const [w,d] = dimensions[a.kind as Mover];
     const fit = parkingScale(a);
     a.box.width = w * fit;
     a.box.length = d * fit;

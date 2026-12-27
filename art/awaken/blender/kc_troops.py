@@ -12,18 +12,15 @@ check = material('check', 0xd42c1a, .95, grime=.25, dust=.05, stripes=(0xe9dcc4,
 gunmetal = material('gunmetal', 0x33363a, .4, wear=.7, bare=0x9aa0a2, dust=.12, edge=.006, reach=.06, noise_scale=20)
 furniture = material('furniture', 0x94501f, .55, wear=.5, bare=0xc9905a, dust=.12, grime=.5, edge=.006, reach=.06, noise_scale=18)
 olive = material('olive', 0x4f5a2e, .6, wear=.6, bare=0x9b9b84, dust=.2, edge=.006, reach=.08, noise_scale=14)
-star = material('star', 0xf2c230, .5, dust=0, reach=.05)
+gilt = material('gilt', 0xf2c230, .5, dust=0, reach=.05)
 signal = material('signal', 0xd42c1a, .5, wear=.3, dust=.1, edge=.006, reach=.08)
 leaf = material('leaf', 0x5d8a34, .8, dust=.05, reach=.06, occlusion=1.1, noise_scale=20)
 dry = material('dryleaf', 0x93a04c, .85, dust=.05, reach=.06, occlusion=1.1, noise_scale=20)
 
 
-def sunstar(x, y, z, r, mat=None, pitch=0, yaw=0):
+def capbadge(x, y, z, r, mat=None, pitch=0, yaw=0):
     with placed(x, y, z, yaw, pitch=pitch):
-        for i in range(5):
-            a = TAU * i / 5
-            p = lambda q, k, d: (math.sin(q) * r * k, math.cos(q) * r * k, d)
-            solid([p(a, 1, .003), p(a + TAU / 10, .4, .003), p(a - TAU / 10, .4, .003), (0, 0, .003), (0, 0, .012), p(a, .5, .008)], mat or star)
+        crest(lambda u, v, k: (u, v, .002 + k), r, mat or gilt, None, .006, False)
 
 
 def pith(y=1.44, band=None):
@@ -38,7 +35,7 @@ def pith(y=1.44, band=None):
     cyl((0, y + .125, -.006), (0, y + .14, -.006), .012, drab, n=8)
     with placed(0, y + .055, .108, pitch=-.22):
         cyl((0, 0, 0), (0, 0, .008), .024, signal, n=10)
-        sunstar(0, 0, .007, .02)
+        capbadge(0, 0, .006, .019)
 
 
 def boonie(y=1.45, mat=None):

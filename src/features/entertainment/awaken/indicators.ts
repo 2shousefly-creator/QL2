@@ -276,7 +276,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const p = b.globalRally;
     flag(ctx,v.screenX(p.x),v.screenY(p.z,rise(p.x,p.z)),k,b.time,b.time-cmd.rallied,ally);
   }
-  if (!placement && b.winner == null) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time,b.drops ? dropState(b) : undefined);
+  if (!placement && b.winner == null) for (const t of targetsOf(b)) {
+    if (!t.done) objective(ctx,v,t,b.time,b.drops ? dropState(b) : undefined);
+    else if (t.own && v.inView(t.x,t.z)) ring(t.x,t.z,t.radius,'#7df0b4a0','',1.2);
+  }
   // Every target somebody has orders to destroy first.
   const wanted = new Set<Actor>();
   for (const a of b.actors) if (!a.side && a.order?.focus?.side) wanted.add(a.order.focus);
@@ -610,7 +613,8 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
       ctx.fillRect(-r,-.45,r*2,.9);
       ctx.fillRect(-.45,-r,.9,r*2);
     }
-  } else for (const t of targetsOf(b)) if (!t.done) ring(t,(b.secured ? 3 : 4.6)+Math.sin(b.time*4)*(b.secured ? .4 : .9),1.1,amber);
+  } else for (const t of targetsOf(b)) if (t.own) ring(t,3.6,1,'#7df0b4');
+  else if (!t.done) ring(t,(b.secured ? 3 : 4.6)+Math.sin(b.time*4)*(b.secured ? .4 : .9),1.1,amber);
   if (b.globalRally) { ctx.fillStyle = amber; dot(b.globalRally,2.2); }
   for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) {
     // The same cross hairs, small.

@@ -28,7 +28,7 @@ solid([(s * x, y, q * z) for s in both for q in both for x, z in ((2.7, 2.3), (2
 for s in both:
     box(s * 2.62, .46, 0, .12, .1, 4.6, wood, .01)
     box(0, .46, s * 2.62, 4.6, .1, .12, wood, .01)
-# Caisson: riveted plates, a red band, a white stripe and a star.
+# Caisson: riveted plates, a red band, a white stripe and their badge.
 cyl((0, -.6, 0), (0, .3, 0), 1.35, rust, n=26)
 cyl((0, .4, 0), (0, 1.62, 0), 1.02, paint, .94, n=26, bevel=.03)
 cyl((0, 1.02, 0), (0, 1.2, 0), 1.0, red, .99, n=26)
@@ -42,7 +42,7 @@ for i in range(16):
     cyl((1.28 * math.sin(a), 1.72, 1.28 * math.cos(a)), (1.28 * math.sin(a), 2.0, 1.28 * math.cos(a)), .018, yellow, n=5)
 wire([(1.28 * math.sin(TAU * i / 32), 2.0, 1.28 * math.cos(TAU * i / 32)) for i in range(33)], .02, yellow, 5)
 for z in (-1.02, 1.02):
-    redstar(0, .78, z * 1.0, .2, pitch=math.copysign(math.pi / 2, z), mat=red)
+    badge(0, .78, z * 1.0, .2, pitch=math.copysign(math.pi / 2, z), mat=red)
 # Crew hut, stores and a skiff's worth of clutter.
 box(-1.75, .86, -1.75, 1.0, .88, .95, plank, .02)
 solid([(-1.75 + q * .62, y, -1.75 + r * .58) for q in both for r, y in ((-1, 1.28), (1, 1.42), (-1, 1.34), (1, 1.48))], rust, .01)

@@ -193,7 +193,7 @@ export class Commander {
   private tourAt = 0;
   tour() {
     this.b.notify(this.b.secured ? 'Đã thắng · Còn '+this.b.works.length+' công trình địch' : goalText(this.b.goal),3);
-    const open = targetsOf(this.b).filter(t => !t.done);
+    const all = targetsOf(this.b), some = all.filter(t => !t.done), open = some.length ? some : all;
     if (open.length) this.look(open[this.tourAt++ % open.length]);
     this.refresh();
   }
@@ -373,7 +373,7 @@ export class Commander {
   }
 
   home() {
-    const a = this.b.hqs[0] ?? this.b.actors.find(a => !a.side);
+    const a = this.b.hqs[0] ?? this.b.actors.find(a => !a.side && a.spec.gun);
     if (a) this.select([a],true);
   }
 
@@ -641,7 +641,9 @@ export class Commander {
       const x = v.screenX(a.x), y = v.screenY(a.z, elevation(a) + .56);
       return !a.side && a.spec.speed && (x - start.x) * (x - end.x) <= 0 && (y - start.y) * (y - end.y) <= 0;
     });
-    this.select(this.adding && this.army ? [...new Set([...this.selected, ...found])] : found);
+    // Drivers and civilians only when there is nobody to fight.
+    const armed = found.filter(a => a.spec.gun), group = armed.length ? armed : found;
+    this.select(this.adding && this.army ? [...new Set([...this.selected, ...group])] : group);
     if (!found.length) this.b.notify('Không có quân trong vùng chọn');
   }
 

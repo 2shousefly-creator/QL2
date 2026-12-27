@@ -4,7 +4,7 @@ import {
   ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
-  JET_ENERGY, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, timer, type Base, type Point,
+  JET_ENERGY, CREW, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, timer, type Base, type Point,
 } from './arsenal';
 import { canCease } from './aviation';
 import { productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, upgradeOf, type Actor } from './battle';
@@ -31,7 +31,7 @@ export function Stats({ cmd }: Props) {
     {base && <span title="Tiếp tế"><Ingot/>{Math.floor(team.cash)}</span>}
     {base && <span className="aw-gain" title="Thu nhập mỗi phút"><TrendingUp size={15}/>{team.income}</span>}
     {base ? <span data-full={used >= cap || undefined} title="Quân số"><Force/>{used}/{cap}</span> :
-      <span title="Đơn vị"><Force/>{b.actors.filter(a => !a.side && a.spec.speed).length}</span>}
+      <span title="Đơn vị"><Force/>{b.actors.filter(a => !a.side && a.spec.gun && a.spec.speed).length}</span>}
     <span title="Thời gian"><Dial/>{timer(b.time)}</span>
     <button className="aw-goal" style={gauge(goal.part)} data-urgent={goal.urgent || undefined} data-won={b.secured ? true : undefined} title={goalText(b.goal)}
       aria-label={b.secured ? `Đã thắng, còn ${goal.value} công trình địch` : 'Mục tiêu: ' + goalText(b.goal)} onClick={() => cmd.tour()}>
@@ -320,7 +320,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
     </div>
     <div className="aw-hole"/>
     <div className="aw-side">
-      {a.kind !== 'hq' && <button className="aw-tile" data-tone="raze" aria-pressed={sure} aria-label={sure ? 'Xác nhận phá dỡ' : 'Phá dỡ'}
+      {a.kind !== 'hq' && !b.task?.marks.includes(a) && <button className="aw-tile" data-tone="raze" aria-pressed={sure} aria-label={sure ? 'Xác nhận phá dỡ' : 'Phá dỡ'}
         onClick={() => sure ? cmd.demolish(a) : ask()}>
         {sure ? <Check/> : <Dozer/>}{sure && <small><Ingot size={11}/>+{b.salvage(a)}</small>}</button>}
       {done && s.production > 0 && <button className="aw-tile" data-tone="rally" aria-label="Đặt điểm tập kết" onClick={() => cmd.setMode('rally')}><Rally/></button>}
@@ -369,7 +369,7 @@ function UnitCard({ cmd, a }: Props & { a: Actor }) {
 function Tactics({ cmd }: Props) {
   const {selected} = cmd, one = selected.length === 1;
   const ground = selected.filter(a => a.spec.group !== 4), gunners = selected.filter(a => a.noFire || canCease(a));
-  const kinds = TROOPS.filter(k => selected.some(a => a.kind === k));
+  const kinds = [...TROOPS,...CREW].filter(k => selected.some(a => a.kind === k));
   return <div className="aw-tactics">
     {one ? <UnitCard cmd={cmd} a={selected[0]}/> : <div className="aw-roll">{kinds.map(k => {
       const group = selected.filter(a => a.kind === k);

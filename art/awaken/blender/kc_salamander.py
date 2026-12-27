@@ -50,7 +50,7 @@ machinegun(-.65, 1.66, 1.14, 1.0, shield=True)
 box(0, .5, 1.68, 1.9, .16, .1, dark, .015)
 box(0, .6, 1.72, .5, .07, .03, red)
 grille(0, .815, .62, .62, .4, 6)
-redstar(0, .83, 1.2, .14)
+badge(0, .83, 1.2, .14)
 pennant(0, -.88, 1.42, .92, 1.0)
 for i in range(3):
     cyl((-.3 + i * .3, .84, .32), (-.3 + i * .3, 1.0, .3), .045, dark, n=9)
@@ -80,7 +80,7 @@ box(0, 1.17, .4, .9, .08, .14, dark, .012)
 
 def trefoil(x, y, z, r, side):
     with placed(x, y, z, roll=side * math.pi / 2):
-        cyl((0, 0, 0), (0, .006, 0), r * 1.25, star, n=18)
+        cyl((0, 0, 0), (0, .006, 0), r * 1.25, gilt, n=18)
         for i in range(3):
             a = TAU * i / 3
             solid([(k * r * math.sin(a + d), h, k * r * math.cos(a + d)) for k, d in ((.3, -.52), (.3, .52), (1, -.52), (1, 0), (1, .52)) for h in (.006, .012)], hole)
@@ -110,6 +110,6 @@ for i, s in enumerate(both):
     # Eyes and a grin on the warheads.
     for q in both:
         o = Vector((q * math.cos(.5), math.sin(.5), 0)) * r * 1.06
-        ball(x + o.x, y + o.y, .84, .05, .05, .07, star, 9, 6)
+        ball(x + o.x, y + o.y, .84, .05, .05, .07, gilt, 9, 6)
         ball(x + o.x * 1.12, y + o.y * 1.12, .87, .024, .024, .034, hole, 7, 5)
 finish('kc-salamander', scale=1.16)

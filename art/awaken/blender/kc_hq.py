@@ -14,12 +14,9 @@ def block(x0, x1, z0, z1, y0, y1, mat, lean=.0, bevel=.03):
                  [(x, y1, z) for x in (x0 + lean, x1 - lean) for z in (z0 + lean, z1 - lean)], mat, bevel)
 
 
-def star(x, y, z, r, mat, lie=False):
-    """Plain five-pointed star, standing up or lying on a roof."""
-    tips = [((r if k % 2 == 0 else r * .42) * math.sin(k * TAU / 10), (r if k % 2 == 0 else r * .42) * math.cos(k * TAU / 10)) for k in range(10)]
-    for k in range(10):
-        corner = ((0, 0), tips[k], tips[(k + 1) % 10])
-        solid([(x + a, y + t, z - b) if lie else (x + a, y + b, z + t) for a, b in corner for t in (0, .03)], mat)
+def sign(x, y, z, r, mat):
+    """Their emblem standing up on a wall, seen from the front."""
+    crest(lambda u, v, k: (x + u, y + v, z + k), r, mat, None, .03)
 
 
 if __name__ == '__main__':
@@ -45,7 +42,7 @@ if __name__ == '__main__':
         box(s * .56, .56, 2.39, .78, .1, .04, steel, .01)
         box(s * .16, .9, 2.4, .06, .4, .05, yellow, .01)
     solid([(s * x, y, z) for s in both for x, y, z in ((1.75, 1.9, 1.9), (1.75, 1.9, 2.62), (1.65, 2.42, 1.9), (1.65, 2.36, 2.5))], red, .03)
-    star(0, 2.14, 2.6, .22, panels_plain)
+    sign(0, 2.14, 2.58, .24, panels_plain)
     box(0, 1.8, 2.5, 2.3, .09, .06, hazard)
     solid([(s * 1.1, y, z) for s in both for y, z in ((.08, 2.4), (.24, 2.5), (.09, 4.2))], asphalt, .01)
     for i in range(6):
@@ -174,9 +171,7 @@ if __name__ == '__main__':
     cyl((3.45, .1, 3.7), (3.45, .34, 3.7), .34, concrete, .28, n=12)
     cyl((3.45, .3, 3.7), (3.45, 5.3, 3.7), .045, steel, .028, n=8)
     ball(3.45, 5.34, 3.7, .08, .08, .08, yellow, 10, 6)
-    cloth_sheet([[(3.5 + 1.75 * t, 5.12 - v * 1.05 - .16 * t, 3.7 + .17 * math.sin(t * 6.2) * (.4 + t)) for t in (0, .14, .28, .42, .57, .71, .86, 1)] for v in (0, .33, .66, 1)], red, (0, 0, -.035))
-    star(4.2, 4.5, 3.86, .24, panels_plain)
-    star(4.2, 4.5, 3.66, .24, panels_plain)
+    ensign(lambda t, v: (3.5 + 1.85 * t, 5.14 - v * 1.12 - .16 * t, 3.7 + .17 * math.sin(t * 6.2) * (.4 + t)), red, panels_plain, (0, 0, -.035), panels_plain)
     for i, m in enumerate((red, plain, rust, red, plain)):
         barrel(4.5 + (i % 3) * .36, .1, 2.2 + (i // 3) * .36, m, .42, .16)
     crate(5.0, .1, 3.5, .7, .42, .5, .1)

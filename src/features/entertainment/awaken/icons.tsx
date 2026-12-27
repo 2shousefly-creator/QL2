@@ -1,5 +1,5 @@
 import React from 'react';
-import { Castle, Crosshair, Package, Radiation, Route, ShieldHalf, Swords } from 'lucide-react';
+import { Axe, Bomb, Castle, Crosshair, Crown, HeartHandshake, Package, Radiation, Route, ShieldHalf, ShieldPlus, Skull, Swords, Target, Truck } from 'lucide-react';
 import type { GoalType } from './campaign';
 
 type Props = { size?: number };
@@ -13,8 +13,10 @@ export const Ingot = ({ size = 18 }: Props) => <svg {...frame(size)}>
   <path d="m10 5.3 13 7v5l-3 1.6v-5L7 7Z" fill="#fff5cf" opacity=".85"/>
 </svg>;
 export const Force = ({ size = 18 }: Props) => <svg {...frame(size)}>
-  <path d="m16 2 4.3 9 9.7 1.2-7.2 6.7 1.9 9.6L16 23.7l-8.7 4.8 1.9-9.6L2 12.2 11.7 11Z" fill="#ff9a3c" stroke="#7a3806" strokeWidth="1.4" strokeLinejoin="round"/>
-  <path d="m16 6.5 2.9 6.2 6 .8-9 3Z" fill="#ffd9a0"/>
+  <path d="M3 30c.6-6.6 5.6-10 13-10s12.4 3.4 13 10Z" fill="#ff9a3c" stroke="#7a3806" strokeWidth="1.4" strokeLinejoin="round"/>
+  <path d="M9.8 13h12.4c0 5.4-2.4 8.6-6.2 8.6S9.8 18.4 9.8 13Z" fill="#ffd9a0" stroke="#7a3806" strokeWidth="1.4"/>
+  <path d="M5.6 14.6C5.6 7 9.6 2.2 16 2.2S26.4 7 26.4 14.6c-3-1.5-6.5-2.2-10.4-2.2s-7.4.7-10.4 2.2Z" fill="#ff9a3c" stroke="#7a3806" strokeWidth="1.4" strokeLinejoin="round"/>
+  <path d="M9.6 9.2c1-2.8 3-4.3 5.8-4.6" fill="none" stroke="#ffe3b8" strokeWidth="1.8" strokeLinecap="round"/>
 </svg>;
 export const Dial = ({ size = 18 }: Props) => <svg {...frame(size)} fill="none" strokeLinecap="round">
   <circle cx="16" cy="16" r="12.5" fill="#0d3a40" stroke="#4fe3d0" strokeWidth="3"/>
@@ -55,7 +57,8 @@ export const Charge = ({ size = 34 }: Props) => <svg {...frame(size)}>
   <path d="M6.6 23.4v2.6m4-1.2v2.9m10.8-2.9v2.9m4-4.3v2.6" stroke="#2c331f" strokeWidth="1.6" strokeLinecap="round"/>
 </svg>;
 
-const goals = { raze: Castle, storm: Swords, hold: Crosshair, survive: ShieldHalf, trek: Route, hunt: Radiation, supply: Package };
+const goals = { raze: Castle, storm: Swords, hold: Crosshair, survive: ShieldHalf, trek: Route, hunt: Radiation, supply: Package,
+  strike: Bomb, rescue: HeartHandshake, slay: Skull, escort: Truck, ambush: Axe, guard: ShieldPlus, toll: Target, final: Crown };
 export function GoalIcon({ type, size = 20 }: Props & { type: GoalType }) {
   const Icon = goals[type];
   return <Icon size={size}/>;

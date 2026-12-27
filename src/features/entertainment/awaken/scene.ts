@@ -193,7 +193,7 @@ export class Battlefield {
         if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction));
         this.paints.set(id,paint);
       }
-      const crew = troupe(skin.coarse,paint,spec.size ? 64 : Math.ceil(260/spec.qs)+24);
+      const crew = troupe(skin.coarse,paint,spec.size ? 64 : spec.qs ? Math.ceil(260/spec.qs)+24 : 48);
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
       crew.mesh.customDepthMaterial = this.depth;
       this.scene.add(crew.mesh);

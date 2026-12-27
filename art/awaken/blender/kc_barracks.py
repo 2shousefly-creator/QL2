@@ -46,7 +46,7 @@ if __name__ == '__main__':
         box(1.1, .13, .68 + i * .56, 2.7, .015, .04, panels_plain)
     cyl((2.62, .1, .55), (2.62, 3.5, .55), .035, steel, .02, n=8)
     ball(2.62, 3.53, .55, .05, .05, .05, yellow, 8, 5)
-    cloth_sheet([[(2.62 - .92 * t, 3.4 - h * .6 - .05 * math.sin(t * 5), .55 + .09 * math.sin(t * 6 + h)) for t in np.linspace(0, 1, 7)] for h in (0, .5, 1)], red, (0, 0, -.03))
+    ensign(lambda t, v: (2.62 - t, 3.42 - v * .64 - .05 * math.sin(t * 5), .55 + .09 * math.sin(t * 6 + v)), red, panels_plain, (0, 0, -.03), panels_plain)
     # Sandbag rifle pit, targets and bunks of crates.
     sandbags([(-2.75, 1.5), (-2.7, 2.65), (-1.2, 2.7)], 3, seed=3)
     sandbags([(1.6, 2.72), (2.68, 2.66), (2.74, 1.7)], 2, seed=8)

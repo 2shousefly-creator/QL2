@@ -1,7 +1,7 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
   MINE_RADIUS, MINE_TIME, afloat, mounts, viewAngle, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
-  type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
+  type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
@@ -9,6 +9,7 @@ import { Drops } from './drops';
 import { Enemy } from './enemy';
 import type { Field } from './fields';
 import { CHASE, WATCH, keepPosts } from './garrison';
+import { Task, told } from './objectives';
 import { deploy, judge, merits } from './rules';
 import { thaw, type Frozen } from './snapshot';
 import { CALM, supplied, tempoOf, type Tempo } from './tempo';
@@ -20,7 +21,7 @@ import { NEAR, POST, Sight, facing, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
 import { Landscape } from './landscape';
 import {
-  LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, discovery, domeActive, fire, fixed, flat, rangeOf, suppress, swims,
+  LEASH, advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, discovery, domeActive, fire, fixed, flat, promote, rangeOf, suppress, swims,
   type CombatState, type Mine,
 } from './combat';
 
@@ -104,8 +105,8 @@ export const seenBy = (a: Actor, side: Side) => a.side === side || !!(a.vision &
 export const visible = (a: Actor) => seenBy(a,0);
 // Torpedoes only ever reach what floats or dives. The missiles of a
 // submarine take everything ashore and on the water, but nothing below it.
-export const gunHits = (a: Actor, b: Actor) => a.spec.factors[b.spec.group] > 0 && (a.spec.gun !== 'torpedo' || b.spec.air || afloat(b.kind));
-export const cruiseHits = (a: Actor, b: Actor) => !!a.spec.cruise && a.spec.cruise.factors[b.spec.group] > 0 && b.spec.cloak?.where !== 'deep';
+export const gunHits = (a: Actor, b: Actor) => !b.sealed && a.spec.factors[b.spec.group] > 0 && (a.spec.gun !== 'torpedo' || b.spec.air || afloat(b.kind));
+export const cruiseHits = (a: Actor, b: Actor) => !b.sealed && !!a.spec.cruise && a.spec.cruise.factors[b.spec.group] > 0 && b.spec.cloak?.where !== 'deep';
 export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && (gunHits(a,b) || cruiseHits(a,b));
 export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lift + a.ground;
 export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
@@ -170,6 +171,8 @@ export class Battle {
   readonly crates: (Point & { control: number; respawn: number })[];
   // The crates of a gathering mission, which take the place of ordinary ones.
   readonly drops: Drops | null;
+  // What a mission about more than bases and flags keeps track of.
+  readonly task: Task | null;
   actors: Actor[] = [];
   shots: Shot[] = [];
   mines: Mine[] = [];
@@ -214,9 +217,10 @@ export class Battle {
     this.crates = this.drops ? [] : this.field.crates.map(p => ({ ...p, control: 0, respawn: 0 }));
     this.factions = [setup.faction, setup.faction === 'kc' ? 'ld' : 'kc'];
     this.rankBonus = setup.rank * 3;
-    this.ai = difficulty(plan.index);
+    this.ai = difficulty(plan.level);
     this.tech = [setup.research, {}];
     this.enemy = new Enemy(this);
+    this.task = told(plan.goal) ? new Task(this,plan.goal) : null;
     if (saved) thaw(this,saved);
     else deploy(this);
     this.reshape();
@@ -233,7 +237,7 @@ export class Battle {
   // The player brings lobby research. The enemy trains with its own rank and
   // with what the drafts of a long match have brought it.
   levels(side: 0 | 1, kind: Kind) {
-    if (side) this.tech[1][kind] ??= enemyLevels(kind,this.plan.index,this.enemy.drafts);
+    if (side) this.tech[1][kind] ??= enemyLevels(kind,this.plan.level,this.enemy.drafts);
     return this.tech[side][kind];
   }
 
@@ -241,7 +245,7 @@ export class Battle {
   refit() {
     this.tech[1] = {};
     for (const a of this.actors) if (a.side === 1 && a.spec.gun && a.kind !== 'super' && alive(a)) {
-      const spec = profile(a.kind,this.levels(1,a.kind),a.faction,true);
+      const spec = promote(profile(a.kind,this.levels(1,a.kind),a.faction,true),a.elite);
       a.hp *= spec.hp/a.spec.hp;
       a.spec = spec;
     }
@@ -476,7 +480,7 @@ export class Battle {
   }
 
   demolish(a: Actor) {
-    if (a.side || a.spec.speed || a.kind === 'hq' || !alive(a)) return 'Không thể phá dỡ';
+    if (a.side || a.spec.speed || a.kind === 'hq' || !alive(a) || this.task?.marks.includes(a)) return 'Không thể phá dỡ';
     const refund = this.salvage(a);
     while (a.queue.length) this.cancel(a);
     this.unload(a);
@@ -704,7 +708,7 @@ export class Battle {
   // With a goal the place has to lie on a way out to it, wide enough for the
   // hull, and rather on the side that faces it. A gap between two buildings
   // that leads nowhere is no use to anybody.
-  vacancy(kind: Unit, from: Point, clear = 0, face = 1, goal: Point | null = null) {
+  vacancy(kind: Mover, from: Point, clear = 0, face = 1, goal: Point | null = null) {
     const box = footprint(kind,SPECS[kind].radius), ground = this.paths.of(kind), {air} = SPECS[kind];
     box.sin = face;
     box.cos = 0;
@@ -1371,6 +1375,15 @@ export class Battle {
     if (a.reload <= 0 && a.locked >= (artillery(a.kind) ? .35 : s.group === 0 ? .16 : 0) && (!s.brace || a.posture === 1) && turn < .05) fire(this,a,gunTarget);
   }
 
+  // Whoever carries no weapon only walks.
+  private roam(a: Actor) {
+    if (a.quest && (a.quest.until < this.time || dist2(a,a.quest) < .5)) a.quest = null;
+    if (a.order) this.walk(a,null);
+    else if (a.quest) this.walk(a,a.quest);
+    else if (a.moving) a.next = null;
+    this.track(a,a.yaw);
+  }
+
   // Within reach, but behind something. A unit that has found a clear spot
   // walks on until its whole hull is there.
   private blocked(a: Actor, target: Actor, open: boolean) {
@@ -1430,7 +1443,8 @@ export class Battle {
       this.recover(a);
       if (advanceCombat(this,a)) continue;
       if (a.queue.length) this.produce(a);
-      if (a.spec.gun && a.kind !== 'super') this.engage(a,moving);
+      if (a.spec.gun) { if (a.kind !== 'super') this.engage(a,moving); }
+      else if (a.spec.speed) this.roam(a);
     }
     this.contacts.move(this.actors,this.paths,this.time,STEP);
     for (const a of this.actors) {

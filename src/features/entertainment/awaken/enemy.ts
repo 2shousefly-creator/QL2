@@ -71,13 +71,15 @@ export class Enemy {
       plan: [['shipyard',1,30],['factory',1,60],['yard',1,90],['airfield',1,120],['tower',2,150],['bastion',1,180],['shipyard',2,240],['sam',1,280],
         ['yard',2,300],['runway',1,360],['bastion',2,340],['bunker',1,400],['special',1,440],['bastion',3,520],['sam',2,560],['super',1,900]],
     };
-    const {type} = b.goal;
-    this.nextWave = type === 'survive' ? b.tempo.relaunch ? 45 : 22 : type === 'storm' ? 110 : type === 'trek' ? 75 : b.ai.opening*this.style.opening;
-    const {index} = b.plan, part = index/54, pace = Math.sqrt(this.style.opening);
+    const {type} = b.goal, told = !!b.plan.loose && !['storm','survive','trek','guard'].includes(type);
+    this.nextWave = type === 'survive' || type === 'guard' ? b.tempo.relaunch ? 45 : 22 : type === 'storm' ? 110 : b.plan.raid ? 75 : told ? 95 : b.ai.opening*this.style.opening;
+    const {level:index} = b.plan, part = index/54, pace = Math.sqrt(this.style.opening);
     this.nextScout = 16-part*8;
     this.nextSortie = (92-part*48)*pace;
     this.nextAssault = (index < 2 ? 360 : 285-part*85)*pace;
     this.nextDraft = b.tempo.heat;
+    // Nobody waits any longer in the last battle.
+    if (type === 'final') { this.nextWave = 45; this.nextSortie = 30; this.nextAssault = 110; }
   }
 
   // How often it does things, compared to the start. Supplies set the pace.
@@ -164,7 +166,7 @@ export class Enemy {
   private shy = 0;
   private bold = false;
   private contend(drops: Drops, free: Actor[]) {
-    const {b,intel} = this, {state:s} = drops, {index} = b.plan, home = b.field.homes[1], [camp,rear] = drops.camps;
+    const {b,intel} = this, {state:s} = drops, {level:index} = b.plan, home = b.field.homes[1], [camp,rear] = drops.camps;
     const target = b.goal.type === 'supply' ? b.goal.crates : 0, last = Math.max(...b.score) >= target-4;
     // Those who can take it, and gunships over their heads.
     const able = free.filter(a => !a.cast && !a.digs.length && a.spec.group !== 4 && !isAA(a.kind) && a.hp > a.spec.hp*.3 && (a.spec.group === 3 || drops.takes(a)));
@@ -313,7 +315,7 @@ export class Enemy {
   // round the player's base. They turn back as soon as they are fired on, and
   // what they saw decides what is trained and where the next attack goes.
   private explore(idle: Actor[]) {
-    const {b,intel} = this, {index} = b.plan, [target,home] = b.field.homes;
+    const {b,intel} = this, {level:index} = b.plan, [target,home] = b.field.homes;
     this.scouts = this.scouts.filter(s => {
       const {a} = s;
       if (!alive(a) || !canCommand(a)) { this.nextScout = Math.max(this.nextScout,b.time+25); return false; }
@@ -378,7 +380,7 @@ export class Enemy {
     if (!foes.length) {
       // Beaten off. The player's army is at its weakest right now.
       if (fray.force > 700 && b.time-fray.time > 3) {
-        if (b.time-fray.time < 25 && b.plan.index > 2 && army.length > 5) { this.nextWave = Math.min(this.nextWave,b.time); this.riposte = b.time+15; }
+        if (b.time-fray.time < 25 && b.plan.level > 2 && army.length > 5) { this.nextWave = Math.min(this.nextWave,b.time); this.riposte = b.time+15; }
         fray.force = 0;
       }
       return false;
@@ -408,7 +410,7 @@ export class Enemy {
   // The small war between the large attacks. It never takes more than a
   // part of the army, and several parties can be out at once later on.
   private harass(army: Actor[], home: Point, target: Point) {
-    const {b,intel} = this, {index} = b.plan;
+    const {b,intel} = this, {level:index} = b.plan;
     if (b.time < this.nextSortie || this.plots.filter(minor).length > Math.min(3,Math.floor(index/14)+Math.floor(b.time/420))) return;
     const free = army.filter(a => this.spare(a) && !a.target && !a.cast && !a.digs.length && a.ground < 1 && a.spec.group !== 4 && !artillery(a.kind) && !isShip(a.kind) && this.reaches(a,target));
     const size = Math.min(Math.floor(free.length*.4),3+Math.floor(index/20)+Math.floor(b.time/300));
@@ -433,7 +435,7 @@ export class Enemy {
   private lane(n: number, goal: Point): Point[] {
     const {b,intel} = this, {lanes} = b.field, turn = b.setup.seed+this.wave;
     const list = lanes.map((_,i) => lanes[(turn+i)%lanes.length]);
-    if (b.plan.index > 5) {
+    if (b.plan.level > 5) {
       const held = new Map(list.map(l => [l,intel.threat(l[0],26)+intel.threat(l[Math.floor(l.length/2)],20)]));
       list.sort((p,q) => Math.round((held.get(p)!-held.get(q)!)/300));
     }
@@ -448,7 +450,7 @@ export class Enemy {
   // Which way of attacking comes next. The choice widens from mission to
   // mission.
   private tactic(ready: Actor[]): Tactic {
-    const {b,wave} = this, {index,style} = b.plan;
+    const {b,wave} = this, {level:index,style} = b.plan;
     const deck: Tactic[] = ['push'];
     if (index > 2 && (b.field.lanes.length > 1 || b.field.sea)) deck.push('pincer');
     if (index > 5 && b.field.lanes.length > 1 && ready.length > 7) deck.push('feint');
@@ -469,7 +471,7 @@ export class Enemy {
   }
 
   private plan(army: Actor[], home: Point, target: Point) {
-    const {b,style,intel} = this, {ai,field,plan:{index}} = b, {wave} = this;
+    const {b,style,intel} = this, {ai,field,plan:{level:index}} = b, {wave} = this;
     const grand = b.time >= this.nextAssault, follow = b.time < this.stream, riposte = b.time < this.riposte && !grand;
     // Before an assault it saves up its troops.
     const saving = index > 1 && this.nextAssault-b.time < 32 && b.time > 100;
@@ -648,7 +650,7 @@ export class Enemy {
     if (plot.tactic === 'assault' && left > 4) {
       const sides = plot.columns.filter(c => c.units.length).length;
       b.notify(sides > 1 ? '⚠ Địch tổng tấn công từ '+sides+' hướng' : '⚠ Địch dồn toàn quân tổng tấn công',4);
-      this.stream = b.time+(b.plan.index > 5 ? 50 : 0);
+      this.stream = b.time+(b.plan.level > 5 ? 50 : 0);
     }
     return false;
   }

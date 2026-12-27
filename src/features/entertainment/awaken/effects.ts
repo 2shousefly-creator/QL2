@@ -146,6 +146,9 @@ class Sprites {
   private coords = this.attribute('centerScale');
   private style = this.attribute('spriteStyle');
   private tint = this.attribute('tint');
+  // For whatever is long and thin: which way it lies and how long it is, in
+  // space and not on the screen. The last figure says whether there is one.
+  private axis = this.attribute('axis');
   private length = 0;
   private attribute(name: string) {
     const attr = new T.InstancedBufferAttribute(new Float32Array((MAX + 512) * 4), 4);
@@ -160,7 +163,7 @@ class Sprites {
     const mat = new T.ShaderMaterial({
       uniforms: { atlas: { value: sprites() } },
       vertexShader: `
-        attribute vec4 centerScale, spriteStyle, tint;
+        attribute vec4 centerScale, spriteStyle, tint, axis;
         varying vec2 tex;
         varying vec4 color;
         varying float luminous;
@@ -168,7 +171,19 @@ class Sprites {
           float a=spriteStyle.y, unit=length(modelViewMatrix[0].xyz);
           vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*vec2(centerScale.w,spriteStyle.x));
           vec4 p=modelViewMatrix*vec4(centerScale.xyz,1.);
-          if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5))
+          bool level=projectionMatrix[3][3]>.5;
+          if(axis.w>.5) {
+            // A line from one point in space to another, seen from any side.
+            // It gets shorter as it turns towards the camera and has round
+            // ends, so that a spot of light is left when it points right at it.
+            vec4 a0=modelViewMatrix*vec4(centerScale.xyz-axis.xyz*.5,1.), a1=modelViewMatrix*vec4(centerScale.xyz+axis.xyz*.5,1.);
+            vec2 s=level ? a1.xy-a0.xy : a1.xy/max(.05,-a1.z)-a0.xy/max(.05,-a0.z);
+            float l=length(s);
+            s=l>1e-5 ? s/l : vec2(1.,0.);
+            p=mix(a0,a1,position.x+.5);
+            p.xy+=(s*position.x*.5*abs(spriteStyle.x)+vec2(-s.y,s.x)*position.y*spriteStyle.x)*unit;
+          }
+          else if(spriteStyle.z>3.5 && (spriteStyle.z<5.5 || abs(spriteStyle.z-7.)<.5))
             p+=modelViewMatrix*vec4(q.x,0.,q.y,0.);
           else {
             p.xy+=q*unit;
@@ -176,7 +191,8 @@ class Sprites {
             // straight line where it runs into the ground. Those corners
             // come forward along the line of sight until they clear it.
             float sunk=max(0.,.12-centerScale.y-q.y*viewMatrix[1][1])*unit/max(.2,viewMatrix[1][2]);
-            if(projectionMatrix[3][3]>.5) p.z+=sunk; else p.xyz*=1.+sunk/p.z;
+            // Never past the camera, that would turn them upside down.
+            if(level) p.z+=sunk; else p.xyz*=1.-min(.5,sunk/max(.05,-p.z));
           }
           tex=vec2((position.x+.5+mod(spriteStyle.z,20.))/${SHAPES}.,position.y+.5);
           gl_Position=projectionMatrix*p;
@@ -202,17 +218,25 @@ class Sprites {
     scene.add(mesh);
   }
 
+  // A line `long` metres along the direction u, v, w around its middle.
+  line(s: number, x: number, y: number, z: number, u: number, v: number, w: number, long: number, wide: number, color: number, alpha: number, glow = 0) {
+    const i = this.length;
+    this.draw(s,x,y,z,long,wide,0,color,alpha,glow);
+    if (this.length > i) this.axis.setXYZW(i,u*long,v*long,w*long,1);
+  }
+
   draw(s: number, x: number, y: number, z: number, w: number, h: number, spin: number, color: number, alpha: number, glow = 0) {
     if (alpha < .01 || this.length >= this.coords.count) return;
     const i = this.length++;
     this.coords.setXYZW(i, x, y, z, w);
+    this.axis.setW(i, 0);
     this.style.setXYZW(i, h, spin, s, glow);
     this.tint.setXYZW(i, (color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255, alpha);
   }
 
   flush() {
     this.geo.instanceCount = this.length;
-    for (const attr of [this.coords, this.style, this.tint]) {
+    for (const attr of [this.coords, this.style, this.tint, this.axis]) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, this.length * 4);
       attr.needsUpdate = true;
@@ -224,6 +248,8 @@ class Sprites {
 const fresh = () => ({
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, turn: 0, age: 0, life: 0,
   shape: 0, size: 0, growth: 0, wide: 0, color: 0, opacity: 0, glow: 0, gravity: 0,
+  // Which way a jet points in space. It starts where it was placed.
+  ux: 0, uy: 0, uz: 0,
 });
 // Shapes numbered from here lie flat on the ground.
 const FLAT = 20;
@@ -367,9 +393,19 @@ export class Effects {
     p.vx = vx; p.vy = vy; p.vz = vz; p.gravity = gravity;
     p.shape = shape; p.size = size; p.growth = growth; p.glow = glow;
     p.age = -this.wait; p.life = life; p.color = color; p.opacity = opacity;
-    p.wide = 0;
+    p.wide = p.ux = p.uy = p.uz = 0;
     p.spin = Math.random() * 6.28;
     p.turn = Math.random() * 1.5 - .75;
+    return p;
+  }
+
+  // A jet of light that starts at a point and reaches `length` metres in a
+  // direction, a unit long. It is a line in space, so it stays on its barrel
+  // from wherever it is seen.
+  private jet(x: number, y: number, z: number, ux: number, uy: number, uz: number, length: number, growth: number, width: number,
+    life: number, color: number, opacity: number, glow: number) {
+    const p = this.emit(BEAM,x,y,z,length,growth,life,color,opacity,glow);
+    p.ux = ux; p.uy = uy; p.uz = uz; p.turn = 0; p.wide = width/length;
     return p;
   }
 
@@ -760,15 +796,17 @@ export class Effects {
       this.emit(FIRE,x,y+.12,z,.6,.24,.19,0xfff6c9,1,.91,0,2.17);
       return;
     }
-    const angle = e.bearing ?? 0, dx = mouth?.ux ?? Math.sin(angle), dz = mouth?.uz ?? Math.cos(angle), dy = mouth?.uy ?? 0, blue = energy(gun);
-    const tint = blue ? 0x74d4ff : 0xffb14a, spin = this.slant(dx,dz,dy);
+    const angle = e.bearing ?? 0, dx = mouth?.ux ?? Math.sin(angle), dz = mouth?.uz ?? Math.cos(angle), dy = mouth?.uy ?? 0, blue = energy(gun), own = e.round?.source;
+    const tint = blue ? 0x74d4ff : 0xffb14a;
+    // The flash stays on the barrel of whoever fires on the move.
+    const ride = (p: { vx: number; vz: number }) => { if (own) { p.vx = own.stepX/STEP; p.vz = own.stepZ/STEP; } };
     const tongue = (length: number, width: number, life: number, color: number, back = false) => {
-      const s = back ? -1 : 1, p = this.emit(BEAM,x+dx*length*.42*s,y+dy*length*.42*s,z+dz*length*.42*s,length,length*.25,life,color,1,.95);
-      p.spin = spin; p.turn = 0; p.wide = width/length;
+      const s = back ? -1 : 1, start = length*.05*s;
+      ride(this.jet(x-dx*start,y-dy*start,z-dz*start,dx*s,dy*s,dz*s,length,length*.25,width,life,color,1,.95));
     };
     const star = (size: number, life = .09) => {
-      this.emit(HALO,x,y,z,size*3.1,0,life*1.9,tint,1,1);
-      this.emit(FIRE,x+dx*size*.3,y+dy*size*.3,z+dz*size*.3,size,size*.3,life,blue ? 0xe4faff : 0xfff3cb,1,.9);
+      ride(this.emit(HALO,x,y,z,size*3.1,0,life*1.9,tint,1,1));
+      ride(this.emit(FIRE,x+dx*size*.3,y+dy*size*.3,z+dz*size*.3,size,size*.3,life,blue ? 0xe4faff : 0xfff3cb,1,.9));
     };
     switch (gun) {
       case 'sniper': star(.8); tongue(2.6,.3,.09,0xfff0c4); this.cloud('puff',x,y,z,.28,.7,0xcfc6b8,{ growth:.5, opacity:.45, vx:dx*1.6, vz:dz*1.6, drag:2 }); break;
@@ -787,10 +825,8 @@ export class Effects {
         tongue(3.7*s*.9,.95*s*.7,.12,blue ? 0x8fe0ff : 0xffcf73);
         tongue(1.5*s,1.35*s*.5,.1,0xffffff);
         // Gas also vents sideways through the muzzle brake.
-        for (const q of [-1,1]) {
-          const p = this.emit(BEAM,x+dz*q*.5*s,y,z-dx*q*.5*s,1.5*s,.3,.09,tint,.85,.95);
-          p.spin = this.slant(dz*q,-dx*q); p.turn = 0; p.wide = .34;
-        }
+        const flat = Math.hypot(dx,dz) || 1;
+        for (const q of [-1,1]) ride(this.jet(x,y,z,dz/flat*q,0,-dx/flat*q,.95*s,.3,.5*s,.09,tint,.85,.95));
         this.emit(CRATER,x,.25,z,5.2*s,1.4,.17,tint,.85,1);
         for (let i=0;i<4;i++) this.cloud('puff',x+dx*(.4+i*.42)*s,y+dy*(.4+i*.42)*s,z+dz*(.4+i*.42)*s,(.34+i*.07)*s,.8+Math.random()*.4,blue ? 0xaebccb : 0xc9c0b2,
           { growth:.8*s, opacity:.62, vx:dx*(5-i)*s, vz:dz*(5-i)*s, vy:.35+dy*(5-i)*s, drag:3.2 });
@@ -1057,9 +1093,8 @@ export class Effects {
         return;
       case 'zap': {
         // An interceptor meets the round in mid-air.
-        const from = e.from ?? e, dx = x-from.x, dz = z-from.z, dy = y-1.6, n = Math.hypot(dx,dz)+.01;
-        const p = this.emit(BEAM,from.x+dx*.5,1.6+dy*.5,from.z+dz*.5,Math.hypot(dx,dy*Math.cos(this.tilt)-dz*Math.sin(this.tilt)),0,.13,0xffe9b0,1,1);
-        p.spin = this.slant(dx,dz,dy); p.turn = 0; p.wide = .22/Math.max(.4,p.size);
+        const from = e.from ?? e, dx = x-from.x, dz = z-from.z, dy = y-1.6, n = Math.hypot(dx,dz)+.01, far = Math.hypot(dx,dz,dy)+.01;
+        this.jet(from.x,1.6,from.z,dx/far,dy/far,dz/far,far,0,.22,.13,0xffe9b0,1,1);
         this.emit(HALO,from.x,1.7,from.z,1.8,0,.16,0xffc163,1,1);
         this.cloud('puff',from.x,1.7,from.z,.4,.8,0xd2ccc2,{ growth:.7, opacity:.6 });
         this.cloud('air',x,y,z,1.15,.85,0x4a4542,{ heat:1.05, growth:.3 });
@@ -1161,12 +1196,27 @@ export class Effects {
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number, showSource: boolean) {
     const draw = this.sprites.draw.bind(this.sprites), {gun} = s;
-    const course = this.course(s,delay,pitch), {fromX,fromY,fromZ,dx,dy,dz,t,pace} = course;
+    const course = this.course(s,delay,pitch), {fromX,fromY,fromZ,dx,dy,dz,pace} = course;
     const light = gun === 'rocket' && s.source.spec.group === 0;
     const fume: Fume | null = light ? FUMES.bazooka : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
     if (fume) this.fume(s,dt,delay,pace,fume);
     const angle = this.bearing(s,delay,pitch,fume) ?? course.angle;
     const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
+    // The way it flies through space, and how far it has come from its barrel.
+    const full = Math.hypot(dx,dy,dz) || 1, vx = dx/full, vy = dy/full, vz = dz/full, flown = pace*Math.max(0,s.age+delay);
+    // Light that trails behind the point `d` metres ahead of the round. None
+    // of it reaches back past the muzzle, wherever the gun points.
+    const trail = (d: number, long: number, wide: number, color: number, alpha: number, glow = 1) => {
+      const l = Math.min(long,flown+d);
+      if (l > .02) this.sprites.line(BEAM,s.x+vx*(d-l*.5),s.y+vy*(d-l*.5),s.z+vz*(d-l*.5),vx,vy,vz,l,wide,color,alpha,glow);
+    };
+    const glow = (shape: number, d: number, w: number, tall: number, color: number, alpha: number, light: number) =>
+      draw(shape,s.x+vx*d,s.y+vy*d,s.z+vz*d,w,tall,angle,color,alpha,light);
+    // One straight ray from the barrel to where the round is.
+    const ray = (shape: number, wide: number, color: number, alpha: number) => {
+      const u = s.x-fromX, v = s.y-fromY, w = s.z-fromZ, l = Math.hypot(u,v,w);
+      if (l > .05) this.sprites.line(shape,fromX+u*.5,fromY+v*.5,fromZ+w*.5,u/l,v/l,w/l,l,wide,color,alpha,1);
+    };
     // Draw a part of the round at `d` along its axis.
     const part = (shape: number, d: number, w: number, tall: number, color: number, alpha: number, glow: number) =>
       draw(shape,s.x+ux*d,s.y+uy*d,s.z+uz*d,w,tall,angle,color,alpha,glow);
@@ -1186,7 +1236,7 @@ export class Effects {
       case 'salvo': missile(1,0xff7d28); return;
       case 'howitzer':
         part(HALO,0,1.5,1.2,0xffa352,.8,1);
-        part(BEAM,0,1.15,.42,0x2c2a28,1,0); part(BEAM,.12,.8,.16,0xffc27a,1,.8);
+        trail(.55,1.1,.42,0x2c2a28,1,0); trail(.52,.8,.16,0xffc27a,1,.8);
         return;
       case 'naval':
         part(HALO,0,2,1.7,0xffb765,.9,1);
@@ -1208,24 +1258,20 @@ export class Effects {
         return;
       case 'flame': return;
       case 'sniper': {
-        if (showSource) {
-          const far = Math.hypot(dx,dy*Math.cos(pitch)-dz*Math.sin(pitch))*t;
-          draw(BEAM,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,.09,angle,0xfff5d7,.9,1);
-        }
-        part(BEAM,0,3.4,.2,0xffe7ac,1,1); part(HALO,0,1.2,.9,0xffd58a,.9,1);
+        if (showSource) ray(BEAM,.09,0xfff5d7,.9);
+        trail(.6,3.4,.2,0xffe7ac,1); glow(HALO,0,1.2,.9,0xffd58a,.9,1);
         return;
       }
       case 'pulse':
         if (showSource) {
-          const far = Math.hypot(dx,dy*Math.cos(pitch)-dz*Math.sin(pitch))*t;
-          draw(BEAM,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,.5,angle,0x2f8dff,.55,1);
-          draw(ARC,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,1.1*(Math.random()<.5 ? 1 : -1),angle,0xbfeeff,.95,1);
-          draw(BEAM,(s.x+fromX)*.5,(s.y+fromY)*.5,(s.z+fromZ)*.5,far,.12,angle,0xeafcff,1,1);
+          ray(BEAM,.5,0x2f8dff,.55);
+          ray(ARC,1.1*(Math.random()<.5 ? 1 : -1),0xbfeeff,.95);
+          ray(BEAM,.12,0xeafcff,1);
         }
         part(HALO,0,3,2.4,0x4ab6ff,1,1); part(SPARK,0,1.1,.7,0xffffff,1,1);
         return;
       case 'cannon':
-        part(HALO,0,1.7,1.3,0xffa24a,.95,1); part(BEAM,-1.1,3.1,.4,0xff9c3d,.9,1); part(BEAM,-.5,1.7,.17,0xfff6d8,1,1); part(SPARK,.1,.5,.3,0xffffff,1,.8);
+        glow(HALO,0,1.7,1.3,0xffa24a,.95,1); trail(.4,3.1,.4,0xff9c3d,.9); trail(.35,1.7,.17,0xfff6d8,1); glow(SPARK,.1,.5,.3,0xffffff,1,.8);
         return;
     }
     // Machine guns. Friend and foe fire tracers of different colours.
@@ -1233,12 +1279,12 @@ export class Effects {
     const long = Math.min(big ? 3.6 : 2.7,pace*.026), wide = big ? .3 : .16;
     // A gatling gun fires faster than the battle counts its rounds. The ones in
     // between follow at even distances, as soon as they have left the barrels.
-    const gap = s.source.kind === 'tower' ? pace*s.source.spec.cycle/3 : 0, flown = pace*Math.max(0,s.age+delay);
+    const gap = s.source.kind === 'tower' ? pace*s.source.spec.cycle/3 : 0;
     for (let d=0;d<=flown && d<=gap*2;d+=gap || Infinity) {
-      part(BEAM,-d,long*1.3,wide*2.6,own,.55,1);
-      part(BEAM,-d,long,wide,0xfff3c8,1,1);
+      trail(.45-d,long*1.3,wide*2.6,own,.55);
+      trail(.3-d,long,wide,0xfff3c8,1);
     }
-    part(HALO,long*.3,big ? 1.3 : .8,big ? 1 : .6,own,.9,1);
+    glow(HALO,0,big ? 1.3 : .8,big ? 1 : .6,own,.9,1);
   }
 
   update(b: Battle, dt: number, delay: number, pitch: number,
@@ -1288,7 +1334,8 @@ export class Effects {
     }
     this.settle(dt,pitch,p => inView(p.x,p.z) && b.explored(p));
     for (const s of b.shots) {
-      if (s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
+      // It comes into sight together with its flash, never before.
+      if (s.age <= 0 || s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
       this.place(s, delay);
       if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch, visible(s.source));
     }
@@ -1305,7 +1352,7 @@ export class Effects {
     if (a.kind === 'vulcan' && a.fired && now-a.lastFire < .5 && dt > 0) this.torch(a,dt,() => true);
     this.settle(dt,this.tilt,() => true);
     for (const s of shots) {
-      if (s.age+delay < 0) continue;
+      if (s.age <= 0) continue;
       this.place(s,delay);
       this.projectile(s,dt,delay,this.tilt,true);
     }
@@ -1336,7 +1383,8 @@ export class Effects {
       if (p.shape === NEEDLE) {
         const v = p.vy * Math.cos(pitch) - p.vz * Math.sin(pitch);
         this.sprites.draw(p.shape, p.x, p.y, p.z, r*1.5+Math.hypot(p.vx,v)*.075, r*1.7, Math.atan2(v,p.vx), p.color, opacity, p.glow);
-      } else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
+      } else if (p.ux || p.uy || p.uz) this.sprites.line(p.shape,p.x+p.ux*r*.5,p.y+p.uy*r*.5,p.z+p.uz*r*.5,p.ux,p.uy,p.uz,r,r*p.wide,p.color,opacity,p.glow);
+      else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
     }
     this.volumes.update(dt,shown);
     this.plumes.update(dt,pitch);
@@ -1356,9 +1404,9 @@ export class Effects {
     }
     this.sprites.draw(HALO,fromX+dx*.15,y,fromZ+dz*.15,2.2,1.8,0,0xff8a2e,.9,1);
     // The jet at the nozzle, before it breaks up into rolling fire.
-    const spin = this.slant(dx,dz), flick = .85+Math.random()*.3;
+    const flick = .85+Math.random()*.3;
     for (const [long,wide,tint] of [[2.9,.62,0xff7a1e],[2.3,.36,0xffc04a],[1.5,.17,0xfff3c8]] as const)
-      this.sprites.draw(BEAM,fromX+dx*long*.4*flick,y,fromZ+dz*long*.4*flick,long*flick,wide,spin,tint,.95,.9);
+      this.sprites.line(BEAM,fromX+dx*long*.45*flick,y,fromZ+dz*long*.45*flick,dx,0,dz,long*flick,wide,tint,.95,.9);
     if (Math.random() < dt*9) this.emit(CRATER,a.x+dx*reach*.7,.25+a.ground,a.z+dz*reach*.7,reach*1.3,0,.3,0xff7a22,.7,1);
   }
 

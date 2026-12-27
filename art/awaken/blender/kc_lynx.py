@@ -21,7 +21,7 @@ for s in both:
 rucksack()
 leaves(0, 1.1, -.16, [(.09, .12, -.05), (-.1, .1, -.03), (.02, .13, -.07)], leaf, .11, 14)
 bone('hips')
-waistbelt(leather, star)
+waistbelt(leather, gilt)
 canteen(-.135, .82, -.04, 1.35)
 pouch(.13, .815, -.05, .07, .09, .045, web, yaw=1.7)
 pineapple(.115, .845, .055)

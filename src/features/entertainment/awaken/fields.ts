@@ -59,6 +59,12 @@ type Shape = readonly ['disc', x: number, z: number, radius: number]
   | readonly ['beam', x: number, z: number, x2: number, z2: number, radius: number]
   | readonly ['rect', x: number, z: number, x2: number, z2: number];
 
+// A wall of rock all the way round a place. Only aircraft get in.
+const ring = (x: number, z: number, wide = 17, thick = 4.8): [number, number, number, number, number][] => Array.from({ length:8 },(_,i) => {
+  const at = (k: number) => [x+Math.cos(k*Math.PI/4+.39)*wide,z+Math.sin(k*Math.PI/4+.39)*wide] as const;
+  return [...at(i),...at(i+1),thick];
+});
+
 export const layouts = {
   // Five bridges, three of them wide enough to fight on.
   delta: {
@@ -336,6 +342,68 @@ export const layouts = {
     sea: { basins: [['rect',-220,-140,220,140]], lands: [['beam',-18,0,18,0,27],['disc',-96,-44,9],['disc',96,44,9]],
       moorings: [[-54,0],[54,0]], gates: [[-154,-30],[154,30],[-150,40],[150,-40],[0,-74],[0,74]] },
   },
+  // Installations on high ground with cliffs all round. The way in is through
+  // the air.
+  mesa: {
+    homes: [[-116,0],[126,0]],
+    sites: [[-24,-6],[34,2]],
+    chains: [...ring(14,-49),...ring(16,51),...ring(76,-46),...ring(78,48)],
+    hills: [[-54,-44,4.4],[-56,46,4.4],[-34,20,3.6],[46,-20,3.4],[48,26,3.4],[-84,-58,5],[-84,58,5],[112,-56,4.6],[112,56,4.6]],
+    crates: [[-98,8],[-98,-8],[-56,2],[-20,-34],[-20,34],[8,2],[56,0],[98,12]],
+    woods: [[-70,22,9,.3],[-70,-22,9,-.3],[-34,-60,9,.1],[-34,62,9,-.1],[46,-62,7,.3],[46,64,7,-.3],[-6,14,6,.8],[96,-22,8,.5],[96,24,8,-.5]],
+    lanes: [[[-60,-14],[-24,-6],[34,2],[70,-4]],[[-60,20],[-10,16],[40,14],[80,10]]],
+    entries: [[152,-24],[152,0],[152,24]],
+    camps: [[14,-49],[16,51],[76,-46],[78,48]],
+  },
+  // Works on four islands. Whoever wants them needs a fleet or wings.
+  atoll: {
+    homes: [[-122,0],[126,-4]],
+    sites: [],
+    hills: [[-146,-24,4.4],[-144,26,4.4],[148,20,4.4]],
+    crates: [[-104,14],[-104,-14],[-66,0],[-34,-18],[-30,24],[14,0],[56,6],[92,-30]],
+    woods: [[-146,2,8,1.4],[-128,30,7,.2],[-126,-28,7,.3],[148,-6,8,1.4]],
+    lanes: [[[-60,0],[0,0],[60,0]]],
+    entries: [[152,-8]],
+    camps: [[2,-46],[26,46],[74,-40],[86,42]],
+    sea: { basins: [['rect',-220,-140,220,140]], lands: [['beam',-130,-14,-130,14,28],['beam',136,-14,136,8,28],['disc',2,-46,17],['disc',26,46,17],['disc',74,-40,16],['disc',86,42,16],['disc',-52,-40,7],['disc',-48,42,7]],
+      moorings: [[-88,0],[92,-2]], gates: [[40,-74],[50,74],[108,-72],[110,72]] },
+  },
+  // Basins between steep ridges, each with only two ways in.
+  highland: {
+    homes: [[-118,-30],[120,30]],
+    sites: [[-24,42],[24,-42],[0,0]],
+    chains: [[-78,-4,-46,-14,4.8],[-50,-16,-34,-40,4.8],[-6,-80,2,-52,5],[-10,18,16,26,4.8],[46,14,78,4,4.8],[34,40,50,18,4.8]],
+    hills: [[-84,30,4.4],[-62,58,4.4],[84,-30,4.4],[62,-58,4.4],[-128,34,5],[128,-34,5],[-14,-26,3.6],[34,-14,3.6]],
+    crates: [[-100,-22],[-96,-44],[-58,-34],[-54,20],[-34,62],[4,46],[40,0],[62,-34],[98,18]],
+    woods: [[-92,8,9,.4],[-66,-58,9,.1],[-30,18,7,.6],[-30,-64,8,.3],[14,66,9,.1],[56,48,9,-.3],[96,-8,9,.4],[24,-68,8,.2],[70,24,7,.5]],
+    lanes: [[[-70,-40],[-20,-50],[24,-42],[70,-16]],[[-80,14],[-24,42],[30,56],[70,40]]],
+    entries: [[152,-20],[152,30],[70,-74]],
+  },
+  // Green land round four ponds, in the middle of nowhere.
+  oasis: {
+    homes: [[-114,20],[114,-20]],
+    sites: [[0,-2],[-34,-48],[34,48]],
+    chains: [[-66,-72,-60,-52,4.4]],
+    hills: [[-80,-14,4],[-14,30,3.8],[-54,62,4.2],[-132,-34,5],[-20,-70,3.6],[-92,58,4.6]],
+    crates: [[-96,28],[-78,48],[-50,-4],[-40,30],[-6,-32],[-88,-40],[-18,12]],
+    woods: [[-62,-20,8,.5],[-56,36,8,-.3],[-22,-20,7,.4],[-26,52,7,.1],[-106,-20,9,.8],[-74,8,6,.2],[-4,64,8,.1]],
+    lanes: [[[-74,-34],[-34,-48],[14,-42],[74,-40]],[[-64,14],[0,-2],[64,-14]],[[-74,40],[-14,42],[34,48],[74,34]]],
+    sea: { basins: [['disc',-46,-24,9],['disc',-36,14,8]], moorings: [[-46,-24],[46,24]] },
+    mirror: true,
+  },
+  // The whole war on one map: a broad front, three roads and an open sea.
+  verdict: {
+    homes: [[-126,-16],[126,-16]],
+    sites: [[0,-52],[0,-12],[0,26]],
+    chains: [[-36,-34,-14,-30,4.4],[14,-30,36,-34,4.4],[-60,-78,-54,-62,4.6],[54,-78,60,-62,4.6]],
+    hills: [[-62,-30,4],[62,-30,4],[-38,8,3.8],[38,8,3.8],[-90,-66,4.6],[-150,-60,4],[150,-60,4],[-64,24,3.4],[64,24,3.4]],
+    crates: [[-104,-24],[104,-24],[-70,-8],[70,-8],[-30,-60],[30,-60],[-24,20],[24,20],[-40,58],[40,58],[0,68],[0,-34]],
+    woods: [[-80,-44,8,.3],[80,-34,7,-.3],[-22,-70,8,.1],[22,-70,8,-.1],[-48,-12,6,.8],[48,-12,6,-.8],[-16,6,6,.3],[16,6,6,-.3],[-150,10,7,1.2],[150,10,7,-1.2]],
+    lanes: [[[-80,-52],[0,-52],[80,-52]],[[-70,-16],[0,-12],[70,-16]],[[-80,16],[0,26],[80,16]]],
+    entries: [[152,-60],[152,-16],[152,14]],
+    camps: [[88,-60],[80,-14],[90,20]],
+    sea: { basins: [['rect',-220,42,220,140]], lands: [['disc',-46,62,7],['disc',46,62,7]], moorings: [[-116,54],[116,54]], gates: [[154,56],[60,74]] },
+  },
 } satisfies Record<string, Layout>;
 export type LayoutName = keyof typeof layouts;
 
@@ -392,6 +460,10 @@ function climb(m: Mound, x: number, z: number) {
   return h*MOUND_HEIGHT;
 }
 
+// Where a mission needs posts of its own: near the enemy base, spread over
+// the map, on the coast, along the road or round the player's base.
+export type Posts = { n: number; where: 'rear' | 'lair' | 'wide' | 'shore' | 'road' | 'own' };
+
 // Everything fixed about a battlefield. The same recipe always gives the
 // same field, so a saved match can rebuild it.
 export class Field {
@@ -415,7 +487,7 @@ export class Field {
   readonly craters: Patch[] = [];
 
   // A match saved before there was cover on the maps goes on without it.
-  constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false, cover = true) {
+  constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false, cover = true, posts?: Posts) {
     const plan: Layout = layouts[layout], s = flip ? -1 : 1, roll = dice(seed || 1);
     const at = (p: Pair): Point => ({x:p[0], z:p[1]*s || 0});
     const both = <V,>(list: readonly V[], turn: (v: V) => V) => plan.mirror ? [...list,...list.map(turn)] : [...list];
@@ -457,7 +529,50 @@ export class Field {
     const wall = 1+Math.floor(roll()*1e9);
     chain(plan.chains ?? [],1,dice(wall));
     if (plan.mirror) chain(plan.chains ?? [],-1,dice(wall));
+    if (posts) this.settle(posts,dice(seed*29+3));
     if (cover) this.furnish(dice(seed*17+5),!!plan.mirror);
+  }
+
+  // Find room for posts the map was not drawn with. Those it does have come
+  // first.
+  private settle({n,where}: Posts, rand: () => number) {
+    const {homes,camps} = this, [own,foe] = homes, own2 = where === 'own';
+    if (own2) camps.length = 0;
+    else if (where !== 'road' || camps.length >= n) camps.length = Math.min(camps.length,n);
+    const spots: (Point & { worth: number })[] = [], across = Math.hypot(foe.x-own.x,foe.z-own.z);
+    const deep = (p: Point) => Math.min(...this.crossings.map(c => Math.abs(p.x-c.x)+Math.abs(p.z-c.z)*.5),99);
+    for (let z=-Z+14;z<=Z-14;z+=4) for (let x=-X+16;x<=X-16;x+=4) {
+      const p = { x:x+rand()*2, z:z+rand()*2 }, near = Math.sqrt(dist2(p,own)), far = Math.sqrt(dist2(p,foe));
+      if (this.wet && this.bank(p.x,p.z) < 9 || deep(p) < 16) continue;
+      if (Math.abs(p.x-foe.x) < 30 && Math.abs(p.z-foe.z) < 29 || Math.abs(p.x-own.x) < 26 && Math.abs(p.z-own.z) < 25) continue;
+      if (this.ridges.some(r => dist2(r,p) < (r.radius+8.5)**2) || this.sites.some(s => dist2(s,p) < 21**2) || this.crates.some(c => dist2(c,p) < 5**2)) continue;
+      const road = Math.sqrt(Math.min(...this.roads.flatMap(r => r.points.map(q => dist2(q,p)))));
+      if (road < 6) continue;
+      let worth = rand()*5;
+      if (own2) worth -= Math.abs(near-38)*1.2+road*.2;
+      else {
+        if (near < 72) continue;
+        if (where === 'rear') worth -= Math.abs(far-44)*.55+road*.25;
+        // Whoever is hunted keeps clear of the guns of the base.
+        else if (where === 'lair') worth -= Math.abs(far-62)*.55+road*.2;
+        else if (where === 'road') worth -= Math.abs(road-13)*1.4+Math.abs(near/across-.55)*8;
+        else if (where === 'shore') worth -= Math.abs((this.wet ? this.bank(p.x,p.z) : 60)-12)*2+far*.06;
+        else worth -= road*.25;
+      }
+      spots.push({ ...p, worth });
+    }
+    // The best of all, then whatever is good and well away from the others.
+    while (camps.length < n && spots.length) {
+      let best = -1, value = -Infinity;
+      for (const [i,p] of spots.entries()) {
+        const gap = Math.sqrt(Math.min(...camps.map(c => dist2(c,p)),90**2));
+        if (gap < (own2 ? 26 : 34)) continue;
+        const v = p.worth+Math.min(gap,where === 'wide' ? 90 : 52)*.42;
+        if (v > value) { value = v; best = i; }
+      }
+      if (best < 0) break;
+      camps.push({ x:spots[best].x, z:spots[best].z });
+    }
   }
 
   // Height of the ground above the plain.

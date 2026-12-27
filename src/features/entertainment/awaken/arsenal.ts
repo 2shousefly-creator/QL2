@@ -12,9 +12,17 @@ export const ROSTER = {
   ld: ['ares','tyr','vulcan','heimdall','mars','zeus','artemis','apollo','atlas','horus','valkyrie','seraphim','triton','njord','neptune'],
 } as const;
 export const TROOPS = [...ROSTER.kc, ...ROSTER.ld] as const;
+// What missions are about: installations, and those who are escorted, freed or
+// hunted down. Nobody builds, trains or researches any of them.
+export const WORKS = ['lab','radar','depot','reactor','prison','clinic','ward'] as const;
+export const CREW = ['captive','truck','marshal','freighter'] as const;
+export type Work = typeof WORKS[number];
+export type Crew = typeof CREW[number];
 export type Base = typeof BUILDINGS[number];
 export type Unit = typeof TROOPS[number];
-export type Kind = Base | Unit;
+// Everything that moves.
+export type Mover = Unit | Crew;
+export type Kind = Base | Unit | Work | Crew;
 // Design distances are in construction cells. Convert once at the data
 // boundary. Positions, collision, paths, rendering and profiles use world units.
 export const CELL = 3;
@@ -175,6 +183,14 @@ export const TOWERS: Record<Faction, Profile> = {
   kc: tower('Tháp Canh', 4.5, 1250, 415, 11, 15, 12, 'Súng bắn tỉa hạng nặng'),
   ld: tower('Lô Cốt', 2.2, 1650, 18, 6, 450, 6, 'Gatling 6 nòng'),
 };
+// Installations and convoys. What they are worth only tells the enemy how
+// much they matter.
+const work = (name: string, size: number, height: number, hp: number, armor: number, sight: number, detail: string) =>
+  structure(name, 1, size, height, 0, 900, 0, [hp,armor,0,0,0,sight,0,0], {}, detail);
+function crew(name: string, group: number, tier: number, height: number, radius: number, hp: number, armor: number, sight: number, speed: number, cost: number, detail: string): Profile {
+  return { ...passive, ...attributes([hp,armor,0,0,0,sight,speed,0]), name, role:detail, detail, weapon:'', traits:[], group, factors:[0,0,0,0,0,0,0],
+    detect:0, cost, qs:0, seconds:0, size:0, trim:1, air:false, mobile:true, tier, hq:1, radius, height };
+}
 const FRONT = .15;
 const front: Trait = ['Giáp Mặt Trước', `Giảm ${FRONT*100}% sát thương từ phía trước mũi xe.`];
 
@@ -226,7 +242,7 @@ export const SPECS: Record<Kind, Profile> = {
     ['Phục Kích','Nổ súng từ chỗ ẩn thì trong 2 giây đầu gây thêm 50% sát thương.'],
     ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.']),
   scorpion: troop('Scorpion', 'Tổ Săn Tăng', 'kc', 1, 'rocket', 'Súng chống tăng vác vai', 92, 1, 9,
-    [640,14,220,5.2,26,6.5,54,1.5], [30,100,100,0,0,100,80], { brace: .55, cloak: { after: 6, where: 'forest' } },
+    [670,14,310,5.2,26,6.5,54,1.5], [30,100,100,0,0,100,100], { brace: .55, cloak: { after: 6, where: 'forest' } },
     'Quỳ xuống để bắn xe từ bìa rừng, chôn mìn chặn đường tiến quân của địch.',
     ['Gài Mìn',`Mang ${MINES} quả mìn chống xe. Bấm biểu tượng Mìn rồi chọn chỗ gài, mỗi quả mất ${MINE_TIME} giây. Địch không nhìn thấy mìn.`],
     ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 6 giây ngừng bắn.']),
@@ -240,25 +256,25 @@ export const SPECS: Record<Kind, Profile> = {
     'Xe jeep chạy thành cặp, vừa chạy vừa bắn, đánh thùng hàng và quân đi lẻ.',
     ['Bầy Đàn','Hai Coyote cùng bắn một lính hoặc trực thăng thì bắn nhanh hơn 15%.']),
   armadillo: troop('Armadillo', 'Xe Tăng Lội Nước', 'kc', 4, 'cannon', 'Pháo 76 mm', 236, 3, 16,
-    [1900,34,115,5.2,52,6.5,70,1.2], [35,100,100,0,0,90,80], { mobile: true },
+    [2380,38,150,5.2,52,6.5,70,1.2], [45,100,100,0,0,95,85], { mobile: true },
     'Bơi qua sông biển để đánh vào sườn và phía sau, không cần qua cầu.',
     ['Lội Nước','Đi được trên sông và biển với 60% tốc độ.']),
   jaguar: troop('Jaguar', 'Pháo Tăng Trận Địa', 'kc', 5, 'cannon', 'Pháo đôi 100 mm', 355, 4, 24,
-    [2400,56,146,6,20,8.5,60,1.5], [30,100,100,0,0,100,90], { mobile: true, cloak: { after: 5, where: 'still' } },
+    [3000,62,190,6,20,8.5,60,1.5], [40,100,100,0,0,100,95], { mobile: true, cloak: { after: 5, where: 'still' } },
     'Đậu ở vị trí tốt, chờ địch vào tầm. Hai nòng khai hỏa nối nhau, mỗi viên gây 100% hỏa lực.',
     ['Vào Trận Địa','Đứng yên thì tầm bắn thêm 2 ô và bắn nhanh gấp đôi.'],
     ['Phủ Lưới','Đứng yên và ngừng bắn 5 giây thì ẩn.']),
   porcupine: troop('Porcupine', 'Xe Tên Lửa Phòng Không', 'kc', 6, 'rocket', 'Bệ 4 tên lửa đất đối không', 170, 3, 17,
-    [1300,24,96,9.5,75,11.5,68,1.5], [0,0,0,100,100,0,0], { mobile: true, cloak: { after: 4, where: 'still' } },
+    [1560,28,115,9.5,75,11.5,68,1.5], [0,0,0,100,100,0,0], { mobile: true, cloak: { after: 4, where: 'still' } },
     'Vừa chạy vừa chĩa bệ lên trời, phóng từng quả nối nhau. Không bắn được mặt đất.',
     ['Bám Đuổi','Tên lửa tự lái theo máy bay và nổ trúng mọi máy bay trong 1,5 ô.'],
     ['Phủ Lưới','Đứng yên và ngừng bắn 4 giây thì ẩn.']),
   mammoth: troop('Mammoth', 'Pháo Tự Hành', 'kc', 7, 'howitzer', 'Pháo nòng dài 130 mm', 270, 5, 27,
-    [980,19,680,12.8,9.5,14.5,40,1.5], [100,100,100,0,0,100,60], { brace: 1.3, cloak: { after: 5, where: 'still' } },
+    [1230,23,850,12.8,9.5,14.5,40,1.5], [100,100,100,0,0,100,60], { brace: 1.3, cloak: { after: 5, where: 'still' } },
     `Nâng nòng rồi nã đạn vòng cung từ rất xa với tốc độ ${cellText(MAMMOTH_SPEED)} ô/giây.`,
     ['Trận Địa Giấu Kín','Đứng yên và ngừng bắn 5 giây thì ẩn.']),
   salamander: troop('Salamander', 'Xe Tên Lửa Nhiệt Hạch', 'kc', 8, 'fusion', 'Tên lửa nhiệt hạch', 490, 10, 38,
-    [2350,48,450,8,30,9,64,1.6], [100,100,100,0,0,100,70], { brace: .8, limit: 1 },
+    [2940,56,560,8,30,9,64,1.6], [100,100,100,0,0,100,70], { brace: .8, limit: 1 },
     'Dựng bệ phóng rồi bắn tên lửa nhiệt hạch từ xa, để vùng cháy làm nốt phần còn lại.',
     ['Thiêu Đốt','Mục tiêu mặt đất trong vụ nổ cháy 5 giây, mỗi 0,5 giây mất 10% hỏa lực và bỏ qua 25% giáp.'],
     ['Đường Rút','Dưới 40% máu thì chạy nhanh hơn 25%.']),
@@ -267,11 +283,11 @@ export const SPECS: Record<Kind, Profile> = {
     'Nấp trên rừng làm mắt cho pháo, lao ra bắn lính rồi rút.',
     ['Bay Nấp','Treo yên thì nhìn xa thêm 3 ô. Treo yên trên rừng 3 giây thì ẩn.']),
   hawk: troop('Hawk', 'Tiêm Kích Đánh Chặn', 'kc', 10, 'plasma', 'Tên lửa không đối không', 405, 5, 25,
-    [1350,20,225,10.6,70,12,385,1.2], [35,35,35,100,100,35,35], {},
+    [1760,26,292,10.6,70,12,385,1.2], [50,50,50,100,100,50,50], {},
     '6 tên lửa mỗi loạt, tốn 5 năng lượng. Bay 20 ô tốn 5 năng lượng. Dưới 5 tự về Sân Bay để nạp đầy 100 và hồi máu.',
     ['Đánh Úp','Loạt đầu tiên của mỗi lần cất cánh gây thêm 50% sát thương lên máy bay.']),
   leviathan: troop('Leviathan', 'Tàu Bay Mẹ', 'kc', 11, 'burst', 'Súng máy mũi và hông', 1450, 15, 44,
-    [4900,53,380,7.2,68,9.5,54,1.4], [100,100,100,100,0,100,100], { limit: 1 },
+    [6000,60,475,7.2,68,9.5,54,1.4], [100,100,100,100,0,100,100], { limit: 1 },
     'Tàu bay khổng lồ đứng xa thả drone cảm tử, súng chỉ để tự vệ.',
     ['Bầy Drone','Cứ 8 giây tự thả 4 drone cảm tử vào mục tiêu mặt đất hoặc tàu trong 9 ô, mỗi chiếc gây 60% hỏa lực.'],
     ['Bẫy Nhiệt','Khi trúng hỏa lực phòng không thì giảm 45% sát thương và bay nhanh hơn 20% trong 2,5 giây, hồi 12 giây.']),
@@ -281,11 +297,11 @@ export const SPECS: Record<Kind, Profile> = {
     ['Phóng Rồi Chạy','Sau mỗi phát ngư lôi chạy nhanh hơn 30% trong 3 giây.'],
     ['Ngư Lôi','Chỉ đánh được tàu, tàu ngầm và công trình nổi trên mặt nước.']),
   octopus: troop('Octopus', 'Tàu Pháo Giả Dạng', 'kc', 13, 'salvo', 'Dàn 8 rocket và pháo mũi', 275, 4, 22,
-    [1700,27,430,11,15,9,54,1.6], [100,80,80,0,0,100,75], { brace: 1, cloak: { after: 6, where: 'calm' } },
+    [1960,30,495,11,15,9,54,1.6], [100,80,80,0,0,100,75], { brace: 1, cloak: { after: 6, where: 'calm' } },
     'Trông như tàu cá, trà trộn sát bờ địch rồi bất ngờ bắn 8 rocket vào căn cứ.',
     ['Giả Dạng','Ngừng bắn 6 giây thì trông như tàu cá và địch không nhắm bắn.']),
   orca: troop('Orca', 'Tàu Ngầm', 'kc', 14, 'torpedo', 'Ngư lôi hạng nặng', 610, 6, 37,
-    [2700,36,560,8.2,14,9,60,2], [0,0,0,0,0,80,100], { mobile: true, limit: 2, cloak: { after: 3, where: 'deep' },
+    [3380,42,700,8.2,14,9,60,2], [0,0,0,0,0,80,100], { mobile: true, limit: 2, cloak: { after: 3, where: 'deep' },
       cruise: { range: world(10), rate: .7, power: 1, factors: [60,70,80,0,0,100,50] } },
     'Rình dưới nước, hạ tàu lớn bằng ngư lôi và phóng tên lửa lên bờ.',
     ['Lặn','Luôn ẩn dưới nước. Sau mỗi phát bắn nổi lên 3 giây.'],
@@ -297,7 +313,7 @@ export const SPECS: Record<Kind, Profile> = {
     ['Phương Trận','Có từ 3 Ares trong 2 ô thì mỗi lính giảm 15% sát thương nhận vào.'],
     ['Lựu Đạn','Mỗi loạt thứ năm kèm lựu đạn, gây thêm 30% sát thương trong 1,8 ô.']),
   tyr: troop('Tyr', 'Chống Tăng Hạng Nặng', 'ld', 1, 'rocket', 'Tên lửa dẫn đường', 104, 1, 10,
-    [740,20,325,4,14,5.5,40,1.5], [30,100,100,40,0,100,80], { brace: .55 },
+    [780,20,455,4,14,5.5,40,1.5], [30,100,100,40,0,100,100], { brace: .55 },
     'Giáp trợ lực vác giàn tên lửa, càng bắn lâu vào một mục tiêu càng mạnh.',
     ['Khóa Mục Tiêu','Mỗi phát trúng liên tiếp cùng một mục tiêu tăng 15% sát thương, tối đa 45%.']),
   vulcan: troop('Vulcan', 'Lính Phun Lửa', 'ld', 2, 'flame', 'Súng phun lửa', 150, 2, 13,
@@ -310,23 +326,23 @@ export const SPECS: Record<Kind, Profile> = {
     'Đi đầu đội hình, đỡ tên lửa và đạn pháo cho cả đoàn. Phát hiện quân ẩn trong 4 ô.',
     ['Lá Chắn Chủ Động','Cứ 6 giây tự bắn rơi 1 tên lửa, đạn pháo hoặc drone nhắm vào nó hay đồng minh trong 2 ô.'], front),
   mars: troop('Mars', 'Xe Tăng Cán Phá', 'ld', 4, 'cannon', 'Pháo nòng trơn 120 mm', 248, 3, 17,
-    [2150,38,256,4.4,21,5.5,48,1.5], [35,100,100,0,0,95,80], { mobile: true, front: FRONT },
+    [2700,42,333,4.4,21,5.5,48,1.5], [45,100,100,0,0,100,85], { mobile: true, front: FRONT },
     'Lái thẳng vào đội hình địch, vừa bắn vừa cán.',
-    ['Cán Nát','Chạy đè lên lính địch thì mỗi 0,5 giây gây 60 sát thương.'], front),
+    ['Cán Nát','Chạy đè lên lính địch thì mỗi 0,5 giây gây 75 sát thương.'], front),
   zeus: troop('Zeus', 'Xe Tăng Pháo Điện Từ', 'ld', 5, 'pulse', 'Đại pháo điện từ', 372, 4, 25,
-    [3900,70,705,5.5,13.5,6.5,32,1.7], [30,100,100,0,0,100,100], { front: FRONT, radius: 1.45, height: 2.5 },
+    [4880,78,880,5.5,13.5,6.5,32,1.7], [40,100,100,0,0,100,100], { front: FRONT, radius: 1.45, height: 2.5 },
     'Siêu tăng bánh xích bản rộng, ì ạch nhưng gần như không gì cản nổi. Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
     ['Tê Liệt','Xe trúng đạn chậm đi 15% trong 1,5 giây.'], front),
   artemis: troop('Artemis', 'Giàn Tên Lửa Phòng Không', 'ld', 6, 'rocket', 'Bệ 4 tên lửa đánh chặn', 182, 3, 18,
-    [1650,35,105,8.4,20,11,47,2], [0,0,0,100,100,0,0], { brace: .6 },
+    [1980,39,126,8.4,20,11,47,2], [0,0,0,100,100,0,0], { brace: .6 },
     'Đậu giữa đội hình, che cả một vùng trời. Không bắn được mặt đất.',
     ['Khóa 4 Mục Tiêu','Mỗi loạt 4 tên lửa tự chia cho tối đa 4 máy bay, mỗi quả gây 100% hỏa lực.']),
   apollo: troop('Apollo', 'Giàn Hỏa Tiễn', 'ld', 7, 'salvo', 'Bệ 10 hỏa tiễn', 285, 5, 29,
-    [1300,28,1080,10.4,6,12,29,2.1], [100,100,100,0,0,100,60], { brace: 1.3 },
+    [1630,32,1350,10.4,6,12,29,2.1], [100,100,100,0,0,100,60], { brace: 1.3 },
     `Nâng bệ rồi trút 10 hỏa tiễn xuống cả một vùng với tốc độ ${cellText(APOLLO_SPEED)} ô/giây.`,
     ['Mưa Hỏa Tiễn','10 quả rải trong 0,8 ô quanh mục tiêu, mỗi quả gây 10% hỏa lực.']),
   atlas: troop('Atlas', 'Robot Tiên Phong', 'ld', 8, 'burst', 'Đại bác đôi và tên lửa vai', 520, 10, 40,
-    [3700,74,480,4.5,34,6,34,2], [100,100,100,50,50,100,80],
+    [4630,82,600,4.5,34,6,34,2], [100,100,100,50,50,100,80],
     { mobile: true, detect: 4, front: FRONT, limit: 1, airDefense: { range: world(6), rate: 1.8 } },
     'Bước vào giữa trận, che chắn cho cả đội.',
     ['Vòm Bảo Hộ','Khi giao tranh, đồng minh trong 4 ô giảm 20% sát thương và quân ẩn bị lộ. Tắt sau 5 giây ngoài giao tranh.'],
@@ -336,11 +352,11 @@ export const SPECS: Record<Kind, Profile> = {
     'Drone bốn động cơ bay cùng xe tăng, diệt xe và lôi quân ẩn ra ánh sáng.',
     ['Quét Nhiệt','Phát hiện quân ẩn trong 4,5 ô.']),
   valkyrie: troop('Valkyrie', 'Tiêm Kích Ném Bom', 'ld', 10, 'bomb', 'Bom thông minh', 425, 5, 27,
-    [1650,31,540,4.6,26,11,330,2.3], [80,100,100,40,40,100,100], {},
+    [2150,37,700,4.6,26,11,330,2.3], [100,100,100,40,40,100,100], {},
     '2 bom mỗi loạt, tốn 5 năng lượng. Bay 20 ô tốn 5 năng lượng. Dưới 5 tự về Sân Bay để nạp đầy 100 và hồi máu.',
     ['Bom Xuyên Phá','Gây thêm 40% sát thương lên công trình.']),
   seraphim: troop('Seraphim', 'Pháo Hạm Bay', 'ld', 11, 'burst', 'Pháo tự động mũi và hông', 1520, 15, 46,
-    [5500,64,500,5.8,54,8.5,45,1.6], [100,100,100,100,100,100,100], { limit: 1 },
+    [6700,72,625,5.8,54,8.5,45,1.6], [100,100,100,100,100,100,100], { limit: 1 },
     'Bay chậm trên đầu quân nhà, dội hỏa lực xuống mọi thứ phía dưới.',
     ['Trừng Phạt','Cứ 12 giây giao tranh tự thả 6 đầu đạn xuống mục tiêu mặt đất gần nhất, tổng 120% hỏa lực.'],
     ['Vỏ Dày','Giảm 20% sát thương trực diện từ đạn thường.']),
@@ -349,19 +365,37 @@ export const SPECS: Record<Kind, Profile> = {
     'Hộ tống tàu lớn, soi tàu ngầm và quét lính trên bờ.',
     ['Sóng Âm','Phát hiện tàu ẩn và quân ẩn trong 5 ô.']),
   njord: troop('Njord', 'Khu Trục Hạm', 'ld', 13, 'naval', 'Pháo hạm 127 mm', 290, 4, 24,
-    [2250,40,350,7,15,9,44,2], [60,100,100,100,100,100,100], { mobile: true, airDefense: { range: world(7.5), rate: 1.7 } },
+    [2590,43,400,7,15,9,44,2], [60,100,100,100,100,100,100], { mobile: true, airDefense: { range: world(7.5), rate: 1.7 } },
     'Dẫn đầu hạm đội, vừa bắn tàu vừa che trời.',
     ['Lá Chắn Hạm Đội','Tự phóng tên lửa vào máy bay trong 7,5 ô, độc lập với pháo chính.']),
   neptune: troop('Neptune', 'Thiết Giáp Hạm', 'ld', 14, 'naval', 'Ba tháp pháo 406 mm', 1220, 12, 45,
-    [5900,74,520,7,11,9.5,31,2.3], [90,100,100,0,0,100,100], { mobile: true, limit: 1 },
+    [7400,82,650,7,11,9.5,31,2.3], [90,100,100,0,0,100,100], { mobile: true, limit: 1 },
     'Áp sát bờ biển, san phẳng mọi thứ trong tầm.',
     ['Ba Tháp Pháo','Mỗi tháp tự chọn một mục tiêu riêng, mỗi phát gây 100% hỏa lực.']),
+
+  lab: work('Viện Nghiên Cứu', 2, 3.4, 4600, 30, 6, 'Nơi giữ bản vẽ và mẫu thử.'),
+  radar: work('Trạm Radar', 2, 4.8, 3400, 22, 9, 'Con mắt nhìn khắp vùng.'),
+  depot: work('Kho Đạn', 2, 2.6, 2700, 18, 5, 'Nổ tung khi bị phá, cuốn theo mọi thứ đứng gần.'),
+  reactor: work('Lò Phản Ứng', 3, 5, 7200, 42, 6, 'Nguồn điện của cả vùng. Tường dày, lâu sập.'),
+  prison: work('Trại Giam', 2, 3.4, 5000, 40, 6, 'Có người bên trong, không ai được bắn vào. Hạ hết lính gác thì cửa mở.'),
+  clinic: work('Trạm Xá', 2, 2.8, 5200, 34, 6, 'Chỗ cho người bị thương. Mất là không dựng lại được.'),
+  ward: work('Máy Phát Khiên', 2, 4.6, 5400, 40, 6, 'Còn đứng thì Trung Tâm Chỉ Huy không trầy một vết.'),
+  captive: crew('Con Tin', 0, 1, 1.5, .47, 900, 12, 5, 62, 60, 'Không có súng. Tự tìm đường về phía quân nhà.'),
+  truck: crew('Xe Tải', 1, 2, 1.7, .95, 2400, 28, 5, 42, 260, 'Chạy theo tuyến định sẵn, tự dừng khi thấy địch phía trước.'),
+  marshal: crew('Xe Chỉ Huy', 2, 3, 2.3, 1, 4200, 46, 8, 46, 900, 'Chở người ra lệnh. Không có súng, chỉ có lính hộ vệ.'),
+  freighter: crew('Tàu Hàng', SHIP, 2, 2.4, 1.6, 3600, 30, 6, 36, 420, 'Chạy theo luồng định sẵn, tự dừng khi thấy địch phía trước.'),
+};
+// What either army calls its own.
+const TITLES: Partial<Record<Kind, Record<Faction, string>>> = {
+  lab: { kc:'Xưởng Chế Tạo Bí Mật', ld:'Viện Nghiên Cứu' }, radar: { kc:'Đài Phát Thanh', ld:'Trạm Radar' }, depot: { kc:'Hầm Đạn', ld:'Kho Đạn' },
+  reactor: { kc:'Nhà Máy Nhiên Liệu', ld:'Lò Phản Ứng' }, prison: { kc:'Trại Giữ Người', ld:'Trại Giam' }, clinic: { kc:'Trạm Xá', ld:'Bệnh Viện Dã Chiến' },
+  captive: { kc:'Dân Làng', ld:'Kỹ Sư' }, marshal: { kc:'Xe Chỉ Huy', ld:'Xe Chỉ Huy' }, truck: { kc:'Xe Tải', ld:'Xe Vận Tải' },
 };
 
 export function nameOf(k: Kind, f: Faction) {
   if (k === 'tower') return TOWERS[f].name;
   if (k === 'super') return f === 'kc' ? 'Tên Lửa Hạt Nhân' : 'Hệ Thống Không Gian';
-  return SPECS[k].name;
+  return TITLES[k]?.[f] ?? SPECS[k].name;
 }
 export const isAA = (k: Kind) => k === 'porcupine' || k === 'artemis' || k === 'sam';
 // Built on the water, inside the zone of a construction yard.
@@ -373,7 +407,7 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Half-extents in world units, measured from the centre of the map.
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
-export const ART = '?v=17';
+export const ART = '?v=19';
 export const X = 162;
 export const Z = 80;
 export const SITE_RADIUS = world(3);

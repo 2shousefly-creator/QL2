@@ -204,7 +204,13 @@ const hipfire: Style = {
   aim: stance({ hip: [-.09, -.02, -.02, -.45, 0], chest: [-.02, 0, 0], left: [.18, .09, .24, 0], right: [-.21, .09, -.22, 0],
     gun: [-.2, .87, .24, 0, 0, 0] }, STAND),
 };
-const STYLES: Partial<Record<Kind, Style>> = { lynx: rifle, ares: rifle, scorpion: launcher, tyr: launcher, owl: sniper, vulcan: hipfire };
+// Whoever was held prisoner carries what is left to them in both arms.
+const burden: Style = {
+  idle: stance({ chest: [.08, .06, 0], head: [.06, .1], gun: [0, .86, .27, 0, 0, 0], hands: [1, .13, .86, .27, 1, -.13, .86, .27] }, STAND),
+  run: stance({ chest: [.24, .02, 0], gun: [0, .92, .28, -.1, 0, 0], hands: [1, .13, .92, .28, 1, -.13, .92, .28] }, STAND),
+  aim: stance({ gun: [0, .86, .27, 0, 0, 0], hands: [1, .13, .86, .27, 1, -.13, .86, .27] }, STAND),
+};
+const STYLES: Partial<Record<Kind, Style>> = { lynx: rifle, ares: rifle, scorpion: launcher, tyr: launcher, owl: sniper, vulcan: hipfire, captive: burden };
 // Kneeling over a hole with the weapon slung across the back.
 const DIG = stance({ hip: [-.41, -.06, .5, 0, 0], chest: [.62, 0, 0], left: [.15, .13, -.46, 1.2], right: [-.15, .13, -.44, 1.2],
   knees: [.15, -1, .6, -.15, -1, .6], head: [.75, 0], gun: [.02, .78, -.24, -.35, 1.3, 0], hands: [1, .13, .1, .5, 1, -.13, .1, .5] });

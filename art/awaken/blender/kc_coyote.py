@@ -49,7 +49,7 @@ for s in both:
     box(s * .74, .92, .3, .08, .12, .03, dark, .008)
 solid([(s * a, y, z) for s in both for a, y, z in ((.58, .86, .35), (.54, 1.23, .12), (.58, .86, .36), (.54, 1.235, .13))], glass)
 box(0, .73, .72, .3, .06, .22, tan, .015)
-redstar(0, .81, .6, .1, pitch=.12)
+badge(0, .81, .6, .1, pitch=.12)
 # Bed with a roll of tarpaulin, drums and ammunition boxes.
 solid([(s * a, .46, z) for s in both for a in (.68,) for z in (-.22, -.98)] + [(s * .68, .54, z) for s in both for z in (-.22, -.98)], dark, .01)
 for s in both:

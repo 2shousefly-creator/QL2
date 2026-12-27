@@ -7,6 +7,8 @@ import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
 import { timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP, type Battle, type Setup } from './battle';
+import { Advice } from './Advice';
+import { Advice, hushed } from './Advice';
 import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
 import { EDITION, LENGTH, goalText, journeyOf, medalText, type MissionPlan } from './campaign';
 import { ARMS, type Arm } from './callup';
@@ -20,7 +22,8 @@ import { credits, finish, loadCareer, persist, rankOf, RANKS, type Career, type 
 import { overlays, minimap } from './indicators';
 import { medalsOf } from './rules';
 import { Battlefield } from './scene';
-import { loadRuins, loadSkins, preloadSkins } from './skins';
+import { loadRuins, loadSkin, loadSkins, preloadSkins } from './skins';
+import { castOf } from './objectives';
 import { loadNature } from './nature';
 import { loadScars } from './scars';
 import { loadVolumes } from './volumes';
@@ -246,7 +249,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       frame = requestAnimationFrame(loop);
     };
 
-    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); }), loadVolumes(), loadRuins(b.field), loadScars(),
+    void Promise.all([loadNature(plan.biome), Promise.all([loadSkins(done => { if (!disposed) setLoaded(done); }),...castOf(b.goal,b.factions).map(([kind,army]) => loadSkin(kind,army))]).then(([all]) => all), loadVolumes(), loadRuins(b.field), loadScars(),
       // Matches from before the journeys tell no story.
       plan.outcome ? loadTalk(b.setup.faction, plan.index) : undefined]).then(([nature, skins, volumes, ruins, scars, told]) => {
       if (disposed || failed) return;
@@ -391,6 +394,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   const [career, setCareer] = useState(loadCareer);
   const [manage, setManage] = useState<Tab | null>(null);
   const [warning, setWarning] = useState(false);
+  const [advised, setAdvised] = useState(hushed);
   const [saved, setSaved] = useState(readMatch);
   const [match, setMatch] = useState<(Start & { id: number }) | null>(null);
   const [last, setLast] = useState<number>();
@@ -470,6 +474,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
           <button className="aw-manage" onClick={() => setManage('troops')}><Settings2/>Quản lý<b><FlaskConical/>{credits(career)}</b></button>
         </footer>
         {manage && <Management data={career} save={change} initial={manage} close={() => setManage(null)} warning={warning}/>}
+        {!advised && <Advice close={() => setAdvised(true)}/>}
       </div>}
   </div>, document.body);
 }

@@ -10,7 +10,8 @@ export const ARMS: readonly { arm: Arm; name: string; groups: readonly number[] 
   { arm: 'jet', name: 'Tiêm Kích', groups: [4] },
   { arm: 'ship', name: 'Tàu chiến', groups: [6] },
 ];
-export const armOf = (a: Actor): Arm | undefined => a.spec.speed ? ARMS.find(s => s.groups.includes(a.spec.group))?.arm : undefined;
+// Trucks and freed prisoners go their own way and answer no call.
+export const armOf = (a: Actor): Arm | undefined => a.spec.speed && a.spec.gun ? ARMS.find(s => s.groups.includes(a.spec.group))?.arm : undefined;
 
 const KEY = 'ql2.awaken.all.v1';
 // Only what was switched off is kept, so an arm added later starts out on.

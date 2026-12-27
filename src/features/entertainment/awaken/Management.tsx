@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Minus, Plus, RotateCcw, Scan,
+  ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Minus, Plus, RotateCcw, Scan,
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench,
 } from 'lucide-react';
 import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, cells, cellText, nameOf, type Faction, type Kind, type Profile } from './arsenal';
@@ -18,6 +18,9 @@ export type Tab = 'troops' | 'structures' | 'rank';
 type Props = { data: Career; save: (data: Career) => void; close: () => void; initial: Tab; warning: boolean };
 
 const tabs = [['troops','Binh chủng',Users],['structures','Công trình',Factory],['rank','Quân hàm',ChevronsUp]] as const;
+// Held upright the screen has room for one page of facts at a time.
+const pages = [['tune','Nâng cấp',TrendingUp],['stats','Chỉ số',Heart],['arms','Vũ khí',Swords],['notes','Đặc điểm',BookOpen]] as const;
+type Page = typeof pages[number][0];
 const icons: Record<Stat, typeof Heart> = {
   hp: Heart, armor: Shield, damage: Swords, range: Crosshair, cycle: Gauge, sight: Eye, speed: ChevronsRight, splash: Bomb,
   production: Timer, income: TrendingUp, zone: Scan, heal: Wrench,
@@ -45,7 +48,7 @@ function RankChart({ data }: { data: Career }) {
     <div className="aw-ladder">
       <div><span>#</span><span>Quân hàm</span><span title="Màn cần thắng">Màn</span>{['I','II','III'].map((n,i) => <span key={n} title={'Trần nâng cấp, đơn vị ' + grades[i].toLowerCase()}><FlaskConical size={13}/>{n}</span>)}</div>
       {RANKS.map(r => <div key={r.index} data-done={r.index < rank.index || undefined} aria-current={rank === r ? 'step' : undefined}>
-        <span>{r.index+1}</span><strong>{r.name}</strong><span>{r.index ? Math.min(r.index,LENGTH) : '—'}</span>
+        <span>{r.index+1}</span><strong>{r.name}</strong><span>{r.index ? Math.ceil((r.index-.5)*LENGTH/(RANKS.length-1)) : '—'}</span>
         {classes.map(k => <span key={k}>{capOf(k,r.index)}</span>)}
       </div>)}
     </div>
@@ -213,6 +216,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const [tab,setTab] = useState<Tab>(initial);
   const [slots,setSlots] = useState({ troops: 0, structures: 0 });
   const [chosen,setTrack] = useState<Track>('hp');
+  const [leaf,setPage] = useState<Page>('tune');
   const faction = data.faction, list: readonly Kind[] = tab === 'structures' ? BUILDINGS : ROSTER[faction];
   const slot = tab === 'structures' ? slots.structures : slots.troops, kind = list[slot];
   const levels = data.upgrades[faction][kind], rank = rankOf(data.stars).index, tracks = tracksOf(kind);
@@ -220,7 +224,8 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const spec = useMemo(() => profile(kind,levels,faction), [kind,levels,faction]);
   const rack = useRef<HTMLDivElement>(null);
   useEffect(() => { rack.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [kind]);
-  const spent = spentPoints(levels ?? {});
+  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || spec.gun || spec.airDefense || spec.cruise);
+  const page = leaves.some(([id]) => id === leaf) ? leaf : 'tune';
   return <section className="aw-management" role="dialog" aria-modal="true" aria-label="Quản lý lực lượng">
     <header>
       <button className="aw-tile" aria-label="Về sảnh" onClick={close}><ArrowLeft/></button>
@@ -229,7 +234,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
       <span className="aw-points" title="Điểm nghiên cứu"><FlaskConical/>{credits(data)}</span>
     </header>
     {warning && <p className="aw-warning">Thiết bị không cho phép lưu. Thay đổi chỉ giữ trong phiên này.</p>}
-    {tab === 'rank' ? <RankChart data={data}/> : <div className="aw-lab">
+    {tab === 'rank' ? <RankChart data={data}/> : <div className="aw-lab" data-page={page}>
       <div className="aw-rack" key={tab} ref={rack}>
         {list.map((k,i) => {
           const used = spentLevels(data.upgrades[faction][k] ?? {});
@@ -243,7 +248,9 @@ export function Management({ data, save, close, initial, warning }: Props) {
           {spent > 0 && <button className="aw-refund" aria-label={`Hoàn ${spent} điểm của ${spec.name}`} onClick={() => save(withLevels(data,kind,{}))}><RotateCcw/>{spent}</button>}
           <h2>{spec.name}</h2><p>{spec.size ? 'Công trình' : spec.role}</p>
         </div>
-        <Workbench {...{ kind, faction, spec, rank, track }} levels={levels ?? {}} pick={setTrack} points={credits(data)}/>
+        <Workbench {...{ kind, faction, spec, rank, track }} levels={levels ?? {}} pick={t => { setTrack(t); setPage('tune'); }} points={credits(data)}/>
+        <nav className="aw-pages" aria-label="Thông tin đơn vị">{leaves.map(([id,label,Icon]) =>
+          <button key={id} aria-pressed={id === page} onClick={() => setPage(id)}><Icon/>{label}</button>)}</nav>
         <Tuner {...{ data, kind, track, save }}/>
       </div>
       <Dossier key={faction+kind} {...{ kind, faction, spec }} base={profile(kind,{},faction)}/>

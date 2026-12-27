@@ -11,6 +11,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 TAU = math.tau
+both = (-1, 1)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 FAST = '--fast' in sys.argv
@@ -344,6 +345,42 @@ def cloth_sheet(rows, mat, offset):
     """Thin closed shell from an open grid, thickened by a fixed offset."""
     o = Vector(offset)
     return surface([[*row, *(tuple(Vector(p) + o) for p in reversed(row))] for row in rows], mat)
+
+
+def crest(put, r, mat, core=None, lift=.014, fine=True):
+    """The badge of the rebels: the flame of an oil lamp in the shape of a drop
+    of water, standing on two waves of the river. `put` maps right, up and out
+    to a place in the model."""
+    def plate(points, low, high, m):
+        solid([put(u * r, v * r, k) for u, v in points for k in (low, high)], m)
+    def drop(cx, cy, k, n):
+        # A round belly drawn up into a tip that leans with the wind.
+        return [(cx + .1 * k, cy + 1.02 * k)] + [(cx + .43 * k * math.cos(a), cy + .43 * k * math.sin(a)) for a in np.linspace(-math.pi - .42, .42, n)]
+    plate(drop(0, .1, .96, 11 if fine else 8), .001, lift, mat)
+    if core:
+        plate(drop(.01, .02, .46, 9 if fine else 6), lift * .9, lift * 1.25, core)
+    n = 8 if fine else 4
+    for half, y, t in ((.98, -.5, .1), (.62, -.82, .1)):
+        line = [(-half + 2 * half * i / n, y + .085 * math.sin(TAU * (i / n * (1.5 if half > .7 else 1)) + math.pi / 2)) for i in range(n + 1)]
+        for (a, b), (c, d) in zip(line, line[1:]):
+            plate([(a, b - t), (a, b + t), (c, d - t), (c, d + t)], .001, lift, mat)
+
+
+def ensign(at, field, edge, offset, badge, hang=False, tail=.26, size=.34, cols=8):
+    """The rebels' flag: a swallowtail with a pale river bank along both edges
+    and their badge on it. `at` maps the way along the flag and the way across
+    it to a place in the model."""
+    o = Vector(offset)
+    cut = lambda v: 1 - tail * (1 - abs(2 * v - 1))
+    for m, rows in ((edge, (0, .14)), (field, (.14, .32, .5, .68, .86)), (edge, (.86, 1))):
+        cloth_sheet([[tuple(at(t * cut(v), v)) for t in np.linspace(0, 1, cols)] for v in rows], m, offset)
+    long, wide = (Vector(at(.7, .5)) - Vector(at(0, .5))).length / .7, (Vector(at(.3, 1)) - Vector(at(.3, 0))).length
+    r, middle, normal = size * min(wide, long * .8), (1 - tail) * .5 + .02, o.normalized()
+    for out in both:
+        def put(u, v, k):
+            t, q = (middle - v / long, .5 + u / wide) if hang else (middle + u / long, .5 - v / wide)
+            return tuple(Vector(at(t, q)) + normal * (o.length + k if out > 0 else -k))
+        crest(put, r, badge, field, max(.006, r * .1), r > .1)
 
 
 def loft(sections, mat, n=16, power=2.4):
