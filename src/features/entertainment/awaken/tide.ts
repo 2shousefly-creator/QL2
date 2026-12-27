@@ -147,6 +147,6 @@ export function surge(e: Enemy) {
   e.wave++;
   const pause = siege ? 40-fraction*13 : type === 'storm' ? 78-fraction*24 : 58-fraction*16;
   e.nextWave = b.time + pause*style.interval*(1+spent)*b.tempo.lull/Math.sqrt(rich);
-  if (all) b.notify('⚠ Đợt ' + e.wave + ' · Địch tổng tấn công từ mọi phía',4);
-  else if (siege) b.notify('Đợt tấn công ' + e.wave);
+  // Whoever is under siege has to find out alone.
+  if (all && !siege) b.notify('⚠ Đợt ' + e.wave + ' · Địch tổng tấn công từ mọi phía',4);
 }

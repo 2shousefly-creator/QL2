@@ -7,28 +7,29 @@ import { press, prey } from './tide';
 // come over the edge of the map in waves and look for a way to the player's
 // headquarters. How hard the mission is decides how many of them there are,
 // what they are and how soon the next ones follow, and all three go up while
-// it lasts.
+// it lasts. Nothing announces a wave: finding out where it comes from, and in
+// time, is up to the player.
 
 // What a wave is made of, as slots of the roster with a weight each, and how
 // large it is compared to a mixed one.
-type Recipe = { name: string; slots: readonly (readonly [slot: number, weight: number])[]; size: number; level: number };
+type Recipe = { slots: readonly (readonly [slot: number, weight: number])[]; size: number; level: number };
 const LAND = {
-  light: { name:'Xung kích', slots:[[0,3],[3,5],[4,1]], size:1, level:1 },
-  infantry: { name:'Bộ binh', slots:[[0,4],[1,4],[2,3]], size:.95, level:1 },
-  mixed: { name:'Hỗn hợp', slots:[[0,3],[1,2],[2,1.5],[3,2],[4,3],[5,2],[6,1],[7,1],[9,1]], size:1, level:1 },
-  armour: { name:'Thiết giáp', slots:[[3,2],[4,4],[5,5],[1,1],[6,1]], size:1.1, level:2 },
-  wings: { name:'Trực thăng', slots:[[9,5],[3,1]], size:.9, level:2 },
-  guns: { name:'Pháo binh', slots:[[7,4],[4,2],[1,2],[6,1]], size:1, level:3 },
+  light: { slots:[[0,3],[3,5],[4,1]], size:1, level:1 },
+  infantry: { slots:[[0,4],[1,4],[2,3]], size:.95, level:1 },
+  mixed: { slots:[[0,3],[1,2],[2,1.5],[3,2],[4,3],[5,2],[6,1],[7,1],[9,1]], size:1, level:1 },
+  armour: { slots:[[3,2],[4,4],[5,5],[1,1],[6,1]], size:1.1, level:2 },
+  wings: { slots:[[9,5],[3,1]], size:.9, level:2 },
+  guns: { slots:[[7,4],[4,2],[1,2],[6,1]], size:1, level:3 },
 } satisfies Record<string,Recipe>;
 // Where only ships and aircraft get to.
 const SEA: Record<string,Recipe> = {
-  boats: { name:'Hạm đội', slots:[[12,4],[13,3],[14,1]], size:1, level:1 },
-  wings: { name:'Trực thăng', slots:[[9,1]], size:.85, level:2 },
-  mixed: { name:'Hải không', slots:[[12,3],[13,2],[9,3]], size:1, level:2 },
+  boats: { slots:[[12,4],[13,3],[14,1]], size:1, level:1 },
+  wings: { slots:[[9,1]], size:.85, level:2 },
+  mixed: { slots:[[12,3],[13,2],[9,3]], size:1, level:2 },
 };
 
-// The same throw every time, so that what is announced is what comes and a
-// match that is opened again goes on like before.
+// The same throw every time, so that a match that is opened again goes on like
+// before.
 const dice = (seed: number, a: number, b = 0) => {
   let n = Math.imul(seed|0,0x9e3779b1)^Math.imul(a+1,0x85ebca6b)^Math.imul(b+1,0xc2b2ae35);
   n = Math.imul(n^n>>>15,0x2c1b3c6d);
@@ -73,8 +74,7 @@ const pauseOf = (b: Battle, e: Enemy, time: number) => {
   return Math.max(15,(50-plan.index*.3)*Math.sqrt(e.style.interval)*(1-.2*part));
 };
 
-// What the next wave is: decided before it arrives, so that it can be
-// announced.
+// What a wave is made of and where it comes in.
 function draw(b: Battle, wave: number, at: number) {
   const {index:i} = b.plan, {seed} = b.setup, e = b.enemy, level = levelOf(i,at);
   const left = b.goal.type === 'survive' ? b.goal.seconds-at : 0, final = left > 24 && left-pauseOf(b,e,at) < 26;
@@ -100,14 +100,6 @@ function draw(b: Battle, wave: number, at: number) {
     chosen.push(best);
   }
   return { all, final, recipe, level, doors:chosen };
-}
-
-// Where the next wave is about to come from, for a warning on the screen.
-export const NOTICE = 10;
-export function forecast(b: Battle) {
-  const e = b.enemy, left = e.nextWave-b.time;
-  if (!b.tempo.waves || !b.hqs[0] || b.winner != null || left > NOTICE || left < 0) return null;
-  return { left, ...draw(b,e.wave,e.nextWave) };
 }
 
 // Draw the troops of a wave from the roster, within a population budget.
@@ -185,6 +177,4 @@ export function besiege(e: Enemy) {
   }
   e.wave++;
   e.nextWave = final && b.goal.type === 'survive' ? b.goal.seconds+30 : b.time+pauseOf(b,e,b.time);
-  const from = [...new Set(doors.map(d => d.side))].join(', ');
-  b.notify(final ? '⚠ Đợt cuối · Tổng tấn công từ ' + from : all ? '⚠ Đợt ' + e.wave + ' · Tổng tấn công từ ' + from : 'Đợt ' + e.wave + ' · ' + recipe.name + ' · Hướng ' + from,all ? 4 : 3);
 }

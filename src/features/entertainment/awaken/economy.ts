@@ -26,7 +26,7 @@ export function mobilise(e: Enemy) {
   // Whoever has more than it can spend does not wait as long.
   e.nextDraft = b.time+draft/b.ai.ease/(b.ai.ease < 1 ? 1 : 1+Math.min(1,Math.max(0,team.cash-4000)/12000));
   b.refit();
-  b.notify('⚠ Địch nhận thêm viện trợ · Cấp '+e.drafts,3);
+  if (b.goal.type !== 'survive') b.notify('⚠ Địch nhận thêm viện trợ · Cấp '+e.drafts,3);
 }
 
 export function develop(e: Enemy, hq: Actor) {

@@ -11,7 +11,6 @@ import { DARK } from './recon';
 import type { FogFade } from './fog';
 import type { Landscape } from './landscape';
 import { FLASH } from './sightings';
-import { forecast } from './onslaught';
 import { paintCanvas } from './mesh';
 import { ARROW_TIME, arrow, flag, sight } from './pointers';
 import { LOCK } from './strike';
@@ -631,27 +630,6 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.beginPath();
     ctx.arc(0,0,r+2.2,-Math.PI/2,-Math.PI/2+Math.PI*2*left);
     ctx.stroke();
-  }
-  // Where the next wave of a siege is about to come over the edge.
-  const wave = forecast(b);
-  if (wave) for (const p of wave.doors) {
-    at(p);
-    const beat = b.time*2.4%1;
-    ctx.rotate(Math.atan2(-p.z*sz,-p.x*sx));
-    ctx.lineJoin = 'round';
-    for (let i=0;i<3;i++) {
-      const x = 1+i*6;
-      ctx.globalAlpha = Math.max(.25,1-Math.abs(beat*3-i-.4)*.75);
-      ctx.beginPath();
-      ctx.moveTo(x,-7); ctx.lineTo(x+6,0); ctx.lineTo(x,7);
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#3a0500';
-      ctx.stroke();
-      ctx.lineWidth = 3.2;
-      ctx.strokeStyle = '#ff3a26';
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
   }
   // Always red, whatever colour the enemy wears on this map.
   for (const p of cmd.sightings.list) {
