@@ -1,0 +1,69 @@
+import type { Faction } from './arsenal';
+
+// Everybody who has something to say. The red army comes from the villages of
+// Vietnam and its neighbours, the League from Europe and America.
+type Figure = { name: string; role: string; side: Faction };
+export const CAST = {
+  moc: { name: 'Già Mộc', role: 'Trưởng làng', side: 'kc' },
+  thao: { name: 'Thảo', role: 'Quân y', side: 'kc' },
+  cuong: { name: 'Cương', role: 'Lính tăng', side: 'kc' },
+  tram: { name: 'Trầm', role: 'Thủ lĩnh Kháng Chiến', side: 'kc' },
+  sa: { name: 'Bà Sa', role: 'Thủ lĩnh sa mạc', side: 'kc' },
+  hai: { name: 'Hải', role: 'Thuyền trưởng', side: 'kc' },
+  pao: { name: 'A Páo', role: 'Thủ lĩnh vùng tuyết', side: 'kc' },
+  nguyet: { name: 'Nguyệt', role: 'Sứ giả bảy nước', side: 'kc' },
+  nhien: { name: 'Nhiên', role: 'Em của bạn', side: 'kc' },
+  varo: { name: 'Varo', role: 'Thống chế Liên Đoàn', side: 'ld' },
+  elara: { name: 'Elara', role: 'Chủ tịch Liên Đoàn', side: 'ld' },
+  claire: { name: 'Claire', role: 'Kỹ sư trưởng', side: 'ld' },
+  brandt: { name: 'Brandt', role: 'Sư đoàn tăng số chín', side: 'ld' },
+  leo: { name: 'Leo', role: 'Trinh sát', side: 'ld' },
+  grace: { name: 'Grace', role: 'Bác sĩ', side: 'ld' },
+  sigrid: { name: 'Sigrid', role: 'Đô đốc', side: 'ld' },
+  iris: { name: 'IRIS', role: 'Trợ lý ảo', side: 'ld' },
+} satisfies Record<string, Figure>;
+export type Who = keyof typeof CAST;
+// Over the radio, a voice whose face nobody has seen, one nobody knows.
+export type Air = 'radio' | 'hidden' | 'stranger';
+export type Line = { who: Who | 'me'; air?: Air; text: string };
+export type Talk = { opening: Line[]; closing: Line[] };
+
+const MARKS: Record<string, Air | undefined> = { '*': 'radio', '~': 'hidden', '?': 'stranger' };
+const lines = (part = ''): Line[] => [...part.matchAll(/^(\w+)([*~?]?): (.+)$/gm)]
+  .map(([,who,mark,text]) => ({ who: who as Line['who'], air: MARKS[mark], text }));
+const parse = (script: string): Talk[] => script.split(/^# .+$/m).slice(1).map(mission => {
+  const [opening,closing] = mission.split(/^--$/m);
+  return { opening: lines(opening), closing: lines(closing) };
+});
+
+// Each army only ever loads its own words.
+const scripts: Record<Faction, () => Promise<{ default: string }>> = { kc: () => import('./story.kc'), ld: () => import('./story.ld') };
+const read: Partial<Record<Faction, Promise<Talk[]>>> = {};
+function story(faction: Faction) {
+  const talks = read[faction] ??= scripts[faction]().then(m => parse(m.default));
+  // A lost connection may be back for the next mission.
+  talks.catch(() => { delete read[faction]; });
+  return talks;
+}
+
+export const faceOf = (who: Line['who'], faction: Faction) => `/games/awaken/people/${who === 'me' ? faction+'-player' : who}.webp`;
+const faces = new Map<string, Promise<unknown>>();
+function face(src: string) {
+  let ready = faces.get(src);
+  if (!ready) {
+    const img = new Image();
+    img.src = src;
+    // Without its picture a line can still be read.
+    faces.set(src,ready = img.decode().catch(() => faces.delete(src)));
+  }
+  return ready;
+}
+export async function loadTalk(faction: Faction, mission: number): Promise<Talk | undefined> {
+  try {
+    const talk = (await story(faction))[mission];
+    const cast = new Set([...talk?.opening ?? [],...talk?.closing ?? []].map(l => faceOf(l.who,faction)));
+    // Nobody waits long for a picture on a slow line.
+    await Promise.race([Promise.all([...cast].map(face)),new Promise(done => window.setTimeout(done,4000))]);
+    return talk;
+  } catch { return undefined; }
+}

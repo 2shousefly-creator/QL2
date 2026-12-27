@@ -1027,3 +1027,49 @@
 @media (prefers-reduced-motion: reduce) {
   .aw-root *, .aw-root *::before, .aw-root *::after { animation: none !important; transition: none !important; }
 }
+
+/* People talking, across the lower third of the screen. */
+.aw-talk { position: absolute; inset: 0; z-index: 9; outline: none; cursor: pointer; background: linear-gradient(#060b0f00 38%,#060b0fb8 78%); animation: aw-fade .3s ease-out; }
+.aw-root .aw-skip { position: absolute; right: var(--right); top: var(--top); min-height: 40px; padding: 0 12px 0 15px; border: 1px solid var(--edge); border-radius: 20px; background: var(--glass); font-size: 14px; }
+.aw-skip svg { width: 17px; height: 17px; }
+.aw-parley { --bust: min(25vw,46vh,340px); position: absolute; inset: auto 0 0; height: max(33.4%,138px); display: grid; }
+.aw-parley::before { content: ""; position: absolute; inset: 0; border-top: 1px solid #ffffff2b; background: linear-gradient(#141c22e8,#080c10f5); box-shadow: 0 -14px 40px #0009; }
+.aw-bust { position: absolute; z-index: 1; left: max(0px,calc(var(--left) - 8px)); bottom: 0; width: var(--bust); aspect-ratio: 4/5; overflow: hidden; pointer-events: none; transform-origin: 40% 100%; transition: transform .3s cubic-bezier(.2,.9,.3,1.1), filter .3s; }
+.aw-bust[data-mine] { left: auto; right: max(0px,calc(var(--right) - 8px)); transform-origin: 60% 100%; }
+.aw-bust:not([data-active]) { transform: scale(.88); filter: brightness(.42) saturate(.65); }
+.aw-bust span { position: absolute; inset: 0; animation: aw-step .38s cubic-bezier(.2,.9,.3,1.04); }
+.aw-bust[data-mine] span { animation-name: aw-stride; }
+@keyframes aw-step { from { opacity: 0; transform: translateX(-46px); } }
+@keyframes aw-stride { from { opacity: 0; transform: translateX(46px); } }
+.aw-bust img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 6px 14px #0009); }
+/* A voice without a face is only an outline. */
+.aw-bust:is([data-air="hidden"],[data-air="stranger"]) img { filter: brightness(0) drop-shadow(0 0 1.5px var(--army)) drop-shadow(0 0 10px var(--army)); }
+.aw-bust[data-air="radio"] img { filter: saturate(.55) contrast(1.08) drop-shadow(0 0 8px #7fd8ff66); }
+.aw-bust[data-air="radio"] span::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(#0000 0 2px,#0a161e4d 2px 4px); mask: var(--face) 50% 100%/contain no-repeat; }
+.aw-speech { --tone: #ff8a70; position: relative; z-index: 2; display: grid; grid-template-rows: auto 1fr auto; gap: 5px; min-height: 0; margin: 0 calc(max(0px,var(--left) - 8px) + var(--bust)*.9) 0; padding: 12px 10px calc(var(--bottom) + 2px); max-width: 860px; }
+.aw-speech[data-side="ld"] { --tone: #74c2ff; }
+@media (min-width: 1200px) { .aw-speech { justify-self: center; width: calc(100% - 2*var(--bust)); margin: 0; } }
+.aw-speech h3 { display: flex; align-items: baseline; gap: 9px; font-size: clamp(16px,2.6vh,24px); font-weight: 1000; line-height: 1.15; color: var(--tone); animation: aw-fade .25s; }
+.aw-speech h3 svg { align-self: center; width: .95em; height: .95em; animation: aw-blink 1.4s infinite; }
+.aw-speech h3 small { font-size: .68em; font-weight: 700; color: #a9b8c0; }
+.aw-speech[data-mine] h3 { flex-direction: row-reverse; }
+.aw-speech p { overflow-y: auto; font-size: clamp(16px,2.7vh,25px); font-weight: 700; line-height: 1.4; color: #f4f1e6; text-wrap: pretty; }
+.aw-speech[data-mine] p { text-align: right; }
+.aw-speech p i { visibility: hidden; font-style: normal; }
+.aw-beads { display: flex; justify-content: center; gap: 5px; min-height: 5px; }
+.aw-beads u { width: 14px; height: 3px; border-radius: 2px; background: #ffffff2b; }
+.aw-beads u[data-on] { background: var(--tone); }
+.aw-onward { position: absolute; right: 8px; bottom: calc(var(--bottom) - 1px); width: 20px; height: 20px; color: var(--tone); animation: aw-nudge .5s ease-in-out infinite alternate; }
+.aw-dialog .aw-past:has(button) { gap: 10px; align-items: center; min-height: 38px; }
+.aw-root .aw-past button { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--edge); background: #ffffff14; color: var(--sun); }
+@media (orientation: landscape) and (max-height: 345px) { .aw-speech { padding-top: 9px; } .aw-speech p { font-size: 15px; line-height: 1.34; } }
+/* Heard again from the book, nothing should shimmer through. */
+.aw-shade > .aw-talk { background: #060b0fdb; }
+/* Held upright there is no room beside the words: the people stand on top. */
+@media (orientation: portrait) {
+  .aw-parley { --bust: min(47vw,25vh,360px); height: auto; padding-top: calc(var(--bust)*.9); min-height: 36%; }
+  .aw-parley::before { top: calc(var(--bust)*.9); }
+  .aw-bust { bottom: auto; top: calc(var(--bust)*-.35); }
+  .aw-speech { width: auto; max-width: none; min-height: max(17vh,132px); margin: 0; padding: 13px 18px calc(var(--bottom) + 6px); background: linear-gradient(#141c22,#080c10); }
+  .aw-speech p { font-size: clamp(17px,2.2vh,26px); }
+}

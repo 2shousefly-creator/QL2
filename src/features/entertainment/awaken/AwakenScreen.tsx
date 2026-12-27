@@ -11,6 +11,7 @@ import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
 import { EDITION, LENGTH, goalText, journeyOf, medalText, type MissionPlan } from './campaign';
 import { ARMS, type Arm } from './callup';
 import { Commander } from './commander';
+import { Dialogue } from './Dialogue';
 import { ArmIcon, Controls, RadarPanel, Squads, Stats } from './Hud';
 import { GoalIcon, Rise } from './icons';
 import { QuickActions } from './QuickActions';
@@ -24,10 +25,12 @@ import { loadNature } from './nature';
 import { loadScars } from './scars';
 import { loadVolumes } from './volumes';
 import { dropMatch, readMatch, type Saved } from './snapshot';
+import { loadTalk, type Talk } from './story';
 import './awaken.css';
 
 type Props = { reducedMotion?: boolean; soundEnabled?: boolean; onBack: () => void };
-type Start = { setup: Setup; saved?: Saved };
+// Whoever starts a mission over has just heard what it is about.
+type Start = { setup: Setup; saved?: Saved; heard?: boolean };
 type Session = {
   audio: AudioBus; reduced: boolean; start: Start; career: Career;
   leave: () => void; play: (mission: number) => void;
@@ -83,7 +86,8 @@ function Fanfare({ won, place }: { won: boolean; place: string }) {
   </div>;
 }
 
-type Phase = 'loading' | 'live' | 'pause' | 'failed' | 'end';
+// People talk before the first shot and once more after a victory.
+type Phase = 'loading' | 'opening' | 'live' | 'pause' | 'failed' | 'closing' | 'end';
 // Seconds the large letters have the screen to themselves.
 const FANFARE = 3.4;
 
@@ -99,6 +103,8 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(0);
+  const [talk, setTalk] = useState<Talk>();
+  const words = useRef<Talk>(undefined);
   const [stored, setStored] = useState(true);
   const [kept, setKept] = useState(true);
   const [report, setReport] = useState<Report>();
@@ -227,7 +233,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
           ending ||= stamp;
           if (stamp - ending > FANFARE*1000) {
             cmd.paused = true;
-            setPhase('end');
+            setPhase(b.winner === 0 && words.current?.closing.length ? 'closing' : 'end');
             return;
           }
         }
@@ -240,10 +246,15 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       frame = requestAnimationFrame(loop);
     };
 
-    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); }), loadVolumes(), loadRuins(b.field), loadScars()]).then(([nature, skins, volumes, ruins, scars]) => {
+    void Promise.all([loadNature(plan.biome), loadSkins(done => { if (!disposed) setLoaded(done); }), loadVolumes(), loadRuins(b.field), loadScars(),
+      // Matches from before the journeys tell no story.
+      plan.outcome ? loadTalk(b.setup.faction, plan.index) : undefined]).then(([nature, skins, volumes, ruins, scars, told]) => {
       if (disposed || failed) return;
       scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins, volumes, ruins, scars);
       resize();
+      words.current = told;
+      setTalk(told);
+      if (told?.opening.length && !b.time && !start.heard) { setPhase('opening'); return; }
       cmd.paused = document.hidden;
       setPhase(cmd.paused ? 'pause' : 'live');
       if (!cmd.paused) wake.current();
@@ -304,6 +315,8 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <button className="aw-primary" onClick={() => { setPhase('loading'); setAttempt(i => i + 1); }}><RotateCcw/>Thử lại</button>
       <button className="aw-link" onClick={quit}>Về sảnh</button>
     </section></div>}
+    {talk && phase === 'opening' && <Dialogue lines={talk.opening} faction={b.setup.faction} reduced={reduced} done={resume}/>}
+    {talk && phase === 'closing' && <Dialogue lines={talk.closing} faction={b.setup.faction} reduced={reduced} done={() => setPhase('end')}/>}
     {phase === 'live' && b.winner != null && <Fanfare won={won} place={`Màn ${plan.index+1} · ${plan.name}`}/>}
     {phase === 'pause' && <div className="aw-shade" key={page}>{page === 'call' ? <CallSettings cmd={cmd} back={() => setPage('menu')}/> :
       page === 'leave' ? <section className="aw-dialog aw-leave" role="dialog" aria-modal="true" aria-label="Kết thúc trận đấu">
@@ -421,7 +434,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   const play = (mission: number) => {
     discard();
     const {faction,stars,upgrades} = latest.current;
-    enter({ setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction,
+    enter({ heard: match?.setup.mission === mission, setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction,
       rank: rankOf(stars).index, research: upgrades[faction] } });
   };
   // A match goes on in the journey of the army it was started with.
@@ -449,7 +462,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
           <Grade data={career} open={() => setManage('rank')}/>
           <Sound audio={audio}/>
         </header>
-        <Campaign key={career.faction+(last ?? '')} data={career} saved={saved} start={play} pick={pick}
+        <Campaign key={career.faction+(last ?? '')} data={career} reduced={reducedMotion} saved={saved} start={play} pick={pick}
           focus={last == null ? undefined : career.medals[career.faction][last] & 1 && last+1 < LENGTH ? last+1 : last}
           resume={resume} discard={() => { discard(); setSaved(null); }}/>
         <footer>

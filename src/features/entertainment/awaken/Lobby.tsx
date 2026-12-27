@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
+  BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Lock, Medal, MessageCircle, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Star, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
 import { FACTIONS, X, Z, timer } from './arsenal';
 import { GOAL_NAMES, STYLES, fieldOf, goalText, journeyOf, medalText, missionOf, naval, type MissionPlan, type Style } from './campaign';
 import { medalCount, rankOf, RANKS, unlocked, type Career } from './career';
+import { Dialogue } from './Dialogue';
 import { BIOMES, type Biome } from './fields';
 import { GoalIcon } from './icons';
 import { radarTerrain } from './indicators';
 import { Landscape } from './landscape';
 import type { Saved } from './snapshot';
+import { loadTalk, type Line } from './story';
 
 // Two taps for anything that cannot be undone. The first one lapses.
 export function useSure() {
@@ -63,8 +65,10 @@ export function Goals({ plan, bits }: { plan: MissionPlan; bits: number }) {
   return <ul className="aw-goals">{medalText(plan).map((text,i) => <li key={text} data-won={bits >> i & 1 ? true : undefined}><Medal size={16}/>{text}</li>)}</ul>;
 }
 
-// The story as far as the player has come.
-function Chronicle({ data, close }: { data: Career; close: () => void }) {
+// The story as far as the player has come. What was said can be heard again.
+function Chronicle({ data, reduced, close }: { data: Career; reduced: boolean; close: () => void }) {
+  const [scene,setScene] = useState<Line[]>();
+  const hear = (mission: number) => void loadTalk(data.faction,mission).then(talk => { if (talk) setScene([...talk.opening,...talk.closing]); });
   const {name,prologue,chapters} = journeyOf(data.faction), medals = data.medals[data.faction], open = unlocked(data);
   return <div className="aw-shade"><section className="aw-dialog aw-chronicle" role="dialog" aria-modal="true" aria-label="Câu chuyện">
     <small>{FACTIONS[data.faction]}</small><h2>{name}</h2>
@@ -72,16 +76,16 @@ function Chronicle({ data, close }: { data: Career; close: () => void }) {
       <p>{prologue}</p>
       {chapters.filter(c => c.missions[0].index <= open).map(c => <article key={c.index}>
         <h3><small>Chương {c.index+1}</small>{c.name}</h3><p>{c.intro}</p>
-        {c.missions.filter(m => (medals[m.index] ?? 0) & 1).map(m => <p key={m.index} className="aw-past"><Check size={15}/><span><b>{m.name}.</b> {m.outcome}</span></p>)}
+        {c.missions.filter(m => (medals[m.index] ?? 0) & 1).map(m => <p key={m.index} className="aw-past"><button aria-label={'Xem lại hội thoại màn '+m.name} onClick={() => hear(m.index)}><MessageCircle size={17}/></button><span><b>{m.name}.</b> {m.outcome}</span></p>)}
       </article>)}
     </div>
     <button className="aw-primary" onClick={close}>Đóng</button>
-  </section></div>;
+  </section>{scene && <Dialogue lines={scene} faction={data.faction} reduced={reduced} done={() => setScene(undefined)}/>}</div>;
 }
 
-type Props = { data: Career; saved: Saved | null; start: (mission: number) => void; resume: () => void; discard: () => void; focus?: number; pick: (plan: MissionPlan) => void };
+type Props = { data: Career; reduced: boolean; saved: Saved | null; start: (mission: number) => void; resume: () => void; discard: () => void; focus?: number; pick: (plan: MissionPlan) => void };
 
-export function Campaign({ data, saved, start, resume, discard, focus, pick }: Props) {
+export function Campaign({ data, reduced, saved, start, resume, discard, focus, pick }: Props) {
   const {chapters,missions} = journeyOf(data.faction), medals = data.medals[data.faction], open = unlocked(data);
   const [index,setIndex] = useState(focus ?? open);
   const [page,setPage] = useState(missions[index].chapter);
@@ -147,7 +151,7 @@ export function Campaign({ data, saved, start, resume, discard, focus, pick }: P
       </div>
       <button className="aw-primary" onClick={() => old ? setAsking(true) : start(index)}><Crosshair/>{bits & 1 ? 'Đánh lại' : 'Vào trận'}</button>
     </section>
-    {reading && <Chronicle data={data} close={() => setReading(false)}/>}
+    {reading && <Chronicle data={data} reduced={reduced} close={() => setReading(false)}/>}
     {asking && old && <div className="aw-shade"><section className="aw-dialog" role="dialog" aria-modal="true" aria-label="Có trận đang lưu">
       <h2>Bỏ trận đang lưu?</h2>
       <p>Màn {old.index+1} · {old.name}</p>
