@@ -4,13 +4,17 @@ import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { SEA_H, SEA_W, SEA_X, SEA_Z, type Field } from './fields';
-import { ready, visible, seenBy, elevation, upgradeOf, type Actor } from './battle';
+import { ready, visible, seenBy, elevation, upgradeOf, type Actor, type Battle } from './battle';
 import type { Commander } from './commander';
+import { WARNING, capital } from './drops';
 import { DARK } from './recon';
 import type { FogFade } from './fog';
 import type { Landscape } from './landscape';
+import { FLASH } from './sightings';
+import { forecast } from './onslaught';
 import { paintCanvas } from './mesh';
 import { ARROW_TIME, arrow, flag, sight } from './pointers';
+import { LOCK } from './strike';
 import { targetsOf } from './rules';
 import { SIN, type View } from './view';
 
@@ -112,6 +116,32 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.fillRect(x-size/2,y-size*.12,size,size*.24);
     if (c.control) bar(x,y-size*.7,30,Math.abs(c.control),c.control>0 ? ally : enemy);
   }
+  if (b.drops?.spot && !b.secured && b.winner == null) {
+    const s = b.drops.state, wait = s.at-b.time, x = v.screenX(s.x), y = wait > 0 ? v.screenY(s.z)-44 : v.screenY(s.z,3.6)-10;
+    const color = s.contested ? '#ffe08a' : s.contender == null ? amber : colors[s.contender];
+    if (v.inView(s.x,s.z)) {
+      label(x,y,capital(b.drops.name)+' · '+(wait > 0 ? Math.ceil(wait)+'s' : s.contested ? 'Tranh chấp' :
+        s.contender == null ? 'Chờ thu thập' : (s.contender ? 'Địch lấy ' : 'Đang lấy ')+Math.ceil(CAPTURE_TIME-s.seconds)+'s'),color);
+      if (s.contender != null) bar(x,y+6,116,s.seconds/CAPTURE_TIME,color);
+    }
+  }
+  // The score that a crate just changed rises from where it stood.
+  const got = b.drops?.taken;
+  if (got && b.time-got.at < 1.7 && v.inView(got.x,got.z)) {
+    const t = (b.time-got.at)/1.7;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1,(1-t)*2.6);
+    ctx.font = `900 ${Math.round(26-6*Math.min(1,t*5))}px Nunito, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#0c1319d0';
+    const x = v.screenX(got.x), y = v.screenY(got.z,3)-t*46;
+    ctx.strokeText('+1',x,y);
+    ctx.fillStyle = colors[got.side];
+    ctx.fillText('+1',x,y);
+    ctx.restore();
+  }
   for (const r of b.relays) {
     // Only give local feedback for a capture or a held position in sight.
     if (!v.inView(r.x,r.z) || !b.lit(r)) continue;
@@ -194,8 +224,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         if (a.upgrading && job && !a.side) {
           bar(x,y-6,width,1-a.upgrading/job[1],amber);
           label(x,y-12,'↑ ' + (a.tier+1) + ' · ' + Math.ceil(a.upgrading) + 's',amber);
-        } else if (a.kind === 'super' && !a.side) {
-          label(x,y-6,a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : 'Sẵn sàng',amber);
+        } else if (a.kind === 'super' && !a.side && !a.cast) {
+          if (a.cooldown) bar(x,y-6,width,1-a.cooldown/a.spec.cycle,amber);
+          label(x,y-(a.cooldown ? 12 : 6),a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : a.armed ? 'Sẵn sàng' : 'Chưa nạp',a.armed ? amber : '#aeb9c0');
         }
         if (a.queue.length && !a.side) {
           const q = a.queue;
@@ -221,11 +252,21 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   if (cmd.mode === 'skill' && cmd.aimPoint && cmd.caster) {
     const p = cmd.aimPoint;
     if (cmd.caster.kind !== 'super' && (selected.length!==1 || selected[0]!==cmd.caster)) ring(cmd.caster.x,cmd.caster.z,cmd.caster.spec.range,amber);
-    ring(p.x,p.z,skillRadius(cmd.caster),amber,'#ffa43331',2.5);
-    ring(p.x,p.z,.35,white);
+    if (cmd.strike) readout(ctx,v,p,cmd.strike.radius,amber,cmd.caster.spec.name);
+    else {
+      ring(p.x,p.z,skillRadius(cmd.caster),amber,'#ffa43331',2.5);
+      ring(p.x,p.z,.35,white);
+    }
   }
   for (const a of b.actors) if (a.cast && (!a.side || visible(a) || a.kind === 'super')) {
     const p = a.cast, t = Math.max(0,p.end - b.time);
+    if (a.kind === 'super') {
+      if (!b.explored(p)) continue;
+      if (v.inView(p.x,p.z)) readout(ctx,v,p,p.radius,a.side ? '#ff5a45' : amber,a.spec.name,t);
+      // Far from what the camera shows, but nothing to miss.
+      else if (a.side) objective(ctx,v,{ ...p },b.time,{ text:t.toFixed(0)+'s', color:'#ff4a33', waiting:true });
+      continue;
+    }
     if (!v.inView(p.x,p.z) || !b.explored(p)) continue;
     const color = a.side ? '#ff7457' : '#ffe795';
     ring(p.x,p.z,p.radius,color,'#fd421025',2);
@@ -236,7 +277,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const p = b.globalRally;
     flag(ctx,v.screenX(p.x),v.screenY(p.z,rise(p.x,p.z)),k,b.time,b.time-cmd.rallied,ally);
   }
-  if (!placement && b.winner == null) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time);
+  if (!placement && b.winner == null) for (const t of targetsOf(b)) if (!t.done) objective(ctx,v,t,b.time,b.drops ? dropState(b) : undefined);
   // Every target somebody has orders to destroy first.
   const wanted = new Set<Actor>();
   for (const a of b.actors) if (!a.side && a.order?.focus?.side) wanted.add(a.order.focus);
@@ -298,14 +339,71 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
 }
 
+// The plate of a targeting computer beside a strike: the grid square, the
+// weapon and the seconds, on a line that comes from the locked brackets.
+function readout(ctx: CanvasRenderingContext2D, v: View, p: Point, radius: number, color: string, weapon: string, left?: number) {
+  const r = radius*v.scale*LOCK, cx = v.screenX(p.x), cy = v.screenY(p.z), wide = left == null ? 104 : 112, high = left == null ? 32 : 46;
+  // To the right as long as there is room for it.
+  const flip = cx+r+30+wide > v.width-(v.upright ? 8 : 70) ? -1 : 1;
+  const x0 = cx+flip*r, y0 = cy-r*SIN, top = Math.max(v.upright ? 176 : 58,y0-20-high/2);
+  const x1 = clamp(x0+flip*18,flip > 0 ? 0 : wide+8,v.width), y1 = top+high/2, x = flip > 0 ? x1 : x1-wide;
+  const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', square = (n: number, half: number) => String(Math.round((n+half)*10)).padStart(4,'0');
+  const last = left != null && left < 3 && left*4%1 > .5;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x0,y0);
+  ctx.lineTo(x1-flip*8,y1);
+  ctx.lineTo(x1,y1);
+  ctx.stroke();
+  // Cut at one corner, with a bar in the colour of whoever fires.
+  ctx.beginPath();
+  ctx.moveTo(x,top); ctx.lineTo(x+wide-9,top); ctx.lineTo(x+wide,top+9); ctx.lineTo(x+wide,top+high); ctx.lineTo(x,top+high);
+  ctx.closePath();
+  ctx.fillStyle = last ? color : '#0b1116e0';
+  ctx.fill();
+  ctx.globalAlpha = .55;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = color;
+  ctx.fillRect(x,top,3,high);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = last ? '#14060a' : '#e8eef0';
+  ctx.font = '800 8.5px Nunito, sans-serif';
+  ctx.fillText(weapon.toUpperCase(),x+9,top+12,wide-16);
+  ctx.font = `600 9.5px ${mono}`;
+  ctx.fillStyle = last ? '#14060a' : color;
+  if (left == null) ctx.fillText(square(p.x,X)+' '+square(p.z,Z),x+9,top+25);
+  else {
+    ctx.font = `800 19px ${mono}`;
+    ctx.fillText('T-'+left.toFixed(1).padStart(4,'0'),x+9,top+30);
+    ctx.font = `600 8.5px ${mono}`;
+    ctx.globalAlpha = .8;
+    ctx.fillText(square(p.x,X)+' '+square(p.z,Z),x+9,top+41);
+  }
+  ctx.restore();
+}
+
+// What the arrow at the edge says about a crate, and who is taking it.
+function dropState(b: Battle) {
+  const s = b.drops!.state, wait = s.at-b.time;
+  return { text: wait > 0 ? Math.ceil(wait)+'s' : s.contested ? '!' : s.contender == null ? '' : Math.ceil(CAPTURE_TIME-s.seconds)+'s',
+    color: s.contender == null ? amber : palette[b.factions[0]][s.contender], waiting: wait > 0 };
+}
+
 // A bobbing arrow over a place to go. Off screen it slides to the edge.
-function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: number; radius: number }, time: number) {
+function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: number; radius: number }, time: number, drop?: ReturnType<typeof dropState>) {
   const x = v.screenX(t.x), y = v.screenY(t.z), w = v.width, h = v.height;
   // Upright the controls line the top and the bottom instead of the sides.
   const [side,top,bottom] = v.upright ? [24,182,86] : [84,72,72], middle = (top+h-bottom)/2;
   const inside = v.upright ? x > side && x < w-side && y > top && y < h-bottom : x > 40 && x < w-40 && y > 60 && y < h-50;
+  // A crate has a ring of its own on the ground.
+  if (inside && drop && !drop.waiting) return;
   ctx.save();
-  if (inside) {
+  if (inside && drop) ctx.translate(x,y-18-Math.abs(Math.sin(time*2.6))*7);
+  else if (inside) {
     ctx.setLineDash([9,7]);
     ctx.lineDashOffset = -time*14;
     ctx.lineWidth = 2;
@@ -318,6 +416,18 @@ function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: nu
   } else {
     const dx = x-w/2, dy = y-middle, k = Math.min((w/2-side)/Math.max(1,Math.abs(dx)),(middle-top)/Math.max(1,Math.abs(dy)));
     ctx.translate(w/2+dx*k,middle+dy*k);
+    if (drop?.text) {
+      // Towards the middle of the screen from the arrow.
+      const far = Math.hypot(dx,dy) || 1;
+      ctx.font = '900 13px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#0c1319e0';
+      ctx.strokeText(drop.text,-dx/far*25,-dy/far*21+4);
+      ctx.fillStyle = drop.color;
+      ctx.fillText(drop.text,-dx/far*25,-dy/far*21+4);
+    }
     ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
   }
   ctx.beginPath();
@@ -326,7 +436,7 @@ function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: nu
   ctx.lineTo(11,-9);
   ctx.lineTo(0,12);
   ctx.closePath();
-  ctx.fillStyle = amber;
+  ctx.fillStyle = drop?.color ?? amber;
   ctx.strokeStyle = '#3a2508';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 3;
@@ -477,10 +587,91 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.strokeStyle = '#141b20';
     ctx.stroke();
   }
-  for (const t of targetsOf(b)) if (!t.done) ring(t,(b.secured ? 3 : 4.6)+Math.sin(b.time*4)*(b.secured ? .4 : .9),1.1,amber);
+  if (b.drops?.spot && !b.secured && b.winner == null) {
+    // Known to everybody, fog or not. The arc runs out until it lands.
+    const s = b.drops.state, left = clamp((s.at-b.time)/WARNING,0,1), color = s.contender == null ? amber : colors[s.contender];
+    const beat = .5+.5*Math.sin(b.time*(left ? 5 : 8));
+    at(s);
+    ctx.fillStyle = color+'38';
+    ctx.beginPath();
+    ctx.arc(0,0,6.4,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = left ? '#ffffff' : color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0,0,left ? 6.4 : 5.6+beat*1.6,-Math.PI/2,-Math.PI/2+Math.PI*2*(left || 1));
+    ctx.stroke();
+    const r = left ? 1.9+beat*.5 : 2.6;
+    ctx.lineWidth = 1.7;
+    ctx.fillStyle = ctx.strokeStyle = color;
+    if (left) {
+      ctx.beginPath();
+      ctx.moveTo(-r,-r); ctx.lineTo(r,r); ctx.moveTo(r,-r); ctx.lineTo(-r,r);
+      ctx.stroke();
+    } else {
+      ctx.fillRect(-r,-r,r*2,r*2);
+      ctx.fillStyle = '#2b1c0bd0';
+      ctx.fillRect(-r,-.45,r*2,.9);
+      ctx.fillRect(-.45,-r,.9,r*2);
+    }
+  } else for (const t of targetsOf(b)) if (!t.done) ring(t,(b.secured ? 3 : 4.6)+Math.sin(b.time*4)*(b.secured ? .4 : .9),1.1,amber);
   if (b.globalRally) { ctx.fillStyle = amber; dot(b.globalRally,2.2); }
-  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast))
-    ring(a.cast,a.cast.radius*sz/u+Math.sin(b.time*10)*.6,1.6,'#ffcf77');
+  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) {
+    // The same cross hairs, small.
+    const color = a.side ? '#ff2a1c' : amber, r = Math.max(4,a.cast.radius*sz/u), left = clamp((a.cast.end-b.time)/STRIKE_WARNING,0,1);
+    at(a.cast);
+    ctx.fillStyle = color+(b.time*3%1 < .5 ? '70' : '2c');
+    ctx.beginPath();
+    ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = .9;
+    ctx.stroke();
+    ctx.beginPath();
+    for (const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]) { ctx.moveTo(i*r*.45,j*r*.45); ctx.lineTo(i*(r+4),j*(r+4)); }
+    ctx.stroke();
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.arc(0,0,r+2.2,-Math.PI/2,-Math.PI/2+Math.PI*2*left);
+    ctx.stroke();
+  }
+  // Where the next wave of a siege is about to come over the edge.
+  const wave = forecast(b);
+  if (wave) for (const p of wave.doors) {
+    at(p);
+    const beat = b.time*2.4%1;
+    ctx.rotate(Math.atan2(-p.z*sz,-p.x*sx));
+    ctx.lineJoin = 'round';
+    for (let i=0;i<3;i++) {
+      const x = 1+i*6;
+      ctx.globalAlpha = Math.max(.25,1-Math.abs(beat*3-i-.4)*.75);
+      ctx.beginPath();
+      ctx.moveTo(x,-7); ctx.lineTo(x+6,0); ctx.lineTo(x,7);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#3a0500';
+      ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#ff3a26';
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Always red, whatever colour the enemy wears on this map.
+  for (const p of cmd.sightings.list) {
+    const age = b.time-p.at, wave = age/.9%1, fade = Math.min(1,(FLASH-age)*2);
+    if (age < 0 || fade <= 0) continue;
+    ctx.globalAlpha = fade*(1-wave);
+    ring(p,2.4+wave*8.5,1.7,'#ff2a1c');
+    ctx.globalAlpha = fade*(age*2.8%1 < .62 ? 1 : .22);
+    ctx.fillStyle = '#ff1d10';
+    ctx.beginPath();
+    ctx.arc(0,0,3,0,Math.PI*2);
+    ctx.fill();
+    ctx.lineWidth = .9;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   ctx.setTransform(1,0,0,1,width/2,height/2);
   const w = v.width/v.scale*sx, h = v.height/(v.scale*SIN)*sz;
   ctx.strokeStyle = white;

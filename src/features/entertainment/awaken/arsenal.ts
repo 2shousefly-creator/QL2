@@ -215,8 +215,8 @@ export const SPECS: Record<Kind, Profile> = {
       airDefense: { range: world(10.5), rate: 2.2 } },
     'Trụ nổi canh bờ biển, chỉ đặt trên mặt nước trong vùng của Xưởng Xây Dựng. Ngư lôi bắn tàu, tên lửa bắn máy bay ở tầm xa hơn. Hai hệ vũ khí bắn độc lập. Phát hiện tàu lặn trong 8 ô.'),
   super: structure('Siêu Vũ Khí', 5, 3, 4.5, 1, 2200, 65,
-    [2600,35,4500,999,.33,5,0,7], { gun: 'nuke', weapon: 'Đòn đánh chiến lược', qs: 40, factors: [100,100,100,100,0,100,100] },
-    'Chọn tâm nổ ở vùng đã khám phá. Cảnh báo 10 giây, khai hỏa trong 5 giây cuối. Xuyên ngụy trang, giảm 35% ở rìa. Không trúng tiêm kích bay cao.'),
+    [2600,35,4500,999,.33,5,0,7], { gun: 'nuke', weapon: 'Đòn đánh chiến lược', factors: [100,100,100,100,0,100,100] },
+    'Mỗi phát phải đăng ký nạp: 2.000 tiếp tế và 50 QS, hoàn lại QS sau khi bắn. Chọn tâm nổ ở vùng đã khám phá, cảnh báo 10 giây. Xuyên ngụy trang, giảm 35% ở rìa. Không trúng tiêm kích bay cao.'),
 
   // Factors follow TARGETS: men, vehicles, special vehicles, helicopters,
   // fighters, buildings, ships.
@@ -373,7 +373,7 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Half-extents in world units, measured from the centre of the map.
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
-export const ART = '?v=16';
+export const ART = '?v=17';
 export const X = 162;
 export const Z = 80;
 export const SITE_RADIUS = world(3);
@@ -381,9 +381,14 @@ export const SITE_INCOME = 250;
 export const CAPTURE_TIME = 5;
 export const SITE_SIGHT = world(6);
 export const STRIKE_WARNING = 10;
+// The building stands empty. Every shot of it is ordered like a unit, and
+// ties up part of the army until it has gone off.
+export const WARHEAD = { cost: 2000, qs: 50, name: { kc: 'Đầu Đạn Hạt Nhân', ld: 'Vệ Tinh Tấn Công' } } as const;
 export const LAUNCH_TIME = 5;
-export const ascent = (remaining: number) => Math.min(65, Math.max(0,LAUNCH_TIME-remaining-.24)**2*16);
-export const descent = (remaining: number) => Math.max(0,remaining)*29;
+export const ascent = (remaining: number) => Math.min(75, Math.max(0,LAUNCH_TIME-remaining-.24)**2*12);
+export const descent = (remaining: number) => Math.max(0,remaining)*38;
+// The tip of the missile as it stands in its silo, and its engines.
+export const NOSE = 9.1, BELLS = .86;
 export const BUILD_LIMIT = 2;
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 export const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;

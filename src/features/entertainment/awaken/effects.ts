@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { LIT } from './recon';
 import { domeActive } from './combat';
-import { ascent, descent, LAUNCH_TIME, clamp, isShip, type Gun } from './arsenal';
+import { Cataclysm } from './cataclysm';
+import { BELLS, NOSE, ascent, descent, LAUNCH_TIME, clamp, isShip, type Gun } from './arsenal';
 import { PITCH } from './view';
 import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
@@ -241,10 +242,10 @@ const FUMES = {
   drone: { back:.4, size:.035, swell:.08, life:.5, tint:0xb9bfad, opacity:.34 },
   nova: { back:.1, size:.16, swell:.12, life:.45, tint:0x3f9dff, opacity:.85, heat:-1, shine:true, fire:{ long:2.4, wide:.3, tint:0x4fb4ff } },
   torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
-  lift: { size:.5, swell:1, life:3, tint:0xe0d9ce, opacity:.92, heat:1.8 },
+  lift: { size:1, swell:1.5, life:3, tint:0xe0d9ce, opacity:.92, heat:1.8 },
   // A burning fragment thrown out of an explosion.
   ember: { size:.035, swell:.15, life:.7, tint:0x45403c, opacity:.6, heat:.9 },
-  dive: { size:.42, swell:.6, life:1.4, tint:0xe6dccc, opacity:.86, heat:1.6 },
+  dive: { size:.8, swell:.95, life:1.4, tint:0xe6dccc, opacity:.86, heat:1.6 },
 } satisfies Record<string, Fume>;
 const energy = (g?: Gun) => g === 'pulse' || g === 'nova';
 
@@ -347,12 +348,14 @@ export class Effects {
   private base = 0;
   shake = 0;
   private domes: Domes;
+  readonly cataclysm: Cataclysm;
   constructor(scene: T.Object3D, private soil: { dust: number; dirt: number; scar: number }, sheet: T.Texture,
     private height: (x: number, z: number) => number, private scars: Scars | null = null, private tilt = PITCH) {
     this.volumes = new Volumes(scene,sheet);
     this.plumes = new Plumes(scene);
     this.sprites = new Sprites(scene);
     this.domes = new Domes(scene);
+    this.cataclysm = new Cataclysm(scene);
     this.debris = new Debris(scene,(piece,x,y,z) => this.plumes.trace(piece,FUMES.ember,x,y,z));
   }
 
@@ -373,6 +376,28 @@ export class Effects {
     const p = this.volumes.add(book,x,y+this.base,z,size,life,tint,extra);
     p.age -= this.wait;
     return p;
+  }
+
+  // Coloured smoke that marks a place, seen from far away.
+  signal(x: number, y: number, z: number, color: number, strength: number) {
+    if (this.volumes.load > .85) return;
+    this.base = 0;
+    this.cloud('puff',x+(Math.random()-.5)*.2,y+.2,z,(.42+Math.random()*.14)*strength,2.5+Math.random()*.9,color,
+      { growth:1.75*strength, opacity:.9, vx:.75+Math.random()*.3, vy:2.1+Math.random()*.5, vz:.1, drag:.2 });
+  }
+
+  // Smoke out of ground that has not cooled down yet.
+  smoulder(x: number, z: number, cold: boolean) {
+    if (this.volumes.load > .8) return;
+    this.base = this.height(x,z);
+    this.cloud('puff',x,.3,z,.8+Math.random()*.7,3+Math.random()*1.6,cold ? 0x7d8d9b : 0x3d3632,{ growth:1.5, opacity:.6, vx:.7, vy:1.5+Math.random()*.7, vz:.1, drag:.25 });
+  }
+
+  // Something burning up on its way down.
+  comet(x: number, y: number, z: number) {
+    this.base = 0;
+    this.cloud('air',x+.2,y+.3,z,1.5,.5,0x5a4a40,{ growth:.8, heat:1.5 });
+    this.cloud('puff',x+.6,y+.9,z,.8,1.5+Math.random()*.5,0x6a615a,{ growth:1.5, opacity:.7, vx:.4, vy:.6 });
   }
 
   private shock(power: number) { if (!this.wait) this.shake = Math.max(this.shake,power); }
@@ -426,15 +451,8 @@ export class Effects {
       return;
     }
     if (type !== 'impact' && type !== 'ground' || !gun) return;
-    if (gun === 'nuke' || gun === 'orbital') {
-      scars.add('scorch',x,z,size*2.7);
-      scars.add('pit',x,z,size*1.5);
-      for (let i=0;i<7;i++) {
-        const a = i*.9+rand()*.6, d = size*(.55+rand()*.4);
-        scars.add(i%2 ? 'crater' : 'scorch',x+Math.cos(a)*d,z+Math.sin(a)*d,size*(.3+rand()*.25));
-      }
-      return;
-    }
+    // The scene lays a wound of its own for these.
+    if (gun === 'nuke' || gun === 'orbital') return;
     const open = type === 'ground', mark = WOUNDS[gun]?.[open ? 0 : 1];
     if (!mark || y-this.height(x,z) > 2.1) return;
     const [kind,width,power = 1,chance = 1] = mark;
@@ -514,59 +532,58 @@ export class Effects {
       Math.PI*.5,k===1 ? 0xf4ffff : color,k===5 ? .24 : k===2 ? .57 : 1,1);
   }
 
-  // The two superweapons. The shock front follows the damage radius.
+  // The two superweapons. The sky belongs to the cataclysm, this is what
+  // happens on the ground: a wall of dust that outruns the damage, a floor of
+  // fire inside it, and embers that keep coming down long after.
   private detonate(e: Impact) {
     const {x,z} = e, R = e.size, space = e.gun === 'orbital', rand = Math.random;
-    const tint = space ? 0x58cfff : 0xffa33a, smoke = space ? 0x66788a : 0x6b5648;
-    this.shake = Math.max(this.shake,space ? .58 : .7);
-    this.emit(HALO,x,3,z,R*4.6,R,.34,0xffffff,1,1);
-    this.emit(HALO,x,4,z,R*3.2,R*1.6,1.5,space ? 0x2a86ff : 0xff6a1e,.95,1);
-    this.emit(CRATER,x,.25,z,R*2.6,R*.7,2.6,tint,1,1);
-    for (let i=0;i<3;i++) this.emit(WAVE,x,.3,z,R*.5,R*(2.5+i*.6),1+i*.32,i ? tint : 0xffffff,.95,.9).age = -i*.13;
-    this.cloud('blast',x,.2,z,R*.78,3.4,smoke,{ growth:R*.12, heat:1.4, cold:Number(space) });
-    for (let i=0;i<26;i++) {
-      const a = i*2.39996, d = R*Math.sqrt((i+1)/27)*.88, s = R*(.2+rand()*.1);
-      this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.5+rand()*.9,i%3 ? smoke : this.soil.dirt,{ growth:s*.35, heat:1.3-.35*d/R, cold:Number(space), age:-.05-.5*d/R });
+    const tint = space ? 0x58cfff : 0xffa33a, smoke = space ? 0x66788a : 0x5a483c, dust = e.wet ? 0xdbe9ee : this.soil.dust;
+    this.emit(HALO,x,3,z,R*5.4,R,.4,0xffffff,1,1);
+    this.emit(HALO,x,4,z,R*4,R*1.8,2.4,space ? 0x2a86ff : 0xff5a14,1,1);
+    // The ground glows like the bottom of a furnace and cools down slowly.
+    this.emit(CRATER,x,.25,z,R*2.4,R*.4,space ? 2.6 : 4,space ? 0x2f9dff : 0xff4a10,1,1);
+    this.emit(CRATER,x,.27,z,R*1.5,R*.3,space ? 2 : 3,space ? 0xb6ecff : 0xffb04a,1,1);
+    for (let i=0;i<5;i++) this.emit(WAVE,x,.3,z,R*.4,R*(3.1+i*.75),.95+i*.36,i%2 ? tint : 0xffffff,1,.9).age = -i*.12;
+    for (let i=0;i<30;i++) {
+      const a = i*2.39996, d = R*Math.sqrt((i+1)/31)*.92, s = R*(.2+rand()*.12);
+      this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.9+rand()*1.3,i%3 ? smoke : this.soil.dirt,{ growth:s*.45, heat:1.4-.3*d/R, cold:Number(space), age:-.05-.42*d/R });
     }
-    for (let i=0;i<34;i++) {
-      const a = i*.1848, u = Math.cos(a), v = Math.sin(a), f = R*(1.15+rand()*.3);
-      this.cloud('puff',x+u*R*.3,.7,z+v*R*.3,R*(.15+rand()*.06),1.7+rand()*.9,this.soil.dust,{ growth:R*.3, opacity:.5, vx:u*f*1.5, vz:v*f*1.5, vy:.6, drag:1.5, age:-.1 });
+    // The wall of dust, in two rows that overtake each other.
+    for (let i=0;i<60;i++) {
+      const a = i*.10472+rand()*.05, u = Math.cos(a), v = Math.sin(a), f = R*(2.3+(i%2)*.9+rand()*.4);
+      this.cloud(i%3 || e.wet ? 'puff' : 'dirt',x+u*R*.42,.5,z+v*R*.42,R*(.15+rand()*.07),2.1+rand()*1.3,dust,{ growth:R*.32, opacity:.62, vx:u*f*1.5, vz:v*f*1.5, vy:.9, drag:1.35, age:-.08 });
     }
-    for (let i=0;i<16;i++) {
-      const a = i*2.4, d = R*(.2+.65*rand());
-      this.wait = .7+rand()*.5;
-      this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,1.5+rand()*1.3,3.5+rand()*4,space);
+    // Then the air is drawn back in towards the stem.
+    if (!space) for (let i=0;i<26;i++) {
+      const a = i*.2417, u = Math.cos(a), v = Math.sin(a), d = R*(1.15+rand()*.5);
+      this.cloud('puff',x+u*d,.5,z+v*d,R*(.1+rand()*.05),2.3+rand(),smoke,{ growth:R*.12, opacity:.55, vx:-u*R*.42, vz:-v*R*.42, vy:.5, drag:.2, age:-1.5-rand()*1.2 });
+    }
+    if (e.wet) for (let i=0;i<14;i++) { const a = i*.449; this.spout(x+Math.cos(a)*R*(.35+(i%2)*.4),z+Math.sin(a)*R*(.35+(i%2)*.4),3.4); }
+    for (let i=0;i<(e.wet ? 8 : 30);i++) {
+      const a = i*2.4, d = R*(.12+.86*Math.sqrt(rand()));
+      this.wait = .5+rand()*.9;
+      this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,1.7+rand()*2.2,(space ? 3 : 6)+rand()*(space ? 3 : 6),space);
     }
     this.wait = 0;
-    for (let i=0;i<46;i++) {
-      const a = i*2.4, v = R*(.5+rand()*.9);
-      this.emit(NEEDLE,x,1.2,z,.1+rand()*.08,0,1.3+rand()*.8,i%3 ? tint : 0xffffff,1,.9,Math.cos(a)*v,7+rand()*15,Math.sin(a)*v,13);
+    for (let i=0;i<80;i++) {
+      const a = i*2.4, v = R*(.5+rand()*1.3);
+      this.emit(NEEDLE,x,1.2,z,.12+rand()*.12,0,1.5+rand()*1.2,i%3 ? tint : 0xffffff,1,.9,Math.cos(a)*v,8+rand()*20,Math.sin(a)*v,13);
     }
-    this.debris.burst(x,1,z,54,11,.5,this.base);
+    this.debris.burst(x,1,z,90,16,.6,this.base,9);
     if (space) {
-      for (let j=0;j<11;j++) {
-        this.emit(WAVE,x,.6+j*1.5,z,R*.62,-R*.3,1.1,0x6fddff,.84,1,0,3).age = -j*.038;
-        this.emit(HALO,x,1+j*2.1,z,R*.55,1,.85,0x3fcfff,.92,1,0,5).age = -j*.019;
+      for (let j=0;j<16;j++) {
+        this.emit(WAVE,x,.6+j*1.9,z,R*.74,-R*.36,1.3,0x6fddff,.9,1,0,3).age = -j*.038;
+        this.emit(HALO,x,1+j*2.5,z,R*.7,1,1,0x3fcfff,1,1,0,5).age = -j*.019;
       }
-      for (let i=0;i<34;i++) {
-        const a = rand()*6.28, d = R*(.15+rand()*.85), p = this.emit(FLAT+ARC,x+Math.cos(a)*d,.4,z+Math.sin(a)*d,3.4+rand()*3.4,0,.16+rand()*.16,0xaeeaff,1,1);
-        p.wide = .34; p.turn = 0; p.age = -rand()*1.9;
+      for (let i=0;i<70;i++) {
+        const a = rand()*6.28, d = R*(.15+rand()*1.05), p = this.emit(FLAT+ARC,x+Math.cos(a)*d,.4,z+Math.sin(a)*d,3.8+rand()*5,0,.16+rand()*.2,0xaeeaff,1,1);
+        p.wide = .34; p.turn = 0; p.age = -rand()*3.4;
       }
-      return;
     }
-    // The stem climbs out of the fire and rolls into a cap.
-    for (let i=0;i<15;i++) {
-      const h = i*.95;
-      this.cloud('puff',x+.5*Math.sin(i*2),h+.6,z,R*.17,3.6+rand()*.6,smoke,{ growth:R*.07, vx:.3, vy:1.4, age:-.25-i*.05 });
-      if (i%2) this.cloud('air',x+.4*Math.sin(i*3),h+.8,z,R*.15,1.8,smoke,{ vy:2, heat:1.3, age:-.2-i*.05 });
-    }
-    for (let i=0;i<20;i++) {
-      const a = i*2.39996, d = R*(.1+.27*Math.sqrt(i/20)), h = 13.5+rand()*3.2;
-      this.cloud('air',x+Math.cos(a)*d,h,z+Math.sin(a)*d,R*(.2+rand()*.06),3.9+rand()*1.1,smoke,{ growth:R*.09, vx:Math.cos(a)*1.5+.3, vz:Math.sin(a)*1.1, vy:1.25, heat:1.35, age:-.72-rand()*.3 });
-    }
-    for (let i=0;i<14;i++) {
-      const a = i*.449;
-      this.cloud('puff',x+Math.cos(a)*R*.34,12.4,z+Math.sin(a)*R*.34,R*.15,4.6+rand(),smoke,{ growth:R*.13, vx:Math.cos(a)*1.7+.3, vz:Math.sin(a)*1.3, vy:1, age:-1.15-rand()*.2 });
+    // What was thrown up comes down again, still burning.
+    for (let i=0;i<90;i++) {
+      const a = rand()*6.28, d = R*1.5*Math.sqrt(rand());
+      this.emit(SPARK,x+Math.cos(a)*d,12+rand()*20,z+Math.sin(a)*d,.22+rand()*.26,0,3+rand()*2.4,space ? i%3 ? 0x6fd8ff : 0xe6fbff : i%3 ? 0xff7a22 : 0xffc868,.95,.95,.7+rand()*.8,-3.4-rand()*3,(rand()-.5)*.8).age = -1-rand()*(space ? 2 : 5);
     }
   }
 
@@ -579,15 +596,17 @@ export class Effects {
       // The beam leaves the needle of the aerial.
       const y=elevation(a)+(cold && a.kind==='super' ? AERIAL : a.spec.height*.78);
       if (a.spec.gun==='nuke') {
-        const lift=ascent(t), h=1.25+lift;
-        if (lift<48) {
-          const length=Math.min(7.4,h-.18);
-          this.column(a.x,a.z,h-length,h,1.03,0xff6e14,pitch);
-          this.sprites.draw(HALO,a.x,h,a.z,5.5,5.5,0,0xff8c25,.95,1);
+        const lift=ascent(t), h=BELLS+.3+lift, burn=clamp((LAUNCH_TIME-t)*4,0,1)*(1+Math.sin(now*83)*.07);
+        if (lift<60) {
+          const length=Math.min(12.5*burn,h-.12);
+          this.column(a.x,a.z,h-length,h,1.95*burn,0xff5a10,pitch);
+          this.column(a.x,a.z,h-length*.55,h,1.05*burn,0xffd890,pitch);
+          this.sprites.draw(HALO,a.x,h-.5,a.z,11*burn,11*burn,0,0xff8420,.95,1);
+          this.shake=Math.max(this.shake,.16*(1-lift/60));
           if (dt>0) {
             const dx=Math.sin(now*74), dz=Math.cos(now*74);
-            for (let i=4;i>=0;i--) this.plumes.trace(p,FUMES.lift,a.x,.6+ascent(t+dt*i/5),a.z,dt*i/5);
-            if (lift<11) this.volumes.add('puff',a.x+dx,.8,a.z+dz,1.1,1.9,0xc4b7a4,{ growth:2.4, opacity:.85, vx:dx*8, vy:.4, vz:dz*8, drag:1.4 });
+            for (let i=4;i>=0;i--) this.plumes.trace(p,FUMES.lift,a.x,BELLS-.4+ascent(t+dt*i/5),a.z,dt*i/5);
+            if (lift<16) for (const k of [1,-1]) this.volumes.add('puff',a.x+dx*k*1.4,.8,a.z+dz*k*1.4,1.6,2.6,0xc4b7a4,{ growth:3.1, opacity:.88, vx:dx*k*13, vy:.6, vz:dz*k*13, drag:1.3 });
           }
         }
       } else {
@@ -614,10 +633,11 @@ export class Effects {
       this.sprites.draw(HALO,p.x,.49,p.z,3+power*13,3+power*13,0,tint,1,1);
       if (dt>0 && t<.73) this.sparks(p.x,.44,p.z,3,7);
     } else if (!cold && t<1.65) {
-      const h=descent(t)+3.2;
-      this.column(p.x,p.z,h,h+5.5,.97,0xff8c33,pitch);
-      this.sprites.draw(HALO,p.x,h-2,p.z,4,4,0,0xff7023,.82,1);
-      if (dt>0) for (let i=4;i>=0;i--) this.plumes.trace(a,FUMES.dive,p.x,descent(t+dt*i/5)+7,p.z,dt*i/5);
+      const h=descent(t)+NOSE-BELLS-.2;
+      this.column(p.x,p.z,h,h+13,1.8,0xff7a20,pitch);
+      this.sprites.draw(HALO,p.x,h,p.z,8,8,0,0xff7023,.9,1);
+      this.sprites.draw(HALO,p.x,.5,p.z,(1-t/1.65)*16,(1-t/1.65)*12,0,0xff4a12,.7*(1-t/1.65),1);
+      if (dt>0) for (let i=4;i>=0;i--) this.plumes.trace(a,FUMES.dive,p.x,descent(t+dt*i/5)+NOSE,p.z,dt*i/5);
     }
   }
 
@@ -1166,6 +1186,10 @@ export class Effects {
     this.shake *= Math.exp(-(this.shake>.16 ? 6.5 : 11)*dt);
     // Marks that turn up in the fog of a place seen before would tell of a fight.
     for (const e of b.effects) if (b.lit(e) || !b.explored(e)) this.wound(e);
+    for (const e of b.effects) if ((e.gun === 'nuke' || e.gun === 'orbital') && e.type !== 'shot' && b.explored(e)) {
+      this.cataclysm.start({ x:e.x, y:this.height(e.x,e.z), z:e.z },e.size,e.gun === 'orbital',b.time);
+      if (!inView(e.x,e.z)) sound(e);
+    }
     for (const e of b.effects) if (inView(e.x,e.z) &&
       ((e.gun === 'nuke' || e.gun === 'orbital' || (!e.side && e.type === 'ruin')) ? b.explored(e) : b.lit(e))) {
       this.trigger(e);

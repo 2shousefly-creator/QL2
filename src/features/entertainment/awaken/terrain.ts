@@ -501,8 +501,11 @@ function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture,
       void main(){
         vec4 leaf=texture2D(plants,at);
         if(leaf.a<.012) discard;
-        vec3 c=pow(leaf.rgb/leaf.a,vec3(2.2))*look.x;
-        c.r*=1.+(look.x-1.)*.5;
+        float shade=abs(look.x);
+        vec3 c=pow(leaf.rgb/leaf.a,vec3(2.2))*shade;
+        c.r*=1.+(shade-1.)*.5;
+        // Burnt to charcoal by a superweapon.
+        if(look.x<0.) c=dot(c,vec3(.3,.5,.2))*vec3(.27,.21,.18);
         gl_FragColor=vec4(veil(c),1.);
         #include <colorspace_fragment>
         gl_FragColor=vec4(gl_FragColor.rgb,1.)*leaf.a*look.y;
@@ -513,19 +516,30 @@ function foliage(cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture,
   mesh.renderOrder = -1;
   // Clears the plot of a building of trees, bushes and stones, for good. What
   // stands right behind it goes too, as it would seem to grow on the roof.
-  const raze = (x: number, z: number, half: number, time: number) => {
+  const raze = (x: number, z: number, half: number, time: number, round = false) => {
     const gone: Card[] = [];
     cards.forEach((card,i) => {
       if (card.kind > SMALL || felled.array[i*4] < 1e9) return;
       const gap = half+(card.kind === TALL ? 1 : .35);
-      if (Math.abs(card.x-x) > gap || Math.abs(card.z-z) > gap) return;
+      if (Math.abs(card.x-x) > gap || Math.abs(card.z-z) > gap || (round && Math.hypot(card.x-x,card.z-z) > gap)) return;
       (felled.array as Float32Array).fill(time,i*4,i*4+4);
       gone.push(card);
     });
     if (gone.length) felled.needsUpdate = true;
     return gone;
   };
-  return { mesh, raze };
+  // Trees too large to fall stay in the way, burnt black.
+  const char = (x: number, z: number, radius: number) => {
+    const tint = geo.attributes.mood as T.BufferAttribute;
+    let some = false;
+    cards.forEach((card,i) => {
+      if (tint.getX(i*4) < 0 || Math.hypot(card.x-x,card.z-z) > radius) return;
+      for (let k=0;k<4;k++) tint.setX(i*4+k,-tint.getX(i*4+k));
+      some = true;
+    });
+    if (some) tint.needsUpdate = true;
+  };
+  return { mesh, raze, char };
 }
 
 // Coarse map of who stands where. Crowns fade over troops on the march so
@@ -731,6 +745,13 @@ export class Canyon {
       if (fresh) this.felled.push(...cards);
       this.shades.push({ cards, at:fresh ? time+.3 : time });
     }
+  }
+
+  // Nothing small is left standing inside the blast of a superweapon.
+  burn(x: number, z: number, radius: number, time: number) {
+    this.plants.char(x,z,radius);
+    const cards = this.plants.raze(x,z,radius,time,true);
+    if (cards.length) this.shades.push({ cards, at:time+.3 });
   }
 
   dispose() {

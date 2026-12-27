@@ -1,10 +1,11 @@
 import {
-  BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, X, Z,
+  BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
   MINE_RADIUS, MINE_TIME, afloat, mounts, viewAngle, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   type Base, type Faction, type Gun, type Kind, type Point, type Profile, type Side, type Unit,
 } from './arsenal';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
+import { Drops } from './drops';
 import { Enemy } from './enemy';
 import type { Field } from './fields';
 import { CHASE, WATCH, keepPosts } from './garrison';
@@ -165,6 +166,8 @@ export class Battle {
   readonly relays: Relay[];
   readonly camps: Camp[];
   readonly crates: (Point & { control: number; respawn: number })[];
+  // The crates of a gathering mission, which take the place of ordinary ones.
+  readonly drops: Drops | null;
   actors: Actor[] = [];
   shots: Shot[] = [];
   mines: Mine[] = [];
@@ -197,7 +200,7 @@ export class Battle {
   constructor(readonly setup: Setup, saved?: Frozen) {
     const plan = this.plan = missionOf(setup);
     this.goal = plan.goal;
-    this.tempo = (setup.edition ?? 1) > 4 ? tempoOf(plan,setup.edition!) : CALM;
+    this.tempo = (setup.edition ?? 1) > 4 ? tempoOf(plan,setup.edition!,setup.faction === 'kc' ? 'ld' : 'kc') : CALM;
     this.field = fieldOf(plan,setup.edition ?? 1);
     this.land = new Landscape(this.field,setup.seed);
     this.paths = new Paths(this.land);
@@ -205,7 +208,8 @@ export class Battle {
     this.grid = new ConstructionGrid(this.land);
     this.relays = this.field.sites.map(p => ({ ...p, guards: [], owner: null, contender: null, seconds: 0, contested: false }));
     this.camps = this.field.camps.map(p => ({ ...p, garrison: [], cleared: false }));
-    this.crates = this.field.crates.map(p => ({ ...p, control: 0, respawn: 0 }));
+    this.drops = plan.goal.type === 'supply' && plan.goal.cargo ? new Drops(this,plan.goal.cargo) : null;
+    this.crates = this.drops ? [] : this.field.crates.map(p => ({ ...p, control: 0, respawn: 0 }));
     this.factions = [setup.faction, setup.faction === 'kc' ? 'ld' : 'kc'];
     this.rankBonus = setup.rank * 3;
     this.ai = difficulty(plan.index);
@@ -296,7 +300,41 @@ export class Battle {
   reserved(side: Side) {
     let total = this.armies[side].count;
     for (const a of this.actors) if (a.side === side) for (const k of a.queue) total += SPECS[k].qs;
+    return total+this.magazine(side);
+  }
+
+  // The part of the army that a superweapon ties up, from the order until the
+  // shot has gone off or its building is lost.
+  magazine(side: Side) {
+    let total = 0;
+    for (const a of this.actors) if (a.side === side && a.armed && !a.guardPost && alive(a)) total += WARHEAD.qs;
     return total;
+  }
+
+  armError(a: Actor) {
+    if (a.kind !== 'super' || !ready(a)) return 'Chưa sẵn sàng';
+    if (a.armed) return 'Đã đăng ký';
+    if (this.reserved(a.side) + WARHEAD.qs > this.cap(a.side)) return 'Không đủ quân số';
+    if (this.armies[a.side].cash < WARHEAD.cost) return 'Thiếu tiếp tế';
+    return '';
+  }
+
+  // Order a shot for a superweapon. It is loaded over the next minutes.
+  arm(a: Actor) {
+    const error = this.armError(a);
+    if (error) return error;
+    this.armies[a.side].cash -= WARHEAD.cost;
+    a.armed = true;
+    a.cooldown = a.spec.cycle;
+    return '';
+  }
+
+  // Take the order back while it is still being loaded.
+  unload(a: Actor) {
+    if (!a.armed || a.cast || a.cooldown <= 0 || a === this.prize) return;
+    this.armies[a.side].cash += WARHEAD.cost;
+    a.armed = false;
+    a.cooldown = 0;
   }
 
   blueprint(kind: Base) {
@@ -410,6 +448,7 @@ export class Battle {
     if (a.side || a.spec.speed || a.kind === 'hq' || !alive(a)) return 'Không thể phá dỡ';
     const refund = this.salvage(a);
     while (a.queue.length) this.cancel(a);
+    this.unload(a);
     this.armies[0].cash += refund;
     destroy(this,a);
     this.armies[0].losses--;
@@ -512,6 +551,7 @@ export class Battle {
       a.salvoEnd = 0;
     }
     const destinations = formation(units,p,this.paths,this.actors);
+    this.drops?.around(destinations);
     for (const a of units) {
       const point = destinations.get(a)!;
       a.detour = null;
@@ -675,7 +715,7 @@ export class Battle {
       const hq = this.hqs[side];
       let income = hq && ready(hq) ? hqIncome(hq.spec,hq.tier) : 0;
       for (const r of this.relays) if (r.owner === side) income += SITE_INCOME;
-      income *= this.tempo.income*(side ? supplied(this.tempo,this.time)*this.ai.wealth : 1);
+      income *= this.tempo.income*(side ? supplied(this.tempo,this.time)*this.ai.wealth*this.tempo.purse : 1);
       this.armies[side].income = Math.round(income);
     }
   }
@@ -762,7 +802,7 @@ export class Battle {
     const guards = this.actors.filter(a => a.side === GUARD && ready(a));
     const ranks = this.actors.filter(a => a.kind === 'ares' && ready(a));
     for (const a of this.actors) {
-      a.hidden = cloaked(this,a);
+      a.hidden = cloaked(this,a) && !this.drops?.exposes(a);
       // Three or more riflemen in close order cover each other.
       if (a.kind === 'ares') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2)**2).length >= 3;
       else if (a.kind === 'armadillo') a.wading = this.field.afloat(a.x,a.z);
@@ -1377,6 +1417,7 @@ export class Battle {
     advanceMines(this);
     this.recordSightings();
     this.capture();
+    if (!this.secured && this.winner == null) this.drops?.step();
     if (this.tick % 6 === 0) judge(this,6*STEP);
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {

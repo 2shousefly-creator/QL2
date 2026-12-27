@@ -1,14 +1,16 @@
 import * as T from 'three';
-import { SPECS, X, Z, descent, clamp, isShip, storey, type Kind, type Side, type Faction } from './arsenal';
+import { NOSE, SPECS, X, Z, descent, clamp, isShip, storey, type Kind, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
 import { STEP, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
 import { Birds } from './birds';
+import { Shipment } from './cargo';
 import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
 import type { Nature } from './nature';
 import { Effects } from './effects';
 import { Scars } from './scars';
+import { Wasteland } from './wasteland';
 import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
@@ -17,6 +19,7 @@ import { BoneStore, articulate, troupe, type Troupe } from './rig';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
+import { Strikes, type Aim } from './strike';
 import { Wakes } from './wake';
 
 type Batch = Troupe & { puppet: Puppet; fit: number };
@@ -80,6 +83,8 @@ export class Battlefield {
   private stroke = new SelectionStroke(this.bones.map);
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
   private mines: Minefield;
+  private shipment: Shipment | null = null;
+  private strikes: Strikes;
   // Rounds that have just left a gun, by the unit that fired them.
   private firing = new Map<Actor, Shot[]>();
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
@@ -87,6 +92,7 @@ export class Battlefield {
   private landscape: Canyon;
   private vfx: Effects;
   private scars: Scars;
+  private wasteland: Wasteland;
   private wakes: Wakes;
   private birds: Birds | null;
   private emphasis: Emphasis;
@@ -136,6 +142,7 @@ export class Battlefield {
     this.birds = reduced ? null : new Birds(this.scene,land.field,this.landscape.shared);
     const height = (x: number, z: number) => land.field.height(x,z);
     this.scars = new Scars(this.scene,scars,this.landscape.track,this.landscape.shared,wound,height);
+    this.wasteland = new Wasteland(this.scene,this.landscape.track,this.landscape.shared,wound,height);
     this.vfx = new Effects(this.scene,soil,volumes,height,this.scars);
     this.emphasis = new Emphasis(this.scene,lift);
     const dusk = new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false });
@@ -155,6 +162,7 @@ export class Battlefield {
       this.scene.add(shade);
     }
     this.mines = new Minefield(this.scene,this.material);
+    this.strikes = new Strikes(this.scene,land.field,this.landscape.sea);
     this.camera.rotation.x = -PITCH;
   }
 
@@ -299,7 +307,7 @@ export class Battlefield {
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
 
-  render(b: Battle, dt: number, delay: number, selected: Actor[], plan: Placement | null) {
+  render(b: Battle, dt: number, delay: number, selected: Actor[], plan: Placement | null, aim: Aim | null = null) {
     this.stroke.begin();
     this.marked.clear();
     for (const a of selected) {
@@ -311,6 +319,7 @@ export class Battlefield {
     this.landscape.update(b, now);
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
+    this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.smoulder(x,z,cold); });
     for (const card of this.landscape.felled) this.vfx.fell(card,b.land.field.biome);
     this.landscape.felled.length = 0;
     this.birds?.update(now, v);
@@ -319,9 +328,18 @@ export class Battlefield {
       if (this.wrecks.length >= 44) this.wrecks.shift();
       this.wrecks.push({ actor:e.wreck, start:now });
     }
+    for (const e of b.effects) if (e.type === 'impact' && (e.gun === 'nuke' || e.gun === 'orbital')) {
+      this.wasteland.add(e.x,e.z,e.size,e.gun === 'orbital',now);
+      this.landscape.burn(e.x,e.z,e.size*.94,now);
+    }
     this.draw(b,delay,plan);
+    if (b.drops) {
+      this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());
+      this.shipment.draw(b,now,v,this.vfx);
+    }
     this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
-    const shake = this.reduced ? 0 : this.vfx.shake;
+    this.vfx.cataclysm.draw(now,v,this.reduced,this.renderer);
+    const shake = this.reduced ? 0 : Math.max(this.vfx.shake,this.vfx.cataclysm.shake);
     v.shakeX = shake * Math.sin(now * 171);
     v.shakeZ = shake * Math.sin(now * 133);
     const cam = this.camera;
@@ -347,6 +365,7 @@ export class Battlefield {
 
     this.emphasis.finish();
     this.mines.draw(b,now,v);
+    this.strikes.draw(b,now,v.inView,aim);
     this.wakes.render(this.renderer,cam,v,SIN);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam,v.scale);
@@ -396,7 +415,7 @@ export class Battlefield {
     puppet.arm.write(this.bones.buffer,base);
     const m = this.transform, cast = a.cast!;
     m.rotation.set(Math.PI,0,0);
-    m.position.set(cast.x,descent(cast.end-now)+4.26,cast.z);
+    m.position.set(cast.x,descent(cast.end-now)+NOSE,cast.z);
     m.scale.setScalar(1);
     m.updateMatrix();
     mesh.setMatrixAt(index,m.matrix);
@@ -432,6 +451,7 @@ export class Battlefield {
     for (const geo of geometries) geo.dispose();
     this.landscape.dispose();
     this.wakes.dispose();
+    this.vfx.cataclysm.dispose();
     this.stroke.dispose();
     this.bones.dispose();
     this.depth.dispose();

@@ -7,7 +7,8 @@ import { supplied } from './tempo';
 
 // An enemy without a headquarters. Its troops come over the edge of the map
 // in columns, each with a character of its own, and between them scouts and
-// small parties that go for whatever is held the least.
+// small parties that go for whatever is held the least. Sieges have waves of
+// their own since the seventh edition, see onslaught.ts.
 
 // What a column is made of, as slots of the roster, and how large it is
 // compared to a mixed one.
@@ -54,7 +55,7 @@ function shore(b: Battle, a: Actor) {
 }
 
 // What a column marches on: the nearest flag it lost, or the player's base.
-function prey(e: Enemy, a: Actor): Point | null {
+export function prey(e: Enemy, a: Actor): Point | null {
   const {b} = e, hq = b.hqs[0];
   // Ships shell whatever their guns can reach from the water, and wait off
   // the nearest beach otherwise.
@@ -71,12 +72,18 @@ function prey(e: Enemy, a: Actor): Point | null {
   return best;
 }
 
-export function surge(e: Enemy) {
-  const {b,style} = e, i = b.plan.index, {type} = b.goal, {entries,gates} = b.field, siege = type === 'survive';
+// Whoever stands about goes on towards it.
+export function press(e: Enemy) {
+  const {b} = e;
   for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && !a.digs.length && canCommand(a)) {
     const goal = prey(e,a);
     if (goal) b.command([a],goal);
   }
+}
+
+export function surge(e: Enemy) {
+  const {b,style} = e, i = b.plan.index, {type} = b.goal, {entries,gates} = b.field, siege = type === 'survive';
+  press(e);
   const enter = (kind: Unit, n: number) => {
     const doors = isShip(kind) && gates.length ? gates : entries, gate = doors[n%doors.length];
     const p = b.vacancy(kind,isShip(kind) ? b.paths.of(kind).snap(gate) : gate,0,1);

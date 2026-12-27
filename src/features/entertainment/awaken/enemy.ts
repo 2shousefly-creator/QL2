@@ -2,11 +2,13 @@ import { CELL, GUARD, MINES, SITE_RADIUS, X, Z, artillery, clamp, dist2, isAA, i
 import { canCommand } from './aviation';
 import { alive, canHit, ready, seenBy, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
-import { cast } from './combat';
+import { cast, loaded } from './combat';
+import { WARNING, type Drops } from './drops';
 import { develop, mobilise } from './economy';
 import type { Grudge } from './garrison';
 import { Intel, force, strength } from './intel';
 import { LIT } from './recon';
+import { besiege } from './onslaught';
 import { surge } from './tide';
 
 // How the enemy goes about an attack. The small ones go on all the time: a
@@ -96,12 +98,13 @@ export class Enemy {
     this.intel.observe();
     mobilise(this);
     if (hq) this.lead(hq);
+    else if (b.tempo.waves) besiege(this);
     else surge(this);
   }
 
   // Without a headquarters nobody plans anything any more. Whoever is left
   // falls back to the buildings that still stand.
-  disband() { this.plots = []; this.scouts = []; }
+  disband() { this.plots = []; this.scouts = []; this.party = []; }
   private linger() {
     const {b} = this, {works} = b;
     for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && canCommand(a)) {
@@ -149,6 +152,74 @@ export class Enemy {
       for (const a of team) idle.splice(idle.indexOf(a),1);
       b.command(team,c);
     }
+  }
+
+  // Crates that come down one by one are a race. Most of the army does nothing
+  // else. It waits a little way behind the middle of the map, sets out
+  // together as soon as a place is marked, has it to itself or fights for it,
+  // and goes on to the next one from there. Against more than it can take on
+  // it stays back until it has grown, or goes for the crates nobody guards.
+  // Close to the end everybody goes.
+  private party: Actor[] = [];
+  private shy = 0;
+  private bold = false;
+  private contend(drops: Drops, free: Actor[]) {
+    const {b,intel} = this, {state:s} = drops, {index} = b.plan, home = b.field.homes[1], [camp,rear] = drops.camps;
+    const target = b.goal.type === 'supply' ? b.goal.crates : 0, last = Math.max(...b.score) >= target-4;
+    // Those who can take it, and gunships over their heads.
+    const able = free.filter(a => !a.cast && !a.digs.length && a.spec.group !== 4 && !isAA(a.kind) && a.hp > a.spec.hp*.3 && (a.spec.group === 3 || drops.takes(a)));
+    this.party = this.party.filter(a => able.includes(a));
+    const behind = Math.max(0,b.score[0]-b.score[1]-1), share = last || behind > 2 ? 1 : Math.min(.9,.6+index*.012), want = force(able)*share;
+    let sum = force(this.party);
+    for (const a of able.filter(a => !this.party.includes(a)).sort((p,q) => Number(p.spec.group === 3)-Number(q.spec.group === 3) || dist2(p,camp)-dist2(q,camp))) {
+      if (sum >= want) break;
+      sum += strength(a);
+      this.party.push(a);
+    }
+    const go = (units: Actor[], p: Point, gap: number, rush = false) => {
+      const late = units.filter(a => !(a.order && dist2(a.order.center ?? a.order,p) < 4) && (rush || !(a.target && dist2(a,p) < 20**2)) && (a.order || dist2(a,p) > gap**2));
+      if (late.length) b.command(late,p,null,rush);
+    };
+    // Whoever is still coming up joins the others behind the line, a good way
+    // behind it while the player's army is the stronger one.
+    const swift = b.factions[1] === 'kc', known = Math.max(intel.threat(s,45,40),intel.afield(45)*.75)*(1-Math.min(.5,behind*.08)), post = this.shy || known > sum ? rear : camp;
+    const up = this.party.filter(a => dist2(a,post) < 20**2 || dist2(a,camp) < 20**2 || dist2(a,s) < 42**2), coming = this.party.filter(a => !up.includes(a));
+    go(coming,post,16);
+    if (!s.live) { if (post === rear && !this.bold) go(up,post,16); return this.party; }
+    // How long it takes to see the mark.
+    if (b.time < s.at-WARNING+Math.max(0,6-index*.25)) return this.party;
+    if (b.time > this.shy) this.shy = 0;
+    const crew = up.filter(a => a.spec.air || drops.within(a)), there = crew.filter(a => dist2(a,s) < 34**2), own = force(crew), threat = intel.threat(s,30,8);
+    const hunted = there.some(a => a.target || b.time-a.lastHit < 3);
+    if (!last && there.length && threat > Math.max(400,force(there)*2) && (swift || !hunted)) {
+      // More than they can handle. The League is too slow to get away from
+      // a fight once it is in one, so it stands its ground.
+      this.shy = b.time+10;
+      this.bold = false;
+      go(there,rear,16,true);
+      return this.party;
+    }
+    // One strong column, or nobody: a few at a time only feed the player's
+    // army. As long as that is the stronger one, two quick ones try to get
+    // hold of what lies there unguarded. Once on its way it does not turn back
+    // for a trifle.
+    const bold = this.bold = last || (this.bold ? own > known*.5 : own > known*(swift ? .8 : .9) && own > sum*(swift ? .55 : .7));
+    const team = bold || hunted && !this.shy ? crew : threat > 0 || this.shy || !swift && intel.threat(s,45,40) > 0 ? [] : crew.filter(a => !a.spec.air && !a.target).sort((p,q) => Math.sqrt(dist2(p,s))/p.spec.speed-Math.sqrt(dist2(q,s))/q.spec.speed).slice(0,2);
+    // Two in the ring are enough, the others may stand around it.
+    const held = team.filter(a => !a.spec.air && dist2(a,s) < (SITE_RADIUS-1)**2).length > 1;
+    // Whoever has nothing to shoot at closes in on those who fight for it,
+    // or on where the shots come from.
+    const foes = !swift && team.length > 2 ? b.actors.filter(u => !u.side && alive(u) && seenBy(u,1) && dist2(u,s) < 34**2) : [], {struck} = this;
+    const shot = !swift && !foes.length && struck && struck.until > b.time && alive(struck.foe) && dist2(struck,s) < 40**2 ? struck : null;
+    const spare = team.filter(a => !a.target && dist2(a,s) < 40**2 && (!held || dist2(a,s) > (SITE_RADIUS-1)**2 || foes.length > 2)), parties = new Map<Actor,Actor[]>();
+    if (foes.length) for (const a of spare) {
+      const foe = foes.filter(u => canHit(a,u)).sort((p,q) => dist2(p,a)-dist2(q,a))[0];
+      if (foe && a.order?.focus !== foe) parties.set(foe,[...parties.get(foe) ?? [],a]);
+    } else if (shot) b.command(spare.filter(a => canHit(a,shot.foe) && !(a.order && dist2(a.order,shot) < 14**2)),shot);
+    for (const [foe,party] of parties) b.command(party,foe,foe);
+    go(foes.length || shot ? team.filter(a => !spare.includes(a)) : team,s,held && bold ? 24 : SITE_RADIUS-2);
+    if (!bold) go(crew.filter(a => !team.includes(a) && !(dist2(a,s) < 34**2 && !threat)),post,16);
+    return this.party;
   }
 
   private takeObjective(army: Actor[]) {
@@ -203,18 +274,17 @@ export class Enemy {
   private lead(hq: Actor) {
     const {b} = this, {ai,actors} = b, [target,home] = b.field.homes;
     develop(this,hq);
-    for (const a of actors) if (a.side === 1 && a !== b.prize && ready(a) && !a.cast && a.cooldown <= 0) {
-      if (a.kind === 'super') {
-        const mark = actors.find(u => !u.side && seenBy(u,1) && !u.spec.speed)
-          ?? actors.find(u => !u.side && seenBy(u,1) && !u.spec.air);
-        if (mark) cast(b, a, mark);
-      }
+    for (const a of actors) if (a.side === 1 && a !== b.prize && loaded(a)) {
+      const mark = actors.find(u => !u.side && seenBy(u,1) && !u.spec.speed)
+        ?? actors.find(u => !u.side && seenBy(u,1) && !u.spec.air);
+      if (mark) cast(b, a, mark);
     }
     const all = actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && canCommand(a));
     this.plots = this.plots.filter(p => this.direct(p,all));
     const busy = new Set(this.plots.flatMap(p => p.columns.flatMap(c => c.units)));
     this.explore(all.filter(a => !busy.has(a)));
     for (const s of this.scouts) busy.add(s.a);
+    if (b.drops) for (const a of this.contend(b.drops,all.filter(a => !busy.has(a)))) busy.add(a);
     const army = all.filter(a => !busy.has(a));
     if (this.defend(all,army)) return;
     // Shelled from out of sight, some of the army at home go to where it came
@@ -228,7 +298,7 @@ export class Enemy {
     }
     this.bury(army);
     this.perch(army);
-    if (b.goal.type === 'supply' && b.time > 12) this.forage(army);
+    if (b.goal.type === 'supply' && !b.drops && b.time > 12) this.forage(army);
     if (b.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
     // Whoever came through an attack and has nothing left to shoot at goes on
     // to the heart of the base. Those who took a flag stay there.

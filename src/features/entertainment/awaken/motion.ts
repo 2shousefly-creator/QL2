@@ -1,4 +1,4 @@
-import { BOW_GUNS, LAUNCH_TIME, LOFT, STRIKE_WARNING, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { BOW_GUNS, LAUNCH_TIME, LOFT, SPECS, ascent, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { elevation, type Actor } from './battle';
 import { Armature, type Ends, type Rig, type Vec } from './rig';
 
@@ -695,15 +695,15 @@ export class Puppet {
     if (part < 0) return;
     if (a.spec.gun === 'nuke') {
       const lift = ascent(a.cast ? a.cast.end - f.now : Infinity);
-      const reload = a.cast ? 1 : clamp(1 - a.cooldown / (a.spec.cycle - STRIKE_WARNING), 0, 1);
-      if (lift >= 60) arm.hide(part); else arm.set(part, 0, lift - (1 - reload) * 3, 0);
+      const reload = a.cast ? 1 : a.armed ? clamp(1 - a.cooldown / a.spec.cycle, 0, 1) : 0;
+      if (lift >= 60 || !a.armed) arm.hide(part); else arm.set(part, 0, lift - (1 - reload) * 3, 0);
       return;
     }
     if (a.spec.gun === 'orbital') {
       // The aerial never leaves its base: it climbs while the charge builds
       // up and turns faster and faster until the beam goes out.
       const left = a.cast ? a.cast.end - f.now : Infinity, power = clamp((LAUNCH_TIME - left) / 2.2, 0, 1);
-      const full = a.cast ? 1 : clamp(1 - a.cooldown / (a.spec.cycle - STRIKE_WARNING), 0, 1);
+      const full = a.cast ? 1 : a.armed ? clamp(1 - a.cooldown / a.spec.cycle, 0, 1) : 0;
       arm.set(part, 0, -.6 * (1 - ease(full)) + .012 * power * Math.sin(f.now * 60), 0, 0, f.now * .3 + 11 * power * power);
       return;
     }

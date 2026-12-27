@@ -64,6 +64,9 @@ export const zoneText = (span: number) => (span/CELL) + '×' + (span/CELL) + ' �
 // yards form a union, and losing one never removes another yard's coverage.
 export class ConstructionGrid {
   private mask = new Uint8Array(4*cols*rows);
+  // Where a crate of the mission is about to land. Nobody builds on it.
+  private clear: Point | null = null;
+  keep(p: Point | null) { this.clear = p; }
   private readonly terrain: string[];
   // The same for slipways, which may stand on either side of the waterline,
   // and for bastions, which float.
@@ -105,6 +108,8 @@ export class ConstructionGrid {
     if (!survey) return 'Bản đồ này không có biển';
     if (survey[i]) return survey[i];
     if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
+    const {clear} = this;
+    if (clear && Math.max(0,Math.abs(x-clear.x)-half)**2+Math.max(0,Math.abs(z-clear.z)-half)**2 < 16) return 'Vướng điểm thu thập';
     // Only a construction yard opens the sea for building.
     if (afloat) return this.mask[i] & (YARD << side) ? '' : NEEDS_YARD;
     return this.mask[i] & (1 << side) ? '' : OUTSIDE_ZONE;

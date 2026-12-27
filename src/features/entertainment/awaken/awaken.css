@@ -377,6 +377,13 @@
 .aw-queue[data-paused] .aw-portrait { filter: grayscale(.7) brightness(.7); }
 .aw-queue svg { position: absolute; right: 0; top: 0; width: 15px; height: 15px; border-radius: 0 0 0 6px; background: #a52b1f; }
 .aw-queue progress { position: absolute; left: 0; bottom: 0; }
+.aw-queue svg.aw-sigil { position: static; width: 42px; height: 42px; padding: 5px; border-radius: 8px; background: radial-gradient(#3a2a20,#14191e); }
+.aw-queue small { align-self: center; font-size: 13px; font-weight: 950; color: var(--sun); }
+.aw-warhead svg.aw-sigil { width: 58px; height: 58px; padding: 6px; }
+.aw-warhead[aria-disabled="true"] svg.aw-sigil { filter: grayscale(.8) brightness(.62); }
+.aw-card.aw-warhead svg.aw-sigil { width: auto; height: 0; flex: 1 1 0; min-height: 0; aspect-ratio: 1; padding: 3px; margin: 2px auto 0; }
+.aw-unit.aw-warhead .aw-queued { top: 5px; }
+.aw-lines svg.aw-sigil { width: 100%; height: 100%; padding: 6px 6px 12px; }
 .aw-barrack { grid-area: units; display: flex; gap: 6px; }
 .aw-unit {
   position: relative; flex-direction: row; flex-wrap: wrap; width: 82px; gap: 0 6px !important; padding: 2px 3px 5px !important;

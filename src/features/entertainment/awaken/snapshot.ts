@@ -18,6 +18,8 @@ export type Frozen = {
   fog: string[]; memories: [number, number, number][];
   // What the enemy was up to. Older saves have none.
   plots?: Fields[];
+  // The crate of a gathering mission.
+  drops?: Fields;
 };
 
 const plain = ['time','serial','tick','captured','globalRally','score','secured','armies'] as const;
@@ -66,7 +68,7 @@ export function freeze(b: Battle): Frozen {
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
     crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)),
-    enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), fog: b.scouts.map(s => squeeze(s.mask)),
+    enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
   // Writing one actor can reveal others that are gone but still referenced.
@@ -108,6 +110,14 @@ export function thaw(b: Battle, f: Frozen) {
     if (a.spec.size && a.hp > 0) Object.assign(a,snapBuilding(a.kind as Base,a));
   });
   (armies as Fields[]).forEach((army,i) => fill(b.armies[i],army));
+  // A superweapon used to load itself and took its part of the army as soon
+  // as it stood. What it was loading then counts as ordered.
+  f.actors.forEach((source,i) => {
+    const a = actors[i];
+    if (a.kind !== 'super' || source.armed !== undefined || a.hp <= 0) return;
+    a.armed = true;
+    if (!a.guardPost) b.armies[a.side].count -= 40;
+  });
   b.actors = f.field.map(i => actors[i]);
   f.hqs.forEach((i,side) => { b.hqs[side] = i == null ? null : actors[i]; });
   b.prize = f.prize == null ? null : actors[f.prize];
@@ -122,6 +132,7 @@ export function thaw(b: Battle, f: Frozen) {
   }
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   b.enemy.plots = (f.plots ?? []).map(p => unpack(p) as Plot);
+  if (b.drops && f.drops) { fill(b.drops.state,f.drops); b.grid.keep(b.drops.spot); }
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
   for (const [id,actor,time] of f.memories) b.recon.buildings.set(id,{ actor:actors[actor], time });
 }

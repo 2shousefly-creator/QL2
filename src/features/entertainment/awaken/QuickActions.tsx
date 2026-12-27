@@ -1,13 +1,14 @@
 import React from 'react';
 import { Ban } from 'lucide-react';
-import { ready, type Actor } from './battle';
-import { skillName } from './combat';
+import type { Faction } from './arsenal';
+import { ready } from './battle';
+import { loaded } from './combat';
 import type { Commander } from './commander';
 
 // Bespoke silhouettes keep the superweapons recognisable on small screens.
-function Emblem({ unit }: { unit: Actor }) {
-  const nuke = unit.kind === 'super' && unit.faction === 'kc';
-  return <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+export function Emblem({ faction }: { faction: Faction }) {
+  const nuke = faction === 'kc';
+  return <svg className="aw-sigil" viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
     {!nuke ? <>
       <ellipse cx="24" cy="36" rx="20" ry="7" stroke="#65dfff" strokeWidth="2"/>
       <ellipse cx="24" cy="36" rx="13" ry="4" fill="#3faaff" stroke="#e0fbff"/>
@@ -26,14 +27,14 @@ function Emblem({ unit }: { unit: Actor }) {
 export function QuickActions({ cmd }: { cmd: Commander }) {
   const own = cmd.b.actors.filter(a => !a.side && ready(a));
   const count = own.filter(a => a.noFire).length;
-  const skills = own.filter(a => skillName(a) && !a.cooldown && !a.cast);
+  const skills = own.filter(loaded);
   if (!count && !skills.length) return null;
   return <div className="aw-quick" role="group" aria-label="Lệnh nhanh">
     {skills.map(a => {
       const state = a.noFire ? 'Ngừng bắn' : '', label = a.spec.name + ' · ' + (state || 'Khai hỏa');
       return <button key={a.id} className="aw-shortcut" title={label} aria-label={label}
         data-super disabled={!!state} aria-pressed={cmd.mode === 'skill' && cmd.caster === a} onClick={() => cmd.quickSkill(a)}>
-        <Emblem unit={a}/><span>{state || 'Khai hỏa'}</span>
+        <Emblem faction={a.faction}/><span>{state || 'Khai hỏa'}</span>
       </button>;
     })}
     {!!count && <button className="aw-release" onClick={()=>cmd.toggleCease(true)}

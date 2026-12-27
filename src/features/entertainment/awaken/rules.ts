@@ -136,11 +136,17 @@ export function deploy(b: Battle) {
     fortify(b,{ x:home.x+9*field.facing(1), z:home.z },[],b.tempo.guns,b.tempo.guard,false);
     b.obstacles();
   }
+  if (b.drops) for (let i=0;i<b.tempo.van;i++) {
+    const kind = ROSTER[b.factions[1]][[0,3,1,0,4,3][i%6]], [camp] = b.drops.camps;
+    const p = SPECS[kind].hq > 1+Math.floor(plan.index/8) ? null : b.vacancy(kind,{ x:camp.x+(Math.floor(i/3)-1)*4*field.facing(0), z:camp.z+(i%3-1)*4 });
+    if (p) b.spawn(kind,1,p.x,p.z);
+  }
   if (goal.type === 'hunt') {
     // The silo stands behind the headquarters and counts down from the start.
     const home = field.homes[1];
     const p = b.grid.clearing('super',{x:home.x-9*field.facing(1),z:home.z-8*field.facing(1)});
     const silo = b.prize = guard(b,'super',1,p,p,Math.PI);
+    silo.armed = true;
     silo.cooldown = goal.seconds+(b.tempo.relaunch ? 0 : 30);
     b.obstacles();
   }
@@ -150,7 +156,8 @@ export function deploy(b: Battle) {
     if (goal.type === 'storm') {
       site.owner = 1;
       fortify(b,site,site.guards,guns+1);
-    } else neutral(b,site);
+    // Nobody holds the flags in between while both armies race for crates.
+    } else if (!b.drops) neutral(b,site);
   }
 }
 
@@ -168,7 +175,6 @@ function bombard(b: Battle, silo: Actor) {
   }
   if (!mark) return;
   cast(b,silo,mark);
-  silo.cooldown = b.tempo.relaunch*Math.max(.5,1-b.enemy.drafts*.04);
 }
 
 // Decide whether the mission is over. Losing a headquarters ends it at the
@@ -261,6 +267,7 @@ export function targetsOf(b: Battle): (Point & { radius: number; done: boolean }
     case 'trek': return [{ ...b.field.exit!, radius:exitRadius(b), done:false },
       ...b.camps.filter(c => !c.cleared).map(c => ({ x:c.x, z:c.z, radius:4, done:false }))];
     case 'hunt': return b.prize ? [{ x:b.prize.x, z:b.prize.z, radius:6, done:false }] : [];
+    case 'supply': return b.drops?.spot ? [{ ...b.drops.spot, radius:SITE_RADIUS, done:false }] : [];
     default: return [];
   }
 }

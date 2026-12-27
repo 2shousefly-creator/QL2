@@ -1,13 +1,14 @@
-import { clamp, ROSTER, SPECS, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { clamp, ROSTER, SPECS, WARHEAD, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
 import { armOf, loadCall, storeCall, type Arm } from './callup';
-import { cast, skillName } from './combat';
+import { cast, loaded, skillRadius } from './combat';
 import { alive, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { targetsOf } from './rules';
 import { View, COS, SIN } from './view';
 import type { AudioBus } from './audio';
+import { Sightings } from './sightings';
 import { freeze, storeMatch, type Saved } from './snapshot';
 
 type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | null;
@@ -26,7 +27,7 @@ export class Commander {
   private quickCaster: Actor | null = null;
   get caster() {
     const available = (a: Actor) => !a.side && !a.noFire && a.stance !== 'silent' &&
-      !!skillName(a) && ready(a) && !a.cast && !a.cooldown;
+      loaded(a);
     if (this.quickCaster) return available(this.quickCaster) ? this.quickCaster : undefined;
     return this.selected.find(available);
   }
@@ -45,6 +46,12 @@ export class Commander {
       this.aimPoint = null;
       this.b.notify('Chưa thể ngắm vào sương đen • Hãy trinh sát trước');
     } else this.aimPoint = p;
+  }
+
+  // Where the superweapon would hit if it was fired now.
+  get strike() {
+    const a = this.mode === 'skill' ? this.caster : undefined, p = this.aimPoint;
+    return a?.kind === 'super' && p ? { x:p.x, z:p.z, radius:skillRadius(a), space:a.faction === 'ld' } : null;
   }
 
   activate() {
@@ -122,6 +129,7 @@ export class Commander {
   // When each target was pointed out, for the sight that closes in on it.
   readonly called = new WeakMap<Actor,number>();
   rallied = -9;
+  readonly sightings = new Sightings();
   paused = true;
   private previousTap: { at: number; cursor: Cursor; unit: Actor | null } | null = null;
   private pendingMove?: number;
@@ -290,6 +298,22 @@ export class Commander {
     this.select(group);
   }
 
+  // Those of them the player is looking at. Rendering includes an overscan
+  // margin, so this goes by the projected position.
+  onScreen(a: Actor) {
+    const v = this.view, x = v.screenX(a.x), y = v.screenY(a.z,elevation(a)+a.spec.height*.43);
+    return x >= 0 && x < v.width && y >= 0 && y < v.height;
+  }
+  here() {
+    const near = this.b.actors.filter(a => !a.side && a.spec.speed && alive(a) && this.onScreen(a));
+    const group = near.filter(a => this.call.has(armOf(a)!));
+    if (group.length) this.select(group);
+    else {
+      this.b.notify(near.length ? 'Các nhóm quân ở đây đã tắt trong Cài đặt chọn Tất Cả' : 'Không có quân trong màn hình');
+      this.refresh();
+    }
+  }
+
   // Fighters on the runway, fuelled and ready to go.
   get jets() { return this.b.actors.filter(a => !a.side && a.spec.group === 4 && waiting(a)); }
   // Each touch adds a fighter to the flight or takes it out again.
@@ -323,6 +347,21 @@ export class Commander {
   enlist(kind: Unit) {
     const shop = this.workshopFor(kind);
     if (shop) this.train(kind,shop);
+  }
+  // The superweapon that takes the next order for a shot.
+  get silo() { return this.b.actors.find(a => !a.side && a.kind === 'super' && ready(a)); }
+  arm() {
+    const a = this.silo;
+    if (!a) return;
+    const error = this.b.arm(a);
+    if (error) this.b.notify(error === 'Không đủ quân số' ? 'Cần ' + WARHEAD.qs + ' QS trống' : error,1.6);
+    else { this.audio.ping(); this.b.notify('Đang nạp ' + WARHEAD.name[a.faction]); }
+    this.refresh();
+  }
+  unload() {
+    if (this.silo) this.b.unload(this.silo);
+    this.audio.ping();
+    this.refresh();
   }
   // Takes back the last one ordered, from the longest line.
   dismiss(kind: Unit) {
@@ -543,18 +582,11 @@ export class Commander {
     if (this.menu || this.mode === 'box') { this.cancel(); return; }
     if (!this.mode && !this.placement && !this.right && !this.adding && last && now-last.at <= DOUBLE_TAP_MS) {
       if (!found && !last.unit && Math.hypot(cursor.x-last.cursor.x,cursor.y-last.cursor.y) <= 30) {
-        this.all();
+        this.here();
         return;
       }
       if (found && found === last.unit && !found.side && found.spec.speed) {
-        // Rendering includes an overscan margin. Selection uses the actual
-        // projected position, accounting for aircraft height.
-        const v = this.view;
-        const group = this.b.actors.filter(a => {
-          if (a.side || a.kind !== found.kind || !alive(a)) return false;
-          const x = v.screenX(a.x), y = v.screenY(a.z,elevation(a) + a.spec.height*.43);
-          return x >= 0 && x < v.width && y >= 0 && y < v.height;
-        });
+        const group = this.b.actors.filter(a => !a.side && a.kind === found.kind && alive(a) && this.onScreen(a));
         if (!group.includes(found)) group.push(found);
         this.select(group);
         return;

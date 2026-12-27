@@ -29,7 +29,7 @@ const EDGE = 3.4, BROADSIDE = 1.15;
 export function mannequin(kind: Kind, faction: Faction, spec: Profile): Actor {
   const turrets = combatState(kind,spec).turrets.map(t => ({ ...t }));
   return {
-    box: footprint(kind,spec.radius), ...combatState(kind,spec), turrets, faction, buildTime: 0, upgrading: 0, id: 1, side: 0, kind, spec,
+    box: footprint(kind,spec.radius), ...combatState(kind,spec), turrets, armed: kind === 'super', faction, buildTime: 0, upgrading: 0, id: 1, side: 0, kind, spec,
     x: 0, z: 0, oldX: 0, oldZ: 0, stepX: 0, stepZ: 0, radius: spec.radius, tier: 5, stance: 'free', assisting: false, guardPost: null,
     hp: spec.hp, build: 0, yaw: 0, aim: 0, oldYaw: 0, oldAim: 0, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0,
     repairing: false, rally: null, queue: [], production: 0, target: null, order: null, next: null, navigateAt: 0, scanAt: 0,

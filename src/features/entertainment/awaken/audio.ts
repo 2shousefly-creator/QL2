@@ -9,6 +9,8 @@ const sounds = {
   heavy: [.95, 62, 1, .42, .09, 4.8],
   blast: [1.2, 74, 1, .3, .064, 5.2],
   boom: [2.2, 46, 1, .42, .034, 4.4],
+  // The end of a base: a long roll that shakes the speakers.
+  doom: [7, 30, 1, 1, .016, 3.1],
   thud: [.42, 64, .6, .3, .3, 5.4],
   engine: [.75, 210, .34, .62, .2, 3.6],
   splash: [.95, 58, .5, .62, .3, 4.2],
@@ -17,7 +19,7 @@ const sounds = {
   ping: [.12, 752, .28, 0, .34, 5.4],
 } as const;
 type Sound = keyof typeof sounds;
-const LARGE: readonly Sound[] = ['blast','boom','heavy'];
+const LARGE: readonly Sound[] = ['blast','boom','heavy','doom'];
 
 // Render the transients once. Every weapon reuses the buffers and only needs
 // a short source node, gain and stereo panner when it fires within the view.
@@ -104,6 +106,7 @@ export class AudioBus {
     if (light || gun === 'sniper') { this.play('thud',pan,.4); return; }
     this.play(gun === 'mine' || gun === 'fusion' || gun === 'nuke' || gun === 'orbital' || gun === 'bomb' ? 'boom' : gun === 'torpedo' ? 'splash' : 'blast',pan);
     if (gun === 'torpedo') this.play('blast',pan,.8);
+    if (gun === 'nuke' || gun === 'orbital') { this.play('doom',pan*.3,1.9); this.play('heavy',pan,1.3); }
   }
 
   suspend() { void this.ctx?.suspend().catch(() => {}); }

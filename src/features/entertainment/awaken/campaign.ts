@@ -1,6 +1,6 @@
 import type { Base, Faction } from './arsenal';
 import { Field, layouts, type Biome, type LayoutName } from './fields';
-import type { Goal, GoalType, Style } from './goals';
+import { CARGOES, type Goal, type GoalType, type Style } from './goals';
 import { JOURNEYS } from './journeys';
 import { oldRow } from './legacy';
 
@@ -59,14 +59,17 @@ export const LENGTH = journeys.kc.missions.length;
 
 // The second edition took missions to the sea, the third brought cover and
 // hills to climb, the fourth gave each army its own journey, the fifth set the
-// tempo of every mission and the sixth lets the enemy grow for as long as a
-// match goes on. A match is finished on the map and under the terms it was
-// started on, whatever has changed since.
-export const EDITION = 6;
+// tempo of every mission, the sixth lets the enemy grow for as long as a match
+// goes on and in the seventh both armies race for the crates of a mission one
+// by one. A match is finished on the map and under the terms it was started
+// on, whatever has changed since.
+export const EDITION = 7;
 export function missionOf({mission,edition,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition && edition > 3) {
     const plan = journeys[faction].missions[mission];
-    return edition > 4 ? plan : { ...plan, goal:oldRow(mission,edition)[2] };
+    // Crates used to be scattered all over the map, all of the same kind.
+    const goal = edition < 7 && plan.goal.type === 'supply' ? { type:'supply', crates:plan.goal.crates } as const : plan.goal;
+    return { ...plan, goal:edition > 4 ? goal : oldRow(mission,edition)[2] };
   }
   const [name,layout,goal,style,biome] = oldRow(mission,edition);
   return { index:mission, name, chapter:Math.floor(mission/CHAPTER), layout, goal, style, biome:biome!, seed:7001+mission*613, flip:mission%2 === 1,
@@ -84,12 +87,12 @@ export function goalText(goal: Goal) {
     case 'survive': return `Bảo vệ HQ trong ${clock(goal.seconds)}`;
     case 'trek': return `Đưa ${goal.units} đơn vị tới điểm rút` + (goal.seconds ? ` sau ${clock(goal.seconds)}` : '');
     case 'hunt': return `Phá siêu vũ khí trước ${clock(goal.seconds)}`;
-    case 'supply': return `Gom ${goal.crates} thùng hàng trước địch`;
+    case 'supply': return goal.cargo ? `Thu thập ${goal.crates} ${CARGOES[goal.cargo].name} trước địch` : `Gom ${goal.crates} thùng hàng trước địch`;
   }
 }
 export const naval = (m: MissionPlan) => !!layouts[m.layout] && 'sea' in layouts[m.layout];
 export const GOAL_NAMES: Record<GoalType, string> = {
-  raze: 'Phá hủy', storm: 'Công thành', hold: 'Chiếm giữ', survive: 'Phòng thủ', trek: 'Đột phá', hunt: 'Truy diệt', supply: 'Tiếp tế',
+  raze: 'Phá hủy', storm: 'Công thành', hold: 'Chiếm giữ', survive: 'Phòng thủ', trek: 'Đột phá', hunt: 'Truy diệt', supply: 'Thu thập',
 };
 
 // Quick wins earn the second medal. A defence is timed, so it is judged by

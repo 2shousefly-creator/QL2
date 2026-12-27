@@ -1,4 +1,4 @@
-import { BUILD_LIMIT, ROSTER, SPECS, seaborne, type Unit } from './arsenal';
+import { BUILD_LIMIT, ROSTER, SPECS, WARHEAD, seaborne, type Unit } from './arsenal';
 import { REPAIR_COST, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor } from './battle';
 import { profile } from './career';
 import type { Enemy } from './enemy';
@@ -40,10 +40,13 @@ export function develop(e: Enemy, hq: Actor) {
     if (!a.spec.speed && a.hp < a.spec.hp*.7 && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > (b.plan.index < 5 ? 45 : 18) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.5) b.repair(a);
   // A base without an army fills its ranks before it saves for anything.
   const troops = own.reduce((n,a) => n + (a.spec.speed ? a.spec.qs : 0),0);
-  if (b.time > 40 && troops < (growing ? Math.min(20+b.plan.index*.35+e.drafts*2,6+b.time/(24-b.plan.index*.12))*b.ai.ease : Math.min(16,5+b.time/35))*style.reserve && recruit(e,own,0)) return;
-  let reserve = 0;
+  if (b.time > (b.tempo.host > 1 ? 4 : 40) && troops < (growing ? Math.min(20+b.plan.index*.35+e.drafts*2,6+b.time/(24-b.plan.index*.12))*b.ai.ease*Math.sqrt(b.tempo.host) : Math.min(16,5+b.time/35))*style.reserve && recruit(e,own,0)) return;
+  // A shot for the superweapon is worth waiting for once there is an army.
+  const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed);
+  if (silo && !b.arm(silo)) return;
+  let reserve = silo && troops > Math.min(45,b.cap(1)*.4) ? WARHEAD.cost : 0;
   const next = upgradeOf(hq), summit = Math.min(5,b.tempo.summit+Math.floor(e.drafts/4));
-  if (next && level < summit && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
+  if (!reserve && next && level < summit && !hq.upgrading && elapsed > [0,130,340,615,850][level]) {
     reserve = next[0];
     if (!b.upgrade(hq)) return;
   }
@@ -86,8 +89,8 @@ function recruit(e: Enemy, own: Actor[], reserve: number) {
   // more were what remained.
   const guard = b.tempo.surge ? 0 : own.reduce((n,a) => n+(a.guardPost ? a.spec.qs : 0),0);
   const {ai,tempo} = b, long = tempo.surge ? Math.max(0,b.time-LONG)*.7 : 0;
-  const ranks = Math.max((ai.reserve*style.reserve + (Math.min(b.time,tempo.wane)-long)/ai.growth*(tempo.surge ? ai.ease : 1))*Math.min(1,supplied(tempo,b.time))+e.drafts*1.2,guard+ai.reserve*.7);
-  if ((tempo.surge ? b.reserved(1) : team.count) >= Math.min(b.cap(1),CROWD,Math.floor(ranks))) return false;
+  const ranks = Math.max((ai.reserve*style.reserve + (Math.min(b.time,tempo.wane)-long)/ai.growth*(tempo.surge ? ai.ease : 1))*Math.min(1,supplied(tempo,b.time))*tempo.host+e.drafts*1.2,guard+ai.reserve*.7);
+  if ((tempo.surge ? b.reserved(1)-b.magazine(1) : team.count) >= Math.min(b.cap(1),CROWD,Math.floor(ranks))) return false;
   const units: readonly Unit[] = ROSTER[b.factions[1]], n = style.roster.length;
   const aa = b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,units[6]) < 3+Math.floor(e.drafts/3);
   const menu = style.roster.map((_,j) => style.roster[(e.choice + j) % n]);
@@ -100,7 +103,7 @@ function recruit(e: Enemy, own: Actor[], reserve: number) {
   for (const slot of menu) {
     const k = units[slot], s = SPECS[k], producer = producers.find(a => a.kind === s.producer && a.tier >= s.tier);
     if (!producer || b.unitLimit(1,k) || s.group === 4 && b.fighters(1) >= b.capacity(1) ||
-        b.reserved(1) + s.qs > b.cap(1) - (level === 5 && !b.count(1,'super') ? SPECS.super.qs : 0)) continue;
+        b.reserved(1) + s.qs > b.cap(1) - (own.some(a => a.kind === 'super' && a !== b.prize && !a.armed) ? WARHEAD.qs : 0)) continue;
     if (team.cash < reserve + s.cost) return true;
     if (b.train(producer,k)) continue;
     e.choice = (e.choice+1) % n;

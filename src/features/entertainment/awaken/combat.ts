@@ -45,7 +45,7 @@ export const combatState = (kind: Kind, s: Profile) => ({
   burnUntil: 0, burn: 0, nextBurn: 0, burner: null as Actor | null, slow: 0,
   boost: 0, boostReady: 0, lift: 0, energy: JET_ENERGY, returning: false, landed: false,
   runway: null as Actor | null, bay: 0, patrol: null as Point | null, lastVictim: null as Actor | null, passUntil: 0,
-  noFire: false, cast: null as Cast | null, cooldown: kind === 'super' ? s.cycle : 0,
+  noFire: false, cast: null as Cast | null, armed: false, cooldown: 0,
   ...laterState(kind),
 });
 // Fields added after matches could already be saved. An older save starts
@@ -123,13 +123,15 @@ export function cloaked(b: Battle, a: Actor) {
   }
 }
 
+// Whether a superweapon has a shot ordered that is ready to go.
+export const loaded = (a: Actor) => a.kind === 'super' && ready(a) && a.armed && !a.cast && a.cooldown <= 0;
+
 // The superweapon is the only weapon the player aims and fires by hand.
 export function cast(b: Battle, a: Actor, p: Point) {
-  if (!ready(a) || a.cast || a.cooldown > 0 || !skillName(a)) return 'Chưa sẵn sàng';
+  if (!loaded(a)) return 'Chưa sẵn sàng';
   if (Math.abs(p.x) > X || Math.abs(p.z) > Z) return 'Ngoài biên chiến trường';
   if (a !== b.prize && !b.explored(p,a.side)) return 'Cần trinh sát vùng tối trước khi khai hỏa';
   a.cast = { x: p.x, z: p.z, end: b.time + STRIKE_WARNING, radius: skillRadius(a) };
-  a.cooldown = a.spec.cycle;
   if (!a.side) b.readyUntil = 0;
   b.notify('Cảnh báo • ' + a.spec.name + ' sẽ đánh sau ' + STRIKE_WARNING + ' giây', STRIKE_WARNING);
   return '';
@@ -641,6 +643,10 @@ export function advanceCombat(b: Battle, a: Actor) {
     fromX:a.x,fromY:0,fromZ:a.z,toX:p.x,toY:0,toZ:p.z,duration:5,age:5,bend:0,arc:0,
     mode:'area',speed:0,miss:false,launchRange:0,damage:a.spec.damage,splash:p.radius,target:null,pierce:0});
   a.cast = null;
+  // The launcher is empty again and its share of the army free. The one that
+  // is hunted never runs out.
+  if (a === b.prize && b.tempo.relaunch) a.cooldown = b.tempo.relaunch*Math.max(.5,1-b.enemy.drafts*.04);
+  else { a.armed = false; a.cooldown = 0; }
   return true;
 }
 

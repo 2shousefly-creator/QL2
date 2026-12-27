@@ -25,10 +25,19 @@ export class Intel {
   get buildings() { return [...this.seen.keys()].filter(a => a.spec.size); }
   get total() { return force([...this.seen.keys()]); }
 
-  // The strength it knows of around a place.
-  threat(p: Point, radius: number) {
+  // The strength it knows of around a place, or has seen there in the last
+  // few seconds.
+  threat(p: Point, radius: number, lately = Infinity) {
     let n = 0;
-    for (const [a,at] of this.seen) if (dist2(at,p) < radius**2) n += strength(a);
+    for (const [a,at] of this.seen) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately) n += strength(a);
+    return n;
+  }
+
+  // Troops seen lately that were out in the field and not at home.
+  afield(lately: number) {
+    const {b} = this, home = b.field.homes[0];
+    let n = 0;
+    for (const [a,at] of this.seen) if (a.spec.speed && b.time-at.time < lately && dist2(at,home) > 45**2) n += strength(a);
     return n;
   }
 

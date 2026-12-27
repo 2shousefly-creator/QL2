@@ -153,7 +153,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       overlay.height = Math.round(h * dpr);
       hud.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (cmd.paused) {
-        scene.render(b, 0, remaining, cmd.selected, cmd.placement);
+        scene.render(b, 0, remaining, cmd.selected, cmd.placement, cmd.strike);
         overlays(hud, cmd);
         minimap(radar, cmd, scene.fog);
         cmd.pin?.();
@@ -196,11 +196,12 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
         while (remaining >= STEP) { b.step(); remaining -= STEP; }
         cmd.cleanup();
         cmd.drive(dt);
-        scene.render(b, dt, remaining, cmd.selected, cmd.placement);
+        scene.render(b, dt, remaining, cmd.selected, cmd.placement, cmd.strike);
         overlays(hud, cmd);
         cmd.pin?.();
         if (stamp >= nextRadar) {
           nextRadar = stamp + 50;
+          cmd.sightings.update(b);
           minimap(radar, cmd, scene.fog);
         }
         if (stamp >= nextHud) {
