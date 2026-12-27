@@ -90,7 +90,7 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1)*heavy, wane:Infinity, heat:Math.max(270-index*1.2,390-index*20), surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : 1) } : calm;
   // A race for crates is won with troops, from the first minute on. The League
   // is slower on the way there: it needs more of them and a head start.
-  const [host,purse,van] = edition < 7 || goal.type !== 'supply' ? [1,1,0] : foe === 'kc' ? [Math.min(.84,.72+index*.01),1.3,0] : [index < 8 ? 3.2 : 2.4,1.5,layout === 'lagoon' ? 0 : index < 8 ? 8 : 5+Math.floor(index/5)];
+  const [host,purse,van] = edition < 7 || goal.type !== 'supply' ? [1,1,0] : foe === 'kc' ? index < 20 ? [.6,style === 'rush' ? 1.9 : 1.6,0] : [.8,1.3,0] : [index < 8 ? 3.2 : 2.4,1.5,layout === 'lagoon' ? 0 : index < 8 ? 8 : 5+Math.floor(index/5)];
   // Rockets of the Resistance are hard on a column of nothing but vehicles,
   // and there is no way around a post at sea.
   const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
