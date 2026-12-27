@@ -3,8 +3,9 @@ import { seed } from './mesh';
 
 // Smoke that a round draws behind it. The path flown is kept as one string
 // of marks and drawn as a single ribbon that faces the camera, so the trail
-// never falls apart into puffs. It leaves the nozzle thin and dense, swells
-// as it ages and thins out towards the tail.
+// never falls apart into puffs. It leaves the nozzle thin and dense and has
+// no outline anywhere: the air rolls it over, spreads it and thins it out
+// until nothing is left of the tail.
 const ROOM = 12000, N = 128;
 
 export type Fume = {
@@ -25,18 +26,20 @@ export type Fume = {
 interface Mark { x: number; y: number; z: number; time: number; way: number }
 interface Plume { marks: Mark[]; fume: Fume; start: number }
 
-// Four octaves of noise that repeat without a seam.
+// Noise that repeats without a seam: two fields with fine detail and two
+// smooth ones.
+const DETAIL = [[.46,.28,.17,.09],[.46,.28,.17,.09],[.6,.3,.1,0],[.6,.3,.1,0]];
 function billows() {
   const data = new Uint8Array(N*N*4), roll = seed(4127);
-  const layers = [4,9,19,41].map(cells => ({ cells, at:Float32Array.from({ length:cells*cells*2 },roll) }));
+  const layers = [4,9,19,41].map(cells => ({ cells, at:Float32Array.from({ length:cells*cells*4 },roll) }));
   const read = ({cells,at}: typeof layers[number], u: number, v: number, c: number) => {
     const x = u*cells, y = v*cells, i = Math.floor(x), j = Math.floor(y);
-    const p = (x-i)**2*(3-2*(x-i)), q = (y-j)**2*(3-2*(y-j)), k = (a: number, b: number) => at[((b%cells)*cells+a%cells)*2+c];
+    const p = (x-i)**2*(3-2*(x-i)), q = (y-j)**2*(3-2*(y-j)), k = (a: number, b: number) => at[((b%cells)*cells+a%cells)*4+c];
     return (k(i,j)*(1-p)+k(i+1,j)*p)*(1-q)+(k(i,j+1)*(1-p)+k(i+1,j+1)*p)*q;
   };
-  for (let i=0;i<N*N;i++) for (let c=0;c<2;c++) {
+  for (let i=0;i<N*N;i++) for (let c=0;c<4;c++) {
     const u = (i%N)/N, v = Math.floor(i/N)/N;
-    const n = read(layers[0],u,v,c)*.46+read(layers[1],u,v,c)*.28+read(layers[2],u,v,c)*.17+read(layers[3],u,v,c)*.09;
+    const n = layers.reduce((sum,layer,l) => sum+(DETAIL[c][l] && read(layer,u,v,c)*DETAIL[c][l]),0);
     data[i*4+c] = 255*Math.min(1,Math.max(0,(n-.22)/.56));
   }
   const map = new T.DataTexture(data,N,N,T.RGBAFormat);
@@ -45,6 +48,9 @@ function billows() {
   map.needsUpdate = true;
   return map;
 }
+
+// The ribbon is wider than the smoke looks, for its soft rims to run out in.
+const SOFT = 1.8;
 
 export class Plumes {
   private of = new WeakMap<object, Plume>();
@@ -93,17 +99,22 @@ export class Plumes {
             gl_FragColor=vec4(min(glow,vec3(1.3)),clamp(sheath*.35+core*.5,0.,1.));
             return;
           }
-          // The smoke rolls outwards while it slows down.
-          vec2 p=vec2(f.y*.12,f.y*.017+across*f.w);
-          float big=texture2D(noise,p-vec2(k.y*.03,0.)).r;
-          float fine=texture2D(noise,p*vec2(2.9,2.3)+vec2(k.y*.05,big*.09)).g;
-          float puff=big*.6+fine*.4, tip=1.-clamp(k.w,0.,1.);
-          float deep=sqrt(max(0.,1.-across*across-tip*tip));
-          // Billows eat into the rim only. The core always holds together.
-          float body=smoothstep(.02,mix(.5,.86,age),deep-(1.-puff)*mix(.4,.78,sqrt(age)));
-          float left=1.-age, alpha=body*abs(c.a)*left*left*(1.+age);
-          if(alpha<.004) discard;
-          vec3 rgb=c.rgb*(.76+.24*k.x*across+.55*(puff-.5)+.12*deep);
+          // The air rolls it over, sideways and along, the longer the more.
+          float open=1.-exp(-4.*age);
+          vec4 lazy=texture2D(noise,vec2(f.y*.045-k.y*.015,across*.15+f.y*.009));
+          float x=across+(lazy.b-.5)*.95*open, y=f.y+(lazy.a-.5)*2.2*open;
+          // Fresh smoke is drawn out along the flight. It curls once it stands.
+          float drawn=texture2D(noise,vec2(f.y*.04,across*.4)).b;
+          float curl=texture2D(noise,vec2(y*.13-k.y*.02,x*f.w*1.2+y*.021)).a;
+          float wisp=texture2D(noise,vec2(y*.31+k.y*.03,x*f.w*2.7-y*.03)).b;
+          float grain=mix(drawn,curl*.66+wisp*.34,smoothstep(0.,.28,age));
+          // Dense along the middle, and gone well before the ribbon ends.
+          float rim=1.-across*across, tip=smoothstep(0.,1.,clamp(k.w,0.,1.));
+          float deep=exp(-x*x*3.6)*rim*rim*(3.-2.*rim);
+          float thick=deep*mix(1.,.18+1.6*grain,.3+.55*open);
+          float left=1.-age, alpha=(1.-exp(-thick*abs(c.a)*2.6))*tip*left*sqrt(left);
+          if(alpha<.003) discard;
+          vec3 rgb=c.rgb*(.84+.17*k.x*x+.3*(grain-.5)+.07*deep);
           float burn=abs(k.z)*exp(-k.y*30.)*(.3+.7*deep);
           vec3 fire=vec3(1.25,.6,.19)*burn+vec3(.7,.62,.4)*burn*burn*deep;
           if(k.z<0.) fire=fire.bgr;
@@ -270,10 +281,12 @@ export class Plumes {
       return size*(.5+Math.min(1,t*life*9)*.5)+swell*(1-Math.exp(-3*t));
     };
     // Both ends are round once the round that drew the trail is gone.
-    const loose = Math.min(1,(this.clock-end)*5), first = broad(marks[0])*1.4, final = broad(last)*1.4*loose;
+    const loose = Math.min(1,(this.clock-end)*5), first = broad(marks[0])*2.4, final = broad(last)*2.4*loose;
     this.strip(marks,0,flat,(m,at,light) => {
       const age = Math.max(0,now-m.time), t = Math.min(1,age/life), open = 1-Math.exp(-3*t);
-      const half = broad(m)*(1+(.16*Math.sin(m.way*1.7)+.1*Math.sin(m.way*3.9))*open);
+      const wide = broad(m), half = wide*SOFT*(1+(.13*Math.sin(m.way*1.1)+.08*Math.sin(m.way*2.7))*open);
+      // The same smoke in more room is thinner.
+      const thin = (size/Math.max(size,wide))**.45;
       const rim = Math.min((m.way-start)/first,final > 0 ? (last.way-m.way)/final : 1);
       // Fire turns into smoke along its length, not before.
       const born = fire ? Math.max(loose,Math.min(1,Math.max(0,(last.way-m.way)/fire.long-.12)*1.5)) : 1;
@@ -281,7 +294,7 @@ export class Plumes {
         const k = (at+v)*4;
         flow[k] = v*2-1; flow[k+1] = m.way*fineness; flow[k+2] = t; flow[k+3] = .15*half*fineness+.04;
         look[k] = light; look[k+1] = age; look[k+2] = heat; look[k+3] = rim;
-        tone[k] = r; tone[k+1] = g; tone[k+2] = b; tone[k+3] = (shine ? -opacity : opacity)*born;
+        tone[k] = r; tone[k+1] = g; tone[k+2] = b; tone[k+3] = (shine ? -opacity : opacity)*born*thin;
       }
       return [half,flat ? 0 : (Math.sin(m.way*.61)+.6*Math.sin(m.way*1.37))*swell*.24*open];
     });

@@ -103,7 +103,8 @@ export class Volumes {
           first=frames.xy+uv;
           second=frames.zw+uv;
           paint=vec4(tone.rgb,look.w);
-          burn=vec2(sign(tone.w),0.);
+          // Loose smoke is told by where its sheet begins: it has no hard rims.
+          burn=vec2(sign(tone.w),step(${BOOKS.puff[0]}.,frames.y*${H}.+.5)*step(frames.y*${H}.+.5,${BOOKS.flame[0]}.));
         }`,
       fragmentShader: `
         varying vec2 first, second;
@@ -111,7 +112,12 @@ export class Volumes {
         flat varying vec2 burn;
         uniform sampler2D sheet;
         void main() {
-          vec3 s=mix(texture2D(sheet,first).rgb,texture2D(sheet,second).rgb,fract(paint.a));
+          vec3 s;
+          if(burn.y>.5) {
+            vec2 a=vec2(2.6,1.5)/vec2(${W}.,${H}.), b=vec2(-1.5,2.6)/vec2(${W}.,${H}.);
+            s=mix(texture2D(sheet,first+a).rgb+texture2D(sheet,first-a).rgb,texture2D(sheet,second+b).rgb+texture2D(sheet,second-b).rgb,fract(paint.a))*.5;
+            s.b*=mix(.45,1.,smoothstep(0.,.75,s.b));
+          } else s=mix(texture2D(sheet,first).rgb,texture2D(sheet,second).rgb,fract(paint.a));
           if(s.b<.012) discard;
           float strength=floor(paint.a);
           float heat=s.g*1.5*floor(strength/64.)/32.;

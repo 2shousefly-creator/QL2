@@ -122,7 +122,20 @@ export class Ground {
     const i = cell(p.x, p.z);
     if (this.solid[i] !== SOLID) return i;
     // The brow of a hill belongs to its top, never to the foot of the cliff.
-    return this.high?.[i] && this.seek(i,12,this.high) || this.seek(i,70) || i;
+    return this.high?.[i] && this.seek(i,12,this.high) || this.seek(i,24) || this.sweep(i);
+  }
+
+  // The closest open cell however far away it is: a fleet may be sent to a
+  // place deep inland.
+  private sweep(i: number) {
+    const x = i%W, z = Math.floor(i/W);
+    let best = Infinity, k = i;
+    for (let j=0;j<SIZE;j++) {
+      if (this.solid[j] === SOLID) continue;
+      const d = (j%W-x)**2+(Math.floor(j/W)-z)**2;
+      if (d < best) { best = d; k = j; }
+    }
+    return k;
   }
 
   private seek(i: number, limit: number, among?: Uint8Array) {

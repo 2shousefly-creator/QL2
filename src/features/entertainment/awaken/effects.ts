@@ -8,6 +8,7 @@ import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume } from './plumes';
+import { MISSILES, Missiles, makeOf } from './missiles';
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
 import type { Biome } from './fields';
@@ -17,10 +18,10 @@ import { Debris, Volumes, type Cloud } from './volumes';
 const MAX = 1650;
 // How high the needle on the aerial of the space system stands.
 const AERIAL = 4.5;
-const SHAPES = 15;
-const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, MISSILE = 8, QUAD = 9, BOMB = 10, ARC = 11,
+const SHAPES = 13;
+const CLOUD = 0, HALO = 1, FIRE = 2, BEAM = 3, WAVE = 4, CRATER = 5, SPARK = 6, TRACK = 7, QUAD = 8, ARC = 9,
   // A spark in flight, a lump of earth or stone and a leaf.
-  NEEDLE = 12, CLOD = 13, LEAF = 14;
+  NEEDLE = 10, CLOD = 11, LEAF = 12;
 
 // Noise is evaluated once, never per-fragment on a phone. Most of the sprites
 // are drawn with normal alpha. Hot particles add light in the same draw call.
@@ -61,7 +62,7 @@ function sprites() {
     const rib = Math.abs(y)/Math.max(.02,.5*Math.sqrt(Math.max(0,1-x*x))*(1-.35*x));
     alpha[LEAF] = Math.min(1,Math.max(0,(1-rib)*5));
     for (let s = 0; s < SHAPES; s++) {
-      if (s >= MISSILE && s <= ARC) continue;
+      if (s === QUAD || s === ARC) continue;
       const k = ((Math.floor(i / n) * SHAPES + s) * n + i % n) * 4;
       const light = 255 * (s === CLOD ? .66+.5*fbm-.36*y-.22*x : s === LEAF ? .8-.3*y+(Math.abs(y) < .06 ? .2 : 0) : .6 + .71 * fbm - .2 * y);
       data.data[k] = data.data[k + 1] = data.data[k + 2] = s === CLOUD || s === CLOD || s === LEAF ? Math.min(255,light) : 255;
@@ -69,32 +70,6 @@ function sprites() {
     }
   }
   ctx.putImageData(data, 0, 0);
-  // A slender missile: steel casing lit from above, swept fins, a painted
-  // band and a dark seeker. Soft shading instead of outlines.
-  ctx.save();
-  ctx.translate(MISSILE*n,64);
-  const metal = (top: number, dark: string, mid: string, light: string) => {
-    const g = ctx.createLinearGradient(0,-top,0,top);
-    g.addColorStop(0,mid); g.addColorStop(.28,light); g.addColorStop(.62,mid); g.addColorStop(1,dark);
-    return g;
-  };
-  const shape = (fill: string | CanvasGradient, ...points: number[]) => {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    for (let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1]);
-    ctx.closePath(); ctx.fill();
-  };
-  for (const q of [-1,1]) {
-    shape(q < 0 ? '#8b959c' : '#4c565e',5,q*13,3,q*38,13,q*38,33,q*13);
-    shape(q < 0 ? '#98a2a8' : '#59636b',70,q*13,75,q*27,81,q*27,92,q*13);
-  }
-  shape(metal(15,'#59646c','#aeb8be','#f2f5f6'),7,-14,94,-14,94,14,7,14);
-  shape('#22272b',2,-11,8,-13,8,13,2,11);
-  shape(metal(15,'#7c2a18','#c4472a','#ee8a63'),60,-14,69,-14,69,14,60,14);
-  shape(metal(15,'#30373c','#626d74','#a4aeb4'),30,-14,33,-14,33,14,30,14);
-  ctx.fillStyle = metal(15,'#23282c','#4b555c','#9ba6ad');
-  ctx.beginPath(); ctx.moveTo(94,-14); ctx.quadraticCurveTo(114,-11,125,0); ctx.quadraticCurveTo(114,11,94,14); ctx.closePath(); ctx.fill();
-  ctx.restore();
   // A suicide drone from above: crossed arms, four rotor discs, a warhead.
   ctx.save();
   ctx.translate(QUAD*n+64,64);
@@ -110,17 +85,6 @@ function sprites() {
   ctx.fillStyle = '#4c5638'; ctx.beginPath(); ctx.ellipse(0,0,27,15,0,0,7); ctx.fill();
   ctx.fillStyle = '#b8402a'; ctx.beginPath(); ctx.ellipse(26,0,12,8,0,0,7); ctx.fill();
   ctx.fillStyle = '#7b875c'; ctx.fillRect(-15,-6,24,5);
-  ctx.restore();
-  // A guided bomb with cruciform tail.
-  ctx.save();
-  ctx.translate(BOMB*n,0);
-  ctx.fillStyle = '#3b4a58';
-  for (const sign of [-1,1]) { ctx.beginPath(); ctx.moveTo(4,64+sign*40); ctx.lineTo(34,64+sign*12); ctx.lineTo(8,64+sign*10); ctx.closePath(); ctx.fill(); }
-  const steel = ctx.createLinearGradient(0,44,0,84);
-  steel.addColorStop(0,'#9fb0bd'); steel.addColorStop(.4,'#e6eef3'); steel.addColorStop(1,'#46525e');
-  ctx.fillStyle = steel; ctx.beginPath(); ctx.ellipse(66,64,56,18,0,0,7); ctx.fill();
-  ctx.fillStyle = '#ffce3d'; ctx.fillRect(88,47,7,34);
-  ctx.fillStyle = '#26303a'; ctx.beginPath(); ctx.ellipse(114,64,9,9,0,0,7); ctx.fill();
   ctx.restore();
   // Forked electricity from the left edge to the right one.
   ctx.save();
@@ -253,15 +217,8 @@ const fresh = () => ({
 });
 // Shapes numbered from here lie flat on the ground.
 const FLAT = 20;
-// What each kind of round leaves in the air.
+// What each kind of round leaves in the air. Missiles bring their own.
 const FUMES = {
-  fusion: { back:1.2, size:.17, swell:.36, life:1.5, tint:0xd6cdc0, opacity:.9, heat:.7, fire:{ long:3.2, wide:.5, tint:0xff7a24 } },
-  rocket: { back:.7, size:.095, swell:.19, life:1.15, tint:0xeae7e0, opacity:.84, heat:.5, fire:{ long:1.8, wide:.27, tint:0xff8a2e } },
-  // Fired from the shoulder, no longer than the tube it comes out of.
-  bazooka: { back:.38, size:.06, swell:.13, life:.85, tint:0xeae7e0, opacity:.8, heat:.45, fire:{ long:1.05, wide:.16, tint:0xff8a2e } },
-  cruise: { back:.78, size:.12, swell:.25, life:1.5, tint:0xeeebe4, opacity:.88, heat:.6, fire:{ long:2.2, wide:.32, tint:0xff8a2e } },
-  salvo: { back:.5, size:.08, swell:.16, life:1, tint:0xe0dbd2, opacity:.78, heat:.5, fire:{ long:1.3, wide:.2, tint:0xff7d28 } },
-  plasma: { back:.45, size:.065, swell:.13, life:.9, tint:0xf4f6f8, opacity:.76, heat:.4, fire:{ long:1.15, wide:.18, tint:0xffa65a } },
   howitzer: { back:.4, size:.05, swell:.13, life:.6, tint:0xcfc7ba, opacity:.42 },
   naval: { back:.1, size:.06, swell:.14, life:.6, tint:0xd6d0c5, opacity:.42, fire:{ long:2.2, wide:.17, tint:0xff9a3e } },
   cannon: { back:1, size:.035, swell:.1, life:.38, tint:0xd4c9b8, opacity:.34 },
@@ -362,6 +319,7 @@ export class Effects {
   // The chimneys of each workshop on the screen, in world coordinates.
   readonly flues = new WeakMap<Actor, { x: number; y: number; z: number }[]>();
   private sprites: Sprites;
+  private missiles: Missiles;
   private volumes: Volumes;
   private debris: Debris;
   private plumes: Plumes;
@@ -381,6 +339,7 @@ export class Effects {
     this.volumes = new Volumes(scene,sheet);
     this.plumes = new Plumes(scene);
     this.sprites = new Sprites(scene);
+    this.missiles = new Missiles(scene);
     this.domes = new Domes(scene);
     this.cataclysm = new Cataclysm(scene);
     this.debris = new Debris(scene,(piece,x,y,z) => this.plumes.trace(piece,FUMES.ember,x,y,z));
@@ -641,9 +600,15 @@ export class Effects {
           this.sprites.draw(HALO,a.x,h-.5,a.z,11*burn,11*burn,0,0xff8420,.95,1);
           this.shake=Math.max(this.shake,.16*(1-lift/60));
           if (dt>0) {
-            const dx=Math.sin(now*74), dz=Math.cos(now*74);
             for (let i=4;i>=0;i--) this.plumes.trace(p,FUMES.lift,a.x,BELLS-.4+ascent(t+dt*i/5),a.z,dt*i/5);
-            if (lift<16) for (const k of [1,-1]) this.volumes.add('puff',a.x+dx*k*1.4,.8,a.z+dz*k*1.4,1.6,2.6,0xc4b7a4,{ growth:3.1, opacity:.88, vx:dx*k*13, vy:.6, vz:dz*k*13, drag:1.3 });
+            // The blast is thrown out of the pit all round, in billows of every
+            // size: the fast ones roll out along the ground, the slow ones stay
+            // and rise over the rim.
+            if (lift<16) for (let n=dt*125+Math.random();n>=1;n--) {
+              const r=Math.random()*6.283, u=Math.sin(r), v=Math.cos(r), far=Math.random()**1.4, f=3+far*12;
+              this.volumes.add('puff',a.x+u*1.7,.5+Math.random()*.8,a.z+v*1.7,.9+Math.random()*1.1,1.7+Math.random()*1.7+far*.6,[0xc4b7a4,0xb3a593,0xd2c8b8][n%3|0],
+                { growth:2.2+Math.random()*2.2, opacity:.34+Math.random()*.3, vx:u*f, vy:.5+(1-far)*1.9*Math.random(), vz:v*f, drag:1.1+Math.random()*.7 });
+            }
           }
         }
       } else {
@@ -1173,8 +1138,8 @@ export class Effects {
     return Math.hypot(v,h) > .01 ? Math.atan2(v,h) : null;
   }
 
-  // Which way a round flies on the screen at a moment of its flight, and how
-  // fast it goes.
+  // Which way a round flies on the screen at a moment of its flight, how fast
+  // it goes and how much of that can be seen from here.
   private course(s: Shot, delay: number, pitch: number) {
     const {gun} = s, guided = s.mode === 'guided';
     const {x:fromX,y:fromY,z:fromZ} = !guided && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
@@ -1190,16 +1155,17 @@ export class Effects {
     }
     const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz) || 1);
     const v = dy*Math.cos(pitch)-(dz+dx*bend)*Math.sin(pitch), h = dx-dz*bend, angle = Math.atan2(v,h);
-    return { fromX, fromY, fromZ, dx, dy, dz, t, angle,
-      pace:guided ? s.speed : Math.hypot(dx,dz,dy)/(gun === 'cruise' ? .04 : s.duration) };
+    const full = Math.hypot(dx,dz,dy), pace = guided ? s.speed : full/(gun === 'cruise' ? .04 : s.duration);
+    return { fromX, fromY, fromZ, dx, dy, dz, t, angle, pace, sweep:pace*Math.min(1,Math.hypot(v,h)/(full || 1)) };
   }
 
   private projectile(s: Shot, dt: number, delay: number, pitch: number, showSource: boolean) {
     const draw = this.sprites.draw.bind(this.sprites), {gun} = s;
     const course = this.course(s,delay,pitch), {fromX,fromY,fromZ,dx,dy,dz,pace} = course;
-    const light = gun === 'rocket' && s.source.spec.group === 0;
-    const fume: Fume | null = light ? FUMES.bazooka : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
-    if (fume && !(gun === 'torpedo' && s.y > .2)) this.fume(s,dt,delay,pace,fume);
+    // Once a torpedo is in the water, only its wake is left to see.
+    const make = gun === 'torpedo' && s.y <= .2 ? null : makeOf(s), missile = make && MISSILES[make];
+    const fume: Fume | null = gun === 'torpedo' && make ? null : missile ? missile.fume : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
+    if (fume) this.fume(s,dt,delay,pace,fume);
     const angle = this.bearing(s,delay,pitch,fume) ?? course.angle;
     const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
     // The way it flies through space, and how far it has come from its barrel.
@@ -1220,20 +1186,15 @@ export class Effects {
     // Draw a part of the round at `d` along its axis.
     const part = (shape: number, d: number, w: number, tall: number, color: number, alpha: number, glow: number) =>
       draw(shape,s.x+ux*d,s.y+uy*d,s.z+uz*d,w,tall,angle,color,alpha,glow);
-    // The flame itself burns along the trail. Here is only its light.
-    const missile = (length: number, flame: number) => {
-      part(HALO,-length*.56,length*1.5,length*1.25,flame,.7,1);
-      part(MISSILE,0,length*1.15,length*.5,0xffffff,1,0);
-    };
+    if (make && missile) {
+      const {long,fume:{fire}} = missile;
+      // The flame itself burns along the trail. Here is only its light.
+      if (fire) part(HALO,-long*.53,long*1.3,long*1.05,fire.tint,.6,1);
+      if (gun === 'fusion') part(HALO,-.4,4.4+.5*Math.sin(s.age*58),4.2,0xff4a1c,.45,1);
+      this.missiles.draw(make,s.x,s.y,s.z,angle,course.sweep);
+      return;
+    }
     switch (gun) {
-      case 'fusion':
-        missile(2.5,0xff7a24);
-        part(HALO,.2,4.6+.5*Math.sin(s.age*58),4.4,0xff4a1c,.55,1);
-        return;
-      case 'cruise': missile(1.6,0xff8a2e); return;
-      case 'rocket': missile(light ? .76 : 1.45,0xff8a2e); return;
-      case 'plasma': missile(.95,0xffa65a); return;
-      case 'salvo': missile(1,0xff7d28); return;
       case 'howitzer':
         part(HALO,0,1.5,1.2,0xffa352,.8,1);
         trail(.55,1.1,.42,0x2c2a28,1,0); trail(.52,.8,.16,0xffc27a,1,.8);
@@ -1246,10 +1207,7 @@ export class Effects {
         draw(HALO,s.x,s.y,s.z,1.5,1.5,0,0xff5a34,.35+.3*Math.sin(s.age*22),1);
         draw(QUAD,s.x,s.y,s.z,1.45,1.45,angle,0xffffff,1,0);
         return;
-      case 'bomb': draw(BOMB,s.x,s.y,s.z,1.5,.62,-1.25,0xffffff,1,0); return;
       case 'torpedo':
-        // Nothing but steel until it is in the water.
-        if (s.y > .2) { part(MISSILE,0,1.25,.4,0x8d99a6,1,0); return; }
         draw(SPARK,s.x,.09,s.z,.5,.3,0,0xffffff,.7,.4);
         return;
       case 'nova':
@@ -1343,6 +1301,7 @@ export class Effects {
     }
     this.plumes.draw();
     this.sprites.flush();
+    this.missiles.flush();
   }
 
   // One model at practice with no battlefield around it: the turntable of
@@ -1360,6 +1319,7 @@ export class Effects {
     }
     this.plumes.draw();
     this.sprites.flush();
+    this.missiles.flush();
   }
 
   clear() { this.count = 0; this.volumes.clear(); this.plumes.clear(); }

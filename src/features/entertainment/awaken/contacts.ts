@@ -14,7 +14,7 @@ const dimensions: Record<Mover, [number,number]> = {
   dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.32,2.31],
   horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.95,2.22],
   piranha:[.62,1.75], octopus:[1.05,2.7], orca:[.86,3.3],
-  triton:[.75,1.95], njord:[1,3.1], neptune:[1.5,4.9],
+  triton:[.75,1.95], njord:[1,3.1], neptune:[2.2,5.2],
   captive:[.46,.48], truck:[.8,1.54], marshal:[.82,1.54], freighter:[1.02,2.85],
 };
 

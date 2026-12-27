@@ -68,13 +68,13 @@ export const mounts: Partial<Record<Kind, Mount>> & Record<'towers' | 'bunkers',
   artemis: { side: [-.39,.39,-.39,.39], rise: [.098,.098,-.098,-.098], height: 1.7, forward: .45, pivot: -.36 }, apollo: block(5,.27,.19,2.25,.37,-.32), atlas: twin(1.06,2.12,1.75),
   horus: { side: [-.582,.582,-.458,.458], height: -.11, forward: .5 }, valkyrie: twin(.9,-.05,0), 
   seraphim: { side: [-.132,.51,.132,-.51], reach: [0,-2.12,0,-2.12], height: -.127, forward: 2.33 },
-  triton: twin(.04,.73,.74,.76), njord: single(1.02,1.62,1.34), neptune: twin(.269,1.187,2.063),
+  triton: twin(.04,.73,.74,.76), njord: single(1.02,1.62,1.34), neptune: twin(.288,1.332,2.21),
 };
 // Where the second weapon of a unit fires from.
 export const racks: Partial<Record<Kind, Mount>> = {
   orca: { side: [-.162,.162,-.162,.162], reach: [0,0,-.41,-.41], height: .62, forward: -1.32 },
   atlas: twin(.56,3.19,-.255), njord: { side: [-.3,.3,-.1,.1], height: .96, forward: .8, pivot: -1.24 },
-  neptune: { side: [-.622,.622,-.297,.297,-.297,.297,-.622,.622], rise: [.157,.157,-.157,-.157,.157,.157,-.157,-.157], height: 2.688, forward: .58, pivot: -1.59 }, dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
+  neptune: { side: [-.749,.749,-.358,.358,-.358,.358,-.749,.749], rise: [.189,.189,-.189,-.189,.189,.189,-.189,-.189], height: 2.873, forward: .7, pivot: -1.86 }, dragonfly: twin(.62,-.17,.4), octopus: twin(.127,1.04,1.24,1.38), bastion: twin(.55,2.6,.7),
 };
 // How far above the line of sight a homing missile leaves its rail.
 export const LOFT = .54;
@@ -85,8 +85,8 @@ export const volley = (k: Kind): readonly [rounds: number, gap: number] => k ===
 export const BOW_GUNS = [.7,.86] as const;
 // Where each turret of the battleship stands along the hull, and how far its
 // guns look over the ones in front.
-export const TURRETS = [2.464,.963,-2.744] as const;
-export const TURRET_RISE = [.112,.493,0] as const;
+export const TURRETS = [3.2,1.62,-3.3] as const;
+export const TURRET_RISE = [.08,.6,0] as const;
 // How wide each unit looks, in degrees around the way it faces. Buildings
 // keep watch all round.
 const VIEW: Partial<Record<Kind, number>> = {
@@ -415,7 +415,7 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Half-extents in world units, measured from the centre of the map.
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
-export const ART = '?v=20';
+export const ART = '?v=21';
 export const X = 162;
 export const Z = 80;
 export const SITE_RADIUS = world(3);

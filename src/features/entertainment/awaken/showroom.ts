@@ -21,6 +21,9 @@ type Model = { skin: Skin; crew: Troupe; paint: T.MeshStandardMaterial; puppet: 
 // Guns that have to be set up first get the time for it on top.
 const REST = 2.6, DRIVE = 2.8, SHOOT = 4.4;
 const PITCH = .5, FOV = 24;
+// Ships keep their proportions to the flagship of their army instead of all
+// filling the ring alike.
+const FLEET: Partial<Record<Kind, number>> = { piranha: .64, octopus: .86, triton: .58, njord: .68 };
 // Rounds vanish this far from the middle of the table. Battleships fire
 // their broadside at this angle off the bow.
 const EDGE = 3.4, BROADSIDE = 1.15;
@@ -199,7 +202,7 @@ export class Showroom {
     crew.mesh.customDepthMaterial = this.depth;
     // Long hulls fill the ring, soldiers stand on it like figures.
     // Artillery needs headroom for its raised barrel.
-    const scale = Math.min(1.18/reach,1.5/top/(spec.brace && spec.group ? 1.45 : 1)), air = spec.air, mount = kind === 'tower' ? mounts.towers[faction] :
+    const scale = Math.min(1.18/reach,1.5/top/(spec.brace && spec.group ? 1.45 : 1))*(FLEET[kind] ?? 1), air = spec.air, mount = kind === 'tower' ? mounts.towers[faction] :
       kind === 'bunker' ? mounts.bunkers[faction] : mounts[kind];
     const height = top*scale, actor = mannequin(kind,faction,spec);
     const muzzle = mount ? new T.Vector3(mount.side[mount.side.length-1],mount.height,(mount.pivot ?? 0)+mount.forward*(spec.size ? .8 : .72)).multiplyScalar(scale) :
