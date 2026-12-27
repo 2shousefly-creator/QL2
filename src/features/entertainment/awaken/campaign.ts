@@ -58,10 +58,11 @@ export const journeyOf = (faction: Faction) => journeys[faction];
 export const LENGTH = journeys.kc.missions.length;
 
 // The second edition took missions to the sea, the third brought cover and
-// hills to climb, the fourth gave each army its own journey and the fifth set
-// the tempo of every mission. A match is finished on the map and under the
-// terms it was started on, whatever has changed since.
-export const EDITION = 5;
+// hills to climb, the fourth gave each army its own journey, the fifth set the
+// tempo of every mission and the sixth lets the enemy grow for as long as a
+// match goes on. A match is finished on the map and under the terms it was
+// started on, whatever has changed since.
+export const EDITION = 6;
 export function missionOf({mission,edition,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition && edition > 3) {
     const plan = journeys[faction].missions[mission];

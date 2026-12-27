@@ -118,14 +118,16 @@ export function research(c: Career, kind: Kind, track: Track, delta: number): Ca
 const round = (n: number) => Math.round(n * 100) / 100;
 // Range is worth more than its share, so it grows in small steps.
 const reach = (n: number) => world(n < world(4) ? .045 : n < world(7) ? .07 : n < world(10) ? .1 : .12);
-export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'): Profile {
+// The enemy of a long match gets better past the last level there is to
+// research, by half as much each time.
+export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc', beyond = false): Profile {
   const s = kind === 'tower' ? TOWERS[faction] : SPECS[kind];
   const p = { ...s, name: nameOf(kind,faction) };
   const gain: Partial<Record<Stat, number>> = {};
   for (const track of tracksOf(kind)) {
     const level = Math.min(topLevel(kind),levels[track] ?? 0);
     if (!level) continue;
-    if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level);
+    if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level + (beyond ? .02 * Math.max(0,levels[track]!-level) : 0));
     else if (track === 'range') {
       p.range = s.range + reach(s.range) * level;
       if (s.cruise) p.cruise = { ...s.cruise, range: s.cruise.range + reach(s.range) * level };
@@ -288,6 +290,9 @@ export function difficulty(rank: number) {
     wealth: 1 + fraction * .5,
     cadence: 81 - Math.floor(fraction * 49),
     tech: Math.floor(rank / 8),
+    // The first few missions are there to learn the game in. How fast an army
+    // grows in them, compared to the rest.
+    ease: Math.min(1,.46+rank*.07),
     // How many attacks it can lead at the same time.
     fronts: rank < 8 ? 1 : rank < 26 ? 2 : 3,
     // Share of the research ceiling the enemy has reached.
@@ -295,7 +300,9 @@ export function difficulty(rank: number) {
   };
 }
 
-export function enemyLevels(kind: Kind, rank: number): Levels {
-  const level = Math.floor(capOf(kind,rank) * difficulty(rank).research);
+// The drafts of a long match add to what the enemy has researched, past the
+// ceiling of its rank. Only what can fight gets better.
+export function enemyLevels(kind: Kind, rank: number, drafts = 0): Levels {
+  const level = Math.floor(capOf(kind,rank) * difficulty(rank).research) + (SPECS[kind].gun && kind !== 'super' ? drafts : 0);
   return Object.fromEntries(tracksOf(kind).map(track => [track,level]));
 }

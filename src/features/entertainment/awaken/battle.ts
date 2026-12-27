@@ -197,7 +197,7 @@ export class Battle {
   constructor(readonly setup: Setup, saved?: Frozen) {
     const plan = this.plan = missionOf(setup);
     this.goal = plan.goal;
-    this.tempo = (setup.edition ?? 1) > 4 ? tempoOf(plan) : CALM;
+    this.tempo = (setup.edition ?? 1) > 4 ? tempoOf(plan,setup.edition!) : CALM;
     this.field = fieldOf(plan,setup.edition ?? 1);
     this.land = new Landscape(this.field,setup.seed);
     this.paths = new Paths(this.land);
@@ -223,15 +223,26 @@ export class Battle {
     return SPECS[kind].seconds * (1 - .15 * Math.min(3, yards));
   }
 
-  // The player brings lobby research. The enemy trains with its own rank.
+  // The player brings lobby research. The enemy trains with its own rank and
+  // with what the drafts of a long match have brought it.
   levels(side: 0 | 1, kind: Kind) {
-    if (side) this.tech[1][kind] ??= enemyLevels(kind,this.plan.index);
+    if (side) this.tech[1][kind] ??= enemyLevels(kind,this.plan.index,this.enemy.drafts);
     return this.tech[side][kind];
+  }
+
+  // Everybody on the enemy side gets the equipment of the latest draft.
+  refit() {
+    this.tech[1] = {};
+    for (const a of this.actors) if (a.side === 1 && a.spec.gun && a.kind !== 'super' && alive(a)) {
+      const spec = profile(a.kind,this.levels(1,a.kind),a.faction,true);
+      a.hp *= spec.hp/a.spec.hp;
+      a.spec = spec;
+    }
   }
 
   spawn(kind: Kind, side: Side, x: number, z: number, building = false) {
     const faction = side === GUARD ? SPECS[kind].faction! : this.factions[side];
-    const spec = profile(kind, side === GUARD ? undefined : this.levels(side,kind), faction);
+    const spec = profile(kind, side === GUARD ? undefined : this.levels(side,kind), faction, side === 1);
     const yaw = kind === 'shipyard' ? this.field.seaward(x,z) : (side === GUARD ? -1 : this.field.facing(side)) * Math.PI / 2;
     const buildTime = building ? this.buildTime(side, kind) : 0;
     const actor: Actor = {
@@ -274,7 +285,7 @@ export class Battle {
     this.news = [...this.news.filter(n => n.until > this.time).slice(-2),{ id:this.tick*4+this.news.length, text, until:this.time+5 }];
   }
 
-  cap(side: Side) { return HQ_CAP[(this.hqs[side]?.tier ?? 1) - 1] + this.rankBonus; }
+  cap(side: Side) { return HQ_CAP[(this.hqs[side]?.tier ?? 1) - 1] + this.rankBonus + (side ? this.enemy.drafts*4 : 0); }
 
   count(side: Side, kind: Kind) {
     let total = 0;
@@ -591,7 +602,7 @@ export class Battle {
 
   private produce(a: Actor) {
     const k = a.queue[0];
-    if (!this.working(a) || (a.production += STEP * a.spec.production / 100) < SPECS[k].seconds) return;
+    if (!this.working(a) || (a.production += STEP * a.spec.production / 100 * (a.side ? this.enemy.drive : 1)) < SPECS[k].seconds) return;
     if (SPECS[k].group === 4) {
       const slot = reserveBay(this,a.side,a);
       if (!slot) return;
@@ -1308,7 +1319,7 @@ export class Battle {
       this.updateVision();
       keepPosts(this);
     }
-    if (this.time > this.tempo.wane && this.tick % 300 === 0) this.updateIncome();
+    if (this.time > Math.min(this.tempo.wane,this.tempo.heat) && this.tick % 300 === 0) this.updateIncome();
     if (this.tick % this.ai.cadence === 0) this.enemy.think();
     for (const army of this.armies) army.cash += army.income * STEP / 60;
     for (const a of this.actors) {

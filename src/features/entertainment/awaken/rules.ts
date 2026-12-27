@@ -168,7 +168,7 @@ function bombard(b: Battle, silo: Actor) {
   }
   if (!mark) return;
   cast(b,silo,mark);
-  silo.cooldown = b.tempo.relaunch;
+  silo.cooldown = b.tempo.relaunch*Math.max(.5,1-b.enemy.drafts*.04);
 }
 
 // Decide whether the mission is over. Losing a headquarters ends it at the

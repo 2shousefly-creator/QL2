@@ -3,9 +3,10 @@ import type { Goal, GoalType, Style } from './goals';
 
 // The clock of a mission. At an ordinary pace every one of them takes about
 // ten minutes: supplies let short fights grow and long sieges get going, a
-// home guard stops a rush in the third minute from ending it, and the enemy
-// begins to run short once the match should be coming to a head. None of
-// this ends a match. Whoever wants to can go on for as long as they like.
+// home guard stops a rush in the third minute from ending it. None of this
+// ends a match. Whoever wants to can go on for as long as they like, but the
+// enemy has the longer breath: from some point on more and more supplies come
+// in for it, without an end.
 export type Tempo = {
   // Supplies on top of the usual ones at the start, and how much faster than
   // usual they come in. Both apply to either army.
@@ -18,8 +19,12 @@ export type Tempo = {
   posts: number; rescue: number;
   // How far the enemy headquarters is ever upgraded.
   summit: number;
-  // From this second on the enemy lives on less and less.
+  // From this second on the enemy lives on less and less. That is how it
+  // was up to the fifth edition.
   wane: number;
+  // From this second on it gets more and more instead: by how much of its
+  // usual income per minute, and how long until each new draft of its army.
+  heat: number; surge: number; draft: number;
   // The pause between columns from the edge of the map, compared to usual.
   lull: number;
   // How fast the columns of a siege grow.
@@ -31,7 +36,7 @@ export type Tempo = {
   relaunch: number;
 };
 // Matches from before there was a tempo go on as they were started.
-export const CALM: Tempo = { cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, summit: 5, wane: Infinity, lull: 1, swell: 1, crate: 120, relaunch: 0 };
+export const CALM: Tempo = { cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, swell: 1, crate: 120, relaunch: 0 };
 
 const styles: Record<Style, Pick<Tempo, 'cash' | 'income' | 'guard' | 'guns' | 'wane'>> = {
   steady: { cash: 150, income: 1.15, guard: 6, guns: 1, wane: 330 },
@@ -58,10 +63,15 @@ const grounds: Partial<Record<LayoutName, Partial<Tempo>>> = {
   citadel: { cash: 500, income: 1.3, swell: .34 },
 };
 
-export function tempoOf({index,goal,style,layout}: { index: number; goal: Goal; style: Style; layout: LayoutName }): Tempo {
-  const raid = goal.type === 'trek', t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : 1, swell: .7-Math.max(0,index-28)*.011, ...styles[style], ...goals[goal.type], ...grounds[layout] };
-  return { ...t, guard: t.guard && Math.round(t.guard+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
+export function tempoOf({index,goal,style,layout}: { index: number; goal: Goal; style: Style; layout: LayoutName }, edition: number): Tempo {
+  const raid = goal.type === 'trek', calm = { heat:CALM.heat, surge:CALM.surge, draft:CALM.draft };
+  const t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : 1, swell: .7-Math.max(0,index-28)*.011, ...styles[style], ...goals[goal.type], ...grounds[layout] };
+  // A bastion is open on every side, and a trek has no base to train
+  // anybody new in.
+  const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1), wane:Infinity, heat:Math.max(270-index*1.2,390-index*20), surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : 1) } : calm;
+  return { ...t, ...rising, guard: t.guard && Math.round(t.guard+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
 }
 
-// The share of its income the enemy still gets.
-export const supplied = ({wane}: Tempo, time: number) => 1-.8*Math.min(1,Math.max(0,(time-wane)/240));
+// What the enemy gets at this moment, compared to its usual income.
+export const supplied = ({wane,heat,surge}: Tempo, time: number) =>
+  (1-.8*Math.min(1,Math.max(0,(time-wane)/240)))*(1+(surge && surge*Math.max(0,time-heat)/60));
