@@ -232,6 +232,12 @@
 .aw-root .aw-keep[aria-pressed="true"] { background: var(--sun); color: #2a1a02; }
 .aw-squads[data-carry] .aw-keep { opacity: 0; pointer-events: none; }
 .aw-root .aw-squads > [data-wait] .aw-tile { border-color: #fff0c2; animation: aw-armed .6s ease-in-out infinite alternate; }
+/* While one waits for more, the others show that a touch sends all of them over. */
+.aw-root .aw-squads > [data-joins] .aw-tile { border-color: var(--good); }
+.aw-squads > [data-joins] .aw-keep svg { animation: aw-join-down .5s ease-in-out infinite alternate; }
+.aw-squads > [data-joins] .aw-keep[data-up] svg { animation-name: aw-join-up; }
+@keyframes aw-join-down { from { translate: 0 -2px; } to { translate: 0 2px; } }
+@keyframes aw-join-up { from { translate: 0 2px; } to { translate: 0 -2px; } }
 .aw-squads > [data-held] { z-index: 3; }
 .aw-squads > [data-held]::before { content: ""; position: absolute; inset: 1px; border: 2px dashed #ffffff4d; border-radius: 9px; }
 .aw-root .aw-squads > [data-held] .aw-tile { transition: scale .18s cubic-bezier(.2,.9,.3,1.5); transform: none; scale: 1.24; border-color: var(--sun); box-shadow: 0 12px 24px #000c, 0 0 0 2px #ffd06e66; }

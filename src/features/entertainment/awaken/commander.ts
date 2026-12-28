@@ -97,8 +97,10 @@ export class Commander {
   }
   buildTab = 0;
   menu: Menu | null = null;
-  // Numbered squads the player saved.
+  // Numbered squads the player saved. Nobody serves in two of them at once.
   readonly groups: Actor[][] = Array.from({length:GROUPS},() => []);
+  // The squad whose slot the present selection comes from, if it does.
+  inHand: number | null = null;
   // The squad that takes in whoever the next box is drawn round.
   filling: number | null = null;
   // Where the camera is easing to. Any hand on the map takes over.
@@ -163,7 +165,8 @@ export class Commander {
     if (saved) {
       const {x,z,zoom} = saved.view;
       Object.assign(this.view,{x,z,zoom});
-      saved.groups.forEach((ids,i) => { if (i < GROUPS) this.groups[i] = this.b.actors.filter(a => ids.includes(a.id)); });
+      // Older matches may have somebody in several squads. The first one keeps them.
+      saved.groups.slice(0,GROUPS).forEach((ids,i) => { this.groups[i] = this.b.actors.filter(a => ids.includes(a.id) && !this.groups.some(g => g.includes(a))); });
     } else {
       const {homes} = this.b.field;
       this.view.x = homes[0].x+5*this.b.field.facing(0);
@@ -178,30 +181,36 @@ export class Commander {
   }
 
   saveGroup(i: number) {
-    if (this.army) {
-      this.groups[i] = [...this.selected];
-      this.b.notify(`Đã lưu nhóm ${i+1} · ${this.selected.length} đơn vị`,1.4);
-      this.audio.ping();
-    } else this.b.notify('Chọn quân trước, rồi chạm ô trống để lưu nhóm',1.8);
+    if (!this.army) return;
+    this.enroll(i,this.selected);
+    this.inHand = i;
+    this.audio.ping();
     this.refresh();
   }
 
   // First tap selects the squad and a second one brings the camera to it: to
-  // whoever stands closest to the middle of them all.
+  // whoever stands closest to the middle of them all. While another squad waits
+  // for more, all of this one join it.
   callGroup(i: number) {
     const group = this.groups[i];
+    if (this.filling != null && this.filling !== i) {
+      if (group.length) this.recruit(group); else this.cancel();
+      return;
+    }
     if (!group.length) { this.saveGroup(i); return; }
     const again = this.army && group.length === this.selected.length && group.every(a => this.selected.includes(a));
-    if (!again) { this.select([...group]); return; }
+    if (!again) { this.select([...group]); this.inHand = i; return; }
     const n = group.length, x = group.reduce((sum,a) => sum+a.x,0)/n, z = group.reduce((sum,a) => sum+a.z,0)/n;
     this.look(group.reduce((best,a) => (a.x-x)**2+(a.z-z)**2 < (best.x-x)**2+(best.z-z)**2 ? a : best));
   }
 
   // The plus of a squad. Troops at hand that are not in it yet join at once.
-  // With nobody new selected it waits for a box round the ones it should take.
+  // With nobody new selected it waits for a box round the ones it should take,
+  // and also while the player leads another squad: that one is not meant to
+  // disappear into this one, unless its slot is touched as well.
   expandGroup(i: number) {
     if (this.filling === i) { this.cancel(); return; }
-    const fresh = this.army ? this.selected.filter(a => !this.groups[i].includes(a)) : [];
+    const fresh = this.army && (this.inHand == null || this.inHand === i) ? this.selected.filter(a => !this.groups[i].includes(a)) : [];
     if (fresh.length) this.enroll(i,fresh);
     else {
       this.resetTools();
@@ -211,20 +220,22 @@ export class Commander {
     this.audio.ping();
     this.refresh();
   }
-  private enroll(i: number, units: Actor[]) {
-    const fresh = units.filter(a => !this.groups[i].includes(a));
-    this.groups[i] = [...this.groups[i],...fresh];
-    this.b.notify(fresh.length ? `Đã thêm ${fresh.length} đơn vị vào nhóm ${i+1}` : `Các đơn vị này đã ở trong nhóm ${i+1}`,1.6);
+  // Whoever joins a squad leaves their old one.
+  private enroll(i: number, units: readonly Actor[]) {
+    const joining = new Set(units);
+    for (let j=0;j<GROUPS;j++) if (j !== i && this.groups[j].some(a => joining.has(a))) this.groups[j] = this.groups[j].filter(a => !joining.has(a));
+    this.groups[i] = [...new Set([...this.groups[i],...units])];
   }
   dropGroup(i: number) {
     this.groups[i] = [];
+    if (this.inHand === i) this.inHand = null;
     if (this.filling === i) this.resetTools();
-    this.b.notify('Đã xóa nhóm ' + (i+1),1.4);
     this.audio.ping();
     this.refresh();
   }
   swapGroups(i: number, j: number) {
     [this.groups[i],this.groups[j]] = [this.groups[j],this.groups[i]];
+    if (this.inHand === i || this.inHand === j) this.inHand = this.inHand === i ? j : i;
     if (this.filling != null) this.resetTools();
     this.audio.ping();
     this.refresh();
@@ -314,6 +325,7 @@ export class Commander {
   select(group: Actor[], center = false) {
     this.resetTools();
     this.selected = group;
+    this.inHand = null;
     if (center && group.length) {
       this.look(group[0]);
     } else if (this.base && !this.inspection) this.makeRoom(this.base);
@@ -721,6 +733,7 @@ export class Commander {
     const i = this.filling!;
     this.enroll(i,units);
     this.select([...this.groups[i]]);
+    this.inHand = i;
   }
 
   clearGesture = () => {

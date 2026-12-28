@@ -290,7 +290,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   });
   const incoming = b.actors.find(a => a.side && a.kind === 'super' && a.cast);
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
-    cmd.mode === 'box' ? cmd.filling != null ? `Nhấn giữ rồi khoanh quân cần thêm vào nhóm ${cmd.filling+1}` : 'Kéo khung quanh quân cần chọn' :
+    cmd.mode === 'box' && cmd.filling == null ? 'Kéo khung quanh quân cần chọn' :
     cmd.mode === 'global' || cmd.mode === 'rally' ? 'Chạm nơi tập kết' :
     cmd.mode === 'mine' ? 'Chạm nơi gài mìn · còn ' + cmd.minesLeft : 
     b.alertUntil > b.time ? b.alert : '';

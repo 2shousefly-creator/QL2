@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Anchor, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield,
+  Anchor, ArrowDown, ArrowUp, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield,
   ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
@@ -61,7 +61,8 @@ type Carried = { from: number; dx: number; dy: number; over: number | 'bin' | nu
 
 // Four numbered slots. An empty one stores the troops at hand, a full one
 // calls its squad. Its plus takes in more, and after a short press it can be
-// carried onto another slot, to trade places, or into the bin.
+// carried onto another slot, to trade places, or into the bin. While one waits
+// for more, a touch on another sends all of that one over.
 export function Squads({ cmd }: Props) {
   const box = useRef<HTMLDivElement>(null), bin = useRef<HTMLDivElement>(null);
   const press = useRef<{ i: number; id: number; x: number; y: number; since: number; timer: number; up: boolean; lift: () => void } | null>(null);
@@ -120,18 +121,20 @@ export function Squads({ cmd }: Props) {
   return <div className="aw-squads" role="group" aria-label="Nhóm quân" ref={box} data-carry={carried ? '' : undefined} onContextMenu={e => e.preventDefault()}>
     {cmd.groups.map((group,i) => {
       const lead = figurehead(group), on = cmd.army && !!lead && group.length === cmd.selected.length && group.every(a => cmd.selected.includes(a));
-      const mine = carried?.from === i, aimed = carried?.over === i, wait = cmd.filling === i;
-      return <div key={i} data-slot data-wait={wait || undefined} data-aimed={aimed || undefined} data-held={mine || undefined} data-gone={mine && carried.over === 'bin' || undefined}>
+      const mine = carried?.from === i, aimed = carried?.over === i, wait = cmd.filling === i, joins = cmd.filling != null && !wait && !!lead;
+      const Way = i > (cmd.filling ?? 0) ? ArrowUp : ArrowDown;
+      return <div key={i} data-slot data-wait={wait || undefined} data-joins={joins || undefined} data-aimed={aimed || undefined} data-held={mine || undefined} data-gone={mine && carried.over === 'bin' || undefined}>
         <button key={traded.slots.includes(i) ? traded.n : 0} className="aw-tile" data-landed={traded.slots.includes(i) || undefined} data-empty={!lead || undefined} aria-pressed={on}
           style={mine ? { translate:`${carried.dx}px ${carried.dy}px` } : undefined}
-          aria-label={lead ? `Nhóm ${i+1}, ${group.length} đơn vị. Chạm để chọn, chạm lần nữa để tới nơi` : 'Lưu quân đang chọn vào nhóm ' + (i+1)}
+          aria-label={joins ? `Gộp cả nhóm ${i+1} vào nhóm ${cmd.filling!+1}` : lead ? `Nhóm ${i+1}, ${group.length} đơn vị. Chạm để chọn, chạm lần nữa để tới nơi` : 'Lưu quân đang chọn vào nhóm ' + (i+1)}
           onPointerDown={e => down(e,i)} onPointerMove={move} onPointerUp={e => up(e,true)} onPointerCancel={e => up(e,false)}
           onClick={() => { if (spent.current) spent.current = false; else cmd.callGroup(i); }}>
           <i>{i+1}</i>
           {lead && <><Portrait kind={lead.kind} faction={lead.faction}/><b key={group.length}>{group.length}</b></>}
-          {!lead && cmd.army && <Plus/>}
+          {!lead && cmd.army && cmd.filling == null && <Plus/>}
         </button>
-        {lead && !mine && <button className="aw-keep" aria-pressed={wait} title="Thêm đơn vị vào nhóm"
+        {joins && <button className="aw-keep" data-up={i > cmd.filling! || undefined} aria-label={`Gộp cả nhóm ${i+1} vào nhóm ${cmd.filling!+1}`} onClick={() => cmd.callGroup(i)}><Way/></button>}
+        {lead && !mine && !joins && <button className="aw-keep" aria-pressed={wait} title="Thêm đơn vị vào nhóm"
           aria-label={wait ? `Hủy thêm đơn vị vào nhóm ${i+1}` : `Thêm đơn vị vào nhóm ${i+1}`} onClick={() => cmd.expandGroup(i)}><Plus/></button>}
       </div>;
     })}
