@@ -199,14 +199,58 @@
 .aw-goal[data-won]::before { background: #63e08e47; }
 .aw-goal[data-urgent] { border-color: var(--bad); animation: aw-blink 1.2s infinite; }
 
-.aw-squads { position: absolute; right: var(--right); top: var(--top); display: grid; gap: 5px; justify-items: end; }
-.aw-squads > div { display: flex; gap: 5px; align-items: center; }
-.aw-squads .aw-tile { overflow: hidden; }
-.aw-squads .aw-tile > svg { width: 18px; height: 18px; opacity: .75; }
-.aw-squads i { position: absolute; z-index: 1; left: 4px; top: 1px; font-style: normal; font-size: 11px; color: var(--ice); text-shadow: 0 1px 2px #000; }
-.aw-squads b { position: absolute; right: 4px; bottom: 0; font-size: 13px; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+/* Four squads. A squad on its way to another slot or into the bin leaves the
+   row, so everything it may be dropped on answers by growing. */
+.aw-squads { position: absolute; right: var(--right); top: calc(var(--top) + 3px); display: grid; gap: 9px; justify-items: end; }
+.aw-squads[data-carry] { z-index: 6; }
+.aw-squads > [data-slot] { position: relative; pointer-events: auto; }
+.aw-tactics { transition: opacity .15s; }
+.aw-squads[data-carry] ~ .aw-tactics { opacity: .3; }
+.aw-root .aw-squads .aw-tile {
+  overflow: hidden; touch-action: none; -webkit-touch-callout: none; user-select: none;
+  transition: translate .24s cubic-bezier(.2,.9,.3,1.15), scale .18s cubic-bezier(.2,.9,.3,1.5), border-color .15s, box-shadow .15s;
+}
+.aw-squads .aw-tile > svg { width: 20px; height: 20px; color: var(--good); }
+.aw-root .aw-squads [data-empty] { border-style: dashed; }
+.aw-squads [data-empty] i { position: static; font-size: 16px; opacity: .6; }
+.aw-squads [data-empty] svg + i, .aw-squads [data-empty]:has(svg) i { position: absolute; font-size: 11px; opacity: 1; }
+.aw-squads i { position: absolute; z-index: 1; left: 4px; top: 1px; font-style: normal; font-size: 11px; color: var(--ice); text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.aw-squads b {
+  position: absolute; right: 0; bottom: 0; min-width: 19px; padding: 0 4px; border-radius: 7px 0 0; background: #0a1014d9; font-size: 13px; line-height: 17px;
+  animation: aw-count .34s cubic-bezier(.2,.9,.3,1.5);
+}
+@keyframes aw-count { from { scale: 1.7; color: var(--sun); } }
 .aw-squads .aw-portrait { width: 100%; height: 100%; border-radius: 0; }
-.aw-root .aw-keep { width: 30px; height: 30px; border-color: var(--good); color: var(--good); }
+.aw-root .aw-keep {
+  position: absolute; z-index: 2; right: calc(100% + 8px); top: calc(50% - 14px); width: 28px; height: 28px; border-radius: 50%; background: #1f9350; color: #fff;
+  box-shadow: 0 0 0 2px #0d1418, 0 2px 5px #000a; transition: background .2s, opacity .15s;
+}
+/* A finger may miss it on every side but the one towards the squad itself. */
+.aw-keep::after { content: ""; position: absolute; inset: -9px -3px -9px -14px; }
+.aw-keep svg { width: 18px; height: 18px; stroke-width: 3.6; }
+.aw-root .aw-keep[aria-pressed="true"] svg { rotate: 45deg; }
+.aw-root .aw-keep[aria-pressed="true"] { background: var(--sun); color: #2a1a02; }
+.aw-squads[data-carry] .aw-keep { opacity: 0; pointer-events: none; }
+.aw-root .aw-squads > [data-wait] .aw-tile { border-color: #fff0c2; animation: aw-armed .6s ease-in-out infinite alternate; }
+.aw-squads > [data-held] { z-index: 3; }
+.aw-squads > [data-held]::before { content: ""; position: absolute; inset: 1px; border: 2px dashed #ffffff4d; border-radius: 9px; }
+.aw-root .aw-squads > [data-held] .aw-tile { transition: scale .18s cubic-bezier(.2,.9,.3,1.5); transform: none; scale: 1.24; border-color: var(--sun); box-shadow: 0 12px 24px #000c, 0 0 0 2px #ffd06e66; }
+.aw-root .aw-squads > [data-gone] .aw-tile { scale: .6; opacity: .8; }
+.aw-squads[data-carry] > div:not([data-held],[data-aimed]) .aw-tile { scale: .9; }
+.aw-root .aw-squads > [data-aimed] .aw-tile { scale: 1.2; border-color: var(--sun); box-shadow: 0 0 0 2px #ffd06e99, 0 0 18px #ffd06e99; }
+.aw-root .aw-squads [data-landed] { animation: aw-land .42s cubic-bezier(.2,.8,.3,1); }
+@keyframes aw-land { from { scale: .55; } 45% { scale: 1.26; } 72% { scale: .93; } }
+.aw-bin {
+  position: absolute; right: calc(100% + 34px); top: calc(50% - 35px); width: 70px; height: 70px; display: grid; place-content: center; justify-items: center;
+  border: 2px solid #ff9d8f8c; border-radius: 50%; background: #2a1310eb; color: #ffb3a6; box-shadow: 0 4px 16px #000a; pointer-events: none;
+  animation: aw-pop .2s cubic-bezier(.2,.9,.3,1.4) backwards; transition: scale .18s cubic-bezier(.2,.9,.3,1.6), background .15s, color .15s;
+}
+.aw-bin small { position: absolute; top: calc(100% + 5px); left: 50%; translate: -50%; padding: 1px 9px; border-radius: 9px; background: #0c1216d9; color: #ffd4cb; font-size: 11.5px; white-space: nowrap; }
+.aw-lid { transform-origin: 27px 8px; transition: transform .2s cubic-bezier(.2,.9,.3,1.5); }
+.aw-bin[data-open] { scale: 1.3; background: #d8341f; border-color: #fff; color: #fff; box-shadow: 0 0 0 6px #ff5a4555, 0 6px 26px #ff3a22aa; }
+.aw-bin[data-open] svg { animation: aw-hungry .3s ease-in-out infinite alternate; }
+.aw-bin[data-open] .aw-lid { transform: translateY(-3px) rotate(38deg); }
+@keyframes aw-hungry { from { rotate: -5deg; } to { rotate: 5deg; } }
 
 .aw-corner { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; gap: 7px; }
 .aw-root .aw-corner .aw-tile { width: 58px; height: 58px; }
@@ -245,8 +289,6 @@
 .aw-train progress::-webkit-progress-value { background: var(--sun) !important; }
 
 .aw-tools-right { position: absolute; right: var(--right); bottom: var(--bottom); display: grid; gap: 6px; }
-.aw-root .aw-clear { background: #c23a2be0; border-color: #ff9d8f88; }
-.aw-root .aw-clear:disabled { background: var(--glass); border-color: var(--edge); }
 
 .aw-notes {
   position: absolute; z-index: 2; left: 50%; top: calc(var(--top) + 40px); transform: translateX(-50%);
@@ -472,6 +514,8 @@
 .aw-commands button svg { color: var(--tone); }
 .aw-commands button[aria-pressed="true"] { background: var(--tone) !important; color: #10161a; }
 .aw-commands button[aria-pressed="true"] svg { color: #10161a; }
+.aw-commands .aw-quit { width: 62px; border-color: #ff9d8f99 !important; background: linear-gradient(#c8402ff0,#8d2115f0) !important; color: #fff; }
+.aw-commands .aw-quit svg { color: #fff; stroke-width: 3; }
 .aw-roll { display: flex; gap: 5px; min-width: 0; padding: 5px; overflow-x: auto; scrollbar-width: none; border-radius: 11px; background: var(--glass); touch-action: pan-x; }
 .aw-roll button { position: relative; flex: none; width: 46px; height: 46px; }
 .aw-roll .aw-portrait { width: 46px; }
@@ -587,28 +631,28 @@
 }
 @keyframes aw-band { from { transform: translateX(-100%) skewX(-24deg); } }
 .aw-fanfare > u {
-  position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax; opacity: .5;
+  position: absolute; left: 50%; top: 50%; width: 75vmax; height: 75vmax; margin: -37.5vmax; opacity: .5;
   background: repeating-conic-gradient(from 0deg,var(--glow) 0 5deg,#0000 8deg 20deg); -webkit-mask: radial-gradient(#000,#0000 46%); mask: radial-gradient(#000,#0000 46%);
   animation: aw-rays 22s linear infinite, aw-fade 1s .35s ease-out backwards;
 }
 .aw-fanfare:not([data-won]) > u { opacity: .16; }
 @keyframes aw-rays { to { transform: rotate(360deg); } }
-.aw-fanfare > div { grid-area: 1/1; position: relative; display: grid; justify-items: center; gap: clamp(2px,1vh,8px); padding: clamp(8px,2.4vh,20px) 0; }
-.aw-fanfare svg { width: clamp(30px,9vh,54px); height: clamp(30px,9vh,54px); color: var(--glow); filter: drop-shadow(0 0 12px var(--glow)); animation: aw-crown .5s .75s cubic-bezier(.2,.9,.3,1.5) backwards; }
+.aw-fanfare > div { grid-area: 1/1; position: relative; display: grid; justify-items: center; gap: clamp(1px,.5vh,4px); padding: clamp(4px,1.2vh,10px) 0; }
+.aw-fanfare svg { width: clamp(16px,4.5vh,27px); height: clamp(16px,4.5vh,27px); color: var(--glow); filter: drop-shadow(0 0 7px var(--glow)); animation: aw-crown .5s .75s cubic-bezier(.2,.9,.3,1.5) backwards; }
 @keyframes aw-crown { from { opacity: 0; transform: translateY(-60px) scale(.3) rotate(-30deg); } }
-.aw-root .aw-fanfare h2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .28em; font: 1000 clamp(50px,min(13vw,26vh),150px)/1.06 Nunito, system-ui, sans-serif; letter-spacing: .01em; }
+.aw-root .aw-fanfare h2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .28em; font: 1000 clamp(25px,min(6.5vw,13vh),75px)/1.06 Nunito, system-ui, sans-serif; letter-spacing: .01em; }
 .aw-fanfare b { display: inline-flex; font-weight: 1000; }
 .aw-fanfare h2 span {
   /* Room for the accents, which stand taller than a line of text. */
   display: inline-block; padding: .36em .015em .16em; margin: -.24em 0 -.14em; background: var(--face); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 3px 0 #0009) drop-shadow(0 0 14px color-mix(in srgb,var(--glow) 60%,#0000));
+  filter: drop-shadow(0 2px 0 #0009) drop-shadow(0 0 8px color-mix(in srgb,var(--glow) 60%,#0000));
   animation: aw-letter .55s calc(.28s + var(--i) * .055s) cubic-bezier(.16,1,.3,1.18) backwards, aw-flash .5s calc(1.35s + var(--i) * .05s) ease-in-out;
 }
 @keyframes aw-letter { from { opacity: 0; transform: translate(70vw,0) skewX(-30deg) scale(1.5); } }
 .aw-fanfare:not([data-won]) h2 span { animation-name: aw-fall, aw-flash; }
 @keyframes aw-fall { from { opacity: 0; transform: translateY(-90vh) rotate(-14deg) scale(1.4); } 72% { transform: translateY(6px); } }
 @keyframes aw-flash { 50% { filter: brightness(1.7) drop-shadow(0 0 22px var(--glow)); transform: translateY(-4px); } }
-.aw-fanfare small { color: #f5e9d4; font-size: clamp(13px,3.2vh,18px); text-align: center; animation: aw-deal .5s 1s ease-out backwards; }
+.aw-fanfare small { color: #f5e9d4; font-size: clamp(11px,1.9vh,13px); text-align: center; animation: aw-deal .5s 1s ease-out backwards; }
 .aw-loading { flex-direction: column; gap: 10px; background: linear-gradient(#060b0fd9,#060b0ff2), url('/games/awaken/canyon.webp') center/cover; }
 .aw-loading h2 { font-size: clamp(24px,6vh,40px); }
 .aw-loading p { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--sun); }
@@ -892,6 +936,7 @@
   .aw-unit { width: 76px; }
   .aw-unit .aw-portrait { width: 48px; }
   .aw-commands button { width: 66px; height: 52px; font-size: 10.5px !important; }
+  .aw-commands .aw-quit { width: 56px; }
   .aw-roll button, .aw-roll .aw-portrait { width: 42px; height: 42px; }
   .aw-unitcard .aw-portrait { width: 42px; }
   .aw-dialog { gap: 7px; padding: 12px 18px; }
@@ -927,13 +972,16 @@
 }
 @media (max-width: 720px) {
   .aw-root { --tile: 38px; }
-  .aw-commands button { width: 54px; }
+  .aw-commands :is(button,.aw-quit) { width: 54px; }
   .aw-commands span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
   .aw-management nav span, .aw-management .aw-factions { display: none; }
   .aw-unitcard small span:nth-child(n+4) { display: none; }
   .aw-grade > span:nth-child(2) { min-width: 0; }
   .aw-grade progress { display: none; }
   .aw-stats > * { padding: 0 5px !important; }
+}
+@media (max-height: 330px) and (orientation: landscape) {
+  .aw-squads { gap: 6px; --tile: 36px; }
 }
 /* Held upright: readouts on top with the map below them, and every control in
    one bar along the bottom, within reach of a thumb. */
@@ -942,7 +990,8 @@
     --tile: 42px;
     --span: calc(100vw - var(--left) - var(--right));
     --map: min(28.8vw,192px);
-    --slot: min((var(--span) - 38px) / 8,64px);
+    --slot: min((var(--span) - 24px) / 5,60px);
+    --squads: calc(var(--tile) + 44px);
     --under: calc(var(--top) + 38px);
     --dock: calc(var(--bottom) + 58px);
   }
@@ -964,27 +1013,21 @@
 
   .aw-radar { top: var(--under); grid-template-columns: var(--map) var(--tile); gap: 4px 6px; }
   .aw-quick {
-    position: absolute; top: 0; left: calc(100% + 6px); width: calc(var(--span) - 100% - 6px);
-    display: grid; grid-template-columns: repeat(auto-fill,minmax(46px,58px)); justify-content: end;
+    position: absolute; top: 0; left: calc(100% + 6px); width: calc(var(--span) - 100% - 6px - var(--squads));
+    display: grid; grid-template-columns: repeat(auto-fill,minmax(46px,58px)); justify-content: start;
   }
   .aw-quick .aw-shortcut { width: 100%; height: 52px; font-size: 9.5px !important; }
   .aw-quick .aw-shortcut svg { width: 26px; height: 26px; }
   .aw-quick .aw-release { grid-column: 1 / -1; }
   .aw-quick .aw-release span { display: none; }
 
-  .aw-notes { top: calc(var(--under) + var(--map) + 10px); max-width: calc(var(--span) - 8px); }
+  .aw-notes { top: calc(var(--under) + var(--map) + 10px); max-width: calc(var(--span) - var(--squads)); }
+  .aw-squads { top: var(--under); }
 
-  /* Eight equal slots in three clusters. Without an HQ the first is absent. */
-  .aw-corner, .aw-squads, .aw-tools-right { top: auto; bottom: var(--bottom); display: flex; gap: 4px; }
+  /* Equal slots in two clusters. Without an HQ the first is absent. */
+  .aw-corner, .aw-tools-right { top: auto; bottom: var(--bottom); display: flex; gap: 4px; }
   .aw-corner .aw-uplift { order: -1; }
-  .aw-squads { left: calc(var(--left) + 2 * var(--slot) + 13px); right: auto; }
-  .aw-hud[data-nomad] { --slot: min((var(--span) - 25px) / 6,64px); }
-  .aw-hud[data-nomad] .aw-squads { left: var(--left); }
-  .aw-squads > div { position: relative; }
-  .aw-root :is(.aw-corner,.aw-squads > div,.aw-tools-right) > .aw-tile { width: var(--slot); height: 50px; }
-  .aw-root .aw-squads > div > .aw-keep { position: absolute; left: 0; bottom: calc(100% + 5px); height: 28px; }
-  .aw-squads .aw-tile:disabled > svg { display: none; }
-  .aw-squads .aw-tile:disabled > i { position: static; font-size: 17px; }
+  .aw-root :is(.aw-corner,.aw-tools-right) > .aw-tile { width: var(--slot); height: 50px; }
   .aw-root .aw-crane svg { width: 31px; height: 31px; }
   .aw-root .aw-corner .aw-train { position: absolute; left: 0; bottom: calc(100% + 6px); width: var(--slot); height: 52px; }
   .aw-root .aw-corner .aw-train svg { width: 31px; height: 31px; }
@@ -1003,7 +1046,6 @@
   .aw-tray nav { padding: 0 6px; }
   .aw-tray nav button { flex: 1; height: 38px; }
   .aw-tactics { flex-direction: column; align-items: center; gap: 6px; }
-  .aw-squads[data-keep] ~ .aw-tactics { bottom: calc(var(--dock) + 33px); }
   .aw-tactics.aw-aim { flex-flow: row wrap; }
   .aw-tactics.aw-callbar { flex-direction: row; gap: 4px; }
   .aw-root .aw-callbar button { flex: 1 1 0; height: 52px; padding: 2px 0 3px; font-size: clamp(9px,2.5vw,12px); }
@@ -1016,6 +1058,8 @@
   .aw-commands { width: 100%; justify-content: center; }
   .aw-commands button { flex: 1 1 0; width: auto; min-width: 0; max-width: 130px; height: 48px; }
   .aw-commands svg { width: 22px; height: 22px; }
+  .aw-commands .aw-quit { flex: 0 0 56px; width: 56px; }
+  .aw-aim .aw-commands { width: auto; }
   .aw-unitcard small span:nth-child(n+4) { display: inline-flex; }
 
   /* As wide as its row of troops, so none of them end up off screen. */
@@ -1026,7 +1070,7 @@
 
   .aw-pause { grid-template-columns: minmax(0,1fr); gap: 14px; width: min(400px,100%); }
   .aw-choices .aw-switches { grid-template-columns: minmax(0,1fr); }
-  .aw-root .aw-fanfare h2 { font-size: clamp(56px,21vw,140px); line-height: 1; }
+  .aw-root .aw-fanfare h2 { font-size: clamp(28px,10.5vw,70px); line-height: 1; }
 
   .aw-loading { text-align: center; }
   .aw-loading h2 { font-size: clamp(24px,8vw,40px); }

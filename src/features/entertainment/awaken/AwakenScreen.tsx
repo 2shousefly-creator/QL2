@@ -7,7 +7,6 @@ import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
 import { timer } from './arsenal';
 import { AudioBus } from './audio';
 import { STEP, type Battle, type Setup } from './battle';
-import { Advice } from './Advice';
 import { Advice, hushed } from './Advice';
 import { Campaign, Factions, Goals, Grade, useSure } from './Lobby';
 import { EDITION, LENGTH, goalText, journeyOf, medalText, type MissionPlan } from './campaign';
@@ -91,8 +90,9 @@ function Fanfare({ won, place }: { won: boolean; place: string }) {
 
 // People talk before the first shot and once more after a victory.
 type Phase = 'loading' | 'opening' | 'live' | 'pause' | 'failed' | 'closing' | 'end';
-// Seconds the large letters have the screen to themselves.
-const FANFARE = 3.4;
+// Seconds the large letters have the screen to themselves, and how long the
+// last blow of a match is seen before people talk about it.
+const FANFARE = 3.4, AFTERMATH = 1.3;
 
 function Mission({ audio, start, leave, play, record, career, reduced, fullscreen, turn }: Session) {
   const [, refresh] = useReducer(n => n + 1, 0);
@@ -117,6 +117,11 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const mini = useRef<HTMLCanvasElement>(null);
   const wake = useRef<() => void>(() => {});
   const completed = useRef(false);
+  // Since when the match is over, and whether everything has been said. The
+  // outcome is announced only after the last word.
+  const ending = useRef(0);
+  const [spoken, setSpoken] = useState(false);
+  const silent = useRef(true);
 
   const pause = () => {
     if (cmd.paused || b.winner != null) return;
@@ -135,6 +140,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   };
   // The mission is won already and the player has seen enough.
   const settle = () => { b.winner ??= 0; resume(); };
+  const praise = () => { silent.current = true; ending.current = 0; setSpoken(true); resume(); };
   // A match that is won counts even when it is started over.
   const restart = () => { if (b.secured) cmd.save(); play(plan.index); };
   // Leaving keeps the match for later, unless it has not begun.
@@ -147,7 +153,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     const surface = canvas.current!, overlay = layer.current!, map = mini.current!;
     const hud = overlay.getContext('2d')!, radar = map.getContext('2d')!;
     let scene: Battlefield | undefined;
-    let frame = 0, previous = 0, remaining = 0, nextHud = 0, nextRadar = 0, ending = 0, nextPaint = 0, nextSave = b.time + AUTOSAVE;
+    let frame = 0, previous = 0, remaining = 0, nextHud = 0, nextRadar = 0, nextPaint = 0, nextSave = b.time + AUTOSAVE;
     let disposed = false, failed = false;
     const unbind = cmd.bind(overlay, map, pause);
     const resize = () => {
@@ -225,6 +231,8 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
           if (!completed.current) {
             // Counted at once, whatever happens to the page from here on.
             completed.current = true;
+            silent.current = b.winner !== 0 || !words.current?.closing.length;
+            setSpoken(silent.current);
             cmd.clearGesture();
             dropMatch();
             const result = finish(career, b.setup.faction, plan.index, b.winner === 0, medalsOf(b), b.secured?.time ?? b.time);
@@ -233,10 +241,10 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
             audio.ping();
           }
           // By the clock, however few frames the device manages.
-          ending ||= stamp;
-          if (stamp - ending > FANFARE*1000) {
+          ending.current ||= stamp;
+          if (stamp - ending.current > (silent.current ? FANFARE : AFTERMATH)*1000) {
             cmd.paused = true;
-            setPhase(b.winner === 0 && words.current?.closing.length ? 'closing' : 'end');
+            setPhase(silent.current ? 'end' : 'closing');
             return;
           }
         }
@@ -282,7 +290,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   });
   const incoming = b.actors.find(a => a.side && a.kind === 'super' && a.cast);
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
-    cmd.mode === 'box' ? 'Kéo khung quanh quân cần chọn' :
+    cmd.mode === 'box' ? cmd.filling != null ? `Nhấn giữ rồi khoanh quân cần thêm vào nhóm ${cmd.filling+1}` : 'Kéo khung quanh quân cần chọn' :
     cmd.mode === 'global' || cmd.mode === 'rally' ? 'Chạm nơi tập kết' :
     cmd.mode === 'mine' ? 'Chạm nơi gài mìn · còn ' + cmd.minesLeft : 
     b.alertUntil > b.time ? b.alert : '';
@@ -319,8 +327,8 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <button className="aw-link" onClick={quit}>Về sảnh</button>
     </section></div>}
     {talk && phase === 'opening' && <Dialogue lines={talk.opening} faction={b.setup.faction} reduced={reduced} done={resume}/>}
-    {talk && phase === 'closing' && <Dialogue lines={talk.closing} faction={b.setup.faction} reduced={reduced} done={() => setPhase('end')}/>}
-    {phase === 'live' && b.winner != null && <Fanfare won={won} place={`Màn ${plan.index+1} · ${plan.name}`}/>}
+    {talk && phase === 'closing' && <Dialogue lines={talk.closing} faction={b.setup.faction} reduced={reduced} done={praise}/>}
+    {phase === 'live' && b.winner != null && spoken && <Fanfare won={won} place={`Màn ${plan.index+1} · ${plan.name}`}/>}
     {phase === 'pause' && <div className="aw-shade" key={page} onClick={e => {
       // A tap beside the panel puts it away.
       if (e.target === e.currentTarget) page === 'menu' ? resume() : setPage('menu');

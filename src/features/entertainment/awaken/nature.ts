@@ -165,17 +165,18 @@ export function plant(land: Landscape): Card[] {
   wild = true;
   for (const grove of land.groves) {
     rand = seed(grove.seed*3+5);
+    const patches = grove.whole ?? grove.patches;
     // They rise out of the middle of the larger woods.
-    const heart = grove.patches.filter(p => p.radius > 2.1), n = Math.min(5,Math.round(heart.length*.5*age));
+    const heart = patches.filter(p => p.radius > 2.1), n = Math.min(5,Math.round(heart.length*.5*age));
     for (let i=0;i<n;i++) {
       const p = heart[Math.floor((i+rand())/n*heart.length)];
       if (Math.abs(p.x) < X-2 && Math.abs(p.z) < Z-2) giant(p.x+(rand()-.5)*.8,p.z+(rand()-.5)*.8,1.02+rand()*.36,7);
     }
     rand = seed(grove.seed);
     const inside = (x: number, z: number, margin: number) =>
-      grove.patches.some(p => dist2(p,{x,z}) < (p.radius-margin)**2);
+      patches.some(p => dist2(p,{x,z}) < (p.radius-margin)**2);
     const fill = (tries: number, margin: number, gap: number, choose: () => Card['sprite'], low: number, high: number, kind: number) => {
-      for (const p of grove.patches) for (let i=0;i<tries*p.radius*p.radius;i++) {
+      for (const p of patches) for (let i=0;i<tries*p.radius*p.radius;i++) {
         const a = rand()*6.283, d = Math.sqrt(rand())*p.radius;
         const x = p.x+Math.cos(a)*d, z = p.z+Math.sin(a)*d;
         if (!inside(x,z,margin) || near(x,z,gap)) continue;
@@ -188,7 +189,7 @@ export function plant(land: Landscape): Card[] {
     fill(flora.middle,.3,.8,() => pick(middle,rand()),.78,1.16,TALL);
     fill(flora.edge,-.1,.5,() => pick(edge,rand()),.66,1.08,SMALL);
     // Grass and seedlings soften the line where the wood meets the meadow.
-    for (const p of grove.patches) for (let i=0;i<p.radius*flora.fringe;i++) {
+    for (const p of patches) for (let i=0;i<p.radius*flora.fringe;i++) {
       const a = rand()*6.283, d = p.radius+rand()*rand()*1.7-.15;
       const x = p.x+Math.cos(a)*d, z = p.z+Math.sin(a)*d;
       if (inside(x,z,.2) || wet(x,z,.2) || paved.has(key(x,z)) || near(x,z,.4)) continue;

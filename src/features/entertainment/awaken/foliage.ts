@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { X, Z } from './arsenal';
+import { X, Z, type Point } from './arsenal';
+import { ARRIVAL, SPREAD } from './gale';
 import { SOLID, TALL, atlasRect, type Card, type Nature } from './nature';
 import { fogFragment, fogVertex, type Shared } from './terrain';
 import { COS, SIN } from './view';
@@ -11,7 +12,7 @@ import { COS, SIN } from './view';
 const LOW_FLIGHT = 3;
 // How many craters can cut through a rock, and the size of a square of the
 // index that finds the cards near a point.
-const CUTS = 24, SQUARE = 4, WIDE = 200;
+const CUTS = 24, SQUARE = 4, WIDE = 200, GUSTS = 3;
 const NEVER = 1e9, PAST = -1e9;
 const square = (x: number, z: number) => Math.floor(z/SQUARE+WIDE/2)*WIDE+Math.floor(x/SQUARE+WIDE/2);
 
@@ -24,6 +25,9 @@ export class Foliage {
   private readonly index = new Map<number, number[]>();
   private readonly cuts = Array.from({length:CUTS},() => new T.Vector3());
   private cut = 0;
+  // The shock waves that shake everything: middle, radius of the blast, start.
+  private readonly gusts = Array.from({length:GUSTS},() => new T.Vector4(0,0,1,NEVER));
+  private gust = 0;
 
   constructor(readonly cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number) {
     const n = cards.length;
@@ -62,7 +66,7 @@ export class Foliage {
     const mat = new T.ShaderMaterial({
       transparent:true, depthWrite:false, blending:T.CustomBlending,
       blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-      uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, clock:{value:0}, now:{value:0}, cuts:{value:this.cuts} },
+      uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, clock:{value:0}, now:{value:0}, cuts:{value:this.cuts}, gusts:{value:this.gusts} },
       vertexShader: fogVertex + `
         attribute vec3 root;
         attribute vec3 mood;
@@ -71,6 +75,8 @@ export class Foliage {
         uniform sampler2D gaps;
         uniform float clock;
         uniform vec3 cuts[${CUTS}];
+        uniform vec4 gusts[${GUSTS}];
+        ${ARRIVAL}
         varying vec2 at;
         varying vec2 look;
         varying vec2 spot;
@@ -83,6 +89,19 @@ export class Foliage {
           spot=vec2(position.x,root.y-up*.62);
           crater=life.w<0. ? vec3(0.,0.,-1.) : cuts[int(life.w+.5)];
           d.x+=mood.z*(sin(clock*1.15+root.x*.37+root.y*.21)+.5*sin(clock*2.7+root.x*1.9));
+          // A shock wave bends whatever still stands away from it, the harder
+          // the closer it is. It whips back and swings until it is at rest.
+          for(int i=0;i<${GUSTS};i++) {
+            vec4 g=gusts[i];
+            vec2 o=root.xy-g.xy;
+            float r=length(o)/g.z, s=now-g.w;
+            if(s<0. || s>13. || r>${SPREAD.toFixed(1)}) continue;
+            s-=arrival(r);
+            if(s<0.) continue;
+            float beat=6.5+3.*fract(root.x*3.17+root.y*1.3);
+            float swing=(1.-exp(-s*15.))*(1.1*exp(-s*1.7)+.75*exp(-s*.62)*sin(s*beat));
+            d.xz+=o/(r*g.z+.01)*mood.z*swing*mix(30.,4.,smoothstep(.6,${SPREAD.toFixed(1)},r))*(mood.y>2.5 ? .55 : 1.);
+          }
           float crowd=peopled(root.xy);
           // Crowns open over troops. Undergrowth only gives way to buildings.
           float open=mood.y<.5 ? crowd : mood.y<1.5 ? max(0.,crowd*4.-3.) : 0.;
@@ -153,6 +172,8 @@ export class Foliage {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1;
   }
+
+  blow({x,z}: Point, radius: number, time: number) { this.gusts[this.gust++%GUSTS].set(x,z,radius,time); }
 
   // Everything rooted within reach of a point.
   near(x: number, z: number, reach: number) {

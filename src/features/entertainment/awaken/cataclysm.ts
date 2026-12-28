@@ -13,7 +13,7 @@ type Blast = Point & { y: number; R: number; cold: boolean; start: number };
 // out on a small picture of its own that holds the cloud and nothing else, and
 // is laid over the scene wherever the blast is at the moment. BOX is what that
 // picture shows, in radii of the blast: left, bottom, right and top.
-const BOX = [-1.8,-1.46,1.8,1.66] as const;
+const BOX = [-1.44,-1.34,1.44,1.66] as const;
 // The best picture and two for devices that find it too much: how fine it is
 // compared with the screen, how many dots there may be in sight, how many steps
 // the light takes through the smoke, and whether it is drawn in two turns.
@@ -30,7 +30,7 @@ const volumeShader = {
   fragmentShader: `
     precision highp float;
     uniform sampler2D grain;
-    uniform float t, cold, heat, fade, climb, big, fat, roll, stem, skirt, thin, steps;
+    uniform float t, cold, heat, fade, climb, big, fat, roll, stem, steps;
     varying vec2 at;
     const vec3 UP=vec3(0.,${COS.toFixed(4)},${(-SIN).toFixed(4)}), AWAY=vec3(0.,${(-SIN).toFixed(4)},${(-COS).toFixed(4)});
     const vec3 SUN=vec3(-.46,.66,.6);
@@ -41,8 +41,8 @@ const volumeShader = {
       return mix(rg.x,rg.y,f.z);
     }
     // How deep inside the cloud a place is, and what the smoke there looks like.
-    float shape(vec3 p, out vec3 q, out float warm){
-      float r=length(p.xz), d; warm=1.;
+    float shape(vec3 p, out vec3 q){
+      float r=length(p.xz), d;
       vec2 c=vec2(r-big,p.y-climb);
       float away=length(c), a=roll*smoothstep(big+.02,0.,away);
       float cs=cos(a), sn=sin(a);
@@ -58,18 +58,12 @@ const volumeShader = {
         float k=clamp(.5+.5*(s-d)/.16,0.,1.);
         q=mix(vec3(p.x*1.25,p.y-t*.34,p.z*1.25),q,k);
         d=mix(s,d,k)-.16*k*(1.-k);
-        // The surge that runs along the ground.
-        float g=length(vec2(max(abs(r-skirt)-.12,0.),p.y*1.7))-thin;
-        float w2=smoothstep(-.06,.06,d-g);
-        q=mix(q,vec3(p.x-dir.x*skirt*.3,p.y+t*.1,p.z-dir.y*skirt*.3)*1.15,w2);
-        warm=mix(1.,max(0.,1.15-t*.95),w2);
-        d=min(d,g);
       }
       return d;
     }
     float puff(vec3 x){ return abs(noise(x)*2.-1.); }
-    float smoke(vec3 p, out float d, out float n, out float warm){
-      vec3 q; d=shape(p,q,warm);
+    float smoke(vec3 p, out float d, out float n){
+      vec3 q; d=shape(p,q);
       if(d>.2){ n=.5; return 0.; }
       // Folds like a cauliflower: round heads with narrow clefts between them.
       n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34;
@@ -80,7 +74,7 @@ const volumeShader = {
     }
     // What stands between a place and the sun, without the finest folds.
     float veil(vec3 p, out float d){
-      vec3 q; float warm; d=shape(p,q,warm);
+      vec3 q; d=shape(p,q);
       if(d>.2) return 0.;
       float n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34+puff(q*11.7+t*.25)*.2+.055;
       return clamp((-d+(n-.42)*.4)*8.,0.,1.);
@@ -106,7 +100,7 @@ const volumeShader = {
       for(int i=0;i<60;i++){
         if(s>to||left<.03) break;
         vec3 p=foot+AWAY*s;
-        float d,n,warm, m=smoke(p,d,n,warm);
+        float d,n, m=smoke(p,d,n);
         m*=smoothstep(-.01,.09,p.y);
         if(m<.005){ s+=max(leap*.8,(d-.16)*.85); continue; }
         // Ragged at the end, thin where it was thin before.
@@ -116,9 +110,9 @@ const volumeShader = {
         float deep=clamp(-d*3.4,0.,1.), cleft=1.-smoothstep(.2,.5,n);
         // Light from the fire below falls on the underside of the cap.
         float under=smoothstep(climb+.05,climb-fat,p.y)*exp(-length(p.xz)*1.7);
-        float k=heat*warm*(.3+cleft*.72+deep*.42+under*.6)-(1.-deep)*.2-n*.42;
+        float k=heat*(.3+cleft*.72+deep*.42+under*.6)-(1.-deep)*.2-n*.42;
         vec3 ash=mix(vec3(.034,.024,.021),mix(vec3(.6,.45,.34),vec3(.36,.47,.63),cold),sun*smoothstep(.12,.74,n));
-        ash+=(cold>.5 ? vec3(.02,.12,.32) : vec3(.4,.1,.015))*heat*warm*(.16+under*1.5);
+        ash+=(cold>.5 ? vec3(.02,.12,.32) : vec3(.4,.1,.015))*heat*(.16+under*1.5);
         vec3 glow=cold>.5 ? plasma(k) : fire(k);
         vec3 col=mix(ash,glow,smoothstep(.02,.4,k));
         float a=1.-exp(-dens*leap*21.);
@@ -154,16 +148,6 @@ function grain() {
 }
 const OVER = { transparent:true, depthTest:false, depthWrite:false, blending:T.CustomBlending, blendEquation:T.AddEquation, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor } as const;
 
-const shockShader = {
-  vertexShader: `varying vec3 vN; varying vec3 p; void main(){ p=position; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `
-    uniform float power; uniform vec3 tint; varying vec3 vN; varying vec3 p;
-    void main(){
-      float rim=pow(1.-abs(vN.z),2.6), foot=smoothstep(.22,0.,p.y);
-      gl_FragColor=vec4(mix(tint,vec3(1.),rim*.55),(rim*.75+foot*.42+.05)*power);
-    }`,
-};
-
 // Two sheets over the whole picture: smoke that takes the daylight away, with
 // a hole of firelight round the blast, and the flash above everything.
 const sheetShader = {
@@ -194,13 +178,13 @@ function pose(cold: boolean, t: number) {
   const swell = ease(t/.5);
   if (cold) return {
     heat:t < .3 ? 1.9 : 1.9*Math.exp(-(t-.3)*.36), fade:1-ramp(t,1.7,5.4), climb:.03+.05*ease(t/3),
-    big:.02+.42*swell+.05*t, fat:.1+.42*swell-.02*t, roll:1.1*ease(t/5), stem:0, skirt:0, thin:0,
+    big:.02+.42*swell+.05*t, fat:.1+.42*swell-.02*t, roll:1.1*ease(t/5), stem:0,
   };
   const later = ease((t-.35)/6.5);
   return {
     heat:t < .5 ? 2.1 : 2.1*Math.exp(-(t-.5)*.26), fade:1-ramp(t,7,LIFE-.4),
     climb:.14+.16*swell+.6*ease((t-.3)/5)+.01*t, big:.03+.1*swell+.38*later, fat:.1+.3*swell+.06*later,
-    roll:1.25*ease((t-.3)/9), stem:.3*ramp(t,.2,1)*(1-.2*later), skirt:.2+1.15*ease(t/3.8), thin:.19*ramp(t,.05,.5)*(1-ramp(t,1.2,5)),
+    roll:1.25*ease((t-.3)/9), stem:.3*ramp(t,.2,1)*(1-.2*later),
   };
 }
 type Pose = ReturnType<typeof pose>;
@@ -210,12 +194,13 @@ type Plate = { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; canvas: T.WebGL
 
 export class Cataclysm {
   private blasts: Blast[] = [];
-  private fronts: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
   private stage = new T.Scene();
   private lens = new T.Camera();
   private smoke?: T.ShaderMaterial;
   private plates: Plate[] = [];
+  // Also what the dust of the shock wave is made of.
   private noise?: T.Texture;
+  get grain() { return this.noise ??= grain(); }
   private dusk = sheet(3.5);
   private flash = sheet(6);
   private ready = false;
@@ -226,23 +211,6 @@ export class Cataclysm {
   constructor(private scene: T.Object3D) { scene.add(this.dusk,this.flash); }
 
   get busy() { return this.blasts.length > 0; }
-
-  // The front of the blast outruns the damage and is gone in a second.
-  private front(i: number, {x,y,z,R,cold}: Blast, t: number) {
-    if (!this.fronts[i]) {
-      const mesh = this.fronts[i] = new T.Mesh(new T.SphereGeometry(1,64,20,0,Math.PI*2,0,Math.PI/2),new T.ShaderMaterial({ ...shockShader, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
-        uniforms:{ power:{ value:0 }, tint:{ value:new T.Color() } } }));
-      mesh.renderOrder = 4.3;
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-    }
-    const mesh = this.fronts[i], run = t/1.35, size = R*(.3+2.5*run**.72);
-    if (!(mesh.visible = run < 1)) return;
-    mesh.position.set(x,y,z);
-    mesh.scale.set(size,size*.62,size);
-    mesh.material.uniforms.power.value = (1-run)**1.5*(cold ? 1.05 : .95);
-    mesh.material.uniforms.tint.value.setHex(cold ? 0x49c8ff : 0xffc58a);
-  }
 
   private plate(i: number) {
     if (!this.plates[i]) {
@@ -297,7 +265,7 @@ export class Cataclysm {
   // While a mission loads, all that a blast needs is built and shown once
   // without being seen. Doing it when the bomb falls would freeze the picture.
   private prepare(renderer: T.WebGLRenderer) {
-    const uniforms: Record<string,{ value: unknown }> = { grain:{ value:this.noise = grain() }, t:{ value:1 }, cold:{ value:0 }, steps:{ value:20 } };
+    const uniforms: Record<string,{ value: unknown }> = { grain:{ value:this.grain }, t:{ value:1 }, cold:{ value:0 }, steps:{ value:20 } };
     for (const [key,value] of Object.entries(pose(false,1))) uniforms[key] = { value };
     this.smoke = new T.ShaderMaterial({ ...volumeShader, blending:T.NoBlending, depthTest:false, depthWrite:false, uniforms });
     const all = new T.Mesh(new T.PlaneGeometry(2,2),this.smoke);
@@ -309,8 +277,6 @@ export class Cataclysm {
     renderer.setRenderTarget(null);
     mesh.material.uniforms.map.value = canvas.texture;
     mesh.material.uniforms.quad.value.set(-2,-2,-2,-2);
-    this.front(0,{ x:0, y:-50, z:0, R:1, cold:false, start:0 },.5);
-    this.fronts[0].material.uniforms.power.value = 0;
     mesh.visible = this.flash.visible = this.dusk.visible = true;
   }
 
@@ -320,7 +286,6 @@ export class Cataclysm {
 
   draw(now: number, view: View, reduced: boolean, renderer: T.WebGLRenderer) {
     this.shake = 0;
-    for (const m of this.fronts) m.visible = false;
     for (const p of this.plates) p.mesh.visible = false;
     this.dusk.visible = this.flash.visible = false;
     if (!this.ready) {
@@ -334,7 +299,6 @@ export class Cataclysm {
     renderer.autoClear = false;
     this.blasts.forEach((b,i) => {
       const t = Math.max(0,now-b.start), {R,cold} = b;
-      this.front(i,b,t);
       // Far away from the camera it is felt more than seen.
       const w = view.width/view.scale, h = view.height/view.scale/SIN;
       const away = Math.max(0,Math.hypot((b.x-view.x)/(w*.5+R*2),(b.z-view.z)/(h*.5+R*2))-.55), near = 1/(1+away*away*6);

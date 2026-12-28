@@ -1,5 +1,5 @@
 import { CELL, GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
-import { alive, type Actor, type Battle, type Relay } from './battle';
+import { alive, visible, type Actor, type Battle, type Relay } from './battle';
 import { parTime } from './campaign';
 import { profile } from './career';
 import { cast } from './combat';
@@ -201,7 +201,7 @@ function arm(b: Battle, side: 0 | 1) {
   const strips = [put('runway',-12,-13),put('runway',-14,18)];
   for (const [kind,ahead,across] of [['tower',19,-9],['tower',19,9],['bunker',22,-3],['bunker',22,4],['sam',12,-12],['sam',12,12],['sam',-3,-18],['tower',16,20]] as const) put(kind,ahead,across);
   if (field.moorings[side]) put('bastion',0,0,{ x:field.moorings[side].x+8*face, z:field.moorings[side].z });
-  if (side) put('super',-18,2);
+  if (side && !b.tempo.fair) put('super',-18,2);
   b.obstacles();
   for (const strip of strips) if (strip) for (const bay of [-1,1]) park(b.spawn(units[10],side,strip.x,strip.z),strip,bay);
   const call = (slots: readonly number[], at: Point) => {
@@ -382,22 +382,42 @@ export function progressOf(b: Battle): Progress {
   }
 }
 
-// Places worth a marker on both maps. A hidden enemy base is not one of them.
-export function targetsOf(b: Battle): (Point & { radius: number; done: boolean; own?: boolean })[] {
-  if (b.secured) return b.works.map(a => ({ x:a.x, z:a.z, radius:a.radius+1, done:false }));
-  const {goal} = b;
+// Places worth a marker on both maps. Nothing but the player's own and what
+// both armies race for is known from the start. Whatever has to be destroyed,
+// taken or freed is `foe`: it must be scouted first, and only then does it
+// carry a mark, without a pointer that would show the way to it.
+export type Spot = Point & { radius: number; done: boolean; own?: boolean; foe?: boolean };
+export function targetsOf(b: Battle): Spot[] {
+  const {goal,task} = b;
+  // A building is remembered, anything that drives is only there while seen.
+  const foes = (list: readonly Actor[], radius: (a: Actor) => number) => list.filter(a => alive(a) && (visible(a) || b.recon.buildings.has(a.id)))
+    .map(a => ({ x:a.x, z:a.z, radius:radius(a), done:false, foe:true }));
+  if (b.secured) return foes(b.works,a => a.radius+1);
+  const own = (list: readonly Actor[], radius: (a: Actor) => number) => list.map(a => ({ x:a.x, z:a.z, radius:radius(a), done:true, own:true }));
   switch (goal.type) {
-    case 'storm': case 'hold': return b.relays.map(r => ({ x:r.x, z:r.z, radius:SITE_RADIUS, done:r.owner === 0 }));
+    case 'storm': case 'hold': return b.relays.filter(r => b.explored(r)).map(r => ({ x:r.x, z:r.z, radius:SITE_RADIUS, done:r.owner === 0, foe:true }));
     case 'trek': return [{ ...b.field.exit!, radius:exitRadius(b), done:false },
-      ...b.camps.filter(c => !c.cleared).map(c => ({ x:c.x, z:c.z, radius:4, done:false }))];
-    case 'hunt': return b.prize ? [{ x:b.prize.x, z:b.prize.z, radius:6, done:false }] : [];
-    case 'strike': case 'final': return b.task!.marks.filter(alive).map(a => ({ x:a.x, z:a.z, radius:a.radius+3, done:false }));
-    case 'slay': return b.task!.marks.filter(alive).map(a => ({ x:a.x, z:a.z, radius:Math.max(4,a.radius+2), done:false }));
-    case 'rescue': return [...b.task!.marks.filter(a => a.side === 1).map(a => ({ x:a.x, z:a.z, radius:a.radius+3, done:false })), ...b.task!.bait.map(a => ({ x:a.x, z:a.z, radius:1.4, done:true, own:true }))];
-    case 'escort': return [{ ...b.task!.goalpost!, radius:goal.sea ? 14 : 9, done:false }, ...b.task!.bait.map(a => ({ x:a.x, z:a.z, radius:2.4, done:true, own:true }))];
-    case 'ambush': return b.task!.marks.filter(alive).map(a => ({ x:a.x, z:a.z, radius:3.4, done:false }));
-    case 'guard': return b.task!.marks.filter(alive).map(a => ({ x:a.x, z:a.z, radius:a.radius+3, done:true, own:true }));
+      ...b.camps.filter(c => !c.cleared && b.explored(c)).map(c => ({ x:c.x, z:c.z, radius:4, done:false, foe:true }))];
+    case 'hunt': return b.prize ? foes([b.prize],() => 6) : [];
+    case 'strike': case 'final': return foes(task!.marks,a => a.radius+3);
+    case 'slay': return foes(task!.marks,a => Math.max(4,a.radius+2));
+    case 'rescue': return [...foes(task!.marks.filter(a => a.side === 1),a => a.radius+3), ...own(task!.bait,() => 1.4)];
+    case 'escort': return [{ ...task!.goalpost!, radius:goal.sea ? 14 : 9, done:false }, ...own(task!.bait,() => 2.4)];
+    case 'ambush': return foes(task!.marks,() => 3.4);
+    case 'guard': return own(task!.marks.filter(alive),a => a.radius+3);
     case 'supply': return b.drops?.spot ? [{ ...b.drops.spot, radius:SITE_RADIUS, done:false }] : [];
     default: return [];
+  }
+}
+// Whether there is something left that nobody has found yet.
+export function hidden(b: Battle) {
+  const {goal,task} = b, unseen = (list: readonly Actor[]) => list.some(a => alive(a) && a.side === 1 && !visible(a) && !b.recon.buildings.has(a.id));
+  if (b.secured) return unseen(b.works);
+  switch (goal.type) {
+    case 'storm': case 'hold': return b.relays.some(r => !b.explored(r));
+    case 'raze': return !!b.hqs[1] && unseen([b.hqs[1]]);
+    case 'hunt': return !!b.prize && unseen([b.prize]);
+    case 'strike': case 'final': case 'slay': case 'rescue': case 'ambush': return unseen(task!.marks);
+    default: return false;
   }
 }

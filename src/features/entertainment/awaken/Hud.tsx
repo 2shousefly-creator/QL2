@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Anchor, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield,
   ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
@@ -12,8 +12,8 @@ import { goalText } from './campaign';
 import { hqIncome } from './career';
 import { loaded, rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
-import { ARMS, type Arm } from './callup';
-import { Charge, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, GoalIcon, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
+import { ARMS, figurehead, type Arm } from './callup';
+import { Bin, Charge, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, GoalIcon, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
 import { useSure } from './Lobby';
 import { Emblem } from './QuickActions';
 import { Portrait } from './Portrait';
@@ -55,26 +55,87 @@ export const RadarPanel = React.forwardRef<HTMLCanvasElement, Props & { alarm: b
     </div>;
   });
 
-// Tap a slot to call its squad. While troops are selected every slot also
-// offers a plus that stores them there.
+// How long a finger rests on a squad before it can be carried away.
+const LIFT = 250;
+type Carried = { from: number; dx: number; dy: number; over: number | 'bin' | null };
+
+// Four numbered slots. An empty one stores the troops at hand, a full one
+// calls its squad. Its plus takes in more, and after a short press it can be
+// carried onto another slot, to trade places, or into the bin.
 export function Squads({ cmd }: Props) {
-  const slots = cmd.groups.map(group => {
-    const on = cmd.army && group.length > 0 && group.length === cmd.selected.length && group.every(a => cmd.selected.includes(a));
-    return { group, on, spare: cmd.army && !on && group.length > 0 };
-  });
-  return <div className="aw-squads" role="group" aria-label="Nhóm quân" data-keep={slots.some(s => s.spare) || undefined}>
-    {slots.map(({group,on,spare},i) => {
-      const lead = group[0];
-      return <div key={i}>
-        {spare && <button className="aw-tile aw-keep" aria-label={'Lưu quân đang chọn vào nhóm ' + (i+1)}
-          onClick={() => cmd.saveGroup(i)}><Plus/></button>}
-        <button className="aw-tile" disabled={!lead && !cmd.army} aria-pressed={on}
-          aria-label={lead ? `Nhóm ${i+1}, ${group.length} quân` : 'Lưu nhóm ' + (i+1)} onClick={() => cmd.callGroup(i)}>
+  const box = useRef<HTMLDivElement>(null), bin = useRef<HTMLDivElement>(null);
+  const press = useRef<{ i: number; id: number; x: number; y: number; since: number; timer: number; up: boolean; lift: () => void } | null>(null);
+  // The click that follows a carried squad does not call it as well.
+  const spent = useRef(false);
+  const [held,setHeld] = useState<Carried | null>(null), [traded,setTraded] = useState({ n:0, slots:[] as number[] });
+  const carried = held && cmd.groups[held.from].length ? held : null;
+  useEffect(() => () => { if (press.current) window.clearTimeout(press.current.timer); },[]);
+
+  const down = (e: React.PointerEvent<HTMLButtonElement>, i: number) => {
+    spent.current = false;
+    if (press.current || e.button || !cmd.groups[i].length) return;
+    const el = e.currentTarget, id = e.pointerId;
+    const lift = () => {
+      if (!press.current || press.current.up) return;
+      press.current.up = spent.current = true;
+      try { el.setPointerCapture(id); } catch { /* The finger is already gone. */ }
+      setHeld({ from:i, dx:0, dy:0, over:null });
+    };
+    press.current = { i, id, x:e.clientX, y:e.clientY, since:e.timeStamp, timer:window.setTimeout(lift,LIFT), up:false, lift };
+  };
+  // What lies under the finger: another slot, the bin or nothing.
+  const under = (x: number, y: number, from: number): Carried['over'] => {
+    const can = bin.current?.getBoundingClientRect();
+    if (can && Math.hypot(x-can.left-can.width/2,y-can.top-can.height/2) < can.width*.5+16) return 'bin';
+    const i = [...box.current!.querySelectorAll<HTMLElement>('[data-slot]')].findIndex(el => {
+      const r = el.getBoundingClientRect();
+      return x > r.left-7 && x < r.right+7 && y > r.top-3 && y < r.bottom+3;
+    });
+    return i < 0 || i === from ? null : i;
+  };
+  const move = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX-p.x, dy = e.clientY-p.y;
+    // The clock of the finger counts, also when a busy frame holds up the timer.
+    if (!p.up && e.timeStamp-p.since >= LIFT) { window.clearTimeout(p.timer); p.lift(); }
+    if (p.up) setHeld({ from:p.i, dx, dy, over:under(e.clientX,e.clientY,p.i) });
+    else if (Math.hypot(dx,dy) > 12) { window.clearTimeout(p.timer); press.current = null; }
+  };
+  const up = (e: React.PointerEvent, dropped: boolean) => {
+    const p = press.current;
+    if (!p || p.id !== e.pointerId) return;
+    window.clearTimeout(p.timer);
+    press.current = null;
+    setHeld(null);
+    if (!p.up || !dropped || !cmd.groups[p.i].length) return;
+    const over = under(e.clientX,e.clientY,p.i);
+    if (over === 'bin') cmd.dropGroup(p.i);
+    else if (over != null) {
+      cmd.swapGroups(p.i,over);
+      setTraded(t => ({ n:t.n+1, slots:[p.i,over] }));
+    }
+  };
+
+  return <div className="aw-squads" role="group" aria-label="Nhóm quân" ref={box} data-carry={carried ? '' : undefined} onContextMenu={e => e.preventDefault()}>
+    {cmd.groups.map((group,i) => {
+      const lead = figurehead(group), on = cmd.army && !!lead && group.length === cmd.selected.length && group.every(a => cmd.selected.includes(a));
+      const mine = carried?.from === i, aimed = carried?.over === i, wait = cmd.filling === i;
+      return <div key={i} data-slot data-wait={wait || undefined} data-aimed={aimed || undefined} data-held={mine || undefined} data-gone={mine && carried.over === 'bin' || undefined}>
+        <button key={traded.slots.includes(i) ? traded.n : 0} className="aw-tile" data-landed={traded.slots.includes(i) || undefined} data-empty={!lead || undefined} aria-pressed={on}
+          style={mine ? { translate:`${carried.dx}px ${carried.dy}px` } : undefined}
+          aria-label={lead ? `Nhóm ${i+1}, ${group.length} đơn vị. Chạm để chọn, chạm lần nữa để tới nơi` : 'Lưu quân đang chọn vào nhóm ' + (i+1)}
+          onPointerDown={e => down(e,i)} onPointerMove={move} onPointerUp={e => up(e,true)} onPointerCancel={e => up(e,false)}
+          onClick={() => { if (spent.current) spent.current = false; else cmd.callGroup(i); }}>
           <i>{i+1}</i>
-          {lead ? <><Portrait kind={lead.kind} faction={lead.faction}/><b>{group.length}</b></> : cmd.army ? <Plus/> : <Users/>}
+          {lead && <><Portrait kind={lead.kind} faction={lead.faction}/><b key={group.length}>{group.length}</b></>}
+          {!lead && cmd.army && <Plus/>}
         </button>
+        {lead && !mine && <button className="aw-keep" aria-pressed={wait} title="Thêm đơn vị vào nhóm"
+          aria-label={wait ? `Hủy thêm đơn vị vào nhóm ${i+1}` : `Thêm đơn vị vào nhóm ${i+1}`} onClick={() => cmd.expandGroup(i)}><Plus/></button>}
       </div>;
     })}
+    {carried && <div className="aw-bin" ref={bin} data-open={carried.over === 'bin' || undefined} aria-hidden="true"><Bin/><small>{carried.over === 'bin' ? 'Thả để xóa' : 'Xóa nhóm'}</small></div>}
   </div>;
 }
 
@@ -377,6 +438,10 @@ function UnitCard({ cmd, a }: Props & { a: Actor }) {
   </div>;
 }
 
+// Lets go of whatever is at hand. It always closes the bar at the bottom.
+const Quit = ({ cmd, label }: Props & { label: string }) =>
+  <button className="aw-quit" aria-label={label} title={label} onClick={() => cmd.cancel()}><X/><span>{label}</span></button>;
+
 function Tactics({ cmd }: Props) {
   const {selected} = cmd, one = selected.length === 1;
   const ground = selected.filter(a => a.spec.group !== 4), gunners = selected.filter(a => a.noFire || canCease(a));
@@ -396,6 +461,7 @@ function Tactics({ cmd }: Props) {
         <EyeOff/><span>Im lặng</span></button>}
       {cmd.aloft.length > 0 && <button data-tone="dock" onClick={() => cmd.recall()}>
         <PlaneLanding/><span>Quay về sân bay</span></button>}
+      <Quit cmd={cmd} label="Bỏ chọn"/>
     </div>
   </div>;
 }
@@ -413,6 +479,7 @@ function Aim({ cmd }: Props) {
   return <div className="aw-tactics aw-aim">
     <strong><Zap/>{skillName(cmd.caster!)}</strong>
     <button className="aw-fire" disabled={!cmd.aimPoint} onClick={() => cmd.activate()}><Crosshair/>{cmd.aimPoint ? 'Khai hỏa' : 'Chọn mục tiêu'}</button>
+    <div className="aw-commands"><Quit cmd={cmd} label="Hủy"/></div>
   </div>;
 }
 
@@ -445,13 +512,12 @@ function Hangar({ cmd }: Props) {
 export function Controls({ cmd }: Props) {
   const {b,mode} = cmd, own = cmd.base && !cmd.inspection ? cmd.base : null;
   const aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode && mode !== 'mine';
-  const dirty = !!cmd.selected.length || !!cmd.menu || !!mode || !!cmd.placement;
   return <>
     {own && !busy && !cmd.menu && <Around key={own.id} cmd={cmd} a={own}/>}
     {cmd.placement && <Site key={cmd.placement.kind} cmd={cmd}/>}
     {cmd.menu === 'build' ? <BuildTray cmd={cmd}/> : cmd.menu === 'train' ? <TrainTray cmd={cmd}/> : cmd.menu && <UpgradeTray cmd={cmd}/>}
-    {!cmd.menu && !cmd.placement && (aiming ? <Aim cmd={cmd}/> : cmd.inspection ? <div className="aw-tactics"><UnitCard cmd={cmd} a={cmd.inspection}/></div> :
-      busy ? null : cmd.army ? <Tactics cmd={cmd}/> : !cmd.selected.length && !mode && <CallBar cmd={cmd}/>)}
+    {!cmd.menu && !cmd.placement && (aiming ? <Aim cmd={cmd}/> : cmd.inspection ? <div className="aw-tactics"><UnitCard cmd={cmd} a={cmd.inspection}/><div className="aw-commands"><Quit cmd={cmd} label="Đóng"/></div></div> :
+      busy ? <div className="aw-tactics"><div className="aw-commands"><Quit cmd={cmd} label="Hủy"/></div></div> : cmd.army ? <Tactics cmd={cmd}/> : !cmd.selected.length && !mode && <CallBar cmd={cmd}/>)}
     {!cmd.placement && !cmd.menu && <div className="aw-flank">
       <Hangar cmd={cmd}/>
       {cmd.army && cmd.sappers.length > 0 && <Sapper cmd={cmd}/>}
@@ -465,7 +531,6 @@ export function Controls({ cmd }: Props) {
     <div className="aw-tools-right">
       <button className="aw-tile" aria-label="Chọn toàn quân" title="Chọn toàn quân" onClick={() => cmd.all()}><Users/></button>
       <button className="aw-tile" aria-label="Khoanh vùng chọn" title="Khoanh vùng" aria-pressed={mode === 'box'} onClick={() => cmd.setMode('box')}><Scan/></button>
-      <button className="aw-tile aw-clear" aria-label="Bỏ chọn" disabled={!dirty} onClick={() => cmd.cancel()}><X/></button>
     </div>
   </>;
 }

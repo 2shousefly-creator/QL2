@@ -21,6 +21,7 @@ import { NEAR, POST, Sight, facing, steers, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
 import { cruise, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
+import { advanceWaves, type Wave } from './shockwave';
 import {
   advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, discovery, domeActive, fire, fixed, flat, promote, rangeOf, suppress, swims,
   type CombatState, type Mine,
@@ -122,6 +123,12 @@ export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
 const team = (): Army => ({ atlas: null, cash: 580, income: HQ_INCOME[0], count: 0, kills: 0, losses: 0 });
 
 export const upgradeOf = (a: Actor) => a.spec.upgrades?.[a.tier - 1];
+// How far the works on a building have come, from 0 to 1. Null if there are none.
+export function progressOf(a: Actor) {
+  if (a.build > 0) return 1-a.build/a.buildTime;
+  const job = a.upgrading > 0 && upgradeOf(a);
+  return job ? 1-a.upgrading/job[1] : null;
+}
 export const requiredHQ = (a: Actor) => a.spec.hq + a.tier;
 export const productionLeft = (a: Actor) => a.queue.length
   ? Math.max(0, (SPECS[a.queue[0]].seconds - a.production) * 100 / a.spec.production) : 0;
@@ -195,8 +202,10 @@ export function flight(shot: Shot, delay: number) {
 // Set on its way, whatever else is about. So is a hunter that has lost sight
 // of the target it was sent after.
 const bound = (a: Actor) => !!a.order && (a.order.rush || !!a.order.quarry && !a.side);
-// How far a unit that holds a place goes for a target, and the seconds of
-// quiet before it walks back.
+// How far a unit goes for a target while the place it was sent to is a flag
+// or a crate somebody has to stand at, and the seconds of quiet before it
+// walks back to where it was sent. Anywhere else it goes as far as it would
+// for a friend. Whoever is to stay put whatever happens is told to hold.
 const TETHER = world(2), QUIET = 2.5;
 
 export class Battle {
@@ -369,8 +378,12 @@ export class Battle {
   }
 
   // A superweapon has gone off. Hills it hits collapse under whoever is on them.
-  devastate(p: Point, radius: number) {
-    const slid = this.land.blast({ ...p, radius },this.time);
+  // The wall of air it sends out does the rest.
+  waves: Wave[] = [];
+  devastate({x,z,side,source,damage}: Shot, radius: number) {
+    const p = { x, z, radius }, slid = this.land.blast(p,this.time);
+    this.land.gale(p,this.time);
+    this.waves.push({ ...p, at:this.time, side, source, damage, reach:0, passed:[] });
     if (!slid.length) return;
     for (const a of this.actors) {
       if (a.spec.air || !slid.some(m => dist2(m,a) < (m.reach+2)**2)) continue;
@@ -647,7 +660,7 @@ export class Battle {
     const shared = units.length > 5;
     // A relocation or a new focus cancels only the unlaunched part of
     // an Apollo volley. Never emit rockets from the old launch position.
-    for (const a of units) if (a.salvoEnd > this.time && (!focus || focus !== a.target)) {
+    for (const a of units) if (a.salvoEnd > this.time && !a.spec.mobile && (!focus || focus !== a.target)) {
       this.shots = this.shots.filter(s => s.age > 0 || s.source !== a);
       a.salvoEnd = 0;
     }
@@ -813,7 +826,7 @@ export class Battle {
       const hq = this.hqs[side];
       let income = hq && ready(hq) ? hqIncome(hq.spec,hq.tier) : 0;
       for (const r of this.relays) if (r.owner === side) income += SITE_INCOME;
-      income *= this.tempo.income*(side ? supplied(this.tempo,this.time)*this.ai.wealth*this.tempo.purse : 1);
+      income *= this.tempo.income*(side && !this.tempo.fair ? supplied(this.tempo,this.time)*this.ai.wealth*this.tempo.purse : 1);
       this.armies[side].income = Math.round(income);
     }
   }
@@ -937,7 +950,7 @@ export class Battle {
   }
 
   // Share only first-hand sightings. Hearing a report does not turn the
-  // recipient into a new scout five cells farther down the line.
+  // recipient into a new scout eight cells farther down the line.
   private nearbySpotters(a: Actor) {
     const list = this.spotters;
     list.length = 0;
@@ -997,8 +1010,9 @@ export class Battle {
       a.scanAt = 0;
     }
     const rush = bound(a);
-    // Troops lying in ambush let the enemy come to them.
-    const ambush = a.hidden && !a.order && a.spec.cloak?.where !== 'deep';
+    // Troops lying in ambush let the enemy come to them, unless friends close
+    // by are already in a fight.
+    const ambush = a.hidden && !a.order && a.spec.cloak?.where !== 'deep' && !this.hailed(a);
     const pursue = !!a.spec.speed && a.stance === 'free' && !rush && !ambush && !this.keeps(a);
     const airFirst = isAA(a.kind);
     if (a.order?.focus && (!a.side || !airFirst)) return a.order.focus;
@@ -1061,10 +1075,26 @@ export class Battle {
     return a.target;
   }
 
-  // Too far from the place it was sent to hold.
+  // Too far from the place it was sent to.
   private strays(a: Actor, b: Actor) {
-    return !!a.anchor && dist2(a.anchor,b) > (rangeOf(a,b,false)+b.radius+TETHER)**2;
+    return !!a.anchor && dist2(a.anchor,b) > (rangeOf(a,b,false)+b.radius+this.leash(a,a.anchor))**2;
   }
+  private leash(a: Actor, anchor: Point) {
+    const post = this.relays.some(r => r.owner !== a.side && dist2(r,anchor) <= SITE_RADIUS**2) || !!this.drops?.spot && dist2(this.drops.spot,anchor) <= SITE_RADIUS**2;
+    return post ? TETHER : SUPPORT_RANGE;
+  }
+
+  // Whether somebody within call of those who lie in ambush is under fire or
+  // shooting himself. Looked up a few times a second.
+  private hailed(a: Actor) {
+    if ((this.tick+a.id)%8 === 0) {
+      const call = this.actors.some(u => u !== a && u.side === a.side && u.spec.speed && !u.hidden && alive(u) &&
+        this.time-Math.max(u.lastFire,u.lastHit) < 1.5 && dist2(a,u) <= SUPPORT_RANGE**2);
+      if (call) this.calls.add(a); else this.calls.delete(a);
+    }
+    return this.calls.has(a);
+  }
+  private readonly calls = new WeakSet<Actor>();
 
   // On its way to the one target it was sent after, a gun that fires on the
   // move takes on whatever comes into reach in the meantime.
@@ -1098,7 +1128,7 @@ export class Battle {
 
   private walk(a: Actor, target: Point | null) {
     // Get up, or fold the launcher, before moving off.
-    if (!this.pose(a,false)) return;
+    if (!a.spec.mobile && !this.pose(a,false)) return;
     const goal = target ?? a.order!, ground = this.paths.of(a.kind);
     if (a.toward !== goal && target) a.snags.length = 0;
     a.toward = goal;
@@ -1171,7 +1201,7 @@ export class Battle {
   // comrade.
   private vantage(a: Actor, foe: Actor): Point | null {
     const ground = this.paths.of(a.kind), eyes = this.sight.eyes(a), range = rangeOf(a,foe,true)+foe.radius;
-    const bearing = heading(a,foe);
+    const bearing = heading(a,foe), leash = a.anchor ? this.leash(a,a.anchor) : 0;
     let best = Infinity, spot: Point | null = null;
     for (const far of DETOURS) {
       if (best < Infinity && far > best) break;
@@ -1182,7 +1212,7 @@ export class Battle {
         if (d > range*.96 || d < foe.radius+a.radius+1) continue;
         // Sidestep rather than run at the enemy.
         const cost = far+Math.max(0,range*.75-d)*.5+(a.post && Math.hypot(a.post.x-x,a.post.z-z) < 1.5 ? 6 : 0);
-        if (cost >= best || a.anchor && Math.hypot(a.anchor.x-x,a.anchor.z-z) > TETHER || this.sight.trace({x,z},foe,eyes,a.radius+.4,foe.radius+.7)) continue;
+        if (cost >= best || a.anchor && Math.hypot(a.anchor.x-x,a.anchor.z-z) > leash || this.sight.trace({x,z},foe,eyes,a.radius+.4,foe.radius+.7)) continue;
         // Both flanks of the muzzle need to be clear, or it hits the corner.
         const side = heading({x,z},foe), sx = Math.cos(side)*.55, sz = -Math.sin(side)*.55;
         if (this.sight.trace({x:x+sx,z:z+sz},foe,eyes,.4,foe.radius+.7) || this.sight.trace({x:x-sx,z:z-sz},foe,eyes,.4,foe.radius+.7)) continue;
@@ -1234,8 +1264,10 @@ export class Battle {
   // Kneel, lie down, raise a barrel or open a launcher, and the way back.
   // True once the weapon is fully deployed, or fully stowed.
   private pose(a: Actor, up: boolean) {
-    const {brace} = a.spec;
+    const {brace,cloak} = a.spec;
     if (!brace) return true;
+    // A warship leaves its guns out until it may pass for a fishing boat again.
+    if (cloak?.where === 'calm') up ||= a.side === GUARD || this.time-a.lastFire < cloak.after-1;
     a.posture = clamp(a.posture + STEP/(up ? brace : -brace*.7),0,1);
     return up ? a.posture === 1 : a.posture === 0;
   }
@@ -1308,7 +1340,7 @@ export class Battle {
       if (a.turrets.length) broadside(this,a);
       return;
     }
-    if (a.salvoEnd > this.time) {
+    if (a.salvoEnd > this.time && !s.mobile) {
       if (a.mark) this.track(a,this.bearing(a,a.mark));
       return;
     }
@@ -1419,7 +1451,7 @@ export class Battle {
     const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
       (gunTarget === a.lineOn || gunTarget === target ? this.clears(a,gunTarget) || this.time-a.lineSeen < HOLD : this.aims(a,gunTarget));
     // Stay down between shots, then rise once the field is quiet.
-    if (steady) this.pose(a,fits || !!spot || this.time-a.lastFire < 1.6);
+    if (steady || s.mobile) this.pose(a,fits || !!spot || this.time-a.lastFire < 1.6);
     if (spot) {
       if (a.reload <= 0 && !a.lift && (!s.brace || a.posture === 1) && turn < .05) suppress(this,a,spot);
       return;
@@ -1506,6 +1538,7 @@ export class Battle {
       else if (a.spec.speed) this.roam(a);
     }
     this.contacts.move(this.actors,this.paths,this.time,STEP);
+    this.contacts.slide(this.actors,this.paths,this.time,STEP);
     for (const a of this.actors) {
       a.stepX = a.x-a.oldX;
       a.stepZ = a.z-a.oldZ;
@@ -1519,6 +1552,7 @@ export class Battle {
     }
     advanceShots(this);
     advanceMines(this);
+    advanceWaves(this);
     this.recordSightings();
     this.capture();
     if (!this.secured && this.winner == null) this.drops?.step();
@@ -1535,7 +1569,7 @@ export class Battle {
     }
     // Trees grow back where nobody is about. What a barrage brings down is
     // dealt with twice a second, and a superweapon at once.
-    if (this.tick % 20 === 0) this.land.sprout(this.time,t => this.actors.some(a => !a.spec.air && dist2(a,t) < (a.spec.size ? a.radius+2.4 : a.radius+1.9)**2));
+    if (this.tick % 20 === 0) this.land.sprout(this.time,(t,gap) => this.actors.some(a => !a.spec.air && dist2(a,t) < (a.radius+gap+(a.spec.size ? 2.4 : 1.9))**2));
     if ((this.tick % 10 === 0 || this.land.blasts.at(-1)?.at === this.time) && this.reshape()) changed = true;
     else if (this.redraw && this.survey()) changed = true;
     if (changed) this.obstacles();

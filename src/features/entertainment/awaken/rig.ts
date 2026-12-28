@@ -9,6 +9,7 @@ export type Bone = { name: string; parent: number; at: readonly [number, number,
 
 // The front and rear end of each part in the resting model.
 export type Ends = readonly (readonly [front: Vec, back: Vec])[];
+export type Spans = readonly (readonly [low: number, high: number])[];
 
 const WIDTH = 2048, ROWS = 24, TEXELS = 4;
 const CAPACITY = WIDTH * ROWS / TEXELS;
@@ -74,6 +75,8 @@ export class Armature {
   // Shift of a track along its belt, and how hot or bright a part glows.
   private phase: Float64Array;
   private heat: Float64Array;
+  // How high a part has been built so far and in what way, see `rising`.
+  private front: Float64Array;
   private turn = new Float64Array(9);
   private target = new Float64Array(9);
 
@@ -83,9 +86,10 @@ export class Armature {
     this.done = new Uint8Array(n);
     this.phase = new Float64Array(n);
     this.heat = new Float64Array(n);
+    this.front = new Float64Array(n * 2);
   }
 
-  begin() { this.done.fill(0); this.phase.fill(0); this.heat.fill(0); }
+  begin() { this.done.fill(0); this.phase.fill(0); this.heat.fill(0); this.front.fill(0); }
 
   private euler(rx: number, ry: number, rz: number) {
     const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz), t = this.turn;
@@ -135,6 +139,7 @@ export class Armature {
   hide(i: number) { this.set(i, 0, 0, 0, 0, 0, 0, 0); }
   belt(i: number, phase: number) { if (i >= 0) this.phase[i] = phase; }
   glow(i: number, heat: number) { if (i >= 0) this.heat[i] = heat; }
+  raise(i: number, height: number, way: number) { if (i >= 0) { this.front[i * 2] = height; this.front[i * 2 + 1] = way; } }
 
   // Where the pivot of a bone lies, or a point given from that pivot.
   spot(i: number, out: Vec, x = 0, y = 0, z = 0) {
@@ -201,6 +206,8 @@ export class Armature {
       }
       buffer[q] = this.phase[i];
       buffer[q + 1] = this.heat[i];
+      buffer[q + 2] = this.front[i * 2];
+      buffer[q + 3] = this.front[i * 2 + 1];
     }
   }
 }
@@ -210,13 +217,13 @@ export const POSE_HEAD = `
   attribute vec2 belt;
   uniform highp sampler2D bones;
   mat4 pose;
-  vec2 state;
+  vec4 state;
   vec4 texel(int i){ return texelFetch(bones,ivec2(i%${WIDTH},i/${WIDTH}),0); }
   void assume(){
     int at=int(rig+bone+.5)*${TEXELS};
     vec4 a=texel(at), b=texel(at+1), c=texel(at+2);
     pose=mat4(a.x,b.x,c.x,0., a.y,b.y,c.y,0., a.z,b.z,c.z,0., a.w,b.w,c.w,1.);
-    state=texel(at+3).xy;
+    state=texel(at+3);
   }
 `;
 export const POSED = 'pose*vec4(position+vec3(0.,belt*state.x),1.)';
@@ -235,6 +242,43 @@ export function articulate(material: T.Material, bones: { value: T.Texture }, gl
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=heat*vec3(1.,.3,.07);');
   };
   material.customProgramCacheKey = () => key + '-rig' + glows;
+  return material;
+}
+
+// A building goes up course by course. Over the height it has reached only the
+// frame of what is to come stands, and the edge between them glows where the
+// work goes on. A part that already stood shows nothing but that edge.
+export const RISING = 1, STANDING = 2;
+export function rising<M extends T.Material>(material: M, tint?: T.Color) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = 'varying vec3 spot, facet;\nvarying vec2 works;\n' + shader.vertexShader
+      .replace('#include <project_vertex>', 'spot=transformed; facet=mat3(pose)*normal; works=state.zw;\n#include <project_vertex>');
+    const head = 'varying vec3 spot, facet;\nvarying vec2 works;\n';
+    if (!tint) {
+      shader.fragmentShader = head + shader.fragmentShader.replace('void main() {', 'void main() {\n if(works.y>.5&&works.y<1.5&&spot.y>works.x) discard;');
+      return;
+    }
+    shader.uniforms.tint = { value: tint };
+    shader.fragmentShader = head + 'uniform vec3 tint;\n' + shader.fragmentShader
+      .replace('void main() {', `void main() {
+        float over=-1.;
+        bool frame=false;
+        if(works.y>.5){
+          vec2 brick=floor(spot.xz*2.7+.5);
+          over=spot.y+.3*fract(sin(dot(brick,vec2(12.9898,78.233)))*43758.5453)-works.x;
+          if(works.y<1.5&&over>0.){
+            vec3 rim=step(vec3(.44),abs(fract(spot*1.12+.21)-.5))*step(abs(facet),vec3(.74));
+            if(max(rim.x,max(rim.y,rim.z))<.5) discard;
+            frame=true;
+          }
+        }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if(frame){ diffuseColor.rgb=mix(vec3(.2,.17,.15),tint,.35); totalEmissiveRadiance+=tint*(.1+.5*exp(-over*3.)); }
+        else if(works.y>.5) totalEmissiveRadiance+=tint*(works.y>1.5?.4*exp(-abs(over)*10.):.95*exp(over*7.)+.13*exp(over*1.5));`);
+  };
+  material.customProgramCacheKey = () => key + '-rising';
   return material;
 }
 

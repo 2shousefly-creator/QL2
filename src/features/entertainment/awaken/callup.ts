@@ -1,3 +1,4 @@
+import { SHIP } from './arsenal';
 import type { Actor } from './battle';
 
 // The arms of the service that can be called with one touch, and which of
@@ -25,4 +26,14 @@ export function storeCall(on: ReadonlySet<Arm>) {
     localStorage.setItem(KEY,JSON.stringify({ off:ARMS.map(s => s.arm).filter(arm => !on.has(arm)) }));
     return true;
   } catch { return false; }
+}
+
+// Whose picture stands for a squad: the kind there is most of, then the
+// higher tier, and then ships over aircraft, special vehicles, vehicles and men.
+const PRIDE: Record<number,number> = { 0:0, 1:1, 2:2, 3:3, 4:3, [SHIP]:4 };
+export function figurehead(squad: readonly Actor[]): Actor | undefined {
+  const count = new Map<string,number>();
+  for (const a of squad) count.set(a.kind,(count.get(a.kind) ?? 0)+1);
+  const worth = (a: Actor) => count.get(a.kind)!*100+a.spec.tier*10+(PRIDE[a.spec.group] ?? 0);
+  return squad.reduce<Actor | undefined>((best,a) => !best || worth(a) > worth(best) ? a : best,undefined);
 }

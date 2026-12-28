@@ -5,17 +5,19 @@ import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { SEA_H, SEA_W, SEA_X, SEA_Z, type Field } from './fields';
-import { alive, ready, visible, seenBy, elevation, upgradeOf, type Actor, type Battle } from './battle';
+import { alive, progressOf, ready, visible, seenBy, elevation, type Actor, type Battle } from './battle';
 import type { Commander } from './commander';
 import { WARNING, capital } from './drops';
 import { DARK } from './recon';
 import type { FogFade } from './fog';
+import { SPREAD } from './gale';
 import type { Landscape } from './landscape';
 import { FLASH } from './sightings';
 import { paintCanvas } from './mesh';
 import { arrow, flag, sight, swords } from './pointers';
 import { LOCK } from './strike';
 import { targetsOf } from './rules';
+import { applaud, badge, BADGE } from './badge';
 import { SIN, type View } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
@@ -195,7 +197,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const framed = a === cmd.base && !a.side && !cmd.mode;
     if ((chosen && !framed) || (a.side && selected.some(unit => !unit.side && unit.order?.focus === a))) {
       const above = a.queue.length && !a.side ? clamp(k*.96,16,24)+19 :
-        a.upgrading || a.build || (a.kind === 'super' && !a.side) ? 27 : 5;
+        a.upgrading || a.build ? BADGE+9 : a.kind === 'super' && !a.side ? 27 : 5;
       name(x,y-above,a.spec.name,color,!base);
     }
     if (chosen && !placement) {
@@ -215,6 +217,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
       if (!a.side && a.rally) flag(ctx,v.screenX(a.rally.x),v.screenY(a.rally.z,rise(a.rally.x,a.rally.z)),k,b.time,b.time-cmd.rallied,ally);
     }
+    if (base) applaud(ctx,x,y,a,b.time);
     if (framed) continue;
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
@@ -225,19 +228,15 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     }
     if (chosen || a.side || base || a.hp < a.spec.hp) {
       const width = base ? 53 : clamp(k * a.radius * 1.62, 18, 32);
-      if (a.build > 0) {
-        label(x, y - 5, 'XÂY  ' + Math.ceil(a.build) + 's', amber);
-        bar(x, y, width, 1 - a.build / a.buildTime, amber);
-      } else {
+      if (a.build > 0) badge(ctx,x,y+3,a,1-a.build/a.buildTime,a.build,b.time,a.radius*2*k);
+      else {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/MINE_TIME,amber);
         else if (chosen && a.spec.brace > 1 && a.posture > 0 && a.posture < 1) bar(x,y+5,width,a.posture,amber);
-        const job = upgradeOf(a);
-        if (a.upgrading && job && !a.side) {
-          bar(x,y-6,width,1-a.upgrading/job[1],amber);
-          label(x,y-12,'↑ ' + (a.tier+1) + ' · ' + Math.ceil(a.upgrading) + 's',amber);
-        } else if (a.kind === 'super' && !a.side && !a.cast) {
+        const job = a.side ? null : progressOf(a);
+        if (job != null) badge(ctx,x,y-4,a,job,a.upgrading,b.time,a.radius*2*k);
+        else if (a.kind === 'super' && !a.side && !a.cast) {
           if (a.cooldown) bar(x,y-6,width,1-a.cooldown/a.spec.cycle,amber);
           label(x,y-(a.cooldown ? 12 : 6),a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : a.armed ? 'Sẵn sàng' : 'Chưa nạp',a.armed ? amber : '#aeb9c0');
         }
@@ -246,7 +245,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           const size = Math.round(clamp(k * .96, 16, 24));
           const kinds = [...new Set(q)], span = size + 19;
           const left = x - span * kinds.length / 2;
-          const top = y - size - 12;
+          const top = y - size - 12 - (job != null ? BADGE : 0);
           ctx.fillStyle = '#0a1822ee';
           ctx.fillRect(left - 2, top - 2, span * kinds.length + 4, size + 5);
           ctx.font = '900 11px Nunito, sans-serif';
@@ -265,7 +264,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   if (cmd.mode === 'skill' && cmd.aimPoint && cmd.caster) {
     const p = cmd.aimPoint;
     if (cmd.caster.kind !== 'super' && (selected.length!==1 || selected[0]!==cmd.caster)) ring(cmd.caster.x,cmd.caster.z,cmd.caster.spec.range,amber);
-    if (cmd.strike) readout(ctx,v,p,cmd.strike.radius,amber,cmd.caster.spec.name);
+    if (cmd.strike) { ring(p.x,p.z,cmd.strike.radius*SPREAD,amber+'66','',1.2); readout(ctx,v,p,cmd.strike.radius,amber,cmd.caster.spec.name); }
     else {
       ring(p.x,p.z,skillRadius(cmd.caster),amber,'#ffa43331',2.5);
       ring(p.x,p.z,.35,white);
@@ -275,6 +274,8 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const p = a.cast, t = Math.max(0,p.end - b.time);
     if (a.kind === 'super') {
       if (!b.explored(p)) continue;
+      // How far the shock wave will reach.
+      ring(p.x,p.z,p.radius*SPREAD,a.side ? '#ff5a4566' : amber+'66','',1.2);
       if (v.inView(p.x,p.z)) readout(ctx,v,p,p.radius,a.side ? '#ff5a45' : amber,a.spec.name,t,a.spec.gun === 'nuke' ? a : undefined);
       // Far from what the camera shows, but nothing to miss.
       else if (a.side) objective(ctx,v,{ ...p },b.time,{ text:t.toFixed(0)+'s', color:'#ff4a33', waiting:true });
@@ -291,7 +292,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     flag(ctx,v.screenX(p.x),v.screenY(p.z,rise(p.x,p.z)),k,b.time,b.time-cmd.rallied,ally);
   }
   if (!placement && b.winner == null) for (const t of targetsOf(b)) {
-    if (!t.done) objective(ctx,v,t,b.time,b.drops ? dropState(b) : undefined);
+    if (!t.done) { if (!t.foe || v.inView(t.x,t.z)) objective(ctx,v,t,b.time,b.drops ? dropState(b) : undefined); }
     else if (t.own && v.inView(t.x,t.z)) ring(t.x,t.z,t.radius,'#7df0b4a0','',1.2);
   }
   // Every target somebody has orders to destroy first.
@@ -414,11 +415,12 @@ function dropState(b: Battle) {
 }
 
 // A bobbing arrow over a place to go. Off screen it slides to the edge.
-function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: number; radius: number }, time: number, drop?: ReturnType<typeof dropState>) {
+function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: number; radius: number; foe?: boolean }, time: number, drop?: ReturnType<typeof dropState>) {
   const x = v.screenX(t.x), y = v.screenY(t.z), w = v.width, h = v.height;
   // Upright the controls line the top and the bottom instead of the sides.
   const [side,top,bottom] = v.upright ? [24,182,86] : [84,72,72], middle = (top+h-bottom)/2;
-  const inside = v.upright ? x > side && x < w-side && y > top && y < h-bottom : x > 40 && x < w-40 && y > 60 && y < h-50;
+  // Nothing on the rim of the screen points at what had to be scouted.
+  const inside = t.foe || (v.upright ? x > side && x < w-side && y > top && y < h-bottom : x > 40 && x < w-40 && y > 60 && y < h-50);
   // A crate has a ring of its own on the ground.
   if (inside && drop && !drop.waiting) return;
   ctx.save();
@@ -601,11 +603,10 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     }
   }
   for (const r of b.relays) {
-    // Neutral flags appear once scouted. Objectives are always known.
-    const open = b.goal.type === 'storm' || b.goal.type === 'hold';
-    if (!open && !b.explored(r)) continue;
+    // Nobody tells where they are. They appear once scouted.
+    if (!b.explored(r)) continue;
     at(r);
-    ctx.fillStyle = r.owner != null && (open || r.owner === 0 || b.lit(r)) ? colors[r.owner] : '#f3e2b0';
+    ctx.fillStyle = r.owner != null && (r.owner === 0 || b.lit(r)) ? colors[r.owner] : '#f3e2b0';
     ctx.beginPath();
     ctx.moveTo(0,-3.1); ctx.lineTo(3.1,0); ctx.lineTo(0,3.1); ctx.lineTo(-3.1,0);
     ctx.closePath();

@@ -5,7 +5,7 @@ import { cast, loaded, skillRadius } from './combat';
 import { alive, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
-import { targetsOf } from './rules';
+import { hidden, targetsOf } from './rules';
 import { View, COS, SIN } from './view';
 import { poseOf } from './warhead';
 import type { AudioBus } from './audio';
@@ -16,7 +16,10 @@ type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | null;
 type Menu = 'build' | 'upgrade' | 'train';
 type Cursor = { x: number; y: number };
 const DOUBLE_TAP_MS = 340;
-export const GROUPS = 3;
+export const GROUPS = 4;
+// How long a finger rests on the map before it draws a box, and how long it
+// may take to still count as a tap.
+const BOX_HOLD_MS = 350, SLOW_TAP_MS = 650;
 export type Placement = { kind: Base; spec: Profile; point: Point };
 
 export class Commander {
@@ -96,6 +99,8 @@ export class Commander {
   menu: Menu | null = null;
   // Numbered squads the player saved.
   readonly groups: Actor[][] = Array.from({length:GROUPS},() => []);
+  // The squad that takes in whoever the next box is drawn round.
+  filling: number | null = null;
   // Where the camera is easing to. Any hand on the map takes over.
   private glide: Point | null = null;
   // The silo whose missile the camera flies along with.
@@ -106,6 +111,7 @@ export class Commander {
   private placementHold?: number;
   private boxHold?: number;
   private longPressed = false;
+  private pressedAt = 0;
 
   private cancelHold() {
     if (this.boxHold != null) window.clearTimeout(this.boxHold);
@@ -118,13 +124,12 @@ export class Commander {
       this.boxHold = undefined;
       if (this.paused || this.dragged || this.pinched || this.touches.size !== 1 ||
           this.placement || this.menu || this.mode) return;
-      this.forgetTap();
       this.pressedEnemy = null;
       this.holding = this.longPressed = true;
       this.mode = 'box';
       this.audio.ping();
       this.refresh();
-    },1000);
+    },BOX_HOLD_MS);
   }
   private grip: { offset: Point; cursor: Cursor } | null = null;
   box: { start: Cursor; end: Cursor } | null = null;
@@ -173,26 +178,62 @@ export class Commander {
   }
 
   saveGroup(i: number) {
-    if (!this.army) return;
-    this.groups[i] = [...this.selected];
-    this.b.notify('Đã lưu nhóm ' + (i+1),1.4);
-    this.audio.ping();
+    if (this.army) {
+      this.groups[i] = [...this.selected];
+      this.b.notify(`Đã lưu nhóm ${i+1} · ${this.selected.length} đơn vị`,1.4);
+      this.audio.ping();
+    } else this.b.notify('Chọn quân trước, rồi chạm ô trống để lưu nhóm',1.8);
     this.refresh();
   }
 
-  // First tap selects the squad and a second one brings the camera to it.
+  // First tap selects the squad and a second one brings the camera to it: to
+  // whoever stands closest to the middle of them all.
   callGroup(i: number) {
     const group = this.groups[i];
     if (!group.length) { this.saveGroup(i); return; }
     const again = this.army && group.length === this.selected.length && group.every(a => this.selected.includes(a));
-    if (again) this.look(group[0]);
-    else this.select([...group]);
+    if (!again) { this.select([...group]); return; }
+    const n = group.length, x = group.reduce((sum,a) => sum+a.x,0)/n, z = group.reduce((sum,a) => sum+a.z,0)/n;
+    this.look(group.reduce((best,a) => (a.x-x)**2+(a.z-z)**2 < (best.x-x)**2+(best.z-z)**2 ? a : best));
+  }
+
+  // The plus of a squad. Troops at hand that are not in it yet join at once.
+  // With nobody new selected it waits for a box round the ones it should take.
+  expandGroup(i: number) {
+    if (this.filling === i) { this.cancel(); return; }
+    const fresh = this.army ? this.selected.filter(a => !this.groups[i].includes(a)) : [];
+    if (fresh.length) this.enroll(i,fresh);
+    else {
+      this.resetTools();
+      this.mode = 'box';
+      this.filling = i;
+    }
+    this.audio.ping();
+    this.refresh();
+  }
+  private enroll(i: number, units: Actor[]) {
+    const fresh = units.filter(a => !this.groups[i].includes(a));
+    this.groups[i] = [...this.groups[i],...fresh];
+    this.b.notify(fresh.length ? `Đã thêm ${fresh.length} đơn vị vào nhóm ${i+1}` : `Các đơn vị này đã ở trong nhóm ${i+1}`,1.6);
+  }
+  dropGroup(i: number) {
+    this.groups[i] = [];
+    if (this.filling === i) this.resetTools();
+    this.b.notify('Đã xóa nhóm ' + (i+1),1.4);
+    this.audio.ping();
+    this.refresh();
+  }
+  swapGroups(i: number, j: number) {
+    [this.groups[i],this.groups[j]] = [this.groups[j],this.groups[i]];
+    if (this.filling != null) this.resetTools();
+    this.audio.ping();
+    this.refresh();
   }
 
   // Show the objective in words and bring its next place into view.
   private tourAt = 0;
   tour() {
-    this.b.notify(this.b.secured ? 'Đã thắng · Còn '+this.b.works.length+' công trình địch' : goalText(this.b.goal),3);
+    this.b.notify(this.b.secured ? 'Đã thắng · Còn '+this.b.works.length+' công trình địch' : goalText(this.b.goal)+(hidden(this.b) ? ' · Hãy trinh sát để tìm vị trí' : ''),3);
     const all = targetsOf(this.b), some = all.filter(t => !t.done), open = some.length ? some : all;
     if (open.length) this.look(open[this.tourAt++ % open.length]);
     this.refresh();
@@ -248,12 +289,13 @@ export class Commander {
     this.cancelHold();
     this.quickCaster = null;
     this.aimPoint = null;
+    this.filling = null;
     this.mode = this.menu = this.placement = this.box = null;
   }
 
   cleanup() {
     for (let i=0;i<GROUPS;i++) if (this.groups[i].some(a => !alive(a))) this.groups[i] = this.groups[i].filter(alive);
-    if (this.mode === 'skill' && (!this.caster || !alive(this.caster))) this.resetTools();
+    if (this.mode === 'skill' && (!this.caster || !alive(this.caster)) || this.filling != null && !this.groups[this.filling].length) this.resetTools();
     if (this.mode === 'mine' && !this.sappers.some(a => a.mines > 0)) this.mode = null;
     if (this.inspection && !visible(this.inspection)) this.selected = [];
     if (this.selected.some(a => !alive(a))) {
@@ -587,6 +629,11 @@ export class Commander {
     const last = this.previousTap;
     this.forgetTap();
     if (this.mode === 'mine') { this.lay(p); return; }
+    if (this.filling != null) {
+      // One more can also be pointed out by hand.
+      if (found && !found.side && found.spec.speed) this.recruit([found]); else this.cancel();
+      return;
+    }
     if (this.pressedEnemy && !this.army) return;
     if (this.army && found?.side && !this.menu && !this.placement &&
         (!this.mode || this.mode === 'box')) {
@@ -660,8 +707,20 @@ export class Commander {
     });
     // Drivers and civilians only when there is nobody to fight.
     const armed = found.filter(a => a.spec.gun), group = armed.length ? armed : found;
+    if (this.filling != null) {
+      // An empty box leaves the squad waiting for another try.
+      if (group.length) this.recruit(group);
+      else { this.box = null; this.b.notify('Không có quân trong vùng chọn'); this.refresh(); }
+      return;
+    }
     this.select(this.adding && this.army ? [...new Set([...this.selected, ...group])] : group);
     if (!found.length) this.b.notify('Không có quân trong vùng chọn');
+  }
+
+  private recruit(units: Actor[]) {
+    const i = this.filling!;
+    this.enroll(i,units);
+    this.select([...this.groups[i]]);
   }
 
   clearGesture = () => {
@@ -715,10 +774,11 @@ export class Commander {
       this.adding = e.shiftKey;
       this.right = e.button === 2;
       this.longPressed = false;
+      this.pressedAt = e.timeStamp;
       if (!this.mode && !this.placement && !this.menu && !this.right) this.holdForBox();
       if (this.placement && !this.right) this.grabPreview(point);
       const hit = !this.placement && !this.menu && this.mode !== 'skill' && this.mode !== 'mine' ? this.pick(point) : null;
-      this.pressedEnemy = this.army && hit?.side ? hit : null;
+      this.pressedEnemy = this.army && this.filling == null && hit?.side ? hit : null;
       this.holding = this.mode === 'box' || (e.pointerType === 'mouse' && !this.placement &&
         !this.right && !this.pressedEnemy && (this.adding || !!hit?.spec.speed));
     }, opts);
@@ -755,7 +815,14 @@ export class Commander {
         this.movePreview(cursor(e));
         this.refresh();
       } else if (this.box) this.finishBox();
-      else if (!this.dragged && !this.longPressed) this.tap(cursor(e),e.timeStamp);
+      else if (!this.dragged) {
+        // A slow tap is still a tap. Only a longer rest leaves the box ready.
+        if (this.longPressed && e.timeStamp-this.pressedAt < SLOW_TAP_MS) {
+          this.mode = null;
+          this.longPressed = this.holding = false;
+        }
+        if (!this.longPressed) this.tap(cursor(e),e.timeStamp);
+      }
       this.releasePreview();
       this.start = null;
       this.pressedEnemy = null;

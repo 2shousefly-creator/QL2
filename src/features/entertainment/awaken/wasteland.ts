@@ -201,10 +201,11 @@ export class Wasteland {
     mark.start = now;
   }
 
-  // One square of whatever is being worked on, three when it is late.
+  // One square of whatever is being worked on, three when it is late. Tells
+  // whether there was anything to do.
   paint(renderer: T.WebGLRenderer) {
     const mark = this.marks.find(m => m.done < PARTS*PARTS && !isNaN(m.x) && m.start < Infinity) ?? this.marks.find(m => m.done < PARTS*PARTS && !isNaN(m.x));
-    if (!mark) return;
+    if (!mark) return false;
     const {sheet} = mark, step = Math.ceil(this.size/PARTS), {uniforms} = this.brush, clear = renderer.autoClear;
     uniforms.middle.value.set(mark.x,mark.z,mark.radius);
     uniforms.cold.value = Number(mark.cold);
@@ -218,6 +219,7 @@ export class Wasteland {
     }
     renderer.setRenderTarget(null);
     renderer.autoClear = clear;
+    return true;
   }
 
   // While a mission loads, everything is built and drawn once without being
@@ -252,4 +254,4 @@ export class Wasteland {
 
   dispose() { for (const {sheet} of this.marks) sheet.dispose(); this.brush.dispose(); }
 }
-const smooth = (t: number) => { const k = clamp(t,0,1); return k*k*(3-2*k); };
+export const smooth = (t: number) => { const k = clamp(t,0,1); return k*k*(3-2*k); };

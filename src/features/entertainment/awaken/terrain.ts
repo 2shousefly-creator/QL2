@@ -8,7 +8,8 @@ import { Kit, seed } from './mesh';
 import { SMALL, SOLID, isStone, plant, survey, type Card, type Nature, type Patch } from './nature';
 import { Foliage } from './foliage';
 import { Rubble } from './rubble';
-import { REGROWTH, type Blast, type Block, type Landscape } from './landscape';
+import { REGROWTH, type Blast, type Block, type Glade, type Landscape } from './landscape';
+import { FRAIL, arrival } from './gale';
 import { visible, type Actor, type Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
@@ -580,6 +581,10 @@ export class Canyon {
   private readonly wear = new Map<number, number>();
   private readonly land: Landscape;
   private craters = 0;
+  // The shock waves it knows of, and the plants of every part of a wood that
+  // one of them has laid flat.
+  private readonly blown = new Set<number>();
+  private readonly flat = new Map<Glade, number[]>();
   private seen = '';
 
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
@@ -704,6 +709,15 @@ export class Canyon {
     if (key === this.seen) return;
     this.seen = key;
     for (;this.craters < land.blasts.length;this.craters++) this.crater(land.blasts[this.craters],first);
+    for (const g of land.gales) if (!this.blown.has(g.at)) {
+      this.blown.add(g.at);
+      this.plants.blow(g,g.radius,g.at);
+      if (first) complete(this.storm(g)); else this.chores.unshift(this.storm(g));
+    }
+    for (const [glade,list] of this.flat) if (!land.glades.includes(glade)) {
+      this.flat.delete(glade);
+      this.regrow(list,time);
+    }
     for (const b of land.blocks) {
       const was = shown[b.id];
       if (first && b.lost && b.standing) for (const i of this.owned.get(b.tree!) ?? []) this.vanish([i],-9,0);
@@ -749,6 +763,60 @@ export class Canyon {
       if (!nuked) for (const i of this.owned.get(b.rock) ?? []) if (cards[i].rest) this.plants.grow(i,when-5.5);
     }
     if (time != null && !nuked) this.toppled.push(b);
+  }
+
+  // A shock wave goes over the land. Every plant it brings down knows from the
+  // start when that will be, so nothing is left to do on its way. To find them
+  // takes a while and is spread over the moments before the front gets there.
+  private *storm(g: Blast): Generator<void, void> {
+    const {plants,land} = this, {x,z,radius,at} = g, shadows: number[][] = [[],[],[]];
+    const doomed = land.glades.filter(p => p.at > at && p.at < at+5), lists = doomed.map(() => [] as number[]);
+    const woods = new Map<number, [part: number, far: number]>(), falls: Parameters<Foliage['fell']>[] = [];
+    let work = 0;
+    for (const [k,{patch:p}] of doomed.entries()) {
+      for (const i of plants.near(p.x,p.z,p.radius+1.6)) {
+        const card = plants.cards[i], far = Math.hypot(card.x-p.x,card.z-p.z)-p.radius;
+        if (card.wild && far < (woods.get(i)?.[1] ?? 9)) woods.set(i,[k,far]);
+      }
+      if (k%6 === 5) yield;
+    }
+    // Whatever also belongs to a part that holds out stays with it.
+    const down = new Set(land.glades.map(q => q.patch));
+    for (const {patches} of land.groves) for (const p of patches) {
+      if (down.has(p) || Math.hypot(p.x-x,p.z-z) > radius*FRAIL+p.radius) continue;
+      for (const i of plants.near(p.x,p.z,p.radius)) {
+        const card = plants.cards[i], own = woods.get(i);
+        if (own && Math.hypot(card.x-p.x,card.z-p.z)-p.radius < own[1]) woods.delete(i);
+      }
+      if (++work%6 === 0) yield;
+    }
+    for (const i of plants.near(x,z,radius*FRAIL)) {
+      if (++work%400 === 0) yield;
+      const card = plants.cards[i], {of,kind} = card, d = Math.hypot(card.x-x,card.z-z), stone = isStone(card.sprite);
+      if (d <= radius || of || card.edge || card.rest || !plants.stands(i,at)) continue;
+      const when = at+arrival(radius,d), lean = card.x < x ? -1 : 1;
+      if (card.wild) {
+        const own = woods.get(i);
+        if (!own) continue;
+        falls.push([i,when,kind === SMALL ? 0 : lean]);
+        lists[own[0]].push(i);
+      } else {
+        // Grass is torn out along with the turf, further out only in places.
+        if (soft(card) && (i*7)%10 > 14-6*d/radius) continue;
+        falls.push([i,when,stone ? 2 : kind === SMALL ? 0 : lean,stone ? undefined : at+HEALED+i%30]);
+        if (kind === SMALL && !stone) continue;
+      }
+      shadows[Math.min(2,Math.floor((d/radius-1)*2))].push(i);
+    }
+    yield;
+    for (const fall of falls) plants.fell(...fall);
+    doomed.forEach((glade,k) => this.flat.set(glade,lists[k]));
+    shadows.forEach((list,k) => { if (list.length) this.shades.push({ cards:list.map(i => plants.cards[i]), at:at+arrival(radius,radius*(1.5+k*.5))+.9 }); });
+  }
+  private regrow(all: number[], time: number) {
+    const list = all.filter(i => !this.land.levelled(this.plants.cards[i].x,this.plants.cards[i].z));
+    for (const i of list) this.plants.grow(i,time);
+    if (list.length) this.shades.push({ cards:list.map(i => this.plants.cards[i]), at:time+4, back:true });
   }
 
   private revive(b: Block, time: number) {

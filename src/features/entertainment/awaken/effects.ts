@@ -14,6 +14,7 @@ import { burning, climb, haste, ignition, progress, travel } from './ballistics'
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
 import type { Biome } from './fields';
+import { crew, weld, type Works } from './sites';
 import type { Scar, Scars } from './scars';
 import { Debris, Volumes, type Cloud } from './volumes';
 
@@ -365,6 +366,8 @@ export class Effects {
   readonly nozzles = new WeakMap<Actor, Muzzle>();
   // The chimneys of each workshop on the screen, in world coordinates.
   readonly flues = new WeakMap<Actor, { x: number; y: number; z: number }[]>();
+  // Buildings that are going up or being rebuilt, as drawn last.
+  readonly works = new WeakMap<Actor, Works>();
   private sprites: Sprites;
   private missiles: Missiles;
   private volumes: Volumes;
@@ -637,31 +640,25 @@ export class Effects {
   }
 
   // The two superweapons. The sky belongs to the cataclysm, this is what
-  // happens on the ground: a wall of dust that outruns the damage, a floor of
-  // fire inside it, and embers that keep coming down long after.
+  // happens on the ground: a floor of fire, and embers that keep coming down
+  // long after. The dust that the shock wave drives along is a squall.
   private detonate(e: Impact) {
     const {x,z} = e, R = e.size, space = e.gun === 'orbital', rand = Math.random;
-    const tint = space ? 0x58cfff : 0xffa33a, smoke = space ? 0x66788a : 0x5a483c, dust = e.wet ? 0xdbe9ee : this.soil.dust;
+    const tint = space ? 0x58cfff : 0xffa33a, smoke = e.wet ? 0xa9b9c1 : space ? 0x66788a : 0x5a483c, dirt = e.wet ? 0xc9d6db : this.soil.dirt;
     this.emit(HALO,x,3,z,R*5.4,R,.4,0xffffff,1,1);
     this.emit(HALO,x,4,z,R*4,R*1.4,1.7,space ? 0x2a86ff : 0xff5a14,1,1);
     // The ground glows like the bottom of a furnace and cools down slowly.
     this.emit(CRATER,x,.26,z,R*2,R*.4,space ? 2.6 : 4,space ? 0x2f9dff : 0xff4a10,1,1);
-    this.emit(WAVE,x,.3,z,R*.4,R*3.6,1.1,tint,.7,.8).rush = true;
     // A few large clouds and not many small ones: each covers a good part of
     // the screen, and every layer has to be painted over the last.
     // What burns in the middle is hidden by the great cloud.
     for (let i=0;i<12;i++) {
       const a = i*2.39996, d = R*(i < 1 ? 0 : Math.sqrt(.3+.7*i/11)*.93), s = R*(.22+rand()*.13);
-      this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.9+rand()*1.3,i%3 ? smoke : this.soil.dirt,{ growth:s*.45, heat:1.4-.3*d/R, cold:Number(space), age:-.05-.42*d/R });
-    }
-    // The wall of dust, in two rows that overtake each other.
-    for (let i=0;i<26;i++) {
-      const a = i*.24166+rand()*.12, u = Math.cos(a), v = Math.sin(a), f = R*(2.3+(i%2)*.9+rand()*.4);
-      this.cloud(i%3 || e.wet ? 'puff' : 'dirt',x+u*R*.42,.5,z+v*R*.42,R*(.17+rand()*.08),1.7+rand()*1.1,dust,{ growth:R*.27, opacity:.82, vx:u*f*1.5, vz:v*f*1.5, vy:.9, drag:1.35, age:-.08 });
+      this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.9+rand()*1.3,i%3 ? smoke : dirt,{ growth:s*.45, heat:1.4-.3*d/R, cold:Number(space), age:-.05-.42*d/R });
     }
     // Then the air is drawn back in towards the stem.
-    if (!space) for (let i=0;i<13;i++) {
-      const a = i*.4834, u = Math.cos(a), v = Math.sin(a), d = R*(1.15+rand()*.5);
+    if (!space) for (let i=0;i<9;i++) {
+      const a = i*.6981, u = Math.cos(a), v = Math.sin(a), d = R*(1.15+rand()*.5);
       this.cloud('puff',x+u*d,.5,z+v*d,R*(.12+rand()*.06),2.3+rand(),smoke,{ growth:R*.13, opacity:.72, vx:-u*R*.42, vz:-v*R*.42, vy:.5, drag:.2, age:-1.5-rand()*1.2 });
     }
     if (e.wet) for (let i=0;i<14;i++) { const a = i*.449; this.spout(x+Math.cos(a)*R*(.35+(i%2)*.4),z+Math.sin(a)*R*(.35+(i%2)*.4),3.4); }
@@ -1218,7 +1215,14 @@ export class Effects {
         return;
       case 'ground': this.splash(e); return;
       case 'built':
-        for (let i=0;i<8;i++) this.cloud('puff',x+Math.cos(i*.785)*e.size,.3,z+Math.sin(i*.785)*e.size,.6,1,this.soil.dust,{ growth:1, opacity:.5, vx:Math.cos(i*.785)*2.4, vz:Math.sin(i*.785)*2.4, drag:2 });
+        // The scaffold comes down in a ring of dust and the last sparks fly.
+        for (let i=0;i<14;i++) {
+          const q = i*.449, s = e.size*.95, u = clamp(Math.cos(q)*1.4,-1,1)*s, v = clamp(Math.sin(q)*1.4,-1,1)*s;
+          this.cloud('puff',x+u,.3,z+v,.6+e.size*.08,1.2,this.soil.dust,{ growth:1.3+e.size*.12, opacity:.55, vx:Math.cos(q)*3.2, vz:Math.sin(q)*3.2, vy:.3, drag:1.9 });
+          if (i%2) this.emit(NEEDLE,x+u*.8,1.4,z+v*.8,.09,0,.9+Math.random()*.4,i%4 === 1 ? 0xffd25e : 0xfff6d8,1,.95,Math.cos(q)*2.2,7+Math.random()*3,Math.sin(q)*2.2,9);
+        }
+        this.emit(WAVE,x,.25,z,e.size,e.size*3.4,.55,0xffe2a0,.85,.8).rush = true;
+        this.emit(HALO,x,2,z,e.size*3.4,e.size,.34,0xffdf9a,.75,1);
         return;
       case 'ruin': this.ruin(e); return;
       case 'shot': this.flash(e); return;
@@ -1532,6 +1536,32 @@ export class Effects {
     this.base = 0;
   }
 
+  // Welders all over a building: a hard flicker of light where they work, a
+  // rain of sparks down the wall and a little smoke. Dust stays round the
+  // foundations while the first courses go up.
+  private construct(a: Actor, time: number, w: Works, room: boolean) {
+    const {x,z} = a, cold = a.faction === 'ld', y0 = a.kind === 'bastion' ? 0 : .16;
+    for (let n=0;n<crew(a);n++) {
+      const p = weld(a,n,time,w), u = x+p.x, y = y0+p.y, v = z+p.z;
+      if (!p.lit) continue;
+      const bright = .6+Math.random()*.4;
+      this.emit(HALO,u,y,v,(cold ? 1.5 : 2)*bright,.2,.08,cold ? 0x8fe2ff : 0xbfd8ff,1,1);
+      this.emit(HALO,u,y,v,.55*bright,0,.08,0xffffff,1,1);
+      if (!room) continue;
+      if (Math.random() < .8) for (let i=0;i<3;i++) {
+        const q = Math.random()*6.283, s = .5+Math.random()*2.1;
+        this.emit(NEEDLE,u,y,v,.05+Math.random()*.045,0,.45+Math.random()*.55,cold ? i%2 ? 0x6fd2ff : 0xe2fbff : i%2 ? 0xff9a2b : 0xffe08f,1,.95,
+          Math.cos(q)*s,.6+Math.random()*2.6,Math.sin(q)*s+.6,11);
+      }
+      if (Math.random() < .16) this.cloud('sparks',u,y-.2,v,1.05+Math.random()*.4,.5,0xffffff,{ heat:1.3, cold:Number(cold) });
+      if (Math.random() < .3) this.cloud('puff',u,y+.1,v,.26,1.3,cold ? 0xdfe9f0 : 0xa39a90,{ growth:.8, opacity:.42, vx:.4, vy:1.3, drag:.3 });
+    }
+    if (room && Math.random() < (w.way === 1 ? .75-.5*w.front/w.top : .22)) {
+      const q = Math.random()*6.283, s = w.half*1.05;
+      this.cloud('puff',x+clamp(Math.cos(q)*1.4,-1,1)*s,.25,z+clamp(Math.sin(q)*1.4,-1,1)*s,.55+Math.random()*.4,1.5,this.soil.dust,{ growth:1.1, opacity:.5, vx:Math.cos(q)*.9, vy:.35, vz:Math.sin(q)*.9, drag:.9 });
+    }
+  }
+
   private fumes(b: Battle, a: Actor) {
     const up = elevation(a)-a.ground;
     const { x, z, radius: r } = a, dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), room = this.count < MAX*.8 && this.volumes.load < .75;
@@ -1575,9 +1605,10 @@ export class Effects {
       if (Math.random() < .74) this.cloud('puff',p.x,p.y+.12-this.base,p.z,.4+Math.random()*.12,2.7+Math.random()*1.1,coal ? 0x8b8075 : 0xe6eef4,
         { growth:1.35, opacity:coal ? .86 : .72, vx:.5+Math.random()*.3, vy:1.6+Math.random()*.5, vz:.12, drag:.22 });
     }
-    if (a.build > 0) {
-      this.sparks(x + (Math.random() - .5) * r, a.spec.height * (1 - a.build / a.buildTime), z + r * .76, 2, 1.7);
-    } else if (a.hp < a.spec.hp * .49 && r > .6 && this.volumes.load < .9) {
+    const works = this.works.get(a);
+    if (works) this.construct(a,b.time,works,room);
+    if (a.build > 0) return;
+    if (a.hp < a.spec.hp * .49 && r > .6 && this.volumes.load < .9) {
       const y = up + a.spec.height * .8, s = Math.min(1.5,.3+r*.26);
       if (Math.random() < .7) this.cloud('puff',x,y,z,s,1.9,0x39342f,{ growth:s*1.7, opacity:.72, vx:.83, vy:1.79, vz:.21 });
       if (a.hp < a.spec.hp * .3) this.cloud('flame',x+(Math.random()-.5)*r*.7,y-.2,z,s*1.25,.6,0x2f2927,{ loop:30, from:Math.random(), heat:.72, vx:.3, vy:.8, spin:0 });

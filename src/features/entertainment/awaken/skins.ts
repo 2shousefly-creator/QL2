@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ART, BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
-import { Rig, articulate, type Bone, type Ends, type Vec } from './rig';
+import { Rig, articulate, type Bone, type Ends, type Spans, type Vec } from './rig';
 import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 
 // Every unit and building is modelled in Blender. Sources and the export
@@ -13,7 +13,7 @@ const FOLDER = '/games/awaken/models/';
 const GARRISON = new Set<Kind>(['ares','scorpion','armadillo','zeus','porcupine','dragonfly']);
 
 // `reach` is how far the body of a building extends from its centre.
-export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; ends: Ends; map: T.Texture; metal: number; reach: number };
+export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; ends: Ends; spans: Spans; map: T.Texture; metal: number; reach: number };
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
 export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
@@ -47,6 +47,18 @@ function rigged(mesh: T.Mesh, geometry: T.BufferGeometry) {
   }
   geometry.setAttribute('bone', new T.BufferAttribute(bone, 1));
   geometry.setAttribute('belt', new T.BufferAttribute(belt, 2));
+}
+
+// How low and how high every part of the resting model reaches.
+function heights(geometry: T.BufferGeometry, count: number): Spans {
+  const at = geometry.getAttribute('position'), bone = geometry.getAttribute('bone');
+  const spans = Array.from({ length: count }, () => [Infinity,-Infinity] as [number,number]);
+  for (let i = 0; i < at.count; i++) {
+    const span = spans[bone.getX(i)], y = at.getY(i);
+    if (y < span[0]) span[0] = y;
+    if (y > span[1]) span[1] = y;
+  }
+  return spans;
 }
 
 // The foremost and the hindmost point of every part. Rounds leave a barrel
@@ -145,7 +157,7 @@ async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Prom
   const body = groups.get('body') ?? (SPECS[kind].size ? geometry : undefined);
   body?.computeBoundingBox();
   const { min, max } = body?.boundingBox ?? new T.Box3(new T.Vector3(-1,0,-1), new T.Vector3(1,1,1));
-  return { geometry, coarse, rig, ends: extremes(geometry,rig.bones.length), map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
+  return { geometry, coarse, rig, ends: extremes(geometry,rig.bones.length), spans: heights(geometry,rig.bones.length), map, metal: SPECS[kind].size || SPECS[kind].group === 0 ? .05 : .13,
     reach: Math.max(-min.x,max.x,-min.z,max.z) };
 }
 

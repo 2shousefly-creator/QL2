@@ -1,4 +1,4 @@
-import { SHIP, SPECS, dist2, type Point, type Unit } from './arsenal';
+import { GUARD, SHIP, SPECS, dist2, type Point, type Unit } from './arsenal';
 import { alive, seenBy, type Actor, type Battle } from './battle';
 
 // What a unit or a gun is worth in a fight right now.
@@ -24,6 +24,8 @@ export class Intel {
   // Buildings it has found so far, and troops it has seen lately.
   get buildings() { return [...this.seen.keys()].filter(a => a.spec.size); }
   get total() { return force([...this.seen.keys()]); }
+  // The strength of a part of them.
+  sum(part: (a: Actor) => boolean) { return force([...this.seen.keys()].filter(part)); }
 
   // The strength it knows of around a place, or has seen there in the last
   // few seconds.
@@ -31,6 +33,12 @@ export class Intel {
     let n = 0;
     for (const [a,at] of this.seen) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately) n += strength(a);
     return n;
+  }
+
+  // Whether anybody has had a look at a place in the last few seconds.
+  watched(p: Point, radius: number, lately: number) {
+    for (const at of this.seen.values()) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately) return true;
+    return false;
   }
 
   // Troops seen lately that were out in the field and not at home.
@@ -59,6 +67,12 @@ export class Intel {
     let all = 0, hit = 0;
     for (const a of this.seen.keys()) {
       const n = a.spec.gun ? strength(a) : 40;
+      all += n;
+      hit += n*Math.min(100,SPECS[kind].factors[a.spec.group])/100;
+    }
+    // Whoever pays for his own army has to win the flags with it first.
+    if (this.b.tempo.fair) for (const a of this.b.actors) if (a.side === GUARD && alive(a)) {
+      const n = strength(a)*.6;
       all += n;
       hit += n*Math.min(100,SPECS[kind].factors[a.spec.group])/100;
     }

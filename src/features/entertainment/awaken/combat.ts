@@ -94,9 +94,10 @@ export const laterState = (kind: Kind) => ({
   // it was already on its way when the match was saved.
   airspeed: -1, vario: 0, oldLift: 0, leg: '' as Leg, legAt: 0, approach: 0, recalled: false,
   ambush: 0, fresh: true, guarded: false, nextSpecial: 0, streak: 0, streakOn: null as Actor | null,
-  // Where somebody goes on their own account, and the end of the way they
+  // Where somebody goes on their own account, how far and when a shock wave
+  // has thrown them back, and the end of the way they
   // were last sent on. A driver has been waiting since the last danger.
-  errand: null as Point | null, goalX: 1e9, goalZ: 1e9, waited: -9,
+  errand: null as Point | null, shove: null as (Point & { at: number }) | null, goalX: 1e9, goalZ: 1e9, waited: -9,
   // How much stronger than others of its kind it is, whether nothing can hurt
   // it and whether it came as a guest that takes up no quarters.
   elite: 1, sealed: false, guest: false,
@@ -141,6 +142,8 @@ export function cloaked(b: Battle, a: Actor) {
     case 'forest': return b.land.inForest(a.x,a.z);
     case 'still': return b.time - a.movedAt >= c.after;
     case 'canopy': return b.time - a.movedAt >= c.after && b.land.inForest(a.x,a.z);
+    // Nobody takes it for a fishing boat once the boards have come off.
+    case 'calm': return a.posture < .35;
     default: return true;
   }
 }
@@ -509,7 +512,7 @@ export function drill(b: Battle, a: Actor, target: Actor, bird?: Actor) {
   a.lastFire = b.time;
 }
 
-function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0, from: Point | null = null) {
+export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0, from: Point | null = null) {
   if (amount <= 0 || !alive(unit)) return;
   if (unit.sealed) {
     if (visible(unit)) b.effects.push({ type:'shield', x:unit.x,z:unit.z,y:1, size:unit.radius, side:unit.side });
@@ -646,7 +649,6 @@ function resolve(b: Battle, s: Shot) {
       const d = Math.max(0,Math.sqrt(dist2(u,s)) - u.radius);
       if (d >= s.splash) continue;
       if (s.gun !== 'salvo' && !special) factor *= 1 - .8*d/s.splash;
-      if (strategic) factor *= 1 - .35*d/s.splash;
     }
     if (u.kind === 'vulcan' && a.spec.group === 0) factor *= .7;
     if (a.kind === 'valkyrie' && u.spec.group === 5) factor *= 1.4;

@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Side, type Faction } from './arsenal';
+import { CELL, SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Point, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
-import { STEP, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { STEP, progressOf, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
 import { Birds } from './birds';
 import { Shipment } from './cargo';
@@ -10,12 +10,16 @@ import { Canyon } from './terrain';
 import type { Nature } from './nature';
 import { Effects } from './effects';
 import { Scars } from './scars';
-import { Wasteland } from './wasteland';
+import { Furrows } from './furrows';
+import { sliding } from './shockwave';
+import { Squall } from './squall';
+import { Wasteland, smooth } from './wasteland';
 import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { skinGhost, skinKey, skinMaterial, type Ruins, type Skins } from './skins';
-import { BoneStore, articulate, troupe, type Troupe } from './rig';
+import { BoneStore, articulate, rising, troupe, type Troupe } from './rig';
+import { Sites, hop } from './sites';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
@@ -26,7 +30,7 @@ import { Warheads } from './warheads';
 
 // How coarse the picture may get while a superweapon goes off.
 const EASE = [{ grade:0, ratio:1 },{ grade:1, ratio:1 },{ grade:2, ratio:.82 },{ grade:2, ratio:.66 }] as const;
-type Batch = Troupe & { puppet: Puppet; fit: number };
+type Batch = Troupe & { puppet: Puppet; fit: number; reach: number };
 // Seconds a wreck stays: men, vehicles, special vehicles, helicopters,
 // fighters, buildings and ships.
 const REST = [2.8,5.5,5.5,1.17,1.17,1.45,3.8];
@@ -44,7 +48,8 @@ const charred = new T.Color(.31,.24,.19);
 const normal = new T.Color(1, 1, 1);
 const hit = new T.Color(2.12, 1.38, .91);
 const damaged = new T.Color(.65, .61, .57);
-const building = new T.Color(.75, .92, 1.21);
+// The glow of the works.
+const WELD = { kc: new T.Color(1,.44,.1), ld: new T.Color(.16,.7,1) };
 const drab = new T.Color(1.2,1.18,1.1);
 // Late afternoon sun over the camera's left shoulder, so the faces turned to
 // the player are the lit ones and shadows fall away behind each unit.
@@ -86,6 +91,10 @@ export class Battlefield {
   private bones = new BoneStore();
   private stroke = new SelectionStroke(this.bones.map);
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
+  private depthRising = rising(articulate(new T.MeshDepthMaterial(),this.bones.map));
+  private sites: Sites;
+  // When a building was finished. Less than nothing while work goes on.
+  private finished = new WeakMap<Actor, number>();
   private mines: Minefield;
   private shipment: Shipment | null = null;
   // Nothing has been drawn yet.
@@ -100,6 +109,10 @@ export class Battlefield {
   private warheads: Warheads;
   private scars: Scars;
   private wasteland: Wasteland;
+  private furrows: Furrows;
+  private squall: Squall;
+  // Shock waves of a strike from orbit, by the moment they set out.
+  private chilled = new Set<number>();
   private wakes: Wakes;
   private birds: Birds | null;
   private emphasis: Emphasis;
@@ -150,7 +163,10 @@ export class Battlefield {
     const height = (x: number, z: number) => land.field.height(x,z);
     this.scars = new Scars(this.scene,scars,this.landscape.track,this.landscape.shared,wound,height);
     this.wasteland = new Wasteland(this.scene,this.landscape.track,this.landscape.shared,wound,height);
+    this.furrows = new Furrows(this.scene,this.landscape.track,this.landscape.shared,wound,land.field.biome,height);
     this.vfx = new Effects(this.scene,soil,volumes,height,this.scars);
+    this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
+    this.wakes.surges(this.landscape.shared.noise);
     this.emphasis = new Emphasis(this.scene,lift);
     const dusk = new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false });
     // Low down, the plane over the plain already covers the foot of a hill.
@@ -168,6 +184,7 @@ export class Battlefield {
       shade.renderOrder = -2;
       this.scene.add(shade);
     }
+    this.sites = new Sites(this.scene);
     this.mines = new Minefield(this.scene,this.material);
     this.strikes = new Strikes(this.scene,land.field,this.landscape.sea);
     this.warheads = new Warheads(this.scene,this.bones.map,this.depth,this.sky.texture,light,new T.Vector3(SUN_X,SUN_Y,SUN_Z));
@@ -198,17 +215,17 @@ export class Battlefield {
         paint = skinMaterial(skin,side,this.bones.map);
         paint.envMap = this.sky.texture;
         paint.envMapIntensity = .5;
-        if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction));
+        if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
         this.paints.set(id,paint);
       }
       const crew = troupe(skin.coarse,paint,spec.size ? 64 : spec.qs ? Math.ceil(260/spec.qs)+24 : 48);
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
-      crew.mesh.customDepthMaterial = this.depth;
+      crew.mesh.customDepthMaterial = spec.size ? this.depthRising : this.depth;
       this.scene.add(crew.mesh);
       // Base plates stay clear of the edge of their plot. The moving turret
       // and barrel are free to overhang.
       const fit = !spec.size ? 1 : spec.trim*Math.min(2.9,(spec.radius-.025)/skin.reach);
-      batch = { ...crew, puppet: new Puppet(skin.rig,kind,skin.ends), fit };
+      batch = { ...crew, puppet: new Puppet(skin.rig,kind,skin.ends,skin.spans), fit, reach:skin.reach };
       this.batches.set(key,batch);
     }
     return batch;
@@ -266,10 +283,27 @@ export class Battlefield {
     // Vehicles lean with the slope they stand on.
     const grade = spec.speed && !walking && !ship && !air && a.ground > .02;
     if (spec.speed && !ship) y += a.oldGround+(a.ground-a.oldGround)*alpha-a.ground;
-    let tall = 1;
+    let tall = 1, swell = 1;
     if (spec.size) {
-      tall = storey(fit)*(a.build ? Math.max(.07,1-a.build/a.buildTime) : 1)*Math.max(.02,1-death**1.7);
+      tall = storey(fit)*Math.max(.02,1-death**1.7);
       y -= death*death*.64;
+      const done = dying ? null : progressOf(a);
+      if (!frozen && !dying) {
+        if (done != null) {
+          this.finished.set(a,-1);
+          const w = { half:batch.reach*fit, top:puppet.peak(a.tier+(a.build ? 0 : 1))*tall, front:0, way:a.build ? 1 : 2 };
+          w.front = w.top*done;
+          this.vfx.works.set(a,w);
+          this.sites.draw(a,x,y,z,done,now,w);
+        } else {
+          let at = this.finished.get(a);
+          if (at != null) {
+            if (at < 0) { this.finished.set(a,at = now); this.vfx.works.delete(a); }
+            tall *= 1+2*hop(now-at);
+            swell = 1+hop(now-at);
+          }
+        }
+      }
     } else if (dying && !air && !ship) y -= clamp((dying-rest+.8)/.8,0,1)*spec.height*fit*.8;
     let memo = this.memories.get(a);
     if (!memo || frozen) { memo = memory(); if (!frozen) this.memories.set(a,memo); }
@@ -284,20 +318,42 @@ export class Battlefield {
       slope.y = Math.max(slope.y,.9);
       m.quaternion.premultiply(this.tilt.setFromUnitVectors(UP,slope.normalize()));
     }
-    m.scale.set(fit,spec.size ? tall : fit,fit);
+    if (a.shove && !frozen && !dying && !spec.size) this.buffet(a,a.shove,now,fit);
+    m.scale.set(fit*swell,spec.size ? tall : fit,fit*swell);
     m.updateMatrix();
     if (!frozen && !dying) {
       this.fire(a,puppet,m.matrix);
       const flues = FLUES[a.kind]?.[a.faction];
       if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
     }
-    const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.build ? building : a.hp < spec.hp*.35 ? damaged : normal;
+    const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.build ? normal : a.hp < spec.hp*.35 ? damaged : normal;
     mesh.setMatrixAt(index,m.matrix);
     mesh.setColorAt(index,color);
     address.setX(index,base);
     mesh.count++;
     if (this.marked.has(a) && !dying) this.stroke.add(mesh,m.matrix,base,a);
     if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
+  }
+
+  // Caught by a shock wave. Men are thrown on their backs and get up again,
+  // vehicles rear up and drop back on their springs, ships heel over.
+  private buffet(a: Actor, {x,z,at}: Point & { at: number }, now: number, fit: number) {
+    const length = Math.hypot(x,z), t = now-at, slide = sliding(length), m = this.transform;
+    if (t < 0 || length < .01) return;
+    const k = clamp(t/slide,0,1), hard = clamp(length/(2.6*CELL),0,1);
+    let lean = 0;
+    if (!a.spec.group && !a.spec.air) {
+      // In the air, flat on the ground, and up again.
+      const down = 1-smooth((t-slide-.35)/.6);
+      lean = smooth(t/(slide*.55))*down*(.35+1.15*hard);
+      m.position.y += Math.sin(Math.PI*Math.min(1,k*1.15))*length*.17*fit+.16*fit*Math.min(1,lean);
+    } else if (a.spec.air || isShip(a.kind)) lean = (.1+.26*hard)*Math.sin(t*3.4)*Math.exp(-t*.95)*(a.spec.air ? 1.35 : 1);
+    else {
+      lean = (.06+.24*hard)*Math.sin(Math.min(t*7.5,Math.PI+(t*7.5-Math.PI)*1.6))*Math.exp(-t*2.1);
+      m.position.y += Math.max(0,lean)*a.box.length*.42;
+    }
+    this.slope.set(z/length,0,-x/length);
+    m.quaternion.premultiply(this.tilt.setFromAxisAngle(this.slope,lean));
   }
 
   // Note where the barrel of the pose just drawn lets go of each new round.
@@ -361,6 +417,7 @@ export class Battlefield {
     this.landscape.update(b, now);
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
+    this.furrows.update(now);
     this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.smoulder(x,z,cold); });
     const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
     for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);
@@ -377,12 +434,18 @@ export class Battlefield {
     }
     for (const e of b.effects) if (e.type === 'impact' && (e.gun === 'nuke' || e.gun === 'orbital')) {
       this.wasteland.add(e.x,e.z,e.size,e.gun === 'orbital',now);
+      this.furrows.add(e.x,e.z,e.size,now);
+      if (e.gun === 'orbital') for (const g of b.land.gales) if (g.x === e.x && g.z === e.z) this.chilled.add(g.at);
       this.scars.wipe(e.x,e.z,e.size);
     } else if (e.force && !e.wet) this.landscape.pound(e.x,e.z,e.size,e.force,now);
-    for (const {cast,kind,faction} of b.actors) if (cast && kind === 'super') this.wasteland.await(cast.x,cast.z,cast.radius,faction === 'ld',now);
+    for (const {cast,kind,faction} of b.actors) if (cast && kind === 'super') {
+      this.wasteland.await(cast.x,cast.z,cast.radius,faction === 'ld',now);
+      this.furrows.await(cast.x,cast.z,cast.radius,now);
+    }
     this.draw(b,delay,plan);
-    if (this.fresh) { this.fresh = false; this.wasteland.warm(this.renderer); }
-    this.wasteland.paint(this.renderer);
+    if (this.fresh) { this.fresh = false; this.wasteland.warm(this.renderer); this.furrows.warm(this.renderer); }
+    // One at a time. The wound itself comes first.
+    if (!this.wasteland.paint(this.renderer)) this.furrows.paint(this.renderer);
     if (b.drops) {
       this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());
       this.shipment.draw(b,now,v,this.vfx);
@@ -393,6 +456,7 @@ export class Battlefield {
     v.shakeX = shake * Math.sin(now * 171);
     v.shakeZ = shake * Math.sin(now * 133);
     this.vfx.cataclysm.aim(v);
+    this.squall.draw(b.land.gales,g => this.chilled.has(g.at),now,v,this.vfx.cataclysm.grade,this.renderer);
     const cam = this.camera;
     cam.position.set(v.x + v.shakeX, SIN * 95, v.z + COS * 95 + v.shakeZ);
     cam.right = v.width / v.scale / 2;
@@ -438,6 +502,7 @@ export class Battlefield {
     for (const e of b.effects) if (e.round) launch(e.round);
     for (const batch of this.batches.values()) batch.mesh.count = 0;
     this.bones.begin();
+    this.sites.begin();
     this.emphasis.begin(v);
     const alpha = delay/STEP;
     for (const a of b.actors) if (v.inView(a.x,a.z)) {
@@ -462,6 +527,7 @@ export class Battlefield {
     for (const {actor,time} of b.recon.buildings.values())
       if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
     this.drawPreview(b,plan);
+    this.sites.finish();
     for (const { mesh, address } of this.batches.values()) this.upload(mesh,address);
     this.bones.upload();
   }
@@ -509,6 +575,8 @@ export class Battlefield {
     this.vfx.cataclysm.dispose();
     this.warheads.dispose();
     this.wasteland.dispose();
+    this.furrows.dispose();
+    this.squall.dispose();
     this.stroke.dispose();
     this.bones.dispose();
     this.depth.dispose();

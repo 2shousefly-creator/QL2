@@ -372,11 +372,11 @@ export class Task {
   }
 
   // More of them come in over the edge, so there is always something to
-  // shoot at.
+  // shoot at. An enemy with a base builds them itself.
   private toll({prey:what,count}: Extract<Told, { type: 'toll' }>) {
     const {b,state} = this, {level} = b.plan, {field} = b, roster = ROSTER[b.factions[1]], air = what === 'air';
     if (b.score[0] >= count) { b.winner = 0; return; }
-    if (b.time < state.next) return;
+    if (b.tempo.fair || b.time < state.next) return;
     const about = b.actors.filter(a => a.side === 1 && alive(a) && (air ? a.spec.air : isShip(a.kind))).length;
     state.next = b.time+Math.max(26,46-level*.3);
     if (about > 13) return;
@@ -391,8 +391,9 @@ export class Task {
     state.sent++;
   }
 
-  // The last battle. Friends arrive one after the other, and the enemy calls
-  // up everything it has left.
+  // The last battle. Friends arrive one after the other. The enemy has what
+  // its workshops turn out, and nobody left who would come to its help. That
+  // was different up to the eighth edition.
   private reinforce() {
     const {b,state} = this, {field} = b;
     if (b.time < state.next) return;
@@ -419,7 +420,7 @@ export class Task {
     if (friends.length) b.notify(word,4.5);
     const land = friends.filter(a => !isShip(a.kind));
     if (land.length) b.command(land,{ x:field.homes[0].x+17*field.facing(0), z:field.homes[0].z });
-    const wave = state.sent, foes = bring(1,[[4,4,3,3,0,0,1,1],[12,13,12,9,9],[5,4,4,6,1,1],[9,9,9,3,3,3],[7,5,5,4,4,2,2],[13,13,12,14,9]][wave%6],115);
+    const wave = state.sent, foes = b.tempo.fair ? [] : bring(1,[[4,4,3,3,0,0,1,1],[12,13,12,9,9],[5,4,4,6,1,1],[9,9,9,3,3,3],[7,5,5,4,4,2,2],[13,13,12,14,9]][wave%6],115);
     for (const a of foes) { const goal = hq && prey(b.enemy,a); if (goal) b.command([a],goal); }
     state.sent++;
     state.next = b.time+Math.max(38,58-wave*2);

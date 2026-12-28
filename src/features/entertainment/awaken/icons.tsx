@@ -99,3 +99,9 @@ export const Frigate = ({ size = 24 }: Props) => <svg {...arm(size)}>
   <path d="M14.5 2.500h2V8h3.300v4.500h3.700V17H8.500v-4.500h3V8h3Z" opacity=".85"/><path d="M23.5 13.500h6v1.800h-6Z"/>
   <path d="M1.5 18.500h29l-3.7 7.500H5.700Z"/><path d="M2 28c2.3 0 2.3 1.5 4.7 1.500S9 28 11.3 28s2.4 1.5 4.7 1.500S18.3 28 20.7 28s2.3 1.5 4.6 1.500S27.7 28 30 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity=".7"/>
 </svg>;
+// The lid is a part of its own, so it can fly open.
+export const Bin = ({ size = 34 }: Props) => <svg {...frame(size)} fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round">
+  <path d="M6.500 11.500 8.300 27a2.500 2.500 0 0 0 2.500 2.200h10.400a2.500 2.500 0 0 0 2.500-2.200l1.800-15.500Z" fill="currentColor" fillOpacity=".22"/>
+  <path d="M12.700 16l.6 8.500M16 16v8.500M19.300 16l-.6 8.500"/>
+  <g className="aw-lid"><path d="M4.500 8.300h23M12 8V5.200c0-.9.7-1.600 1.600-1.600h4.800c.9 0 1.600.7 1.600 1.600V8"/></g>
+</svg>;

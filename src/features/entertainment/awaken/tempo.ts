@@ -7,8 +7,12 @@ import { sieged, type Goal, type GoalType, type Style } from './goals';
 // home guard stops a rush in the third minute from ending it. None of this
 // ends a match. Whoever wants to can go on for as long as they like, but the
 // enemy has the longer breath: from some point on more and more supplies come
-// in for it, without an end.
+// in for it, without an end. Since the ninth edition that only goes for an
+// enemy without a base. One that has a base gets what the player gets and
+// nothing else, see steward.ts.
 export type Tempo = {
+  // Whether the enemy has to earn and pay for everything like the player.
+  fair: boolean;
   // Supplies on top of the usual ones at the start, and how much faster than
   // usual they come in. Both apply to either army.
   cash: number; income: number;
@@ -44,7 +48,7 @@ export type Tempo = {
   relaunch: number;
 };
 // Matches from before there was a tempo go on as they were started.
-export const CALM: Tempo = { cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, host: 1, purse: 1, van: 0, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, swell: 1, waves: 0, crate: 120, relaunch: 0 };
+export const CALM: Tempo = { fair: false, cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, host: 1, purse: 1, van: 0, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, swell: 1, waves: 0, crate: 120, relaunch: 0 };
 
 const styles: Record<Style, Pick<Tempo, 'cash' | 'income' | 'guard' | 'guns' | 'wane'>> = {
   steady: { cash: 150, income: 1.15, guard: 6, guns: 1, wane: 330 },
@@ -94,7 +98,8 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // Rockets of the Resistance are hard on a column of nothing but vehicles,
   // and there is no way around a post at sea.
   const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
-  return { ...t, ...rising, posts, host, purse, van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: t.guard && Math.round(t.guard+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
+  const fair = edition > 8 && !loose, even = fair ? { ...calm, wane:Infinity, guns:0 } : rising, home = fair ? 0 : t.guard;
+  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: home && Math.round(home+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
 }
 
 // What the enemy gets at this moment, compared to its usual income.

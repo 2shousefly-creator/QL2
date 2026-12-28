@@ -1,10 +1,11 @@
 import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Mover, type Point } from './arsenal';
-import type { Actor } from './battle';
+import { alive, type Actor } from './battle';
 import { rangeOf } from './combat';
 import { broad, woodsman, type Ground, type Paths } from './navigation';
+import { DAZED, slid } from './shockwave';
 
-// The end of an order. Whoever the player has moved somewhere stays there and
-// only takes a few steps for a target.
+// The end of an order. Whoever the player has moved somewhere belongs there:
+// it helps friends close by and comes back.
 export function arrive(a: Actor) {
   if (a.order?.rush && !a.side) a.anchor = { x:a.x, z:a.z, back:0 };
   a.order = null;
@@ -427,6 +428,24 @@ export class Contacts {
       const x = b.x-a.x, z = b.z-a.z, ahead = x*fx+z*fz;
       return ahead > 0 && ahead < reach && Math.abs(x*fz-z*fx) < a.box.width+extent(b.box,fz,-fx)+.05;
     });
+  }
+
+  // Whoever a shock wave has caught slides back, fast at first. Walls stop
+  // them, and so do cliffs.
+  slide(actors: Actor[], paths: Paths, time: number, dt: number) {
+    for (const a of actors) {
+      const {shove} = a;
+      if (!shove || !alive(a)) continue;
+      const from = slid(a as Actor & { shove: typeof shove },time-dt), step = slid(a as Actor & { shove: typeof shove },time)-from;
+      if (step > 0) {
+        // In small steps, or a fast one would jump over a wall.
+        const n = Math.ceil(Math.hypot(shove.x,shove.z)*step/.4);
+        for (let i=0;i<n;i++) this.shift(a,shove.x*step/n,shove.z*step/n,paths);
+        a.navigateAt = 0;
+        a.detour = a.next = null;
+        a.stuck = 0;
+      } else if (time-shove.at > DAZED) a.shove = null;
+    }
   }
 
   private nearby: Actor[] = [];

@@ -166,7 +166,7 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
   if (spec.producer) rows.push(['Chế tạo tại',SPECS[spec.producer].name + (spec.tier > 1 ? ' cấp ' + spec.tier : '')]);
   if (kind !== 'hq') rows.push(['Yêu cầu','HQ cấp ' + spec.hq]);
   if (spec.speed) rows.push(['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
-  if (spec.brace) rows.push(['Vào thế bắn',nf(spec.brace) + ' giây']);
+  if (spec.brace) rows.push([kind === 'octopus' ? 'Đổi thành tàu chiến' : 'Vào thế bắn',nf(spec.brace) + ' giây']);
   if (spec.detect) rows.push(['Phát hiện quân ẩn',cellText(spec.detect) + ' ô']);
   if (spec.front) rows.push(['Giáp trước giảm',Math.round(spec.front*100) + '%']);
   if (spec.limit) rows.push([spec.size ? 'Số lượng tối đa' : 'Giới hạn',spec.limit]);

@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { clamp, isShip } from './arsenal';
 import { STEP, visible, type Actor, type Battle } from './battle';
+import { ARRIVAL, SPREAD as REACH } from './gale';
+import type { Blast } from './landscape';
 import type { View } from './view';
 
 // Whatever moves on water opens it. The bow throws two crests that part
@@ -13,6 +15,8 @@ import type { View } from './view';
 //   red: churned foam   green: height of the crests   blue: old, broken foam
 
 const MARKS = 26, ROOM = 9000, SPREAD = .25;
+// Superweapons whose waves are still running, and for how many seconds.
+const SURGES = 3, SPENT = 17;
 const AFLOAT = .03;
 
 // Shared by every water shader. Needs `noise`, `clock` and `veil`.
@@ -35,6 +39,10 @@ export const WAKE_HEAD = `
   // x: how much of the water it hides   y: light on the froth
   vec2 wakeFoam(vec2 p,vec3 w,vec2 lean){
     if(w.r+w.b<.01) return vec2(0.);
+    // Pushed out of line, or the pattern shows its tiles from high above.
+    vec3 bend=texture2D(noise,p/17.3+.37).rgb;
+    p+=(bend.rg-.5)*8.5;
+    w.b*=.62+.76*bend.b;
     float coarse=texture2D(noise,p/2.7+vec2(clock*.012,-clock*.008)).r;
     float fine=texture2D(noise,p.yx/1.07-vec2(clock*.014,clock*.01)).g, dots=texture2D(noise,p/.47+vec2(clock*.02)).b;
     float grain=coarse*.42+fine*.36+dots*.22;
@@ -109,6 +117,66 @@ export class Wakes {
         gl_FragColor=vec4(c,1.);
       }`,
   });
+  // What a superweapon does to water, on the same map. The front of the shock
+  // wave whips it white. Where the blast was it heaves and boils, and long
+  // swells leave from there, far slower than the front, and flatten out.
+  private swells: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>[] = [];
+  private live: Blast[] = [];
+  private now = 0;
+  surges(noise: { value: unknown }) {
+    const material = new T.ShaderMaterial({
+      transparent:true, depthTest:false, depthWrite:false, side:T.DoubleSide,
+      blending:T.CustomBlending, blendEquation:T.MaxEquation, blendSrc:T.OneFactor, blendDst:T.OneFactor,
+      uniforms:{ noise, blast:{ value:new T.Vector4(0,0,1,0) } },
+      vertexShader:`
+        uniform vec4 blast;
+        varying vec2 at;
+        void main(){ at=position.xz*${(REACH*1.02).toFixed(2)}; gl_Position=projectionMatrix*modelViewMatrix*vec4(blast.x+at.x*blast.z,${AFLOAT},blast.y+at.y*blast.z,1.); }`,
+      fragmentShader:`
+        uniform sampler2D noise;
+        uniform vec4 blast;
+        varying vec2 at;
+        ${ARRIVAL}
+        void main(){
+          float r=length(at), R=blast.z, t=blast.w, d=r*R;
+          if(r>${REACH.toFixed(1)}) discard;
+          vec2 p=blast.xy+at*R;
+          vec3 wide=texture2D(noise,p/19.+.21).rgb, close=texture2D(noise,p/5.3+vec2(t*.03,-t*.021)).rgb;
+          float still=1.-r/${REACH.toFixed(1)}, end=1.-smoothstep(${(SPENT-6).toFixed(1)},${SPENT.toFixed(1)},t);
+          // Torn off by the front, in streaks along its way.
+          vec2 way=at/max(r,.01);
+          float streak=texture2D(noise,way*2.3+vec2(r*.22,.1)).r*.6+close.g*.4, since=t-arrival(r)-.05-.3*(1.-streak);
+          if(since<0.) discard;
+          vec3 c=vec3(0.);
+          c.r=exp(-since*1.5)*smoothstep(.62-still*.5,.95-still*.35,streak+.25)*(.35+.65*still);
+          c.b=exp(-since*.26)*smoothstep(.75-still*.45,1.05-still*.3,streak*.6+wide.g*.5)*(.25+.75*still);
+          // The water in the middle rises, falls back and boils. Then the foam
+          // drifts apart into rafts and threads.
+          vec2 turn=(texture2D(noise,p/61.+vec2(t*.004,.3)).rg-.5)*9.;
+          float raft=texture2D(noise,(p+turn)/33.+vec2(.4,t*.006)).g*.62+texture2D(noise,(p-turn)/11.7).r*.38;
+          float pot=1.-smoothstep(.5,1.15,r+(wide.r-.5)*.5), boil=exp(-max(0.,t-.5)*.42);
+          c.r=max(c.r,pot*boil*(.2+1.1*raft)*(.5+.6*close.r));
+          c.b=max(c.b,pot*min(1.,t)*(.14+.46*smoothstep(.36,.66,raft))*exp(-t*.045));
+          // The swells. The first is the highest and the fastest.
+          float run=d-R*.35-t*7.4+(wide.b-.5)*2.4, long_=3.5+.07*max(0.,-run), comb=.5+.5*cos(run*6.2832/long_);
+          float train=smoothstep(-2.4,1.4,-run)*exp(run*.05)*exp(-t*.1)*smoothstep(.1,.5,r);
+          c.g=max(comb*comb*comb*train*1.35,(exp(-since*3.)*.8*still+pot*boil*.7)*(.35+.9*close.g));
+          float lip=smoothstep(.8,1.,comb)*train*smoothstep(3.,1.,r);
+          c.r=max(c.r,lip*(.5+.75*close.b));
+          c.b=max(c.b,smoothstep(.3,.95,comb)*train*(.25+.5*close.r)*smoothstep(3.,1.,r));
+          gl_FragColor=vec4(c*end,1.);
+        }`,
+    });
+    for (let i=0;i<SURGES;i++) {
+      const one = material.clone();
+      one.uniforms.noise = noise as T.IUniform;
+      const mesh = new T.Mesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),one);
+      mesh.frustumCulled = mesh.visible = false;
+      this.scene.add(mesh);
+      this.swells.push(mesh);
+    }
+  }
+
   private count = 0;
   private fill = 0;
 
@@ -131,7 +199,12 @@ export class Wakes {
   update(b: Battle, delay: number, view: View) {
     const now = b.time+delay, alpha = delay/STEP;
     this.count = this.fill = 0;
+    this.live = [];
     if (!b.field.wet) return;
+    this.now = now;
+    const w = view.width/view.scale/2, h = view.height/view.scale;
+    this.live = b.land.gales.filter(g => now >= g.at && now-g.at < SPENT &&
+      Math.hypot(Math.max(0,Math.abs(g.x-view.x)-w),Math.max(0,Math.abs(g.z-view.z)-h)) < g.radius*REACH).slice(-SURGES);
     for (const a of b.actors) {
       if (!isShip(a.kind) && !a.wading) continue;
       // A disguised enemy is seen as a fishing boat, wake included. One that
@@ -224,9 +297,16 @@ export class Wakes {
 
   render(renderer: T.WebGLRenderer, camera: T.Camera, view: View, tilt: number) {
     const { stir } = this.uniforms;
-    if (!this.fill) { stir.value.x = 0; return; }
-    for (const [name,size] of [['position',3],['wave',4],['hull',4]] as const) this.push(this.geometry.getAttribute(name) as T.BufferAttribute,this.count*size);
-    this.push(this.geometry.index!,this.fill);
+    // The first picture draws one as well, so that it is ready when needed.
+    this.swells.forEach((mesh,i) => {
+      const g = this.live[i];
+      mesh.visible = !!g || this.fresh;
+      if (g) mesh.material.uniforms.blast.value.set(g.x,g.z,g.radius,this.now-g.at);
+    });
+    if (!this.fill && !this.live.length && !this.fresh) { stir.value.x = 0; return; }
+    this.fresh = false;
+    if (this.fill) for (const [name,size] of [['position',3],['wave',4],['hull',4]] as const) this.push(this.geometry.getAttribute(name) as T.BufferAttribute,this.count*size);
+    if (this.fill) this.push(this.geometry.index!,this.fill);
     this.geometry.setDrawRange(0,this.fill);
     renderer.setRenderTarget(this.map);
     renderer.render(this.scene,camera);
@@ -235,6 +315,7 @@ export class Wakes {
     stir.value.set(1/buffer.x,1/buffer.y,view.scale/view.width,view.scale*tilt/view.height);
   }
 
+  private fresh = true;
   private push(attribute: T.BufferAttribute, count: number) {
     attribute.clearUpdateRanges();
     attribute.addUpdateRange(0,count);
@@ -245,5 +326,6 @@ export class Wakes {
     this.map.dispose();
     this.geometry.dispose();
     this.material.dispose();
+    for (const {geometry,material} of this.swells) { geometry.dispose(); material.dispose(); }
   }
 }

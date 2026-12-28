@@ -1,10 +1,13 @@
 import { X, Z, dist2, type Point } from './arsenal';
 import { LOOKS } from './biomes';
 import type { Field, Mound, Patch, Ridge, Ruin, RuinKind } from './fields';
+import { FIRM, FRAIL, STURDY, arrival, behind } from './gale';
 import { seed } from './mesh';
 
 export type Grove = {
   patches: Patch[]; seed: number;
+  // All of it as it was at the start, once a shock wave has felled a part.
+  whole?: Patch[];
   minX: number; minZ: number; maxX: number; maxZ: number;
 };
 
@@ -25,6 +28,10 @@ export type Block = Patch & {
 };
 // The crater of a superweapon. Nothing but mountains is left inside.
 export type Blast = Patch & { at: number };
+// A part of a wood that a shock wave lays flat `at` a moment. It comes back.
+export type Glade = { grove: Grove; patch: Patch; at: number; down: boolean };
+// How far from a blast something is still brought down by the wave.
+const holds = (b: Block) => b.tree ? [FRAIL,STURDY,FIRM][b.tree.age] : b.rock ? b.large ? STURDY : FRAIL : b.kind === 'house' || b.kind === 'wall' ? FIRM : STURDY;
 // Rocks up to this size are small.
 const PEBBLE = 1.6;
 // How long it takes a tree that has fallen to come back.
@@ -47,6 +54,9 @@ export class Landscape {
   walls: readonly Patch[];
   readonly blocks: readonly Block[];
   readonly blasts: Blast[] = [];
+  // The shock waves of late, and what they have done to the woods.
+  gales: Blast[] = [];
+  glades: Glade[] = [];
   // Places that have changed since the maps were last drawn up, and whether
   // anything but single trees was among them.
   spots: Patch[] = [];
@@ -166,13 +176,13 @@ export class Landscape {
 
   // One footprint drives camouflage, foundation clearance and both views.
   inForest(x: number, z: number, half = 0) {
-    return this.wooded(x,z,half) && !this.levelled(x,z,half);
+    return this.wooded(x,z,half,true) && !this.levelled(x,z,half);
   }
-  // The same before any superweapon went off.
-  wooded(x: number, z: number, half = 0) {
+  // The same before any superweapon went off, or what is left of the woods.
+  wooded(x: number, z: number, half = 0, left = false) {
     for (const g of this.groves) {
       if (x+half < g.minX || x-half > g.maxX || z+half < g.minZ || z-half > g.maxZ) continue;
-      for (const p of g.patches) {
+      for (const p of left ? g.patches : g.whole ?? g.patches) {
         const dx = Math.max(0,Math.abs(x-p.x)-half), dz = Math.max(0,Math.abs(z-p.z)-half);
         if (dx*dx+dz*dz < p.radius*p.radius) return true;
       }
@@ -257,10 +267,72 @@ export class Landscape {
     return this.field.level(crater);
   }
 
-  // Trees come back a minute after they fell, as soon as nobody is in the way.
-  sprout(time: number, occupied: (t: Tree) => boolean) {
+  // Everything solid that the shock wave of a blast does not bring down, for
+  // whoever takes shelter behind it.
+  bulwarks(p: Patch): Patch[] {
+    const {radius} = p, far = (q: Point, least: number) => dist2(q,p) > (radius*least)**2;
+    return [
+      ...this.ridges.filter(r => r.rank !== 'rock' || far(r,r.radius > PEBBLE ? STURDY : FRAIL)).map(r => ({ x:r.x, z:r.z, radius:r.radius*.94 })),
+      ...this.ruins.filter(r => far(r,r.kind === 'house' || r.kind === 'wall' ? FIRM : STURDY)).flatMap(r => r.patches),
+      ...this.trees.filter(t => t.age === ANCIENT && far(t,FIRM)).map(t => ({ x:t.x, z:t.z, radius:.9 })),
+    ];
+  }
+
+  // A shock wave sets out. Which parts of the woods will go down is settled
+  // at once, so that every tree can fall the moment the front reaches it.
+  gale(p: Patch, time: number) {
+    const {radius} = p, solid = this.bulwarks(p), reach = radius*STURDY, at = time+arrival(radius,reach);
+    this.gales = [...this.gales.filter(g => time-g.at < 200),{ x:p.x, z:p.z, radius, at:time }];
+    for (const grove of this.groves) for (const patch of grove.patches)
+      if (dist2(patch,p) < reach*reach && !this.glades.some(g => g.patch === patch) && behind(solid,p,patch,patch.radius*.7,this.field) < 1)
+        this.glades.push({ grove, patch, at, down:false });
+    this.version++;
+  }
+
+  // Its front moves on. Whatever is too weak goes over as it passes.
+  sweep(p: Patch, from: number, to: number, time: number) {
+    let solid: Patch[] | null = null;
     for (const b of this.blocks) {
-      if (b.standing || !b.tree || b.lost || time < b.at+REGROWTH || occupied(b.tree)) continue;
+      if (!b.standing || b.lost) continue;
+      const d = Math.sqrt(dist2(b,p));
+      if (d < from || d >= to || d > p.radius*holds(b)) continue;
+      solid ??= this.bulwarks(p);
+      if (behind(solid.filter(s => dist2(s,b) > .01),p,b,b.radius*.6,this.field) === 1) continue;
+      b.push = { x:b.x-p.x, z:b.z-p.z };
+      this.topple(b,time);
+    }
+    this.fellWoods(time);
+  }
+  private fellWoods(time: number) {
+    for (const g of this.glades) {
+      if (g.down || g.at > time) continue;
+      const {grove,patch} = g;
+      g.down = true;
+      grove.whole ??= grove.patches;
+      grove.patches = grove.patches.filter(p => p !== patch);
+      this.spots.push(patch);
+      this.torn = true;
+      this.version++;
+    }
+  }
+
+  // Trees come back a minute after they fell, as soon as nobody is in the way.
+  // The woods take as long, a whole part at a time.
+  private regrowAt = 0;
+  sprout(time: number, occupied: (p: Point, gap: number) => boolean) {
+    if (this.glades.length && time >= this.regrowAt) {
+      this.regrowAt = time+6;
+      const back = this.glades.filter(g => g.down && time >= g.at+REGROWTH && !occupied(g.patch,g.patch.radius));
+      for (const {grove,patch} of back) {
+        grove.patches = [...grove.patches,patch];
+        this.spots.push(patch);
+        this.torn = true;
+        this.version++;
+      }
+      if (back.length) this.glades = this.glades.filter(g => !back.includes(g));
+    }
+    for (const b of this.blocks) {
+      if (b.standing || !b.tree || b.lost || time < b.at+REGROWTH || occupied(b.tree,0)) continue;
       this.trees.push(b.tree);
       b.standing = true;
       b.at = time;
@@ -275,10 +347,17 @@ export class Landscape {
     return {
       blasts:this.blasts.map(b => [b.x,b.z,b.radius,b.at]),
       blocks:this.blocks.filter(b => b.wear || !b.standing || b.lost || b.at > 0).map(b => [b.id,b.wear,Number(b.standing),b.at,Number(!!b.lost)]),
+      gales:this.gales.map(g => [g.x,g.z,g.radius,g.at]),
+      glades:this.glades.map(g => { const i = this.groves.indexOf(g.grove); return [i,(g.grove.whole ?? g.grove.patches).indexOf(g.patch),g.at,Number(g.down)]; }),
     };
   }
-  restore({blasts,blocks}: Landscape['state']) {
+  // Matches saved before there were shock waves know nothing of the last two.
+  restore({blasts,blocks,gales = [],glades = []}: Pick<Landscape['state'],'blasts' | 'blocks'> & Partial<Landscape['state']>) {
     for (const [x,z,radius,at] of blasts) this.blast({x,z,radius},at);
+    this.gales = gales.map(([x,z,radius,at]) => ({x,z,radius,at}));
+    const woods = this.groves.map(g => g.patches);
+    for (const [i,j,at] of glades) if (woods[i]?.[j]) this.glades.push({ grove:this.groves[i], patch:woods[i][j], at, down:false });
+    this.fellWoods(blasts.length ? Math.max(...glades.filter(g => g[3]).map(g => g[2])) : -Infinity);
     for (const [id,wear,standing,at,lost] of blocks) {
       const b = this.blocks[id];
       if (!b) continue;

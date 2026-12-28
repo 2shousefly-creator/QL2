@@ -1,7 +1,7 @@
 import { BOW_GUNS, LAUNCH_TIME, LOFT, SPECS, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { TALL, rising } from './warhead';
-import { elevation, type Actor } from './battle';
-import { Armature, type Ends, type Rig, type Vec } from './rig';
+import { elevation, progressOf, type Actor } from './battle';
+import { Armature, RISING, STANDING, type Ends, type Rig, type Spans, type Vec } from './rig';
 
 // How a unit is drawn right now. Everything here is in model space, with the
 // muzzle towards +z, the left hand towards +x and the ground at y 0.
@@ -56,7 +56,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
     m.at = f.now; m.x = x; m.z = z; m.yaw = f.yaw; m.facing = a.moving ? f.yaw : f.aim;
     m.speed = m.accel = m.turn = m.pitching = m.rolling = m.pitch = m.roll = 0;
     m.run = Number(a.moving); m.fired = a.fired; m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0);
-    m.depth = m.veil = Number(a.hidden); m.lift = a.posture; m.tilt = tilt(a); m.climb = climb(a); m.sky = a.sky; m.still = m.low = 0;
+    m.depth = Number(a.hidden); m.lift = a.posture; m.veil = 1 - a.posture; m.tilt = tilt(a); m.climb = climb(a); m.sky = a.sky; m.still = m.low = 0;
     return 0;
   }
   const dt = Math.min(.1, f.now - m.at);
@@ -95,9 +95,9 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.sky += shortTurn(a.sky - m.sky) * (1 - Math.exp(-dt * 22));
   m.dig = clamp(m.dig + (a.digging > 0 ? dt : -dt) / .5, 0, 1);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
-  // A disguise drops as soon as the crew runs to the guns.
-  m.veil = clamp(m.veil + (a.hidden && a.posture < .05 ? dt : -dt) * 1.3, 0, 1);
   m.lift = towards(m.lift, a.posture, dt, 14);
+  // The disguise comes off while the crew runs to the guns.
+  m.veil = m.lift > .995 ? 0 : 1 - m.lift;
   // Riflemen who hold their ground in a fight go down on one knee, every
   // other man, so a squad fires in two ranks.
   m.still = a.moving ? 0 : m.still + dt;
@@ -375,7 +375,7 @@ export class Puppet {
   private legs;
   private outlets = new Map<string, Outlet>();
   private tail: Vec = [0, 0, 0];
-  constructor(readonly rig: Rig, readonly kind: Kind, private ends: Ends) {
+  constructor(readonly rig: Rig, readonly kind: Kind, private ends: Ends, private spans: Spans = []) {
     const arm = this.arm = new Armature(rig);
     this.body = rig.find('body'); this.turret = rig.find('turret'); this.gun = rig.find('gun'); this.part = rig.find('part');
     this.wheels = rig.series('w'); this.belts = [rig.find('beltL'), rig.find('beltR')];
@@ -695,9 +695,28 @@ export class Puppet {
     if (a.missileReload > .5) arm.hide(this.rounds[a.missileBarrel * (this.rounds.length >> 1)] ?? -1);
   }
 
+  // The top of the model at a tier, and how far the works on it have come.
+  // What the next tier adds grows out of the building all along.
+  peak(tier: number) {
+    return this.spans.reduce((top, [, high], i) => {
+      const at = /^tier(\d)$/.exec(this.rig.bones[i].name);
+      return at && +at[1] > tier || high === -Infinity ? top : Math.max(top, high);
+    }, .5);
+  }
+  private works(a: Actor) {
+    const { arm, rig } = this, done = progressOf(a), next = a.build > 0 ? 0 : a.tier + 1, front = done == null ? 0 : this.peak(a.tier + (next ? 1 : 0)) * done;
+    for (let tier = 2; tier <= 5; tier++) if (tier > a.tier && (done == null || tier !== next)) arm.hide(this.bone('tier' + tier));
+    if (done == null) return;
+    for (let i = 1; i < rig.bones.length; i++) {
+      if (!next) arm.raise(i, front + done * .45, RISING);
+      else if (rig.bones[i].name !== 'tier' + next) arm.raise(i, front, STANDING);
+      else if (this.spans[i]) { const [low, high] = this.spans[i]; arm.raise(i, low + (high - low + .45) * done, RISING); }
+    }
+  }
+
   private building(a: Actor, m: Memory, f: Frame, frozen: boolean, dt: number) {
     const { arm } = this;
-    for (let tier = 2; tier <= 5; tier++) if (a.tier < tier) arm.hide(this.bone('tier' + tier));
+    this.works(a);
     if (a.kind === 'bastion') { this.bastion(a, m, f); return; }
     if (this.body >= 0 && this.rig.find('hips') < 0) arm.set(this.body);
     const { part } = this;
