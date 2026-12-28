@@ -7,7 +7,7 @@ import { HALF, MIDDLE, TALL, type Pose } from './warhead';
 
 // The missile is drawn once into a picture of its own, and that picture is
 // smeared along the way it flies while the shutter is open.
-const REACH = 5.1, SIZE = 448, SHUTTER = 1/11, SAMPLES = 20;
+const REACH = 5.1, SIZE = 448, SHUTTER = 2/11, SAMPLES = 30;
 interface Shape extends Troupe { ghost: Troupe; paint: T.Material }
 interface Plate { target: T.WebGLRenderTarget; sheet: T.Mesh<T.PlaneGeometry, T.ShaderMaterial> }
 
@@ -113,7 +113,7 @@ export class Warheads {
     cast.mesh.visible = true;
     cast.mesh.instanceMatrix.needsUpdate = cast.address.needsUpdate = true;
     const plate = this.plateAt(i), {sheet} = plate, {sweep,room} = sheet.material.uniforms;
-    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER,HALF*1.15);
+    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER,HALF*2.3);
     // Sampling runs back along the flight, in parts of the picture.
     sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*REACH));
     room.value = 1+drag/REACH;

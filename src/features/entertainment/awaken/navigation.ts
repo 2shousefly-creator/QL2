@@ -3,7 +3,9 @@ import type { Landscape } from './landscape';
 import { MOUND_HEIGHT, type Field } from './fields';
 import { SPECS, X, Z, clamp, dist2, isShip, type Kind, type Point } from './arsenal';
 
-const LOCAL = 25, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID;
+// The surroundings somebody looks round in for a way past the others.
+const LOCAL = 41, MID = (LOCAL-1)/2, ORIGIN = MID*LOCAL+MID, SHUT = 255;
+const NEAR = [1,-1,0,0,1,1,-1,-1].map((x,d) => x+LOCAL*[0,0,1,-1,1,-1,1,-1][d]);
 const W = X * 2, H = Z * 2, SIZE = W * H;
 const cell = (x: number, z: number) =>
   clamp(Math.floor(x + X), 0, W - 1) + W * clamp(Math.floor(z + Z), 0, H - 1);
@@ -29,6 +31,7 @@ const AHEAD = 26;
 const FIELDS = 48;
 // Waiting lists of a flood, one per cost. The ring outlasts the dearest step.
 const ring: number[][] = Array.from({length:16},() => []);
+const wheel: number[][] = Array.from({length:64},() => []);
 const queue = new Uint16Array(SIZE);
 const spare: Uint16Array[] = [];
 
@@ -55,6 +58,21 @@ function survey(mask: Uint8Array, start: number) {
   return steps;
 }
 
+// Puts a mark on every cell that can be reached from this one.
+function spread(mask: Uint8Array, start: number, marks: Uint8Array, mark: number) {
+  queue[0] = start;
+  marks[start] = mark;
+  for (let head=0,tail=1;head<tail;head++) {
+    const i = queue[head];
+    for (let d=0;d<4;d++) {
+      const j = i+AROUND[d];
+      if (mask[j] === SOLID || marks[j]) continue;
+      marks[j] = mark;
+      queue[tail++] = j;
+    }
+  }
+}
+
 // The ground as one kind of traveller finds it. Reverse distance fields are
 // shared across a formation. Only a change to the building footprints
 // invalidates them.
@@ -77,16 +95,10 @@ export class Ground {
   // The land itself has changed. Buildings follow with the next rebuild.
   reform(terrain: Uint8Array) {
     this.terrain = terrain;
-    this.zones = null;
     const zones = new Uint8Array(SIZE);
     let count = 0;
-    for (let i=0;i<SIZE && count<250;i++) {
-      if (terrain[i] === SOLID || zones[i]) continue;
-      const steps = survey(terrain,i);
-      count++;
-      for (let j=i;j<SIZE;j++) if (steps[j]) zones[j] = count;
-    }
-    if (count > 1) this.zones = zones;
+    for (let i=0;i<SIZE && count<250;i++) if (terrain[i] !== SOLID && !zones[i]) spread(terrain,i,zones,++count);
+    this.zones = count > 1 ? zones : null;
     for (let i=0;i<SIZE;i++) {
       if (terrain[i] === SOLID) continue;
       for (const step of AROUND) if (terrain[i+step] === SOLID) { terrain[i] = TIGHT; break; }
@@ -197,61 +209,110 @@ export class Ground {
     return { x: cx(i), z: cz(i) };
   }
 
-  // Local occupancy is scratch space, separate from the shared terrain
-  // fields. Rebuild only for a stalled actor, never per unit per frame.
-  private local = new Int16Array(LOCAL*LOCAL);
-  private frontier = new Uint16Array(LOCAL*LOCAL);
+  // Scratch space, separate from the shared terrain fields: how hard each
+  // cell of the surroundings is to cross, how far it is to get there and from
+  // where one comes.
+  private toll = new Uint8Array(LOCAL*LOCAL);
+  private far = new Uint16Array(LOCAL*LOCAL);
+  private back = new Int16Array(LOCAL*LOCAL);
 
-  detour(a: Actor, goal: Point, nearby: Actor[]): Point | null {
-    const prev = this.local, queue = this.frontier;
-    const px = (n:number) => a.x+n%LOCAL-MID;
-    const pz = (n:number) => a.z+Math.floor(n/LOCAL)-MID;
-    prev.fill(-1);
-    for (let n=0;n<prev.length;n++) {
+  // The whole way round whatever stands between a traveller and its goal, one
+  // corner after another. Those at rest are walls. Those on the move will be
+  // gone by then, and count for a little if they do not go the same way.
+  // Places where it got stuck a moment ago are best left alone. A shooter has
+  // arrived as soon as it is `within` reach. Null when no way leads nearer.
+  bypass(a: Actor, goal: Point, nearby: readonly Actor[], time: number, within = 0): Point[] | null {
+    const {toll,far,back} = this, air = a.spec.air;
+    const px = (n: number) => a.x+n%LOCAL-MID, pz = (n: number) => a.z+Math.floor(n/LOCAL)-MID;
+    for (let n=0;n<toll.length;n++) {
       const x = px(n), z = pz(n);
-      if (Math.abs(x)>X-1.2 || Math.abs(z)>Z-1.2 || (!a.spec.air && !this.open(x,z))) prev[n]=-2;
+      toll[n] = Math.abs(x) > X-1.2 || Math.abs(z) > Z-1.2 ? SHUT : air ? 0 : this.solid[cell(x,z)] === SOLID ? SHUT : this.solid[cell(x,z)] ? 3 : 0;
     }
-    for (const u of nearby) {
-      const dx = u.x-a.x+MID, dz = u.z-a.z+MID;
-      // Somebody parked across the way takes up more of it.
-      const r = Math.min(a.box.width,a.box.length)+(u.moving ? Math.min(u.box.width,u.box.length) : (u.box.width+u.box.length)/2)+.1;
-      for (let z=Math.max(0,Math.ceil(dz-r));z<=Math.min(LOCAL-1,dz+r);z++)
-        for (let x=Math.max(0,Math.ceil(dx-r));x<=Math.min(LOCAL-1,dx+r);x++)
-          if ((x-dx)**2+(z-dz)**2<r*r) prev[z*LOCAL+x]=-2;
-    }
-    // Distance along the route where one is known, else as the crow flies.
-    const here = cell(a.x,a.z), known = a.spec.air ? -1 : this.known(this.landfall(goal,a),here,Math.min(6,.2*Math.sqrt(dist2(a,goal))));
-    const field = this.fields.get(known);
-    const cost = (x: number, z: number) => field?.[here] ?
-      (field[cell(x,z)] || 0xffff)/STRAIGHT : Math.hypot(x-goal.x,z-goal.z);
-    // Only leave for somewhere closer. A unit already as near as it can get
-    // stays there instead of pacing up and down.
-    let head=0, tail=1, best=ORIGIN, score=cost(a.x,a.z)-.5;
-    queue[0]=prev[ORIGIN]=ORIGIN;
-    const offsets = [-1,1,-LOCAL,LOCAL];
-    while (head<tail) {
-      const n = queue[head++], c = cost(px(n),pz(n));
-      if (n!==ORIGIN && c<score) { best=n; score=c; }
-      for (const d of offsets) {
-        const j=n+d;
-        if (prev[j]!==-1 || Math.abs(j%LOCAL-n%LOCAL)>1) continue;
-        prev[j]=n;
-        queue[tail++]=j;
+    const mark = (at: Point, reach: number, price: (x: number, z: number) => number) => {
+      const u = at.x-a.x+MID, v = at.z-a.z+MID;
+      for (let z=Math.max(0,Math.ceil(v-reach));z<=Math.min(LOCAL-1,v+reach);z++) for (let x=Math.max(0,Math.ceil(u-reach));x<=Math.min(LOCAL-1,u+reach);x++) {
+        const n = z*LOCAL+x, p = toll[n] === SHUT ? 0 : price(x-u,z-v);
+        if (p > toll[n]) toll[n] = p;
+      }
+    };
+    const {width} = a.box, sx = Math.sin(a.yaw), sz = Math.cos(a.yaw);
+    for (const b of nearby) {
+      const {box} = b;
+      if (b.moving || b.waitUntil > time) {
+        if (b.moving && b.stepX*sx+b.stepZ*sz > .3*Math.hypot(b.stepX,b.stepZ)) continue;
+        mark(b,box.width+width+.3,() => 20);
+      } else {
+        const gap = (x: number, z: number) => Math.max(Math.abs(box.cos*x-box.sin*z)-box.width,Math.abs(box.sin*x+box.cos*z)-box.length)-width;
+        // Already touching, it still has to be able to get away.
+        const now = Math.min(.1,gap(a.x-b.x,a.z-b.z)+.2);
+        mark(b,box.bound+width+.9,(x,z) => { const over = gap(x,z); return over < now ? SHUT : over < .1 ? 20 : over < .9 ? 4 : 0; });
       }
     }
-    if (best===ORIGIN) return null;
-    // Return the furthest waypoint we can see without cutting a corner.
-    for (let n=best;n!==ORIGIN;n=prev[n]) {
-      const dx=px(n)-a.x, dz=pz(n)-a.z, samples=Math.ceil(Math.hypot(dx,dz)*2);
-      let clear=true;
-      for (let i=1;i<samples;i++) {
-        if (prev[ORIGIN+Math.round(dx*i/samples)+LOCAL*Math.round(dz*i/samples)]===-2) {
-          clear=false; break;
+    for (const s of a.snags) if (s.until > time) mark(s,2.2,() => 45);
+    // Distance along the route where one is known, else as the crow flies.
+    const here = cell(a.x,a.z), straight = Math.sqrt(dist2(a,goal)), known = air ? -1 : this.known(this.landfall(goal,a),here,Math.min(6,.2*straight));
+    const field = this.fields.get(known), walked = !!field?.[here];
+    const left = (n: number) => walked ? (field![cell(px(n),pz(n))] || 0xffff)*10/STRAIGHT : Math.hypot(px(n)-goal.x,pz(n)-goal.z)*10;
+    // With the goal in view it gets as close as it can, else to the edge of
+    // what it sees, wherever the rest of the way is shortest.
+    const close = Math.max(Math.abs(goal.x-a.x),Math.abs(goal.z-a.z)) < MID-1, start = left(ORIGIN);
+    const shoot = within && straight > within;
+    far.fill(0xffff);
+    far[ORIGIN] = 0;
+    back[ORIGIN] = ORIGIN;
+    wheel[0].push(ORIGIN);
+    let best = -1, score = Infinity;
+    for (let d=0,rest=1;rest;d++) {
+      const batch = wheel[d & 63];
+      for (const n of batch) {
+        rest--;
+        if (far[n] !== d) continue;
+        const x = n%LOCAL, z = Math.floor(n/LOCAL), rim = !x || !z || x === LOCAL-1 || z === LOCAL-1;
+        if (n !== ORIGIN) {
+          const more = left(n);
+          if (shoot && Math.hypot(px(n)-goal.x,pz(n)-goal.z) < within-.5) { if (d < score) { score = d; best = n; } }
+          else if (more < start-10 && (rim || close)) {
+            const total = d+more*(close ? 4 : 1)+(shoot && close ? 400 : 0);
+            if (total < score) { score = total; best = n; }
+          }
+        }
+        if (rim) continue;
+        for (let k=0;k<8;k++) {
+          const j = n+NEAR[k];
+          if (toll[j] === SHUT || k > 3 && (toll[n+DX[k]] === SHUT || toll[n+LOCAL*DZ[k]] === SHUT)) continue;
+          const c = d+(k > 3 ? 14 : 10)+toll[j];
+          if (c >= far[j]) continue;
+          far[j] = c;
+          back[j] = n;
+          wheel[c & 63].push(j);
+          rest++;
         }
       }
-      if (clear) return { x:px(n), z:pz(n) };
+      batch.length = 0;
     }
-    return null;
+    if (best < 0) return null;
+    const way: number[] = [];
+    for (let n=best;n!==ORIGIN;n=back[n]) way.push(n);
+    way.reverse();
+    // Cut the corners where nothing is in the way.
+    const free = (from: number, to: number) => {
+      const x = from%LOCAL, z = Math.floor(from/LOCAL), dx = to%LOCAL-x, dz = Math.floor(to/LOCAL)-z, steps = Math.ceil(Math.hypot(dx,dz)*2);
+      for (let i=1;i<=steps;i++) {
+        const u = Math.round(x+dx*i/steps), v = Math.round(z+dz*i/steps);
+        // Right next to somebody there is nothing for it but to squeeze past.
+        if (toll[u+LOCAL*v] > (from === ORIGIN && Math.abs(u-MID) < 2 && Math.abs(v-MID) < 2 ? 20 : 5)) return false;
+      }
+      return true;
+    };
+    const trail: Point[] = [];
+    for (let from=ORIGIN,i=0;i<way.length;) {
+      let to = i;
+      while (to+1 < way.length && free(from,way[to+1])) to++;
+      from = way[to];
+      trail.push({ x:px(from), z:pz(from) });
+      i = to+1;
+    }
+    return trail;
   }
 
   // A finished field for this goal, or for one close enough to it to serve
@@ -364,12 +425,10 @@ export class Ground {
 
 // Every cell that can be reached from any of the starting points.
 function reachable(mask: Uint8Array, starts: readonly Point[]) {
-  const seen = new Uint16Array(SIZE);
+  const seen = new Uint8Array(SIZE);
   for (const p of starts) {
     const i = cell(p.x,p.z);
-    if (seen[i] || mask[i] === SOLID) continue;
-    const steps = survey(mask,i);
-    for (let j=0;j<SIZE;j++) if (steps[j]) seen[j] ||= steps[j];
+    if (!seen[i] && mask[i] !== SOLID) spread(mask,i,seen,1);
   }
   return seen;
 }
@@ -453,19 +512,30 @@ export class Paths {
     return [bare,open] as const;
   }
 
-  // The sides of a hill are too steep. Its ramps and its top are not.
+  // The sides of a hill are too steep. Its ramps and its top are not. Only
+  // hills that a new crater can have touched are gone over again.
   private steep: number[] = [];
+  private slopes = new Map<Field['mounds'][number], { steep: number[]; top: number[] }>();
   private craters = -1;
   private climb(high: Uint8Array) {
-    const {field} = this;
-    if (this.craters === field.craters.length) return;
+    const {field} = this, {craters} = this;
+    if (craters === field.craters.length) return;
+    const fresh = field.craters.slice(Math.max(0,craters));
     this.craters = field.craters.length;
     this.steep = [];
     high.fill(0);
-    for (const m of field.mounds) for (let z=Math.floor(m.z-m.reach)+.5;z<m.z+m.reach;z++) for (let x=Math.floor(m.x-m.reach)+.5;x<m.x+m.reach;x++) {
-      const i = cell(x,z);
-      if (field.height(x,z) > MOUND_HEIGHT*.5) high[i] = 1;
-      if (Math.abs(field.height(x+.5,z)-field.height(x-.5,z)) > .62 || Math.abs(field.height(x,z+.5)-field.height(x,z-.5)) > .62) this.steep.push(i);
+    for (const m of field.mounds) {
+      let slope = this.slopes.get(m);
+      if (!slope || fresh.some(c => dist2(c,m) < (c.radius+m.reach+12)**2)) {
+        this.slopes.set(m,slope = { steep:[], top:[] });
+        for (let z=Math.floor(m.z-m.reach)+.5;z<m.z+m.reach;z++) for (let x=Math.floor(m.x-m.reach)+.5;x<m.x+m.reach;x++) {
+          const i = cell(x,z);
+          if (field.height(x,z) > MOUND_HEIGHT*.5) slope.top.push(i);
+          if (Math.abs(field.height(x+.5,z)-field.height(x-.5,z)) > .62 || Math.abs(field.height(x,z+.5)-field.height(x,z-.5)) > .62) slope.steep.push(i);
+        }
+      }
+      for (const i of slope.top) high[i] = 1;
+      this.steep.push(...slope.steep);
     }
   }
   private plant(mask: Uint8Array) {
@@ -520,8 +590,12 @@ export class Paths {
     this.naval?.rebuild(bases);
   }
 
+  // How many more may look for a way past the others in this step.
+  plans = 0;
+
   // Called once per step, so a burst of new orders spreads its work out.
   refresh() {
+    this.plans = 3;
     this.common.budget = 2;
     this.ranger.budget = this.swimmer.budget = this.broad.budget = 1;
     if (this.swimmer === this.common) this.common.budget = 2;

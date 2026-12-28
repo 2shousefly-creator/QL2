@@ -584,6 +584,17 @@ export class Field {
     return h;
   }
 
+  // The same for one corner of the map, where most hills are out of reach.
+  relief({x,z,radius}: Patch) {
+    const near = this.mounds.filter(m => dist2(m,{x,z}) < (m.reach+radius)**2), craters = this.craters.filter(c => dist2(c,{x,z}) < (c.radius+radius+RUBBLE+MOUND_HEIGHT/SCREE)**2);
+    return (x: number, z: number) => {
+      let h = 0;
+      for (const m of near) h = Math.max(h,climb(m,x,z));
+      if (h) for (const c of craters) h = Math.min(h,Math.max(0,Math.hypot(x-c.x,z-c.z)-c.radius+RUBBLE)*SCREE);
+      return h;
+    };
+  }
+
   // Levels the hills inside a blast. Returns those that have changed.
   level(crater: Patch) {
     this.craters.push(crater);

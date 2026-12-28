@@ -5,12 +5,12 @@ import { Cataclysm } from './cataclysm';
 import { LAUNCH_TIME, SPECS, clamp, isShip, stature, type Gun, type Kind } from './arsenal';
 import { PITCH } from './view';
 import type { Muzzle } from './motion';
-import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { flight, moment, pointing, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume, type Mark } from './plumes';
 import { MISSILES, Missiles, caliber, makeOf, type Shell } from './missiles';
 import { HALF, airtime, ease, passed, poseOf, spotAt, still, wake } from './warhead';
-import { burning, haste, ignition, progress, travel } from './ballistics';
+import { burning, climb, haste, ignition, progress, travel } from './ballistics';
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
 import type { Biome } from './fields';
@@ -913,12 +913,6 @@ export class Effects {
   // Muzzle flash, its glow on the ground and the smoke that drifts away.
   private flash(e: Impact) {
     const {gun} = e, mouth = e.round && this.muzzles.get(e.round), x = mouth?.x ?? e.x, z = mouth?.z ?? e.z, y = mouth ? mouth.y-this.base : e.y;
-    if (e.vertical && !mouth) {
-      this.emit(HALO,x,y,z,2.1,.4,.18,0xffac40,1,1);
-      this.cloud('puff',x,y-.2,z,.42,.9,0xd9d5cc,{ growth:.9, opacity:.7, vy:-.5 });
-      this.emit(FIRE,x,y+.12,z,.6,.24,.19,0xfff6c9,1,.91,0,2.17);
-      return;
-    }
     const angle = e.bearing ?? 0, dx = mouth?.ux ?? Math.sin(angle), dz = mouth?.uz ?? Math.cos(angle), dy = mouth?.uy ?? 0, blue = energy(gun), own = e.round?.source;
     const tint = blue ? 0x74d4ff : 0xffb14a;
     // The flash stays on the barrel of whoever fires on the move.
@@ -1253,7 +1247,7 @@ export class Effects {
     }
   }
   private homes = new WeakMap<Shot, { x: number; y: number; z: number }>();
-  private age(s: Shot, delay: number) { return Math.max(0,s.age+delay-(s.gun === 'plasma' ? STEP : 0)); }
+  private age(s: Shot, delay: number) { return Math.max(0,moment(s,delay)); }
   // Metres a homing round has come.
   private flown(s: Shot, delay: number) { return travel(s.source.kind,s.gun,s.speed,this.age(s,delay)); }
   // How much larger than life the model that fired it is drawn.
@@ -1265,10 +1259,10 @@ export class Effects {
     if (dt <= 0) return;
     const n = clamp(Math.ceil(dt*pace/this.plumes.gap(fume)),1,8), mouth = this.muzzles.get(s), motor = !!fume.fire;
     // However few frames there are, the trail begins at the muzzle.
-    if (mouth && s.age+delay < .3 && !this.plumes.has(s))
-      this.plumes.trace(s,fume,mouth.x,fume.flat ? .1 : mouth.y,mouth.z,Math.min(dt,Math.max(0,s.age+delay)),motor ? burning(s,0) : 1,grow);
+    if (mouth && moment(s,delay) < .3 && !this.plumes.has(s))
+      this.plumes.trace(s,fume,mouth.x,fume.flat ? .1 : mouth.y,mouth.z,Math.min(dt,this.age(s,delay)),motor ? burning(s,0) : 1,grow);
     for (let i=n-1;i>=0;i--) {
-      if (dt*i/n > s.age+delay) continue;
+      if (dt*i/n > moment(s,delay)) continue;
       this.place(s,delay-dt*i/n);
       this.plumes.trace(s,fume,s.x,fume.flat ? .1 : s.y,s.z,dt*i/n,motor ? burning(s,this.age(s,delay-dt*i/n)) : 1,grow);
     }
@@ -1294,7 +1288,8 @@ export class Effects {
     const {gun} = s, guided = s.mode === 'guided', age = this.age(s,delay);
     const {x:fromX,y:fromY,z:fromZ} = !guided && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
     const t = guided ? 0 : progress(s,age), rush = haste(s,age);
-    let dx = s.toX-fromX, dz = s.toZ-fromZ, dy = (s.toY-fromY)*(gun === 'bomb' ? .2+1.6*t : 1)+4*s.arc*(1-2*t);
+    let dx = s.toX-fromX, dz = s.toZ-fromZ, dy = (s.toY-fromY)*(gun === 'bomb' ? .2+1.6*t : 1)+climb(s,t);
+    if (guided) ({dx,dy,dz} = pointing(s,delay));
     if (gun === 'cruise') {
       const {x:ox,y:oy,z:oz} = s;
       this.place(s,delay+.02);
@@ -1370,7 +1365,7 @@ export class Effects {
       case 'grenade':
         trail(.1,1.3,.34,0x4ab6ff,.75);
         part(HALO,0,1,1,0x59bcff,.75,1);
-        this.missiles.draw('egg',s.x,s.y,s.z,angle+s.age*9,course.sweep*.5,grow*1.2,0x59bcff,1.2);
+        this.missiles.draw('egg',s.x,s.y,s.z,angle+s.age*9,course.sweep,grow*1.2,0x59bcff,2.4);
         return;
       case 'flame': return;
       case 'pulse':
@@ -1381,7 +1376,7 @@ export class Effects {
     if (!light) return;
     const {tint,core,long,wide,head,shell,bore} = light;
     // The faster it goes, the longer the streak the eye keeps of it.
-    const reach = long*clamp(.35+.65*pace/(s.speed || pace),.6,1.25);
+    const reach = long*(gun === 'burst' || gun === 'sniper' ? 2 : 1.7)*clamp(.2+.8*pace/(s.speed || pace),.6,1.35);
     // A gatling gun fires faster than the battle counts its rounds. The ones in
     // between follow at even distances, as soon as they have left the barrels.
     const gap = s.source.kind === 'tower' && s.source.faction === 'ld' ? pace*s.source.spec.cycle/3 : 0;
@@ -1393,8 +1388,7 @@ export class Effects {
     const beat = 1+.12*Math.sin(s.age*190+s.fromX);
     glow(HALO,0,head*1.35*beat,head*beat,tint,.85,1);
     glow(SPARK,.05,head*.42,head*.26,core,1,1);
-    // The shutter is as quick as it was when they flew half as fast.
-    this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep*.5,grow*caliber(shell,bore),tint,.9);
+    this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep,grow*caliber(shell,bore),tint,1.8);
     if (gun !== 'burst' && gun !== 'sniper') this.shed(s.x,s.y,s.z,head*1.9,tint,.75);
   }
 
@@ -1453,7 +1447,7 @@ export class Effects {
     this.settle(dt,pitch,p => inView(p.x,p.z) && b.explored(p));
     for (const s of b.shots) {
       // It comes into sight together with its flash, never before.
-      if (s.age <= 0 || s.age + delay < (s.gun === 'plasma' ? STEP : 0)) continue;
+      if (s.age <= 0 || moment(s,delay) < 0) continue;
       this.place(s, delay);
       if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
     }
@@ -1471,7 +1465,7 @@ export class Effects {
     if (a.kind === 'vulcan' && a.fired && now-a.lastFire < .5 && dt > 0) this.torch(a,dt,() => true);
     this.settle(dt,this.tilt,() => true);
     for (const s of shots) {
-      if (s.age <= 0) continue;
+      if (s.age <= 0 || moment(s,delay) < 0) continue;
       this.place(s,delay);
       this.projectile(s,dt,delay,this.tilt);
     }

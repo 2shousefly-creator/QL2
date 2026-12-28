@@ -1,5 +1,6 @@
 import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Mover, type Point } from './arsenal';
 import type { Actor } from './battle';
+import { rangeOf } from './combat';
 import { broad, woodsman, type Ground, type Paths } from './navigation';
 
 // The end of an order. Whoever the player has moved somewhere stays there and
@@ -207,6 +208,9 @@ function intersect(a: Footprint,b: Footprint,dx: number,dz: number,out: Point, m
 const anchored = (a: Actor) => a.stance !== 'free' || a.landed || !!a.cast ||
   (!a.spec.mobile && !a.moving && (a.locked > 0 || a.kick > 0));
 
+// How far round somebody the others count.
+const REACH = 20;
+
 export class Contacts {
   private delta = {x:0,z:0};
   private bodies: Actor[] = [];
@@ -293,11 +297,20 @@ export class Contacts {
                    !ground.open(a.x+x*travel,a.z+z*travel))) return true;
       for (const b of nearby) {
         const dx = b.x-a.x, dz = b.z-a.z;
-        const pace = b.moving ? b.stepX*fx+b.stepZ*fz : 0;
-        // Much slower ones are worth overtaking.
-        if (dx*fx+dz*fz > 0 && pace > Math.hypot(b.stepX,b.stepZ)*.75 && pace > speed*.2 && b.spec.speed > a.spec.speed*.7) {
+        // The way round those at rest has been worked out already.
+        if (dx*dx+dz*dz > 196 || a.detour && !b.moving && b.waitUntil <= time) continue;
+        const pace = b.moving ? b.stepX*fx+b.stepZ*fz : 0, ahead = dx*fx+dz*fz;
+        // Whoever goes the same way and is in front goes first. The others
+        // fall in behind instead of swinging to and fro next to them. Much
+        // slower ones are worth overtaking.
+        const to = b.moving && b.side === a.side && b.spec.speed > a.spec.speed*.7 && (b.detour ?? b.next);
+        const same = to && (to.x-b.x)*fx+(to.z-b.z)*fz > .5*Math.hypot(to.x-b.x,to.z-b.z);
+        if (same || ahead > 0 && pace > Math.hypot(b.stepX,b.stepZ)*.75 && pace > speed*.2 && b.spec.speed > a.spec.speed*.7) {
           const gap = Math.hypot(dx,dz)-a.box.bound-b.box.bound;
-          if (Math.abs(dx*fz-dz*fx) < a.box.width+b.box.width+.1 && gap < 1.2) queue = Math.min(queue,pace*(gap < .1 ? .94 : 1)+(gap > .5 ? speed*.1 : 0));
+          if (ahead > 0 && Math.abs(dx*fz-dz*fx) < a.box.width+b.box.width+.1 && gap < 1.2) {
+            queue = Math.min(queue,Math.max(0,pace)*(gap < .1 ? .94 : 1)+(gap > .5 ? speed*.1 : 0));
+            if (pace < speed*.5) a.queuedAt = time;
+          }
           continue;
         }
         // Traffic will have moved on by then. Look less far into its future.
@@ -307,8 +320,10 @@ export class Contacts {
         if (dot<=0) continue;
         const t = Math.min(1,dot/(vx*vx+vz*vz));
         if (!intersect(a.box,b.box,dx-vx*t,dz-vz*t,this.delta,.14)) continue;
-        // Pass an obstacle on the side that is already closer.
-        side ||= fx*dz-fz*dx < 0 ? -1 : 1;
+        // Pass an obstacle on the side that is already closer, and somebody
+        // who crosses the way behind their back.
+        const across = b.moving ? b.stepX*fz-b.stepZ*fx : 0;
+        side ||= Math.abs(across) > speed*.35 ? -Math.sign(across) : fx*dz-fz*dx < 0 ? -1 : 1;
         return true;
       }
       return false;
@@ -322,9 +337,10 @@ export class Contacts {
         const c = Math.cos(angle), s = Math.sin(angle);
         for (let i=0;i<2;i++) {
           // Changing sides costs a turn, so the other one has to be wide open.
-          if (i && a.dodge && angle > 1) continue;
+          if (i && a.dodge && (angle > 1 || time < a.holdUntil)) continue;
           const turn = i ? -sign : sign;
           if (blocked(fx*c+fz*s*turn,fz*c-fx*s*turn)) continue;
+          if (Math.sign(a.dodge) !== turn) a.holdUntil = time+1.2;
           a.dodge = turn;
           wish = angle*turn;
           brake = 1;
@@ -393,6 +409,26 @@ export class Contacts {
     }
   }
 
+  // Looks for a way round the others and sets out on it.
+  private plan(a: Actor, nearby: Actor[], ground: Ground, time: number) {
+    const goal = a.toward ?? a.next!, foe = a.target && goal === a.target ? a.target : null;
+    const trail = ground.bypass(a,goal,nearby,time,foe ? rangeOf(a,foe,a.moving)+foe.radius : 0);
+    a.trail = trail ?? [];
+    a.detour = a.trail.shift() ?? null;
+    if (a.detour) a.detourUntil = time+1.5+2*Math.sqrt(dist2(a,a.detour))/a.spec.speed;
+    return !!a.detour;
+  }
+
+  // Somebody stands across the next stretch of the way and will stay there.
+  private barred(a: Actor, to: Point, nearby: Actor[], time: number) {
+    const dx = to.x-a.x, dz = to.z-a.z, d = Math.hypot(dx,dz) || 1, fx = dx/d, fz = dz/d, reach = Math.min(d,9);
+    return nearby.some(b => {
+      if (b.moving || b.waitUntil > time || b === a.target) return false;
+      const x = b.x-a.x, z = b.z-a.z, ahead = x*fx+z*fz;
+      return ahead > 0 && ahead < reach && Math.abs(x*fz-z*fx) < a.box.width+extent(b.box,fz,-fx)+.05;
+    });
+  }
+
   private nearby: Actor[] = [];
 
   move(actors: Actor[], paths: Paths, time: number, dt: number) {
@@ -418,11 +454,11 @@ export class Contacts {
       if (a.waitUntil > time) { a.moving = false; a.pushX = a.pushZ = a.spin = 0; a.pace *= .5; continue; }
       const ground = paths.of(a.kind), nearby = this.nearby;
       nearby.length = 0;
-      while (start < list.length && list[start].x < a.x-14) start++;
+      while (start < list.length && list[start].x < a.x-REACH) start++;
       for (let i=start;i<list.length;i++) {
         const b = list[i];
-        if (b.x-a.x>14) break;
-        if (a===b || layerOf(a.spec)!==layerOf(b.spec) || Math.abs(b.z-a.z)>14) continue;
+        if (b.x-a.x>REACH) break;
+        if (a===b || layerOf(a.spec)!==layerOf(b.spec) || Math.abs(b.z-a.z)>REACH) continue;
         nearby.push(b);
       }
       const next = a.detour ?? a.next;
@@ -433,10 +469,9 @@ export class Contacts {
         const dx = next.x-a.x, dz = next.z-a.z, progress = dx*a.stepX + dz*a.stepZ;
         const turned = Math.abs(shortTurn(Math.atan2(dx,dz)-a.yaw)) > .8;
         a.stuck = progress <= Math.hypot(dx,dz)*a.spec.speed*dt*.28 ?
-          a.stuck+(turned ? dt*.1*Math.min(3,turning(a)) : dt) : Math.max(0,a.stuck-dt);
+          a.stuck+(turned ? dt*.1*Math.min(3,turning(a)) : time-a.queuedAt < .1 ? dt*.4 : dt) : Math.max(0,a.stuck-dt);
         if (progress > Math.hypot(dx,dz)*a.spec.speed*dt*.6) a.waits = Math.max(0,a.waits-dt*.5);
         if (a.stuck > .45 + (a.id%5)*.04) {
-          const goal = (a.order?.rush ? a.order : a.target) ?? a.order?.approach ?? a.order ?? next;
           a.stuck = 0;
           const {order} = a, plain = !!order && !order.focus && !order.route?.length && !a.target;
           // Being close to the top of a hill is not being there.
@@ -450,12 +485,23 @@ export class Contacts {
             continue;
           }
           this.nudge(a,next,nearby,paths);
-          a.detour = ground.detour(a,goal,nearby);
-          a.detourUntil = time + Math.min(5,10/a.spec.speed);
+          // Only traffic is in the way, and that clears up from the front.
+          if (a.waits < 1 && nearby.some(b => b.moving && dist2(a,b) < (a.box.bound+b.box.bound+1)**2) && !this.barred(a,next,nearby,time)) {
+            a.waits += .5;
+            a.waitUntil = time+.25+(a.id%4)*.12;
+            a.moving = false;
+            a.pushX = a.pushZ = a.spin = 0;
+            continue;
+          }
+          // It did not get on here, so the next way leads somewhere else.
+          const d = Math.sqrt(dist2(a,next)) || 1, ahead = Math.min(1,(a.box.width+.8)/d);
+          a.snags = [{ x:a.x+(next.x-a.x)*ahead, z:a.z+(next.z-a.z)*ahead, until:time+7 },...a.snags.filter(s => s.until > time)].slice(0,4);
           a.navigateAt = 0;
-          if (!a.detour) {
+          if (!this.plan(a,nearby,ground,time)) {
             // Nowhere better to go. Close to the goal this is near enough.
             a.waits++;
+            // The place it wanted to fire from is taken.
+            if (a.post) { a.post = null; a.misses++; }
             const near = a.box.bound*2+2.4*a.waits;
             // There is no way through to the top, so it leaves the ramp free.
             if (below && a.waits >= 5) { a.crest = false; Object.assign(order,ground.snap(paths.foot(a,a),a),{ center:undefined, approach:undefined }); }
@@ -466,6 +512,11 @@ export class Contacts {
             continue;
           }
         }
+      }
+      // It sees a parked column from afar and picks its way in good time.
+      if (a.next && !a.detour && time >= a.scoutAt && paths.plans > 0) {
+        a.scoutAt = time+.35+(a.id%5)*.03;
+        if (this.barred(a,a.next,nearby,time)) { paths.plans--; this.plan(a,nearby,ground,time); }
       }
       this.steer(a,nearby,ground,time,dt);
       this.drive(a,ground,time,dt);

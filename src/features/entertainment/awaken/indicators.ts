@@ -467,7 +467,10 @@ function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: nu
 
 // The coast from the shore map, one sample per world unit, with a pale line
 // of surf and deeper blue away from the land.
+const seas = new WeakMap<Field, HTMLCanvasElement>();
 function paintSea(ctx: CanvasRenderingContext2D, field: Field, water: string) {
+  const known = seas.get(field);
+  if (known) { ctx.drawImage(known,-SEA_X,-SEA_Z,SEA_W,SEA_H); return; }
   const sheet = paintCanvas(SEA_W,SEA_H), image = sheet.createImageData(SEA_W,SEA_H), n = parseInt(water.slice(1),16);
   const base = [n>>16,n>>8&255,n&255];
   field.sea!.forEach((d,i) => {
@@ -477,16 +480,23 @@ function paintSea(ctx: CanvasRenderingContext2D, field: Field, water: string) {
     image.data[i*4+3] = 255*Math.min(1,.7-d);
   });
   sheet.putImageData(image,0,0);
+  seas.set(field,sheet.canvas);
   ctx.drawImage(sheet.canvas,-SEA_X,-SEA_Z,SEA_W,SEA_H);
 }
 
 // The terrain only changes when something is destroyed. Cache the curved
 // forest footprints so animating fog doesn't redraw hundreds of paths on each
 // radar update.
-const charts = new WeakMap<Landscape,{ sheet: HTMLCanvasElement; version: number }>();
+const charts = new WeakMap<Landscape,{ sheet: HTMLCanvasElement; version: number; since: number }>();
 export function radarTerrain(land: Landscape) {
   const cached = charts.get(land), {version} = land;
-  if (cached?.version === version) return cached.sheet;
+  if (cached) {
+    if (cached.version === version) { cached.since = 0; return cached.sheet; }
+    // Not in the middle of a blast. A moment later nobody minds.
+    const now = performance.now();
+    cached.since ||= now;
+    if (now-cached.since < 700) return cached.sheet;
+  }
   const ctx = paintCanvas(X*4,Z*4);
   ctx.setTransform(2,0,0,2,X*2,Z*2);
   const {field} = land, {radar} = LOOKS[field.biome];
@@ -543,7 +553,7 @@ export function radarTerrain(land: Landscape) {
   for (const w of land.walls) disc(w,w.radius);
   ctx.fillStyle = radar.wood;
   for (const t of land.trees) disc(t,1);
-  charts.set(land,{ sheet:ctx.canvas, version });
+  charts.set(land,{ sheet:ctx.canvas, version, since:0 });
   return ctx.canvas;
 }
 

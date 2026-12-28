@@ -420,84 +420,73 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
   stamp.fillStyle = '#00f';
   stamp.fillRect(0,0,stamp.canvas.width,stamp.canvas.height);
   const span = (card: Card) => nature.atlas.sprites[card.sprite][12]*card.size;
-  const print = (on: CanvasRenderingContext2D, card: Card) => {
+  const print = (on: CanvasRenderingContext2D, from: HTMLCanvasElement, card: Card) => {
     const [,,,,,,,,,u,v,side] = nature.atlas.sprites[card.sprite], r = span(card);
-    if (Math.abs(card.x) <= X+5 && Math.abs(card.z) <= Z+5) on.drawImage(stamp.canvas,u,v,side,side,card.x-r,card.z-r,2*r,2*r);
+    if (Math.abs(card.x) <= X+5 && Math.abs(card.z) <= Z+5) on.drawImage(from,u,v,side,side,card.x-r,card.z-r,2*r,2*r);
   };
-  const alive = new Set(cards.filter(c => !c.rest));
-  for (const card of alive) print(ctx,card);
-  // Takes the shadows of plants that are gone off the sheet again. Screen
-  // blending can be undone, except where a shadow was so deep that nothing
-  // else came through. There the plants still standing are printed anew.
-  const lift = (gone: Card[]): Patch => {
-    for (const card of gone) alive.delete(card);
-    const {width,height} = ctx.canvas;
+  // The ground as it is without a single plant, and a second set of shadows,
+  // kept where the processor can get at them. To read anything back from the
+  // graphics card would stop the picture until the card has caught up.
+  const {width,height} = ctx.canvas, near = (canvas: HTMLCanvasElement) => {
+    const copy = paintCanvas(canvas.width,canvas.height,true);
+    copy.drawImage(canvas,0,0);
+    return copy.canvas;
+  };
+  const bare = near(ctx.canvas), seal = near(stamp.canvas), brush = paintCanvas(TILE,TILE,true);
+  const alive = new Set(cards.filter(c => !c.rest)), torn = new Map<Card, Crater[]>();
+  for (const card of alive) print(ctx,stamp.canvas,card);
+  const reach = (list: Card[]): Rect => {
     const edge = (n: number, size: number) => Math.max(0,Math.min(size,Math.round(n)));
-    const west = Math.min(...gone.map(c => c.x-span(c))), east = Math.max(...gone.map(c => c.x+span(c)));
-    const north = Math.min(...gone.map(c => c.z-span(c))), south = Math.max(...gone.map(c => c.z+span(c)));
-    const left = edge((west+halfW)*px-1,width), right = edge((east+halfW)*px+1,width);
-    const top = edge((north+halfH)*px-1,height), bottom = edge((south+halfH)*px+1,height);
-    const w = Math.max(1,right-left), h = Math.max(1,bottom-top), image = ctx.getImageData(left,top,w,h), {data} = image;
-    // Share of the light that gets past the shadows of all these plants.
-    const passed = (list: Card[]) => {
-      const lone = paintCanvas(w,h), share = new Float32Array(w*h).fill(1);
-      // One by one is more exact. A whole wood is printed in one go.
-      if (list.length > 6) {
-        lone.fillStyle = '#000';
-        lone.fillRect(0,0,w,h);
-        lone.globalCompositeOperation = 'screen';
-        lone.setTransform(px,0,0,px,halfW*px-left,halfH*px-top);
-        for (const card of list) print(lone,card);
-        const all = lone.getImageData(0,0,w,h).data;
-        for (let i=0;i<share.length;i++) share[i] = 1-all[i*4+2]/255;
-        return share;
+    const side = (of: (c: Card) => number, best: (...n: number[]) => number) => best(...list.map(of));
+    const left = edge((side(c => c.x-span(c),Math.min)+halfW)*px-1,width), top = edge((side(c => c.z-span(c),Math.min)+halfH)*px-1,height);
+    return { left, top, right:Math.max(left+1,edge((side(c => c.x+span(c),Math.max)+halfW)*px+1,width)), bottom:Math.max(top+1,edge((side(c => c.z+span(c),Math.max)+halfH)*px+1,height)) };
+  };
+  return {
+    sheet:ctx.canvas,
+    // Plants that are gone take their shadows along, and those that have grown
+    // back throw them again. What a crater has left of a hill throws a shadow
+    // of its own shape. All three tell which part of the sheet has changed.
+    lift(gone: Card[]) { for (const card of gone) { alive.delete(card); torn.delete(card); } return reach(gone); },
+    lay(back: Card[]) { for (const card of back) alive.add(card); return reach(back); },
+    trim(cut: Card[], crater: Crater) { for (const card of cut) torn.set(card,[...torn.get(card) ?? [],crater]); return reach(cut); },
+    // Paints that part anew, one small square at a time.
+    *paint({left,top,right,bottom}: Rect): Generator<Patch, void> {
+      const list: { card: Card; x: number; y: number; r: number }[] = [];
+      for (const card of alive) {
+        const r = span(card)*px, x = (card.x+halfW)*px, y = (card.z+halfH)*px;
+        if (x+r > left && x-r < right && y+r > top && y-r < bottom) list.push({ card, x, y, r });
       }
-      for (const card of list) {
-        lone.setTransform(1,0,0,1,0,0);
-        lone.fillStyle = '#000';
-        lone.fillRect(0,0,w,h);
-        lone.setTransform(px,0,0,px,halfW*px-left,halfH*px-top);
-        print(lone,card);
-        const own = lone.getImageData(0,0,w,h).data;
-        for (let i=0;i<share.length;i++) share[i] *= 1-own[i*4+2]/255;
+      for (let v=top;v<bottom;v+=TILE) for (let u=left;u<right;u+=TILE) {
+        const w = Math.min(TILE,right-u), h = Math.min(TILE,bottom-v);
+        brush.setTransform(1,0,0,1,0,0);
+        brush.globalCompositeOperation = 'copy';
+        brush.drawImage(bare,u,v,w,h,0,0,w,h);
+        brush.globalCompositeOperation = 'screen';
+        brush.setTransform(px,0,0,px,halfW*px-u,halfH*px-v);
+        for (const {card,x,y,r} of list) {
+          if (x+r < u || x-r > u+w || y+r < v || y-r > v+h) continue;
+          const cuts = torn.get(card);
+          if (!cuts) { print(brush,seal,card); continue; }
+          brush.save();
+          for (const {x,z,radius} of cuts) {
+            brush.beginPath();
+            brush.rect(-halfW,-halfH,halfW*2,halfH*2);
+            brush.moveTo(x+radius,z);
+            brush.arc(x,z,radius,0,6.2832);
+            brush.clip('evenodd');
+          }
+          print(brush,seal,card);
+          brush.restore();
+        }
+        yield { left:u, bottom:height-v-h, width:w, height:h, data:brush.getImageData(0,0,w,h).data, last:u+TILE >= right && v+TILE >= bottom };
       }
-      return share;
-    };
-    const away = passed(gone), near = [...alive].filter(c => { const r = span(c); return c.x+r > west && c.x-r < east && c.z+r > north && c.z-r < south; }), kept = passed(near);
-    let sum = 0, n = 0;
-    for (let i=0;i<away.length;i++) if (away[i] > .4 && kept[i] > .4) { sum += (1-data[i*4+2]/255)/away[i]/kept[i]; n++; }
-    const bare = n ? Math.min(1,sum/n) : .9;
-    for (let i=0;i<away.length;i++) {
-      if (away[i] > .995) continue;
-      const sure = Math.max(0,Math.min(1,(away[i]-.12)/.25)), light = Math.min(1,(1-data[i*4+2]/255)/Math.max(.05,away[i]));
-      data[i*4+2] = Math.round((1-light*sure-bare*kept[i]*(1-sure))*255);
-    }
-    ctx.putImageData(image,left,top);
-    return { left, bottom:height-top-h, width:w, height:h, data };
+    },
   };
-  // A plant that has grown back throws its shadow again.
-  const lay = (back: Card[]): Patch => {
-    const {width,height} = ctx.canvas, edge = (n: number, size: number) => Math.max(0,Math.min(size,Math.round(n)));
-    for (const card of back) { alive.add(card); print(ctx,card); }
-    const left = edge((Math.min(...back.map(c => c.x-span(c)))+halfW)*px-1,width), right = edge((Math.max(...back.map(c => c.x+span(c)))+halfW)*px+1,width);
-    const top = edge((Math.min(...back.map(c => c.z-span(c)))+halfH)*px-1,height), bottom = edge((Math.max(...back.map(c => c.z+span(c)))+halfH)*px+1,height);
-    const w = Math.max(1,right-left), h = Math.max(1,bottom-top);
-    return { left, bottom:height-top-h, width:w, height:h, data:ctx.getImageData(left,top,w,h).data };
-  };
-  // What a crater has left of a hill throws a shadow of its own shape.
-  const trim = (cut: Card[], {x,z,radius}: {x: number; z: number; radius: number}): Patch => {
-    const patch = lift(cut), {left,bottom,width,height} = patch;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-halfW,-halfH,halfW*2,halfH*2);
-    ctx.moveTo(x+radius,z);
-    ctx.arc(x,z,radius,0,6.2832);
-    ctx.clip('evenodd');
-    for (const card of cut) print(ctx,card);
-    ctx.restore();
-    return { left, bottom, width, height, data:ctx.getImageData(left,ctx.canvas.height-bottom-height,width,height).data };
-  };
-  return { sheet:ctx.canvas, lift, lay, trim };
 }
-// Part of the survey that has changed, measured from its lower left corner.
-export type Patch = { left: number; bottom: number; width: number; height: number; data: Uint8ClampedArray };
+// A part of the survey, in its dots.
+export type Rect = { left: number; top: number; right: number; bottom: number };
+type Crater = { x: number; z: number; radius: number };
+// One square of it that has changed, measured from the lower left corner, and
+// whether it is the last of its part.
+export type Patch = { left: number; bottom: number; width: number; height: number; data: Uint8ClampedArray; last: boolean };
+const TILE = 96;

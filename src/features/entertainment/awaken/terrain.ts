@@ -219,11 +219,12 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
 
 // The raised ground of one hill. Its sides are rougher to look at than the
 // smooth shape that the troops walk on.
-function knoll(field: Field, m: Mound) {
+function* knoll(field: Field, m: Mound): Generator<void, T.BufferGeometry> {
+  const height = field.relief({ x:m.x, z:m.z, radius:m.reach*1.5 });
   const step = .42, n = Math.ceil(m.reach*2/step), shape = (x: number, z: number) => {
-    const h = field.height(x,z);
+    const h = height(x,z);
     if (h <= 0 || h >= MOUND_HEIGHT) return h;
-    const steep = Math.min(1,Math.max(0,Math.hypot(field.height(x+.2,z)-field.height(x-.2,z),field.height(x,z+.2)-field.height(x,z-.2))*2.5-.6));
+    const steep = Math.min(1,Math.max(0,Math.hypot(height(x+.2,z)-height(x-.2,z),height(x,z+.2)-height(x,z-.2))*2.5-.6));
     const bump = Math.sin(x*2.3+z*1.1)*Math.sin(z*2.9-x*.7)+.6*Math.sin(x*4.7-z*3.1);
     return Math.max(0,h+steep*bump*.24);
   };
@@ -240,11 +241,16 @@ function knoll(field: Field, m: Mound) {
     number.set(key,id);
     return id;
   };
-  const above = (i: number, j: number) => field.height(m.x-m.reach+i*step,m.z-m.reach+j*step) > 0;
-  for (let i=0;i<n;i++) for (let j=0;j<n;j++) {
-    if (!above(i,j) && !above(i+1,j) && !above(i,j+1) && !above(i+1,j+1)) continue;
-    const a = corner(i,j), b = corner(i+1,j), c = corner(i,j+1), d = corner(i+1,j+1);
-    index.push(a,c,b,b,c,d);
+  const row = (i: number) => Array.from({ length:n+1 },(_,j) => height(m.x-m.reach+i*step,m.z-m.reach+j*step) > 0);
+  for (let i=0,here=row(0);i<n;i++) {
+    const next = row(i+1);
+    for (let j=0;j<n;j++) {
+      if (!here[j] && !next[j] && !here[j+1] && !next[j+1]) continue;
+      const a = corner(i,j), b = corner(i+1,j), c = corner(i,j+1), d = corner(i+1,j+1);
+      index.push(a,c,b,b,c,d);
+    }
+    here = next;
+    if (i%4 === 3) yield;
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(position,3));
@@ -252,6 +258,10 @@ function knoll(field: Field, m: Mound) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(index);
   return geo;
+}
+
+function complete<V>(work: Generator<void, V>): V {
+  for (;;) { const {done,value} = work.next(); if (done) return value; }
 }
 
 // Ruins take on the colour of the land: snow, sand or moss on whatever faces
@@ -549,9 +559,10 @@ export class Canyon {
   readonly struck: Block[] = [];
   // Shadows that go once a plant is down, or return as it grows back.
   private readonly shades: { cards: Card[]; at: number; back?: boolean; crater?: Blast }[] = [];
-  private readonly lift: (gone: Card[]) => Patch;
-  private readonly lay: (back: Card[]) => Patch;
-  private readonly trim: (cut: Card[], crater: Blast) => Patch;
+  private readonly plan: ReturnType<typeof survey>;
+  private painting: Generator<Patch, void> | null = null;
+  // Work that would hold up the picture if all of it were done at once.
+  private readonly chores: Generator<void, void>[] = [];
   private readonly guide: T.Texture;
   private readonly river: ReturnType<typeof water> | null;
   // What everything else needs that has to vanish in the fog.
@@ -576,14 +587,11 @@ export class Canyon {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
-    const plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor);
-    this.lift = plan.lift;
-    this.lay = plan.lay;
-    this.trim = plan.trim;
+    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor);
     this.guide = floor.flat.uniforms.guide.value;
     this.track = floor.flat.uniforms.track.value;
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
-    this.hills = field.mounds.map(m => knoll(field,m));
+    this.hills = field.mounds.map(m => complete(knoll(field,m)));
     for (const geo of this.hills) {
       const hill = new T.Mesh(geo,floor.hill);
       hill.castShadow = true;
@@ -643,14 +651,34 @@ export class Canyon {
   }
 
   // Only the few squares that changed go to the graphics card, never the whole
-  // sheet, which would hold up a phone for a moment.
+  // sheet, and no more of them in one frame than a phone can take.
   mend(renderer: T.WebGLRenderer, time: number) {
-    const i = this.shades.findIndex(s => s.at <= time);
-    if (i < 0) return;
-    const {cards,back,crater} = this.shades.splice(i,1)[0], {left,bottom,width,height,data} = crater ? this.trim(cards,crater) : back ? this.lay(cards) : this.lift(cards);
-    const patch = new T.DataTexture(new Uint8Array(data.buffer),width,height);
-    renderer.copyTextureToTexture(patch,this.guide,null,new T.Vector2(left,bottom));
-    patch.dispose();
+    const {plan,guide,shades,chores} = this, done: Patch[] = [], end = performance.now()+2;
+    if (chores.length) {
+      while (chores.length && performance.now() < end) if (chores[0].next().done) chores.shift();
+      return;
+    }
+    let whole = false;
+    while (performance.now() < end) {
+      if (!this.painting) {
+        const i = shades.findIndex(s => s.at <= time);
+        if (i < 0) break;
+        const {cards,back,crater} = shades.splice(i,1)[0];
+        this.painting = plan.paint(crater ? plan.trim(cards,crater) : back ? plan.lay(cards) : plan.lift(cards));
+      }
+      const next = this.painting.next();
+      if (next.done) { this.painting = null; continue; }
+      done.push(next.value);
+      if (next.value.last) { this.painting = null; whole = true; }
+    }
+    done.forEach(({left,bottom,width,height,data},i) => {
+      const patch = new T.DataTexture(new Uint8Array(data.buffer),width,height);
+      // The smaller copies of the sheet follow once a part is finished.
+      guide.generateMipmaps = whole && i === done.length-1;
+      renderer.copyTextureToTexture(patch,guide,null,new T.Vector2(left,bottom));
+      patch.dispose();
+    });
+    guide.generateMipmaps = true;
   }
 
   // Undergrowth makes room for a building the moment the player learns of it.
@@ -758,16 +786,19 @@ export class Canyon {
     if (swept.length) this.shades.push({ cards:swept.map(i => plants.cards[i]), at:old ? 0 : at+.4 });
     plants.slice(cut,x,z,radius,at);
     if (cut.length) this.shades.push({ cards:cut.map(i => plants.cards[i]), at:old ? 0 : at+.4, crater:{x,z,radius,at} });
+    // The rest is hidden by the flash until it is done, a little in every
+    // frame. A match that is opened again has it all at once.
+    const later = (work: Generator<void, void>) => { if (old) complete(work); else this.chores.push(work); };
     for (const heap of this.rubble) if (heap.mesh.visible && Math.hypot(heap.ruin.x-x,heap.ruin.z-z) < radius+6) {
-      if (heap.ruin.patches.length || Math.hypot(heap.ruin.x-x,heap.ruin.z-z) > radius) heap.carve({x,z},radius);
+      if (heap.ruin.patches.length || Math.hypot(heap.ruin.x-x,heap.ruin.z-z) > radius) later(heap.carve({x,z},radius));
       else heap.mesh.visible = false;
     }
-    field.mounds.forEach((m,i) => {
-      if (Math.hypot(m.x-x,m.z-z) > radius+m.reach+4) return;
-      const geo = this.hills[i];
-      geo.dispose();
-      geo.copy(knoll(field,m));
-    });
+    field.mounds.forEach((m,i) => { if (Math.hypot(m.x-x,m.z-z) <= radius+m.reach+4) later(this.reshape(i,m)); });
+  }
+  private *reshape(i: number, m: Mound) {
+    const geo = this.hills[i], fresh = yield* knoll(this.land.field,m);
+    geo.dispose();
+    geo.copy(fresh);
   }
 
   // A shell or a missile goes off in the undergrowth.

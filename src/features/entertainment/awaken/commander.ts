@@ -735,7 +735,8 @@ export class Commander {
         return;
       }
       const dx = point.x - this.start.x, dy = point.y - this.start.y;
-      if (!this.dragged && Math.hypot(dx,dy) > 6) {
+      // A tap that closes a panel may slip a little.
+      if (!this.dragged && Math.hypot(dx,dy) > (this.menu ? 12 : 6)) {
         this.cancelHold();
         // Panning or zooming ends the double tap.
         this.previousTap = null;

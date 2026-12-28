@@ -7,7 +7,7 @@ import { difficulty, enemyLevels, hqIncome, profile, type Research } from './car
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Drops } from './drops';
 import { Enemy } from './enemy';
-import type { Field } from './fields';
+import type { Field, Patch } from './fields';
 import { CHASE, WATCH, keepPosts } from './garrison';
 import { Task, told } from './objectives';
 import { deploy, judge, merits } from './rules';
@@ -19,7 +19,7 @@ import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { NEAR, POST, Sight, facing, steers, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
-import { progress } from './ballistics';
+import { cruise, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import {
   advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, discovery, domeActive, fire, fixed, flat, promote, rangeOf, suppress, swims,
@@ -92,9 +92,11 @@ export type Shot = Point & {
   swing?: number;
   // A later round of a volley, aimed afresh when its turn comes.
   late?: boolean;
+  // Where a homing round was at the last few steps, the latest first.
+  track?: number[];
 };
 export type Impact = Point & {
-  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; vertical?: boolean; wet?: boolean;
+  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
   // Who fired, what class of target was struck and where a beam came from.
   kind?: Kind; on?: number; from?: Point;
   // How far the skin of what was struck is from its middle.
@@ -124,26 +126,70 @@ export const requiredHQ = (a: Actor) => a.spec.hq + a.tier;
 export const productionLeft = (a: Actor) => a.queue.length
   ? Math.max(0, (SPECS[a.queue[0]].seconds - a.production) * 100 / a.spec.production) : 0;
 
+// A homing round is reckoned in steps. Between them it flies a curve that
+// leaves every place in the direction it came from, so there are no corners.
+// A picture that takes longer than a step looks further back.
+function glide(s: Shot, delay: number, out?: { dx: number; dy: number; dz: number }) {
+  const at = s.age+delay-STEP, track = s.track ?? [];
+  let end = s.age, i = 0;
+  while (at < end-STEP && end > STEP && track.length > i*3+3) { end -= STEP; i++; }
+  const span = Math.max(1e-6,Math.min(end,STEP)), t = clamp((at-end+span)/span,0,1);
+  const node = (n: number, axis: 0 | 1 | 2) => n < 1 ? [s.toX,s.toY,s.toZ][axis] : n < 2 ? [s.fromX,s.fromY,s.fromZ][axis] : track[(n-2)*3+axis];
+  const steps = [0,0,0], before = [0,0,0], start = [0,0,0], known = track.length >= i*3+3;
+  let long = 0, last = 0;
+  for (const axis of [0,1,2] as const) {
+    start[axis] = node(i+1,axis);
+    steps[axis] = node(i,axis)-start[axis];
+    before[axis] = known ? start[axis]-node(i+2,axis) : steps[axis];
+    long += steps[axis]**2; last += before[axis]**2;
+  }
+  const fit = last > 1e-9 ? Math.sqrt(long/last) : 0;
+  // The curve starts along the step before and ends along this one.
+  const a = t*(1-t)*(1-t), b = t*t*(3-2*t)+t*t*(t-1), da = (1-t)*(1-3*t), db = 6*t*(1-t)+3*t*t-2*t;
+  s.x = start[0]+before[0]*fit*a+steps[0]*b;
+  s.y = start[1]+before[1]*fit*a+steps[1]*b;
+  s.z = start[2]+before[2]*fit*a+steps[2]*b;
+  if (out) {
+    out.dx = before[0]*fit*da+steps[0]*db;
+    out.dy = before[1]*fit*da+steps[1]*db;
+    out.dz = before[2]*fit*da+steps[2]*db;
+  }
+}
+// The way a homing round points at a moment of its flight.
+export function pointing(s: Shot, delay: number) {
+  const {x,y,z} = s, way = { dx:0, dy:0, dz:0 };
+  glide(s,delay,way);
+  s.x = x; s.y = y; s.z = z;
+  return way;
+}
+
+// How old a round looks. The picture shows what happened in the last step, like
+// it does for everybody else. A round is gone in the step in which it strikes,
+// so its time is stretched to fit what there is to see of it: even the fastest
+// one crosses the screen all the way from the barrel to the target.
+export function moment(s: Shot, delay: number) {
+  const age = s.age+delay-STEP;
+  if (s.mode === 'guided' || age <= 0) return age;
+  const first = s.age-Math.floor((s.age-1e-6)/STEP)*STEP, seen = first+(Math.ceil((s.duration-first)/STEP-1e-6)-1)*STEP;
+  return seen > 1e-6 ? age*s.duration/seen : s.duration;
+}
+
 export function flight(shot: Shot, delay: number) {
-  // Guided rounds interpolate only the last fixed simulation step.
-  const span = clamp(shot.age,1e-6,STEP);
-  const elapsed = shot.age + delay - (shot.gun === 'plasma' ? STEP : 0);
-  const t = shot.mode === 'guided' ? clamp(1+(delay-STEP)/span,0,1) : progress(shot,elapsed);
+  if (shot.mode === 'guided') { glide(shot,delay); return; }
+  const t = progress(shot,moment(shot,delay));
   const dx = shot.toX - shot.fromX, dz = shot.toZ - shot.fromZ;
   if (shot.gun === 'cruise') {
-    // Straight up out of the hull, over in a bow and down on the target.
-    const u = t, v = 1-u, rise = v*v*v, bow = 3*v*v*u, dive = 3*v*u*u, end = u*u*u, far = dive*.74+end;
+    const {far,from,to,up} = cruise(t);
     shot.x = shot.fromX+dx*far;
     shot.z = shot.fromZ+dz*far;
-    shot.y = shot.fromY*(rise+bow)+shot.toY*(dive+end)+shot.arc*(bow+dive);
+    shot.y = shot.fromY*from+shot.toY*to+shot.arc*up;
     return;
   }
-  const curve = 4 * t * (1 - t);
-  const turn = shot.bend ? shot.bend * curve / (Math.hypot(dx, dz) || 1) : 0;
+  const turn = shot.bend ? shot.bend * 4 * t * (1 - t) / (Math.hypot(dx, dz) || 1) : 0;
   shot.x = shot.fromX + dx * t - turn * dz;
   shot.z = shot.fromZ + dz * t + turn * dx;
   // A bomb is let go and falls faster and faster.
-  shot.y = shot.fromY + (shot.toY - shot.fromY) * (shot.gun === 'bomb' ? t*(.2+.8*t) : t) + shot.arc * curve;
+  shot.y = shot.fromY + (shot.toY - shot.fromY) * (shot.gun === 'bomb' ? t*(.2+.8*t) : t) + loft(shot,t);
 }
 
 // Set on its way, whatever else is about. So is a hunter that has lost sight
@@ -307,12 +353,15 @@ export class Battle {
       land.torn = false;
     }
     if (!land.spots.length) return false;
-    for (const spot of land.spots) this.grid.reform(spot);
+    for (const spot of land.spots) if (spot.radius > 12 && this.redraw) this.plots.push(spot); else this.grid.reform(spot);
     land.spots = [];
     return true;
   }
+  private plots: Patch[] = [];
   // One part of that work. Tells when all of it is done.
   private survey() {
+    const plot = this.plots.shift();
+    if (plot) { this.grid.reform(plot); return false; }
     if (!this.redraw?.next().done) return false;
     this.redraw = null;
     this.sight.reform();
@@ -1051,6 +1100,8 @@ export class Battle {
     // Get up, or fold the launcher, before moving off.
     if (!this.pose(a,false)) return;
     const goal = target ?? a.order!, ground = this.paths.of(a.kind);
+    if (a.toward !== goal && target) a.snags.length = 0;
+    a.toward = goal;
     if (!target && a.order?.route?.length && dist2(a, goal) < 3.4 ** 2) {
       const dest = a.order.route.shift()!;
       Object.assign(a.order, a.spec.air ? dest : ground.snap(dest,a));
@@ -1070,9 +1121,12 @@ export class Battle {
         a.navigateAt = this.time + .3 + (a.id % 5) * .02;
       }
     }
-    if (a.detour && (this.time >= a.detourUntil || dist2(a,a.detour)<.36)) {
-      a.detour = null;
-      a.navigateAt = 0;
+    // Round the others it goes all the way, and does not turn back to where it
+    // was stuck after the first corner.
+    if (a.detour && (this.time >= a.detourUntil || dist2(a,a.detour) < (a.trail.length ? .6+a.box.length*.25 : .6)**2)) {
+      a.detour = this.time < a.detourUntil && a.trail.shift() || null;
+      if (a.detour) a.detourUntil = this.time+1.5+2*Math.sqrt(dist2(a,a.detour))/a.spec.speed;
+      else a.navigateAt = 0;
     }
     const next = a.detour ?? a.next!, turn = heading(a, next);
     // Ease up over the last stretch instead of stopping dead.

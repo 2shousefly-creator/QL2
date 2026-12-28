@@ -321,7 +321,10 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
     {talk && phase === 'opening' && <Dialogue lines={talk.opening} faction={b.setup.faction} reduced={reduced} done={resume}/>}
     {talk && phase === 'closing' && <Dialogue lines={talk.closing} faction={b.setup.faction} reduced={reduced} done={() => setPhase('end')}/>}
     {phase === 'live' && b.winner != null && <Fanfare won={won} place={`Màn ${plan.index+1} · ${plan.name}`}/>}
-    {phase === 'pause' && <div className="aw-shade" key={page}>{page === 'call' ? <CallSettings cmd={cmd} back={() => setPage('menu')}/> :
+    {phase === 'pause' && <div className="aw-shade" key={page} onClick={e => {
+      // A tap beside the panel puts it away.
+      if (e.target === e.currentTarget) page === 'menu' ? resume() : setPage('menu');
+    }}>{page === 'call' ? <CallSettings cmd={cmd} back={() => setPage('menu')}/> :
       page === 'leave' ? <section className="aw-dialog aw-leave" role="dialog" aria-modal="true" aria-label="Kết thúc trận đấu">
         <Trophy className="aw-award"/>
         <h2>Bạn muốn kết thúc trận đấu với một thắng lợi?</h2>

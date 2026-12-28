@@ -132,11 +132,12 @@ export function seed(start: number) {
   };
 }
 
-export function paintCanvas(width: number, height = width) {
+// `near` keeps it in main memory, for pictures that are read back.
+export function paintCanvas(width: number, height = width, near = false) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  return canvas.getContext('2d')!;
+  return canvas.getContext('2d',{ willReadFrequently:near })!;
 }
 
 export function texture(ctx: CanvasRenderingContext2D) {

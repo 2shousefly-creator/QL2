@@ -19,7 +19,7 @@ const BOX = [-1.8,-1.46,1.8,1.66] as const;
 // the light takes through the smoke, and whether it is drawn in two turns.
 const GRADES = [
   { grain:.5, dots:90_000, steps:40, halves:false },
-  { grain:.4, dots:44_000, steps:32, halves:false },
+  { grain:.4, dots:44_000, steps:32, halves:true },
   { grain:.34, dots:30_000, steps:27, halves:true },
 ] as const;
 const volumeShader = {

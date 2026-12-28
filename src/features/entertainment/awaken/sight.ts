@@ -1,5 +1,6 @@
 import { X, Z, clamp, heading, shortTurn, viewAngle, type Point } from './arsenal';
 import type { Actor } from './battle';
+import type { Field } from './fields';
 import type { Landscape } from './landscape';
 import { DARK, FOG_H as H, FOG_W as W, LIT, REMEMBERED, type Recon } from './recon';
 
@@ -18,6 +19,7 @@ const CREST_HEIGHT = 1.6;
 export const uphill = (a: Actor) => a.ground > CREST_HEIGHT && !a.spec.air;
 
 const density = 2;
+const TILE = 16, TILES_W = Math.ceil(W/TILE), TILES_H = Math.ceil(H/TILE);
 // Leaves hide what lies deeper than this many samples.
 const THICK = 8;
 // How much of the first obstacle in a line of sight is lit up, enough to show
@@ -58,6 +60,13 @@ export class Sight {
   private readonly solid = new Uint8Array(W*H);
   private readonly cover = new Uint8Array(W*H);
   private version = 0;
+  // When each square of the grid last changed. Whoever looks elsewhere sees
+  // the same as before.
+  private readonly before = new Uint8Array(W*H);
+  private readonly stamps = new Uint32Array(TILES_W*TILES_H);
+  // The crests of every hill, and how many craters there were by then.
+  private readonly crests = new Map<Field['mounds'][number], number[]>();
+  private craters = 0;
   // How far the top of a hill can be made out in the sector just looked at.
   private hill = 0;
   // Buildings and resting troops look at the same ground every time.
@@ -77,7 +86,17 @@ export class Sight {
     for (const b of land.blasts) this.disc(solid,b,b.radius,0,0);
     for (const r of land.ridges) if (r.rank !== 'hill') this.disc(solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
     for (const r of land.ruins) for (const p of r.patches) this.disc(solid,p,p.radius,r.kind === 'house' || r.kind === 'wall' ? BRICK : IRON);
-    for (const m of field.mounds) this.each(m,m.reach,(x,z,i) => { if (field.height(x,z) > CREST_HEIGHT) solid[i] |= CREST; });
+    const fresh = field.craters.slice(this.craters);
+    this.craters = field.craters.length;
+    for (const m of field.mounds) {
+      let crest = this.crests.get(m);
+      if (!crest || fresh.some(c => Math.hypot(c.x-m.x,c.z-m.z) < c.radius+m.reach+12)) {
+        const list = crest = [] as number[];
+        this.each(m,m.reach,(x,z,i) => { if (field.height(x,z) > CREST_HEIGHT) list.push(i); });
+        this.crests.set(m,crest);
+      }
+      for (const i of crest) solid[i] |= CREST;
+    }
   }
 
   private each(p: Point, r: number, act: (x: number, z: number, i: number) => void) {
@@ -100,6 +119,17 @@ export class Sight {
       this.each(b,half,(x,z,i) => { if (Math.abs(x-b.x) <= half && Math.abs(z-b.z) <= half) this.cover[i] = HOUSE; });
     }
     this.version++;
+    const {before,cover,stamps} = this;
+    for (let i=0;i<before.length;i++) if (before[i] !== cover[i]) stamps[Math.floor(i/W/TILE)*TILES_W+Math.floor(i%W/TILE)] = this.version;
+    before.set(cover);
+  }
+  // Whether nothing has changed round here since a view was worked out.
+  private same(x: number, y: number, reach: number, since: number) {
+    if (since === this.version) return true;
+    const left = Math.max(0,Math.floor((x-reach)/TILE)), right = Math.min(TILES_W-1,Math.floor((x+reach)/TILE));
+    const top = Math.max(0,Math.floor((y-reach)/TILE)), bottom = Math.min(TILES_H-1,Math.floor((y+reach)/TILE));
+    for (let v=top;v<=bottom;v++) for (let u=left;u<=right;u++) if (this.stamps[v*TILES_W+u] > since) return false;
+    return true;
   }
 
   // What stops the view of a unit, or its bullets.
@@ -137,9 +167,9 @@ export class Sight {
     const count = round ? SECTORS : Math.max(1,Math.round(angle/TURN*SECTORS));
     const from = round ? 0 : ((Math.round((bearing-angle/2)/TURN*SECTORS) % SECTORS)+SECTORS) % SECTORS;
     const old = who ? this.views.get(who) : undefined, same = !!old && old.x === x && old.y === y && old.from === from && old.count === count &&
-      old.reach === reach && old.mask === mask && old.version === this.version;
+      old.reach === reach && old.mask === mask && this.same(x,y,reach,old.version);
     const grid = map.mask;
-    if (same && old.cells) { for (const i of old.cells) grid[i] = LIT; return; }
+    if (same && old.cells) { old.version = this.version; for (const i of old.cells) grid[i] = LIT; return; }
     const {start,step,far} = sectors(), close = near*density;
     let n = 0;
     for (let s=0;s<SECTORS;s++) {

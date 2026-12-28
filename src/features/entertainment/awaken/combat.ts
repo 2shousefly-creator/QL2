@@ -1,5 +1,5 @@
 import {
-  afloat, APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, LOFT, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
+  AA_SPEED, afloat, APOLLO_SPEED, BURN_SHARE, GUARD, JET_ENERGY, MAMMOTH_SPEED, MINES, MINE_GLOW, MINE_POWER, MINE_RADIUS, STRIKE_WARNING, BOW_GUNS, FLIGHT, LOFT, TURRET_RISE, TURRETS, VOLLEY_COST, X, Z,
   storey, clamp, dist2, heading, isAA, mounts, racks, shortTurn, volley, world, type Gun, type Kind, type Point, type Profile, type Side,
 } from './arsenal';
 import type { Leg } from './aviation';
@@ -14,24 +14,20 @@ type Cast = Point & { end: number; radius: number };
 export type Turret = { turn: number; reload: number; kick: number; target: Actor | null };
 export type Mine = Point & { side: Side; owner: Actor; born: number; blown: number };
 const MISSILE_LIFE = 8;
-// Dedicated air defense batteries also use their guided round against ground targets.
-const AA_SPEED = world(11);
+// Rounds that home in on aircraft from anything but air defence. Its batteries
+// use their own fast round against ground targets as well.
+const HOMING_SPEED = world(11);
+const guards = (a: Actor) => isAA(a.kind) || !!a.spec.airDefense;
 // Tubes on deck stay this far off the bow, clear of the bridge.
 const TORPEDO_SPEED = world(6.5), CLEAR = .95, DRONE_SPEED = world(5.6);
 const DRONE_RANGE = world(9), DRONE_PAUSE = 8, PUNISH_PAUSE = 12, SCREEN_PAUSE = 6;
 const SPEEDS: Partial<Record<Gun, number>> = {
-  cruise: 9, burst: 60, sniper: 100, cannon: 40, pulse: 84, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 20, flame: 13, naval: 30, bomb: 6,
+  cruise: 9, burst: 120, sniper: 200, cannon: 60, pulse: 126, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 30, flame: 13, naval: 45, bomb: 6,
 };
-// Missiles fly slowly enough for the eye to follow. This is what is left of
-// the speeds above, launcher by launcher. Interceptors still have to catch a
-// fighter, so they keep the most, and what a soldier carries keeps the least.
 const MISSILES = new Set<Gun>(['rocket','plasma','nova','cruise','fusion']);
-const FLIGHT: Partial<Record<Kind, number>> = {
-  hawk:.75, valkyrie:.75, sam:.73, porcupine:.72, artemis:.72, salamander:.75, scorpion:.55, tyr:.57, horus:.62, dragonfly:.62,
-};
 const flightSpeed = (a: Actor, gun: Gun, guided: boolean) => gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED :
   gun === 'howitzer' ? MAMMOTH_SPEED : gun === 'salvo' && !guided ? APOLLO_SPEED*(a.kind === 'octopus' ? .92 : 1) :
-  (guided ? AA_SPEED : world(SPEEDS[gun] ?? 48))*(guided || MISSILES.has(gun) ? FLIGHT[a.kind] ?? .7 : 1);
+  (guided ? guards(a) ? AA_SPEED : HOMING_SPEED : world(SPEEDS[gun] ?? 48))*(guided || MISSILES.has(gun) ? FLIGHT[a.kind] ?? .7 : 1);
 // Rockets of a salvo are in the air longer than they used to be. They are laid
 // ahead of a moving target by as much, so it is no easier to walk out of them.
 const ahead = (a: Actor, u: Actor) => {
@@ -64,6 +60,12 @@ export const laterState = (kind: Kind) => ({
   // How far it has swung off its course to pass somebody, since when the way
   // ahead has been free again, and a pause in a jam that nobody gets through.
   veer: 0, freeAt: 0, waitUntil: 0, waits: 0,
+  // Where it is walking to right now, the corners still to come on the way
+  // round the others, where it got stuck lately, when it last looked ahead
+  // and until when it sticks to the side on which it passes somebody.
+  toward: null as Point | null, trail: [] as Point[], snags: [] as (Point & { until: number })[], scoutAt: 0, holdUntil: 0,
+  // When it last had to queue behind somebody.
+  queuedAt: -9,
   // For the keepers of a post: where each belongs, who has shot at it, and
   // whether it is out to get them.
   station: null as (Point & { aim: number }) | null, grudge: null as Grudge | null, roused: false,
@@ -195,7 +197,7 @@ function round(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   const distance = Math.sqrt(dist2(a,p));
   const speed = flightSpeed(a,gun,guided);
   let arc = gun === 'salvo' ? clamp(distance*.34,3,12) + Math.random()*1.5 :
-    gun === 'howitzer' ? clamp(distance*.32,3,15) : gun === 'fusion' ? clamp(distance*.16,1,4) : gun === 'naval' ? clamp(distance*.13,.5,3.4) :
+    gun === 'howitzer' ? clamp(distance*.31,3,15) : gun === 'fusion' ? clamp(distance*.16,1,4) : gun === 'naval' ? clamp(distance*.13,.5,3.4) :
     gun === 'grenade' ? 2 : gun === 'nova' ? 1.4 : gun === 'cruise' ? clamp(distance*.34,7,11) : 0;
   // A hard 1.6s flight cap would speed long-range artillery back up.
   let duration = gun === 'bomb' ? .5 : Math.max(.05,(gun === 'cruise' ? .75 : 0)+timeFor(a.kind,gun,speed,distance));
@@ -221,7 +223,7 @@ function round(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     if (hit && level) {
       // The wall takes the round instead.
       toX = x+(toX-x)*hit.t; toZ = z+(toZ-z)*hit.t; toY = y+(toY-y)*hit.t;
-      duration = Math.max(.04,duration*hit.t);
+      duration = Math.max(.05,duration*hit.t);
       wall = wallOf(hit.bit);
       if (target && a.spec.speed) a.foul = { x:a.x, z:a.z, foe:target, until:b.time+3 };
     } else if (hit) {
@@ -798,6 +800,8 @@ export function advanceCombat(b: Battle, a: Actor) {
   return true;
 }
 
+// How far an interceptor swings out to the side and up as it leaves, in radians.
+const SWAY = .95, RISE = .5;
 // The integrator owns from/to. The renderer may sample x/y/z repeatedly for
 // interpolation and exhaust trails without changing the missile's course.
 function guide(b: Battle, s: Shot) {
@@ -807,6 +811,7 @@ function guide(b: Battle, s: Shot) {
   const flown = travel(kind,s.gun,s.speed,s.age), step = flown-travel(kind,s.gun,s.speed,s.age-STEP);
   let dx = s.toX-s.fromX, dy = s.toY-s.fromY, dz = s.toZ-s.fromZ;
   if (s.age > STEP+1e-6) {
+    s.track = [s.fromX,s.fromY,s.fromZ,...(s.track ?? []).slice(0,9)];
     s.fromX = s.toX;
     s.fromY = s.toY;
     s.fromZ = s.toZ;
@@ -831,12 +836,16 @@ function guide(b: Battle, s: Shot) {
         b.effects.push({ type:'ground', x:s.fromX, y:.1, z:s.fromZ, gun:'torpedo', side:s.side, size:.6, wet:true });
     }
     if (!swims) dy += Math.min(12, (s.gun === 'drone' ? .12 : LOFT) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
-    // Clear the launcher vertically, then turn onto the homing path.
-    if (s.source.spec.airDefense && !swims && flown < 3) {
-      const t = clamp((flown-step)/2.4,0,1);
-      const lift = Math.hypot(dx,dy,dz) || 1;
-      dx *= t; dz *= t;
-      dy = lift*(1-t)+dy*t;
+    // Off the rail an interceptor winds its way up in a bend to one side and
+    // back again while its seeker finds the aircraft. Then it dashes at it.
+    const w = !swims && s.gun === 'rocket' && guards(s.source) ? (flown-step*.5)/clamp(s.launchRange*.55,7,17) : 1;
+    if (w < 1) {
+      const n = s.tube ?? 0, side = n%2 ? 1 : -1, wide = .82+.36*((n*.618+s.source.id*.37)%1);
+      const near = Math.min(1,horizontal/8), sway = side*wide*SWAY*Math.sin(Math.PI*2*w)*(1-w)*near, rise = wide*RISE*Math.sin(Math.PI*w)*(1-w)*near;
+      const cos = Math.cos(sway), sin = Math.sin(sway), pitch = Math.min(1.35,Math.atan2(dy,horizontal)+rise), long = Math.hypot(horizontal,dy);
+      const ux = dx/(horizontal || 1), uz = dz/(horizontal || 1), flat = Math.cos(pitch)*long;
+      dx = (ux*cos+uz*sin)*flat; dz = (uz*cos-ux*sin)*flat;
+      dy = Math.sin(pitch)*long;
     }
   }
   const d = Math.hypot(dx,dy,dz);
@@ -868,7 +877,7 @@ export function advanceShots(b: Battle) {
     if (launchFrame && visible(s.source)) {
       // One muzzle flash per launch, even for a multi-missile volley.
       b.effects.push({type:'shot',round:s,x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,kind:s.source.kind,size:1,
-        vertical: s.gun === 'rocket' && !!s.source.spec.airDefense, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+        bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     }
     if (s.mode === 'guided') {
       if (!guide(b,s)) continue;
@@ -876,7 +885,7 @@ export function advanceShots(b: Battle) {
       // A cruise missile keeps its nose on whatever it was sent after.
       if (s.gun === 'cruise' && s.target && alive(s.target)) Object.assign(s,{ toX:s.target.x, toZ:s.target.z, toY:aimHeight(s.target) });
       if (s.age < s.duration) continue;
-      flight(s,0);
+      flight(s,STEP);
       resolve(b,s);
     }
     b.shots[i] = b.shots[b.shots.length-1];

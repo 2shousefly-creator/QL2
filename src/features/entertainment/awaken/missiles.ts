@@ -290,7 +290,7 @@ let sheet: T.DataTexture | null = null;
 
 // How long the shutter stays open. Whatever moves is drawn at every place it
 // was in during that time.
-const SHUTTER = 1/50;
+const SHUTTER = 1/25;
 const MOST = 320;
 
 export class Missiles {
@@ -340,7 +340,7 @@ export class Missiles {
         varying vec4 hue;
         varying float smear;
         flat varying vec2 cell;
-        const float N=12.;
+        const float N=18.;
         void main(){
           vec4 sum=vec4(0.);
           float all=0., grain=fract(52.983*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -369,7 +369,7 @@ export class Missiles {
   // `angle` is the way it points on the screen, `pace` how fast it crosses the
   // screen in metres a second and `grow` how much larger than life it is. What
   // trails off behind it is lit in `tint`, and at most `smear` lengths long.
-  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = .62) {
+  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = 1.24) {
     if (this.length >= MOST) return;
     const i = this.length++, long = ROUNDS[make].long*grow;
     this.place.setXYZW(i,x,y,z,angle);

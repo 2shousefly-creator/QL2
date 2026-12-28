@@ -21,7 +21,7 @@ import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
 import { Strikes, type Aim } from './strike';
 import { Wakes } from './wake';
-import { CLIMB, poseOf } from './warhead';
+import { CLIMB, poseOf, type Pose } from './warhead';
 import { Warheads } from './warheads';
 
 // How coarse the picture may get while a superweapon goes off.
@@ -88,6 +88,8 @@ export class Battlefield {
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
   private mines: Minefield;
   private shipment: Shipment | null = null;
+  // Nothing has been drawn yet.
+  private fresh = true;
   private strikes: Strikes;
   // Rounds that have just left a gun, by the unit that fired them.
   private firing = new Map<Actor, Shot[]>();
@@ -331,8 +333,12 @@ export class Battlefield {
     if (!cataclysm.busy) {
       this.calm = this.pace;
       next = 0;
+      // The next cloud starts out right. To change its size halfway costs time.
+      cataclysm.grade = EASE[this.known].grade;
     } else if (!next && this.known) next = this.known;
-    else if (next < EASE.length-1 && this.pace > Math.max(21,this.calm*1.2) && t-this.changed > 420) next++;
+    // A coarser picture of everything has to be set up anew, which is felt as
+    // well, so it is the last resort.
+    else if (next < EASE.length-1 && this.pace > (EASE[next+1].ratio < 1 ? Math.max(26,this.calm*1.4) : Math.max(21,this.calm*1.2)) && t-this.changed > 420) next++;
     if (next === this.ease) return;
     const was = EASE[this.ease];
     this.ease = next;
@@ -373,7 +379,10 @@ export class Battlefield {
       this.wasteland.add(e.x,e.z,e.size,e.gun === 'orbital',now);
       this.scars.wipe(e.x,e.z,e.size);
     } else if (e.force && !e.wet) this.landscape.pound(e.x,e.z,e.size,e.force,now);
+    for (const {cast,kind,faction} of b.actors) if (cast && kind === 'super') this.wasteland.await(cast.x,cast.z,cast.radius,faction === 'ld',now);
     this.draw(b,delay,plan);
+    if (this.fresh) { this.fresh = false; this.wasteland.warm(this.renderer); }
+    this.wasteland.paint(this.renderer);
     if (b.drops) {
       this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());
       this.shipment.draw(b,now,v,this.vfx);
@@ -445,6 +454,11 @@ export class Battlefield {
     // even when its silo is far away or out of sight.
     this.warheads.begin();
     for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) this.drawWarhead(b,a,now);
+    // In the first picture one lies deep below the ground, so that all it needs
+    // is ready long before the first launch.
+    if (this.fresh) b.factions.forEach((faction,side) => {
+      if (faction === 'kc') this.addWarhead('super',side as Side,faction,{ x:v.x, y:-60, z:v.z, dx:0, dy:1, dz:0, pace:0, way:0 });
+    });
     for (const {actor,time} of b.recon.buildings.values())
       if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
     this.drawPreview(b,plan);
@@ -454,13 +468,15 @@ export class Battlefield {
 
   private drawWarhead(b: Battle, a: Actor, now: number) {
     const p = poseOf(a,a.cast!,now), v = this.view;
-    if (p.way < CLIMB || a.side && !b.explored(p) || !v.inView(p.x,p.z-p.y*COS/SIN)) return;
-    const {puppet,fit} = this.batch(a.kind,a.side,a.faction), base = this.bones.reserve(puppet.rig.bones.length);
+    if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p);
+  }
+  private addWarhead(kind: Kind, side: Side, faction: Faction, p: Pose) {
+    const {puppet,fit} = this.batch(kind,side,faction), base = this.bones.reserve(puppet.rig.bones.length);
     if (base < 0) return;
     puppet.only('part');
     puppet.arm.write(this.bones.buffer,base);
-    const name = skinKey(a.kind,a.faction);
-    this.warheads.add(name+a.side,this.skins.get(name)!,a.side,base,p,fit);
+    const name = skinKey(kind,faction);
+    this.warheads.add(name+side,this.skins.get(name)!,side,base,p,fit);
   }
 
   private upload(mesh: T.InstancedMesh, address: T.InstancedBufferAttribute) {
@@ -492,6 +508,7 @@ export class Battlefield {
     this.wakes.dispose();
     this.vfx.cataclysm.dispose();
     this.warheads.dispose();
+    this.wasteland.dispose();
     this.stroke.dispose();
     this.bones.dispose();
     this.depth.dispose();

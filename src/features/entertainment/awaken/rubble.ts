@@ -141,7 +141,8 @@ export class Rubble {
   }
 
   // Blows away whatever stood inside a crater.
-  carve(at: Point, radius: number) {
+  *carve(at: Point, radius: number) {
+    yield;
     this.split();
     this.settle();
     const {ruin} = this, place = this.place = this.place.slice(), sin = Math.sin(ruin.turn), cos = Math.cos(ruin.turn);

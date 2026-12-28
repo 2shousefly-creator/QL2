@@ -30,8 +30,18 @@ export const BURN_SHARE = .1;
 export const JET_ENERGY = 100;
 export const VOLLEY_COST = 5;
 export const world = (squares: number) => squares * CELL;
-export const MAMMOTH_SPEED = world(18);
+export const MAMMOTH_SPEED = world(27);
 export const APOLLO_SPEED = world(4.5);
+// Missiles fly slowly enough for the eye to follow. What is left of the full
+// speed of their kind, launcher by launcher: interceptors keep the most, and
+// what a soldier carries keeps the least.
+export const FLIGHT: Partial<Record<Kind, number>> = {
+  hawk:.75, valkyrie:.75, sam:.73, porcupine:.72, artemis:.72, salamander:.75, scorpion:.55, tyr:.57, horus:.62, dragonfly:.62,
+};
+// The missiles of air defence run down even the fastest fighter there is with
+// speed to spare.
+export const AA_SPEED = world(22);
+const chase = (k: Kind) => AA_SPEED*FLIGHT[k]!;
 export const SUPPORT_RANGE = world(5);
 export const artillery = (k: Kind) => k === 'mammoth' || k === 'apollo' || k === 'octopus';
 
@@ -229,10 +239,10 @@ export const SPECS: Record<Kind, Profile> = {
     [2200,35,380,7,26,7,0,1.8], { trim: LIGHT, gun: 'cannon', weapon: 'Pháo đôi chống tăng', factors: [20,100,100,0,0,100,90] },
     'Hai nòng pháo luân phiên bắn từng phát, chuyên chống xe và tàu.'),
   sam: structure('Tháp Phòng Không', 2, 1, 1.8, 4, 240, 15,
-    [1500,40,228,10,45,10,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', factors: [10,10,10,100,100,10,10] },
-    'Ưu tiên máy bay. Khi không có máy bay trong tầm, gây 10% sát thương lên mặt đất.'),
+    [1500,40,375,10,45,10,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', factors: [6,6,6,100,100,6,6] },
+    `Ưu tiên máy bay, tên lửa đuổi theo với tốc độ ${cellText(chase('sam'))} ô/giây. Khi không có máy bay trong tầm, gây 6% sát thương lên mặt đất.`),
   bastion: structure('Hệ Thống Chống Ngầm', 2, 2, 2.8, 4, 260, 16,
-    [2000,40,430,7.5,15,10,0,1.4], { trim: LIGHT, gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, factors: [0,0,0,55,55,0,100],
+    [2000,40,430,7.5,15,10,0,1.4], { trim: LIGHT, gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, factors: [0,0,0,90,90,0,100],
       airDefense: { range: world(10.5), rate: 2.2, power: 1, only: true } },
     'Trụ nổi canh bờ biển, chỉ đặt trên mặt nước trong vùng của Xưởng Xây Dựng. Ngư lôi bắn tàu, tên lửa bắn máy bay ở tầm xa hơn. Hai hệ vũ khí bắn độc lập. Phát hiện tàu lặn trong 8 ô.'),
   super: structure('Siêu Vũ Khí', 5, 3, 4.5, 1, 2200, 65,
@@ -270,9 +280,9 @@ export const SPECS: Record<Kind, Profile> = {
     ['Vào Trận Địa','Đứng yên thì tầm bắn thêm 2 ô và bắn nhanh gấp đôi.'],
     ['Phủ Lưới','Đứng yên và ngừng bắn 5 giây thì ẩn.']),
   porcupine: troop('Porcupine', 'Xe Tên Lửa Phòng Không', 'kc', 6, 'rocket', 'Bệ 4 tên lửa đất đối không', 170, 3, 17,
-    [1560,28,115,9.5,75,11.5,68,1.5], [0,0,0,100,100,0,0], { mobile: true, cloak: { after: 4, where: 'still' } },
+    [1560,28,190,9.5,75,11.5,68,1.5], [0,0,0,100,100,0,0], { mobile: true, cloak: { after: 4, where: 'still' } },
     'Vừa chạy vừa chĩa bệ lên trời, phóng từng quả nối nhau. Không bắn được mặt đất.',
-    ['Bám Đuổi','Tên lửa tự lái theo máy bay và nổ trúng mọi máy bay trong 1,5 ô.'],
+    ['Bám Đuổi',`Tên lửa uốn mình rời bệ rồi lao tới với tốc độ ${cellText(chase('porcupine'))} ô/giây, không tiêm kích nào chạy thoát. Nổ trúng mọi máy bay trong 1,5 ô.`],
     ['Phủ Lưới','Đứng yên và ngừng bắn 4 giây thì ẩn.']),
   mammoth: troop('Mammoth', 'Pháo Tự Hành', 'kc', 7, 'howitzer', 'Pháo nòng dài 130 mm', 270, 5, 27,
     [1230,23,850,12.8,9.5,14.5,40,1.5], [100,100,100,0,0,100,100], { brace: 1.3, cloak: { after: 5, where: 'still' } },
@@ -340,16 +350,16 @@ export const SPECS: Record<Kind, Profile> = {
     'Siêu tăng bánh xích bản rộng, ì ạch nhưng gần như không gì cản nổi. Dừng lại để bắn phát pháo rất nặng, mở đường qua xe và công trình.',
     ['Tê Liệt','Xe trúng đạn chậm đi 15% trong 1,5 giây.'], front),
   artemis: troop('Artemis', 'Giàn Tên Lửa Phòng Không', 'ld', 6, 'rocket', 'Bệ 4 tên lửa đánh chặn', 182, 3, 18,
-    [1980,39,126,8.4,20,11,47,2], [0,0,0,100,100,0,0], { brace: .6 },
+    [1980,39,205,8.4,20,11,47,2], [0,0,0,100,100,0,0], { brace: .6 },
     'Đậu giữa đội hình, che cả một vùng trời. Không bắn được mặt đất.',
-    ['Khóa 4 Mục Tiêu','Mỗi loạt 4 tên lửa tự chia cho tối đa 4 máy bay, mỗi quả gây 100% hỏa lực.']),
+    ['Khóa 4 Mục Tiêu',`Mỗi loạt 4 tên lửa tự chia cho tối đa 4 máy bay, mỗi quả gây 100% hỏa lực và đuổi theo với tốc độ ${cellText(chase('artemis'))} ô/giây.`]),
   apollo: troop('Apollo', 'Giàn Hỏa Tiễn', 'ld', 7, 'salvo', 'Bệ 10 hỏa tiễn', 285, 5, 29,
     [1630,32,1350,10.4,6,12,29,2.1], [100,100,100,0,0,100,100], { brace: 1.3 },
     `Nâng bệ rồi trút 10 hỏa tiễn xuống cả một vùng với tốc độ ${cellText(APOLLO_SPEED)} ô/giây.`,
     ['Mưa Hỏa Tiễn','10 quả rải trong 0,8 ô quanh mục tiêu, mỗi quả gây 10% hỏa lực.']),
   atlas: troop('Atlas', 'Robot Tiên Phong', 'ld', 8, 'burst', 'Đại bác đôi và tên lửa vai', 520, 10, 40,
     [4630,82,600,4.5,34,6,34,2], [100,100,100,100,100,100,100],
-    { mobile: true, detect: 4, front: FRONT, limit: 1, airDefense: { range: world(6), rate: 1.8, power: 1 } },
+    { mobile: true, detect: 4, front: FRONT, limit: 1, airDefense: { range: world(6), rate: 1.8, power: 1.25 } },
     'Bước vào giữa trận, che chắn cho cả đội.',
     ['Vòm Bảo Hộ','Khi giao tranh, đồng minh trong 4 ô giảm 20% sát thương và quân ẩn bị lộ. Tắt sau 5 giây ngoài giao tranh.'],
     ['Khiên Cá Nhân','Bằng 20% máu, hồi sau 8 giây ngoài giao tranh.'], front),
@@ -376,10 +386,10 @@ export const SPECS: Record<Kind, Profile> = {
     ['Giàn Ngư Lôi','Bệ 4 ống tự xoay, phóng ngư lôi vào tàu nổi và tàu ngầm trong 8 ô, độc lập với pháo chính. Không bắn được máy bay.']),
   neptune: troop('Neptune', 'Tàu Hộ Vệ Tên Lửa', 'ld', 14, 'naval', 'Ba tháp pháo đôi 155 mm', 1220, 12, 45,
     [7400,82,650,7,11,9.5,31,2.3], [100,100,100,100,100,100,100], { mobile: true, limit: 1,
-      airDefense: { range: world(12), rate: 90/11, power: .4, splash: world(1.5), only: true } },
+      airDefense: { range: world(12), rate: 90/11, power: .6, splash: world(1.5), only: true } },
     'Chiến hạm mạnh nhất Liên Đoàn. San phẳng bờ biển và khóa luôn bầu trời phía trên.',
     ['Ba Tháp Pháo','Mỗi tháp tự chọn một mục tiêu riêng, mỗi phát gây 100% hỏa lực.'],
-    ['Lá Chắn Hạm Đội','Giàn tên lửa phòng không tự bắn trực thăng và tiêm kích trong 12 ô, 90 quả mỗi phút, mỗi quả 40% hỏa lực.']),
+    ['Lá Chắn Hạm Đội','Giàn tên lửa phòng không tự bắn trực thăng và tiêm kích trong 12 ô, 90 quả mỗi phút, mỗi quả 60% hỏa lực.']),
 
   lab: work('Viện Nghiên Cứu', 2, 3.4, 4600, 30, 6, 'Nơi giữ bản vẽ và mẫu thử.'),
   radar: work('Trạm Radar', 2, 4.8, 3400, 22, 9, 'Con mắt nhìn khắp vùng.'),

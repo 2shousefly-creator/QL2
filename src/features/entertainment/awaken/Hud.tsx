@@ -4,7 +4,7 @@ import {
   ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
-  JET_ENERGY, CREW, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, timer, type Base, type Point,
+  HQ_CAP, JET_ENERGY, CREW, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, timer, type Base, type Point,
 } from './arsenal';
 import { canCease } from './aviation';
 import { productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, upgradeOf, type Actor } from './battle';
@@ -145,6 +145,15 @@ function BuildTray({ cmd }: Props) {
   </section>;
 }
 
+// What the next level of a building is good for.
+function Gain({ cmd, a }: Props & { a: Actor }) {
+  if (a.kind === 'hq') return <span className="aw-gift">
+    <span title="Thu nhập mỗi phút"><TrendingUp/>+{hqIncome(a.spec,a.tier+1)-hqIncome(a.spec,a.tier)}</span>
+    <span title="Quân số tối đa"><Force size={12}/>+{HQ_CAP[a.tier]-HQ_CAP[a.tier-1]}</span></span>;
+  const kind = ROSTER[cmd.b.factions[0]].find(k => SPECS[k].producer === a.kind && SPECS[k].tier === a.tier+1);
+  return kind ? <span className="aw-gift" title={'Mở khóa ' + SPECS[kind].name}><Portrait kind={kind} faction={a.faction} bare/>{SPECS[kind].name}</span> : null;
+}
+
 // Every building that can go up a level, without a trip back to the base.
 function UpgradeTray({ cmd }: Props) {
   const {b} = cmd, now = cmd.upgrades;
@@ -158,19 +167,21 @@ function UpgradeTray({ cmd }: Props) {
       {!list.length && <p>Mọi công trình đã đạt cấp cao nhất</p>}
       {list.map(a => {
         const [cost,seconds] = upgradeOf(a)!, lock = b.upgradeError(a), busy = a.upgrading > 0, poor = lock === 'Thiếu tiếp tế';
-        return <button key={a.id} className="aw-card" data-busy={busy || undefined} aria-disabled={!busy && !!lock}
+        const state = busy ? 'busy' : !lock ? 'ready' : poor ? 'poor' : 'shut';
+        return <button key={a.id} className="aw-lift" data-state={state} aria-disabled={!busy && !!lock}
           aria-label={busy ? `${a.spec.name} đang nâng lên cấp ${a.tier+1}, còn ${Math.ceil(a.upgrading)} giây` :
-            `Nâng ${a.spec.name} lên cấp ${a.tier+1}, ${cost} tiếp tế, ${seconds} giây. ${lock}`}
+            `Nâng ${a.spec.name} từ cấp ${a.tier} lên cấp ${a.tier+1}, ${cost} tiếp tế, ${seconds} giây. ${lock}`}
           onClick={() => {
             if (busy) cmd.look(a); else b.notify(b.upgrade(a) || 'Đang nâng cấp ' + a.spec.name);
             cmd.refresh();
           }}>
-          <span className="aw-count">LVL {a.tier}<em>›{a.tier+1}</em></span>
-          <Portrait kind={a.kind} faction={a.faction} bare/>
-          {!busy && lock && !poor && <span className="aw-lock"><Lock/>{lock.slice(4)}</span>}
-          <b>{a.spec.name}</b>
-          {busy ? <span className="aw-price"><Dial/>{brief(Math.ceil(a.upgrading))}</span> :
-            <span className="aw-price"><span data-poor={poor || undefined}><Ingot size={13}/>{cost}</span><span><Dial/>{seconds}s</span></span>}
+          <span className="aw-lift-head"><Portrait kind={a.kind} faction={a.faction} bare/><span><b>{a.spec.name}</b><Gain cmd={cmd} a={a}/></span></span>
+          <span className="aw-step"><i>Cấp <b>{a.tier}</b></i><svg viewBox="0 0 30 16" aria-hidden="true"><path d="m3 2 6 6-6 6M12 2l6 6-6 6M21 2l6 6-6 6"/></svg><em>Cấp <b>{a.tier+1}</b></em></span>
+          <span className="aw-lift-foot">
+            {busy ? <span className="aw-wait"><Dial/>Còn {brief(Math.ceil(a.upgrading))}</span> :
+              state === 'shut' ? <span className="aw-need"><Lock/>{lock}</span> :
+              <><span data-poor={poor || undefined}><Ingot size={14}/>{cost}</span><span><Dial/>{seconds}s</span></>}
+          </span>
           {busy && <progress className="aw-gold" max={seconds} value={seconds-a.upgrading}/>}
         </button>;
       })}
