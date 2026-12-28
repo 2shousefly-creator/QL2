@@ -10,18 +10,27 @@ const LIFE = 13, LIMIT = 3;
 type Blast = Point & { y: number; R: number; cold: boolean; start: number };
 
 // The cloud is a real volume that light and smoke travel through. It is worked
-// out on a small picture of its own, which is stretched over the screen, so a
-// phone has no trouble with it.
-const STEPS = 46, GRAIN = .5;
+// out on a small picture of its own that holds the cloud and nothing else, and
+// is laid over the scene wherever the blast is at the moment. BOX is what that
+// picture shows, in radii of the blast: left, bottom, right and top.
+const BOX = [-1.8,-1.46,1.8,1.66] as const;
+// The best picture and two for devices that find it too much: how fine it is
+// compared with the screen, how many dots there may be in sight, how many steps
+// the light takes through the smoke, and whether it is drawn in two turns.
+const GRADES = [
+  { grain:.5, dots:90_000, steps:40, halves:false },
+  { grain:.4, dots:44_000, steps:32, halves:false },
+  { grain:.34, dots:30_000, steps:27, halves:true },
+] as const;
 const volumeShader = {
   vertexShader: `
-    varying vec2 at; uniform vec2 centre, span;
-    void main(){ at=position.xy*.5*span-centre; gl_Position=vec4(position.xy,0.,1.); }`,
+    varying vec2 at;
+    void main(){ at=mix(vec2(${BOX[0].toFixed(2)},${BOX[1].toFixed(2)}),vec2(${BOX[2].toFixed(2)},${BOX[3].toFixed(2)}),position.xy*.5+.5); gl_Position=vec4(position.xy,0.,1.); }`,
   // Lengths are in radii of the blast. The eye looks down at a fixed angle.
   fragmentShader: `
     precision highp float;
     uniform sampler2D grain;
-    uniform float t, cold, heat, fade, climb, big, fat, roll, stem, skirt, thin;
+    uniform float t, cold, heat, fade, climb, big, fat, roll, stem, skirt, thin, steps;
     varying vec2 at;
     const vec3 UP=vec3(0.,${COS.toFixed(4)},${(-SIN).toFixed(4)}), AWAY=vec3(0.,${(-SIN).toFixed(4)},${(-COS).toFixed(4)});
     const vec3 SUN=vec3(-.46,.66,.6);
@@ -63,7 +72,17 @@ const volumeShader = {
       vec3 q; d=shape(p,q,warm);
       if(d>.2){ n=.5; return 0.; }
       // Folds like a cauliflower: round heads with narrow clefts between them.
-      n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34+puff(q*11.7+t*.25)*.2+puff(q*24.+5.)*.12;
+      n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34;
+      // The finer folds only matter where they can reach.
+      if((n-.1)*.4<d){ n+=.16; return 0.; }
+      n+=puff(q*11.7+t*.25)*.2+puff(q*24.+5.)*.12;
+      return clamp((-d+(n-.42)*.4)*8.,0.,1.);
+    }
+    // What stands between a place and the sun, without the finest folds.
+    float veil(vec3 p, out float d){
+      vec3 q; float warm; d=shape(p,q,warm);
+      if(d>.2) return 0.;
+      float n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34+puff(q*11.7+t*.25)*.2+.055;
       return clamp((-d+(n-.42)*.4)*8.,0.,1.);
     }
     vec3 fire(float k){
@@ -81,18 +100,18 @@ const volumeShader = {
       vec3 foot=vec3(at.x,0.,0.)+UP*at.y;
       // From the ceiling of the cloud down to the ground.
       float from=(foot.y-top)/${SIN.toFixed(4)}, to=foot.y/${SIN.toFixed(4)};
-      float leap=(to-from)/float(${STEPS});
+      float leap=(to-from)/steps;
       float s=from+leap*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+floor(t*60.)*.618034);
       vec3 sum=vec3(0.); float left=1.;
-      for(int i=0;i<${STEPS+14};i++){
-        if(s>to||left<.02) break;
+      for(int i=0;i<60;i++){
+        if(s>to||left<.03) break;
         vec3 p=foot+AWAY*s;
         float d,n,warm, m=smoke(p,d,n,warm);
         m*=smoothstep(-.01,.09,p.y);
         if(m<.005){ s+=max(leap*.8,(d-.16)*.85); continue; }
         // Ragged at the end, thin where it was thin before.
         float dens=m*clamp((fade*1.5-.5+n*1.1)*1.4-.35,0.,1.)*smoothstep(0.,.3,fade);
-        float dd,nn,ww, shade=smoke(p+SUN*.075,dd,nn,ww);
+        float dd, shade=veil(p+SUN*.075,dd);
         float sun=exp(-shade*1.5-max(0.,-dd)*5.);
         float deep=clamp(-d*3.4,0.,1.), cleft=1.-smoothstep(.2,.5,n);
         // Light from the fire below falls on the underside of the cap.
@@ -110,7 +129,7 @@ const volumeShader = {
     }`,
 };
 const composite = {
-  vertexShader: `varying vec2 at; void main(){ at=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`,
+  vertexShader: `uniform vec4 quad; varying vec2 at; void main(){ at=position.xy*.5+.5; gl_Position=vec4(mix(quad.xy,quad.zw,at),0.,1.); }`,
   fragmentShader: `uniform sampler2D map; uniform vec2 texel; varying vec2 at;
     void main(){
       vec2 a=texel*.75, b=texel*vec2(.75,-.75);
@@ -186,24 +205,27 @@ function pose(cold: boolean, t: number) {
 }
 type Pose = ReturnType<typeof pose>;
 
+// The picture of one cloud and how many dots of it make up a radius.
+type Plate = { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; canvas: T.WebGLRenderTarget; fine: number; turn: number };
+
 export class Cataclysm {
   private blasts: Blast[] = [];
   private fronts: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
   private stage = new T.Scene();
   private lens = new T.Camera();
-  private volumes: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
-  private canvas?: T.WebGLRenderTarget;
+  private smoke?: T.ShaderMaterial;
+  private plates: Plate[] = [];
   private noise?: T.Texture;
-  private picture = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({ ...composite, ...OVER, uniforms:{ map:{ value:null }, texel:{ value:new T.Vector2() } } }));
   private dusk = sheet(3.5);
   private flash = sheet(6);
+  private ready = false;
   // How hard the ground shakes at this moment.
   shake = 0;
-  constructor(private scene: T.Object3D) {
-    this.picture.renderOrder = 4.2;
-    this.picture.frustumCulled = this.picture.visible = false;
-    scene.add(this.dusk,this.flash,this.picture);
-  }
+  // Which of the GRADES is in use.
+  grade = 0;
+  constructor(private scene: T.Object3D) { scene.add(this.dusk,this.flash); }
+
+  get busy() { return this.blasts.length > 0; }
 
   // The front of the blast outruns the damage and is gone in a second.
   private front(i: number, {x,y,z,R,cold}: Blast, t: number) {
@@ -222,22 +244,74 @@ export class Cataclysm {
     mesh.material.uniforms.tint.value.setHex(cold ? 0x49c8ff : 0xffc58a);
   }
 
-  private volume(i: number, b: Blast, t: number, view: View) {
-    if (!this.volumes[i]) {
-      const uniforms: Record<string,{ value: unknown }> = { grain:{ value:this.noise ??= grain() }, centre:{ value:new T.Vector2() }, span:{ value:new T.Vector2() }, t:{ value:0 }, cold:{ value:0 } };
-      for (const key of Object.keys(pose(false,0))) uniforms[key] = { value:0 };
-      this.volumes[i] = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({ ...volumeShader, ...OVER, uniforms }));
-      this.volumes[i].frustumCulled = false;
-      this.stage.add(this.volumes[i]);
+  private plate(i: number) {
+    if (!this.plates[i]) {
+      const mesh = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({ ...composite, ...OVER, uniforms:{ map:{ value:null }, texel:{ value:new T.Vector2() }, quad:{ value:new T.Vector4() } } }));
+      mesh.renderOrder = 4.2;
+      mesh.frustumCulled = mesh.visible = false;
+      this.scene.add(mesh);
+      this.plates[i] = { mesh, canvas:new T.WebGLRenderTarget(8,8,{ depthBuffer:false }), fine:0, turn:0 };
     }
-    const mesh = this.volumes[i], u = mesh.material.uniforms, p: Pose = pose(b.cold,t), k = view.scale*b.R;
-    mesh.visible = p.fade > .01;
+    return this.plates[i];
+  }
+
+  // Draws the part of the cloud that is in sight.
+  private volume(i: number, b: Blast, t: number, view: View, renderer: T.WebGLRenderer) {
+    const p: Pose = pose(b.cold,t);
+    if (p.fade <= .01) return;
+    const plate = this.plate(i), {canvas} = plate, k = view.scale*b.R, {grain:coarse,dots,steps,halves} = GRADES[this.grade];
+    // The edges of the screen in radii. A little more is drawn, because the
+    // ground shakes and the camera moves on.
+    const cx = view.screenX(b.x), cy = view.screenY(b.z,b.y), rim = 46;
+    const left = Math.max(BOX[0],(-rim-cx)/k), right = Math.min(BOX[2],(view.width+rim-cx)/k);
+    const low = Math.max(BOX[1],(cy-view.height-rim)/k), high = Math.min(BOX[3],(cy+rim)/k);
+    if (right <= left || high <= low) return;
+    plate.mesh.visible = true;
+    const wide = BOX[2]-BOX[0], tall = BOX[3]-BOX[1];
+    const fine = Math.min(k*coarse,Math.sqrt(dots/((right-left)*(high-low))),1200/wide);
+    let whole = false;
+    if (fine > plate.fine*1.3 || fine < plate.fine*.72) {
+      plate.fine = fine;
+      canvas.setSize(Math.ceil(wide*fine),Math.ceil(tall*fine));
+      whole = true;
+    }
+    const x = Math.floor((left-BOX[0])*plate.fine), w = Math.ceil((right-left)*plate.fine)+1;
+    let y = Math.floor((low-BOX[1])*plate.fine), h = Math.ceil((high-low)*plate.fine)+1;
+    // Once it moves slowly, one half of it is renewed after the other.
+    if (halves && !whole && t > .7) {
+      const half = Math.ceil(h/2);
+      if (plate.turn = 1-plate.turn) { y += half; h -= half; } else h = half;
+    }
+    const u = this.smoke!.uniforms;
     for (const key of Object.keys(p) as (keyof Pose)[]) u[key].value = p[key];
     u.t.value = t;
     u.cold.value = Number(b.cold);
-    u.span.value.set(view.width/k,view.height/k);
-    u.centre.value.set((view.screenX(b.x)-view.width/2)/k,(view.height/2-view.screenY(b.z,b.y))/k);
-    return mesh.visible;
+    u.steps.value = steps;
+    canvas.scissorTest = true;
+    canvas.scissor.set(x,y,w,h);
+    renderer.setRenderTarget(canvas);
+    renderer.render(this.stage,this.lens);
+    renderer.setRenderTarget(null);
+  }
+
+  // While a mission loads, all that a blast needs is built and shown once
+  // without being seen. Doing it when the bomb falls would freeze the picture.
+  private prepare(renderer: T.WebGLRenderer) {
+    const uniforms: Record<string,{ value: unknown }> = { grain:{ value:this.noise = grain() }, t:{ value:1 }, cold:{ value:0 }, steps:{ value:20 } };
+    for (const [key,value] of Object.entries(pose(false,1))) uniforms[key] = { value };
+    this.smoke = new T.ShaderMaterial({ ...volumeShader, blending:T.NoBlending, depthTest:false, depthWrite:false, uniforms });
+    const all = new T.Mesh(new T.PlaneGeometry(2,2),this.smoke);
+    all.frustumCulled = false;
+    this.stage.add(all);
+    const {mesh,canvas} = this.plate(0);
+    renderer.setRenderTarget(canvas);
+    renderer.render(this.stage,this.lens);
+    renderer.setRenderTarget(null);
+    mesh.material.uniforms.map.value = canvas.texture;
+    mesh.material.uniforms.quad.value.set(-2,-2,-2,-2);
+    this.front(0,{ x:0, y:-50, z:0, R:1, cold:false, start:0 },.5);
+    this.fronts[0].material.uniforms.power.value = 0;
+    mesh.visible = this.flash.visible = this.dusk.visible = true;
   }
 
   start(p: Point & { y: number }, R: number, cold: boolean, now: number) {
@@ -247,10 +321,17 @@ export class Cataclysm {
   draw(now: number, view: View, reduced: boolean, renderer: T.WebGLRenderer) {
     this.shake = 0;
     for (const m of this.fronts) m.visible = false;
-    for (const m of this.volumes) m.visible = false;
-    this.dusk.visible = this.flash.visible = this.picture.visible = false;
+    for (const p of this.plates) p.mesh.visible = false;
+    this.dusk.visible = this.flash.visible = false;
+    if (!this.ready) {
+      this.ready = true;
+      this.prepare(renderer);
+      return;
+    }
     this.blasts = this.blasts.filter(b => now >= b.start-1 && now-b.start < LIFE);
     let white = 0, dark = 0;
+    const clear = renderer.autoClear;
+    renderer.autoClear = false;
     this.blasts.forEach((b,i) => {
       const t = Math.max(0,now-b.start), {R,cold} = b;
       this.front(i,b,t);
@@ -259,15 +340,12 @@ export class Cataclysm {
       const away = Math.max(0,Math.hypot((b.x-view.x)/(w*.5+R*2),(b.z-view.z)/(h*.5+R*2))-.55), near = 1/(1+away*away*6);
       const kick = 1.9*Math.exp(-t*2.6)+.75*ramp(t,.1,.5)*Math.exp(-Math.max(0,t-.7)*.72);
       this.shake = Math.max(this.shake,near*kick*(cold ? .85 : 1));
-      const reach = R*2.2*view.scale, sx = view.screenX(b.x), sy = view.screenY(b.z);
-      if (sx > -reach && sx < view.width+reach && sy > -reach && sy < view.height+reach && this.volume(i,b,t,view)) this.picture.visible = true;
+      this.volume(i,b,t,view,renderer);
       const light = (t < .1 ? .75+t*2.5 : Math.exp(-(t-.1)*(cold ? 3.4 : 2.7)))*near*(reduced ? .35 : 1);
       const gloom = ramp(t,.25,1.1)*(1-ramp(t,cold ? 2.4 : 5,cold ? 5 : 10.5))*(cold ? .5 : .62)*near;
-      const cx = (view.screenX(b.x))/view.width, cy = 1-view.screenY(b.z,R*(cold ? .1 : .45))/view.height;
       const place = (mesh: typeof this.flash, r: number, g: number, bl: number, a: number, hole: number) => {
         const u = mesh.material.uniforms;
         u.tint.value.set(r,g,bl,a);
-        u.centre.value.set(cx,cy);
         u.span.value.set(w,view.height/view.scale);
         u.hole.value = hole;
         u.reach.value = R;
@@ -281,23 +359,31 @@ export class Cataclysm {
       }
       if (gloom > dark && gloom > .01) {
         dark = gloom;
+        this.shaded = b;
         if (cold) place(this.dusk,.004,.02,.06,gloom,1); else place(this.dusk,.055,.014,.004,gloom,1);
       }
     });
-    if (!this.picture.visible) return;
-    const w = Math.ceil(view.width*GRAIN), h = Math.ceil(view.height*GRAIN);
-    this.canvas ??= new T.WebGLRenderTarget(w,h,{ depthBuffer:false });
-    if (this.canvas.width !== w || this.canvas.height !== h) this.canvas.setSize(w,h);
-    this.picture.material.uniforms.map.value = this.canvas.texture;
-    this.picture.material.uniforms.texel.value.set(1/w,1/h);
-    const was = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
-    renderer.setRenderTarget(this.canvas);
-    renderer.setClearColor(0,0);
-    renderer.clear();
-    renderer.render(this.stage,this.lens);
-    renderer.setRenderTarget(null);
-    renderer.setClearColor(was,alpha);
+    renderer.autoClear = clear;
   }
 
-  dispose() { this.canvas?.dispose(); this.noise?.dispose(); }
+  // Puts the pictures where the blasts are, once it is known how the camera
+  // stands in this frame.
+  aim(view: View) {
+    const {width,height,scale} = view, at = (x: number, y: number) => [x/width*2-1,1-y/height*2] as const;
+    this.plates.forEach(({mesh,canvas},i) => {
+      const b = this.blasts[i];
+      if (!mesh.visible || !b) return;
+      const k = scale*b.R, x = view.screenX(b.x), y = view.screenY(b.z,b.y), u = mesh.material.uniforms;
+      u.quad.value.set(...at(x+BOX[0]*k,y-BOX[1]*k),...at(x+BOX[2]*k,y-BOX[3]*k));
+      u.map.value = canvas.texture;
+      // Fewer steps leave a finer or coarser grain, which is wiped out here.
+      const soft = [1,1.15,1.4][this.grade];
+      u.texel.value.set(soft/canvas.width,soft/canvas.height);
+    });
+    const {shaded:s} = this;
+    if (s) this.dusk.material.uniforms.centre.value.set(view.screenX(s.x)/width,1-view.screenY(s.z,s.R*(s.cold ? .1 : .45))/height);
+  }
+  private shaded: Blast | null = null;
+
+  dispose() { for (const p of this.plates) p.canvas.dispose(); this.noise?.dispose(); }
 }

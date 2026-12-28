@@ -30,7 +30,7 @@ export const BURN_SHARE = .1;
 export const JET_ENERGY = 100;
 export const VOLLEY_COST = 5;
 export const world = (squares: number) => squares * CELL;
-export const MAMMOTH_SPEED = world(9);
+export const MAMMOTH_SPEED = world(18);
 export const APOLLO_SPEED = world(4.5);
 export const SUPPORT_RANGE = world(5);
 export const artillery = (k: Kind) => k === 'mammoth' || k === 'apollo' || k === 'octopus';
@@ -79,7 +79,7 @@ export const racks: Partial<Record<Kind, Mount>> = {
 // How far above the line of sight a homing missile leaves its rail.
 export const LOFT = .54;
 // Rounds of one volley and the seconds between them.
-export const volley = (k: Kind): readonly [rounds: number, gap: number] => k === 'jaguar' || k === 'neptune' ? [2,.16] : k === 'artemis' ? [4,.12] :
+export const volley = (k: Kind): readonly [rounds: number, gap: number] => k === 'jaguar' ? [2,.35] : k === 'neptune' ? [2,.16] : k === 'artemis' ? [4,.12] :
   k === 'octopus' ? [8,.075] : k === 'apollo' ? [10,.075] : [1,0];
 // The bow guns of the Octopus join in behind its rockets.
 export const BOW_GUNS = [.7,.86] as const;
@@ -288,7 +288,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Nấp trên rừng làm mắt cho pháo, lao ra bắn lính rồi rút.',
     ['Bay Nấp','Treo yên thì nhìn xa thêm 3 ô. Treo yên trên rừng 3 giây thì ẩn.']),
   hawk: troop('Hawk', 'Tiêm Kích Đánh Chặn', 'kc', 10, 'plasma', 'Tên lửa đa năng', 405, 5, 25,
-    [1760,26,292,10.6,70,12,385,1.2], [100,100,100,100,100,100,100], {},
+    [1760,26,400,10.6,50,12,385,1.2], [100,100,100,100,100,100,100], {},
     '6 tên lửa mỗi loạt, tốn 5 năng lượng. Bay 20 ô tốn 5 năng lượng. Dưới 5 tự về Sân Bay để nạp đầy 100 và hồi máu.',
     ['Đánh Úp','Loạt đầu tiên của mỗi lần cất cánh gây thêm 50% sát thương lên máy bay.']),
   leviathan: troop('Leviathan', 'Tàu Bay Mẹ', 'kc', 11, 'burst', 'Súng máy mũi và hông', 1450, 15, 44,

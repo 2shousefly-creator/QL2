@@ -2,6 +2,13 @@ import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, 
 import type { Actor } from './battle';
 import { broad, woodsman, type Ground, type Paths } from './navigation';
 
+// The end of an order. Whoever the player has moved somewhere stays there and
+// only takes a few steps for a target.
+export function arrive(a: Actor) {
+  if (a.order?.rush && !a.side) a.anchor = { x:a.x, z:a.z, back:0 };
+  a.order = null;
+}
+
 // Half-width and half-length of the solid body in model space. Exclude
 // muzzle overhangs, antennae and the swept disc of a rotor.
 const dimensions: Record<Mover, [number,number]> = {
@@ -341,9 +348,7 @@ export class Contacts {
   private drive(a: Actor, ground: Ground, time: number, dt: number) {
     const wish = Math.hypot(a.pushX,a.pushZ);
     if (wish < 1e-6) { a.pace = a.spin = 0; return; }
-    // Backing away from an enemy, the hull keeps its nose towards it.
-    const gear = a.backing ? -1 : 1;
-    const course = Math.atan2(a.pushX*gear,a.pushZ*gear), error = shortTurn(course-a.yaw);
+    const course = Math.atan2(a.pushX,a.pushZ), error = shortTurn(course-a.yaw);
     if (a.kind === 'vulcan' && a.boost > time+1e-6) {
       // A leap goes straight for its victim.
       a.yaw += error;
@@ -357,14 +362,14 @@ export class Contacts {
       let pace = wish*(a.spec.air ? clamp(.3+.75*grip,.12,1) : clamp((grip+.2)/1.15,0,1));
       // Brake for a wall the nose still points at.
       if (!a.spec.air && grip < .985 &&
-          !ground.open(a.x+Math.sin(a.yaw)*.8*gear,a.z+Math.cos(a.yaw)*.8*gear)) pace *= .4;
+          !ground.open(a.x+Math.sin(a.yaw)*.8,a.z+Math.cos(a.yaw)*.8)) pace *= .4;
       a.pace = Math.min(a.pace,top*1.3);
       a.pace += clamp(pace-a.pace,-top*.25,top*.12);
     }
-    a.pushX = Math.sin(a.yaw)*a.pace*gear;
-    a.pushZ = Math.cos(a.yaw)*a.pace*gear;
+    a.pushX = Math.sin(a.yaw)*a.pace;
+    a.pushZ = Math.cos(a.yaw)*a.pace;
     // Feet and tracks keep working through a turn on the spot.
-    a.stride += gear*Math.max(a.pace,Math.abs(a.spin)*dt*.4);
+    a.stride += Math.max(a.pace,Math.abs(a.spin)*dt*.4);
   }
 
   // Idle comrades in the way take a few steps to the side.
@@ -380,6 +385,7 @@ export class Contacts {
         if (Math.abs(p.x) > X-2 || Math.abs(p.z) > Z-2 || !b.spec.air && !ground.open(p.x,p.z)) continue;
         if (b.crest && !paths.aloft(p)) continue;
         b.order = { ...p, focus:null, rush:false };
+        if (b.anchor) b.anchor = { ...p, back:0 };
         b.next = b.detour = null;
         b.navigateAt = b.waitUntil = 0;
         break;
@@ -438,7 +444,7 @@ export class Contacts {
           // Somebody else has taken the place it was sent to. On top of a hill
           // any place will do that leaves the way up clear.
           if (plain && order.perched && paths.aloft(a) && !paths.brink(a,a.box.bound*2) || plain && !below && dist2(a,order) < (a.box.bound*2+1.6)**2 && nearby.some(b => !b.moving && dist2(b,order) < (b.box.bound+a.box.width)**2)) {
-            a.order = null;
+            arrive(a);
             a.moving = false;
             a.pushX = a.pushZ = a.spin = 0;
             continue;
@@ -453,7 +459,7 @@ export class Contacts {
             const near = a.box.bound*2+2.4*a.waits;
             // There is no way through to the top, so it leaves the ramp free.
             if (below && a.waits >= 5) { a.crest = false; Object.assign(order,ground.snap(paths.foot(a,a),a),{ center:undefined, approach:undefined }); }
-            else if (plain && !below && nearby.length && dist2(a,order) < near*near) a.order = null;
+            else if (plain && !below && nearby.length && dist2(a,order) < near*near) arrive(a);
             else a.waitUntil = time+.45+(a.id%4)*.12;
             a.moving = false;
             a.pushX = a.pushZ = a.spin = 0;

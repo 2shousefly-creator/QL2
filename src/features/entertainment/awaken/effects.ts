@@ -2,13 +2,13 @@ import * as T from 'three';
 import { LIT } from './recon';
 import { domeActive } from './combat';
 import { Cataclysm } from './cataclysm';
-import { LAUNCH_TIME, clamp, isShip, stature, type Gun, type Kind } from './arsenal';
+import { LAUNCH_TIME, SPECS, clamp, isShip, stature, type Gun, type Kind } from './arsenal';
 import { PITCH } from './view';
 import type { Muzzle } from './motion';
 import { flight, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume, type Mark } from './plumes';
-import { MISSILES, Missiles, makeOf, type Shell } from './missiles';
+import { MISSILES, Missiles, caliber, makeOf, type Shell } from './missiles';
 import { HALF, airtime, ease, passed, poseOf, spotAt, still, wake } from './warhead';
 import { burning, haste, ignition, progress, travel } from './ballistics';
 import { isStone, type Card } from './nature';
@@ -175,6 +175,8 @@ class Sprites {
           float a=s.a*color.a;
           gl_FragColor=vec4(s.rgb*color.rgb*a,a*(1.-luminous));
         }`,
+      // What lies on the ground is seen from its other side.
+      side: T.DoubleSide, forceSinglePass: true,
       transparent: true, depthWrite: false, blending: T.CustomBlending,
       blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
     });
@@ -216,6 +218,8 @@ const fresh = () => ({
   shape: 0, size: 0, growth: 0, wide: 0, color: 0, opacity: 0, glow: 0, gravity: 0,
   // Which way a jet points in space. It starts where it was placed.
   ux: 0, uy: 0, uz: 0,
+  // Races out at first and slows down.
+  rush: false,
 });
 // Shapes numbered from here lie flat on the ground.
 const FLAT = 20;
@@ -234,37 +238,45 @@ const FUMES = {
   ember: { size:.035, swell:.15, life:.7, tint:0x45403c, opacity:.6, heat:.9 },
 } satisfies Record<string, Fume>;
 // The light of what a gun fires: the glow of its streak, the white heat inside,
-// how long and wide the streak is, the size of the glow at its head, the shell
-// that flies there. The streak stays short: a round, never a ray. No two units
-// share the same, and the Resistance burns red where the Federation is cold.
+// how long and wide the streak is, the size of the glow at its head, the round
+// that flies there and half the width of the barrel it comes out of. The
+// streak stays short: a round, never a ray. No two units share the same, and
+// the Resistance burns red where the Federation is cold.
 interface Trail { run: object | null; from: number; puffs: number }
-interface Tracer { tint: number; core: number; long: number; wide: number; head: number; shell?: Shell; grow?: number }
+interface Tracer { tint: number; core: number; long: number; wide: number; head: number; shell: Shell; bore: number }
 const TRACERS: Partial<Record<Kind, Tracer>> = {
-  lynx: { tint:0xff6a2c, core:0xfff0cc, long:1, wide:.15, head:.75 },
-  coyote: { tint:0xff4a22, core:0xffe2ae, long:1.25, wide:.21, head:1 },
-  dragonfly: { tint:0xff8a2e, core:0xfff2cc, long:1.2, wide:.2, head:.95 },
-  leviathan: { tint:0xff3a1c, core:0xffd7a2, long:1.5, wide:.32, head:1.5 },
-  owl: { tint:0xffb04a, core:0xfffbe8, long:1.9, wide:.22, head:1.2 },
-  armadillo: { tint:0xff7a2a, core:0xfff0cc, long:1.5, wide:.36, head:1.9, shell:'ap' },
-  jaguar: { tint:0xff4420, core:0xffe6bc, long:1.8, wide:.38, head:2.2, shell:'dart' },
-  mammoth: { tint:0xff6418, core:0xffdf9e, long:1.4, wide:.46, head:2.7, shell:'he' },
-  octopus: { tint:0xff8a34, core:0xfff0cc, long:1.35, wide:.34, head:1.7, shell:'ap' },
-  ares: { tint:0x36b4ff, core:0xe8faff, long:1, wide:.16, head:.8 },
-  heimdall: { tint:0xffb347, core:0xfffbf0, long:1.1, wide:.18, head:.85 },
-  atlas: { tint:0x3f9cff, core:0xffffff, long:1.5, wide:.32, head:1.5 },
-  seraphim: { tint:0xffac3a, core:0xfffdf0, long:1.55, wide:.34, head:1.5 },
-  triton: { tint:0xffc060, core:0xffffff, long:1.25, wide:.21, head:1 },
-  mars: { tint:0x3a86ff, core:0xf0f8ff, long:1.8, wide:.38, head:2.2, shell:'lance' },
-  zeus: { tint:0x2f9dff, core:0xf2fdff, long:2.2, wide:.7, head:3.4 },
-  njord: { tint:0xffb648, core:0xfffbe8, long:1.6, wide:.36, head:2, shell:'hvp' },
-  neptune: { tint:0x2f7cff, core:0xeaf5ff, long:1.8, wide:.34, head:1.9, shell:'hvp', grow:1.35 },
+  lynx: { tint:0xff6a2c, core:0xfff0cc, long:1.2, wide:.15, head:.75, shell:'slug', bore:.016 },
+  coyote: { tint:0xff4a22, core:0xffe2ae, long:1.5, wide:.21, head:1, shell:'slug', bore:.028 },
+  dragonfly: { tint:0xff8a2e, core:0xfff2cc, long:1.44, wide:.2, head:.95, shell:'slug', bore:.028 },
+  leviathan: { tint:0xff3a1c, core:0xffd7a2, long:1.8, wide:.32, head:1.5, shell:'slug', bore:.04 },
+  owl: { tint:0xffb04a, core:0xfffbe8, long:2.28, wide:.22, head:1.2, shell:'slug', bore:.019 },
+  armadillo: { tint:0xff7a2a, core:0xfff0cc, long:1.8, wide:.36, head:1.9, shell:'ap', bore:.051 },
+  jaguar: { tint:0xff4420, core:0xffe6bc, long:2.16, wide:.38, head:2.2, shell:'dart', bore:.095 },
+  mammoth: { tint:0xff6418, core:0xffdf9e, long:1.68, wide:.46, head:2.7, shell:'he', bore:.108 },
+  octopus: { tint:0xff8a34, core:0xfff0cc, long:1.62, wide:.34, head:1.7, shell:'ap', bore:.049 },
+  ares: { tint:0x36b4ff, core:0xe8faff, long:1.2, wide:.16, head:.8, shell:'slug', bore:.016 },
+  heimdall: { tint:0xffb347, core:0xfffbf0, long:1.32, wide:.18, head:.85, shell:'slug', bore:.03 },
+  atlas: { tint:0x3f9cff, core:0xffffff, long:1.8, wide:.32, head:1.5, shell:'slug', bore:.06 },
+  seraphim: { tint:0xffac3a, core:0xfffdf0, long:1.86, wide:.34, head:1.5, shell:'slug', bore:.06 },
+  triton: { tint:0xffc060, core:0xffffff, long:1.5, wide:.21, head:1, shell:'slug', bore:.026 },
+  mars: { tint:0x3a86ff, core:0xf0f8ff, long:2.16, wide:.38, head:2.2, shell:'lance', bore:.077 },
+  zeus: { tint:0x2f9dff, core:0xf2fdff, long:2.64, wide:.7, head:3.4, shell:'rail', bore:.17 },
+  njord: { tint:0xffb648, core:0xfffbe8, long:1.92, wide:.36, head:2, shell:'hvp', bore:.042 },
+  neptune: { tint:0x2f7cff, core:0xeaf5ff, long:2.16, wide:.34, head:1.9, shell:'hvp', bore:.063 },
 };
-const TOWER: Record<'kc' | 'ld', Tracer> = { kc: { tint:0xff7a2c, core:0xfff4d4, long:1.9, wide:.3, head:1.6, shell:'ap' },
-  ld: { tint:0xffb74a, core:0xfffbf0, long:1.1, wide:.19, head:.9 } };
-const BUNKER: Record<'kc' | 'ld', Tracer> = { kc: { tint:0xff5a24, core:0xffe9c4, long:1.6, wide:.38, head:2.1, shell:'ap' },
-  ld: { tint:0x9adcff, core:0xffffff, long:1.6, wide:.38, head:2.1, shell:'lance' } };
-const DUST: Tracer = { tint:0xffc05a, core:0xfff3c8, long:1.05, wide:.17, head:.85 };
+const TOWER: Record<'kc' | 'ld', Tracer> = { kc: { tint:0xff7a2c, core:0xfff4d4, long:2.28, wide:.3, head:1.6, shell:'ap', bore:.05 },
+  ld: { tint:0xffb74a, core:0xfffbf0, long:1.32, wide:.19, head:.9, shell:'slug', bore:.045 } };
+const BUNKER: Record<'kc' | 'ld', Tracer> = { kc: { tint:0xff5a24, core:0xffe9c4, long:1.92, wide:.38, head:2.1, shell:'ap', bore:.1 },
+  ld: { tint:0x9adcff, core:0xffffff, long:1.92, wide:.38, head:2.1, shell:'lance', bore:.1 } };
+const DUST: Tracer = { tint:0xffc05a, core:0xfff3c8, long:1.26, wide:.17, head:.85, shell:'slug', bore:.02 };
 const tracerOf = ({kind,faction}: Actor) => kind === 'tower' ? TOWER[faction] : kind === 'bunker' ? BUNKER[faction] : TRACERS[kind] ?? DUST;
+// How hard something hits: 0 for bullets, 1 for the missiles and shells of
+// light units and 2 for everything a heavy weapon fires.
+function gradeOf({kind,gun}: Impact) {
+  const spec = SPECS[kind ?? 'lynx'], shell = gun !== 'burst' && gun !== 'sniper';
+  if (spec.size) return kind === 'tower' ? 0 : kind === 'sam' ? 1 : 2;
+  return spec.group === 0 ? gun === 'rocket' ? 2 : Number(shell) : spec.tier > 1 ? 2 : Number(shell);
+}
 const energy = (g?: Gun) => g === 'pulse' || g === 'nova';
 
 // Atlas and the smaller shields of protected allies share one draw call.
@@ -330,6 +342,7 @@ class Domes {
 }
 
 
+interface Burst { fire?: number; dirt?: number; cold?: boolean; linger?: number; heat?: number; smoke?: number; wet?: boolean; kick?: number; trails?: number; light?: number; veil?: number }
 type Boom = { dirt?: number; shards?: number; cold?: boolean; linger?: number; heat?: number; smoke?: number; wet?: boolean };
 // What each round does to the ground where it lands in the open, and below
 // whatever it strikes: kind of mark, width, strength and how often. Shells
@@ -390,6 +403,7 @@ export class Effects {
     p.shape = shape; p.size = size; p.growth = growth; p.glow = glow;
     p.age = -this.wait; p.life = life; p.color = color; p.opacity = opacity;
     p.wide = p.ux = p.uy = p.uz = 0;
+    p.rush = false;
     p.spin = Math.random() * 6.28;
     p.turn = Math.random() * 1.5 - .75;
     return p;
@@ -529,22 +543,79 @@ export class Effects {
     this.shock(Math.min(.26,r*.05));
   }
 
-  // A shell bursts on armour: a hard flash, a spray of sparks and a rag of
-  // smoke that the wind takes. What was hit stays in sight.
-  private clash(x: number, y: number, z: number, r: number, bearing: number, cold = false, smoke = 0x77706a) {
-    this.emit(HALO,x,y,z,r*2.7,r*.6,.085,cold ? 0xe2f6ff : 0xfff4d8,1,1);
-    this.emit(HALO,x,y,z,r*2.4,r,.3,cold ? 0x2f8dff : 0xff7a26,.62,1);
-    this.cloud('hit',x,y-.15,z,r*1.7,.52+r*.14,smoke,{ growth:r*.2, vx:.35, vy:.25, heat:1.25, cold:Number(cold), opacity:.92 });
-    this.sparks(x,y,z,Math.round(5+r*3),4.4+r*1.8,cold);
-    this.ricochet(x,y,z,bearing,r*1.15,cold);
-    const p = this.cloud('puff',x,y+.3,z,r*.26,1.1+Math.random()*.5,smoke,{ growth:r*.6, opacity:.34, vx:.6, vy:1.1 });
-    p.age -= .3;
-    this.shock(Math.min(.08,r*.03));
+  // A bullet strikes: a blink of light and a few sparks, or a puff of dust.
+  private tap(x: number, y: number, z: number, size: number, bearing: number, metal: boolean, tint: number) {
+    this.emit(HALO,x,y,z,1.5*size,0,.1,0xffc87a,1,1);
+    this.emit(SPARK,x,y,z,.62*size,0,.09,0xfff4d6,1,1);
+    this.cloud('hit',x,y-.08,z,.42*size,.3,tint,{ heat:1.2, opacity:.85, to:.7 });
+    if (metal) this.ricochet(x,y,z,bearing,(.55+Math.random()*.2)*size);
+    if (!metal || Math.random() < .3) this.cloud('puff',x,y,z,.15*size,.45,tint,{ growth:.4*size, opacity:.42, vy:.6 });
+  }
+
+  // A shell, a rocket or a bomb goes off. The front of the blast and the dust
+  // it drives come to rest exactly where the damage ends, `reach` metres out.
+  // The fire fills a share of that. `veil` is how much of its smoke stays: what
+  // was hit by a direct shot has to come into sight again before the next one.
+  private fires: { x: number; y: number; z: number; reach: number; at: number }[] = [];
+  private burst(x: number, y: number, z: number, reach: number, {fire = .5, dirt = 1, cold = false, linger = 1, heat = 1, smoke = SOOT, wet = false, kick = .06, trails = 3, light = 1, veil = .62}: Burst = {}) {
+    const r = reach*fire, size = r/.66, low = y < 2.1, chill = Number(cold), rand = Math.random;
+    // Less of everything while half the field is already full of it.
+    // So does a round that lands in the fire of the one before it: a salvo
+    // burns as one, and would only paint the same place over and over.
+    const now = performance.now();
+    this.fires = this.fires.filter(f => now-f.at < 420);
+    const crowd = this.fires.filter(f => Math.hypot(f.x-x,f.z-z) < (f.reach+reach)*.42 && Math.abs(f.y-y) < 3).length;
+    this.fires.push({ x, y, z, reach, at:now });
+    const room = clamp(1.35-this.volumes.load*1.5,.25,1)/(1+crowd*.8), some = (n: number) => Math.round(n*room);
+    const hot = cold ? 0x2f8dff : 0xff7422, white = cold ? 0xd9f4ff : 0xfff2d2;
+    this.emit(HALO,x,y+.3,z,reach*2.5*light,-reach*.6,.1,white,.92,1);
+    this.emit(HALO,x,y+.4,z,reach*1.5*light,reach*.6,.4,hot,.62,1);
+    this.emit(FIRE,x,y+.2,z,r*1.5,r*1.3,.13,cold ? 0xc9f2ff : 0xffe9b0,1,.95);
+    const front = this.emit(WAVE,x,low ? .26 : y,z,reach*.4,reach*2.04,.34+reach*.018,cold ? 0xbfe9ff : 0xf6e3c4,.42*light,.45);
+    front.rush = true;
+    if (low) {
+      this.emit(CRATER,x,.25,z,reach*2,reach*.2,.42,cold ? 0x3f9dff : 0xff8a2c,.9*light,1);
+      if (wet) this.spout(x,z,Math.max(.9,r*1.05));
+      else if (dirt > 0) {
+        // The earth goes up behind and around the fire, never in front of it.
+        this.cloud('dirt',x,.08,z-.35,size*(1+rand()*.25)*dirt,.85+r*.17,this.soil.dirt,{ growth:size*.2, vx:.2 });
+        if (crowd < 2) this.cloud('clods',x,.12,z,size*(1+rand()*.35)*Math.sqrt(dirt),.8+r*.13,this.soil.dirt,{ growth:size*.16 });
+      }
+      // A skirt of dust, or of spray, that the front drives before it.
+      const n = crowd > 1 ? 0 : some(wet ? 7 : reach > 5 ? 11 : 7), turn = rand()*6.283, puff = reach*.2, way = reach*.6;
+      for (let i=0;i<n;i++) {
+        const a = turn+i/n*6.283+rand()*.3, u = Math.cos(a), v = Math.sin(a);
+        this.cloud('puff',x+u*reach*.3,.28,z+v*reach*.3,puff*(.8+rand()*.4),.6+rand()*.5,wet ? STEAM : this.soil.dust,
+          { growth:reach*.22, opacity:.46, vx:u*way*4.4, vz:v*way*4.4, vy:.25, drag:4.2 });
+      }
+    }
+    // One great ball of fire and smaller ones that break out of its sides.
+    const book = low ? 'blast' : 'air', high = low ? .12 : y;
+    const long = .3+.7*veil;
+    this.cloud(book,x,high,z,size*1.42,(.85+r*.22)*long,smoke,{ growth:size*.24, vx:.3, vy:low ? .1 : .35, heat:heat*.98, cold:chill, to:veil });
+    const turn = rand()*6.283;
+    for (let i=0;i<some(reach > 5 ? 4 : 3);i++) {
+      const a = turn+i*2.4+rand()*.8, d = r*(.5+rand()*.3), u = Math.cos(a), v = Math.sin(a);
+      this.cloud(book,x+u*d,high+(low ? 0 : (rand()-.5)*r*.6),z+v*d*.8,size*(.8-i*.12+rand()*.2),(.6+r*.16+rand()*.25)*long,smoke,
+        { growth:size*.22, vx:u*reach*.5, vz:v*reach*.5, vy:low ? 0 : .3, drag:2.4, heat:heat*1.06, cold:chill, to:veil, age:-.02-i*.03 });
+    }
+    this.cloud('sparks',x,y,z,r*1.2,.5+r*.06,0xffffff,{ heat:1.35, cold:chill });
+    // Splinters fly as far as they can still hurt anybody.
+    for (let i=0;i<some(6);i++) {
+      const a = rand()*6.283, v = reach*(1.4+rand()*1.5);
+      this.emit(NEEDLE,x,y+.2,z,.06+rand()*.05,0,.35+rand()*.3,cold ? i%2 ? 0x5fc8ff : 0xe6fbff : i%2 ? 0xffa531 : 0xffe9b0,1,.95,Math.cos(a)*v,2+rand()*reach*1.5,Math.sin(a)*v,15);
+    }
+    if (!this.wait && trails && room > .6) this.debris.burst(x,Math.max(.4,y),z,trails,2.6+r*1.5,.11,this.base,trails);
+    for (let i=0;i<some(linger);i++) {
+      const p = this.cloud('puff',x+(rand()-.5)*r,.6+Math.max(0,y-1)+rand()*.4,z+(rand()-.5)*r*.6,r*.42,1.5+rand()*.7,smoke,{ growth:r*.8, opacity:.5, vx:.55, vy:1.25+rand()*.7, vz:.1 });
+      p.age -= .4+i*.24;
+    }
+    this.shock(kick);
   }
 
   private spout(x: number, z: number, r: number) {
     this.cloud('splash',x,.06,z,r/.62,.95+r*.2,STEAM,{ growth:r*.2 });
-    for (let i=0;i<2;i++) this.emit(WAVE,x,.09,z,r*.5,r*(2.6+i*1.6),.9+i*.5,0xe6f7ff,.6,.15).age -= i*.14;
+    for (let i=0;i<2;i++) this.emit(WAVE,x,.09,z,r*.5,r*(2.6+i*1.6),.9+i*.5,0xe6f7ff,.26,.1).age -= i*.14;
     this.emit(FLAT+CLOUD,x,.08,z,r*1.5,r*1.6,1.9,0xe9f8ff,.62,.05);
     for (let i=0;i<Math.min(16,5+r*5);i++) {
       const a = i*2.4, v = r*(.5+Math.random()*1.3);
@@ -572,49 +643,48 @@ export class Effects {
     const {x,z} = e, R = e.size, space = e.gun === 'orbital', rand = Math.random;
     const tint = space ? 0x58cfff : 0xffa33a, smoke = space ? 0x66788a : 0x5a483c, dust = e.wet ? 0xdbe9ee : this.soil.dust;
     this.emit(HALO,x,3,z,R*5.4,R,.4,0xffffff,1,1);
-    this.emit(HALO,x,4,z,R*4,R*1.8,2.4,space ? 0x2a86ff : 0xff5a14,1,1);
+    this.emit(HALO,x,4,z,R*4,R*1.4,1.7,space ? 0x2a86ff : 0xff5a14,1,1);
     // The ground glows like the bottom of a furnace and cools down slowly.
-    this.emit(CRATER,x,.25,z,R*2.4,R*.4,space ? 2.6 : 4,space ? 0x2f9dff : 0xff4a10,1,1);
-    this.emit(CRATER,x,.27,z,R*1.5,R*.3,space ? 2 : 3,space ? 0xb6ecff : 0xffb04a,1,1);
-    for (let i=0;i<5;i++) this.emit(WAVE,x,.3,z,R*.4,R*(3.1+i*.75),.95+i*.36,i%2 ? tint : 0xffffff,1,.9).age = -i*.12;
-    for (let i=0;i<30;i++) {
-      const a = i*2.39996, d = R*Math.sqrt((i+1)/31)*.92, s = R*(.2+rand()*.12);
+    this.emit(CRATER,x,.26,z,R*2,R*.4,space ? 2.6 : 4,space ? 0x2f9dff : 0xff4a10,1,1);
+    this.emit(WAVE,x,.3,z,R*.4,R*3.6,1.1,tint,.7,.8).rush = true;
+    // A few large clouds and not many small ones: each covers a good part of
+    // the screen, and every layer has to be painted over the last.
+    // What burns in the middle is hidden by the great cloud.
+    for (let i=0;i<12;i++) {
+      const a = i*2.39996, d = R*(i < 1 ? 0 : Math.sqrt(.3+.7*i/11)*.93), s = R*(.22+rand()*.13);
       this.cloud('blast',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,s,1.9+rand()*1.3,i%3 ? smoke : this.soil.dirt,{ growth:s*.45, heat:1.4-.3*d/R, cold:Number(space), age:-.05-.42*d/R });
     }
     // The wall of dust, in two rows that overtake each other.
-    for (let i=0;i<60;i++) {
-      const a = i*.10472+rand()*.05, u = Math.cos(a), v = Math.sin(a), f = R*(2.3+(i%2)*.9+rand()*.4);
-      this.cloud(i%3 || e.wet ? 'puff' : 'dirt',x+u*R*.42,.5,z+v*R*.42,R*(.15+rand()*.07),2.1+rand()*1.3,dust,{ growth:R*.32, opacity:.62, vx:u*f*1.5, vz:v*f*1.5, vy:.9, drag:1.35, age:-.08 });
+    for (let i=0;i<26;i++) {
+      const a = i*.24166+rand()*.12, u = Math.cos(a), v = Math.sin(a), f = R*(2.3+(i%2)*.9+rand()*.4);
+      this.cloud(i%3 || e.wet ? 'puff' : 'dirt',x+u*R*.42,.5,z+v*R*.42,R*(.17+rand()*.08),1.7+rand()*1.1,dust,{ growth:R*.27, opacity:.82, vx:u*f*1.5, vz:v*f*1.5, vy:.9, drag:1.35, age:-.08 });
     }
     // Then the air is drawn back in towards the stem.
-    if (!space) for (let i=0;i<26;i++) {
-      const a = i*.2417, u = Math.cos(a), v = Math.sin(a), d = R*(1.15+rand()*.5);
-      this.cloud('puff',x+u*d,.5,z+v*d,R*(.1+rand()*.05),2.3+rand(),smoke,{ growth:R*.12, opacity:.55, vx:-u*R*.42, vz:-v*R*.42, vy:.5, drag:.2, age:-1.5-rand()*1.2 });
+    if (!space) for (let i=0;i<13;i++) {
+      const a = i*.4834, u = Math.cos(a), v = Math.sin(a), d = R*(1.15+rand()*.5);
+      this.cloud('puff',x+u*d,.5,z+v*d,R*(.12+rand()*.06),2.3+rand(),smoke,{ growth:R*.13, opacity:.72, vx:-u*R*.42, vz:-v*R*.42, vy:.5, drag:.2, age:-1.5-rand()*1.2 });
     }
     if (e.wet) for (let i=0;i<14;i++) { const a = i*.449; this.spout(x+Math.cos(a)*R*(.35+(i%2)*.4),z+Math.sin(a)*R*(.35+(i%2)*.4),3.4); }
-    for (let i=0;i<(e.wet ? 8 : 30);i++) {
+    for (let i=0;i<(e.wet ? 6 : 20);i++) {
       const a = i*2.4, d = R*(.12+.86*Math.sqrt(rand()));
       this.wait = .5+rand()*.9;
-      this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,1.7+rand()*2.2,(space ? 3 : 6)+rand()*(space ? 3 : 6),space);
+      this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,1.9+rand()*2.3,(space ? 3 : 6)+rand()*(space ? 3 : 6),space);
     }
     this.wait = 0;
-    for (let i=0;i<80;i++) {
+    for (let i=0;i<60;i++) {
       const a = i*2.4, v = R*(.5+rand()*1.3);
       this.emit(NEEDLE,x,1.2,z,.12+rand()*.12,0,1.5+rand()*1.2,i%3 ? tint : 0xffffff,1,.9,Math.cos(a)*v,8+rand()*20,Math.sin(a)*v,13);
     }
-    this.debris.burst(x,1,z,90,16,.6,this.base,9);
+    this.debris.burst(x,1,z,64,16,.6,this.base,7);
     if (space) {
-      for (let j=0;j<16;j++) {
-        this.emit(WAVE,x,.6+j*1.9,z,R*.74,-R*.36,1.3,0x6fddff,.9,1,0,3).age = -j*.038;
-        this.emit(HALO,x,1+j*2.5,z,R*.7,1,1,0x3fcfff,1,1,0,5).age = -j*.019;
-      }
-      for (let i=0;i<70;i++) {
+      for (let j=0;j<9;j++) this.emit(HALO,x,1+j*4.4,z,R*.75,1,1,0x3fcfff,1,1,0,5).age = -j*.034;
+      for (let i=0;i<52;i++) {
         const a = rand()*6.28, d = R*(.15+rand()*1.05), p = this.emit(FLAT+ARC,x+Math.cos(a)*d,.4,z+Math.sin(a)*d,3.8+rand()*5,0,.16+rand()*.2,0xaeeaff,1,1);
         p.wide = .34; p.turn = 0; p.age = -rand()*3.4;
       }
     }
     // What was thrown up comes down again, still burning.
-    for (let i=0;i<90;i++) {
+    for (let i=0;i<64;i++) {
       const a = rand()*6.28, d = R*1.5*Math.sqrt(rand());
       this.emit(SPARK,x+Math.cos(a)*d,12+rand()*20,z+Math.sin(a)*d,.22+rand()*.26,0,3+rand()*2.4,space ? i%3 ? 0x6fd8ff : 0xe6fbff : i%3 ? 0xff7a22 : 0xffc868,.95,.95,.7+rand()*.8,-3.4-rand()*3,(rand()-.5)*.8).age = -1-rand()*(space ? 2 : 5);
     }
@@ -738,14 +808,6 @@ export class Effects {
   // Which ground the player has seen, for what flies above it.
   private known: (p: Point) => boolean = () => true;
 
-  private ion(x: number, y: number, z: number, r: number) {
-    this.emit(HALO,x,y,z,r*4.4,r,.3,0x46baff,1,1);
-    this.cloud(y < 2 ? 'hit' : 'air',x,y < 2 ? y-.2 : y,z,r*1.55,.62+r*.1,0x6a7684,{ heat:1.2, cold:1, growth:r*.2 });
-    this.emit(WAVE,x,.27,z,r*.4,r*2.3,.36,0x7fdcff,.87,.91);
-    this.sparks(x,y,z,9,4.2,true);
-    for (let i=0;i<4;i++) this.arc(x,y,z,Math.random()*6.28,r*(1.1+Math.random()*.9),i*.05);
-  }
-
   private arc(x: number, y: number, z: number, angle: number, length: number, delay = 0) {
     const p = this.emit(ARC,x+Math.cos(angle)*length*.5,y+Math.sin(angle)*length*.32,z,length,0,.09+Math.random()*.12,0xc4f1ff,1,1);
     p.spin = angle; p.turn = 0; p.wide = .42; p.age -= delay;
@@ -759,7 +821,8 @@ export class Effects {
     const shell = big || gun === 'torpedo' || gun === 'cannon' || gun === 'rocket' || gun === 'salvo' || gun === 'drone' || gun === 'pulse';
     if (e.wet) { this.spout(x,z,big ? 1.9 : gun === 'torpedo' ? .75 : shell ? 1.2 : energy(gun) || gun === 'grenade' ? .8 : .42); if (gun === 'fusion') this.boom(x,.3,z,1.6,{ dirt:0 }); return; }
     if (shell) {
-      this.boom(x,.3,z,big ? 1.75 : gun === 'salvo' ? 1.05 : 1.15,{ cold:energy(gun), dirt:1.15, heat:big ? 1 : .9 });
+      // It hurt nobody, so the blast is not as wide.
+      this.boom(x,.3,z,clamp(e.size*[.2,.26,.36][gradeOf(e)],.8,2.3),{ cold:energy(gun), dirt:1.15, heat:big ? 1.05 : .95 });
       return;
     }
     const size = gun === 'sniper' || gun === 'grenade' ? .85 : .55;
@@ -937,12 +1000,12 @@ export class Effects {
     const {x,z,gun,wall} = e, y = Math.max(.35,e.y), rand = Math.random;
     const back = e.bearing ?? 0, bx = -Math.sin(back), bz = -Math.cos(back);
     const shell = gun === 'cannon', ion = gun === 'pulse', torch = gun === 'flame', small = !shell && !ion && !torch;
-    const power = shell || ion ? 1 : gun === 'sniper' ? .62 : e.size > 3.6 ? .55 : .34;
+    const power = shell || ion ? 1 : gun === 'sniper' ? .62 : gradeOf(e) > 1 ? .6 : .34;
     if (torch) { if (rand() < .6) this.blaze(x,.15,z,.6+rand()*.4,1.2+rand()); return; }
-    if (shell || ion) this.clash(x,y,z,.95+e.size*.05,back,ion);
+    if (shell || ion) this.boom(x,y,z,clamp(e.size*(gradeOf(e) > 1 ? .34 : .24),.9,1.9),{ cold:ion, dirt:0, heat:1.05 });
     else {
       this.emit(HALO,x,y,z,power*3,0,.09,0xffd08a,1,1);
-      if (e.size > 3.6) this.cloud('hit',x,y-.1,z,1,.45,SOOT,{ heat:1.2 });
+      if (gradeOf(e) > 1) this.cloud('hit',x,y-.1,z,1.3,.5,SOOT,{ heat:1.25 });
     }
     // Colours of the dust and of the two kinds of chips.
     const [dust,first,second] = wall === 'leaf' ? [0x6f7a3f,0x5f8a34,0x7a5a38] : wall === 'house' ? [0xb9b0a2,0xa79f92,0x6d6a66] :
@@ -967,82 +1030,71 @@ export class Effects {
     const x = e.x-Math.sin(back)*deep, z = e.z-Math.cos(back)*deep;
     const {y,gun,size} = e, metal = e.on === 1 || e.on === 2 || e.on === 6, r = Math.min(3.4,.55+size*.24);
     const wet = e.wet, dirt = wet || e.on === 5 ? 0 : 1;
+    // Rifles and machine guns leave little behind. Whatever explodes does so
+    // as far as it hurts. The fire breaks out on the side that was hit.
+    const grade = gradeOf(e), chips = () => { if (e.on === 5) this.lumps(x,y,z,8,4.4,0x8f887d,0x5f5a54,-Math.sin(back),-Math.cos(back)); };
+    if (!grade && (gun === 'burst' || gun === 'sniper')) {
+      this.tap(x,y,z,gun === 'sniper' ? 1.3 : SPECS[e.kind ?? 'lynx'].group ? 1.15 : 1,back,metal,e.on === 5 ? 0xb7aea0 : e.on === 0 ? this.soil.dust : 0x8d8478);
+      if (e.on === 5) this.lumps(x,y,z,2,2.6,0x8f887d,0x5f5a54,-Math.sin(back),-Math.cos(back));
+      return;
+    }
+    const blast = (b: Burst) => this.burst(x,y,z,size,{ dirt:0, wet, ...b });
     switch (gun) {
-      case 'burst': case 'sniper': {
-        const big = size > 3.6 || gun === 'sniper';
-        this.emit(HALO,x,y,z,big ? 1.9 : 1.05,0,.075,0xffd493,1,1);
-        if (metal) this.ricochet(x,y,z,back,big ? 1.05 : .6+Math.random()*.25);
-        if (big) this.cloud('hit',x,y-.1,z,gun === 'sniper' ? .7 : 1.05,.42,0x77706a,{ heat:1.15, opacity:.85 });
-        else if (!metal || Math.random() < .3) this.cloud('puff',x,y,z,.15,.45,e.on === 5 ? 0xb7aea0 : e.on === 0 ? this.soil.dust : 0x8d8478,{ growth:.4, opacity:.42, vy:.6 });
-        if (e.on === 5) this.lumps(x,y,z,2,2.6,0x8f887d,0x5f5a54,-Math.sin(back),-Math.cos(back));
-        return;
-      }
+      case 'burst': blast({ fire:.3, dirt:dirt*.5, linger:0, kick:.03, trails:0, light:.7 }); if (metal) this.ricochet(x,y,z,back,1.1); chips(); return;
       case 'cannon':
-        this.clash(x,y,z,.85+size*.06,back);
-        if (e.on === 5) this.lumps(x,y,z,8,4.4,0x8f887d,0x5f5a54,-Math.sin(back),-Math.cos(back));
+        blast(grade > 1 ? { fire:.5, dirt:dirt*.7, linger:1, heat:1.15, kick:.06 } : { fire:.3, dirt:dirt*.4, linger:0, kick:.03, trails:0, light:.7 });
+        if (metal) this.ricochet(x,y,z,back,1.6);
+        chips();
         return;
-      case 'howitzer': this.boom(x,y,z,2.3,{ dirt:dirt*1.2, linger:2, heat:1, wet }); return;
-      case 'naval': this.boom(x,y,z,2.1,{ dirt:dirt*1.15, linger:1, heat:1, wet }); return;
-      case 'bomb':
-        this.boom(x,y,z,3,{ dirt:dirt*1.3, linger:3, heat:1.05, wet });
-        this.ring(x,z,.6,size*1.15,.4,0xffffff,.6,.6);
-        return;
+      case 'howitzer': blast({ fire:.58, dirt:dirt*1.25, linger:3, veil:1, kick:.13, trails:5 }); return;
+      case 'naval': blast({ fire:.46, dirt:dirt*1.15, linger:2, veil:.75, kick:.12, trails:4 }); chips(); return;
+      case 'bomb': blast({ fire:.52, dirt:dirt*1.25, linger:4, heat:1.2, veil:1, kick:.18, trails:6 }); return;
       case 'rocket':
         // A shaped charge: more fire than a shell, and black smoke after it.
-        this.clash(x,y,z,1.05,back,false,SOOT);
-        this.cloud(y > 2.1 ? 'air' : 'blast',x,y > 2.1 ? y : Math.max(.12,y-.5),z,1.4,.82,SOOT,{ growth:.3, heat:1.05, vx:.3, vy:.4 });
+        blast(grade > 1 ? { fire:.52, dirt:dirt*.7, linger:2, heat:1.2, kick:.07 } : { fire:.34, dirt:dirt*.5, linger:1, kick:.03, trails:2, light:.8 });
+        chips();
         return;
       case 'cruise':
-        this.boom(x,y,z,2.05,{ dirt:dirt*1.15, linger:Number(!wet)*2, heat:1.05, wet });
+        blast({ fire:.46, dirt:dirt*1.15, linger:3, heat:1.15, veil:.9, kick:.13, trails:5 });
         if (metal) this.ricochet(x,y+.4,z,back,2);
-        this.shock(.1);
         return;
-      case 'drone': this.boom(x,y,z,1.55,{ dirt, wet, linger:1 }); return;
-      case 'grenade': this.boom(x,y,z,1.2,{ dirt, wet }); return;
+      case 'drone': blast({ fire:.44, dirt, linger:1, kick:.06 }); return;
+      case 'grenade': blast({ fire:.26, dirt, linger:0, kick:.03, trails:0, light:.7 }); return;
       case 'torpedo':
-        this.boom(x,.4,z,1.9,{ dirt:0 });
-        this.spout(x,z,2.5);
-        this.shock(.12);
+        this.burst(x,.4,z,size,{ fire:grade > 1 ? .44 : .34, dirt:0, wet:true, linger:0, kick:grade > 1 ? .13 : .06, trails:0 });
+        this.spout(x,z,grade > 1 ? 2.7 : 1.8);
         return;
-      case 'salvo':
-        if (metal) this.clash(x,y,z,1.05,back,false,SOOT);
-        else this.boom(x,y,z,1.35,{ dirt, wet });
-        return;
+      case 'salvo': blast({ fire:.36, dirt:dirt*.8, linger:1, kick:.05, trails:2 }); return;
       case 'mine':
         // Straight up and black, with a skirt of dirt and burning fragments.
-        this.boom(x,.3,z,3.1,{ dirt:1.55, linger:4, heat:1.12, smoke:0x494340 });
+        this.burst(x,.3,z,size,{ fire:.62, dirt:1.4, linger:4, heat:1.2, veil:1, smoke:0x494340, kick:.2, trails:5 });
         this.wait = .07;
         this.cloud('blast',x,1.3,z,2.5,1.5,0x494340,{ vy:3.4, heat:1.45, drag:1.6 });
         this.wait = .12;
         this.cloud('dirt',x,.1,z,4.6,1.5,this.soil.dirt,{ growth:.8 });
         this.wait = 0;
-        this.ring(x,z,.4,size,.32,0xffc070,1,.9);
         for (let i=0;i<4;i++) this.blaze(x+(Math.random()-.5)*3,.15,z+(Math.random()-.5)*3,.55+Math.random()*.4,1.6+Math.random()*1.6);
-        this.shock(.24);
         return;
       case 'fusion': {
         // A white core, a rolling ring of fire and ground that stays alight.
-        this.boom(x,y,z,3.1,{ dirt:dirt*.9, linger:3, heat:1.25, wet });
-        this.emit(HALO,x,y+1,z,13,3,.24,0xfff3d6,1,1);
-        this.ring(x,z,.6,size*1.25,.42,0xff9a3c,1,.95);
+        blast({ fire:.68, dirt:dirt*.9, linger:3, heat:1.35, veil:1, kick:.2, trails:6, light:1.35 });
         for (let i=0;i<11;i++) {
-          const a = i*2.4, d = size*Math.sqrt((i+1)/11), u = Math.cos(a)*d, v = Math.sin(a)*d;
+          const a = i*2.4, d = size*.9*Math.sqrt((i+1)/11), u = Math.cos(a)*d, v = Math.sin(a)*d;
           this.wait = .08+.2*d/size;
           this.cloud('blast',x+u,.12,z+v,1.35,1.05,SOOT,{ heat:1.4 });
           if (!wet && i%2) this.blaze(x+u*.9,.15,z+v*.9,.95+Math.random()*.5,3.2+Math.random()*1.8);
         }
         this.wait = 0;
-        this.shock(.2);
         return;
       }
       case 'pulse':
-        if (dirt && !metal) this.cloud('dirt',x,.08,z-.3,1.7,.8,this.soil.dirt);
-        this.ion(x,y,z,1.5);
-        if (metal) this.ricochet(x,y,z,back,1.4,true);
-        this.shock(.07);
+        // Blue fire, and lightning that runs out to the edge of the blast.
+        blast({ fire:.5, dirt:dirt*(metal ? .5 : .9), cold:true, linger:1, heat:1.2, smoke:0x6a7684, kick:.12, trails:2 });
+        for (let i=0;i<7;i++) this.arc(x,y,z,Math.random()*6.28,size*(.55+Math.random()*.4),i*.04);
+        if (metal) this.ricochet(x,y,z,back,1.7,true);
         return;
-      case 'plasma': this.clash(x,y,z,.85,back,false,SOOT); return;
-      case 'nova': this.boom(x,y,z,1.9,{ cold:true, dirt, wet }); return;
+      case 'plasma': blast({ fire:.5, dirt:dirt*.6, linger:1, heat:1.2, kick:.05, trails:2 }); return;
+      case 'nova': blast({ fire:.5, dirt, cold:true, linger:1, heat:1.2, kick:.07, trails:2 }); return;
       case 'flame':
         if (Math.random() < .6 && !wet) this.blaze(x+(Math.random()-.5)*1.5,.15,z+(Math.random()-.5)*1.5,.6+Math.random()*.4,1.3+Math.random());
         return;
@@ -1169,11 +1221,9 @@ export class Effects {
         return;
       case 'plant':
         this.cloud('dirt',x,.08,z,.9,.6,this.soil.dirt,{ opacity:.9 });
-        this.ring(x,z,.3,e.size || 3.75,.5,0xffb060,.8,.7);
         return;
       case 'ground': this.splash(e); return;
       case 'built':
-        this.emit(WAVE, x, .29, z, e.size * 2.7, 3, .8, 0x56faff, .9, .6);
         for (let i=0;i<8;i++) this.cloud('puff',x+Math.cos(i*.785)*e.size,.3,z+Math.sin(i*.785)*e.size,.6,1,this.soil.dust,{ growth:1, opacity:.5, vx:Math.cos(i*.785)*2.4, vz:Math.sin(i*.785)*2.4, drag:2 });
         return;
       case 'ruin': this.ruin(e); return;
@@ -1320,7 +1370,7 @@ export class Effects {
       case 'grenade':
         trail(.1,1.3,.34,0x4ab6ff,.75);
         part(HALO,0,1,1,0x59bcff,.75,1);
-        this.missiles.draw('egg',s.x,s.y,s.z,angle+s.age*9,course.sweep,grow,0x59bcff,1.2);
+        this.missiles.draw('egg',s.x,s.y,s.z,angle+s.age*9,course.sweep*.5,grow*1.2,0x59bcff,1.2);
         return;
       case 'flame': return;
       case 'pulse':
@@ -1329,7 +1379,7 @@ export class Effects {
         break;
     }
     if (!light) return;
-    const {tint,core,long,wide,head,shell} = light;
+    const {tint,core,long,wide,head,shell,bore} = light;
     // The faster it goes, the longer the streak the eye keeps of it.
     const reach = long*clamp(.35+.65*pace/(s.speed || pace),.6,1.25);
     // A gatling gun fires faster than the battle counts its rounds. The ones in
@@ -1343,8 +1393,9 @@ export class Effects {
     const beat = 1+.12*Math.sin(s.age*190+s.fromX);
     glow(HALO,0,head*1.35*beat,head*beat,tint,.85,1);
     glow(SPARK,.05,head*.42,head*.26,core,1,1);
-    if (shell) this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep,grow*(light.grow ?? 1),tint,.9);
-    if (shell || gun === 'pulse') this.shed(s.x,s.y,s.z,head*1.9,tint,.75);
+    // The shutter is as quick as it was when they flew half as fast.
+    this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep*.5,grow*caliber(shell,bore),tint,.9);
+    if (gun !== 'burst' && gun !== 'sniper') this.shed(s.x,s.y,s.z,head*1.9,tint,.75);
   }
 
   // The motor of a missile that was thrown out of its tube cuts in: a flash
@@ -1380,9 +1431,8 @@ export class Effects {
       if (a.cast) { this.known = q => b.explored(q); this.charging(a,now,dt,pitch,inView,b.explored(a.cast)); }
       if (!visible(a)) continue;
       if (domeActive(a,b.time)) {
-        const radius = a.spec.detect, span = radius*2.44;
+        const radius = a.spec.detect;
         this.domes.place(a.x,a.z,radius,.21+a.ground);
-        this.sprites.draw(WAVE,a.x,.27+a.ground,a.z,span,span*Math.sin(pitch),0,0x67dcff,.54,1);
       }
       if (!inView(a.x,a.z)) continue;
       if (b.covered(a)) {
@@ -1393,10 +1443,6 @@ export class Effects {
         this.domes.place(x,z,radius,elevation(a)+.17,height,1+a.hit*2);
       }
       if (a.kind === 'vulcan' && now-a.lastFire < 1.5 && dt > 0) this.torch(a,dt,(x,z) => b.recon.at(x,z) === LIT);
-      if (a.kind === 'artemis' && a.locked>0 && a.locked<.5 && a.target && visible(a.target)) {
-        const width=2.9-a.locked*3;
-        this.sprites.draw(WAVE,a.target.x,elevation(a.target)+.31,a.target.z,width,width,0,0xff654b,.91,1);
-      }
       if (a.slow > b.time && dt > 0 && Math.random() < dt*9)
         this.arc(a.x+(Math.random()-.5)*a.radius,.7+a.ground+Math.random(),a.z+(Math.random()-.5)*a.radius,Math.random()*6.28,1.1);
     }
@@ -1452,13 +1498,14 @@ export class Effects {
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.spin += p.turn * dt;
       if (!shown(p)) continue;
-      const r = p.size + p.growth * t;
-      const opacity = p.opacity * (p.shape === CLOD || p.shape === LEAF ? 1-t**5 : 1-t);
+      // A shock front races out, slows down and is gone where it stops.
+      const r = p.size + p.growth * (p.rush ? 1-(1-t)**3 : t);
+      const opacity = p.opacity * (p.shape === CLOD || p.shape === LEAF ? 1-t**5 : p.rush ? (1-t)**1.4 : 1-t);
       if (p.shape === NEEDLE) {
         const v = p.vy * Math.cos(pitch) - p.vz * Math.sin(pitch);
         this.sprites.draw(p.shape, p.x, p.y, p.z, r*1.5+Math.hypot(p.vx,v)*.075, r*1.7, Math.atan2(v,p.vx), p.color, opacity, p.glow);
       } else if (p.ux || p.uy || p.uz) this.sprites.line(p.shape,p.x+p.ux*r*.5,p.y+p.uy*r*.5,p.z+p.uz*r*.5,p.ux,p.uy,p.uz,r,r*p.wide,p.color,opacity,p.glow);
-      else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.shape === TRACK ? .58 : p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
+      else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
     }
     this.volumes.update(dt,shown);
     this.plumes.update(dt,pitch);
@@ -1526,10 +1573,6 @@ export class Effects {
     } else if (ship && !a.hidden && Math.random() < .06) this.emit(WAVE,x,.08,z,a.box.length*1.3,1.6,1.6,0xe6f7ff,.2,.05);
     if (a.moving && !a.spec.air && !floats && r > .6 && room) {
       this.cloud('puff',x-dx*r*1.1,.3,z-dz*r*1.1,.34+r*.2,.85,this.soil.dust,{ growth:.55+r*.55, opacity:.42, vx:-dx*.8, vy:.4, vz:-dz*.8 });
-      for (const t of [-.74, .74]) {
-        const p = this.emit(TRACK, x + t * r * dz, .211, z - t * r * dx, r * .38, 0, 4.3, this.soil.scar, .23);
-        p.spin = -a.yaw; p.turn = 0;
-      }
     }
     // A busy workshop: coal smoke over the Resistance, steam over the League.
     const flues = this.flues.get(a);

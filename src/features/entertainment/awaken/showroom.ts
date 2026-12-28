@@ -313,7 +313,7 @@ export class Showroom {
     const { puppet, actor: a, scale } = this.model!, { range } = this;
     range.time = this.clock;
     for (this.lead += dt; this.lead >= STEP; this.lead -= STEP) {
-      advanceShots(range);
+      this.onTable(a,() => advanceShots(range));
       // There is nothing out there to hit: every round is gone before that.
       range.shots = range.shots.filter(s => {
         if (s.mode !== 'guided') { flight(s,0); if (s.duration-s.age < STEP*1.5) return false; }

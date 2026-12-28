@@ -479,20 +479,33 @@ export class Paths {
   // with a base or a camp of its own stays open to whoever stands there.
   private chart() {
     const [bare,open] = this.outline();
-    return [bare,this.plant(bare),this.plant(open)].map(mask => {
-      const seen = reachable(mask,this.seeds);
-      for (let i=0;i<SIZE;i++) if (!seen[i]) mask[i] = SOLID;
-      return mask;
-    });
+    return [bare,this.plant(bare),this.plant(open)].map(mask => this.enclose(mask));
+  }
+  private enclose(mask: Uint8Array) {
+    const seen = reachable(mask,this.seeds);
+    for (let i=0;i<SIZE;i++) if (!seen[i]) mask[i] = SOLID;
+    return mask;
   }
 
-  // Rocks, ruins, hills or woods have been destroyed.
-  reform() {
-    const [ranger,common,swimmer] = this.chart();
-    this.ranger.reform(ranger);
+  // Rocks, ruins, hills or woods have been destroyed. All of it at once would
+  // hold up the picture, so it is done one part at a time. The new maps count
+  // from the next rebuild on.
+  *reform() {
+    const [bare,open] = this.outline();
+    yield;
+    const common = this.plant(bare);
+    this.enclose(common);
+    yield;
+    const swimmer = this.swimmer === this.common ? null : this.plant(open);
+    if (swimmer) { this.enclose(swimmer); yield; }
+    this.enclose(bare);
+    yield;
+    this.ranger.reform(bare);
+    yield;
     this.broad.reform(common.slice());
+    yield;
     this.common.reform(common);
-    if (this.swimmer !== this.common) this.swimmer.reform(swimmer);
+    if (swimmer) { yield; this.swimmer.reform(swimmer); }
   }
 
   of(kind: Kind) {

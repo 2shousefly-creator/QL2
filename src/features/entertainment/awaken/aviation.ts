@@ -262,7 +262,7 @@ function fly(b: Battle, a: Actor) {
     }
   }
   let course: number, pace = spec.speed, hold = 0;
-  if (target && (!flyTo || target.spec.group === 4)) {
+  if (target && (!flyTo || (a.side ? target.spec.group === 4 : !flyTo.rush))) {
     const d = Math.sqrt(dist2(a,target)), off = Math.abs(shortTurn(heading(a,target)-a.yaw));
     a.patrol = { x:target.x, z:target.z };
     // Over the target and out again in a straight line. Only with room for

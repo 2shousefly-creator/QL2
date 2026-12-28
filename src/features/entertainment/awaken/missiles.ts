@@ -155,21 +155,29 @@ export const MISSILES = {
 // What comes out of a barrel. Shells are blunt and heavy with a copper band,
 // darts long and thin with fins at the end.
 const SHELLS = {
-  he: { long:.62, girth:.085, body:[[0,.105],[.07,.13],[.5,.13],...nose(.5,.13,.3)],
+  he: { long:.8, girth:.13, body:[[0,.105],[.07,.13],[.5,.13],...nose(.5,.13,.3)],
     paint:[[0,.5,0xa8672f],[0,.09,0xff9a3c],[.09,.17,0xf0b45a],[.42,.47,0xe2492a],[.5,.9,0xc25a24],[.9,1,0xffe08a]], fins:[] },
-  ap: { long:.44, girth:.055, body:[[0,.1],[.08,.125],[.52,.125],...nose(.52,.125,.6)],
+  ap: { long:.46, girth:.06, body:[[0,.1],[.08,.125],[.52,.125],...nose(.52,.125,.6)],
     paint:[[0,.52,0xc06a34],[.1,.19,0xf0b45a],[.52,1,0xffa45a]], fins:[] },
-  dart: { long:.86, girth:.05, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
-    paint:[[0,.8,0xd9b48e],[.16,.22,0xe0452a],[.8,1,0xffc27a]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.14, color:0xb23a22 }] },
-  lance: { long:.86, girth:.05, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
-    paint:[[0,.8,0xdfe7ee],[.16,.22,0x2f6fce],[.8,1,0x9fd8ff]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.14, color:0x4a78c8 }] },
-  hvp: { long:.52, girth:.045, body:[[0,.09],[.06,.1],[.45,.1],...nose(.45,.1,.1)],
+  dart: { long:.98, girth:.11, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
+    paint:[[0,.8,0xd9b48e],[.16,.22,0xe0452a],[.8,1,0xffc27a]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.09, color:0xb23a22 }] },
+  lance: { long:.9, girth:.09, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
+    paint:[[0,.8,0xdfe7ee],[.16,.22,0x2f6fce],[.8,1,0x9fd8ff]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.1, color:0x4a78c8 }] },
+  // What the rails of the great gun throw: a wedge that glows as it goes.
+  rail: { long:1.24, girth:.2, body:[[0,.06],[.05,.1],[.42,.1],[.5,.075],...nose(.62,.075,.05)],
+    paint:[[0,.42,0xd6e8f6],[.08,.16,0x35c6ff],[.3,.36,0x35c6ff],[.42,.5,0x3d5f86],[.5,1,0xbfeaff]], fins:[{ root:[0,.24], tip:[-.02,.08], span:.15, color:0x5b86bd }] },
+  hvp: { long:.56, girth:.07, body:[[0,.09],[.06,.1],[.45,.1],...nose(.45,.1,.1)],
     paint:[[0,.45,0xe6ecf1],[.08,.16,0xe0a92f],[.3,.35,0x2f6fce],[.45,1,0x4a6b94]], fins:[{ root:[0,.12], tip:[-.03,.04], span:.2, color:0x93a5b3 }] },
+  // Bullets of every machine gun and rifle, white-hot at the tail.
+  slug: { long:.26, girth:.035, body:[[0,.1],[.05,.13],[.5,.13],...nose(.5,.13,.35)],
+    paint:[[0,.16,0xfff0c0],[.16,.52,0xc98a3e],[.52,1,0xf2c37c]], fins:[] },
   egg: { long:.24, girth:.06, body:[[0,.12],[.1,.2],[.5,.25],...nose(.5,.25,.8)],
     paint:[[0,.12,0xc9cfd3],[.12,1,0x3f5568],[.5,.6,0x63c4ff]], fins:[] },
 } satisfies Record<string, Round>;
 export type Shell = keyof typeof SHELLS;
 export type Make = keyof typeof MISSILES;
+// How much a shell has to grow to be a fifth wider than the barrel it leaves.
+export const caliber = (shell: Shell, bore: number) => 1.2*bore/SHELLS[shell].girth;
 const ROUNDS: Record<string, Round> = { ...MISSILES, ...SHELLS };
 const MAKES = Object.keys(ROUNDS);
 

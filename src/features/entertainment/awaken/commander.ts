@@ -15,7 +15,7 @@ import { freeze, storeMatch, type Saved } from './snapshot';
 type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | null;
 type Menu = 'build' | 'upgrade' | 'train';
 type Cursor = { x: number; y: number };
-const DOUBLE_TAP_MS = 285;
+const DOUBLE_TAP_MS = 340;
 export const GROUPS = 3;
 export type Placement = { kind: Base; spec: Profile; point: Point };
 
@@ -128,20 +128,17 @@ export class Commander {
   }
   private grip: { offset: Point; cursor: Cursor } | null = null;
   box: { start: Cursor; end: Cursor } | null = null;
-  marker: (Point & { at: number }) | null = null;
+  marker: (Point & { at: number; attack: boolean }) | null = null;
+  // Who the dashed line of each order starts from.
+  readonly leads = new Map<string | Actor,Actor>();
   // When each target was pointed out, for the sight that closes in on it.
   readonly called = new WeakMap<Actor,number>();
   rallied = -9;
   readonly sightings = new Sightings();
   paused = true;
   private previousTap: { at: number; cursor: Cursor; unit: Actor | null } | null = null;
-  private pendingMove?: number;
 
-  private forgetTap() {
-    if (this.pendingMove != null) window.clearTimeout(this.pendingMove);
-    this.pendingMove = undefined;
-    this.previousTap = null;
-  }
+  private forgetTap() { this.previousTap = null; }
   private touches = new Map<number, Cursor>();
   private start: Cursor | null = null;
   private pressedEnemy: Actor | null = null;
@@ -530,7 +527,9 @@ export class Commander {
     this.refresh();
   }
 
-  order(point: Point, enemy: Actor | null = null) {
+  // Off to a place whatever is on the way, to a place through everybody that
+  // is, or after one target.
+  order(point: Point, enemy: Actor | null = null, attack = false) {
     if (!this.army) return;
     this.forgetTap();
     // The attack replaces a stop order for the whole selection. Units
@@ -541,18 +540,18 @@ export class Commander {
     }
     const available = this.selected.filter(canCommand);
     const units = enemy ? available.filter(a => !a.noFire && canHit(a,enemy)) : available;
-    // Those whose weapon is no use against it come along and keep their distance.
+    // Those whose weapon is no use against it come along for the others.
     const escort = enemy ? available.filter(a => !canHit(a,enemy)) : [];
     if (escort.length) this.b.command(escort,point);
     if (!units.length) {
       this.b.notify(!available.length ? 'Tiêm kích đang trở về hoặc tiếp năng lượng' :
-        available.some(a => a.noFire) ? 'Tắt Ngừng bắn để tấn công' : 'Không đánh được mục tiêu này · Giữ khoảng cách tối đa');
+        available.some(a => a.noFire) ? 'Tắt Ngừng bắn để tấn công' : 'Không đánh được mục tiêu này');
       this.refresh();
       return;
     }
-    this.b.command(units, point, enemy);
+    this.b.command(units, point, enemy, !enemy && !attack);
     if (enemy) this.called.set(enemy,this.b.time);
-    this.marker = enemy ? null : { x: point.x, z: point.z, at: this.b.time };
+    this.marker = enemy ? null : { x: point.x, z: point.z, at: this.b.time, attack };
     this.mode = null;
     this.audio.ping();
     this.refresh();
@@ -580,10 +579,12 @@ export class Commander {
     return closest;
   }
 
-  private tap(cursor: Cursor) {
+  // `now` is when the finger left the glass, however late a slow frame gets
+  // round to it.
+  private tap(cursor: Cursor, now: number) {
     const p = this.placement ? this.view.ground(cursor.x, cursor.y) : this.view.touch(cursor.x, cursor.y);
     const found = this.pressedEnemy ?? this.pick(cursor);
-    const now = performance.now(), last = this.previousTap;
+    const last = this.previousTap;
     this.forgetTap();
     if (this.mode === 'mine') { this.lay(p); return; }
     if (this.pressedEnemy && !this.army) return;
@@ -595,12 +596,18 @@ export class Commander {
       return;
     }
     if (this.menu || this.mode === 'box') { this.cancel(); return; }
-    if (!this.mode && !this.placement && !this.right && !this.adding && last && now-last.at <= DOUBLE_TAP_MS) {
-      if (!found && !last.unit && Math.hypot(cursor.x-last.cursor.x,cursor.y-last.cursor.y) <= 30) {
-        this.here();
+    if (!this.mode && !this.placement && !this.adding && last && now-last.at <= DOUBLE_TAP_MS) {
+      // Twice on open ground: the troops chosen attack towards it. With
+      // nobody chosen it gathers everyone on the screen. One of them may have
+      // walked under the finger since the first tap.
+      if (!last.unit && (!found || this.army && !found.side) && Math.hypot(cursor.x-last.cursor.x,cursor.y-last.cursor.y) <= 30) {
+        if (this.army) {
+          this.order(p,null,true);
+          this.previousTap = { at: now, cursor, unit: null };
+        } else if (!this.right) this.here();
         return;
       }
-      if (found && found === last.unit && !found.side && found.spec.speed) {
+      if (!this.right && found && found === last.unit && !found.side && found.spec.speed) {
         const group = this.b.actors.filter(a => !a.side && a.kind === found.kind && alive(a) && this.onScreen(a));
         if (!group.includes(found)) group.push(found);
         this.select(group);
@@ -625,6 +632,7 @@ export class Commander {
       this.b.notify('Đã đặt điểm tập kết');
     } else if (this.army && this.right) {
       this.order(p);
+      this.previousTap = { at: now, cursor, unit: null };
     } else if (found && !found.side) {
       if (this.adding && found.spec.speed && this.army) {
         this.select(this.selected.includes(found) ? this.selected.filter(a => a !== found) : [...this.selected, found]);
@@ -636,15 +644,9 @@ export class Commander {
     } else if (found) {
       this.select([found]);
     } else {
-      // Do not send a partial squad away on the first half of a double tap.
-      if (this.army) {
-        this.pendingMove = window.setTimeout(() => {
-          this.pendingMove = undefined;
-          this.previousTap = null;
-          if (!this.paused && this.army) this.order(p);
-        },DOUBLE_TAP_MS);
-      } else this.cancel();
-      if (!this.right && !this.adding) this.previousTap = { at: now, cursor, unit: null };
+      // They set off at once. A second tap turns the move into an attack.
+      if (this.army) this.order(p); else this.cancel();
+      if (!this.adding) this.previousTap = { at: now, cursor, unit: null };
     }
     this.refresh();
   }
@@ -735,7 +737,7 @@ export class Commander {
       const dx = point.x - this.start.x, dy = point.y - this.start.y;
       if (!this.dragged && Math.hypot(dx,dy) > 6) {
         this.cancelHold();
-        // Panning or zooming ends the double tap, not a pending move.
+        // Panning or zooming ends the double tap.
         this.previousTap = null;
         if (!this.grip) this.releasePreview();
         this.dragged = true;
@@ -752,7 +754,7 @@ export class Commander {
         this.movePreview(cursor(e));
         this.refresh();
       } else if (this.box) this.finishBox();
-      else if (!this.dragged && !this.longPressed) this.tap(cursor(e));
+      else if (!this.dragged && !this.longPressed) this.tap(cursor(e),e.timeStamp);
       this.releasePreview();
       this.start = null;
       this.pressedEnemy = null;

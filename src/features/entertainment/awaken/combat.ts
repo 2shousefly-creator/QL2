@@ -20,7 +20,7 @@ const AA_SPEED = world(11);
 const TORPEDO_SPEED = world(6.5), CLEAR = .95, DRONE_SPEED = world(5.6);
 const DRONE_RANGE = world(9), DRONE_PAUSE = 8, PUNISH_PAUSE = 12, SCREEN_PAUSE = 6;
 const SPEEDS: Partial<Record<Gun, number>> = {
-  cruise: 9, burst: 30, sniper: 50, cannon: 20, pulse: 42, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 10, flame: 13, naval: 15, bomb: 6,
+  cruise: 9, burst: 60, sniper: 100, cannon: 40, pulse: 84, rocket: 19, plasma: 19, nova: 19, fusion: 13, grenade: 20, flame: 13, naval: 30, bomb: 6,
 };
 // Missiles fly slowly enough for the eye to follow. This is what is left of
 // the speeds above, launcher by launcher. Interceptors still have to catch a
@@ -38,7 +38,6 @@ const ahead = (a: Actor, u: Actor) => {
   const lead = Math.sqrt(dist2(a,u))*(1/APOLLO_SPEED-1/world(6))/STEP;
   return { x:u.x+u.stepX*lead, z:u.z+u.stepZ*lead };
 };
-export const LEASH = world(4);
 // A torpedo tube in the bow only points where the hull does.
 export const fixed = (k: Kind) => k === 'orca';
 export const combatState = (kind: Kind, s: Profile) => ({
@@ -70,8 +69,13 @@ export const laterState = (kind: Kind) => ({
   station: null as (Point & { aim: number }) | null, grudge: null as Grudge | null, roused: false,
   // Where a foe went out of sight, worth a few more rounds.
   lost: null as (Point & { until: number }) | null,
-  // Ground left to give before a unit stops backing away from an attacker.
-  leash: LEASH, backing: false, menace: null as Actor | null,
+  // The closest armed foe in reach, whatever the weapon is aimed at, and what
+  // it fires at in passing while it goes after another target.
+  menace: null as Actor | null, prey: null as Actor | null,
+  // Whom the rest of a burst is meant for. The gun stays on them until then.
+  burst: null as { foe: Actor; until: number } | null,
+  // Where the player has moved it to, and how often it has walked back there.
+  anchor: null as (Point & { back: number }) | null,
   // A foe whose cover swallowed the last round, and from where it was fired.
   foul: null as (Point & { foe: Actor; until: number }) | null,
   // A better firing position the unit is on its way to.
@@ -179,8 +183,11 @@ function muzzle(a: Actor, gun: Gun, tube: number, turret?: number) {
 }
 
 type Launch = { delay?: number; pierce?: number; tube?: number; turret?: number; swing?: number };
-function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
-  damage: number, radius: number, {delay = 0, pierce = 0, tube = 0, turret, swing}: Launch = {}) {
+function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun, damage: number, radius: number, extra: Launch = {}) {
+  b.shots.push(round(b,a,p,target,gun,damage,radius,extra));
+}
+function round(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
+  damage: number, radius: number, {delay = 0, pierce = 0, tube = 0, turret, swing}: Launch): Shot {
   const {x,y,z,lateral} = muzzle(a,gun,tube,turret);
   const guided = !!target && (gun === 'drone' || gun === 'torpedo' || isAA(a.kind) ||
     (target.spec.air && (gun === 'rocket' || gun === 'plasma' || gun === 'salvo')));
@@ -191,7 +198,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     gun === 'howitzer' ? clamp(distance*.32,3,15) : gun === 'fusion' ? clamp(distance*.16,1,4) : gun === 'naval' ? clamp(distance*.13,.5,3.4) :
     gun === 'grenade' ? 2 : gun === 'nova' ? 1.4 : gun === 'cruise' ? clamp(distance*.34,7,11) : 0;
   // A hard 1.6s flight cap would speed long-range artillery back up.
-  let duration = gun === 'bomb' ? .5 : Math.max(.095,(gun === 'cruise' ? .75 : 0)+timeFor(a.kind,gun,speed,distance));
+  let duration = gun === 'bomb' ? .5 : Math.max(.05,(gun === 'cruise' ? .75 : 0)+timeFor(a.kind,gun,speed,distance));
   let toX = p.x, toZ = p.z;
   let toY = target ? aimHeight(target) : .34+b.field.height(p.x,p.z);
   let wall: Shot['wall'];
@@ -214,7 +221,7 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
     if (hit && level) {
       // The wall takes the round instead.
       toX = x+(toX-x)*hit.t; toZ = z+(toZ-z)*hit.t; toY = y+(toY-y)*hit.t;
-      duration = Math.max(.05,duration*hit.t);
+      duration = Math.max(.04,duration*hit.t);
       wall = wallOf(hit.bit);
       if (target && a.spec.speed) a.foul = { x:a.x, z:a.z, foe:target, until:b.time+3 };
     } else if (hit) {
@@ -223,12 +230,37 @@ function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
       duration *= 1.2;
     }
   }
-  b.shots.push({
-    ...(wall && {wall}), gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
+  return {
+    wall, late:delay > STEP || undefined, gun, source:a, side:a.side, fromX:x, fromZ:z, fromY:y, x,z,y, toX,toZ,toY,
     tube, turret, arc, bend:gun === 'salvo' ? lateral*1.6 : gun === 'nova' ? (tube-2.5)*.84 : 0, pierce, age:-delay,
     mode, speed, miss, launchRange:distance, duration:guided ? MISSILE_LIFE : duration,
-    damage, splash:radius, target, ...(swing != null && {swing}),
-  });
+    damage, splash:radius, target, swing,
+  };
+}
+
+// The later rounds of a volley leave from wherever their weapon is by then,
+// for wherever their target has got to. False if they never get to leave.
+function renew(b: Battle, s: Shot) {
+  const {source:a} = s;
+  if (!alive(a)) return false;
+  let {target} = s;
+  if (a.spec.group === 4 && target) {
+    // A fighter that has swept past its victim turns to the next one ahead.
+    const off = (u: Actor) => Math.abs(shortTurn(heading(a,u)-a.yaw)), air = target.spec.air;
+    if (!alive(target) || off(target) > 1.2) {
+      let best = a.spec.range*1.1;
+      target = null;
+      for (const u of b.actors) {
+        const d = Math.sqrt(dist2(a,u))-u.radius;
+        if (d < best && u.side !== a.side && u.spec.air === air && alive(u) && seenBy(u,a.side) && gunHits(a,u) && off(u) < .7) { best = d; target = u; }
+      }
+      if (!target) return false;
+    }
+  }
+  const {age} = s;
+  Object.assign(s,round(b,a,target && alive(target) ? target : { x:s.toX, z:s.toZ },target,s.gun,s.damage,s.splash,s),{ age });
+  if (FLAT.has(s.gun)) a.kick = 1;
+  return true;
 }
 
 // Navigation follows the ordered target. Each weapon can still pick a
@@ -348,6 +380,9 @@ export function swims(b: Battle, a: Point, p: Actor) {
   return true;
 }
 
+// Seconds between the missiles and bombs of one volley of a fighter.
+const JET_GAP = .2;
+
 export function fire(b: Battle, a: Actor, target: Actor) {
   const s = a.spec;
   if (a.noFire || (s.group === 4 && a.energy < VOLLEY_COST)) return;
@@ -366,12 +401,12 @@ export function fire(b: Battle, a: Actor, target: Actor) {
     a.energy -= VOLLEY_COST;
     const power = a.fresh && target.spec.air ? 1.5 : 1;
     a.fresh = false;
-    for (let i=0;i<6;i++) shot(target,target,s.damage*power/6,{ delay:i*.01, tube:i });
+    for (let i=0;i<6;i++) shot(target,target,s.damage*power/6,{ delay:i*JET_GAP, tube:i });
   } else if (a.kind === 'valkyrie') {
     a.energy -= VOLLEY_COST;
     for (let i=0;i<2;i++) {
-      if (target.spec.air) shot(target,target,s.damage/2,{ delay:i*.08, tube:i },'plasma',world(1.2));
-      else shot(scatter({ x:target.x+target.stepX*15, z:target.z+target.stepZ*15 },world(.35)),null,s.damage/2,{ delay:i*.14, tube:i });
+      if (target.spec.air) shot(target,target,s.damage/2,{ delay:i*JET_GAP, tube:i },'plasma',world(1.2));
+      else shot(scatter({ x:target.x+target.stepX*15, z:target.z+target.stepZ*15 },world(.35)),null,s.damage/2,{ delay:i*JET_GAP, tube:i });
     }
   } else if (gun === 'salvo') {
     const bow = a.kind === 'octopus' ? BOW_GUNS : [], n = rounds+bow.length;
@@ -390,6 +425,7 @@ export function fire(b: Battle, a: Actor, target: Actor) {
     if (a.kind === 'piranha') a.boost = b.time + 3;
   } else if (a.kind === 'jaguar') {
     for (let i=0;i<rounds;i++) shot(target,target,s.damage,{ delay:i*gap, tube:i });
+    a.burst = { foe:target, until:b.time+(rounds-1)*gap };
   } else if (a.kind === 'dragonfly' && a.fired%5 === 0) {
     // Every fifth round is a rocket from one of the pods.
     shot(target,target,s.damage,{ tube:a.fired/5 },'rocket');
@@ -427,14 +463,14 @@ export function broadside(b: Battle, a: Actor) {
     if (!held || (b.tick+i*3)%9 === 0) {
       gun.target = null;
       const focus = a.order?.focus ?? null;
-      if (!silent && fits(focus) && i === 0) gun.target = focus;
+      if (!silent && fits(focus)) gun.target = focus;
       else if (!silent) {
         let best = Infinity;
         for (const u of b.actors) {
           if (!fits(u)) continue;
           const taken = a.turrets.some(o => o !== gun && o.target === u);
           // A house only swings round to something clearly better.
-          const score = (dist2(a,u) + (taken ? 220 : 0) + (u.spec.gun ? 0 : 160) - (u === focus ? 90 : 0)) * (u === held ? .6 : 1);
+          const score = (dist2(a,u) + (taken ? 220 : 0) + (u.spec.gun ? 0 : 160)) * (u === held ? .6 : 1);
           if (score < best) { best = score; gun.target = u; }
         }
       }
@@ -573,7 +609,7 @@ function resolve(b: Battle, s: Shot) {
   const flame = s.gun === 'flame', wet = b.field.afloat(s.x,s.z);
   if (s.wall) {
     const {wall} = s, bearing = Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ);
-    if (b.lit(s) || visible(a)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, side:s.side, size:s.splash, wall, bearing, force });
+    if (b.lit(s) || visible(a)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, side:s.side, size:s.splash, wall, bearing, force });
     // Whoever hides behind a hostile building lets it take the damage.
     const house = wall === 'house' && b.actors.find(u => u.spec.size && alive(u) && Math.max(Math.abs(u.x-s.x),Math.abs(u.z-s.z)) < u.radius+.7);
     if (house && house.side !== s.side) hurt(b,house,a,s.damage*a.spec.factors[5]/100,s.pierce,a);
@@ -582,11 +618,11 @@ function resolve(b: Battle, s: Shot) {
   // A miss must never trigger splash, burn, slow or a direct damage shortcut.
   if (s.miss || (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target)))) {
     // It still lands somewhere. Rounds fired at aircraft fly on into the sky.
-    if (!s.target?.spec.air && b.lit(s)) b.effects.push({type:'ground', x:s.x,y:.3+b.field.height(s.x,s.z),z:s.z,gun:s.gun,side:s.side,size:s.splash,
+    if (!s.target?.spec.air && b.lit(s)) b.effects.push({type:'ground', x:s.x,y:.3+b.field.height(s.x,s.z),z:s.z,gun:s.gun,kind:a.kind,side:s.side,size:s.splash,
       wet, force, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
     return;
   }
-  if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash,
+  if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({type:'impact', x:s.x,y:s.y,z:s.z,gun:s.gun,kind:a.kind,side:s.side,size:s.splash,
     wet:wet && !s.target?.spec.air, force, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
   for (const u of b.actors) {
     if (s.side === u.side || !alive(u)) continue;
@@ -767,7 +803,7 @@ export function advanceCombat(b: Battle, a: Actor) {
 function guide(b: Battle, s: Shot) {
   const target = s.target && alive(s.target) ? s.target : null, {kind} = s.source;
   // How far it has come, and what it adds in this step. The first step may be
-  // fractional (10 ms between fighter missiles).
+  // fractional.
   const flown = travel(kind,s.gun,s.speed,s.age), step = flown-travel(kind,s.gun,s.speed,s.age-STEP);
   let dx = s.toX-s.fromX, dy = s.toY-s.fromY, dz = s.toZ-s.fromZ;
   if (s.age > STEP+1e-6) {
@@ -810,7 +846,7 @@ function guide(b: Battle, s: Shot) {
   s.z = s.toZ = s.fromZ+dz*share;
   if (target && d <= step) { resolve(b,s); return true; }
   if (s.age < MISSILE_LIFE-1e-6) return false;
-  if (b.lit(s)) b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,side:s.side,size:s.splash,wet:s.y < 1 && b.field.afloat(s.x,s.z)});
+  if (b.lit(s)) b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,kind:s.source.kind,side:s.side,size:s.splash,wet:s.y < 1 && b.field.afloat(s.x,s.z)});
   return true;
 }
 
@@ -820,6 +856,11 @@ export function advanceShots(b: Battle) {
     const launchFrame = s.age <= 0;
     s.age += STEP;
     if (s.age <= 0) continue;
+    if (launchFrame && s.late && !renew(b,s)) {
+      b.shots[i] = b.shots[b.shots.length-1];
+      b.shots.pop();
+      continue;
+    }
     if (launchFrame) {
       s.source.lastFire = b.time;
       if (s.target?.kind === 'atlas') s.target.lastTargeted = b.time;

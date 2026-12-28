@@ -131,12 +131,12 @@ export class Sight {
   }
 
   // Light up what somebody sees. A bearing of null looks all round.
-  look(map: Recon, who: object, p: Point, radius: number, mask: number, bearing: number | null = null, angle = TURN, near = 0) {
+  look(map: Recon, who: object | null, p: Point, radius: number, mask: number, bearing: number | null = null, angle = TURN, near = 0) {
     const x = clamp(Math.floor((p.x+X)*density),0,W-1), y = clamp(Math.floor((p.z+Z)*density),0,H-1);
     const reach = Math.min(REACH,Math.round(radius*density)), round = bearing == null || angle >= TURN;
     const count = round ? SECTORS : Math.max(1,Math.round(angle/TURN*SECTORS));
     const from = round ? 0 : ((Math.round((bearing-angle/2)/TURN*SECTORS) % SECTORS)+SECTORS) % SECTORS;
-    const old = this.views.get(who), same = !!old && old.x === x && old.y === y && old.from === from && old.count === count &&
+    const old = who ? this.views.get(who) : undefined, same = !!old && old.x === x && old.y === y && old.from === from && old.count === count &&
       old.reach === reach && old.mask === mask && old.version === this.version;
     const grid = map.mask;
     if (same && old.cells) { for (const i of old.cells) grid[i] = LIT; return; }
@@ -157,7 +157,7 @@ export class Sight {
       }
     }
     // Only remember a view once it has been asked for twice.
-    this.views.set(who,{ x,y,from,count,reach,mask, version:this.version, cells:same ? lit.slice(0,n) : null });
+    if (who) this.views.set(who,{ x,y,from,count,reach,mask, version:this.version, cells:same ? lit.slice(0,n) : null });
   }
 
   // How far along a straight line something gets before it is stopped, from
@@ -190,7 +190,8 @@ export class Sight {
     const d = (a.x-o.x)**2+(a.z-o.z)**2;
     if (d > reach*reach) return false;
     if (d < (o.radius+NEAR)**2) return true;
-    if (!(a.spec.air && radar(o)) && !o.spec.size && Math.abs(shortTurn(heading(o,a)-facing(o))) > viewAngle(o.kind)/2) return false;
+    if (!(a.spec.air && radar(o)) && !o.spec.size && Math.abs(shortTurn(heading(o,a)-facing(o))) > viewAngle(o.kind)/2 &&
+      !(steers(o) && Math.abs(shortTurn(heading(o,a)-o.yaw)) <= viewAngle(o.kind)/2)) return false;
     return this.open(o,a);
   }
 }
@@ -199,4 +200,6 @@ export class Sight {
 export const NEAR = 1.6;
 export const radar = (a: Actor) => !!a.spec.size || a.spec.factors[4] >= 100 && !a.spec.air || !!a.spec.airDefense || !!a.spec.tubes;
 // Troops and turrets look along their weapon, aircraft and ships ahead.
+// The gun may be busy with somebody at the side. The driver watches the way.
+export const steers = (a: Actor) => a.moving && !a.spec.air && a.spec.group !== 6 && Math.abs(shortTurn(a.aim-a.yaw)) > .3;
 export const facing = (a: Actor) => a.spec.air || a.spec.group === 6 ? a.yaw : a.aim;

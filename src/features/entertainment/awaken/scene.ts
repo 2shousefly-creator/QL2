@@ -24,6 +24,8 @@ import { Wakes } from './wake';
 import { CLIMB, poseOf } from './warhead';
 import { Warheads } from './warheads';
 
+// How coarse the picture may get while a superweapon goes off.
+const EASE = [{ grade:0, ratio:1 },{ grade:1, ratio:1 },{ grade:2, ratio:.82 },{ grade:2, ratio:.66 }] as const;
 type Batch = Troupe & { puppet: Puppet; fit: number };
 // Seconds a wreck stays: men, vehicles, special vehicles, helicopters,
 // fighters, buildings and ships.
@@ -176,7 +178,7 @@ export class Battlefield {
     const { width, height } = this.view;
     // Retain high DPI for small displays, with a fixed fill-rate budget per
     // surface. The HUD has its own backing store for crisp text and markers.
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)));
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
     this.renderer.setDrawingBufferSize(width, height, ratio);
     this.stroke.resize(width,height,Math.min(ratio,1.6));
     this.wakes.resize(width*ratio,height*ratio,ratio);
@@ -311,7 +313,37 @@ export class Battlefield {
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
 
+  // The smoke of a superweapon fills the screen and costs far more than any
+  // battle does. A device that falls behind gets a coarser picture until the
+  // smoke has cleared: first of the cloud, then of everything. What it needed
+  // the last time is where the next blast begins.
+  private last = 0;
+  private pace = 16;
+  private calm = 16;
+  private changed = 0;
+  private ease = 0;
+  private known = window.matchMedia('(pointer: coarse)').matches ? 1 : 0;
+  private relax() {
+    const t = performance.now(), gap = t-this.last, {cataclysm} = this.vfx;
+    this.last = t;
+    if (gap < 250) this.pace += (gap-this.pace)*.12;
+    let next = this.ease;
+    if (!cataclysm.busy) {
+      this.calm = this.pace;
+      next = 0;
+    } else if (!next && this.known) next = this.known;
+    else if (next < EASE.length-1 && this.pace > Math.max(21,this.calm*1.2) && t-this.changed > 420) next++;
+    if (next === this.ease) return;
+    const was = EASE[this.ease];
+    this.ease = next;
+    this.changed = t;
+    this.known = Math.max(this.known,next);
+    cataclysm.grade = EASE[next].grade;
+    if (EASE[next].ratio !== was.ratio) this.resize();
+  }
+
   render(b: Battle, dt: number, delay: number, selected: Actor[], plan: Placement | null, aim: Aim | null = null) {
+    this.relax();
     this.stroke.begin();
     this.marked.clear();
     for (const a of selected) {
@@ -351,6 +383,7 @@ export class Battlefield {
     const shake = this.reduced ? 0 : Math.max(this.vfx.shake,this.vfx.cataclysm.shake);
     v.shakeX = shake * Math.sin(now * 171);
     v.shakeZ = shake * Math.sin(now * 133);
+    this.vfx.cataclysm.aim(v);
     const cam = this.camera;
     cam.position.set(v.x + v.shakeX, SIN * 95, v.z + COS * 95 + v.shakeZ);
     cam.right = v.width / v.scale / 2;

@@ -1,8 +1,8 @@
 // Marks the player's orders leave on the map: an arrow that drops onto the
-// spot to march to, a sight over the head of the target that comes first and
-// a flag where new troops gather.
+// spot to march to, crossed swords where to fight, a sight over the head of
+// the target that comes first and a flag where new troops gather.
 type Ctx = CanvasRenderingContext2D;
-export const ARROW_TIME = 1.25;
+const ARROW_TIME = 1.25;
 const TAU = Math.PI*2;
 const out = (t: number) => 1-(1-t)**3;
 
@@ -54,6 +54,87 @@ export function arrow(ctx: Ctx, x: number, y: number, scale: number, t: number, 
   ctx.lineWidth = 1.6;
   ctx.strokeStyle = '#f4fff4';
   ctx.stroke();
+  ctx.restore();
+}
+
+// Two blades swing in from either side and clash over the spot to attack.
+const SWORDS_TIME = 1.7, CLASH = .17;
+export function swords(ctx: Ctx, x: number, y: number, scale: number, t: number) {
+  if (t < 0 || t >= SWORDS_TIME) return;
+  const h = Math.min(50,Math.max(31,scale*2.7)), since = t-CLASH;
+  const seen = Math.min(1,t/.07)*Math.min(1,(SWORDS_TIME-t)/.32);
+  // They spring apart a little after the blow and come to rest crossed.
+  const open = since < 0 ? 1.15*(1-(t/CLASH)**2) : .17*Math.exp(-since*7)*Math.abs(Math.sin(since*15));
+  const lift = h*.6+Math.sin(Math.max(0,since)*3.1)*1.3;
+  ctx.save();
+  ctx.globalAlpha = seen*.42;
+  ctx.fillStyle = '#120606';
+  ctx.beginPath();
+  ctx.ellipse(x,y,h*.36,h*.13,0,0,TAU);
+  ctx.fill();
+  // The ground it is meant for.
+  const ring = Math.min(1,t/.45);
+  ctx.globalAlpha = seen*(.85-.5*ring);
+  ctx.strokeStyle = '#ff5a36';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(x,y,h*(.2+.62*out(ring)),h*(.08+.26*out(ring)),0,0,TAU);
+  ctx.stroke();
+  ctx.translate(x,y-lift);
+  ctx.globalAlpha = seen;
+  const glow = ctx.createRadialGradient(0,0,0,0,0,h*.72);
+  glow.addColorStop(0,'#ff512cb0');
+  glow.addColorStop(1,'#ff512c00');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-h*.72,-h*.72,h*1.44,h*1.44);
+  const w = h*.062;
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(side*open*h*.42,-open*h*.2);
+    ctx.rotate(side*(Math.PI/4+open*.75));
+    ctx.shadowColor = '#160402d0';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.5;
+    // The blade, one half of it in the light.
+    const steel = ctx.createLinearGradient(-w,0,w,0);
+    steel.addColorStop(0,'#ffffff');
+    steel.addColorStop(.48,'#e3ebf0');
+    steel.addColorStop(.52,'#93a2ad');
+    steel.addColorStop(1,'#c5d0d8');
+    ctx.fillStyle = steel;
+    ctx.beginPath();
+    ctx.moveTo(0,-h*.62);
+    ctx.lineTo(w,-h*.5);
+    ctx.lineTo(w*.86,h*.25);
+    ctx.lineTo(-w*.86,h*.25);
+    ctx.lineTo(-w,-h*.5);
+    ctx.closePath();
+    ctx.fill();
+    // Guard, grip and pommel.
+    ctx.fillStyle = '#ffb63c';
+    ctx.beginPath(); ctx.roundRect(-h*.145,h*.235,h*.29,h*.06,h*.03); ctx.fill();
+    ctx.shadowColor = '#0000';
+    ctx.fillStyle = '#7c2a1c';
+    ctx.fillRect(-w*.62,h*.29,w*1.24,h*.17);
+    ctx.fillStyle = '#ffb63c';
+    ctx.beginPath(); ctx.arc(0,h*.48,h*.048,0,TAU); ctx.fill();
+    ctx.restore();
+  }
+  // Sparks where the edges meet.
+  if (since > 0 && since < .32) {
+    const p = since/.32;
+    ctx.globalAlpha = seen*(1-p);
+    ctx.strokeStyle = '#ffe9a8';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2*(1-p)+.5;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i*TAU/8+.3, from = h*(.06+.3*out(p)), to = from+h*.17*(1-p);
+      ctx.moveTo(Math.cos(a)*from,Math.sin(a)*from);
+      ctx.lineTo(Math.cos(a)*to,Math.sin(a)*to);
+    }
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

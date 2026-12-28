@@ -5,7 +5,7 @@ import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { SEA_H, SEA_W, SEA_X, SEA_Z, type Field } from './fields';
-import { ready, visible, seenBy, elevation, upgradeOf, type Actor, type Battle } from './battle';
+import { alive, ready, visible, seenBy, elevation, upgradeOf, type Actor, type Battle } from './battle';
 import type { Commander } from './commander';
 import { WARNING, capital } from './drops';
 import { DARK } from './recon';
@@ -13,7 +13,7 @@ import type { FogFade } from './fog';
 import type { Landscape } from './landscape';
 import { FLASH } from './sightings';
 import { paintCanvas } from './mesh';
-import { ARROW_TIME, arrow, flag, sight } from './pointers';
+import { arrow, flag, sight, swords } from './pointers';
 import { LOCK } from './strike';
 import { targetsOf } from './rules';
 import { SIN, type View } from './view';
@@ -163,14 +163,26 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
     bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
   }
-  // The displayed line ends at the command marker. Individual formation
-  // offsets are used only by navigation. Include units outside the camera.
-  if (!placement && cmd.mode !== 'skill') for (const a of selected) {
-    if (a.side) continue;
-    const focus = a.order?.focus;
-    const goal = focus && visible(focus) ? focus : a.digs[0] ?? a.order?.center ?? a.order ?? a.rally;
-    if (goal) line(v.screenX(a.x),v.screenY(a.z,rise(a.x,a.z)),v.screenX(goal.x),v.screenY(goal.z,rise(goal.x,goal.z)),
-      focus ? enemy : selected.length > 5 ? '#ddffff65' : '#ddffffbd');
+  // One line for everybody who carries the same order, from whoever is nearest
+  // to where it leads. It ends at the command marker, not at the places in the
+  // formation. Steps a unit takes of its own accord show none.
+  if (!placement && cmd.mode !== 'skill') {
+    const ways = new Map<string | Actor,{ a: Actor; goal: Point; far: number; color: string }>();
+    for (const a of selected) {
+      if (a.side || !alive(a)) continue;
+      const {order} = a, focus = order?.focus, quarry = focus ?? order?.quarry;
+      const goal = focus && visible(focus) ? focus : a.digs[0] ?? order?.center ?? (quarry ? order : a.order ? null : a.rally);
+      if (!goal) continue;
+      const key = quarry ?? (a.digs.length ? 'dig' : (order ? order.rush ? 'move' : 'attack' : 'rally')+goal.x.toFixed(1)+','+goal.z.toFixed(1));
+      // The leader keeps the line until somebody else is clearly nearer.
+      const far = Math.hypot(a.x-goal.x,a.z-goal.z)-(cmd.leads.get(key) === a ? 1.5 : 0), best = ways.get(key);
+      if (!best || far < best.far) ways.set(key,{ a, goal, far, color: quarry ? enemy : order && !order.rush ? '#ffb48ad0' : '#ddffffbd' });
+    }
+    cmd.leads.clear();
+    for (const [key,{a,goal,color}] of ways) {
+      cmd.leads.set(key,a);
+      line(v.screenX(a.x),v.screenY(a.z,rise(a.x,a.z)),v.screenX(goal.x),v.screenY(goal.z,rise(goal.x,goal.z)),color);
+    }
   }
   for (const a of b.actors) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
@@ -291,8 +303,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const top = v.screenY(a.z-a.radius*a.spec.trim*.59,elevation(a)+a.spec.height)-(named ? 23 : 14);
     sight(ctx,v.screenX(a.x),top-clamp(k*.72,9.5,15),k,b.time-(cmd.called.get(a) ?? -9),b.time);
   }
-  if (marker && b.time < marker.at+ARROW_TIME)
-    arrow(ctx,v.screenX(marker.x),v.screenY(marker.z,rise(marker.x,marker.z)),k,b.time-marker.at,'#37e0a4');
+  if (marker) {
+    const x = v.screenX(marker.x), y = v.screenY(marker.z,rise(marker.x,marker.z)), t = b.time-marker.at;
+    if (marker.attack) swords(ctx,x,y,k,t); else arrow(ctx,x,y,k,t,'#37e0a4');
+  }
   if (cmd.box) {
     const { start, end } = cmd.box;
     ctx.fillStyle = '#4afaff33';
