@@ -4,6 +4,7 @@ import { LOOKS, glsl, type Look, type Rgb } from './biomes';
 import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type Mound } from './fields';
 import type { Ruins } from './skins';
 import { truss } from './scenery';
+import { Litter } from './litter';
 import { Kit, seed } from './mesh';
 import { SMALL, SOLID, isStone, plant, survey, type Card, type Nature, type Patch } from './nature';
 import { Foliage } from './foliage';
@@ -46,7 +47,12 @@ function cover(material: T.Material, mask: T.DataTexture, fade: FogFade) {
     shader.uniforms.awareness = { value:mask };
     shader.uniforms.fogBlend = fade.mix;
     shader.vertexShader = fogVertex + shader.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\nmapXZ=(modelMatrix*vec4(transformed,1.)).xz;');
+      `#include <project_vertex>
+      #ifdef USE_INSTANCING
+        mapXZ=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;
+      #else
+        mapXZ=(modelMatrix*vec4(transformed,1.)).xz;
+      #endif`);
     shader.fragmentShader = fogFragment + shader.fragmentShader.replace('#include <opaque_fragment>',
       'outgoingLight=veil(outgoingLight);\n#include <opaque_fragment>');
   };
@@ -575,6 +581,7 @@ export class Canyon {
   // The surfaces of hills one can climb, for whatever is cast on them.
   readonly hills: readonly T.BufferGeometry[];
   private readonly rubble: Rubble[] = [];
+  private readonly litter: Litter;
   // The cards of every tree and rock, and how everything looks right now.
   private readonly owned = new Map<object, number[]>();
   private readonly shown: { standing: boolean; wear: number }[];
@@ -629,6 +636,7 @@ export class Canyon {
       deck.castShadow = deck.receiveShadow = true;
       scene.add(deck);
     }
+    this.litter = new Litter(scene,finish,land);
     this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
     this.plants = new Foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
     cards.forEach((card,i) => {
@@ -648,6 +656,7 @@ export class Canyon {
     uniforms.now.value = time;
     this.follow(time);
     for (const heap of this.rubble) heap.update(time);
+    this.litter.update();
     this.settle(battle,time);
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;

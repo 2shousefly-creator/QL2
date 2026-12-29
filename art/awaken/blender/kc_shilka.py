@@ -1,5 +1,5 @@
-"""ZSU-23-4, the flak tank: a square hull, a wide box of a turret with four
-water-cooled barrels in front and a radar dish that folds up behind."""
+"""ZSU-23-4, the flak tank: a square hull, a wide open turret whose four long
+water-cooled guns can stand upright, and a radar dish behind them."""
 import forge
 forge.state['tone'] = 'ash'
 from kc_fleet import *
@@ -32,61 +32,69 @@ cyl((0, .8, -.1), (0, .87, -.1), .62, dark, n=32)
 net([(.66, .86, .66), (-.62, .86, -.92), (-.5, .62, 1.06)], 4, .15)
 
 bone('turret', (0, .87, -.1))
-# A turret nearly as wide as the hull: slab sides, sloped face, square stern.
-slab([(.52, .87, .56), (.7, .87, .4), (.72, .87, -.58), (.6, .87, -.78), (.46, 1.2, .42), (.62, 1.2, .3), (.64, 1.22, -.56), (.54, 1.22, -.74)], paint, .025)
+# A low wide ring that carries two armoured cheeks. The cradle between them is
+# open to the front and above, so the guns can rise until they stand upright.
+slab([(.5, .87, .6), (.7, .87, .4), (.72, .87, -.62), (.58, .87, -.82), (.48, 1.02, .5), (.64, 1.02, .34), (.66, 1.02, -.6), (.54, 1.02, -.76)], paint, .022)
 for s in both:
-    solid([(s * a, y, z) for a, y, z in ((.7, .9, .36), (.72, .9, -.56), (.675, 1.0, .33), (.695, 1.0, -.56), (.725, .9, .36), (.745, .9, -.56), (.7, 1.0, .33), (.72, 1.0, -.56))], red, .005)
-    # Ammunition doors, coolers and lifting eyes.
-    for z in (.12, -.24):
-        solid([(s * a, y, z + d) for a, y in ((.675, 1.02), (.645, 1.17), (.695, 1.025), (.665, 1.175)) for d in (-.15, .15)], plain, .008)
-        box(s * .69, 1.09, z, .03, .03, .06, dark)
-    for z in (.26, -.5):
-        wire([(s * .54, 1.22, z - .04), (s * .54, 1.27, z), (s * .54, 1.22, z + .04)], .012, steel, 5)
-    box(s * .4, 1.24, -.6, .26, .05, .2, dark, .008)
+    solid([(s * a, y, z) for a, y, z in ((.34, 1.0, .56), (.56, 1.0, .5), (.67, 1.0, .3), (.68, 1.0, -.5), (.34, 1.0, -.6), (.34, 1.36, .2), (.46, 1.38, .16), (.54, 1.36, .02), (.56, 1.34, -.42), (.34, 1.36, -.5))], paint, .022)
+    solid([(s * a, y, z) for a, y, z in ((.7, .9, .36), (.72, .9, -.6), (.675, 1.0, .33), (.695, 1.0, -.6), (.725, .9, .36), (.745, .9, -.6), (.7, 1.0, .33), (.72, 1.0, -.6))], red, .005)
+    # Trunnion caps, ammunition doors, grab rails and coolers on the cheeks.
+    cyl((s * .53, 1.25, -.04), (s * .6, 1.25, -.04), .085, dark, n=18)
+    cyl((s * .59, 1.25, -.04), (s * .61, 1.25, -.04), .05, steel, n=12)
+    solid([(s * a, y, z + d) for a, y in ((.655, 1.05), (.585, 1.26), (.675, 1.055), (.605, 1.265)) for z in (-.33,) for d in (-.13, .13)], plain, .008)
+    box(s * .645, 1.16, -.33, .03, .03, .06, dark)
+    wire([(s * .6, 1.05, .36), (s * .63, 1.1, .3), (s * .58, 1.22, .16)], .012, steel, 5)
     for i in range(4):
-        box(s * .4 - .09 + i * .06, 1.275, -.6, .02, .02, .18, plain)
-hatch(-.28, 1.21, -.1, .13)
-hatch(.3, 1.21, .06, .11, plain)
-badge(-.05, 1.22, -.16, .1)
-crate(.4, 1.22, -.28, .24, .12, .2, .1)
-bedroll(0, 1.06, -.85, .8, .07)
-net([(.5, 1.24, .2), (-.52, 1.22, -.4), (.2, 1.1, -.84)], 9, .14)
-aerial(0, .56, 1.2, -.68, 1.0, 'turret')
-pennant(1, -.56, 1.2, -.68, .95, parent='turret')
-# Dish of the gun radar on its folding arm.
-box(0, 1.26, -.5, .3, .09, .26, dark, .012)
-bone('dish', (0, 1.32, -.5), 'turret')
-cyl((0, 1.28, -.5), (0, 1.36, -.5), .11, dark, .09, n=16)
+        box(s * .45, 1.385, -.34 + i * .055, .16, .02, .024, dark, .003)
+    # Belts of shells run out of the cheeks into the breeches.
+    wire([(s * .36, 1.12, -.16), (s * .3, 1.08, -.1), (s * .24, 1.14, -.02)], .04, yellow, 8)
+# Stern with the crew hatches and the foot of the radar.
+slab([(.5, 1.0, -.5), (.54, 1.0, -.76), (.46, 1.2, -.54), (.48, 1.2, -.72)], paint, .018)
+hatch(-.33, 1.2, -.63, .1)
+hatch(.33, 1.2, -.63, .1, plain)
+bedroll(0, 1.02, -.88, .8, .065)
+net([(.56, 1.38, .1), (-.58, 1.36, -.36), (.2, 1.12, -.84)], 9, .13)
+aerial(0, .6, 1.02, -.72, 1.0, 'turret')
+pennant(1, -.6, 1.02, -.72, .95, parent='turret')
+box(0, 1.24, -.63, .26, .1, .2, dark, .012)
+bone('dish', (0, 1.3, -.63), 'turret')
+cyl((0, 1.26, -.63), (0, 1.34, -.63), .1, dark, .08, n=16)
 for s in both:
-    solid([(s * a, y, z) for a in (.12, .155) for y, z in ((1.34, -.57), (1.34, -.44), (1.86, -.55), (1.86, -.48))], plain, .008)
-box(0, 1.36, -.5, .3, .05, .12, plain, .01)
-with placed(0, 1.86, -.5, pitch=-.3):
+    solid([(s * a, y, z) for a in (.1, .13) for y, z in ((1.32, -.7), (1.32, -.57), (1.72, -.69), (1.72, -.62))], plain, .008)
+with placed(0, 1.72, -.65, pitch=-.3):
     rows = []
     for k, d in ((.0, -.05), (.12, -.04), (.24, -.01), (.33, .045), (.345, .06), (.335, .03), (.24, -.035), (.1, -.075), (.0, -.085)):
-        k *= 1.5
+        k *= 1.12
         rows.append([(k * math.cos(TAU * i / 26), k * math.sin(TAU * i / 26), d) for i in range(26)])
     surface(rows, cream)
-    surface([[(k * 1.5 * math.cos(TAU * i / 26), k * 1.5 * math.sin(TAU * i / 26), d) for i in range(26)] for k, d in ((.31, .05), (.352, .066), (.356, .045), (.33, .03), (.31, .05))], red, caps=False)
+    surface([[(k * 1.12 * math.cos(TAU * i / 26), k * 1.12 * math.sin(TAU * i / 26), d) for i in range(26)] for k, d in ((.31, .05), (.352, .066), (.356, .045), (.33, .03), (.31, .05))], red, caps=False)
     for i in range(3):
         a = TAU * i / 3 + .5
-        cyl((.36 * math.cos(a), .36 * math.sin(a), .0), (0, 0, .3), .008, dark, n=5)
-    cyl((0, 0, .26), (0, 0, .35), .05, red, .02, n=10)
-    box(0, 0, -.13, .16, .14, .1, dark, .015)
-bone('gun', (0, 1.03, .36), 'turret')
-# Quad mount in a trough, jackets full of water, flared muzzles.
-box(0, 1.03, .42, .44, .27, .26, dark, .03)
+        cyl((.27 * math.cos(a), .27 * math.sin(a), .0), (0, 0, .24), .008, dark, n=5)
+    cyl((0, 0, .2), (0, 0, .28), .045, red, .02, n=10)
+    box(0, 0, -.12, .15, .13, .09, dark, .015)
+bone('gun', (0, 1.25, -.04), 'turret')
+# Four long guns in pairs on one axle: water jackets, bare tubes with a
+# spring round them and wide flash hiders.
+cyl((-.34, 1.25, -.04), (.34, 1.25, -.04), .07, steel, n=14)
+box(0, 1.25, -.02, .52, .3, .34, dark, .025)
+box(0, 1.25, .17, .44, .24, .08, plain, .014)
+box(0, 1.42, .02, .2, .05, .22, red, .01)
 for s in both:
-    solid([(s * a, y, z) for a in (.22, .3) for y, z in ((.9, .3), (.9, .54), (1.16, .3), (1.14, .5))], plain, .012)
-    wire([(s * .2, 1.13, .54), (s * .17, 1.16, .7), (s * .13, 1.1, .76)], .014, rubber, 5)
-for i, (x, y) in enumerate(((-.14, .955), (.14, 1.105), (.14, .955), (-.14, 1.105))):
-    bone(f'barrel{i}', (x, y, .54), 'gun', k=.09)
-    cyl((x, y, .5), (x, y, 1.24), .058, dark, n=12, bevel=.006)
-    for z in (.62, .84, 1.06, 1.2):
-        cyl((x, y, z), (x, y, z + .02), .064, steel, n=12)
-    cyl((x, y, 1.22), (x, y, 1.6), .028, dark, n=9)
-    cyl((x, y, 1.56), (x, y, 1.72), .03, red, .062, n=11)
-    cyl((x, y, 1.719), (x, y, 1.723), .044, hole, n=10)
-    mark(0, i, x, y, 1.73)
+    box(s * .27, 1.25, .02, .03, .24, .3, plain, .008)
+for i, (x, y) in enumerate(((-.16, 1.165), (.16, 1.335), (.16, 1.165), (-.16, 1.335))):
+    bone(f'barrel{i}', (x, y, .2), 'gun', k=.12)
+    cyl((x, y, .16), (x, y, .98), .062, dark, n=14, bevel=.006)
+    for z in (.3, .52, .74, .94):
+        cyl((x, y, z), (x, y, z + .024), .07, steel, n=14)
+    cyl((x, y, .96), (x, y, 1.62), .031, dark, n=10)
+    for q in range(5):
+        cyl((x, y, 1.02 + q * .05), (x, y, 1.04 + q * .05), .04, steel, n=10)
+    cyl((x, y, 1.56), (x, y, 1.78), .036, red, .068, n=13)
+    cyl((x, y, 1.779), (x, y, 1.783), .05, hole, n=11)
+    mark(0, i, x, y, 1.8)
     bone('gun')
-box(0, 1.03, .92, .3, .19, .025, dark, .006)
+box(0, 1.25, .8, .34, .035, .03, dark, .006)
+for s in both:
+    box(s * .16, 1.25, .8, .035, .2, .03, dark, .006)
 finish('kc-shilka', scale=1.02)

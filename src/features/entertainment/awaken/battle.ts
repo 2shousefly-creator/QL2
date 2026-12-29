@@ -7,6 +7,7 @@ import { suits } from './worth';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Drops } from './drops';
+import { REACH, Supplies } from './supplies';
 import { Enemy } from './enemy';
 import type { Field, Patch } from './fields';
 import { CHASE, WATCH, keepPosts } from './garrison';
@@ -29,10 +30,11 @@ import {
 } from './combat';
 
 export const STEP = 1 / 30;
-// How fast heavy mounts traverse, in radians per second.
+// How fast heavy mounts traverse, in radians per second. Everything in HEAVY
+// comes round at half the pace it had up to version 3.0.
 const SLEW: Partial<Record<Kind, number>> = {
-  xtc02:6, xcb01:4.2, t90:3.8, jltv:6, bradley:3.6, abrams:1.7, shilka:6, laser:6, pth152:1.7, himars:1.7, jammer:3.4, bunker:3, kilo:.8,
-  mi171:2.4, apache:2.8, ac130:2.4, lcs:3.6, burke:2.6, zumwalt:1.8,
+  xtc02:6, xcb01:2.1, t90:1.9, jltv:6, bradley:1.8, abrams:.85, shilka:3, laser:3, pth152:.85, himars:.85, jammer:1.7, bunker:1.5, kilo:.4,
+  mi171:1.2, apache:2.8, ac130:1.2, vuc2:2.3, gepard:2.3, lcs:1.8, burke:1.3, zumwalt:.9,
 };
 type Army = { cash: number; income: number; count: number; kills: number; losses: number };
 export type Relay = Point & {
@@ -147,7 +149,7 @@ export const productionLeft = (a: Actor) => a.queue.length
 // A homing round is reckoned in steps. Between them it flies a curve that
 // leaves every place in the direction it came from, so there are no corners.
 // A picture that takes longer than a step looks further back.
-function glide(s: Shot, delay: number, out?: { dx: number; dy: number; dz: number }) {
+function glide(s: Shot, delay: number) {
   const at = s.age+delay-STEP, track = s.track ?? [];
   let end = s.age, i = 0;
   while (at < end-STEP && end > STEP && track.length > i*3+3) { end -= STEP; i++; }
@@ -163,22 +165,10 @@ function glide(s: Shot, delay: number, out?: { dx: number; dy: number; dz: numbe
   }
   const fit = last > 1e-9 ? Math.sqrt(long/last) : 0;
   // The curve starts along the step before and ends along this one.
-  const a = t*(1-t)*(1-t), b = t*t*(3-2*t)+t*t*(t-1), da = (1-t)*(1-3*t), db = 6*t*(1-t)+3*t*t-2*t;
+  const a = t*(1-t)*(1-t), b = t*t*(3-2*t)+t*t*(t-1);
   s.x = start[0]+before[0]*fit*a+steps[0]*b;
   s.y = start[1]+before[1]*fit*a+steps[1]*b;
   s.z = start[2]+before[2]*fit*a+steps[2]*b;
-  if (out) {
-    out.dx = before[0]*fit*da+steps[0]*db;
-    out.dy = before[1]*fit*da+steps[1]*db;
-    out.dz = before[2]*fit*da+steps[2]*db;
-  }
-}
-// The way a homing round points at a moment of its flight.
-export function pointing(s: Shot, delay: number) {
-  const {x,y,z} = s, way = { dx:0, dy:0, dz:0 };
-  glide(s,delay,way);
-  s.x = x; s.y = y; s.z = z;
-  return way;
 }
 
 // How old a round looks. The picture shows what happened in the last step, like
@@ -244,7 +234,7 @@ export class Battle {
   readonly rankBonus: number;
   readonly relays: Relay[];
   readonly camps: Camp[];
-  readonly crates: (Point & { control: number; respawn: number })[];
+  readonly supplies: Supplies;
   // The crates of a gathering mission, which take the place of ordinary ones.
   readonly drops: Drops | null;
   // What a mission about more than bases and flags keeps track of.
@@ -265,7 +255,7 @@ export class Battle {
   // Upgrades that have just been finished. Other messages never replace them.
   news: { id: number; text: string; until: number }[] = [];
   readonly attacked = new Set<Actor>();
-  // Seconds in control, crates gathered or units evacuated.
+  // Seconds in control, crates of the mission taken or units evacuated.
   score: [number, number] = [0,0];
   // The enemy superweapon in a hunt.
   prize: Actor | null = null;
@@ -290,7 +280,7 @@ export class Battle {
     this.relays = this.field.sites.map(p => ({ ...p, guards: [], owner: null, contender: null, seconds: 0, contested: false }));
     this.camps = this.field.camps.map(p => ({ ...p, garrison: [], cleared: false }));
     this.drops = plan.goal.type === 'supply' && plan.goal.cargo ? new Drops(this,plan.goal.cargo) : null;
-    this.crates = this.drops ? [] : this.field.crates.map(p => ({ ...p, control: 0, respawn: 0 }));
+    this.supplies = new Supplies(this,!this.drops);
     this.factions = [setup.faction, setup.faction === 'kc' ? 'ld' : 'kc'];
     this.rankBonus = setup.rank * 3;
     this.ai = difficulty(plan.level);
@@ -478,6 +468,8 @@ export class Battle {
     // Dragging the preview through uncharted territory must not report
     // whether a base, river or forest is underneath the pointer.
     if (blocked && !this.explored(p,side)) return 'Không thể xây tại đây';
+    // One that nobody has found yet must not be given away either.
+    if (!blocked && this.supplies.list.some(c => c.known >> side & 1 && dist2(c,p) < (SPECS[kind].radius+1.4)**2)) return 'Vướng hòm tiếp tế';
     return blocked;
   }
 
@@ -671,6 +663,7 @@ export class Battle {
     }
     const destinations = formation(units,p,this.paths,this.actors);
     this.drops?.around(destinations);
+    this.supplies.around(destinations);
     for (const a of units) {
       const point = destinations.get(a)!;
       a.detour = a.board = null;
@@ -843,9 +836,6 @@ export class Battle {
     a.pushZ = Math.cos(turn)*speed;
     a.moving = true;
   }
-  // The guns of a gunship stick out of its left side.
-  bears(a: Actor, p: Point) { return a.kind !== 'ac130' || Math.abs(shortTurn(heading(a,p)-a.yaw-Math.PI/2)) < 1.15; }
-
   // Is there a unit on the bench right now? An upgrade takes the whole
   // workshop, and a new fighter waits for a free bay.
   working(a: Actor) {
@@ -946,33 +936,6 @@ export class Battle {
         }
         a.hp = Math.min(a.spec.hp, a.hp + heal * STEP * 6);
       }
-    }
-  }
-
-  private gather() {
-    for (const c of this.crates) {
-      if (c.respawn > this.time) continue;
-      let mask = 0;
-      for (const a of this.actors) if (a.side !== GUARD && a.spec.speed && !a.spec.air && dist2(a,c) < 2.5 ** 2)
-        mask |= 1 << a.side;
-      if (!mask) c.control = 0;
-      if (mask !== 1 && mask !== 2) continue;
-      const side = mask === 1 ? 0 : 1;
-      const hq = this.hqs[side];
-      c.control += (side ? -1 : 1) * (hq && ready(hq) ? 1.2 : 1) * .1;
-      if (Math.abs(c.control) < 1 - 1e-6) continue;
-      c.control = 0;
-      c.respawn = this.time + this.tempo.crate;
-      if (this.goal.type === 'supply') this.score[side]++;
-      if (!hq) {
-        // A raid cannot spend supplies. Its crates patch up the column.
-        for (const a of this.actors) if (a.side === side && a.spec.speed && dist2(a,c) < 16**2)
-          a.hp = Math.min(a.spec.hp,a.hp+a.spec.hp*.3);
-        if (!side) this.notify('Thùng quân y • +30% máu');
-        continue;
-      }
-      this.armies[side].cash += 120;
-      if (!side) this.notify('Thu gom thùng • +120');
     }
   }
 
@@ -1192,7 +1155,7 @@ export class Battle {
     return !!a.anchor && dist2(a.anchor,b) > (rangeOf(a,b)+b.radius+this.leash(a,a.anchor))**2;
   }
   private leash(a: Actor, anchor: Point) {
-    const post = this.relays.some(r => r.owner !== a.side && dist2(r,anchor) <= SITE_RADIUS**2) || !!this.drops?.spot && dist2(this.drops.spot,anchor) <= SITE_RADIUS**2;
+    const post = this.relays.some(r => r.owner !== a.side && dist2(r,anchor) <= SITE_RADIUS**2) || !!this.drops?.spot && dist2(this.drops.spot,anchor) <= SITE_RADIUS**2 || this.supplies.list.some(c => dist2(c,anchor) <= REACH**2);
     return post ? TETHER : SUPPORT_RANGE;
   }
 
@@ -1521,8 +1484,8 @@ export class Battle {
       }
       else this.regroup(a);
     }
-    // A gunship never stands still. It goes round and round, with its guns
-    // towards the middle.
+    // A gunship never stands still. It goes round and round, and the turrets
+    // under its belly look towards the middle.
     if (a.kind === 'ac130' && !a.moving) { this.circle(a,target && inRange ? target : null); steady = false; }
     // On its way to the one target it was sent after, or while only another
     // weapon reaches that, the main gun takes on whatever else is close.
@@ -1538,7 +1501,7 @@ export class Battle {
     a.mark = a.burst?.foe ?? foe ?? (s.group !== 0 && !spot && !fixed(a.kind) ? a.menace : null);
     const point = a.mark ?? spot ?? a.alarm, turn = this.track(a,point ? this.bearing(a,point) : this.rest(a));
     // Guns keep firing for a moment at a foe that has just slipped away.
-    const fits = !!gunTarget && !under(a,gunTarget) && this.bears(a,gunTarget) && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
+    const fits = !!gunTarget && !under(a,gunTarget) && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
       (gunTarget === a.lineOn || gunTarget === target ? this.clears(a,gunTarget) || this.time-a.lineSeen < HOLD : this.aims(a,gunTarget));
     // Stay down between shots, then rise once the field is quiet.
     if (steady || s.mobile) this.pose(a,fits || !!spot || this.time-a.lastFire < 1.6);
@@ -1581,7 +1544,7 @@ export class Battle {
     this.paths.refresh();
     for (const building of this.attacked) if (this.time - building.lastHit >= 4) this.attacked.delete(building);
     if (++this.tick % 6 === 0) {
-      this.gather();
+      this.supplies.look();
       this.supportHealing();
       this.updateVision();
       keepPosts(this);
@@ -1649,6 +1612,7 @@ export class Battle {
     this.recordSightings();
     this.capture();
     if (!this.secured && this.winner == null) this.drops?.step();
+    this.supplies.part();
     if (this.tick % 6 === 0) judge(this,6*STEP);
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {

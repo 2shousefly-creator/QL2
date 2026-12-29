@@ -21,6 +21,36 @@ const GIRTH = 1.7;
 // How far apart two crates in a row land, and how far from a flag.
 const APART = [27,75], OFF_FLAG = 8;
 
+// Moves whoever would come to stand on a crate at `s` to a free place beside it.
+export function clearOf(b: Battle, s: Point, girth: number, places: Map<Actor, Point>) {
+  for (const [a,p] of places) {
+    const clear = girth+a.box.bound*.85;
+    if (a.spec.air || dist2(p,s) >= clear**2) continue;
+    const ground = b.paths.of(a.kind), from = dist2(p,s) > .2 ? p : a, turn = Math.atan2(from.x-s.x,from.z-s.z);
+    let best: Point | null = null, room = -1;
+    for (let i=0;i<16;i++) {
+      const t = turn+(i%2 ? -1 : 1)*Math.ceil(i/2)*Math.PI/8, q = { x:s.x+Math.sin(t)*(clear+.3), z:s.z+Math.cos(t)*(clear+.3) };
+      if (!ground.open(q.x,q.z)) continue;
+      let gap = Infinity;
+      for (const [u,at] of places) if (u !== a) gap = Math.min(gap,Math.sqrt(dist2(at,q))-u.radius-a.radius);
+      if (gap > .2) { best = q; break; }
+      if (gap > room) { room = gap; best = q; }
+    }
+    if (best) places.set(a,{ ...p, ...best });
+  }
+}
+
+// And whoever is in its way steps aside.
+export function nudge(b: Battle, s: Point, girth: number) {
+  for (const a of b.actors) {
+    if (!a.spec.speed || a.spec.air || !alive(a) || Math.abs(a.x-s.x) > 7) continue;
+    const d = Math.sqrt(dist2(a,s)), over = girth-.3+a.box.bound*.7-d;
+    if (over <= 0) continue;
+    const t = d > .05 ? Math.atan2(a.x-s.x,a.z-s.z) : a.id, push = Math.min(over,.07), x = a.x+Math.sin(t)*push, z = a.z+Math.cos(t)*push;
+    if (b.paths.of(a.kind).open(x,z)) { a.x = x; a.z = z; }
+  }
+}
+
 export class Drops {
   // Plain values only: all of it goes into a saved match. `at` is the moment
   // the crate touches the ground. Its place is known once it is `live`.
@@ -57,37 +87,7 @@ export class Drops {
   exposes(a: Actor) { return this.landed && dist2(a,this.state) <= SITE_RADIUS**2; }
 
   // Nobody is sent to stand where the crate is, or is going to be.
-  around(places: Map<Actor, Point>) {
-    const {b,state:s} = this;
-    if (!s.live) return;
-    for (const [a,p] of places) {
-      const clear = GIRTH+a.box.bound*.85, ground = b.paths.of(a.kind);
-      if (a.spec.air || dist2(p,s) >= clear**2) continue;
-      const from = dist2(p,s) > .2 ? p : a, turn = Math.atan2(from.x-s.x,from.z-s.z);
-      let best: Point | null = null, room = -1;
-      for (let i=0;i<16;i++) {
-        const t = turn+(i%2 ? -1 : 1)*Math.ceil(i/2)*Math.PI/8, q = { x:s.x+Math.sin(t)*(clear+.3), z:s.z+Math.cos(t)*(clear+.3) };
-        if (!ground.open(q.x,q.z)) continue;
-        let gap = Infinity;
-        for (const [u,at] of places) if (u !== a) gap = Math.min(gap,Math.sqrt(dist2(at,q))-u.radius-a.radius);
-        if (gap > .2) { best = q; break; }
-        if (gap > room) { room = gap; best = q; }
-      }
-      if (best) places.set(a,{ ...p, ...best });
-    }
-  }
-
-  // And whoever is in its way steps aside.
-  private part() {
-    const {b,state:s} = this;
-    for (const a of b.actors) {
-      if (!a.spec.speed || a.spec.air || !alive(a)) continue;
-      const d = Math.sqrt(dist2(a,s)), over = GIRTH-.3+a.box.bound*.7-d;
-      if (over <= 0) continue;
-      const t = d > .05 ? Math.atan2(a.x-s.x,a.z-s.z) : a.id, push = Math.min(over,.07), x = a.x+Math.sin(t)*push, z = a.z+Math.cos(t)*push;
-      if (b.paths.of(a.kind).open(x,z)) { a.x = x; a.z = z; }
-    }
-  }
+  around(places: Map<Actor, Point>) { if (this.state.live) clearOf(this.b,this.state,GIRTH,places); }
 
   step() {
     const {b,state:s} = this, {time} = b;
@@ -98,7 +98,7 @@ export class Drops {
     }
     if (time < s.at) return;
     if (time-STEP < s.at) this.land();
-    this.part();
+    nudge(b,s,GIRTH);
     let mask = 0;
     for (const a of b.actors) if ((a.side === 0 || a.side === 1) && a.spec.speed && !a.spec.air && alive(a) && dist2(a,s) <= SITE_RADIUS**2) mask |= 1 << a.side;
     s.contested = mask === 3;

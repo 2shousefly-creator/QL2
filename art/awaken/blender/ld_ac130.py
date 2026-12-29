@@ -1,5 +1,5 @@
 """AC-130J Ghostrider: the stout body of a Hercules, a straight wing on its
-back with four six-bladed engines, and guns that look out of the left side."""
+back with four six-bladed engines, and two guns in turrets under its belly."""
 from kit import state
 state['clean'] = True
 from ld_fleet import *
@@ -59,34 +59,43 @@ for i, (s, x) in enumerate(((1, .98), (-1, .98), (1, 2.02), (-1, 2.02))):
         with placed(s * x, y, 1.1, roll=k * TAU / 6):
             solid([(a, r, b) for a, r, b in ((-.03, .07, -.012), (.03, .07, .012), (-.02, .26, -.012), (.06, .26, .012), (.02, .47, -.006), (.075, .45, .008), (-.03, .07, -.004), (.03, .07, .02), (-.02, .26, -.004), (.06, .26, .02), (.02, .47, .001), (.075, .45, .015))], blade)
             solid([(a, r, b) for a, r, b in ((.012, .43, -.008), (.076, .42, .009), (.03, .49, -.006), (.078, .47, .007), (.012, .43, .002), (.076, .42, .018), (.03, .49, .003), (.078, .47, .016))], hull_)
-bone('eye', (0, -.4, 2.0), 'body')
-cyl((0, -.3, 2.0), (0, -.44, 2.0), .1, graphite, n=16)
-ball(0, -.5, 2.0, .13, .13, .13, hull_, 18, 12)
-cyl((0, -.5, 2.1), (0, -.5, 2.14), .06, glow, n=14)
+bone('eye', (0, -.38, 2.14), 'body')
+cyl((0, -.28, 2.14), (0, -.38, 2.14), .09, graphite, n=16)
+ball(0, -.43, 2.14, .105, .105, .105, hull_, 18, 12)
+cyl((0, -.43, 2.21), (0, -.43, 2.25), .05, glow, n=14)
 bone('body')
-# The 105 mm looks out of the left door behind the wheels.
-solid([(a, y, z) for a in (.36, .455) for y, z in ((-.2, -.28), (-.2, -.86), (.2, -.28), (.2, -.86))], graphite, .01)
-solid([(a, y, z) for a in (.44, .462) for y, z in ((-.15, -.34), (-.15, -.8), (.15, -.34), (.15, -.8))], hole)
-bone('turret', (.36, 0, -.57), 'body')
-bone('gun', (.4, 0, -.57), 'turret')
-ball(.42, 0, -.57, .13, .14, .15, graphite, 14, 10)
-bone('barrel0', (.42, 0, -.57), 'gun', k=.24)
-cyl((.42, 0, -.57), (.78, -.06, -.57), .066, grey, .055, n=16)
-cyl((.76, -.057, -.57), (1.2, -.13, -.57), .044, graphite, .04, n=16)
-cyl((1.15, -.122, -.57), (1.27, -.142, -.57), .062, graphite, n=16, bevel=.006)
-cyl((1.269, -.1418, -.57), (1.273, -.1425, -.57), .036, hole, n=12)
-cyl((.45, .09, -.57), (.76, .04, -.57), .026, steel, n=10)
-mark(0, 0, 1.3, -.147, -.57, aim=(1, -.165, 0))
+# The 105 mm hangs in a turret under the belly, ahead of the wheels, and the
+# 30 mm in a smaller one behind them. At rest both of them look ahead.
+cyl((0, -.36, .66), (0, -.47, .66), .36, graphite, .33, n=30, bevel=.012)
+bone('turret', (0, -.47, .66), 'body')
+cyl((0, -.47, .66), (0, -.53, .66), .32, grey, .29, n=30, bevel=.01)
+for s in both:
+    solid([(s * a, y, z) for a in (.105, .19) for y, z in ((-.5, .44), (-.5, .9), (-.72, .56), (-.72, .8))], gull, .014)
+    cyl((s * .185, -.635, .68), (s * .2, -.635, .68), .06, graphite, n=14)
+bone('gun', (0, -.635, .68), 'turret')
+box(0, -.635, .62, .2, .16, .42, graphite, .02)
+for s in both:
+    cyl((s * .06, -.56, .5), (s * .06, -.56, 1.0), .026, steel, n=10)
+bone('barrel0', (0, -.635, .8), 'gun', k=.24)
+cyl((0, -.635, .8), (0, -.635, 1.2), .066, grey, .055, n=16)
+cyl((0, -.635, 1.18), (0, -.635, 1.66), .044, graphite, .04, n=16)
+cyl((0, -.635, 1.6), (0, -.635, 1.74), .062, graphite, n=16, bevel=.006)
+cyl((0, -.635, 1.739), (0, -.635, 1.743), .036, hole, n=12)
+mark(0, 0, 0, -.635, 1.77)
 bone('body')
-solid([(a, y, z) for a in (.38, .45) for y, z in ((-.16, 1.36), (-.16, .98), (.0, 1.36), (.0, .98), (-.24, 1.3), (-.24, 1.04))], graphite, .01)
-bone('ring1', (.4, -.1, 1.17), 'body')
-bone('tilt1', (.42, -.1, 1.17), 'ring1')
-ball(.42, -.1, 1.17, .09, .1, .1, graphite, 12, 9)
-cyl((.44, -.105, 1.17), (.94, -.19, 1.17), .022, graphite, .019, n=10)
+cyl((0, -.36, -.52), (0, -.46, -.52), .22, graphite, .2, n=24, bevel=.008)
+bone('ring1', (0, -.46, -.52), 'body')
+ball(0, -.47, -.52, .17, .12, .17, gull, 18, 10)
+for s in both:
+    solid([(s * a, y, z) for a in (.055, .095) for y, z in ((-.48, -.62), (-.48, -.4), (-.63, -.56), (-.63, -.46))], graphite, .008)
+bone('tilt1', (0, -.585, -.5), 'ring1')
+box(0, -.585, -.52, .1, .1, .26, graphite, .012)
+cyl((0, -.585, -.4), (0, -.585, .1), .024, graphite, .02, n=10)
 for i in range(4):
-    cyl((.56 + i * .05, -.125 - i * .0085, 1.17), (.578 + i * .05, -.128 - i * .0085, 1.17), .034, steel, n=10)
-cyl((.9, -.183, 1.17), (1.0, -.2, 1.17), .034, graphite, n=10)
-mark(1, 0, 1.03, -.205, 1.17, aim=(1, -.17, 0))
+    cyl((0, -.585, -.32 + i * .055), (0, -.585, -.3 + i * .055), .036, steel, n=10)
+cyl((0, -.585, .06), (0, -.585, .17), .036, graphite, n=10)
+cyl((0, -.585, .169), (0, -.585, .172), .02, hole, n=8)
+mark(1, 0, 0, -.585, .2)
 bone('gear', (0, -.36, 0), 'body')
 for s in both:
     for z in (.1, -.38):

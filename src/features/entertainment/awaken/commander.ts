@@ -6,7 +6,7 @@ import { alive, Battle, elevation, canHit, productionLeft, ready, upgradeOf, vis
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { hidden, targetsOf } from './rules';
-import { View, COS, SIN } from './view';
+import { View, COS, SIN, keepZoom, lastZoom } from './view';
 import { poseOf } from './warhead';
 import type { AudioBus } from './audio';
 import { Sightings } from './sightings';
@@ -20,6 +20,8 @@ export const GROUPS = 4;
 // How long a finger rests on the map before it draws a box, and how long it
 // may take to still count as a tap.
 const BOX_HOLD_MS = 350, SLOW_TAP_MS = 650;
+// How long the camera stays drawn back over the ruins of a superweapon.
+const AFTERMATH = 4;
 export type Placement = { kind: Base; spec: Profile; point: Point };
 
 export class Commander {
@@ -122,8 +124,11 @@ export class Commander {
   filling: number | null = null;
   // Where the camera is easing to. Any hand on the map takes over.
   private glide: Point | null = null;
-  // The silo whose missile the camera flies along with.
+  // The silo whose missile the camera flies along with. To show all of the
+  // blast it draws back as far as it can, and some time after the impact it
+  // returns to where the player had it. Whoever zooms by hand has the last word.
   chased: Actor | null = null;
+  private wide: { home: number; until: number } | null = null;
   // Keeps floating menus pinned to the ground between HUD refreshes.
   pin: (() => void) | null = null;
   placement: Placement | null = null;
@@ -186,6 +191,7 @@ export class Commander {
       saved.groups.slice(0,GROUPS).forEach((ids,i) => { this.groups[i] = this.b.actors.filter(a => ids.includes(a.id) && !this.groups.some(g => g.includes(a))); });
     } else {
       const {homes} = this.b.field;
+      this.view.zoom = lastZoom() ?? this.view.zoom;
       this.view.x = homes[0].x+5*this.b.field.facing(0);
       this.view.z = homes[0].z;
     }
@@ -194,7 +200,7 @@ export class Commander {
   save() {
     const {b,view} = this;
     if (b.winner != null) return false;
-    return storeMatch({ battle:freeze(b), view:{x:view.x,z:view.z,zoom:view.zoom}, groups:this.groups.map(g => g.map(a => a.id)) });
+    return storeMatch({ battle:freeze(b), view:{x:view.x,z:view.z,zoom:this.wide?.home ?? view.zoom}, groups:this.groups.map(g => g.map(a => a.id)) });
   }
 
   saveGroup(i: number) {
@@ -280,7 +286,17 @@ export class Commander {
   look(p: Point) { this.chased = null; this.glide = { x:p.x, z:p.z }; }
 
   // Ride along with a missile from its silo to where it hits.
-  chase(a: Actor) { this.chased = this.chased === a ? null : a; this.refresh(); }
+  chase(a: Actor) {
+    this.chased = this.chased === a ? null : a;
+    if (this.chased) this.wide = { home:this.wide?.home ?? this.view.zoom, until:Infinity };
+    else if (this.wide) this.wide.until = 0;
+    this.refresh();
+  }
+  // The player has set the zoom by hand, which is the one to remember.
+  private zoomed() {
+    this.wide = null;
+    keepZoom(this.view.zoom);
+  }
 
   // The device was turned. Drop any half-made gesture and keep what the
   // player was working on inside the reshaped view.
@@ -530,7 +546,12 @@ export class Commander {
   drive(dt: number) {
     const v = this.view, silo = this.chased;
     if (silo) {
-      if (this.touches.size || !silo.cast) { this.chased = null; this.refresh(); }
+      const pushed = this.dragged && this.touches.size === 1;
+      if (pushed || !silo.cast) {
+        this.chased = null;
+        if (this.wide) this.wide.until = pushed ? 0 : this.b.time+AFTERMATH;
+        this.refresh();
+      } else if (silo.spec.gun !== 'nuke') this.glide = { x:silo.cast.x, z:silo.cast.z };
       else {
         // It stays a little behind the middle, with the way ahead in sight.
         const p = poseOf(silo,silo.cast,this.b.time), lead = clamp(v.width/v.scale*.14,2,8);
@@ -543,6 +564,12 @@ export class Commander {
       const step = 1-Math.exp(-dt*(silo ? 5 : 9)), x = v.x, z = v.z;
       v.pan(x+(goal.x-x)*step,z+(goal.z-z)*step);
       if (Math.hypot(v.x-x,v.z-z) < .02) this.glide = null;
+    }
+    const {wide} = this;
+    if (wide && !this.touches.size && !this.paused) {
+      const back = this.b.time >= wide.until;
+      v.updateZoom(v.zoom*((back ? wide.home : v.widest)/v.zoom)**(1-Math.exp(-dt*(back ? 3.2 : 2.2))));
+      if (back && Math.abs(v.zoom/wide.home-1) < .004) { v.updateZoom(wide.home); this.wide = null; }
     }
     this.scrollPreview(dt);
   }
@@ -821,6 +848,7 @@ export class Commander {
         if (this.touches.size === 2) {
           const mid = middle();
           v.updateZoom(this.zoom * span() / this.pinch);
+          this.zoomed();
           v.pan(this.origin.x - (mid.x - v.width / 2) / v.scale, this.origin.z - (mid.y - v.height / 2) / (v.scale * SIN));
         }
         return;
@@ -863,7 +891,9 @@ export class Commander {
       e.preventDefault();
       this.cancelHold();
       this.previousTap = this.glide = null;
-      if (!this.paused) v.updateZoom(v.zoom * Math.exp(-e.deltaY * .00125), e.offsetX, e.offsetY);
+      if (this.paused) return;
+      v.updateZoom(v.zoom * Math.exp(-e.deltaY * .00125), e.offsetX, e.offsetY);
+      this.zoomed();
     }, { ...opts, passive: false });
     const jump = (e: PointerEvent) => {
       if (this.paused) return;

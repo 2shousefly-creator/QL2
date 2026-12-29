@@ -1,6 +1,6 @@
 """Gepard 3.9, the guided missile frigate: a long slim hull, one block of
 sloping superstructure under the dome of its radar, a rapid gun on the bow,
-the Palma mount behind it and eight missile tubes laid crosswise amidships."""
+the Palma mount behind it and eight missile tubes amidships that look ahead."""
 from kc_fleet import *
 from hulls import *
 
@@ -88,21 +88,22 @@ for s in both:
     box(s * .44, .6, -1.7, .12, .14, .3, pale, .01)
 cylinder_pad = pad_deck(-2.46, .475, .4, cream, cream)
 badge(0, 1.245, .16, .1, ring_=False)
-# Kh-35 tubes in two crossed banks of four, tipped up over either beam.
+# Kh-35 tubes in two banks of four, tipped up and looking ahead past the mast.
 for i, s in enumerate((1, -1)):
-    z0 = -.66 - .3 * i
     for j in range(4):
-        z, y = z0 - (j % 2) * .13, .64 + (j // 2) * .13
-        a, b = Vector((-s * .42, y - .02, z)), Vector((s * .52, y + .34, z))
+        x, y = .27 + (j % 2) * .135, .6 + (j // 2) * .135
+        a, b = Vector((s * x, y, -1.34)), Vector((s * (x + .07), y + .42, -.42))
         o = (b - a).normalized()
         cyl(tuple(a), tuple(b), .058, plain, n=14)
         for t in (.08, .34, .66, .9):
             c = a.lerp(b, t)
             cyl(tuple(c - o * .014), tuple(c + o * .014), .066, dark, n=14)
         cyl(tuple(b), tuple(b + o * .02), .064, red, .05, n=14)
+        cyl(tuple(b + o * .018), tuple(b + o * .022), .046, hole, n=12)
         mark(0, 2 * j + i, *(b + o * .03), aim=o)
-    solid([(s * a, y, z) for a in (-.3, -.24) for y, z in ((.5, z0 + .08), (.62, z0 + .06), (.5, z0 - .2), (.62, z0 - .19))] , dark, .006)
-    solid([(s * a, y, z) for a in (.24, .32) for y, z in ((.5, z0 + .08), (.86, z0 + .06), (.5, z0 - .2), (.86, z0 - .19))], dark, .006)
+    for z, h in ((-1.2, .58), (-.62, .82)):
+        solid([(s * a, y, z + d) for a in (.2, .5) for y in (.5, h) for d in (-.03, .03)], dark, .006)
+    solid([(s * a, y, z) for a in (.18, .24, .49, .52) for y, z in ((.5, -1.34), (.5, -.5), (.54, -1.34), (.54, -.5))], plain, .006)
 # 76 mm gun in its faceted cupola.
 bone('ring1', (0, .74, 1.5), 'body')
 cyl((0, .66, 1.5), (0, .76, 1.5), .24, dark, n=24)

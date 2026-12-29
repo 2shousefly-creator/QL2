@@ -114,7 +114,7 @@ export class Plumes {
           float rim=1.-across*across, tip=smoothstep(0.,1.,clamp(k.w,0.,1.));
           float deep=exp(-x*x*3.6)*rim*rim*(3.-2.*rim);
           float thick=deep*mix(1.,.18+1.6*grain,.3+.55*open);
-          float left=1.-age, alpha=(1.-exp(-thick*abs(c.a)*2.6))*tip*left*sqrt(left);
+          float left=1.-age, alpha=(1.-exp(-thick*abs(c.a)*2.6))*tip*smoothstep(0.,.55,left);
           if(alpha<.003) discard;
           vec3 rgb=c.rgb*(.84+.17*k.x*x+.3*(grain-.5)+.07*deep);
           float burn=abs(k.z)*exp(-k.y*30.)*(.3+.7*deep);

@@ -36,7 +36,7 @@ exports.open = async ({ m = 0, f = 'kc', w = 844, h = 390, dpr = 1, lobby = fals
     const d = new Date(), won = Array(m).fill(1);
     localStorage.setItem('ql2.awaken.advice.v1', [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'));
     localStorage.getItem('ql2.awaken.career.v2') || localStorage.setItem('ql2.awaken.career.v2',
-      JSON.stringify({ faction:f, stars:9999, researchVersion:2, saga:3, reach:{ kc:m, ld:m }, medals:{ kc:won, ld:won } }));
+      JSON.stringify({ faction:f, stars:9999, researchVersion:2, saga:4, reach:{ kc:m, ld:m }, medals:{ kc:won, ld:won } }));
     Element.prototype.requestFullscreen = () => Promise.reject(new Error('off'));
   }, [m, f]);
   const p = await c.newPage(); p.setDefaultTimeout(40000);
@@ -227,6 +227,9 @@ cd $S && /home/user/QL2/node_modules/.bin/esbuild do.ts --bundle --platform=node
 
 ## Bẫy đã gặp
 
+- Vòng lặp game **dừng hẳn** khi `cmd.paused`. Đặt `paused = true` ở một lần gọi rồi `false` ở lần gọi sau thì trận đứng im mãi: hoặc bật lại ngay trong cùng một `g.run`, hoặc đừng tạm dừng, hoặc bấm nút Tiếp tục.
+- Mức zoom được nhớ giữa các trận (`ql2.awaken.view.v1`), nên hai lần chụp có thể khác khung hình.
+- Muốn xem cảnh nằm ngoài tầm nhìn: `cmd.b.recon.mask.fill(255)` trước mỗi khung.
 - Mỗi lệnh chỉ nên chạy khoảng 1 phút, tối đa 2–3 trình duyệt cùng lúc; nhiều hơn là hết giờ chờ.
 - Đồ họa chạy bằng phần mềm (SwiftShader): **đừng kết luận FPS** từ đây, chỉ so tương đối hai bản trên cùng máy.
 - Muốn giết đơn vị thì gây sát thương bằng `hurt` hoặc để quân bắn; đặt `hp = 0` sẽ bỏ qua cảnh chết và luật thắng thua.

@@ -5,9 +5,10 @@ import type { Actor } from './battle';
 // of the pit, bends over at a height that is still on the screen and comes
 // down on the mark, so that the player can follow all of it.
 type Cast = NonNullable<Actor['cast']>;
-// The body as it stands in the silo: its middle, half its length and how far
-// it climbs before it starts to lean over.
-export const TALL = .95, HALF = (NOSE-BELLS)/2*TALL, MIDDLE = BELLS*TALL+HALF, CLIMB = 3.6;
+// The body of the missile: its middle above its own foot, half its length, how
+// deep it stands in the shaft with nothing but the head outside, and how far it
+// climbs before it starts to lean over.
+export const TALL = .95, HALF = (NOSE-BELLS)/2*TALL, MIDDLE = BELLS*TALL+HALF, DEEP = 4.75, CLIMB = 6;
 const RISE = 28, FALL = 52;
 
 export interface Pose { x: number; y: number; z: number; dx: number; dy: number; dz: number; pace: number; way: number }
@@ -20,7 +21,7 @@ function courseOf(a: Point, cast: Cast): Course {
   const dx = cast.x-a.x, dz = cast.z-a.z, far = Math.hypot(dx,dz) || 1, ux = dx/far, uz = dz/far;
   // Up, over in a wide turn and level at the top, then down in one long sweep.
   // Close by there is no room for that, so it flies past and comes back.
-  const foot = MIDDLE+CLIMB, top = clamp(15+far*.06,16,18.5), turn = clamp(far*.4,8,12), rest = far-turn;
+  const low = MIDDLE-DEEP*TALL, foot = low+CLIMB, top = clamp(15+far*.06,16,18.5), turn = clamp(far*.4,8,12), rest = far-turn;
   const out = turn+Math.max(6,rest*.5), back = far-Math.min(rest*.22,6)+Math.max(0,12-rest)*.4;
   const at = new Float64Array((RISE+FALL+2)*4);
   let n = 0;
@@ -29,7 +30,7 @@ function courseOf(a: Point, cast: Cast): Course {
     at[k] = x; at[k+1] = y; at[k+2] = z;
     at[k+3] = n++ ? at[k-1]+Math.hypot(x-at[k-4],y-at[k-3],z-at[k-2]) : 0;
   };
-  put(0,MIDDLE);
+  put(0,low);
   for (let i=0;i<=RISE;i++) { const r = i/RISE*Math.PI/2; put(turn*(1-Math.cos(r)),foot+(top-foot)*Math.sin(r)); }
   for (let i=1;i<=FALL;i++) {
     const t = i/FALL, u = 1-t, p = u*u*u, q = 3*u*u*t, r = 3*u*t*t, d = t*t*t;
@@ -42,13 +43,13 @@ function courseOf(a: Point, cast: Cast): Course {
   return course;
 }
 
-// Every flight is the same: a slow lift-off, power that builds up over a few
-// seconds and then an even cruise. A far target therefore does not make the
-// missile faster, it makes it leave earlier, so that it hits at zero. Only
-// from one corner of the map to the other it has to hurry a little.
-const CRUISE = 36, SPOOL = 4.6, POWER = 1.4, RUN = CRUISE*SPOOL/(POWER+1), LONGEST = STRIKE_WARNING-.3;
-const after = (way: number) => way < RUN ? SPOOL*(Math.max(0,way)/RUN)**(1/(POWER+1)) : SPOOL+(way-RUN)/CRUISE;
-const reached = (t: number) => t < SPOOL ? RUN*(Math.max(0,t)/SPOOL)**(POWER+1) : RUN+CRUISE*(t-SPOOL);
+// Every flight is the same: it leaves the shaft slowly, heaves itself up and
+// goes on gaining speed all the way into the target. A far target therefore
+// makes it leave earlier, so that it hits at zero. Only from one corner of the
+// map to the other it has to hurry a little.
+const PULL = .4, POWER = 2.7, LONGEST = STRIKE_WARNING-.3;
+const after = (way: number) => (Math.max(0,way)/PULL)**(1/POWER);
+const reached = (t: number) => PULL*Math.max(0,t)**POWER;
 
 // Seconds from the moment the engines light to the hit.
 export const airtime = (a: Point, cast: Cast) => courseOf(a,cast).time;
@@ -68,7 +69,7 @@ const tail: [number,number,number] = [0,0,0], tip: [number,number,number] = [0,0
 export function poseOf(a: Point, cast: Cast, now: number, out: Pose = still()) {
   const {long,time,haste} = courseOf(a,cast), t = clamp(now-cast.end+time,0,time)*haste;
   poseAt(a,cast,Math.min(long,reached(t)),out);
-  out.pace = CRUISE*Math.min(1,t/SPOOL)**POWER*haste;
+  out.pace = PULL*POWER*t**(POWER-1)*haste;
   return out;
 }
 export function poseAt(a: Point, cast: Cast, way: number, out: Pose) {
@@ -113,3 +114,19 @@ export function rising(a: Point, cast: Cast | null, now: number) {
   return way < CLIMB ? way : Infinity;
 }
 const scratch = still();
+
+// What the works round a superweapon are doing. The order shuts the shaft, and
+// behind closed doors the charge is made. Shortly before it is ready they open
+// again and it comes up: `shut`, `risen` and `work` say how far, `made` how
+// much of the charge there is.
+export const OPENING = 7.5;
+const smooth = (t: number) => { const k = clamp(t,0,1); return k*k*(3-2*k); };
+export function works(a: Actor) {
+  if (!a.armed) return { shut:0, risen:0, work:0, made:0 };
+  if (a.cast || a.cooldown <= 0) return { shut:0, risen:1, work:0, made:1 };
+  const left = a.cooldown, since = Math.max(0,a.spec.cycle-left);
+  return { shut:Math.min(smooth((since-.9)/2.8),smooth((left-3.6)/3.4)), risen:1-smooth(left/4),
+    work:Math.min(smooth((since-3.2)/1.6),smooth((left-OPENING)/1.4)), made:clamp(since/a.spec.cycle,0,1) };
+}
+// Which way the service crane over the doors looks while it works.
+export const craneAt = (now: number) => .24*Math.sin(now*.55)+.1*Math.sin(now*1.31);

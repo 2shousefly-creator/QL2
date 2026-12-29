@@ -1,6 +1,6 @@
 # Awaken – sổ tay hiệu ứng, ánh sáng, bản đồ (học từ video)
 
-Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts Games) người dùng gửi, bản 640×360, soi từng khung 1/30 giây rồi quay Awaken V3.0 cùng kiểu cảnh để so. Đây là **kiến thức tham khảo, không phải quyết định của người dùng**: khi trái với `quyet-dinh.md` thì `quyet-dinh.md` thắng. Số đo từ video nén nên chỉ đúng tương đối. Học cách làm, không chép hình của họ.
+Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts Games) người dùng gửi, bản 640×360, soi từng khung 1/30 giây rồi quay Awaken cùng kiểu cảnh để so. Người dùng đã chọn video này làm **chuẩn chất lượng cháy nổ và khói** (không lấy giao diện). Khi trái với `quyet-dinh.md` thì `quyet-dinh.md` thắng. Số đo từ video nén nên chỉ đúng tương đối. Học cách làm, không chép hình của họ.
 
 ## Vụ nổ: một chuỗi 6 nhịp, không phải một quả cầu sáng
 
@@ -39,20 +39,17 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 - Vách đá xếp tầng dẫn đường: tạo lối hẹp, đất cao, chỗ phục kích. Cây bụi, thùng, xác bám chân vách, không rải đều.
 - Sương mù rìa mềm, màu nâu tối; lửa gần rìa làm nó ửng đỏ.
 
-## Awaken V3.0 đang kém ở đâu, sửa ở đâu
+## Đã đưa vào game ở V3.1
 
-| Bệnh thấy khi so | Chỗ sửa |
+| Bệnh của V3.0 | Đã sửa thế nào |
 |---|---|
-| Vệt tên lửa mỏng, xám, gần như mất khi nhìn xa | hàm `smoke` trong `missiles.ts`, độ mờ trong shader của `plumes.ts` |
-| Vòng sáng tròn quanh vụ nổ (giống hào quang, thứ người dùng không thích) | `WAVE` trong `burst`, `ring` trong `boom` (`effects.ts`) |
-| Quầng sáng trắng xóa mất hình lửa, che xe | hai `HALO` đầu của `burst` và `boom` |
-| Khói tan sau khoảng 0,7 s, đất sạch trơn ngay | `linger`, `veil`. `veil` ngắn là **cố ý** để thấy lại mục tiêu: đẩy khói lên cao và ra sau, đừng chỉ kéo dài |
-| Lửa liếm dọc như bếp, không có múi | tấm `blast` nướng sẵn: phải dựng lại bằng `volumes.py`, chỉnh số trong code không cứu được |
+| Vệt tên lửa mỏng, xám, mất khi nhìn xa | `smoke` trong `missiles.ts`: khói trắng, đặc, gần như không nở. `plumes.ts`: giữ nguyên độ đậm rồi mới tan (`smoothstep`) |
+| Lửa không có múi | Nướng lại `blast`, `air` bằng `volumes.py` (`LOBE`): múi súp lơ, khe tối, sau cùng chỉ còn sợi than trong khói đen |
+| Vòng hào quang, quầng trắng xóa | Bỏ vòng sáng, bớt quầng; chớp gai một khung đầu |
+| Khói tan quá nhanh | Khói đẩy lên cao và ra sau, sống lâu hơn mà không che mục tiêu |
+| Vật trang trí rải đều khắp bản đồ | `nature.ts`, `litter.ts`: dồn về chân vách, phế tích |
 
-**Đã thử trên bản nháp, chưa đưa vào game** (quay thấy tốt hơn hẳn, chưa tinh chỉnh):
-
-- Tên lửa: `size` ×1,75 · `swell` ×0,5 · `life` ×1,1 · `opacity` 1,9 · màu `0xf4efe8` · `heat` ×0,6; trong `plumes.ts` thay `left*sqrt(left)` bằng `smoothstep(0.,.55,left)`; thêm đốm `0xfff3cf` ở đuôi lửa. Loạt rocket trực thăng thành quá rối → rocket nhỏ phải để vệt ngắn và nhạt hơn.
-- Nổ: thêm 6 `jet` trắng sống 0,06 s làm chớp gai, bỏ `WAVE` và `ring`, giảm hai `HALO` còn khoảng 2/3; `heat` theo tuổi: ×1,5 trong 16% đầu rồi giảm dần về ×0,42; thêm 3 cụm khói sống lâu hơn 1,1 s.
+Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như không khói; nhiều quả nổ sát nhau phải chia sáng.
 
 ## Tự kiểm trước khi báo xong hiệu ứng
 

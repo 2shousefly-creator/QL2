@@ -11,13 +11,13 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Đi lại | `navigation.ts` (đường đi), `contacts.ts` (va chạm, đội hình) |
 | Tầm nhìn | `sight.ts`, `recon.ts`, `fog.ts`, `sightings.ts` |
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
-| Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng), `legacy.ts` (chiến dịch cũ) |
+| Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
 | Bản đồ | `fields.ts` (bố cục), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
 | Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts` |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `QuickActions.tsx`, `Lobby.tsx`, `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
-| Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`; hiệu ứng xem `asset-vfx.md` |
+| Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
 
 ## Đơn vị đo và cách tính
 
@@ -36,10 +36,11 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - `arsenal.ts`: `ROSTER`, `SPECS`, `GIRTH`, `TALL`, `VIEW`, `CHARGES`
 - `battle.ts` `SLEW` · `combat.ts` `PACE`, `ARC`, `RINGS`, `lofts` và các luật ghi thẳng tên loại · `ballistics.ts` `THRUST` · `navigation.ts` `BROAD` · `worth.ts` `FIXED`
 - `motion.ts` `SHOVE`, `RAISE`, `SWING`, `HIGH`, `REST`, `STYLES`
-- `effects.ts` `TRACERS`, `FUMES` · `missiles.ts` `MISSILES` · `scene.ts` `FLUES` · `skins.ts` `GARRISON`, `AXLES` · `wake.ts` · `showroom.ts` `FLEET`, `BEARINGS`
+- `arsenal.ts` `HEAVY` · `contacts.ts` `TURNING` · `effects.ts` `TRACERS`, `FUMES` · `missiles.ts` `MISSILES` · `scene.ts` `FLUES` · `skins.ts` `GARRISON`, `AXLES` · `wake.ts` · `showroom.ts` `BEARINGS`
+- Bệ phóng siêu vũ khí: chuyển động nắp hầm, lò nạp nằm ở `motion.ts`, giờ giấc ở `warhead.ts`/`warheads.ts`, khói lửa sản xuất ở `effects.ts` (`enrich`, `accelerate`). Cả ba cùng tính theo tiến độ sản xuất, không có trạng thái riêng để lưu.
 - Theo ô: `campaign.ts` `STYLES.roster`, `steward.ts`, `enemy.ts`, `objectives.ts` `SLOT`, `lessons.ts` `prey`; quân gác trong `rules.ts`
 - `lessons.ts` `LESSONS`, `journeys.ts` (`star`, lời dẫn), kịch bản truyện nếu có nhắc tên
-- `career.ts` `FORMER`: nối tên cũ sang tên mới để người chơi **không mất nghiên cứu**
+- Đổi tên đơn vị thì phải nối tên cũ sang tên mới trong `loadCareer()` (`career.ts`) để người chơi **không mất nghiên cứu**
 - `pack.mjs`: `guards`, `troops`; model, `mounts.ts`, ảnh đại diện
 
 ## Nhiệm vụ và kịch bản
@@ -52,16 +53,24 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 **`career.ts` – tiến độ (`ql2.awaken.career.v2`)**
 
-- `SAGA` (đang là 3) là số của cốt truyện. Save có số khác thì **chỉ huy chương và màn đã mở quay về đầu**; quân hàm, sao, nghiên cứu, số trận thắng giữ nguyên, tiến độ cũ cất trong `trail`. Chỉ tăng khi người dùng yêu cầu làm lại tiến độ.
-- `FORMER` chuyển nghiên cứu từ tên đơn vị cũ sang mới. `archive` giữ dữ liệu của hệ nghiên cứu trước đó. Đừng xóa hai phần này.
+- `SAGA` (đang là 4). Save có số khác thì **về lại từ đầu**: sao, quân hàm, nghiên cứu, huy chương, màn đã mở (người dùng yêu cầu ở V3.1). Phe đang chọn và số trận giữ nguyên; toàn bộ thứ bị reset cất trong `trail`, không đọc lại. Chỉ tăng khi người dùng yêu cầu làm lại tiến độ.
+- `trail` và `archive` giữ dữ liệu cũ. Đừng xóa.
 
 **`snapshot.ts` – trận dở (`ql2.awaken.match.v1`)**
 
 - Lưu trạng thái, không lưu chỉ số: chỉ số dựng lại từ bảng hiện tại và nghiên cứu, nên đổi cân bằng thì trận dở vẫn chơi tiếp được.
 - Thêm trường vào `Actor`: đặt giá trị mặc định trong `laterState()` (`combat.ts`). Thêm trường vào `Battle`: đưa vào `plain` hoặc cả `freeze` lẫn `thaw`.
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
-- `EDITION` (`campaign.ts`, đang là 10): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
+- `EDITION` (`campaign.ts`, đang là 11): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.
+
+**`view.ts` – mức zoom (`ql2.awaken.view.v1`)**: `{ zoom }`, ghi khi người chơi dừng zoom. Mức tự lùi ra lúc theo dõi siêu vũ khí không được ghi.
+
+## Kiểm tra kiểu
+
+Chỉ làm khi cần, build là đủ để phát hành. `npx tsc -p .` **dừng ngay ở lỗi cú pháp có sẵn** trong `khong_kich/airCombatTypes.ts` (dòng 29) nên không báo gì về Awaken, dù nhìn như sạch lỗi. Muốn kiểm tra thật thì viết một `tsconfig` tạm ngoài repo, `extends` cái của repo và chỉ `include` thư mục `awaken`. Bản V3.1 còn 27 lỗi kiểu cũ, không ảnh hưởng khi chạy.
+
+Hằng số tính ngay lúc tải file **không được dùng `STEP`** của `battle.ts` nếu `battle.ts` có import file đó: import vòng làm game không mở được, mà build vẫn qua.
 
 ## UI
 

@@ -49,6 +49,7 @@ Nằm trong `localStorage`, không đi qua `src/storage`:
 | `ql2.awaken.career.v2` | quân hàm, sao, nghiên cứu, huy chương, màn đã mở |
 | `ql2.awaken.match.v1` | một trận đang chơi dở |
 | `ql2.awaken.all.v1` | nhóm quân được gọi bằng nút "Tất Cả" |
+| `ql2.awaken.view.v1` | mức zoom cuối cùng |
 | `ql2.awaken.advice.v1` | ngày đã tắt bảng khuyên xoay ngang |
 | `ql2.awaken.records.v1` | bản V0.1, chỉ đọc |
 
@@ -56,7 +57,7 @@ Không đổi tên, không xóa. Hai số cần hiểu trước khi đụng: `SA
 
 ## Tình trạng hiện tại
 
-Bản đang chạy trên production: **V3.0** (30 đơn vị mới, 100 màn mới mỗi phe, bỏ hệ số khắc chế). Không có tính năng nào làm dở.
+Bản đang chạy trên production: **V3.1** (làm lại cháy nổ, khói, tên lửa, laser; hòm tiếp tế ngẫu nhiên; bệ siêu vũ khí hoạt động; đơn vị nặng chậm gấp đôi; reset tiến độ về đầu). Không có tính năng nào làm dở.
 
 Điểm còn mở, chưa ai yêu cầu làm:
 

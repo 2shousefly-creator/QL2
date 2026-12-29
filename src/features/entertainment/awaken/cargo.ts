@@ -252,6 +252,47 @@ function lines() {
 const SHORT = 1.5, CHUTE = 7.2;
 const amber = new T.Color('#ffc24d'), sides = { kc: new T.Color('#ff5b48'), ld: new T.Color('#4fb4ff') };
 
+// The ring somebody has to stand in to take what lies in the middle.
+export const ringMaterial = () => new T.ShaderMaterial({
+  transparent:true, depthWrite:false,
+  uniforms:{ clock:{ value:0 }, left:{ value:0 }, done:{ value:0 }, warn:{ value:0 }, hot:{ value:0 }, dim:{ value:1 }, tint:{ value:new T.Color() }, other:{ value:new T.Color() } },
+  vertexShader:'varying vec2 at; void main(){ at=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader:`
+    uniform float clock, left, done, warn, hot, dim;
+    uniform vec3 tint, other;
+    varying vec2 at;
+    void main(){
+      float d=length(at), px=fwidth(d), turn=atan(at.x,-at.y)/6.28318+.5;
+      turn=fract(.5-turn);
+      if(d>1.08) discard;
+      float beat=.5+.5*sin(clock*5.);
+      float dash=smoothstep(.34,.4,abs(fract(turn*24.+clock*.35)-.5)*2.);
+      float rim=(1.-smoothstep(px,px*2.2,abs(d-.985)-.011))*mix(1.,dash,warn);
+      float haze=smoothstep(.55,1.,d)*step(d,.985)*.2;
+      float band=1.-smoothstep(px,px*2.,abs(d-.9)-.022);
+      float gone=mix(done,left,warn), arc=band*step(turn,gone), rail=band*.2*max(warn,step(.001,done));
+      float leaf=abs(fract(turn*4.+.5)-.5);
+      float wing=step(leaf*d,.075)*smoothstep(.3,.36,d)*(1.-smoothstep(.78,.84,d));
+      float chevron=(1.-smoothstep(.1,.16,abs(fract(d*4.2+clock*.9-leaf*d*5.)-.5)))*wing*warn;
+      vec2 q=vec2(at.x+at.y,at.x-at.y)*.7071;
+      float spot=(1.-smoothstep(px,px*2.,min(abs(q.x),abs(q.y))-.022))*step(d,.2)*warn;
+      vec3 c=mix(tint,other,hot*step(.5,fract(turn*12.+clock*.5)));
+      float a=rim*.95+haze*(1.+hot*beat)+arc+rail+chevron*.8+spot*(.55+.45*beat);
+      if(a<.01) discard;
+      gl_FragColor=vec4(c*(1.+arc*.25),min(1.,a)*.92*dim);
+      #include <colorspace_fragment>
+    }`,
+});
+// Its colours: amber while nobody has it, else of whoever is about to take it.
+export function paintRing({uniforms:u}: T.ShaderMaterial, b: Battle, now: number, side: 0 | 1 | null, done: number, contested: boolean) {
+  const own = sides[b.factions[0]], foe = sides[b.factions[1]];
+  u.clock.value = now;
+  u.done.value = side == null ? 0 : clamp(done,0,1);
+  u.hot.value = Number(contested);
+  u.tint.value.copy(contested ? own : side == null ? amber : side ? foe : own);
+  u.other.value.copy(foe);
+}
+
 export class Shipment {
   private crate = new T.Group();
   private raft: T.Mesh;
@@ -278,36 +319,7 @@ export class Shipment {
     mesh(lines(),material,this.chute,false);
     // Warning, waiting, being taken or fought over. Lies on the ground below
     // everybody who stands on it.
-    this.ring = new T.Mesh(new T.PlaneGeometry(2.2,2.2).rotateX(-Math.PI/2),new T.ShaderMaterial({
-      transparent:true, depthWrite:false,
-      uniforms:{ clock:{ value:0 }, left:{ value:0 }, done:{ value:0 }, warn:{ value:0 }, hot:{ value:0 }, tint:{ value:new T.Color() }, other:{ value:new T.Color() } },
-      vertexShader:'varying vec2 at; void main(){ at=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader:`
-        uniform float clock, left, done, warn, hot;
-        uniform vec3 tint, other;
-        varying vec2 at;
-        void main(){
-          float d=length(at), px=fwidth(d), turn=atan(at.x,-at.y)/6.28318+.5;
-          turn=fract(.5-turn);
-          if(d>1.08) discard;
-          float beat=.5+.5*sin(clock*5.);
-          float dash=smoothstep(.34,.4,abs(fract(turn*24.+clock*.35)-.5)*2.);
-          float rim=(1.-smoothstep(px,px*2.2,abs(d-.985)-.011))*mix(1.,dash,warn);
-          float haze=smoothstep(.55,1.,d)*step(d,.985)*.2;
-          float band=1.-smoothstep(px,px*2.,abs(d-.9)-.022);
-          float gone=mix(done,left,warn), arc=band*step(turn,gone), rail=band*.2*max(warn,step(.001,done));
-          float leaf=abs(fract(turn*4.+.5)-.5);
-          float wing=step(leaf*d,.075)*smoothstep(.3,.36,d)*(1.-smoothstep(.78,.84,d));
-          float chevron=(1.-smoothstep(.1,.16,abs(fract(d*4.2+clock*.9-leaf*d*5.)-.5)))*wing*warn;
-          vec2 q=vec2(at.x+at.y,at.x-at.y)*.7071;
-          float spot=(1.-smoothstep(px,px*2.,min(abs(q.x),abs(q.y))-.022))*step(d,.2)*warn;
-          vec3 c=mix(tint,other,hot*step(.5,fract(turn*12.+clock*.5)));
-          float a=rim*.95+haze*(1.+hot*beat)+arc+rail+chevron*.8+spot*(.55+.45*beat);
-          if(a<.01) discard;
-          gl_FragColor=vec4(c*(1.+arc*.25),min(1.,a)*.92);
-          #include <colorspace_fragment>
-        }`,
-    }));
+    this.ring = new T.Mesh(new T.PlaneGeometry(2.2,2.2).rotateX(-Math.PI/2),ringMaterial());
     this.ring.renderOrder = -1.4;
     this.ring.frustumCulled = false;
     this.ring.scale.set(SITE_RADIUS,1,SITE_RADIUS);
@@ -339,13 +351,9 @@ export class Shipment {
     ring.visible = true;
     ring.position.set(s.x,floor+(s.wet ? .14 : .02),s.z);
     const own = sides[b.factions[0]], foe = sides[b.factions[1]], side = s.contested ? null : s.contender;
-    u.clock.value = now;
     u.warn.value = Number(wait);
     u.left.value = clamp(until/WARNING,0,1);
-    u.done.value = side == null ? 0 : clamp((s.seconds+now-b.time)/CAPTURE_TIME,0,1);
-    u.hot.value = Number(s.contested);
-    u.tint.value.copy(s.contested ? own : side == null ? amber : side ? foe : own);
-    u.other.value.copy(foe);
+    paintRing(ring.material,b,now,side,(s.seconds+now-b.time)/CAPTURE_TIME,s.contested);
     const near = v.inView(s.x,s.z);
     if (now > this.smoke) {
       this.smoke = now+(wait ? .13 : .3);

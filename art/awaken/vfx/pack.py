@@ -8,6 +8,8 @@ W=2048
 PLAN={'volumes':(1792,[('blast',192,10,0),('air',128,16,768),('splash',128,16,1024),('puff',128,16,1280),('flame',128,16,1536)]),
       'impacts':(1600,[('hit',160,12,0),('dirt',160,12,320),('sparks',160,12,640),('fan',160,12,960),('clods',160,12,1280)])}
 for name,(H,plan) in PLAN.items():
+    # Only a sheet all of whose kinds were made anew is written.
+    if not all(os.path.exists(f'{src}/{k}.npy') for k,*_ in plan): continue
     im=np.zeros((H*3,W),np.uint8)
     for k,p,cols,y in plan:
         a=np.load(f'{src}/{k}.npy').astype(np.float32); al=a[...,2]

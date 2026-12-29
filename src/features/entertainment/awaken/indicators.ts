@@ -16,6 +16,7 @@ import { FLASH } from './sightings';
 import { paintCanvas } from './mesh';
 import { arrow, flag, sight, swords } from './pointers';
 import { LOCK } from './strike';
+import { WORTH } from './supplies';
 import { targetsOf } from './rules';
 import { applaud, badge, BADGE } from './badge';
 import { SIN, type View } from './view';
@@ -106,17 +107,11 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.setLineDash([]);
   };
 
-  for (const c of b.crates) if (c.respawn <= b.time && b.lit(c) && v.inView(c.x,c.z)) {
-    const x = v.screenX(c.x), y = v.screenY(c.z,1.1+rise(c.x,c.z));
-    const size = clamp(k*.94,10,26);
-    ctx.fillStyle = '#392d21';
-    ctx.fillRect(x-size/2-2,y-size/2-2,size+4,size+4);
-    ctx.fillStyle = '#db9038';
-    ctx.fillRect(x-size/2,y-size/2,size,size);
-    ctx.fillStyle = '#ffe7aa';
-    ctx.fillRect(x-size*.12,y-size/2,size*.24,size);
-    ctx.fillRect(x-size/2,y-size*.12,size,size*.24);
-    if (c.control) bar(x,y-size*.7,30,Math.abs(c.control),c.control>0 ? ally : enemy);
+  // Only what happens inside the ring of a crate is written over it.
+  for (const c of b.supplies.list) if ((c.contested || c.contender != null) && b.lit(c) && v.inView(c.x,c.z)) {
+    const color = c.contested ? '#ffe08a' : colors[c.contender!], x = v.screenX(c.x), y = v.screenY(c.z,2.6)-10;
+    label(x,y,c.contested ? 'Tranh chấp' : (c.contender ? 'Địch lấy ' : 'Đang lấy ')+Math.ceil(CAPTURE_TIME-c.seconds)+'s',color);
+    if (!c.contested) bar(x,y+6,84,c.seconds/CAPTURE_TIME,color);
   }
   if (b.drops?.spot && !b.secured && b.winner == null) {
     const s = b.drops.state, wait = s.at-b.time, x = v.screenX(s.x), y = wait > 0 ? v.screenY(s.z)-44 : v.screenY(s.z,3.6)-10;
@@ -127,10 +122,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       if (s.contender != null) bar(x,y+6,116,s.seconds/CAPTURE_TIME,color);
     }
   }
-  // The score that a crate just changed rises from where it stood.
-  const got = b.drops?.taken;
-  if (got && b.time-got.at < 1.7 && v.inView(got.x,got.z)) {
+  // What a crate was worth rises from where it stood.
+  const gain = (got: { x: number; z: number; at: number }, text: string, color: string) => {
     const t = (b.time-got.at)/1.7;
+    if (t >= 1 || !v.inView(got.x,got.z)) return;
     ctx.save();
     ctx.globalAlpha = Math.min(1,(1-t)*2.6);
     ctx.font = `900 ${Math.round(26-6*Math.min(1,t*5))}px Nunito, sans-serif`;
@@ -139,11 +134,13 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#0c1319d0';
     const x = v.screenX(got.x), y = v.screenY(got.z,3)-t*46;
-    ctx.strokeText('+1',x,y);
-    ctx.fillStyle = colors[got.side];
-    ctx.fillText('+1',x,y);
+    ctx.strokeText(text,x,y);
+    ctx.fillStyle = color;
+    ctx.fillText(text,x,y);
     ctx.restore();
-  }
+  };
+  if (b.drops?.taken) gain(b.drops.taken,'+1',colors[b.drops.taken.side]);
+  if (b.hqs[0]) for (const got of b.supplies.taken) if (!got.side) gain(got,'+'+WORTH,'#ffe08a');
   for (const r of b.relays) {
     // Only give local feedback for a capture or a held position in sight.
     if (!v.inView(r.x,r.z) || !b.lit(r)) continue;
@@ -594,8 +591,6 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
   ground();
   ctx.drawImage(radarTerrain(b.land),-X,-Z,X*2,Z*2);
   ctx.drawImage(fog.radar(),-X,-Z,X*2,Z*2);
-  ctx.fillStyle = amber;
-  for (const c of b.crates) if (c.respawn <= b.time && b.lit(c)) dot(c,1.7);
   ctx.fillStyle = '#8493a5';
   for (const {actor:a} of b.recon.buildings.values()) if (!b.lit(a)) dot(a,2.8);
   if (cmd.placement) {

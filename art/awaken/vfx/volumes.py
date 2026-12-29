@@ -9,7 +9,11 @@ rng = np.random.default_rng(21)
 def tile(n, sig, seed):
     a = np.random.default_rng(seed).standard_normal((n,n,n)).astype(np.float32); a = nd.gaussian_filter(a,sig,mode='wrap'); return (a/a.std()).astype(np.float32)
 M=48; NO = tile(M,1.15,3)
-WARP={'blast':.034,'hit':.022,'dirt':.03}.get(kind,0.0)
+# Fire rolls: round lobes with deep creases between them, like a cauliflower.
+# While it is young the creases are dark, and later the only thing that still
+# glows inside black smoke.
+LOBE=kind in('blast','air')
+WARP={'blast':.016,'air':.012,'hit':.022,'dirt':.03}.get(kind,0.0)
 @njit(fastmath=True)
 def samp(V,x,y,z):
     m=V.shape[0]; x=x%m; y=y%m; z=z%m
@@ -19,7 +23,7 @@ def samp(V,x,y,z):
 @njit(fastmath=True)
 def field(x,y,z,P,near,n,NO,f,amp,flow,ph,det,er):
     # P rows: x y z r heat seed
-    best=-9.0; heat=0.0; w=0.0; sd=0.0
+    best=-9.0; heat=0.0; n1=0.0; w=0.0; sd=0.0
     # Air is never still: it shears every puff out of its round shape.
     if WARP>0:
         a=x*7.3+3.1; b=y*7.3-flow*.5; c=z*7.3-flow*.7
@@ -35,6 +39,15 @@ def field(x,y,z,P,near,n,NO,f,amp,flow,ph,det,er):
     if best<-.75: return -1.0,0.0
     base=heat/w if w>0 else 0.0
     u=x*f;v=y*f;t=z*f-flow
+    if LOBE:
+        a=abs(samp(NO,u+sd,v,t)); b=abs(samp(NO,u*2.1+5,v*2.1+sd,t*2.1+ph)); n1=min(1.0,a*1.25)*.62+min(1.0,b*1.2)*.38
+        n0=n1*1.25-.72
+        if det:
+            c=abs(samp(NO,u*4.6,v*4.6+3,t*4.6+ph*1.6)); n0+=min(1.0,c)*.26-.13; n1=n1*.78+min(1.0,c*1.2)*.22
+        # `ph` runs with the time of the frame, three to one.
+        k=min(1.0,max(0.0,(ph/3-.13)/.3))
+        glow=(1-k)*(.08+1.5*n1**1.5)+k*max(0.0,1.0-n1*1.6)**1.5*3.4
+        return best+amp*n0-er, base*glow if base>.01 else 0.0
     n0=samp(NO,u+sd,v,t)*.52+abs(samp(NO,u*2+5,v*2,t*2+ph))*-.42+.18
     if det: n0+=abs(samp(NO,u*4,v*4+3,t*4+ph*1.6))*-.3+.13+samp(NO,u*9,v*9,t*9)*.085
     return best+amp*n0-er, (base-n0*.32 if base>.01 else 0.0)
@@ -69,7 +82,7 @@ def march(P,n,NO,PX,st,ct,foot,f,amp,flow,ph,dens,sx,sy,sz,steps,floor,er):
                         E,_=field(u+sx*g,y+sy*g,z+sz*g,P,near,m_,NO,f,amp,flow,ph,False,er)
                         if E>0: sh+=E*m*.62
                     li=.16+.22*max(0.0,min(1.0,.5+z*.6))+.95*math.exp(-sh*2.5)
-                    l+=tr*a*li; T=max(0.0,T); h+=tr*a*min(1.5,T); tr*=1-a
+                    l+=tr*a*li; T=max(0.0,T)*(.16+.9*li if LOBE else 1.0); h+=tr*a*min(1.5,T); tr*=1-a
                     if tr<.01: break
                 L+=l*.5;H+=h*.5;A+=(1-tr)*.5
             im[j,i,0]=L;im[j,i,1]=H;im[j,i,2]=A
@@ -77,7 +90,7 @@ def march(P,n,NO,PX,st,ct,foot,f,amp,flow,ph,dens,sx,sy,sz,steps,floor,er):
 PITCH=math.pi*.29; st,ct=math.sin(PITCH),math.cos(PITCH)   # screen up mixes ground depth and height
 sun=np.array([-.56,-.2,.8]);sun/=np.linalg.norm(sun)
 def ease(t,k): return 1-math.exp(-k*t)
-N={'blast':150,'hit':126,'air':40,'dirt':300,'splash':64,'puff':9,'flame':26}[kind]
+N={'blast':122,'hit':126,'air':40,'dirt':300,'splash':64,'puff':9,'flame':26}[kind]
 S=rng.random((N,10))
 J=rng.random((40,6))
 def cluster(t):
@@ -85,12 +98,12 @@ def cluster(t):
     for i in range(N):
         a=i*2.39996+S[i,0]*.9; s=S[i]
         if kind=='blast':
-            if i<18:                                   # dust driven out along the ground
+            if i<14:                                   # dust driven out along the ground
                 d=.66*(.7+.45*s[1])*ease(t,5.2); z=.04+.08*t*s[2]; r=(.11+.09*s[3])*ease(t+.02,9)*(1+.45*t); hot=1.05-t*(5+2*s[4])
-            elif i<62:                                 # the ball of fire that rolls up into smoke
-                e=.25+1.2*s[1]; d=.34*math.cos(e)*(.4+.8*s[2])*ease(t,6.0); z=.10+.50*math.sin(e)*(.4+.75*s[5])*ease(t,5.0)+.36*t; r=(.12+.13*s[3])*ease(t+.02,10)*(1+.55*t); hot=1.45-t*(2.5+1.7*s[4])
+            elif i<42:                                 # the ball of fire that rolls up into smoke
+                e=.25+1.2*s[1]; d=.34*math.cos(e)*(.4+.8*s[2])*ease(t,6.0); z=.10+.50*math.sin(e)*(.4+.75*s[5])*ease(t,5.0)+.36*t; r=(.15+.15*s[3])*ease(t+.03,13)*(1+.5*t); hot=1.28-t*(1.0+.9*s[4])
             else:                                      # torn jets: chains of puffs on ballistic paths
-                j=(i-62)//8; k=((i-62)%8+1)/8; q=J[j]; b=j*2.39996+q[0]*.8; e=.35+1.0*q[1]; v=(.75+.5*q[2])*k**.8
+                j=(i-42)//8; k=((i-42)%8+1)/8; q=J[j]; b=j*2.39996+q[0]*.8; e=.35+1.0*q[1]; v=(.75+.5*q[2])*k**.8
                 T=1-math.exp(-t*4.2); d=math.cos(e)*v*T*.95; z=.05+math.sin(e)*v*T*1.0-.42*t*t*k; a=b
                 r=(.085-.045*k+.03*s[3])*min(1,t*14+.25)*(1+1.25*t); hot=1.5-t*(5.2+2.5*s[4])-.35*k
                 if z<.02: r=0
@@ -129,7 +142,7 @@ def cluster(t):
             P[i]=(side+.05*math.sin(u*9+s[2]*6),.10*math.sin(a),.04+u*(1.0+.45*s[4]),r,hot,s[8]*40); continue
         P[i]=(d*math.cos(a),d*math.sin(a),z,max(0,r),hot,s[8]*40)
     return P
-f,amp,dens={'blast':(13,.66,32),'hit':(16,.66,30),'air':(11,.62,30),'dirt':(21,.62,38),'splash':(17,.55,24),'puff':(10,.68,16),'flame':(9.5,.72,20)}[kind]
+f,amp,dens={'blast':(6.2,.62,44),'hit':(16,.66,30),'air':(6.4,.6,42),'dirt':(21,.62,38),'splash':(17,.55,24),'puff':(10,.68,16),'flame':(9.5,.72,20)}[kind]
 foot={'blast':.62,'hit':.62,'air':.0,'dirt':.5,'splash':.5,'puff':0,'flame':.28}[kind]
 if kind in('air','puff'): foot=1-.62*ct
 def ero(t):

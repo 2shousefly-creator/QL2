@@ -5,6 +5,7 @@ import { STEP, progressOf, visible, elevation, type Actor, type Battle, type Imp
 import type { AudioBus } from './audio';
 import { Birds } from './birds';
 import { Shipment } from './cargo';
+import { Stash } from './stash';
 import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
 import type { Nature } from './nature';
@@ -97,6 +98,7 @@ export class Battlefield {
   private finished = new WeakMap<Actor, number>();
   private mines: Minefield;
   private shipment: Shipment | null = null;
+  private stash: Stash | null = null;
   // Nothing has been drawn yet.
   private fresh = true;
   private strikes: Strikes;
@@ -418,7 +420,7 @@ export class Battlefield {
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
     this.furrows.update(now);
-    this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.smoulder(x,z,cold); });
+    this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.seep(x,z,cold); });
     const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
     for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);
     for (const [list,down] of [[toppled,true],[struck,false]] as const) for (const o of list) if (v.inView(o.x,o.z) && b.lit(o)) {
@@ -450,6 +452,7 @@ export class Battlefield {
       this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());
       this.shipment.draw(b,now,v,this.vfx);
     }
+    else (this.stash ??= new Stash(this.scene,this.material)).draw(b,now,v);
     this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
     this.vfx.cataclysm.draw(now,v,this.reduced,this.renderer);
     const shake = this.reduced ? 0 : Math.max(this.vfx.shake,this.vfx.cataclysm.shake);

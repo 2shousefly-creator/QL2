@@ -12,12 +12,13 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Fields = { [key: string]: Json };
 export type Frozen = {
   version: 1; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
-  relays: Fields[]; camps: Fields[]; crates: Fields[]; shots: Json[]; mines?: Fields[]; waves?: Fields[]; enemy: number[];
+  relays: Fields[]; camps: Fields[]; shots: Json[]; mines?: Fields[]; waves?: Fields[]; enemy: number[];
   fog: string[]; memories: [number, number, number][];
   // What the enemy was up to. Older saves have none.
   plots?: Fields[];
-  // The crate of a gathering mission.
+  // The crate of a gathering mission, and the supplies lying about.
   drops?: Fields;
+  supplies: Fields;
   // What the mission itself keeps track of.
   task?: Fields;
   // What has become of trees, rocks, ruins and hills.
@@ -69,7 +70,7 @@ export function freeze(b: Battle): Frozen {
     version: 1, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
-    crates: b.crates.map(c => fields(c,['x','z'])), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)), waves: b.waves.map(w => fields(w)),
+    supplies: fields(b.supplies.state), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)), waves: b.waves.map(w => fields(w)),
     land: pack(b.land.state) as Frozen['land'], enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, task: b.task ? fields(b.task.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
@@ -111,7 +112,7 @@ export function thaw(b: Battle, f: Frozen) {
   b.prize = f.prize == null ? null : actors[f.prize];
   f.relays.forEach((r,i) => fill(b.relays[i],r));
   f.camps.forEach((c,i) => fill(b.camps[i],c));
-  f.crates.forEach((c,i) => fill(b.crates[i],c));
+  fill(b.supplies.state,f.supplies);
   b.shots = f.shots.map(s => unpack(s) as Shot);
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   b.waves = (f.waves ?? []).map(w => unpack(w) as Battle['waves'][number]);

@@ -3,7 +3,19 @@ import { X, Z, clamp, type Point } from './arsenal';
 export const PITCH = Math.PI * .29;
 export const SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 const CELL_SCALE = 1.65;
-const OVERVIEW_FACTOR = 1.3;
+// How much further out than a comfortable overview the view can go.
+const OVERVIEW_FACTOR = 1.95;
+// The zoom the player left the last match with opens the next one.
+const KEY = 'ql2.awaken.view.v1';
+export function lastZoom(): number | undefined {
+  try {
+    const zoom: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')?.zoom;
+    if (typeof zoom === 'number' && zoom > 0 && zoom < 10) return zoom;
+  } catch { /* Opens as it always did. */ }
+}
+export function keepZoom(zoom: number) {
+  try { localStorage.setItem(KEY,JSON.stringify({ zoom:+zoom.toFixed(4) })); } catch { /* Only this match knows it. */ }
+}
 export class View {
   x = 0;
   z = 0;
@@ -26,22 +38,27 @@ export class View {
     this.updateZoom(this.zoom);
   }
 
-  updateZoom(value: number, sx = this.width / 2, sy = this.height / 2) {
-    const before = this.ground(sx, sy);
+  // The furthest out this screen lets the view go.
+  get widest() {
     const baseScale = Math.min(this.width / 21, this.height / 17.4);
     // An upright screen trades width for depth. Under the limit meant for wide
     // screens it could never zoom out far enough to be of use.
-    const overviewScale = (this.upright ? Math.max(this.height / (SIN * 140), .4 * baseScale) :
-      Math.max(this.width / 100, this.height / (SIN * 76), .3 * baseScale)) / OVERVIEW_FACTOR;
-    this.zoom = clamp(value, overviewScale / baseScale, 2.75);
+    return (this.upright ? Math.max(this.height / (SIN * 140), .4 * baseScale) :
+      Math.max(this.width / 100, this.height / (SIN * 76), .3 * baseScale)) / OVERVIEW_FACTOR / baseScale;
+  }
+
+  updateZoom(value: number, sx = this.width / 2, sy = this.height / 2) {
+    const before = this.ground(sx, sy);
+    const baseScale = Math.min(this.width / 21, this.height / 17.4);
+    this.zoom = clamp(value, this.widest, 2.75);
     this.scale = CELL_SCALE * this.zoom * baseScale;
     const after = this.ground(sx, sy);
     this.pan(this.x + before.x - after.x, this.z + before.z - after.z);
   }
 
   pan(x: number, z: number) {
-    const xMax = X - this.width / this.scale * .21;
-    // Tall views stop short of the end of the modelled ground.
+    // Wide and tall views stop short of the end of the modelled ground.
+    const span = this.width / this.scale, xMax = X - Math.max(span * .21, span / 2 - 22);
     const depth = this.height / (this.scale * SIN), zMax = Z - Math.max(depth * .21, depth / 2 - 18);
     this.x = clamp(x, -xMax, xMax);
     this.z = clamp(z, -zMax, zMax);

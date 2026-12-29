@@ -474,7 +474,7 @@ export class Paths {
     let reach = survey(this.plant(bare),start);
     // Trees must not seal off a place both armies fight over. Fell the ones
     // across the shortest way in, before anything is drawn.
-    const places = [homes[1],...field.sites,...field.crates,...field.camps,...field.entries];
+    const places = [homes[1],...field.sites,...field.clearings,...field.camps,...field.entries];
     if (field.exit) places.push(field.exit);
     for (const p of places) {
       let i = cell(p.x,p.z);

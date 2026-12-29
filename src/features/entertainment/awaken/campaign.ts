@@ -78,10 +78,10 @@ export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_
 // tempo of every mission, the sixth lets the enemy grow for as long as a match
 // goes on, in the seventh both armies race for the crates of a mission one by
 // one, the eighth tells the story anew in a hundred missions and since the
-// ninth an enemy with a base lives by the rules of the player. A match is
-// finished on the map and under the terms it was started on, whatever has
+// ninth an enemy with a base lives by the rules of the player. The eleventh
+// scatters supplies to be found all over the field. A match is finished on the map and under the terms it was started on, whatever has
 // changed since.
-export const EDITION = 10;
+export const EDITION = 11;
 export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition > 7) return journeys[faction].missions[mission];
   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);

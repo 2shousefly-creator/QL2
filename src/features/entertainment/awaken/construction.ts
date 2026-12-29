@@ -39,7 +39,6 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   if (land.inForest(x,z,half)) return 'Vướng rừng';
   const tree = land.trees.find(t => t.age !== YOUNG && distance(t) < (t.age === ANCIENT ? 2 : 1.3)**2);
   if (tree) return tree.age === ANCIENT ? 'Vướng cây cổ thụ' : 'Vướng cây lớn';
-  if (field.crates.some(c => distance(c) < 4)) return 'Vướng điểm tiếp tế';
   if (field.sites.some(r => distance(r) < (SITE_RADIUS+1) ** 2)) return 'Cần chừa lối đi';
   return '';
 }

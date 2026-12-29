@@ -3,7 +3,7 @@ import type { Side } from './arsenal';
 import { articulate, troupe, type Troupe } from './rig';
 import { skinMaterial, type Skin } from './skins';
 import { PITCH } from './view';
-import { HALF, MIDDLE, TALL, type Pose } from './warhead';
+import { CLIMB, HALF, MIDDLE, TALL, type Pose } from './warhead';
 
 // The missile is drawn once into a picture of its own, and that picture is
 // smeared along the way it flies while the shutter is open.
@@ -102,7 +102,7 @@ export class Warheads {
     const shape = this.shapeOf(key,skin,side), i = this.jobs.length, m = this.body;
     if (i >= 4) return;
     this.way.set(p.dx,p.dy,p.dz);
-    m.quaternion.setFromUnitVectors(this.up,this.way).multiply(this.roll.setFromAxisAngle(this.up,p.way*.035));
+    m.quaternion.setFromUnitVectors(this.up,this.way).multiply(this.roll.setFromAxisAngle(this.up,(p.way-CLIMB)*.035));
     m.scale.set(fit,TALL,fit);
     // The model has its middle well above its own origin.
     m.position.set(p.x-p.dx*MIDDLE,p.y-p.dy*MIDDLE,p.z-p.dz*MIDDLE);

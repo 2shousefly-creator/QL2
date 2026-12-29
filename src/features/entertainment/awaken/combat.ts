@@ -20,15 +20,17 @@ export type Mine = Point & { side: Side; owner: Actor; born: number; blown: numb
 export type Ray = Point & { y: number; until: number; foe: Actor | null };
 const MISSILE_LIFE = 8;
 // Tubes on deck stay this far off the bow, clear of the bridge.
-const TORPEDO_SPEED = world(6.5), CLEAR = .95, DRONE_SPEED = world(6);
+const TORPEDO_SPEED = world(6.5), CLEAR = .41, DRONE_SPEED = world(6);
 // Cells a second. Shells and bullets are over in a flash, missiles slow enough
 // for the eye to follow.
 const SPEEDS: Partial<Record<Gun, number>> = {
   cruise:9, burst:120, cannon:70, pulse:160, rocket:13, plasma:20, naval:62, bomb:8.5,
 };
+// Shells of the Shilka are slow enough to watch the whole stream go up.
+const FLAK = world(30);
 const PACE: Partial<Record<Kind, number>> = { b41:16, xcb01:12, javelin:10.5, apache:13.5, gepard:10.5, su30:14 };
 const flightSpeed = (a: Actor, gun: Gun, air: boolean) => gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED :
-  gun === 'howitzer' ? SHELL_SPEED : gun === 'salvo' ? a.kind === 'himars' ? ROCKET_SPEED*1.25 : world(15) :
+  gun === 'burst' && a.kind === 'shilka' ? FLAK : gun === 'howitzer' ? SHELL_SPEED : gun === 'salvo' ? a.kind === 'himars' ? ROCKET_SPEED*1.25 : world(15) :
   gun === 'rocket' ? air ? AA_SPEED : world(PACE[a.kind] ?? 13) : world(SPEEDS[gun] ?? 48);
 // Missiles that look for their target themselves. Those that climb high and
 // come down on it follow a curve of their own.
@@ -38,7 +40,7 @@ const MISSILES: ReadonlySet<Gun> = new Set<Gun>(['rocket','plasma','cruise','sal
 // What an active protection system, flares or a seeker gone blind can stop.
 const steered = (s: Shot) => MISSILES.has(s.gun) && (s.mode === 'guided' || !!s.seeks);
 // How far off its nose a weapon that is part of the hull may fire.
-const ARC: Partial<Record<Kind, number>> = { kilo:.3, mi171:.1, apache:.6, gepard:9, vuc2:9, ac130:9 };
+const ARC: Partial<Record<Kind, number>> = { kilo:.3, mi171:.1, apache:.6, gepard:9, vuc2:9 };
 export const arcOf = (k: Kind) => ARC[k] ?? 0;
 // Whoever has to point the whole hull at the target.
 export const fixed = (k: Kind) => k === 'kilo' || k === 'mi171' || k === 'apache';
@@ -340,12 +342,9 @@ export function pick(b: Battle, a: Actor, w: Weapon | Arm, held: Actor | null = 
   return chosen;
 }
 
-// Whatever leaves a tube on deck drops into the water first and only then
-// turns towards its target.
-export const abeam = (yaw: number, course: number) => {
-  const off = shortTurn(course-yaw);
-  return yaw+(off < 0 ? -1 : 1)*Math.max(CLEAR,Math.abs(off));
-};
+// Whatever leaves a tube on deck drops into the water ahead first, clear of the
+// hull on the side of its target, and only then turns towards it.
+const starboard = (yaw: number, course: number) => shortTurn(course-yaw) >= 0;
 // Open water all the way from one ship to the other.
 export function swims(b: Battle, a: Point, p: Actor) {
   const n = Math.ceil(Math.sqrt(dist2(a,p))/1.5), end = n-p.radius/1.5;
@@ -360,13 +359,14 @@ function shoot(b: Battle, a: Actor, arm: number, target: Actor, power = 1) {
   const w = gunOf(a.spec,arm), gun = w.gun!, kit = arm ? a.kits[arm-1] : null;
   const n = kit ? ++kit.fired : ++a.fired, open = gun === 'cruise' ? HATCH : 0;
   if (!kit) a.barrel = a.fired;
-  const extra = { arm, pierce:w.pierce, swing:gun === 'torpedo' && arm ? abeam(a.yaw,heading(a,target)) : undefined };
+  const right = starboard(a.yaw,heading(a,target));
+  const extra = { arm, pierce:w.pierce, swing:gun === 'torpedo' && arm ? a.yaw+(right ? CLEAR : -CLEAR) : undefined };
   const damage = w.damage*power/w.rounds;
   if (gun === 'laser' || gun === 'beam') { ray(b,a,target,damage,w); return; }
   const turn = Math.random()*Math.PI*2;
   for (let i=0;i<w.rounds;i++) {
     // The gunners of a transport stand at the doors on either side.
-    const tube = kit && a.kind === 'mi171' ? Number(kit.turn < 0) : w.rounds > 1 ? n*w.rounds+i : n, delay = open+i*w.gap;
+    const tube = kit && a.kind === 'mi171' ? Number(kit.turn < 0) : kit && gun === 'torpedo' ? (n%2)*2+Number(!right) : w.rounds > 1 ? n*w.rounds+i : n, delay = open+i*w.gap;
     // Unguided rockets are laid on where the target will be.
     if (a.kind === 'himars' && gun === 'salvo') {
       const lead = (delay+Math.sqrt(dist2(a,target))/flightSpeed(a,gun,false)*1.25)/STEP;
@@ -409,7 +409,7 @@ export function suppress(b: Battle, a: Actor, p: Point) {
 }
 
 // How fast a ring with a machine gun or a launcher comes round.
-const RINGS: Partial<Record<Kind, number>> = { gepard:3, zumwalt:3.4, bastion:3, ac130:3, xcb01:9 };
+const RINGS: Partial<Record<Kind, number>> = { t90:3, abrams:3, gepard:1.5, zumwalt:1.7, bastion:1.5, ac130:1.5, xcb01:4.5 };
 // Every further weapon picks, tracks and fires at a target of its own, on the
 // move as well.
 function advanceArms(b: Battle, a: Actor) {
@@ -423,13 +423,13 @@ function advanceArms(b: Battle, a: Actor) {
     else if (!held || !alive(held) || (b.tick+a.id+i*3)%9 === 0) kit.target = pick(b,a,w,held);
     const target = kit.target;
     if (w.seat === 'ring') {
-      const turn = shortTurn((target ? heading(a,target)-a.yaw : a.kind === 'bastion' ? Math.PI : a.kind === 'ac130' ? Math.PI/2 : 0)-kit.turn);
+      const turn = shortTurn((target ? heading(a,target)-a.yaw : a.kind === 'bastion' ? Math.PI : 0)-kit.turn);
       const step = STEP*(RINGS[a.kind] ?? 6)*(1+a.net);
       kit.turn = shortTurn(kit.turn+clamp(turn,-step,step));
       if (!target || Math.abs(turn) > (w.gun === 'rocket' ? .25 : .1)) continue;
     // Next to the main gun it has to make do with where that one points.
     } else if (!target || w.seat === 'turret' && Math.abs(shortTurn(heading(a,target)-a.aim)) > .9) continue;
-    if (kit.reload > 1e-6 || !b.bears(a,target)) continue;
+    if (kit.reload > 1e-6) continue;
     shoot(b,a,i+1,target);
     kit.reload = w.cycle+Math.max(-STEP,kit.reload);
     kit.kick = 1;
@@ -515,7 +515,7 @@ function burn(b: Battle, a: Actor) {
   for (const s of b.shots) if (s.hull && s.side !== a.side && s.age > 0) { const d = dist2(a,s); if (d < best) { best = d; near = s; } }
   if (!near) return;
   const off = shortTurn(heading(a,near)-a.aim);
-  a.aim += clamp(off,-STEP*7,STEP*7);
+  a.aim += clamp(off,-STEP*3.5,STEP*3.5);
   if (Math.abs(off) > .2) return;
   a.ray = { x:near.x, y:near.y, z:near.z, until:b.time+a.spec.cycle*1.6, foe:null };
   a.reload = a.spec.cycle/tempo(b,a);
@@ -604,8 +604,15 @@ function resolve(b: Battle, s: Shot) {
     if (house && house.side !== s.side && w.hits[5]) hurt(b,house,a,s.damage,s.pierce,a);
     return;
   }
+  // Shells of an anti-aircraft gun go off by themselves close to an aircraft.
+  // They never turn after it: far enough off the line they burst in empty air.
+  const fuse = a.kind === 'shilka', burst = fuse && !!s.target && alive(s.target) && dist2(s,s.target) <= (s.splash+s.target.radius*.5)**2;
+  if (fuse && !burst) {
+    if (b.lit(s)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash, on:4, bearing });
+    return;
+  }
   // Whoever turned away in time is not hit, and there is no splash either.
-  if (s.mode === 'aimed' && (!s.target || !alive(s.target) || !onTarget(s,s.target))) {
+  if (s.mode === 'aimed' && !burst && (!s.target || !alive(s.target) || !onTarget(s,s.target))) {
     // It still lands somewhere. Rounds fired at aircraft fly on into the sky.
     if (!s.target?.spec.air && b.lit(s)) b.effects.push({ type:'ground', x:s.x, y:.3+b.field.height(s.x,s.z), z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash,
       wet, force, bearing });

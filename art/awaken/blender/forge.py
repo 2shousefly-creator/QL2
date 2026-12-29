@@ -357,6 +357,27 @@ def strike(obj, lift, part='gun', turn=0):
     obj.data.update()
 
 
+def attitude(obj, poses):
+    """Put bones of the finished model in place: name -> (dx, dy, dz, pitch,
+    yaw, roll), as the game does it with Armature.set()."""
+    n = len(obj.data.vertices)
+    bones, co = np.empty(n, np.float32), np.empty(n * 3, np.float32)
+    obj.data.attributes['bone'].data.foreach_get('value', bones)
+    obj.data.vertices.foreach_get('co', co)
+    co, world = co.reshape(-1, 3), []
+    for b in rig:
+        x, y, z, pitch, yaw, roll = poses.get(b['name'], (0,) * 6)
+        at = Vector((b['at'][0], -b['at'][2], b['at'][1]))
+        turn = Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'X') @ Matrix.Rotation(-roll, 4, 'Y')
+        spin = Matrix.Translation(at + Vector((x, -z, y))) @ turn @ Matrix.Translation(-at)
+        world.append(world[b['parent']] @ spin if b['parent'] >= 0 else spin)
+    for i, m in enumerate(world):
+        mine, m = np.rint(bones) == i, np.array(m)
+        co[mine] = co[mine] @ m[:3, :3].T + m[:3, 3]
+    obj.data.vertices.foreach_set('co', co.ravel())
+    obj.data.update()
+
+
 def preview(name, scale=1):
     """Quick studio pictures from three sides, without baking."""
     for m in mats.values():
@@ -377,6 +398,8 @@ def preview(name, scale=1):
     grow(obj, scale)
     if os.environ.get('LIFT'):
         strike(obj, math.radians(float(os.environ['LIFT'])))
+    if os.environ.get('POSE'):
+        attitude(obj, json.loads(os.environ['POSE']))
     corners = np.empty(len(obj.data.vertices) * 3, np.float32)
     obj.data.vertices.foreach_get('co', corners)
     corners = corners.reshape(-1, 3)

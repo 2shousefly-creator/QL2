@@ -172,7 +172,9 @@ export class Volumes {
       const size = p.size+p.growth*t;
       // Fires that loop swell up and die down. Everything else erodes itself.
       const fade = p.loop ? Math.min(1,p.age*5,(p.life-p.age)*1.6) : p.to < 1 ? Math.min(1,(1-t)*3) : 1;
-      const heat = Math.round(Math.max(0,Math.min(1.9,p.heat))*32), opacity = Math.round(Math.max(0,Math.min(1,p.opacity*fade))*63);
+      // A ball of fire starts out white and soon only glows in its folds.
+      const burn = p.book === 'blast' || p.book === 'air' ? t < .05 ? 1.35 : Math.max(.4,1.35-4.4*(t-.05)) : 1;
+      const heat = Math.round(Math.max(0,Math.min(1.9,p.heat*burn))*32), opacity = Math.round(Math.max(0,Math.min(1,p.opacity*fade))*63);
       this.at.setXYZW(n,p.x,p.y,p.z,size);
       this.look.setXYZW(n,p.spin,p.mirror,1-foot,heat*64+opacity+Math.min(.998,at-a));
       this.frames.setXYZW(n,a%columns*tile/W,(top+Math.floor(a/columns)*tile)/H,b%columns*tile/W,(top+Math.floor(b/columns)*tile)/H);

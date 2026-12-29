@@ -21,10 +21,11 @@ Mỗi model là một file `art/awaken/blender/<phe>_<loại>.py`. Thư viện c
 - `kit.py` (vật liệu, khối cơ bản, nướng texture) · `forge.py` (model có xương)
 - `trooper.py`, `kc_troops.py`, `ld_troops.py` (lính) · `kc_fleet.py`, `ld_fleet.py` (phần xe) · `hulls.py` (tàu) · `kc_air.py` (máy bay)
 - `yard.py`, `convoy.py`, `federation.py`, `ruins.py` (công trình, xe tải, phế tích) · `kc_objectives.py`, `ld_objectives.py <loại>` (công trình nhiệm vụ)
+- `kc_super.py`, `ld_super.py` dựng bằng `forge.py` vì có xương (nắp hầm, cẩu, mâm phát). Đổi tên xương thì sửa `motion.ts`.
 
 Trình tự:
 
-1. **Xem trước**: `$S/bv/bin/python art/awaken/blender/kc_t90.py --preview --out=$S/xem` ra ảnh ba góc, khoảng 20 giây. Thêm `LIFT=<độ>` phía trước để nâng nòng, tìm chỗ nòng xuyên thân.
+1. **Xem trước**: `$S/bv/bin/python art/awaken/blender/kc_t90.py --preview --out=$S/xem` ra ảnh ba góc, khoảng 20 giây. Thêm `LIFT=<độ>` phía trước để nâng nòng, tìm chỗ nòng xuyên thân; `POSE='{"tên xương":[dx,dy,dz,ngẩng,xoay,nghiêng]}'` để đặt bất kỳ xương nào (nắp hầm, cần cẩu).
 2. **Nướng**: cùng lệnh, bỏ `--preview` (`--fast` cho bản nháp), `--out=$S/ra`.
 3. **Đóng gói**, chạy từ `$S/gt` vì script tìm thư viện ở thư mục hiện tại: `node <repo>/art/awaken/blender/pack.mjs $S/ra <repo>/public/games/awaken/models`
 4. **Miệng nòng**: `node <repo>/art/awaken/blender/mounts.mjs <repo>/public/games/awaken/models <repo>/src/features/entertainment/awaken/mounts.ts`. Script viết lại **toàn bộ** phần `// Units.`, nên phải trỏ vào thư mục có đủ model, đừng trỏ vào thư mục chỉ có vài cái vừa nướng.
@@ -62,7 +63,7 @@ cd $S/nguoi && $S/bv/bin/python <repo>/art/awaken/blender/people/cast.py <ara3d-
 
 Tấm hoạt ảnh trong `public/games/awaken/vfx` dựng từ `art/awaken/vfx`:
 
-- `volumes.py` (lửa, khói, nước), `shards.py` (tia lửa, đất văng): chạy từng loại `<loại> <số khung> <cỡ px> <thư mục npy>`, rồi `pack.py <thư mục npy> <thư mục ra>` ra `volumes.webp`, `impacts.webp`. Số khung, cỡ và vị trí phải khớp `BOOKS` trong `volumes.ts`.
+- `volumes.py` (lửa, khói, nước), `shards.py` (tia lửa, đất văng): chạy từng loại `<loại> <số khung> <cỡ px> <thư mục npy>`, rồi `pack.py <thư mục npy> <thư mục ra>` ra `volumes.webp`, `impacts.webp`. Số khung, cỡ và vị trí phải khớp `BOOKS` trong `volumes.ts`. `pack.py` chỉ ghi tấm nào có **đủ mọi loại** trong thư mục npy. Lửa `blast`/`air` có múi nhờ cờ `LOBE` trong `volumes.py`.
 - `scars.py <thư mục ra>`: vết cháy, hố bom trên đất.
 
 Trong code:
@@ -76,6 +77,7 @@ Trong code:
 | `scars.ts`, `furrows.ts`, `rubble.ts` | vết trên đất, cày xới, đổ vỡ |
 
 - Hiệu ứng mới phải dùng lại hệ hạt và tấm hoạt ảnh sẵn có. Cả đội quân cùng loại vẽ trong một lệnh (`rig.ts`), đừng tạo mesh cho từng đơn vị.
+- Nhiều quả nổ sát nhau thì ánh sáng được **chia ra** (`crowd` trong `burst`), nếu không cả loạt cháy thành một mảng trắng.
 - Lúc siêu vũ khí nổ, máy nào tụt khung hình thì `relax()` trong `scene.ts` tự giảm độ nét của đám khói, rồi mới tới cả màn hình (`EASE`). Hiệu ứng nặng thêm vào thời điểm này phải tính cả máy yếu.
 - Quân và đạn được phóng to nhẹ khi camera ở xa (`stature` trong `arsenal.ts`), nên kiểm tra cả lúc nhìn gần lẫn nhìn xa.
 

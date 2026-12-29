@@ -35,14 +35,14 @@ export type Footprint = ReturnType<typeof footprint>;
 
 // Top turning speed in radians per second. Men pivot on the spot and a jeep
 // whips round. The larger and the more advanced a hull, the longer it takes:
-// a heavy tank needs three seconds to face about, the AbramsX more than four
-// and the Zumwalt seven.
+// a heavy tank needs five seconds to face about, the AbramsX almost nine and
+// the Zumwalt fourteen.
 const TURNING: Record<Mover, number> = {
   rifleman:8.5, b41:7.4, sapper:6.8, marine:8.2, javelin:7, seal:6.4,
-  xtc02:3.5, xcb01:2.35, t90:1.2, jltv:3, bradley:1.75, abrams:.72,
-  shilka:2.2, pth152:1.05, jammer:1, laser:1.95, himars:1.15, c4isr:.95,
-  mi171:3.1, su30:0, vuc2:1.15, apache:3.3, f35:0, ac130:1.05,
-  cb90:2.1, gepard:1.05, kilo:.8, lcs:1.7, burke:.85, zumwalt:.45,
+  xtc02:3.5, xcb01:1.18, t90:.6, jltv:3, bradley:.88, abrams:.36,
+  shilka:1.1, pth152:.52, jammer:.5, laser:.98, himars:.58, c4isr:.48,
+  mi171:1.55, su30:0, vuc2:.58, apache:3.3, f35:0, ac130:.52,
+  cb90:2.1, gepard:.52, kilo:.4, lcs:.85, burke:.42, zumwalt:.22,
   captive:8, truck:2, marshal:2.2, freighter:.9,
 };
 // Faster engines come with sharper steering, so research never widens a turn.

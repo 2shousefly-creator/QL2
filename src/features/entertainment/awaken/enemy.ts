@@ -11,6 +11,7 @@ import { tailor } from './lessons';
 import { LIT } from './recon';
 import { bullseye, doctrines, manage, skillOf } from './steward';
 import { besiege } from './onslaught';
+import { REACH } from './supplies';
 import { surge } from './tide';
 import { reaches, suits } from './worth';
 
@@ -153,19 +154,25 @@ export class Enemy {
 
   private near(p: Point, radius: number) { return dist2(p,this.b.field.homes[1]) < radius*radius; }
 
-  // Crates decide a supply mission, so idle pairs go and fetch them.
-  private forage(army: Actor[]) {
-    const {b} = this, idle = army.filter(a => !a.order && !a.target && !a.spec.air);
-    for (const c of b.crates) {
-      if (idle.length < 2) return;
-      if (c.respawn > b.time || army.some(a => a.order && dist2(a.order,c) < 9)) continue;
-      // Leave the crates around the player's base to the attack waves.
-      if (dist2(c,b.field.homes[0]) < 48**2) continue;
-      const team = idle.filter(a => dist2(b.paths.of(a.kind).snap(c,a),c) < 4).sort((x,y) => dist2(x,c)-dist2(y,c)).slice(0,2);
-      if (team.length < 2) continue;
-      for (const a of team) idle.splice(idle.indexOf(a),1);
+  // Sends a pair to a crate of supplies it has come across, one or two at a
+  // time. Returns whoever is on such an errand, so that nobody calls them away
+  // before the crate is theirs.
+  private forage(free: Actor[]) {
+    const {b,intel} = this, out: Actor[] = [], idle = free.filter(a => !a.order && !a.target && !a.cast && !a.spec.air && a.spec.group !== 4 && !a.digs.length && !isShip(a.kind));
+    let room = b.time > 420 ? 2 : 1;
+    for (const c of [...b.supplies.list].sort((p,q) => dist2(p,b.field.homes[1])-dist2(q,b.field.homes[1]))) {
+      if (!(c.known&2)) continue;
+      const sent = free.filter(a => dist2(a.order ?? a,c) < REACH**2 && !a.target);
+      if (sent.length) { out.push(...sent.slice(0,3)); room--; continue; }
+      // Those around the player's base are left to the attack waves.
+      if (room <= 0 || dist2(c,b.field.homes[0]) < 48**2) continue;
+      const team = idle.filter(a => !out.includes(a) && dist2(b.paths.of(a.kind).snap(c,a),c) < 9).sort((x,y) => dist2(x,c)-dist2(y,c)).slice(0,2);
+      if (!team.length || dist2(team[0],c) > 80**2 || intel.threat(c,30) > team.reduce((sum,a) => sum+strength(a),0)) continue;
       b.command(team,c);
+      out.push(...team);
+      room--;
     }
+    return out;
   }
 
   // Crates that come down one by one are a race. Most of the army does nothing
@@ -327,6 +334,7 @@ export class Enemy {
     this.explore(all.filter(a => !busy.has(a)));
     for (const s of this.scouts) busy.add(s.a);
     if (b.drops) for (const a of this.contend(b.drops,all.filter(a => !busy.has(a)))) busy.add(a);
+    else for (const a of this.forage(all.filter(a => !busy.has(a)))) busy.add(a);
     const army = all.filter(a => !busy.has(a));
     if (this.defend(all,army)) return;
     // Shelled from out of sight, some of the army at home go to where it came
@@ -340,7 +348,6 @@ export class Enemy {
     }
     this.bury(army);
     this.perch(army);
-    if (b.goal.type === 'supply' && !b.drops && b.time > 12) this.forage(army);
     if (b.time > 22 - ai.tech*2 && this.takeObjective(army)) return;
     // Whoever came through an attack and has nothing left to shoot at goes on
     // to the heart of the base. Those who took a flag stay there.

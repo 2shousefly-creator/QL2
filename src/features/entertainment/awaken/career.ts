@@ -1,5 +1,5 @@
 import { LENGTH } from './campaign';
-import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile, type Unit } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -216,76 +216,40 @@ export function finish(c: Career, faction: Faction, mission: number, won: boolea
 
 const KEY = 'ql2.awaken.career.v2';
 const count = (n: unknown) => Number.isSafeInteger(n) && n as number >= 0 ? n as number : 0;
-type Stored = Partial<Record<Faction, Partial<Record<Kind, Record<string, unknown>>>>>;
 
-// Research bought stat by stat moves to the module that covers the stat. The
-// new pool is smaller, so the levels are bought back in rounds, the cheapest
-// first, until it runs out. Whatever is left stays free to spend.
-function convert(c: Career, old: Stored) {
-  const parts: Partial<Record<Track, readonly string[]>> = {
-    hp: ['hp','armor','speed'], damage: ['damage','cycle'], range: ['range','sight','splash'], cycle: ['cycle'],
-  };
-  const chosen = c.faction, rank = rankOf(c.stars).index;
-  for (const faction of ['kc','ld'] as const) {
-    c.faction = faction;
-    const wishes: { kind: Kind; track: Track; level: number }[] = [];
-    for (const kind of [...BUILDINGS,...TROOPS]) for (const track of tracksOf(kind)) {
-      const levels = old[faction]?.[kind], list = parts[track] ?? [track];
-      const level = Math.min(capOf(kind,rank),Math.max(0,...list.map(stat => count(levels?.[stat]))));
-      if (level) wishes.push({ kind, track, level });
-    }
-    for (let i = 1; i <= 15; i++) for (const {kind,track,level} of wishes)
-      if (level >= i && credits(c) >= price(i-1)) c.upgrades[faction][kind] = { ...c.upgrades[faction][kind], [track]: i };
-  }
-  c.faction = chosen;
-  c.archive = old;
-}
-
-// The thirtieth version told a new story with new units. Medals start over with
-// it. Rank, merit and research stay, and what had been learned about a unit
-// passes to the one in its place.
-const SAGA = 3;
-const FORMER: Partial<Record<Unit, string>> = {
-  rifleman:'lynx', b41:'scorpion', sapper:'owl', xtc02:'coyote', xcb01:'armadillo', t90:'jaguar', shilka:'porcupine', pth152:'mammoth', jammer:'salamander',
-  mi171:'dragonfly', su30:'hawk', vuc2:'leviathan', cb90:'piranha', gepard:'octopus', kilo:'orca',
-  marine:'ares', javelin:'tyr', seal:'vulcan', jltv:'heimdall', bradley:'mars', abrams:'zeus', laser:'artemis', himars:'apollo', c4isr:'atlas',
-  apache:'horus', f35:'valkyrie', ac130:'seraphim', lcs:'triton', burke:'njord', zumwalt:'neptune',
-};
+// Version 3.1 sent everybody back to the start, by the wish of the player:
+// rank, research and both journeys begin again. What a save held before stays
+// in its `trail`, unread.
+const SAGA = 4;
 
 export function loadCareer(): Career {
   const empty: Career = { faction: 'kc', stars: 0, researchVersion: 2, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
     medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0, saga: SAGA };
   try {
-    // Import V0.1 records without modifying their key. Old matches had no stars.
+    // Import V0.1 records without modifying their key.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
-    const told = raw.saga === SAGA, before = raw.medals || raw.reach || raw.trail;
-    const won = (faction: Faction) => blank(i => told ? Math.min(7,count(raw.medals?.[faction]?.[i])) : 0);
-    const open = (faction: Faction) => told ? Math.min(LENGTH,count(raw.reach?.[faction])) : 0;
-    const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
-      best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, merit: count(raw.merit),
-      medals: { kc: won('kc'), ld: won('ld') }, reach: { kc: open('kc'), ld: open('ld') },
-      ...(told ? raw.trail ? { trail: raw.trail } : {} : before ? { trail: { medals: raw.medals, reach: raw.reach, route: raw.route, before: raw.trail } } : {}),
-      ...(raw.archive ? { archive: raw.archive } : {}) };
-    const known = (faction: Faction, kind: Kind) => raw.upgrades?.[faction]?.[kind] ?? raw.upgrades?.[faction]?.[FORMER[kind as Unit] ?? ''];
-    if (raw.researchVersion !== 2) {
-      const old: Stored = { kc: {}, ld: {} };
-      for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) { const levels = known(faction,kind); if (levels) old[faction]![kind] = levels; }
-      if (raw.researchVersion === 1) convert(career,old);
-      // The very first shared pool was refunded in full.
-      persist(career);
-      return career;
+    const kept = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', games: count(raw.games), wins: count(raw.wins),
+      best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, ...(raw.archive ? { archive: raw.archive } : {}) } as Career;
+    if (raw.saga !== SAGA) {
+      if (raw.stars || raw.medals || raw.upgrades || raw.trail)
+        kept.trail = { saga: raw.saga, stars: raw.stars, merit: raw.merit, upgrades: raw.upgrades, medals: raw.medals, reach: raw.reach, route: raw.route, before: raw.trail };
+      // Written at once, so that the new start never starts over again.
+      persist(kept);
+      return kept;
     }
+    const won = (faction: Faction) => blank(i => Math.min(7,count(raw.medals?.[faction]?.[i])));
+    const open = (faction: Faction) => Math.min(LENGTH,count(raw.reach?.[faction]));
+    const career: Career = { ...kept, stars: count(raw.stars), merit: count(raw.merit),
+      medals: { kc: won('kc'), ld: won('ld') }, reach: { kc: open('kc'), ld: open('ld') }, ...(raw.trail ? { trail: raw.trail } : {}) };
     const rank = rankOf(career.stars).index;
     for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) {
       const levels: Levels = {};
       for (const track of tracksOf(kind)) {
-        const level = Math.min(capOf(kind,rank),count(known(faction,kind)?.[track]));
+        const level = Math.min(capOf(kind,rank),count(raw.upgrades?.[faction]?.[kind]?.[track]));
         if (level) levels[track] = level;
       }
       if (spentLevels(levels)) career.upgrades[faction][kind] = levels;
     }
-    // Written at once, so that the new story never starts over again.
-    if (!told) persist(career);
     return career;
   } catch { return empty; }
 }

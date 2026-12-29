@@ -1,14 +1,14 @@
 import * as T from 'three';
 import { Cataclysm } from './cataclysm';
-import { LAUNCH_TIME, SPECS, clamp, gunOf, heading, isShip, stature, world, type Gun, type Kind } from './arsenal';
+import { LAUNCH_TIME, SPECS, clamp, gunOf, heading, isShip, stature, world, type Gun, type Kind, type Point } from './arsenal';
 import { PITCH } from './view';
 import type { Muzzle } from './motion';
-import { aimHeight, flight, moment, pointing, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { aimHeight, flight, moment, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume, type Mark } from './plumes';
-import { MISSILES, Missiles, caliber, makeOf, type Shell } from './missiles';
-import { HALF, airtime, ease, passed, poseOf, spotAt, still, wake } from './warhead';
-import { burning, climb, haste, ignition, progress, travel } from './ballistics';
+import { SHUTTER, MISSILES, Missiles, caliber, makeOf, type Shell } from './missiles';
+import { HALF, OPENING, airtime, craneAt, ease, passed, poseOf, spotAt, still, wake, works } from './warhead';
+import { bendOf, burning, climb, ignition, progress, travel } from './ballistics';
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
 import type { Biome } from './fields';
@@ -210,9 +210,10 @@ const fresh = () => ({
 const FLAT = 20;
 // What each kind of round leaves in the air. Missiles bring their own.
 const FUMES = {
-  howitzer: { back:.3, size:.05, swell:.12, life:.32, tint:0xcfc7ba, opacity:.44 },
-  naval: { back:.25, size:.045, swell:.1, life:.2, tint:0xd6d0c5, opacity:.4 },
-  cannon: { back:.3, size:.035, swell:.07, life:.1, tint:0xd4c9b8, opacity:.36 },
+  howitzer: { back:.3, size:.05, swell:.13, life:1.05, tint:0xd8d1c5, opacity:.3 },
+  naval: { back:.25, size:.045, swell:.11, life:.8, tint:0xdcd6cc, opacity:.26 },
+  // Hardly there, but for a second it tells who fired at whom.
+  cannon: { back:.3, size:.035, swell:.09, life:.8, tint:0xdcd4c7, opacity:.22 },
   // Air torn open by a slug at seven times the speed of sound.
   pulse: { back:.6, size:.04, swell:.16, life:.5, tint:0xd6e6f2, opacity:.34 },
   torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
@@ -232,6 +233,12 @@ const FUMES = {
 interface Trail { run: object | null; from: number; puffs: number }
 interface Tracer { tint: number; core: number; long: number; wide: number; head: number; shell: Shell; bore: number }
 const streak = (tint: number, core: number, long: number, wide: number, head: number, shell: Shell, bore: number): Tracer => ({ tint, core, long, wide, head, shell, bore });
+// How far missiles of each sort swing off their course, in metres, and who
+// throws the wilder and the calmer ones.
+const WEAVE: Partial<Record<Gun, number>> = { rocket:.95, plasma:1.1, salvo:.5, cruise:.45, drone:.6 };
+const WILD: Partial<Record<Kind, number>> = { b41:.3, javelin:.45, himars:1.7, mi171:.7, burke:1.2, sam:.8 };
+// The stretch of time over which the course of a round is read off its path.
+const BLINK = .016;
 // The machine guns of either side, on every hull that has one.
 const DSHK = streak(0xff5a26,0xffe8bc,1.4,.19,.92,'slug',.028), M2 = streak(0xffb45a,0xfffbf0,1.35,.18,.88,'slug',.026);
 // One for each weapon of a unit, the main one first.
@@ -241,7 +248,7 @@ const TRACERS: Partial<Record<Kind, readonly (Tracer | null)[]>> = {
   xtc02: [DSHK], cb90: [DSHK], mi171: [null,DSHK],
   xcb01: [streak(0xff7a2a,0xfff0cc,1.6,.32,1.7,'ap',.06)],
   t90: [streak(0xff4420,0xffe6bc,2.2,.44,2.5,'dart',.115),DSHK],
-  shilka: [streak(0xff3c1c,0xffdca0,1.9,.24,1.25,'slug',.036)],
+  shilka: [streak(0xff4a14,0xfff2c4,1.75,.4,2,'ap',.075)],
   pth152: [streak(0xff6418,0xffdf9e,1.68,.46,2.7,'he',.108)],
   gepard: [null,streak(0xff8a34,0xfff0cc,1.62,.34,1.7,'ap',.062),streak(0xff5a30,0xffe6b4,1.7,.2,1.05,'slug',.034)],
   marine: [streak(0x58bcff,0xecfaff,1.2,.16,.8,'slug',.016)],
@@ -425,7 +432,7 @@ export class Effects {
   }
 
   // Smoke out of ground that has not cooled down yet.
-  smoulder(x: number, z: number, cold: boolean) {
+  seep(x: number, z: number, cold: boolean) {
     if (this.volumes.load > .8) return;
     this.base = this.height(x,z);
     this.cloud('puff',x,.3,z,.8+Math.random()*.7,3+Math.random()*1.6,cold ? 0x7d8d9b : 0x3d3632,{ growth:1.5, opacity:.6, vx:.7, vy:1.5+Math.random()*.7, vz:.1, drag:.25 });
@@ -471,10 +478,6 @@ export class Effects {
   // Direction of a line on the tilted ground as an angle on the screen.
   private slant(dx: number, dz: number, dy = 0) { return Math.atan2(dy*Math.cos(this.tilt)-dz*Math.sin(this.tilt),dx); }
 
-  private ring(x: number, z: number, from: number, to: number, life: number, color: number, opacity = .8, glow = .7) {
-    this.emit(WAVE,x,.26,z,from*2,(to-from)*2,life,color,opacity,glow);
-  }
-
   // Marks the ground for the rest of the fight, whether or not anybody has the
   // place on the screen.
   private wound({x,z,y,gun,type,on,wreck,size,wet,wall,bearing = 0,girth = 0}: Impact) {
@@ -501,11 +504,22 @@ export class Effects {
     scars.add(on === 5 && kind !== 'pocks' ? 'scorch' : kind,x+Math.sin(bearing)*side,z+Math.cos(bearing)*side,width*(.9+rand()*.2),on === 5 ? power*.75 : power,bearing);
   }
 
+  // The very first instant of a blast: a jagged star of white light, as wide as
+  // the fire will ever get, and gone within two frames.
+  private spike(x: number, y: number, z: number, reach: number, cold = false) {
+    const turn = Math.random()*6.283, tint = cold ? 0xe2f7ff : 0xfffaea;
+    for (let i=0;i<6;i++) {
+      const a = turn+i*1.047+(Math.random()-.5)*.5, up = Math.max(.05,Math.sin(a)*.8+.25), l = reach*(.65+Math.random()*.6);
+      this.jet(x,y,z,Math.cos(a),up,Math.random()*.5-.25,l,0,l*.24,.06,tint,1,1);
+    }
+  }
+
   // One full explosion with a visible radius `r` in world units.
   private boom(x: number, y: number, z: number, r: number, {dirt = 1, shards = 0, cold = false, linger = 0, heat = .95, smoke = SOOT, wet = false}: Boom = {}) {
     const low = y < 2.1, size = r/.66, chill = Number(cold), rand = Math.random;
-    this.emit(HALO,x,y+.3,z,r*4,r,.1,cold ? 0xd6f3ff : 0xfff1cf,.95,1);
-    this.emit(HALO,x,y+.4,z,r*3,r*1.6,.42,cold ? 0x2f8dff : 0xff7422,.6,1);
+    this.spike(x,y+.25,z,r*1.55,cold);
+    this.emit(HALO,x,y+.3,z,r*2.8,r*.4,.09,cold ? 0xd6f3ff : 0xfff1cf,.95,1);
+    this.emit(HALO,x,y+.4,z,r*2.6,r*1.3,.34,cold ? 0x2f8dff : 0xff7422,.42,1);
     if (low) {
       this.emit(CRATER,x,.25,z,r*3.6,r*1.4,.34,cold ? 0x3f9dff : 0xff8a2c,.85,1);
       if (wet) this.spout(x,z,r*1.1);
@@ -513,13 +527,15 @@ export class Effects {
         // The earth goes up behind and around the fire, never in front of it.
         this.cloud('dirt',x,.08,z-.35,size*(.95+rand()*.25)*dirt,.8+r*.17,this.soil.dirt,{ growth:size*.16, vx:.2 });
         this.cloud('clods',x,.12,z,size*(.9+rand()*.35)*Math.sqrt(dirt),.75+r*.13,this.soil.dirt,{ growth:size*.12 });
-        for (let i=0;i<4;i++) {
-          const a = i*1.571+rand(), u = Math.cos(a), v = Math.sin(a);
-          this.cloud('puff',x+u*r*.4,.3,z+v*r*.4,r*.34,.95+rand()*.5,this.soil.dust,{ growth:r*.7, opacity:.4, vx:u*r*2.6, vz:v*r*2.6, vy:.3, drag:2.8 });
+        // A flat disc of dust shoots out from under it, two or three times as
+        // wide as the fire, and hangs there after everything else is gone.
+        const n = this.volumes.load > .5 ? 5 : 10, turn = rand()*6.283;
+        for (let i=0;i<n;i++) {
+          const a = turn+i/n*6.283+rand()*.3, u = Math.cos(a), v = Math.sin(a), far = .7+rand()*.6;
+          this.cloud('puff',x+u*r*.45,.24,z+v*r*.45,r*(.28+rand()*.14),1.2+rand()*.9,this.soil.dust,{ growth:r*.75, opacity:.5, vx:u*r*5.6*far, vz:v*r*5.6*far, vy:.18, drag:3.4 });
         }
       }
       this.cloud('blast',x,.12,z,size,.95+r*.25,smoke,{ growth:size*.16, vx:.3, vy:.1, heat, cold:chill });
-      if (r > 2) this.ring(x,z,r*.3,r*1.9,.26+r*.04,cold ? 0xa7e6ff : 0xffeed2,.34,.5);
     } else this.cloud('air',x,y,z,size,.9+r*.25,smoke,{ growth:size*.22, vx:.35, vy:.35, heat, cold:chill });
     this.sparks(x,y+.16,z,Math.round(5+r*3),4.2+r*1.7,cold);
     if (!this.wait) {
@@ -559,13 +575,16 @@ export class Effects {
     this.fires.push({ x, y, z, reach, at:now });
     const room = clamp(1.35-this.volumes.load*1.5,.25,1)/(1+crowd*.8), some = (n: number) => Math.round(n*room);
     const hot = cold ? 0x2f8dff : 0xff7422, white = cold ? 0xd9f4ff : 0xfff2d2;
-    this.emit(HALO,x,y+.3,z,reach*2.5*light,-reach*.6,.1,white,.92,1);
-    this.emit(HALO,x,y+.4,z,reach*1.5*light,reach*.6,.4,hot,.62,1);
-    this.emit(FIRE,x,y+.2,z,r*1.5,r*1.3,.13,cold ? 0xc9f2ff : 0xffe9b0,1,.95);
-    const front = this.emit(WAVE,x,low ? .26 : y,z,reach*.4,reach*2.04,.34+reach*.018,cold ? 0xbfe9ff : 0xf6e3c4,.42*light,.45);
-    front.rush = true;
+    // Light adds up. Shared out like this a salvo stays a fire with smoke in
+    // it, however many rounds come in, instead of one white glare.
+    const dim = 1/(1+crowd*1.3);
+    heat *= Math.max(.5,1-crowd*.14);
+    if (!crowd) this.spike(x,y+.15,z,Math.max(r*1.9,reach*.7)*light,cold);
+    if (crowd < 3) this.emit(HALO,x,y+.3,z,reach*1.8*light,-reach*.5,.09,white,.92*dim,1);
+    if (crowd < 3) this.emit(HALO,x,y+.4,z,reach*1.4*light,reach*.5,.3,hot,.42*dim,1);
+    this.emit(FIRE,x,y+.2,z,r*1.3*(.5+.5*dim),r*1.1*dim,.1,cold ? 0xc9f2ff : 0xffe9b0,.4+.6*dim,.95);
     if (low) {
-      this.emit(CRATER,x,.25,z,reach*2,reach*.2,.42,cold ? 0x3f9dff : 0xff8a2c,.9*light,1);
+      if (crowd < 4) this.emit(CRATER,x,.25,z,reach*2,reach*.2,.3,cold ? 0x3f9dff : 0xff8a2c,.8*light*dim,1);
       if (wet) this.spout(x,z,Math.max(.9,r*1.05));
       else if (dirt > 0) {
         // The earth goes up behind and around the fire, never in front of it.
@@ -576,18 +595,19 @@ export class Effects {
       const n = crowd > 1 ? 0 : some(wet ? 7 : reach > 5 ? 11 : 7), turn = rand()*6.283, puff = reach*.2, way = reach*.6;
       for (let i=0;i<n;i++) {
         const a = turn+i/n*6.283+rand()*.3, u = Math.cos(a), v = Math.sin(a);
-        this.cloud('puff',x+u*reach*.3,.28,z+v*reach*.3,puff*(.8+rand()*.4),.6+rand()*.5,wet ? STEAM : this.soil.dust,
-          { growth:reach*.22, opacity:.46, vx:u*way*4.4, vz:v*way*4.4, vy:.25, drag:4.2 });
+        this.cloud('puff',x+u*reach*.3,.28,z+v*reach*.3,puff*(.8+rand()*.4),.9+rand()*.7,wet ? STEAM : this.soil.dust,
+          { growth:reach*.24, opacity:.5, vx:u*way*4.4, vz:v*way*4.4, vy:.25, drag:4.2 });
       }
     }
     // One great ball of fire and smaller ones that break out of its sides.
     const book = low ? 'blast' : 'air', high = low ? .12 : y;
     const long = .3+.7*veil;
-    this.cloud(book,x,high,z,size*1.42,(.85+r*.22)*long,smoke,{ growth:size*.24, vx:.3, vy:low ? .1 : .35, heat:heat*.98, cold:chill, to:veil });
+    const calm = 1/(1+crowd*.3);
+    this.cloud(book,x,high,z,size*1.28*calm,(.85+r*.22)*long,smoke,{ growth:size*.24, vx:.3, vy:low ? .1 : .35, heat:heat*.98, cold:chill, to:veil });
     const turn = rand()*6.283;
-    for (let i=0;i<some(reach > 5 ? 4 : 3);i++) {
+    for (let i=0;i<(crowd > 2 ? 0 : crowd ? 1 : some(reach > 5 ? 4 : 3));i++) {
       const a = turn+i*2.4+rand()*.8, d = r*(.5+rand()*.3), u = Math.cos(a), v = Math.sin(a);
-      this.cloud(book,x+u*d,high+(low ? 0 : (rand()-.5)*r*.6),z+v*d*.8,size*(.8-i*.12+rand()*.2),(.6+r*.16+rand()*.25)*long,smoke,
+      this.cloud(book,x+u*d,high+(low ? 0 : (rand()-.5)*r*.6),z+v*d*.8,size*(.72-i*.12+rand()*.2)*calm,(.6+r*.16+rand()*.25)*long,smoke,
         { growth:size*.22, vx:u*reach*.5, vz:v*reach*.5, vy:low ? 0 : .3, drag:2.4, heat:heat*1.06, cold:chill, to:veil, age:-.02-i*.03 });
     }
     this.cloud('sparks',x,y,z,r*1.2,.5+r*.06,0xffffff,{ heat:1.35, cold:chill });
@@ -597,8 +617,10 @@ export class Effects {
       this.emit(NEEDLE,x,y+.2,z,.06+rand()*.05,0,.35+rand()*.3,cold ? i%2 ? 0x5fc8ff : 0xe6fbff : i%2 ? 0xffa531 : 0xffe9b0,1,.95,Math.cos(a)*v,2+rand()*reach*1.5,Math.sin(a)*v,15);
     }
     if (!this.wait && trails && room > .6) this.debris.burst(x,Math.max(.4,y),z,trails,2.6+r*1.5,.11,this.base,trails);
-    for (let i=0;i<some(linger);i++) {
-      const p = this.cloud('puff',x+(rand()-.5)*r,.6+Math.max(0,y-1)+rand()*.4,z+(rand()-.5)*r*.6,r*.42,1.5+rand()*.7,smoke,{ growth:r*.8, opacity:.5, vx:.55, vy:1.25+rand()*.7, vz:.1 });
+    // Smoke goes on standing over the place. It climbs and drifts off to the
+    // back, so that whatever was hit comes into sight again.
+    for (let i=0;i<some(linger ? linger+2 : 0);i++) {
+      const p = this.cloud('puff',x+(rand()-.5)*r,.9+Math.max(0,y-1)+rand()*.5,z-r*.3+(rand()-.5)*r*.6,r*.42,2.2+rand()*1.1,smoke,{ growth:r*.95, opacity:.62, vx:.6, vy:1.7+rand()*.8, vz:-.25 });
       p.age -= .4+i*.24;
     }
     this.shock(kick);
@@ -672,6 +694,127 @@ export class Effects {
     for (let i=0;i<64;i++) {
       const a = rand()*6.28, d = R*1.5*Math.sqrt(rand());
       this.emit(SPARK,x+Math.cos(a)*d,12+rand()*20,z+Math.sin(a)*d,.22+rand()*.26,0,3+rand()*2.4,space ? i%3 ? 0x6fd8ff : 0xe6fbff : i%3 ? 0xff7a22 : 0xffc868,.95,.95,.7+rand()*.8,-3.4-rand()*3,(rand()-.5)*.8).age = -1-rand()*(space ? 2 : 5);
+    }
+  }
+
+  // Behind the closed doors of the silo a warhead is made: the seam between
+  // them glows, a crane welds on top, beacons turn and the coolers steam. When
+  // it is ready the doors let out a wall of steam, and the head comes up red.
+  private enrich(a: Actor, now: number, dt: number) {
+    const {x,z} = a, y = elevation(a), w = works(a), beat = .5+.5*Math.sin(now*2.6), rand = Math.random, room = this.volumes.load < .7;
+    const opening = clamp((OPENING-a.cooldown)/2,0,1), alert = a.cooldown > 0 && (w.shut < 1 || opening > 0);
+    for (let i=0;i<4;i++) {
+      // Lamps on posts whose beam sweeps round.
+      const u = x+(i%2 ? 2.72 : -2.72), v = z+(i < 2 ? 2.3 : -2.3), turn = now*(alert ? 6.5 : 3.4)+i*1.57, lit = Math.max(0,Math.sin(turn))**6;
+      const tint = alert || !w.work ? 0xff3a1c : 0xffa42a, power = w.work || alert ? 1 : .55;
+      this.sprites.draw(HALO,u,y+1.88,v,(.7+1.5*lit)*power,(.7+1.5*lit)*power,0,tint,.35+.6*lit,1);
+      this.sprites.draw(SPARK,u,y+1.88,v,.2+.3*lit,.2+.3*lit,0,0xfff0cc,.6+.4*lit,1);
+      if (i%3 === 0) this.shed(u+Math.cos(turn)*1.6,y+.3,v+Math.sin(turn)*1.6,4.2,tint,.4*power);
+    }
+    if (w.shut > .02 && w.shut < 1 || opening > 0 && a.cooldown > 0) {
+      // Light and steam from below, for as long as the doors are on the move.
+      const gap = Math.sin(Math.PI*clamp(w.shut,0,1))*.6+.4*opening;
+      this.sprites.draw(HALO,x,y+1.2,z,4.4*gap+1,3.6*gap+1,0,0xff7a22,.55*gap,1);
+      this.shed(x,y+1.2,z,8,0xff8a34,.5*gap);
+      if (dt > 0 && room) for (let n=dt*32*gap+rand();n>=1;n--) {
+        const r = rand()*6.283, u = Math.sin(r), v = Math.cos(r), f = 1.6+rand()*2.6;
+        this.volumes.add('puff',x+u*1.5,y+1.15+rand()*.3,z+v*1.5,.5+rand()*.5,1.3+rand()*1.1,[0xf2f1ec,0xdedbd2,0xe9e4d8][n%3|0],
+          { growth:1.4+rand()*1.1, opacity:.2+rand()*.18, vx:u*f, vy:.5+rand()*.8, vz:v*f, drag:1.5 });
+      }
+    }
+    if (w.work > 0) {
+      const heat = w.work*(.45+.55*w.made), throb = heat*(.7+.3*beat);
+      // What is being cooked shines through the seam and round the rim.
+      this.sprites.line(NEEDLE,x,y+1.64,z-1.75,0,0,1,3.5,.62,0xff9a22,.85*throb,1);
+      this.sprites.line(NEEDLE,x,y+1.65,z-1.6,0,0,1,3.2,.2,0xfff2b8,throb,1);
+      this.sprites.draw(HALO,x,y+1.5,z,5.4,4.3,0,0xff8a1e,.3*throb,1);
+      for (let i=0;i<8;i++) {
+        const r = i*Math.PI/4+.39, u = Math.sin(r)*1.84, v = Math.cos(r)*1.84;
+        this.sprites.draw(HALO,x+u,y+1.24,z+v,.75,.42,0,0xffb23a,throb*(.35+.65*Math.max(0,Math.sin(now*3-i*Math.PI/4))),1);
+      }
+      this.shed(x,y+1.6,z,6.5,0xff9a34,.42*throb);
+      // The crane's torch, in bouts.
+      const c = craneAt(now), u = x+Math.sin(c)*3.05, v = z-3.05+Math.cos(c)*3.05, bout = Math.sin(now*1.9)+Math.sin(now*4.7)*.5 > -.2;
+      if (bout) {
+        const flick = (.55+rand()*.45)*w.work;
+        this.sprites.draw(HALO,u,y+1.75,v,1.9*flick,1.9*flick,0,0x9fd0ff,.9,1);
+        this.sprites.draw(SPARK,u,y+1.72,v,.75*flick,.75*flick,0,0xffffff,1,1);
+        this.shed(u,y+1.8,v,5,0xa8d4ff,.6*flick);
+        if (dt > 0) for (let n=dt*70+rand();n>=1;n--) {
+          const q = rand()*6.283, s = .8+rand()*2.4;
+          this.emit(NEEDLE,u,y+1.7,v,.05+rand()*.05,0,.35+rand()*.5,n%2 < 1 ? 0xffb24a : 0xfff0c0,1,.95,Math.cos(q)*s,1+rand()*2.6,Math.sin(q)*s,12);
+        }
+      }
+      if (dt > 0 && room) for (let n=dt*9+rand();n>=1;n--) {
+        // White clouds over the two coolers, and now and then a vent lets go.
+        const s = rand() < .5 ? -1 : 1, vent = rand() < .3, r = rand()*6.283;
+        if (vent) this.volumes.add('puff',x+Math.sin(r)*2.6,y+1,z+Math.cos(r)*2.6,.3,1.1+rand()*.6,0xeceae4,{ growth:1.1, opacity:.4, vx:Math.sin(r)*2.6, vy:.9, vz:Math.cos(r)*2.6, drag:1.6 });
+        else this.volumes.add('puff',x+s*3.55+(rand()-.5)*.3,y+1.15,z+(rand()-.5)*.3,.42+rand()*.2,2.6+rand()*1.4,0xeef0ee,{ growth:1.5+rand()*.7, opacity:.5, vx:.45+rand()*.2, vy:1.5+rand()*.6, vz:.1, drag:.25 });
+      }
+    } else if (!a.cooldown) {
+      // It stands there, fuelled, and breathes.
+      this.sprites.draw(HALO,x,y+1.3,z,3.4,2.7,0,0xff3a14,.3+.2*beat,1);
+      if (dt > 0 && room) for (let n=dt*5+rand();n>=1;n--) {
+        const r = rand()*6.283, u = Math.sin(r), v = Math.cos(r);
+        this.volumes.add('puff',x+u*1.35,y+1.2,z+v*1.35,.32+rand()*.2,1.6+rand()*.8,0xf0f0ec,{ growth:1+rand()*.5, opacity:.26, vx:u*.9, vy:.3+rand()*.3, vz:v*.9, drag:1.1 });
+      }
+    }
+  }
+
+  // The orbital system makes its charge in the open: between the four horns and
+  // the spinning rings a ball of plasma grows over the shut iris. In the end it
+  // sinks into the well, the iris opens and the mast rises out of the light.
+  private accelerate(a: Actor, now: number, dt: number) {
+    const {x,z} = a, y = elevation(a), w = works(a), rand = Math.random, blue = 0x46c8ff, sink = clamp((OPENING-a.cooldown)/2.4,0,1);
+    const horn = (k: number) => { const r = k*Math.PI/2+Math.PI/4; return [x+Math.sin(r)*1.64,z+Math.cos(r)*1.64] as const; };
+    const heat = Math.max(w.work,sink > 0 && sink < 1 ? 1-sink : 0);
+    if (heat > 0) {
+      const size = heat*(.35+.95*w.made)*(1+.06*Math.sin(now*23)), core = y+2.35-1.1*sink;
+      this.sprites.draw(HALO,x,core,z,size*3.4,size*3.4,0,0x1f7dff,.8*heat,1);
+      this.sprites.draw(HALO,x,core,z,size*1.7,size*1.7,0,0x8fe8ff,.95*heat,1);
+      this.sprites.draw(SPARK,x,core,z,size*1.15,size*1.15,now*2.4,0xffffff,heat,1);
+      this.shed(x,core,z,8,blue,(.35+.45*w.made)*heat);
+      for (let k=0;k<4;k++) {
+        // One horn after the other hands its charge over to the ball.
+        const [u,v] = horn(k), t = (now*1.7+k*.25)%1, hot = Math.max(0,1-t*2.2);
+        this.sprites.draw(HALO,u,y+3.74,v,(.7+1.3*hot)*heat,(.7+1.3*hot)*heat,0,blue,.5+.5*hot,1);
+        const q = Math.min(1,t*1.6), px = u+(x-u)*q, py = y+3.74+(core-y-3.74)*q, pz = v+(z-v)*q, dx = x-u, dy = core-y-3.74, dz = z-v, n = Math.hypot(dx,dy,dz);
+        if (q < 1) this.sprites.line(NEEDLE,px-dx/n*.55,py-dy/n*.55,pz-dz/n*.55,dx/n,dy/n,dz/n,1.1,.34,0xc8f6ff,.95*heat,1);
+        if (rand() < .1*heat*(dt > 0 ? 1 : 0)) {
+          const arc = this.emit(ARC,(u+x)/2,(y+3.74+core)/2,(v+z)/2,n*.95,0,.09+rand()*.07,0xaef0ff,.95,1);
+          arc.wide = .3; arc.spin = Math.atan2(dy*Math.cos(.91)-dz*Math.sin(.91),dx); arc.turn = 0;
+        }
+      }
+      for (let i=0;i<10;i++) {
+        // Motes that spiral in along the rings.
+        const t = (now*.55+i*.1)%1, r = (1-t)*2.1+.2, q = now*2.6+i*2.4+t*3;
+        this.sprites.draw(SPARK,x+Math.sin(q)*r,core+(1-t)*.5*Math.sin(i*1.7),z+Math.cos(q)*r,.2*heat,.2*heat,0,0x9feaff,.9*heat*Math.min(1,t*5),1);
+      }
+    }
+    if (w.shut > 0) {
+      // Light leaks out between the blades.
+      const leak = w.shut*(.25+.4*w.made)*(.8+.2*Math.sin(now*3.1));
+      for (let k=0;k<3;k++) { const r = k*Math.PI/3; this.sprites.line(NEEDLE,x-Math.sin(r)*1.2,y+1.54,z-Math.cos(r)*1.2,Math.sin(r),0,Math.cos(r),2.4,.2,0x8fe6ff,leak,1); }
+    }
+    if (sink > 0) {
+      // The well is full of light, and the mast comes up in it.
+      const glow = (a.cooldown > 0 ? 1 : .5)*(1-w.shut)*(.8+.2*Math.sin(now*2.2));
+      this.sprites.draw(HALO,x,y+1.35,z,4.2,3.3,0,0x2f8dff,.75*glow,1);
+      this.sprites.draw(HALO,x,y+1.2,z,2.2,1.7,0,0xaef0ff,.7*glow,1);
+      this.shed(x,y+1.6,z,7,blue,.5*glow);
+      if (dt > 0) for (let n=dt*(a.cooldown > 0 ? 26 : 7)*(1-w.shut)+rand();n>=1;n--) {
+        const r = rand()*6.283, d = .3+rand()*.8;
+        this.emit(SPARK,x+Math.sin(r)*d,y+1.2,z+Math.cos(r)*d,.13+rand()*.12,0,.9+rand()*.9,n%2 < 1 ? 0x6fd8ff : 0xe6fbff,.95,1,0,1.6+rand()*2.4,0);
+      }
+      if (!a.cooldown) {
+        this.sprites.draw(HALO,x,y+AERIAL,z,1.3+.25*Math.sin(now*3),1.3+.25*Math.sin(now*3),0,blue,.8,1);
+        this.sprites.draw(SPARK,x,y+AERIAL,z,.5,.5,now,0xffffff,.9,1);
+        for (let i=0;i<4;i++) {
+          // Quiet pulses climb the mast.
+          const t = (now*.5+i*.25)%1;
+          this.sprites.draw(HALO,x,y+1.5+t*2.9,z,.95-.4*t,.42,0,0x7fe4ff,.55*Math.sin(Math.PI*t),1);
+        }
+      }
     }
   }
 
@@ -765,9 +908,9 @@ export class Effects {
       this.sprites.draw(SPARK,x-p.dx*.2,y-p.dy*.2,z-p.dz*.2,1.6*burn,1.4*burn,0,0xfff2cf,1,1);
       this.shed(x,Math.min(y,6.5),z,15,0xff8a34,.75*burn);
     }
-    if (visible(a) && inView(a.x,a.z) && p.way < 11) {
+    if (visible(a) && inView(a.x,a.z) && p.way < 15) {
       // The fire beats down into the pit until the missile is well clear.
-      const fade = clamp((11-p.way)/6,0,1)*burn;
+      const fade = clamp((15-p.way)/7,0,1)*burn;
       this.sprites.draw(HALO,a.x,.9,a.z,12*fade,9*fade,0,0xff8420,.8*fade,1);
       this.shake = Math.max(this.shake,.17*fade);
       // The blast is thrown out of the pit all round, in billows of every
@@ -892,6 +1035,7 @@ export class Effects {
     // Ammunition cooks off a moment later.
     this.wait = .28+Math.random()*.25;
     this.boom(x+(Math.random()-.5)*r,1.1,z+(Math.random()-.5)*r,.9+r*.5,{ dirt:0 });
+    if (heavy) { this.wait += .34+Math.random()*.2; this.boom(x+(Math.random()-.5)*r*1.4,.8,z+(Math.random()-.5)*r,.7+r*.34,{ dirt:0, linger:1 }); }
     this.wait = .2;
     this.blaze(x,.55,z,.8+r*.75,4.6);
     this.wait = 0;
@@ -950,8 +1094,11 @@ export class Effects {
         if (gun === 'howitzer' || e.kind === 'abrams' || e.kind === 'bunker')
           for (const q of [-1,1]) ride(this.jet(x-dx*.25,y-dy*.25,z-dz*.25,dz/flat*q*.94,.1,-dx/flat*q*.94,1.15*s,.4,.5*s,.1,tint,.9,.95));
         if (low && !e.bare) this.emit(CRATER,x,.25,z,5.2*s,1.4,.17,tint,.85,1);
-        for (let i=0;i<4;i++) this.cloud('puff',x+dx*(.4+i*.42)*s,y+dy*(.4+i*.42)*s,z+dz*(.4+i*.42)*s,(.34+i*.07)*s,.8+Math.random()*.4,blue ? 0xaebccb : 0xc9c0b2,
-          { growth:.8*s, opacity:.62, vx:dx*(5-i)*s, vz:dz*(5-i)*s, vy:.35+dy*(5-i)*s, drag:3.2 });
+        // The gas burns out dark red and leaves smoke that stands in front of
+        // the barrel for a while.
+        if (this.volumes.load < .75) this.cloud('air',x+dx*.8*s,y+dy*.8*s,z+dz*.8*s,.5*s,.42,blue ? 0x8fa2b4 : 0x5a4a40,{ growth:.35*s, heat:.8, cold:Number(blue), vx:dx*4*s, vy:dy*4*s, vz:dz*4*s, drag:5 });
+        for (let i=0;i<4;i++) this.cloud('puff',x+dx*(.4+i*.42)*s,y+dy*(.4+i*.42)*s,z+dz*(.4+i*.42)*s,(.32+i*.06)*s,1.1+Math.random()*.6,blue ? 0xaebccb : 0xbdb4a7,
+          { growth:.85*s, opacity:.62, vx:dx*(5-i)*s, vz:dz*(5-i)*s, vy:.35+dy*(5-i)*s, drag:4.6 });
         // The blast slaps the ground under the barrel, or the water.
         if (e.wet && low) this.cloud('splash',x+dx*1.2,.05,z+dz*1.2,.7*s,.6,STEAM,{ opacity:.45, vx:dx*2, vz:dz*2 });
         else if (low && !e.bare) for (let i=0;i<4;i++) {
@@ -1070,7 +1217,7 @@ export class Effects {
     switch (gun) {
       case 'burst': blast({ fire:.2, dirt:dirt*.5, linger:0, kick:.03, trails:0, light:.7 }); if (metal) this.ricochet(x,y,z,back,1.1); chips(); return;
       case 'cannon':
-        blast(grade > 1 ? { fire:.5, dirt:dirt*.7, linger:1, heat:1.15, kick:.06 } : { fire:.3, dirt:dirt*.4, linger:0, kick:.03, trails:0, light:.7 });
+        blast(grade > 1 ? { fire:.36, dirt:dirt*.7, linger:1, heat:1.05, kick:.06 } : { fire:.24, dirt:dirt*.4, linger:0, kick:.03, trails:0, light:.7 });
         if (metal) this.ricochet(x,y,z,back,1.6);
         chips();
         return;
@@ -1079,7 +1226,7 @@ export class Effects {
       case 'bomb': blast({ fire:.52, dirt:dirt*1.25, linger:4, heat:1.2, veil:1, kick:.18, trails:6 }); return;
       case 'rocket':
         // A shaped charge: more fire than a shell, and black smoke after it.
-        blast(grade > 1 ? { fire:.52, dirt:dirt*.7, linger:2, heat:1.2, kick:.07 } : { fire:.34, dirt:dirt*.5, linger:1, kick:.03, trails:2, light:.8 });
+        blast(grade > 1 ? { fire:.4, dirt:dirt*.7, linger:2, heat:1.1, kick:.07 } : { fire:.27, dirt:dirt*.5, linger:1, kick:.03, trails:2, light:.8 });
         if (e.kind === 'javelin' && metal) {
           // Two charges, one behind the other, straight down through the roof.
           // Whatever burns inside comes back out of the hole.
@@ -1100,7 +1247,7 @@ export class Effects {
         this.burst(x,.4,z,size,{ fire:grade > 1 ? .44 : .34, dirt:0, wet:true, linger:0, kick:grade > 1 ? .13 : .06, trails:0 });
         this.spout(x,z,grade > 1 ? 2.7 : 1.8);
         return;
-      case 'salvo': blast(grade > 1 ? { fire:.52, dirt:dirt*1.15, linger:3, heat:1.15, veil:.9, kick:.12, trails:4 } : { fire:.36, dirt:dirt*.8, linger:1, kick:.05, trails:2 }); return;
+      case 'salvo': blast(grade > 1 ? { fire:.52, dirt:dirt*1.15, linger:3, heat:1.15, veil:.9, kick:.12, trails:4 } : { fire:.28, dirt:dirt*.8, linger:1, kick:.05, trails:2 }); return;
       case 'mine':
         if (wet) {
           // Under the keel: the sea domes up white and bursts into a column
@@ -1124,11 +1271,11 @@ export class Effects {
         return;
       case 'pulse':
         // Blue fire, and lightning that runs out to the edge of the blast.
-        blast({ fire:.5, dirt:dirt*(metal ? .5 : .9), cold:true, linger:1, heat:1.2, smoke:0x6a7684, kick:.12, trails:2 });
+        blast({ fire:.42, dirt:dirt*(metal ? .5 : .9), cold:true, linger:1, heat:1.1, smoke:0x6a7684, kick:.12, trails:2 });
         for (let i=0;i<7;i++) this.arc(x,y,z,Math.random()*6.28,size*(.55+Math.random()*.4),i*.04);
         if (metal) this.ricochet(x,y,z,back,1.7,true);
         return;
-      case 'plasma': blast({ fire:.5, dirt:dirt*.6, linger:1, heat:1.2, kick:.05, trails:2 }); return;
+      case 'plasma': blast({ fire:.4, dirt:dirt*.6, linger:1, heat:1.1, kick:.05, trails:2 }); return;
     }
     this.boom(x,y,z,r,{ dirt, wet });
   }
@@ -1254,7 +1401,8 @@ export class Effects {
   }
 
   // Light and microwaves, from the mirror or the dishes to whatever they burn.
-  // The laser is a thin line and a point that melts. The microwaves cannot be
+  // The laser is a shaft of light with a white core, pulses that race along it
+  // and metal that boils where it ends. The microwaves cannot be
   // seen, only the fronts that roll out in a cone, and what they do to metal.
   private rays = new WeakMap<Actor, number>();
   private beam(a: Actor, now: number, dt: number, alpha: number) {
@@ -1268,15 +1416,44 @@ export class Effects {
       this.sprites.line(shape,o.x+u*(from+to)/2,o.y+v*(from+to)/2,o.z+w*(from+to)/2,u,v,w,to-from,wide,tint,alpha,1);
     const beat = .85+Math.random()*.3, {sprites} = this;
     if (a.spec.gun === 'laser') {
-      line(BEAM,0,far,.5*beat,0x3a86ff,.34); line(BEAM,0,far,.16,0x9fdcff,.8); line(BEAM,0,far,.06,0xffffff,1);
-      sprites.draw(HALO,o.x,o.y,o.z,1.7*beat,1.7*beat,0,0x4a9cff,.9,1);
-      sprites.draw(SPARK,o.x,o.y,o.z,.5,.5,0,0xffffff,1,1);
-      sprites.draw(HALO,x,y,z,2.2*beat,2.2*beat,0,0xff8a3a,.85,1);
-      sprites.draw(SPARK,x,y,z,.95*beat,.95*beat,0,0xffffff,1,1);
-      if (dt > 0 && Math.random() < dt*26) {
+      const {giant} = a, s = 1.15*giant, rand = Math.random, blue = 0x2f7dff, ice = 0x86dcff;
+      // It swells up when it is switched on and hums while it burns.
+      const swell = (fresh ? 1.7 : 1)*(.94+.1*Math.sin(now*61)+.06*rand());
+      line(BEAM,0,far,2.1*s*swell,blue,.2); line(BEAM,0,far,1.05*s*swell,blue,.5); line(BEAM,0,far,.48*s*swell,ice,.85);
+      line(BEAM,0,far,.2*s,0xffffff,1); line(BEAM,0,far,.1*s,0xffffff,1);
+      // Pulses run from the mirror to the target.
+      for (let d=(now*46)%5.2;d<far;d+=5.2) line(NEEDLE,Math.max(0,d-2.6),d,.62*s,0xe6fbff,.9*Math.min(1,(far-d)/2));
+      // The air around it is torn open: thin lightning winds about the shaft.
+      if (dt > 0) for (let n=dt*34+rand();n>=1;n--) {
+        const l = 1.5+rand()*2.2, d = rand()*Math.max(.1,far-l);
+        const p = this.emit(ARC,o.x+u*d,o.y+v*d-this.base,o.z+w*d,l,0,.07+rand()*.06,ice,.85,1);
+        p.ux = u; p.uy = v; p.uz = w; p.turn = 0; p.wide = (rand() < .5 ? -1 : 1)*.34;
+      }
+      // The mirror blazes, with a long flare across it.
+      sprites.draw(HALO,o.x,o.y,o.z,3.6*s*swell,3.6*s*swell,0,blue,.8,1);
+      sprites.draw(HALO,o.x,o.y,o.z,1.7*s*beat,1.7*s*beat,0,ice,1,1);
+      sprites.draw(SPARK,o.x,o.y,o.z,.95*s,.95*s,0,0xffffff,1,1);
+      sprites.draw(NEEDLE,o.x,o.y,o.z,5.2*s*beat,.3*s,0,ice,.8,1);
+      this.shed(o.x,o.y,o.z,5*s,blue,.6*beat);
+      // Where it ends, metal turns white, runs and burns.
+      sprites.draw(HALO,x,y,z,4.6*s*beat,4.6*s*beat,0,0xff6a22,.6,1);
+      sprites.draw(HALO,x,y,z,2.5*s*beat,2.5*s*beat,0,0xffc46a,.95,1);
+      sprites.draw(SPARK,x,y,z,1.7*s*beat,1.7*s*beat,now*7,0xffffff,1,1);
+      sprites.draw(NEEDLE,x,y,z,4.4*s*beat,.28*s,.5*Math.sin(now*9),0xd9f6ff,.7,1);
+      this.shed(x,y,z,4*s,0xff9a4a,.5*beat);
+      if (dt > 0) {
         this.base = 0;
-        this.emit(NEEDLE,x,y,z,.06,0,.3+Math.random()*.25,Math.random() < .5 ? 0xffb45a : 0xfff0c8,1,.95,(Math.random()-.5)*7-u*3,1+Math.random()*4,(Math.random()-.5)*7-w*3,12);
-        if (Math.random() < .4 && this.volumes.load < .8) this.cloud('puff',x,y+.1,z,.18,.8,0x4a4542,{ growth:.6, opacity:.6, vy:1.4, vx:.3 });
+        for (let n=dt*85+rand();n>=1;n--)
+          this.emit(NEEDLE,x,y,z,.05+rand()*.05,0,.3+rand()*.4,[0xffb45a,0xfff0c8,0xffffff,0xff8a34][n&3],1,.95,(rand()-.5)*10-u*5,1+rand()*5,(rand()-.5)*10-w*5,13);
+        if (this.volumes.load < .8) {
+          if (rand() < dt*16) this.cloud('air',x+(rand()-.5)*.3,y,z+(rand()-.5)*.3,.34*s,.55,0x4a4542,{ growth:.4, heat:1.2, vy:1.1, vx:.3 });
+          if (rand() < dt*14) this.cloud('puff',x,y+.1,z,.22,1.3,0x3f3a37,{ growth:.9, opacity:.66, vy:1.5, vx:.4 });
+        }
+        if (fresh) {
+          this.emit(HALO,o.x,o.y,o.z,6*s,0,.14,ice,1,1);
+          this.emit(HALO,x,y,z,5*s,0,.12,0xffffff,.9,1);
+          this.cloud('sparks',x,y,z,1.3*s,.5,0xffffff,{ heat:1.35 });
+        }
       }
     } else {
       const open = fresh ? .4 : 1, gap = 1.15;
@@ -1425,25 +1602,50 @@ export class Effects {
     else this.strike(e);
   }
 
-  // Where a round is right now. The battle reckons from the middle of its
-  // unit, so the start of the path bends over to the real barrel.
+  // Where a round is right now. The battle reckons from the middle of its unit
+  // and along the line of sight. What is seen comes out of the real barrel,
+  // flies on the way that barrel points and only then eases over onto the path
+  // the battle reckons with. Out of a tube that looks aside or straight up it
+  // therefore comes round in one long bend. Missiles weave a little besides.
   private place(s: Shot, delay: number) {
     flight(s,delay);
-    const o = this.muzzles.get(s);
-    if (!o) return;
+    const o = this.muzzles.get(s), age = this.age(s,delay);
     if (s.mode === 'guided') {
-      // The path of a homing round is made up of short steps.
-      const k = Math.exp(-this.flown(s,delay)/3.2);
-      if (k < .01) return;
-      const h = this.homes.get(s) ?? { x:o.x-s.x, y:o.y-s.y, z:o.z-s.z };
-      this.homes.set(s,h);
-      s.x += h.x*k; s.y += h.y*k; s.z += h.z*k;
-    } else {
-      const k = 1-progress(s,this.age(s,delay));
-      s.x += (o.x-s.fromX)*k; s.y += (o.y-s.fromY)*k; s.z += (o.z-s.fromZ)*k;
+      const far = this.flown(s,delay), long = s.gun === 'torpedo' ? 4 : clamp(s.launchRange*.66,3,17);
+      if (o && far < long) {
+        const u = far/long, w = (1-u)*(1-u)*(1+2*u);
+        s.x += (o.x+o.ux*far-s.x)*w; s.y += (o.y+o.uy*far-s.y)*w; s.z += (o.z+o.uz*far-s.z)*w;
+      }
+      // One that has lost its target goes on as it was.
+      const {target} = s, dx = target ? target.x-s.x : s.toX-s.fromX, dz = target ? target.z-s.z : s.toZ-s.fromZ;
+      const left = target ? Math.hypot(dx,dz) : this.close.get(s) ?? 0;
+      this.close.set(s,left);
+      this.weave(s,far,dx,dz,left);
+      return;
     }
+    const t = progress(s,age), dx = s.toX-s.fromX, dz = s.toZ-s.fromZ, bend = bendOf(s);
+    if (o) {
+      const k = 1-t, w = t*k*k;
+      // The speed it leaves with, along the path and along the barrel.
+      const far = bend ? 3*bend[0] : 1, turn = bend ? 0 : 4*s.bend/(Math.hypot(dx,dz) || 1);
+      const u = dx*far-turn*dz, v = bend ? 3*s.arc : (s.toY-s.fromY)*(s.gun === 'bomb' ? .2 : 1)+climb(s,0), q = dz*far+turn*dx, pace = Math.hypot(u,v,q);
+      s.x += (o.x-s.fromX)*k+(o.ux*pace-u)*w; s.y += (o.y-s.fromY)*k+(o.uy*pace-v)*w; s.z += (o.z-s.fromZ)*k+(o.uz*pace-q)*w;
+    }
+    if (WEAVE[s.gun]) { const long = Math.hypot(dx,dz); this.weave(s,t*long,dx,dz,(1-t)*long); }
   }
-  private homes = new WeakMap<Shot, { x: number; y: number; z: number }>();
+  // No motor pushes dead straight: a missile swings from side to side and up
+  // and down in long, soft waves while its fins bring it back on course. It
+  // leaves the tube straight and is calm again when it strikes.
+  private close = new WeakMap<Shot, number>();
+  private weave(s: Shot, far: number, dx: number, dz: number, left: number) {
+    const wide = (WEAVE[s.gun] ?? 0)*(WILD[s.source.kind] ?? 1);
+    if (!wide) return;
+    const n = Math.hypot(dx,dz) || 1, range = Math.max(9,s.launchRange || n), mine = (s.tube ?? 0)*2.4+s.source.id*1.7;
+    const calm = (q: number) => { const c = clamp(q,0,1); return c*c*(3-2*c); };
+    const w = Math.min(wide,range*.05)*calm((far-.8)/5.5)*calm(left/8), side = (s.tube ?? s.source.id)%2 ? -1 : 1;
+    const a = side*w*Math.sin(far*(5.4+.9*Math.sin(mine))/range+.35*Math.sin(mine*2)), b = s.source.kind === 'gepard' ? 0 : w*.55*Math.sin(far*8.3/range+mine);
+    s.x += dz/n*a; s.z -= dx/n*a; s.y += b;
+  }
   private age(s: Shot, delay: number) { return Math.max(0,moment(s,delay)); }
   // Metres a homing round has come.
   private flown(s: Shot, delay: number) { return travel(s.source.kind,s.gun,s.speed,this.age(s,delay)); }
@@ -1480,25 +1682,18 @@ export class Effects {
   }
 
   // Which way a round flies on the screen at a moment of its flight, how fast
-  // it goes and how much of that can be seen from here.
+  // it goes and how much of that can be seen from here: from where it was a
+  // moment ago to where it is now.
   private course(s: Shot, delay: number, pitch: number) {
-    const {gun} = s, guided = s.mode === 'guided', age = this.age(s,delay);
-    const {x:fromX,y:fromY,z:fromZ} = !guided && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
-    const t = guided ? 0 : progress(s,age), rush = haste(s,age);
-    let dx = s.toX-fromX, dz = s.toZ-fromZ, dy = (s.toY-fromY)*(gun === 'bomb' ? .2+1.6*t : 1)+climb(s,t);
-    if (guided) ({dx,dy,dz} = pointing(s,delay));
-    if (gun === 'cruise') {
-      const {x:ox,y:oy,z:oz} = s;
-      this.place(s,delay+.02);
-      const {x,y,z} = s;
-      this.place(s,delay-.02);
-      dx = x-s.x; dy = y-s.y; dz = z-s.z;
-      s.x = ox; s.y = oy; s.z = oz;
-    }
-    const bend = 4*s.bend*(1-2*t)/(Math.hypot(dx,dz) || 1);
-    const v = dy*Math.cos(pitch)-(dz+dx*bend)*Math.sin(pitch), h = dx-dz*bend, angle = Math.atan2(v,h);
-    const full = Math.hypot(dx,dz,dy), pace = guided ? s.speed*rush : gun === 'cruise' ? full/.04 : full*rush/s.duration;
-    return { fromX, fromY, fromZ, dx, dy, dz, t, angle, pace, sweep:pace*Math.min(1,Math.hypot(v,h)/(full || 1)) };
+    const {x:fromX,y:fromY,z:fromZ} = s.mode !== 'guided' && this.muzzles.get(s) || { x:s.fromX, y:s.fromY, z:s.fromZ };
+    const {x:ox,y:oy,z:oz} = s, before = Math.min(BLINK,moment(s,delay)*.9), after = before < BLINK*.5 ? BLINK : 0;
+    this.place(s,delay-Math.max(0,before));
+    const {x,y,z} = s;
+    this.place(s,delay+after);
+    const span = Math.max(1e-4,Math.max(0,before)+after), dx = (s.x-x)/span, dy = (s.y-y)/span, dz = (s.z-z)/span;
+    s.x = ox; s.y = oy; s.z = oz;
+    const v = dy*Math.cos(pitch)-dz*Math.sin(pitch), pace = Math.hypot(dx,dy,dz);
+    return { fromX, fromY, fromZ, dx, dy, dz, angle:Math.atan2(v,dx), pace, sweep:Math.hypot(v,dx) };
   }
 
   // Light that a round throws on the ground below it.
@@ -1535,9 +1730,10 @@ export class Effects {
       const long = missile.long*grow, {fire} = missile.fume, power = fire ? burning(s,age) : 0;
       if (fire && power) {
         // The flame itself burns along the trail. Here is only its light.
-        const size = (.25+.8*fire.long)*grow*(.6+.4*power);
-        part(HALO,-long*.53,size,size*.85,fire.tint,.62,1);
-        part(SPARK,-long*.5,fire.wide*2.6*grow*power,fire.wide*2.2*grow*power,0xfff6dc,.9,1);
+        const size = (.35+.75*fire.long)*grow*(.6+.4*power), near = fire.wide*grow*power;
+        part(HALO,-long*.53,size,size*.85,fire.tint,.7,1);
+        part(HALO,-long*.55,near*6.5,near*5.6,0xffe2a4,.95,1);
+        part(SPARK,-long*.5,near*3.1,near*2.6,0xfffbea,1,1);
         this.shed(s.x,s.y,s.z,1.2+fire.long*1.3,fire.tint,.5*power);
         const lit = ignition(s);
         if (dt > 0 && lit > 0 && age-dt < lit) this.ignite(s.x-ux*long*.5,s.y-uy*long*.5,s.z-uz*long*.5,vx,vy,vz,fire.long*grow,fire.tint);
@@ -1547,7 +1743,10 @@ export class Effects {
         draw(HALO,s.x-ux*long*.56,s.y-uy*long*.56,s.z-uz*long*.56,.42,.42,s.age*40,0xd9ded6,.3,0);
         part(HALO,long*.45,.9,.8,0xff4a34,.4+.35*Math.sin(s.age*22),1);
       }
-      this.missiles.draw(make,s.x,s.y,s.z,angle,course.sweep,grow,fire ? fire.tint : 0);
+      // It is a blur from the very first moment, but none of it sticks out
+      // behind the muzzle.
+      const brisk = Math.max(1,.6*s.speed/(pace || 1));
+      this.missiles.draw(make,s.x,s.y,s.z,angle,Math.min(course.sweep*brisk,(flown+long*.4)/SHUTTER),grow,fire ? fire.tint : 0);
       return;
     }
     switch (gun) {
@@ -1617,6 +1816,7 @@ export class Effects {
     const now = b.time + delay;
     for (const a of b.actors) {
       if (a.cast) { this.known = q => b.explored(q); this.charging(a,now,dt,pitch,inView,b.explored(a.cast)); }
+      else if (a.kind === 'super' && a.armed && visible(a) && inView(a.x,a.z)) { if (a.faction === 'kc') this.enrich(a,now,dt); else this.accelerate(a,now,dt); }
       if (!visible(a)) continue;
       if (!inView(a.x,a.z)) continue;
       if (a.sealed) {

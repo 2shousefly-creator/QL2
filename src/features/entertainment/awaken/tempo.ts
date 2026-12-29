@@ -41,14 +41,12 @@ export type Tempo = {
   // waves from every edge of the map that came after them. Without waves
   // there are columns.
   swell: number; waves: number;
-  // Seconds until a crate that was taken is replaced.
-  crate: number;
   // Seconds between launches of a hunted superweapon after the first one.
   // Without it the first launch loses the mission.
   relaunch: number;
 };
 // Matches from before there was a tempo go on as they were started.
-export const CALM: Tempo = { fair: false, cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, host: 1, purse: 1, van: 0, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, swell: 1, waves: 0, crate: 120, relaunch: 0 };
+export const CALM: Tempo = { fair: false, cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, host: 1, purse: 1, van: 0, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, swell: 1, waves: 0, relaunch: 0 };
 
 const styles: Record<Style, Pick<Tempo, 'cash' | 'income' | 'guard' | 'guns' | 'wane'>> = {
   steady: { cash: 150, income: 1.15, guard: 6, guns: 1, wane: 330 },
@@ -99,7 +97,7 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // and there is no way around a post at sea.
   const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
   const fair = edition > 8 && !loose, even = fair ? { ...calm, wane:Infinity, guns:0 } : rising, home = fair ? 0 : t.guard;
-  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: home && Math.round(home+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, crate: goal.type === 'supply' ? 240 : 120, relaunch: 240 };
+  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: home && Math.round(home+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, relaunch: 240 };
 }
 
 // What the enemy gets at this moment, compared to its usual income.

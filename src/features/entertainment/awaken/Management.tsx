@@ -12,7 +12,7 @@ import {
 import { Force, Ingot } from './icons';
 import { Factions } from './Lobby';
 import { Portrait } from './Portrait';
-import type { Anchor, Showroom } from './showroom';
+import type { Showroom } from './showroom';
 
 export type Tab = 'troops' | 'structures' | 'rank';
 type Props = { data: Career; save: (data: Career) => void; close: () => void; initial: Tab; warning: boolean };
@@ -26,7 +26,6 @@ const icons: Record<Stat, typeof Heart> = {
   production: Timer, income: TrendingUp, zone: Scan, heal: Wrench,
 };
 const emblems: Record<Track, typeof Heart> = { hp: ShieldHalf, damage: Swords, range: Target, production: Timer, income: TrendingUp, zone: Scan, heal: Wrench, cycle: Gauge };
-const anchors: Record<Track, Anchor> = { hp: 'body', damage: 'weapon', range: 'top', production: 'top', income: 'top', zone: 'top', heal: 'top', cycle: 'top' };
 const grades = ['Cấp thấp','Cấp trung','Cấp cao'];
 const nf = (n: number) => n.toLocaleString('vi-VN',{maximumFractionDigits:1});
 
@@ -63,8 +62,7 @@ function Figure({ children }: { children: string }) {
 
 type Bench = { kind: Kind; faction: Faction; spec: Profile; levels: Levels; rank: number; track: Track; pick: (t: Track) => void; points: number };
 
-// The model on its ring of light, with a lit wire from every module to the
-// part of the machine it improves.
+// The model on its ring of light, with a lit wire from every module to it.
 function Workbench({ kind, faction, spec, levels, rank, track, pick, points }: Bench) {
   const canvas = useRef<HTMLCanvasElement>(null), room = useRef<Showroom | null>(null), stage = useRef<HTMLDivElement>(null);
   const wires = useRef<(SVGPolylineElement | null)[]>([]), dots = useRef<(SVGCircleElement | null)[]>([]);
@@ -76,17 +74,25 @@ function Workbench({ kind, faction, spec, levels, rank, track, pick, points }: B
     void import('./showroom').then(({ Showroom }) => {
       if (gone || !canvas.current) return;
       const show = room.current = new Showroom(canvas.current,!!canvas.current.closest('[data-reduced]'));
-      show.onPose = pins => {
-        const box = stage.current?.getBoundingClientRect();
+      // The tiles stand on both sides of the model, or in a row below it.
+      show.aside = () => {
+        const tile = stage.current?.querySelector<HTMLElement>('[data-spot]');
+        return !tile || tile.offsetTop >= canvas.current!.offsetHeight-2 ? 12 : tile.offsetWidth+18;
+      };
+      // Each wire ends just off the outline, so that nothing covers the model.
+      show.onPose = ({x,y,reach}) => {
+        const box = stage.current, low = canvas.current?.offsetHeight ?? 0;
         if (!box) return;
-        latest.current.tracks.forEach((t,i) => {
-          const tile = stage.current!.querySelector<HTMLElement>(`[data-spot="${i}"]`), wire = wires.current[i], dot = dots.current[i];
+        latest.current.tracks.forEach((_,i) => {
+          const tile = box.querySelector<HTMLElement>(`[data-spot="${i}"]`), wire = wires.current[i], dot = dots.current[i];
           if (!tile || !wire || !dot) return;
-          const r = tile.getBoundingClientRect(), pin = pins[anchors[t]], left = r.left+r.width/2 < box.left+box.width/2;
-          const x = (left ? r.right : r.left)-box.left, y = r.top+r.height/2-box.top, bend = x+(left ? 1 : -1)*Math.min(26,Math.abs(pin.x-x)*.35);
-          wire.setAttribute('points',`${x},${y} ${bend},${y} ${pin.x.toFixed(1)},${pin.y.toFixed(1)}`);
-          dot.setAttribute('cx',pin.x.toFixed(1));
-          dot.setAttribute('cy',pin.y.toFixed(1));
+          const below = tile.offsetTop >= low-2, mid = tile.offsetLeft+tile.offsetWidth/2, left = mid < box.offsetWidth/2;
+          const sx = below ? mid : left ? tile.offsetLeft+tile.offsetWidth : tile.offsetLeft, sy = below ? tile.offsetTop : tile.offsetTop+tile.offsetHeight/2;
+          const bx = below ? sx : sx+(left ? 8 : -8), by = below ? sy-6 : sy, angle = Math.atan2(by-y,bx-x);
+          const far = Math.min(reach(angle)+12,Math.hypot(by-y,bx-x)), px = (x+Math.cos(angle)*far).toFixed(1), py = (y+Math.sin(angle)*far).toFixed(1);
+          wire.setAttribute('points',`${sx},${sy} ${bx},${by} ${px},${py}`);
+          dot.setAttribute('cx',px);
+          dot.setAttribute('cy',py);
         });
       };
       show.start();

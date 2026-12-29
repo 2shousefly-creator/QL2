@@ -85,15 +85,22 @@ cyl((0, 1.92, -.13), (0, 1.99, -.13), .045, steel, n=10)
 slab([(.24, 1.99, -.09), (.24, 2.12, -.1), (.2, 1.98, -.17), (.2, 2.1, -.17)], hull_, .008)
 box(0, 2.055, -.088, .42, .08, .012, cobalt, .002)
 bone('body')
-# Torpedo tubes on either beam behind the island, looking outboard.
+# Torpedo tubes on either side behind the island, looking ahead and a little
+# outboard so that they clear the hull.
 for i, s in enumerate((1, -1)):
+    o = Vector((s * .4, 0, .917))
     for j in range(2):
-        z = -.98 - j * .12
-        cyl((s * .84, .88, z), (s * 1.24, .9, z), .05, hull_, n=12)
-        cyl((s * 1.22, .899, z), (s * 1.25, .9, z), .056, cobalt, n=12)
-        cyl((s * 1.249, .9, z), (s * 1.252, .9, z), .04, hole, n=10)
-        mark(1, 2 * j + i, s * 1.27, .9, z, aim=(s, 0, 0))
-    box(s * .98, .845, -1.04, .1, .05, .26, graphite, .006)
+        a = Vector((s * (.86 + j * .12), .88, -1.34 - j * .05))
+        b = a + o * .56
+        cyl(tuple(a), tuple(b), .05, hull_, n=12)
+        cyl(tuple(a - o * .03), tuple(a), .035, graphite, .05, n=12)
+        for t in (.12, .4):
+            cyl(tuple(a + o * t), tuple(a + o * (t + .025)), .055, graphite, n=12)
+        cyl(tuple(b - o * .02), tuple(b + o * .01), .056, cobalt, n=12)
+        cyl(tuple(b + o * .009), tuple(b + o * .012), .04, hole, n=10)
+        mark(1, 2 * j + i, *(b + o * .02), aim=o)
+    with placed(s * 1.03, .835, -1.1, yaw=s * .41):
+        box(0, 0, 0, .27, .05, .1, graphite, .006)
 # Missile launcher on the hangar roof.
 box(0, 1.32, -.66, .42, .1, .26, graphite, .012)
 for i in range(4):

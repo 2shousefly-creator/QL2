@@ -1,0 +1,132 @@
+import * as T from 'three';
+import { X, Z, dist2, type Point } from './arsenal';
+import type { Landscape } from './landscape';
+import { Kit, seed } from './mesh';
+
+// What an army leaves behind: drums, a cable reel, tyres, sandbags, a burnt-out
+// truck. It lies where the wind and the last war would have left it, at the
+// foot of cliffs and ruins and best of all in the corner between two of them.
+// The ground both armies fight over stays bare, so that troops, rounds and
+// fire are what stands out. None of it is in anybody's way: it lies closer to
+// the rock than any hull can come.
+const RUST = 0x7c4a2d, SCALE = 0x5e3a28, OLIVE = 0x5c6644, BLUE = 0x4b5c66, TYRE = 0x2d2b29, SACK = 0x948663, SACK2 = 0x837654, PLANK = 0x8d7046, PALE = 0xa3845a, CONCRETE = 0x9b968b, SOOT = 0x34302d, IRON = 0x55524d, DARKER = 0x6b5433;
+const TAU = Math.PI*2;
+
+const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: Kit) => void }[] = [
+  // Oil drums, one of them lying on its side.
+  { reach:1.1, build: m => {
+    const drum = (c: number, x: number, z: number) => {
+      m.tube(c,x,.5,z,.34,1,10).tube(IRON,x,.33,z,.365,.05,10).tube(IRON,x,.67,z,.365,.05,10).tube(SOOT,x,1.005,z,.29,.03,10);
+    };
+    drum(OLIVE,-.38,-.22); drum(RUST,.36,-.34);
+    m.tube(BLUE,.12,.34,.56,.34,1,10,.34,Math.PI/2,1.15).tube(SOOT,.12+.5*Math.sin(1.15),.34,.56+.5*Math.cos(1.15),.27,.04,10,.27,Math.PI/2,1.15);
+  } },
+  // A reel that once held cable, and a broken pallet. No crates: those are
+  // worth something out here and must not be mistaken for scenery.
+  { reach:1.15, apart:75, build: m => {
+    for (const y of [.09,.71]) m.tube(PLANK,-.3,y,-.1,.74,.1,14).tube(PALE,-.3,y+.055,-.1,.5,.012,14).tube(SOOT,-.3,y+.062,-.1,.12,.02,8);
+    m.tube(DARKER,-.3,.4,-.1,.38,.54,12).tube(SOOT,-.3,.32,-.1,.46,.3,12);
+    for (let i=0;i<4;i++) m.box(i%2 ? PLANK : DARKER,.72+i*.05,.14+i*.006,.12+i*.24,1,.05,.17,.35+(i === 2 ? .16 : 0));
+    for (const x of [-.34,.34]) m.box(DARKER,.8+x*.94,.06,.48-x*.34,.1,.09,.95,.35);
+  } },
+  // Tyres.
+  { reach:1, build: m => {
+    const tyre = (x: number, y: number, z: number, lean = 0, turn = 0) => m.tube(TYRE,x,y,z,.46,.26,12,.46,lean,turn).tube(0x46413c,x,y+(lean ? 0 : .135),z,.24,lean ? .28 : .02,10,.24,lean,turn);
+    tyre(-.3,.14,-.1); tyre(-.24,.4,-.14); tyre(-.33,.66,-.06); tyre(.55,.14,.18); tyre(.3,.44,.62,1.15,.5);
+  } },
+  // A bend of sandbags.
+  { reach:1.5, build: m => {
+    for (let row=0;row<3;row++) for (let i=0;i<7-row;i++) {
+      const a = -.95+(i+row*.5)*.315, r = 1.75;
+      m.plate((i+row)%3 ? SACK : SACK2,Math.sin(a)*r,.13+row*.23,Math.cos(a)*r-1.35,.56,.25,.36,.8,a);
+    }
+  } },
+  // Concrete barriers, chipped, with the steel showing.
+  { reach:1.5, build: m => {
+    m.plate(CONCRETE,-.62,.38,-.1,1.7,.76,.56,.62,.16).box(SOOT,-.62,.05,-.1,1.74,.1,.62,.16);
+    m.plate(0x8a857b,.86,.27,.36,1.3,.54,.56,.7,-.7,.32);
+    for (let i=0;i<3;i++) m.rod(RUST,.32+i*.05,.62,.05+i*.1,.1+i*.02,.98-i*.1,.2+i*.12,.025,4);
+    m.box(0xc9a23c,-.62,.5,.17,1.2,.12,.02,.16,-.24);
+  } },
+  // A truck that burned out long ago.
+  { reach:2, rare:true, build: m => {
+    m.box(SCALE,0,.62,0,1.3,.2,3.5).box(SOOT,0,.46,.1,1,.18,3);
+    m.plate(RUST,0,1.08,1.32,1.34,.8,.9,.86).box(SOOT,0,1.28,1.62,1.04,.34,.4).box(SCALE,0,.86,1.86,1.2,.36,.3);
+    for (const s of [-1,1]) m.box(RUST,s*.62,.96,-.62,.07,.5,2.1).box(SCALE,s*.45,1.62,1.2,.06,.42,.06,0,s*.1);
+    m.box(SCALE,0,.98,-1.66,1.28,.5,.07);
+    for (let i=0;i<3;i++) m.rod(IRON,-.6,1.2,-1.4+i*.72,-.42+i*.1,1.86-i*.14,-1.4+i*.72,.035,4).rod(IRON,.6,1.2,-1.4+i*.72,.36,1.8,-1.4+i*.72,.035,4);
+    for (const [x,z] of [[-.66,1.2],[.66,1.2],[-.66,-1.1]]) m.tube(SOOT,x,.36,z,.36,.2,10,.36,0,0,Math.PI/2);
+    m.tube(TYRE,1.25,.12,-1.2,.4,.22,11).box(RUST,-1.15,.07,.4,.9,.05,.6,.5,.06);
+  } },
+];
+export class Litter {
+  private readonly heaps: { mesh: T.InstancedMesh; spots: Point[] }[] = [];
+  private seen = 0;
+
+  constructor(scene: T.Scene, material: T.Material, private land: Landscape) {
+    const {field} = land, rand = seed(2203+field.seed), o = new T.Object3D(), tint = new T.Color(), taken: Point[] = [];
+    const feet = [...land.ridges.filter(r => r.radius > 1.5).map(r => ({ ...r, wall:false })), ...land.ruins.flatMap(r => r.patches.map(p => ({ ...p, wall:true })))];
+    const found: { p: Point; turn: number; worth: number; wall: boolean }[] = [];
+    for (const f of feet) for (let i=0;i<7;i++) {
+      // On the side one looks at: behind a cliff nobody would see it.
+      const a = (rand()-.5)*2.5, d = f.radius+(f.wall ? 1.1 : .5), p = { x:f.x+Math.sin(a)*d, z:f.z+Math.cos(a)*d };
+      if (Math.abs(p.x) > X-3 || Math.abs(p.z) > Z-3 || feet.some(q => dist2(q,p) < (q.radius+(q.wall ? .95 : .2))**2)) continue;
+      if (field.height(p.x,p.z) > 0 || field.wet && field.bank(p.x,p.z) < 3 || land.wooded(p.x,p.z)) continue;
+      if (field.roads.some(r => r.points.some(q => dist2(q,p) < (r.width+1.4)**2)) || field.crossings.some(c => Math.abs(p.x-c.x) < 13 && Math.abs(p.z-c.z) < field.span(c)+3)) continue;
+      if (field.sites.some(s => dist2(s,p) < 9**2) || field.homes.some(h => dist2(h,p) < 15**2) || land.trees.some(t => dist2(t,p) < 3)) continue;
+      // A corner counts for more than an open wall.
+      const nook = feet.filter(q => q !== f && dist2(q,p) < (q.radius+2.2)**2).length;
+      found.push({ p, turn:a, worth:Math.min(nook,2)+rand()*1.6, wall:f.wall });
+    }
+    found.sort((p,q) => q.worth-p.worth);
+    const lots: { spots: Point[]; turns: number[]; sizes: number[]; shades: number[] }[] = shapes.map(() => ({ spots:[], turns:[], sizes:[], shades:[] }));
+    let last = -1, hulks = 0;
+    // Some things one notices at once, and twice in one view is once too often.
+    const again = (kind: number, p: Point) => lots[kind].spots.some(q => dist2(q,p) < (shapes[kind].apart ?? 0)**2);
+    const lay = (kind: number, p: Point, turn: number, size: number) => {
+      const lot = lots[kind];
+      lot.spots.push(p); lot.turns.push(turn); lot.sizes.push(size); lot.shades.push(.74+rand()*.34);
+      taken.push(p);
+    };
+    for (const {p,turn,wall} of found) {
+      if (taken.length > 64 || taken.some(q => dist2(q,p) < 7.5**2)) continue;
+      let kind = Math.floor(rand()*shapes.length);
+      if (shapes[kind].rare && (wall || ++hulks > 3) || kind === last || again(kind,p)) kind = (kind+1)%(shapes.length-1);
+      if (again(kind,p)) kind = (kind+1)%(shapes.length-1);
+      last = kind;
+      // Long things lie along the foot of the rock.
+      lay(kind,p,turn+(shapes[kind].rare ? Math.PI/2 : 0)+(rand()-.5)*.7,.92+rand()*.2);
+      const side = rand() < .5 ? -1 : 1, off = shapes[kind].reach+.85, q = { x:p.x+Math.cos(turn)*side*off, z:p.z-Math.sin(turn)*side*off };
+      if (rand() < .62 && feet.some(f => dist2(f,q) < (f.radius+1.3)**2) && !feet.some(f => dist2(f,q) < (f.radius+(f.wall ? .9 : .1))**2)) lay(rand() < .5 ? 0 : 2,q,rand()*TAU,.72+rand()*.2);
+    }
+    lots.forEach(({spots,turns,sizes,shades},i) => {
+      if (!spots.length) return;
+      const kit = new Kit();
+      shapes[i].build(kit);
+      const mesh = new T.InstancedMesh(kit.geometry(),material,spots.length);
+      spots.forEach((p,k) => {
+        o.position.set(p.x,.02,p.z);
+        o.rotation.set(0,turns[k],0);
+        o.scale.setScalar(sizes[k]);
+        o.updateMatrix();
+        mesh.setMatrixAt(k,o.matrix);
+        mesh.setColorAt(k,tint.setScalar(shades[k]));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+      this.heaps.push({ mesh, spots });
+    });
+  }
+
+  // Nothing of it is left where a superweapon has struck.
+  update() {
+    const {blasts} = this.land, none = new T.Matrix4().makeScale(0,0,0);
+    if (this.seen === blasts.length) return;
+    this.seen = blasts.length;
+    for (const {mesh,spots} of this.heaps) {
+      spots.forEach((p,i) => { if (blasts.some(b => dist2(b,p) < (b.radius*1.2)**2)) mesh.setMatrixAt(i,none); });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+}

@@ -5,8 +5,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const [source, target] = process.argv.slice(2).map(p => path.resolve(p));
-// Their tubes point out to the sides, so whole salvos are aimed by the hull.
-const hulls = new Set(['ac130']);
 const n = v => String(+v.toFixed(3)).replace(/^(-?)0\./, '$1.');
 const list = a => `[${a.map(n).join(',')}]`;
 const same = a => a.every(v => Math.abs(v - a[0]) < .004);
@@ -26,10 +24,8 @@ function mount(rig, arm) {
   // One gun in each door: the crew on the side of the target fires.
   if (twin) return `{ side:[0,0], height:${n(marks[0].at[1])}, forward:${n(Math.abs(seat.at[0]) + marks[0].at[2] - seat.at[2])}, pivot:${n(seat.at[2])} }`;
   const on = seat && rig[seat.parent].name === 'turret' ? rig[seat.parent] : null;
-  const [x, , z] = seat && !(hulls.has(rig.kind) && !arm) ? seat.at : [0, 0, 0], d = marks[0].d;
-  // A gun that rests abeam swings round its ring like any other.
-  const abeam = seat && d && Math.abs(d[0]) > .5 && !(hulls.has(rig.kind) && !arm);
-  const spots = marks.map(m => abeam ? [m.at[2] - z, m.at[1], (m.at[0] - x) * Math.sign(d[0])] : [m.at[0] - x, m.at[1], m.at[2] - z]);
+  const [x, , z] = seat ? seat.at : [0, 0, 0];
+  const spots = marks.map(m => [m.at[0] - x, m.at[1], m.at[2] - z]);
   const side = spots.map(s => s[0]), rise = spots.map(s => s[1] - spots[0][1]), reach = spots.map(s => s[2] - spots[0][2]);
   const across = x - (on ? on.at[0] : 0), pivot = z - (on ? on.at[2] : 0);
   return '{ ' + [`side:${list(side)}`, !same(rise) && `rise:${list(rise)}`, !same(reach) && `reach:${list(reach)}`,

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SPECS, clamp, gunOf, isShip, mountsOf, shortTurn, type Faction, type Kind, type Profile } from './arsenal';
+import { SPECS, clamp, gunOf, isShip, shortTurn, type Faction, type Kind, type Profile } from './arsenal';
 import { STEP, flight, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { LOOKS } from './biomes';
 import { advanceShots, arcOf, combatState, drill } from './combat';
@@ -11,25 +11,27 @@ import { skylight } from './scene';
 import { loadSkin, skinMaterial, type Skin } from './skins';
 import { loadVolumes } from './volumes';
 
-export type Anchor = 'body' | 'weapon' | 'top';
-export type Pin = { x: number; y: number };
+// Where the model is on the canvas, and how far its outline is from there
+// into any direction.
+export type Outline = { x: number; y: number; reach: (angle: number) => number };
 type Model = { skin: Skin; crew: Troupe; paint: T.MeshStandardMaterial; puppet: Puppet; actor: Actor; memory: Memory;
-  // Size on the turntable and how high the model stands or hovers.
-  scale: number; lift: number; anchors: Record<Anchor, T.Vector3> };
+  // Size on the turntable, how high the model stands or hovers, and the points
+  // that stick out furthest.
+  scale: number; lift: number; hull: T.Vector3[] };
 
 // What the exhibit does over and over: rest, drive off, stop and shoot.
 // Guns that have to be set up first get the time for it on top.
 const REST = 2.6, DRIVE = 2.8, SHOOT = 4.4;
 const PITCH = .5, FOV = 24;
-// Ships keep their proportions to the flagship of their army instead of all
-// filling the ring alike.
-const FLEET: Partial<Record<Kind, number>> = { cb90: .64, gepard: .97, lcs: .58, burke: .68 };
+// Every model fills the same frame, half as wide and half as high as this,
+// however large the real thing is.
+const WIDE = 1.66, HIGH = 1.3;
 // Rounds vanish this far from the middle of the table.
 const EDGE = 3.4;
 // Where each weapon finds its target, as an angle off the bow. Most have it
 // dead ahead, and those with a ring of their own look somewhere else.
 const BEARINGS: Partial<Record<Kind, readonly number[]>> = {
-  burke:[1.05,.3,1.4], zumwalt:[1.05,-.9], lcs:[.8,1.4], gepard:[.35,-.75,1.1], ac130:[Math.PI/2,Math.PI/2], mi171:[0,1.5],
+  burke:[1.05,.3,1.4], zumwalt:[1.05,-.9], lcs:[.8,.5], gepard:[.35,-.75,1.1], mi171:[0,1.5],
   t90:[0,.7], abrams:[0,-.7], apache:[0,.45], cb90:[.6], jltv:[.5],
 };
 const bearing = (kind: Kind, weapon: number) => BEARINGS[kind]?.[weapon] ?? 0;
@@ -45,11 +47,26 @@ export function mannequin(kind: Kind, faction: Faction, spec: Profile): Actor {
   };
 }
 
-// Bounds of a model at rest. Parts that only show up later are left out.
+// How far a model at rest reaches from its middle, how high it is, and the
+// corners of it that stick out furthest.
 function measure(skin: Skin) {
-  const box = new T.Box3(), at = new T.Vector3(), pos = skin.geometry.getAttribute('position');
-  for (let i = 0; i < pos.count; i += 3) box.expandByPoint(at.fromBufferAttribute(pos,i));
-  return { reach: Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z), top: box.max.y };
+  const at = new T.Vector3(), pos = skin.geometry.getAttribute('position'), ways: T.Vector3[] = [];
+  for (let i=0;i<64;i++) {
+    const y = 1-(i+.5)/32, r = Math.sqrt(1-y*y), a = i*2.39996;
+    ways.push(new T.Vector3(r*Math.cos(a),y,r*Math.sin(a)));
+  }
+  const best = ways.map(() => -Infinity), hull = ways.map(() => new T.Vector3());
+  let reach = 0, top = 0;
+  for (let i=0;i<pos.count;i+=2) {
+    at.fromBufferAttribute(pos,i);
+    reach = Math.max(reach,Math.hypot(at.x,at.z));
+    top = Math.max(top,at.y);
+    for (let k=0;k<ways.length;k++) {
+      const far = ways[k].dot(at);
+      if (far > best[k]) { best[k] = far; hull[k].copy(at); }
+    }
+  }
+  return { reach, top, hull };
 }
 
 const rings = () => new T.ShaderMaterial({
@@ -78,7 +95,9 @@ const rings = () => new T.ShaderMaterial({
 
 // The turntable behind the research screen: one model on a ring of light.
 export class Showroom {
-  onPose: ((pins: Record<Anchor, Pin>) => void) | null = null;
+  onPose: ((outline: Outline) => void) | null = null;
+  // Pixels on either side of the canvas that something else lies on.
+  aside = () => 0;
   private renderer: T.WebGLRenderer;
   private scene = new T.Scene();
   private camera = new T.PerspectiveCamera(FOV,1,.1,60);
@@ -169,12 +188,20 @@ export class Showroom {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w,h,false);
     this.camera.aspect = w/h;
-    // Keep the whole ring in the frame, whichever way the stage is stretched.
-    const across = 1.86/Math.tan(FOV*Math.PI/360)/Math.max(.2,this.camera.aspect), up = 1.42/Math.tan(FOV*Math.PI/360), far = Math.max(across,up);
-    this.camera.position.set(0,.42+Math.sin(PITCH)*far,Math.cos(PITCH)*far);
-    this.camera.lookAt(0,.42,0);
     this.camera.updateProjectionMatrix();
+    this.frameUp();
   }
+
+  // Keeps the whole model in sight, whichever way the stage is stretched.
+  private frameUp() {
+    const w = this.width, clear = Math.max(w*.4,w-2*this.aside())/w, {middle} = this;
+    const far = Math.max(WIDE/clear/Math.max(.2,this.camera.aspect),HIGH)/Math.tan(FOV*Math.PI/360);
+    this.camera.position.set(0,middle+Math.sin(PITCH)*far,Math.cos(PITCH)*far);
+    this.camera.lookAt(0,middle,0);
+    this.camera.updateMatrixWorld();
+  }
+  // Height of the middle of the model.
+  private middle = .42;
 
   async show(kind: Kind, faction: Faction, spec: Profile) {
     const name = faction+kind, { model } = this;
@@ -195,33 +222,27 @@ export class Showroom {
     this.cycle = this.clock = this.road = 0;
     this.next = this.lead = this.swing = 0;
     this.smoke.scale.setScalar(this.model.scale);
+    this.frameUp();
     this.range.shots.length = this.range.effects.length = 0;
     this.vfx?.clear();
     this.flash = .7;
   }
 
   private build(kind: Kind, faction: Faction, spec: Profile, skin: Skin): Model {
-    const paint = skinMaterial(skin,0,this.bones.map), { reach, top } = measure(skin);
+    const paint = skinMaterial(skin,0,this.bones.map), { reach, top, hull } = measure(skin);
     paint.envMap = this.sky.texture;
     paint.envMapIntensity = .75;
     const crew = troupe(skin.geometry,paint,1);
     crew.mesh.castShadow = crew.mesh.receiveShadow = true;
     crew.mesh.customDepthMaterial = this.depth;
-    // Long hulls fill the ring, soldiers stand on it like figures.
-    // Artillery needs headroom for its raised barrel.
-    const scale = Math.min(1.18/reach,1.5/top/(spec.brace && spec.group ? 1.45 : 1))*(FLEET[kind] ?? 1), air = spec.air, mount = mountsOf(kind,faction)?.[0];
-    const height = top*scale, actor = mannequin(kind,faction,spec);
-    const muzzle = mount ? new T.Vector3(mount.side[mount.side.length-1],mount.height,(mount.pivot ?? 0)+mount.forward*(spec.size ? .8 : .72)).multiplyScalar(scale) :
-      new T.Vector3(0,height*.72,reach*scale*.45);
-    const lift = air ? .52 : 0;
-    muzzle.y += lift;
-    // Sights sit on the turret, the mast or the head where there is one.
-    const eye = ['head','bridge','turret','part','dish'].map(n => skin.rig.bones[skin.rig.find(n)]).find(Boolean);
-    return { skin, crew, paint, puppet: new Puppet(skin.rig,kind,skin.ends), actor, memory: memory(), scale, lift, anchors: {
-      body: spec.speed && !spec.group ? new T.Vector3(0,height*.58,0) : new T.Vector3(reach*scale*.3,lift+(air ? 0 : height*.3),-reach*scale*.3),
-      weapon: muzzle,
-      top: eye ? new T.Vector3(eye.at[0]*scale,lift+Math.min(height*.9,(eye.at[1]+.3)*scale),eye.at[2]*scale) : new T.Vector3(0,lift+height*.8,-reach*scale*.08),
-    } };
+    // As large as the frame allows at any turn of the table. Artillery needs
+    // headroom for its raised barrel.
+    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), raised = spec.brace && spec.group ? 1.45 : 1, slim = reach < top*.8;
+    const scale = Math.min(WIDE/reach,HIGH*1.8/(reach*sin*(slim ? 1 : 2)+top*cos*raised*(slim ? 1 : .72)));
+    const lift = spec.air ? .34 : 0, foot = reach*scale*sin, high = Math.max(foot,(top*scale*raised+lift)*cos+foot*.3);
+    this.middle = (high-foot*(spec.air ? .6 : .92))/2/cos;
+    this.disc.scale.setScalar(1.25+reach*scale*.62);
+    return { skin, crew, paint, puppet: new Puppet(skin.rig,kind,skin.ends), actor: mannequin(kind,faction,spec), memory: memory(), scale, lift, hull };
   }
 
   private clear() {
@@ -267,7 +288,7 @@ export class Showroom {
       kit.kick = Math.max(0,kit.kick-dt*4);
       kit.target = !shooting ? null : kit.target ?? this.foil(a,i+1);
       if (!shooting) kit.reload = .5+i*.45;
-      if (w.seat === 'ring') kit.turn += clamp(shortTurn((shooting ? side : a.kind === 'bastion' ? Math.PI : a.kind === 'ac130' ? side : 0)-kit.turn),-dt*3,dt*3);
+      if (w.seat === 'ring') kit.turn += clamp(shortTurn((shooting ? side : a.kind === 'bastion' ? Math.PI : 0)-kit.turn),-dt*3,dt*3);
       if (shooting && t < round-.8 && a.posture >= 1 && (kit.reload -= dt) <= 0) {
         this.shoot(a,i+1);
         kit.reload = clamp(w.cycle,.08,2.6);
@@ -342,7 +363,7 @@ export class Showroom {
   }
 
   private draw(dt: number) {
-    const { crew, puppet, actor: a, scale, lift, anchors } = this.model!, m = this.act(dt), { stage, bones } = this;
+    const { crew, puppet, actor: a, scale, lift, hull } = this.model!, m = this.act(dt), { stage, bones } = this;
     bones.begin();
     const base = bones.reserve(puppet.rig.bones.length);
     a.z = a.oldZ = this.road;
@@ -363,15 +384,35 @@ export class Showroom {
     crew.mesh.count = 1;
     this.shells(dt,heading,lift+bob);
     if (!this.onPose) return;
-    const pins = {} as Record<Anchor, Pin>, sin = Math.sin(this.turn), cos = Math.cos(this.turn);
-    for (const key of ['body','weapon','top'] as const) {
-      const { x,y,z } = anchors[key];
-      this.spot.set(x*cos+z*sin,y,z*cos-x*sin).project(this.camera);
-      pins[key] = { x: (this.spot.x+1)/2*this.width, y: (1-this.spot.y)/2*this.height };
-    }
-    this.onPose(pins);
+    const turn = this.turn+heading, sin = Math.sin(turn), cos = Math.cos(turn), {shape} = this;
+    const project = (p: T.Vector3, into: { x: number; y: number }) => {
+      this.spot.set((p.x*cos+p.z*sin)*scale,p.y*scale+lift+bob,(p.z*cos-p.x*sin)*scale).project(this.camera);
+      into.x = (this.spot.x+1)/2*this.width;
+      into.y = (1-this.spot.y)/2*this.height;
+    };
+    let [x,x2,y,y2] = [Infinity,-Infinity,Infinity,-Infinity];
+    hull.forEach((p,i) => {
+      const at = shape[i] ??= { x:0, y:0 };
+      project(p,at);
+      x = Math.min(x,at.x); x2 = Math.max(x2,at.x); y = Math.min(y,at.y); y2 = Math.max(y2,at.y);
+    });
+    const mx = (x+x2)/2, my = (y+y2)/2;
+    // The nearest of the lines that touch the outline decides where a ray from
+    // its middle leaves it.
+    const reach = (angle: number) => {
+      let far = Infinity;
+      for (let i=-6;i<=6;i++) {
+        const u = Math.cos(angle+i*.21), v = Math.sin(angle+i*.21);
+        let edge = 0;
+        for (const p of shape) edge = Math.max(edge,(p.x-mx)*u+(p.y-my)*v);
+        far = Math.min(far,edge/Math.cos(i*.21));
+      }
+      return far;
+    };
+    this.onPose({ x:mx, y:my, reach });
   }
   private tone = new T.Color();
+  private shape: { x: number; y: number }[] = [];
 
   dispose() {
     cancelAnimationFrame(this.frame);

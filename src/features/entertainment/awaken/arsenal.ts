@@ -198,7 +198,7 @@ function crew(name: string, group: number, tier: number, height: number, radius:
 export const SPECS: Record<Kind, Profile> = {
   hq: structure('Trung Tâm Chỉ Huy', 1, 4, 6, 1, 0, 0,
     [10000,85,0,0,0,6,0,0], { zone: 10, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
-    'Cung cấp tiếp tế, tăng tốc độ thu gom thùng 20% và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
+    'Cung cấp tiếp tế và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
   yard: structure('Xưởng Xây Dựng', 1, 2, 3.7, 4, 220, 16,
     [5000,42,0,0,0,5,0,0], { zone: 10, repairRange: 12, heal: 7 },
     'Mở rộng vùng xây về phía ngoài căn cứ, ra cả mặt biển, và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
@@ -269,11 +269,11 @@ export const SPECS: Record<Kind, Profile> = {
     ['Giáp Phản Ứng Nổ','3 phát nặng đầu tiên (từ 150 sát thương) bị giảm 45%. Gắn lại sau 12 giây ngoài giao tranh. Vô dụng trước tên lửa đột nóc.'],
     ['Mắt Đỏ Shtora','Tên lửa dẫn đường gây ít hơn 30% sát thương.']),
   shilka: troop('Pháo Phòng Không ZSU-23-4','ZSU-23-4','Pháo phòng không','kc',6,'burst','Pháo 4 nòng 23 mm',210,3,15,
-    [1450,38,30,10,360,10.5,60,.8], { hits:SKY, pierce:.1 },
+    [1450,38,30,10,360,10.5,60,.8], { rounds:2, gap:.08, hits:SKY, pierce:.1 },
     'Bốn nòng pháo dựng tường đạn trên đầu đoàn quân. Không bắn được mặt đất.',
     ['Tường Đạn','Đạn nổ mảnh không bị mồi nhiệt đánh lừa. Vừa chạy vừa bắn.']),
   pth152: troop('Pháo Tự Hành PTH-152','PTH-152','Pháo tự hành','kc',7,'howitzer','Lựu pháo 152 mm',330,4,21,
-    [1650,38,560,13,14,7.5,54,2.4], { mobile:false, brace:.5, lock:.3, pierce:.2, hits:GROUND, dead:2.5 },
+    [1650,38,560,13,14,7.5,54,2.4], { mobile:false, brace:1, lock:.3, pierce:.2, hits:GROUND, dead:2.5 },
     'Nã đạn vòng cung từ rất xa, bắn xong chạy chỗ khác trước khi bị phản pháo.',
     ['Bắn Rồi Chạy','Sau mỗi phát chạy nhanh hơn 35% trong 3 giây.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 2,5 ô.']),
@@ -352,7 +352,7 @@ export const SPECS: Record<Kind, Profile> = {
     ['Đốt UAV','Ưu tiên bắn rơi UAV cảm tử đang lao tới trong tầm.'],
     ['Tia Tức Thời','Trúng ngay khi khai hỏa. Còn 65% công suất khi bị nhiễu điện tử.']),
   himars: troop('Pháo Phản Lực M142 HIMARS','HIMARS','Pháo phản lực','ld',7,'salvo','Tên lửa dẫn đường GMLRS',370,4,23,
-    [1750,40,960,12,12,7.5,48,1.6], { mobile:false, brace:.8, lock:.3, rounds:6, gap:.35, pierce:.2, hits:GROUND, dead:3.5 },
+    [1750,40,960,12,12,7.5,48,1.6], { mobile:false, brace:1.6, lock:.3, rounds:6, gap:.35, pierce:.2, hits:GROUND, dead:3.5 },
     'Trút cả giàn tên lửa GPS từ rất xa, phủ kín một vùng rộng quanh mục tiêu.',
     ['Mưa Tên Lửa','Loạt 6 quả rơi rải trong 2,5 ô quanh mục tiêu, càng đông quân càng thiệt hại nặng.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 3,5 ô.']),
@@ -374,7 +374,7 @@ export const SPECS: Record<Kind, Profile> = {
     ['Khoang Trong','Loạt 4 tên lửa AMRAAM diệt máy bay, hoặc loạt 2 bom JDAM đánh đất.']),
   ac130: troop('Pháo Đài Bay AC-130J Ghostrider','AC-130J','Pháo đài bay','ld',11,'cannon','Lựu pháo 105 mm',640,7,34,
     [4100,62,320,7.2,20,9.5,66,2.2], { hits:GROUND, pierce:.2, limit:1, arms:[arm('Pháo 30 mm GAU-23/A','burst','ring',[34,6.5,140,1.2,.15],GROUND,can('LX'))] },
-    'Bay vòng quanh trận địa, dội pháo từ sườn trái xuống không ngớt.',
+    'Bay vòng quanh trận địa, hai tháp pháo dưới bụng xoay theo mục tiêu mà dội xuống.',
     ['Bay Vòng','Tự lượn vòng quanh mục tiêu, cả hai khẩu pháo bắn cùng lúc.'],
     ['Pháo Sáng','Cứ 6 giây thả mồi nhiệt vô hiệu 1 tên lửa. Không ngăn được đạn pháo.']),
   lcs: troop('Tàu Ven Bờ Independence','Independence','Tàu tuần duyên','ld',12,'naval','Pháo hạm 57 mm Mk 110',210,2,15,
@@ -423,6 +423,9 @@ export function nameOf(k: Kind, f: Faction) {
 // What fits on a button.
 export const shortOf = (k: Kind, f: Faction) => SPECS[k].producer ? SPECS[k].short : nameOf(k,f);
 // Units and buildings that can do nothing but fire at aircraft.
+// Big machines take twice as long as the rest to lay a gun or a launcher.
+export const HEAVY: ReadonlySet<Kind> = new Set<Kind>(['xcb01','t90','shilka','pth152','jammer','mi171','vuc2','gepard','kilo',
+  'bradley','abrams','laser','himars','c4isr','ac130','lcs','burke','zumwalt','bunker','sam','bastion']);
 export const isAA = (k: Kind) => k === 'shilka' || k === 'laser' || k === 'sam';
 // Built on the water, inside the zone of a construction yard.
 export const seaborne = (k: Kind) => k === 'shipyard' || k === 'bastion';
@@ -437,7 +440,7 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Half-extents in world units, measured from the centre of the map.
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
-export const ART = '?v=30';
+export const ART = '?v=31';
 export const X = 162;
 export const Z = 80;
 export const SITE_RADIUS = world(3);

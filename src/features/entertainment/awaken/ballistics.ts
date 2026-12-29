@@ -143,14 +143,6 @@ export function progress(s: Shot, age: number) {
   return drag ? (1-Math.exp(-drag*x))/(1-Math.exp(-drag)) : x;
 }
 
-// How much faster than its average a round flies at the moment.
-const STEP = .004;
-export function haste(s: Shot, age: number) {
-  if (s.mode === 'guided') return (travel(s.source.kind,s.gun,s.speed,age+STEP)-travel(s.source.kind,s.gun,s.speed,Math.max(0,age-STEP)))/((Math.min(age,STEP)+STEP)*s.speed);
-  const a = clamp(age-STEP,0,s.duration-2*STEP), b = Math.max(a+STEP,Math.min(s.duration,age+STEP));
-  return (progress(s,b)-progress(s,a))/(b-a)*s.duration;
-}
-
 // Seconds from the launch to the moment the motor lights.
 export const ignition = (s: Shot) => MOTORS.has(s.gun) ? thrust(s.source.kind,s.gun).wait*usual(s.source.kind,s.gun)/s.speed : 0;
 // How hard the motor burns: not at all while the missile coasts, hardest right

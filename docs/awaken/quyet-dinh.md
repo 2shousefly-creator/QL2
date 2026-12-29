@@ -30,7 +30,10 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Mỗi đơn vị có dáng riêng, **nhìn xa vẫn phân biệt được**, kể cả lính. Bậc 1 nhỏ gọn, bậc 3 hầm hố. Tăng bậc 3 nòng to; AbramsX bề thế; tàu bậc 3 Liên Đoàn to hơn hẳn tàu bậc 2.
 - Chi tiết phải hợp lý vật lý: nòng nâng hạ không xuyên qua cabin, pháo tự hành nâng cả khẩu.
 - Nòng luôn quay về mục tiêu. Đạn bay ra **đúng miệng nòng hoặc ống phóng** của model.
+- Bắn máy bay trên cao thì nòng phải **chĩa thật cao**, không nằm ngang.
+- Nòng và ống phóng chĩa **về phía trước**, không chĩa sang hai bên. Bệ nào buộc phải lệch hướng thì tên lửa bay theo đúng hướng ống rồi mới vòng lại mục tiêu.
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
+- **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
 - Không viền đen quanh model. Đơn vị được chọn có viền mỏng chạy theo dáng, không có vòng tròn dưới chân.
 
@@ -38,15 +41,21 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 - Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
 - Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
-- Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng, vừa cỡ ống phóng.
+- Đạn xe phòng không Kháng Chiến phải nhìn rõ và **không đuổi mục tiêu**.
+- Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng.
+- Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng gọn, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm.
+- Tia laser Liên Đoàn phải uy lực, dễ nhìn.
 - Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
 - Tên lửa vác vai bay thẳng (riêng Javelin bổ nóc). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
+- Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
 ## Siêu vũ khí
 
 - Bắn bằng tay. Mỗi phát phải đặt sản xuất: 2000 tài nguyên + 50 QS; QS trả lại khi bắn xong, hủy, hoặc nhà bị phá. Xây nhà không tốn QS.
-- Tên lửa hạt nhân bay vòng cung trong tầm nhìn, không vọt khỏi màn hình.
+- Tên lửa hạt nhân bay vòng cung trong tầm nhìn, không vọt khỏi màn hình. Rời bệ **chậm** rồi nhanh dần tới khi lao xuống.
+- Đang sản xuất thì nắp hầm đóng, bệ hoạt động; sẵn sàng thì nắp từ từ mở và đầu tên lửa trồi lên. Hệ Thống Không Gian theo cùng tinh thần (cửa sập, lò nạp, mâm phát trồi lên).
+- Bấm **Theo dõi**: tự lùi ra mức xa nhất, nổ xong 4 giây thì trả về mức zoom cũ. Không khóa, người chơi vẫn tự zoom được.
 - Sát thương nổ không giảm ở rìa. Sóng xung kích lan tới 300% bán kính nổ, sát thương 35% ở tâm còn 5% ở rìa, đẩy lùi 0,5–3 ô (càng to càng ít).
 - Sóng phá vật nhỏ tới 250%, vật lớn tới 200%, nhà và cổ thụ tới 150% bán kính nổ; không phá đồi. Vật còn đứng thì che chắn cho quân nấp sau.
 - Sóng phải trông như thật, không phải vòng hào quang.
@@ -60,6 +69,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Không chọn gì mà chạm đúp vào đất trống: chọn quân **đang trong màn hình**, không phải cả bản đồ.
 - 4 ô nhóm quân, ở góc phải trên cho cả màn hình ngang lẫn dọc. Dấu "+" nằm **ngoài** ô. Một đơn vị chỉ thuộc một ô. Ảnh ô: loại đông nhất, bằng nhau thì bậc cao hơn, rồi Tàu > Máy bay > Xe đặc biệt > Xe quân sự > Lính.
 - Nút hủy chọn (X) ở cuối thanh điều khiển. Chạm vùng trống để đóng bảng xây, nâng cấp, đào tạo.
+- Zoom xa hơn V3.0 50%. Mức zoom cuối được nhớ cho các trận sau.
+- Bảng nâng cấp: model to, mọi loại **cùng cỡ khung**, các ô chỉ số nằm ngoài rìa, không che model.
 - Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.
 - Công trình đang sản xuất mà nâng cấp thì tạm dừng sản xuất. Hàng chờ không giới hạn, hiện "x2", "x3".
 - Màn hình dọc và ngang tự sắp xếp lại; không được tràn hay cắt ô.
@@ -69,7 +80,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 - 100 màn mỗi phe, truyện khác nhau, hội thoại ở khoảng 1/3 dưới màn hình (nhân vật bên trái, người chơi bên phải). Có những màn dạy thế mạnh từng đơn vị.
 - Mỗi màn trung bình khoảng 10 phút, không giới hạn thời gian.
-- **Không đánh dấu sẵn** căn cứ, cứ điểm hay mục tiêu cần phá; người chơi tự khám phá. Ngoại lệ là mục tiêu tranh chấp hai bên cùng giành: thùng hàng được báo trước 15 giây.
+- **Không đánh dấu sẵn** căn cứ, cứ điểm hay mục tiêu cần phá; người chơi tự khám phá. Ngoại lệ là mục tiêu tranh chấp hai bên cùng giành: thùng hàng nhiệm vụ được báo trước 15 giây.
+- **Hòm tiếp tế** (thùng gỗ quân sự): 30 giây một hòm, ở chỗ ngẫu nhiên, một phần nhỏ gần hai căn cứ, còn lại rải khắp bản đồ. Nằm đó tới khi có người nhặt. **Không báo, không chỉ dẫn vị trí.** Đứng trong vòng 5 giây thì được +350; hai phe cùng đứng là tranh chấp. Thay hẳn hòm dấu + cũ.
 - Màn phòng thủ: địch không có căn cứ, tràn vào từ rìa bản đồ, **không báo trước** gì cả.
 - Địch **có căn cứ thì chơi công bằng**: cùng luật, cùng giá, không viện trợ, không cộng chỉ số. Khó hơn nhờ chỉ huy giỏi hơn.
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.
@@ -79,6 +91,6 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 ## Bản đồ
 
 - "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.
-- Phải dễ nhìn thấy quân khi thu nhỏ.
+- Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.
 - Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.
 - Rễ cây cổ thụ phải cắm vào đất, có cỏ và mùn quanh gốc.
