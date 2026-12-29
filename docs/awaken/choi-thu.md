@@ -81,6 +81,52 @@ const lab = require('./lab.cjs');
 })();
 ```
 
+### `reel.cjs` – quay từng khung 1/30 giây
+
+Máy cloud vẽ chậm nên ảnh chụp thường bỏ lỡ khoảnh khắc nổ. File này tự bước trận và vẽ từng khung, chụp thẳng từ canvas (không có HUD). Dùng khi chỉnh hiệu ứng.
+
+```js
+// Quay từng khung 1/30 s của cảnh thật trong game, không phụ thuộc tốc độ máy.
+const lab = require('./lab.cjs'), fs = require('fs');
+exports.reel = async (name, { m = 0, f = 'kc', w = 960, h = 540, zoom, frames = 24, every = 1, warm = 0 }, setup) => {
+  const g = await lab.open({ m, f, w, h });
+  const info = await g.run(([src, zoom]) => {
+    const { cmd } = window, F = window.__field; cmd.paused = true; F.relax = () => {};
+    let t = performance.now(); performance.now = () => t; window.tick = () => { t += 1000/30; };
+    if (zoom) cmd.view.updateZoom(zoom);
+    window.log = (0, eval)('(' + src + ')')(cmd, cmd.b, F); return { biome:cmd.b.land.field.biome, log:window.log };
+  }, [setup.toString(), zoom]);
+  console.log(name, JSON.stringify(info));
+  await g.wait(200);
+  fs.mkdirSync(name, { recursive:true });
+  for (let i = 0; i < warm + frames * every; i++) {
+    const url = await g.run(([shoot, i]) => {
+      const { cmd } = window, F = window.__field, b = cmd.b;
+      window.tick(); b.effects.length = 0; b.step(); window.each && window.each(i, cmd, b, F);
+      F.render(b, 1/30, 0, [], null, null);
+      return shoot ? F.renderer.domElement.toDataURL('image/jpeg', .92) : null;
+    }, [i >= warm && (i - warm) % every === 0, i]);
+    if (url) fs.writeFileSync(`${name}/${String((i - warm) / every).padStart(3, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64'));
+  }
+  await g.b.close();
+};
+```
+
+```js
+require('./reel.cjs').reel('xe-no', { m:35, w:640, h:360, zoom:.75, frames:45, every:2 }, (cmd, b) => {
+  const h = b.field.homes[0], x = h.x + 26, z = h.z + 14;
+  b.spawn('bradley', 1, x, z); cmd.view.x = x; cmd.view.z = z; b.step();
+  const u = b.actors.filter(a => a.side === 1 && a.kind === 'bradley').at(-1);
+  window.each = i => { if (i === 2) b.effects.push({ type:'ruin', x, z, y:1, side:1, size:u.radius, wreck:u }); };
+}).then(() => process.exit(0));
+```
+
+```bash
+ffmpeg -framerate 30 -i xe-no/%03d.jpg -vf "scale=480:-1,tile=6x8" -frames:v 1 xe-no.jpg
+```
+
+Màn 35 của Kháng Chiến là sa mạc trống, dễ nhìn. Muốn thử nhanh một ý thì chép `dev` sang thư mục khác rồi vá thẳng file JS đã build, khỏi đụng repo.
+
 ## 3. Xưởng chụp chân dung đơn vị
 
 Ảnh đại diện đơn vị (`public/games/awaken/models/<phe>-<loại>.webp`, 224 px) là **model thật trong game chụp dưới đèn studio**, script Blender không làm ra. Đổi model thì chụp lại. Hai file sau dùng chung `lab.cjs`.

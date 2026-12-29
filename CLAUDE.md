@@ -18,6 +18,7 @@
 | Sửa gameplay, UI, AI, nhiệm vụ, save; thêm hoặc thay đơn vị | [docs/awaken/code.md](docs/awaken/code.md) |
 | Biết người dùng đã chốt gì, đã bỏ gì – **đọc trước mọi thay đổi người chơi nhìn thấy** | [docs/awaken/quyet-dinh.md](docs/awaken/quyet-dinh.md) |
 | Dựng model, chân dung, cây cối, hiệu ứng cháy nổ | [docs/awaken/asset-vfx.md](docs/awaken/asset-vfx.md) |
+| Làm đẹp cháy nổ, tên lửa, khói, ánh sáng, bố cục bản đồ | [docs/awaken/so-tay-hieu-ung.md](docs/awaken/so-tay-hieu-ung.md) |
 | Chơi thử, chụp ảnh, chụp chân dung đơn vị | [docs/awaken/choi-thu.md](docs/awaken/choi-thu.md) |
 
 Hầu hết file `.ts` của Awaken có chú thích ở đầu và ngay trên từng phần khó, đọc trước khi sửa.
