@@ -1,0 +1,75 @@
+# QL2 – sổ tay cho phiên mới
+
+@AGENTS.md
+
+`AGENTS.md` là luật phát hành, kiểm thử và an toàn save. File này chỉ ghi thứ khó đoán từ code. Trọng tâm là game **Art Of War Awaken**.
+
+## Repo
+
+- Web app React 19 + Vite, chạy tĩnh trên Firebase Hosting. `src/App.tsx` là vỏ; mỗi mảng nằm trong `src/features/*`; dữ liệu và luật chung ở `src/game`; save chung ở `src/storage`.
+- **Awaken** là một trò trong mục Giải Trí: `src/features/entertainment/awaken` (~27.000 dòng TypeScript + three.js). Tách hẳn khỏi phần còn lại: chỉ nhận `reducedMotion`, `soundEnabled`, `onBack`, và giữ save riêng.
+- Ảnh và model phát hành: `public/games/awaken`. Script dựng chúng: `art/awaken`.
+- Các trò khác có tài liệu riêng trong `docs/` (`khong-kich-*`, `gomoku-ai.md`, `modal-design-system.md`…).
+
+## Làm việc với Awaken: đọc đúng file
+
+| Khi cần | Đọc |
+|---|---|
+| Sửa gameplay, UI, AI, nhiệm vụ, save; thêm hoặc thay đơn vị | [docs/awaken/code.md](docs/awaken/code.md) |
+| Biết người dùng đã chốt gì, đã bỏ gì – **đọc trước mọi thay đổi người chơi nhìn thấy** | [docs/awaken/quyet-dinh.md](docs/awaken/quyet-dinh.md) |
+| Dựng model, chân dung, cây cối, hiệu ứng cháy nổ | [docs/awaken/asset-vfx.md](docs/awaken/asset-vfx.md) |
+| Chơi thử, chụp ảnh, chụp chân dung đơn vị | [docs/awaken/choi-thu.md](docs/awaken/choi-thu.md) |
+
+Hầu hết file `.ts` của Awaken có chú thích ở đầu và ngay trên từng phần khó, đọc trước khi sửa.
+
+## Cách làm việc người dùng muốn
+
+- Trả lời bằng tiếng Việt, ngắn, nói thẳng. Tên đơn vị, công trình viết như trong game.
+- "Làm xong push vào main rồi kiểm tra đánh giá, có vấn đề gì thì sửa ngay": tự làm tới khi lên production, xem deploy thành công, rồi chơi thử và sửa tiếp.
+- Chỗ người dùng chưa nói rõ thì chọn phương án hợp lý và báo lại; chỉ hỏi khi thật sự kẹt.
+- Yêu cầu mới của người dùng thắng mọi thứ ghi ở đây. Khi đó sửa luôn tài liệu.
+- **Không ghi vào Google Sheet nào** nếu người dùng không yêu cầu ngay lúc đó.
+
+## Bẫy hay dính
+
+- **`[skip ci]` chặn deploy của cả lần push**, xét theo commit trên cùng. Chỉ dùng cho lần push toàn tài liệu. Đang có code chưa lên thì push code trước, hoặc gộp tài liệu vào commit code.
+- Thay file trong `public/games/awaken` mà giữ tên cũ thì phải tăng `ART` trong `arsenal.ts`; ảnh nhân vật có số riêng trong `faceOf` ở `story.ts`. Quên là máy người chơi vẫn hiện ảnh cũ.
+- Phần `// Units.` trong `mounts.ts` do script sinh từ model. Đừng sửa tay.
+- Góc máy quay (`view.ts`) và hướng nắng (`scene.ts`) đã nướng vào ảnh cây cối. Đổi là phải render lại toàn bộ `nature`.
+- Thêm trường vào `Actor` hoặc `Battle` mà quên phần lưu trận thì save đang dở sẽ hỏng (xem `code.md`).
+- Repo **công khai**: không đưa link Google Sheet, thông tin cá nhân hay khóa bí mật vào file, commit hoặc tài liệu.
+
+## Save của Awaken
+
+Nằm trong `localStorage`, không đi qua `src/storage`:
+
+| Khóa | Nội dung |
+|---|---|
+| `ql2.awaken.career.v2` | quân hàm, sao, nghiên cứu, huy chương, màn đã mở |
+| `ql2.awaken.match.v1` | một trận đang chơi dở |
+| `ql2.awaken.all.v1` | nhóm quân được gọi bằng nút "Tất Cả" |
+| `ql2.awaken.advice.v1` | ngày đã tắt bảng khuyên xoay ngang |
+| `ql2.awaken.records.v1` | bản V0.1, chỉ đọc |
+
+Không đổi tên, không xóa. Hai số cần hiểu trước khi đụng: `SAGA` (`career.ts`) và `EDITION` (`campaign.ts`), giải thích trong `code.md`.
+
+## Tình trạng hiện tại
+
+Bản đang chạy trên production: **V3.0** (30 đơn vị mới, 100 màn mới mỗi phe, bỏ hệ số khắc chế). Không có tính năng nào làm dở.
+
+Điểm còn mở, chưa ai yêu cầu làm:
+
+- Chưa kiểm tra được trên điện thoại thật và trên site thật; từ phiên cloud chỉ chơi được bản build cục bộ.
+- Màn hộ tống (`escort`) khó: con bot chơi thử không biết bảo vệ đoàn xe nên hay thua. Chưa kết luận được là khó quá mức với người chơi.
+- Trên màn hình rất thấp, vài lời dẫn nhiệm vụ dài phải cuộn.
+- Chức năng xuất/nhập save của app (`src/storage/saveTransfer.ts`) không mang theo save Awaken.
+- Còn lại trong repo nhưng game không dùng nữa: `sand.webp`, `troops.webp`, `structures.webp`; 30 script Blender của đơn vị cũ (danh sách trong `asset-vfx.md`).
+
+## Tự cập nhật tài liệu
+
+Người dùng đã yêu cầu: **chốt thêm gì mới thì tự cập nhật, không cần nhắc.**
+
+- Cập nhật khi: người dùng chốt hoặc đổi một quyết định; phát hiện bẫy mới; quy trình asset, save hay phát hành đổi; có việc dở hoặc vừa xong việc dở; phát hành phiên bản mới.
+- Sửa đúng một chỗ: quyết định → `quyet-dinh.md`; code và save → `code.md`; asset → `asset-vfx.md`; cách chơi thử → `choi-thu.md`; tình trạng → mục ở trên. Đổi ý thì sửa dòng cũ, đừng để hai dòng trái nhau.
+- Đi chung commit với thay đổi code. Chỉ sửa tài liệu thì commit riêng có `[skip ci]` rồi push thẳng `main`.
+- Chỉ ghi điều đã kiểm chứng trong code hoặc chính người dùng nói. Không chắc thì ghi rõ "chưa kiểm chứng". Không chép lại thứ đọc code là thấy ngay. Giữ file này dưới khoảng 100 dòng.

@@ -1,0 +1,189 @@
+# Chơi thử Awaken trên trình duyệt đám mây
+
+`AGENTS.md` cho phép **chơi và chụp ảnh** Awaken không cần hỏi. Đo cân bằng, mô phỏng, benchmark, lint, test thì **chỉ khi người dùng yêu cầu rõ**.
+
+Công cụ dưới đây không nằm trong mã nguồn game. Chép vào thư mục nháp của phiên rồi chạy tại đó (`export S=<thư mục nháp>`). Playwright và Chromium có sẵn trong môi trường cloud.
+
+## 1. Build bản để chơi thử
+
+Không minify, để ngoài repo, gắn sẵn cảnh 3D vào `window.__field`:
+
+```bash
+cd /home/user/QL2 && npx vite build --config vite.web.config.ts --minify false --outDir $S/dev --emptyOutDir && sed -i "s/this.landscape = new Canyon/window.__field = this; this.landscape = new Canyon/" $(grep -l "this.landscape = new Canyon" $S/dev/build-assets/*.js)
+```
+
+## 2. `lab.cjs` – mở game, vào thẳng một màn
+
+```js
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, 'dev'), PORT = {};
+const MIME = { html:'text/html', js:'text/javascript', css:'text/css', json:'application/json', webp:'image/webp', png:'image/png', svg:'image/svg+xml', glb:'model/gltf-binary', woff2:'font/woff2', wasm:'application/wasm' };
+const serve = () => PORT.ready ??= new Promise(ok => {
+  const h = http.createServer((q, r) => {
+    let f = path.join(ROOT, path.normalize(decodeURIComponent(q.url.split('?')[0])));
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': MIME[path.extname(f).slice(1)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+  });
+  h.listen(0, '127.0.0.1', () => { h.unref(); ok('http://127.0.0.1:' + h.address().port); });
+});
+const launch = () => chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// m: màn đếm từ 0 · f: 'kc' | 'ld' · w, h: cỡ màn hình · lobby: dừng ở sảnh · talk: dừng ở hội thoại mở màn
+exports.open = async ({ m = 0, f = 'kc', w = 844, h = 390, dpr = 1, lobby = false, talk = false } = {}) => {
+  const url = await serve(), b = await launch();
+  const c = await b.newContext({ viewport:{ width:w, height:h }, hasTouch:true, isMobile:true, deviceScaleFactor:dpr });
+  await c.addInitScript(([m, f]) => {
+    const d = new Date(), won = Array(m).fill(1);
+    localStorage.setItem('ql2.awaken.advice.v1', [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'));
+    localStorage.getItem('ql2.awaken.career.v2') || localStorage.setItem('ql2.awaken.career.v2',
+      JSON.stringify({ faction:f, stars:9999, researchVersion:2, saga:3, reach:{ kc:m, ld:m }, medals:{ kc:won, ld:won } }));
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('off'));
+  }, [m, f]);
+  const p = await c.newPage(); p.setDefaultTimeout(40000);
+  p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', x => x.type() === 'error' && !/ERR_/.test(x.text()) && console.log('LOG', x.text().slice(0, 900)));
+  const tap = name => p.getByRole('button', { name, exact:true }).first().click({ force:true }), wait = t => p.waitForTimeout(t);
+  await p.goto(url); await wait(2500);
+  await p.getByText('Giải trí', { exact:true }).last().click({ force:true }); await wait(1200);
+  await tap('Chơi Art Of War Awaken'); await wait(1500);
+  const game = { b, p, tap, wait, run:(fn, a) => p.evaluate(fn, a), shot:name => p.screenshot({ path:name + '.png', timeout:60000 }) };
+  if (lobby) return game;
+  await p.locator(`button[aria-label^="Chương ${Math.floor(m / 5) + 1},"]`).click({ force:true }); await wait(300);
+  await p.locator(`button[aria-label^="Màn ${m + 1},"]`).click({ force:true }); await wait(300);
+  await tap('Vào trận'); await p.waitForSelector('.aw-talk, .aw-hud:not([hidden])', { timeout:90000 });
+  if (talk) return game;
+  if (await p.locator('.aw-skip').count()) await p.locator('.aw-skip').click({ force:true });
+  await p.waitForSelector('.aw-hud:not([hidden])', { timeout:90000 }); await wait(1200);
+  // Lấy Commander qua cây React: từ đây `cmd` và `cmd.b` (Battle) dùng được trong trang.
+  await p.evaluate(() => {
+    const n = document.querySelector('.aw-hud'), dig = q => { for (; q; q = q.sibling) { const hit = q.memoizedProps?.cmd ?? (q.child && dig(q.child)); if (hit) return hit; } };
+    window.cmd = dig(n[Object.keys(n).find(k => k.startsWith('__reactFiber'))].child);
+  });
+  return game;
+};
+exports.serve = serve; exports.launch = launch;
+```
+
+Ví dụ – thả quân ra đánh nhau, tua 3 giây rồi chụp:
+
+```js
+const lab = require('./lab.cjs');
+(async () => {
+  const g = await lab.open({ m:0, f:'kc' });
+  await g.run(() => {
+    const { cmd } = window, { b } = cmd, h = b.field.homes[0];
+    cmd.paused = true;
+    const p = { x:h.x + 24, z:h.z };
+    for (let i = 0; i < 3; i++) { b.spawn('t90', 0, p.x, p.z + i * 5); b.spawn('bradley', 1, p.x + 24, p.z + i * 5); }
+    for (let i = 0; i < 90; i++) b.step();      // 1 bước = 1/30 giây
+    cmd.view.x = p.x + 12; cmd.view.z = p.z; cmd.paused = false;
+  });
+  await g.wait(900); await g.shot('danh-thu'); await g.b.close();
+})();
+```
+
+## 3. Xưởng chụp chân dung đơn vị
+
+Ảnh đại diện đơn vị (`public/games/awaken/models/<phe>-<loại>.webp`, 224 px) là **model thật trong game chụp dưới đèn studio**, script Blender không làm ra. Đổi model thì chụp lại. Hai file sau dùng chung `lab.cjs`.
+
+`chan-dung.ts`:
+
+```ts
+import * as T from 'three';
+import { mannequin } from '@aw/showroom';
+import { skylight } from '@aw/scene';
+import { LOOKS } from '@aw/biomes';
+import { profile } from '@aw/career';
+import { loadSkin, skinMaterial } from '@aw/skins';
+import { BoneStore, articulate, troupe } from '@aw/rig';
+import { Puppet, memory } from '@aw/motion';
+import { SPECS } from '@aw/arsenal';
+const N = 720, canvas = document.createElement('canvas');
+const r = new T.WebGLRenderer({ canvas, alpha:true, antialias:true, preserveDrawingBuffer:true });
+r.setSize(N, N, false); r.setClearColor(0, 0); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.25; r.shadowMap.enabled = true;
+const sky = skylight(r, LOOKS.plains.dome), scene = new T.Scene();
+const sun = new T.DirectionalLight(0xfff0d6, 3.6), rim = new T.DirectionalLight(0xbfe4ff, 1.6);
+sun.position.set(-3.4, 5.4, 3.6); rim.position.set(4, 3, -4.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+Object.assign(sun.shadow.camera, { left:-2.4, right:2.4, top:2.4, bottom:-2.4, near:.5, far:16 });
+scene.add(new T.HemisphereLight(0xf2f7ff, 0x6c5f4c, 1.5), sun, rim);
+const cam = new T.PerspectiveCamera(22, 1, .1, 60); cam.position.set(0, .4 + Math.sin(.52) * 9, Math.cos(.52) * 9); cam.lookAt(0, .4, 0);
+const bones = new BoneStore(), depth = articulate(new T.MeshDepthMaterial(), bones.map);
+// Tàu dài nên được cắt sát hơn.
+const ZOOM: Record<string, number> = { lcs:.74, burke:.86, cb90:.76, gepard:.95 };
+// guard: bản màu hổ phách của quân trung lập · mode: 'rest' | 'aim' (nâng nòng vào xe) | 'sky' (ngắm máy bay)
+(window as any).shoot = async (kind: any, faction: any, guard = false, turn = .68, mode = 'rest') => {
+  const skin = await loadSkin(kind, faction), a: any = mannequin(kind, faction, profile(kind, {}, faction)); a.tier = 1; a.id = 2;
+  const paint = skinMaterial(skin, (guard ? 2 : 0) as any, bones.map); paint.envMap = sky.texture; paint.envMapIntensity = .85;
+  const crew = troupe(skin.geometry, paint, 1); crew.mesh.castShadow = crew.mesh.receiveShadow = true; crew.mesh.customDepthMaterial = depth; scene.add(crew.mesh);
+  skin.geometry.computeBoundingSphere(); const ball = skin.geometry.boundingSphere!, s = 1.36 / ball.radius;
+  const puppet = new Puppet(skin.rig, kind, skin.ends), m = memory(); let head = 0;
+  const foe = (k: 'bradley' | 'apache', z: number) => ({ ...a, kind:k, spec:SPECS[k], z });
+  a.target = mode === 'aim' ? foe('bradley', 30) : mode === 'sky' ? foe('apache', 22) : null; a.posture = mode === 'aim' ? 1 : 0;
+  for (let i = 0; i < 120; i++) head = puppet.pose(a, m, 0, 0, { now:3 + i / 30, yaw:0, aim:0, fit:1, dying:0 });
+  bones.begin(); const base = bones.reserve(puppet.rig.bones.length); puppet.arm.write(bones.buffer, base); bones.upload();
+  const o = new T.Object3D(); o.rotation.y = turn + head; o.scale.setScalar(s); o.position.y = .4 - ball.center.y * s; o.updateMatrix();
+  crew.mesh.setMatrixAt(0, o.matrix); crew.mesh.setColorAt(0, new T.Color(1, 1, 1)); crew.mesh.instanceMatrix.needsUpdate = true;
+  crew.address.setX(0, base); crew.address.needsUpdate = true; crew.mesh.count = 1;
+  r.render(scene, cam); scene.remove(crew.mesh);
+  const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d')!; x.drawImage(canvas, 0, 0);
+  const d = x.getImageData(0, 0, N, N).data; let l = N, t = N, R = 0, b = 0;
+  for (let i = 0; i < N * N; i++) if (d[i * 4 + 3] > 40) { const u = i % N, v = i / N | 0; l = Math.min(l, u); R = Math.max(R, u); t = Math.min(t, v); b = Math.max(b, v); }
+  const size = Math.max(R - l, b - t) * 1.05 / (ZOOM[kind] ?? 1), out = document.createElement('canvas'); out.width = out.height = 224;
+  const y = out.getContext('2d')!; y.imageSmoothingQuality = 'high'; y.drawImage(c, (l + R - size) / 2, (t + b - size) / 2, size, size, 0, 0, 224, 224);
+  return out.toDataURL('image/webp', .86);
+};
+(window as any).okay = 1;
+```
+
+`chan-dung.cjs`:
+
+```js
+const lab = require('./lab.cjs'), fs = require('fs');
+(async () => {
+  const b = await lab.launch(), p = await b.newPage(), url = await lab.serve(); p.setDefaultTimeout(90000); p.on('pageerror', e => console.log('ERR', e.message));
+  await p.route('**/xuong.html', r => r.fulfill({ contentType:'text/html', body:'<script type=module src=/xuong.js></script>' }));
+  await p.route('**/xuong.js', r => r.fulfill({ contentType:'text/javascript', body:fs.readFileSync('chan-dung.js', 'utf8') }));
+  await p.goto(url + '/xuong.html'); await p.waitForFunction(() => window.okay); fs.mkdirSync('anh', { recursive:true });
+  for (const [kind, faction, guard, turn, mode] of JSON.parse(process.argv[2])) {
+    const data = await p.evaluate(a => window.shoot(...a), [kind, faction, guard ?? false, turn ?? .68, mode ?? 'rest']);
+    fs.writeFileSync(`anh/${faction}-${kind}${guard ? '-guard' : ''}.webp`, Buffer.from(data.split(',')[1], 'base64')); console.log(faction, kind);
+  }
+  await b.close();
+})();
+```
+
+```bash
+cd $S && NODE_PATH=/home/user/QL2/node_modules /home/user/QL2/node_modules/.bin/esbuild chan-dung.ts --bundle --format=esm --alias:@aw=/home/user/QL2/src/features/entertainment/awaken --outfile=chan-dung.js && node chan-dung.cjs '[["t90","kc"],["b41","kc",true]]'
+```
+
+Tham số của bộ ảnh đang dùng (chụp lại đúng tham số thì ra ảnh trùng khít):
+
+- `aim`: rifleman, b41, sapper, marine, javelin, seal, pth152, himars · `sky`: shilka, laser · còn lại `rest`.
+- `turn` khác 0.68: javelin −0.5 · marine 0.5 · ac130 0.7 · su30 và f35 0.75.
+- Thêm bản `-guard` cho sáu loại lính gác trung lập: marine, b41, xcb01, abrams, shilka, mi171 (`GARRISON` trong `skins.ts`).
+
+## 4. Chạy trận không cần trình duyệt
+
+Chỉ khi người dùng yêu cầu đo cân bằng hoặc độ khó. `Battle` không phụ thuộc trình duyệt:
+
+```ts
+import { Battle } from '@aw/battle';
+import { EDITION } from '@aw/campaign';
+const b = new Battle({ mission:11, seed:7, faction:'kc', rank:0, research:{}, edition:EDITION } as never);
+b.enemy.think = () => {}; // máy đứng yên
+// b.spawn(loại, phe, x, z) · b.command(quân, { x, z }) · b.step() · xóa b.effects sau mỗi bước cho nhẹ
+```
+
+```bash
+cd $S && /home/user/QL2/node_modules/.bin/esbuild do.ts --bundle --platform=node --format=cjs --alias:@aw=/home/user/QL2/src/features/entertainment/awaken --loader:.webp=empty --outfile=do.cjs && node do.cjs
+```
+
+Đấu tay đôi thì đổi bên rồi lấy trung bình, và cho hai phía cùng số tiền hoặc cùng QS.
+
+## Bẫy đã gặp
+
+- Mỗi lệnh chỉ nên chạy khoảng 1 phút, tối đa 2–3 trình duyệt cùng lúc; nhiều hơn là hết giờ chờ.
+- Đồ họa chạy bằng phần mềm (SwiftShader): **đừng kết luận FPS** từ đây, chỉ so tương đối hai bản trên cùng máy.
+- Muốn giết đơn vị thì gây sát thương bằng `hurt` hoặc để quân bắn; đặt `hp = 0` sẽ bỏ qua cảnh chết và luật thắng thua.
+- Chỉ số màn trong code đếm từ 0, trên giao diện từ 1.
+- Proxy chặn site thật và máy chủ push: lỗi mạng tới hai nơi đó khi chơi thử là bình thường.
+- Nên xem cả ngang (844×390, 667×331) lẫn dọc (390×844, 375×620), và cả hai phe.

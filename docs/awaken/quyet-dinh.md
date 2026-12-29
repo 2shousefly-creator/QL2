@@ -1,0 +1,84 @@
+# Awaken – những gì người dùng đã chốt
+
+Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu mới thắng thì sửa ngay dòng cũ ở đây.
+
+## Tinh thần chung
+
+- Game phải **giống thật và logic như ngoài đời**: hình dáng, chuyển động, đường đạn, khói lửa.
+- Giao diện đơn giản, ít chữ, dễ hiểu ngay. "Không cần thông báo gì đâu, người chơi tự hiểu": đừng thêm hướng dẫn, thông báo, dấu chỉ dẫn khi chưa được yêu cầu.
+- Người chơi phải **kiểm soát được quân**. Cơ chế tự động không được cãi lệnh.
+- Chiến đấu **không dựa vào may rủi**: không giảm tỷ lệ chính xác, không né tránh ngẫu nhiên. Muốn mạnh yếu thì dùng chỉ số theo % (kiểu Liên Minh Huyền Thoại), giáp, xuyên giáp, tầm bắn. Ngoại lệ được yêu cầu: loạt HIMARS rơi rải trong 2,5 ô.
+- Hiệu năng trên điện thoại là điều kiện bắt buộc, nhất là lúc siêu vũ khí nổ.
+
+## Hai phe
+
+| | Kháng Chiến (`kc`) | Liên Đoàn (`ld`) |
+|---|---|---|
+| Chất quân | ngụy trang, cơ động, đánh du kích | nặng, hiện đại, đấu trực diện |
+| Màu | tông đỏ đậm | xanh dương, trắng |
+| Nhân vật | người châu Á, chủ yếu Việt Nam, trang phục đúng vai | người Âu Mỹ, tên nước ngoài, không dùng tên thuần Việt |
+
+- Chỉ **lính Kháng Chiến** đi xuyên rừng được. Đây là lợi thế riêng, đừng cho phe kia.
+- **Không dùng sao năm cánh hay hình ảnh cờ Việt Nam.** Huy hiệu hai phe đã thiết kế xong, giữ nguyên.
+- Cân bằng: hai phe không lệch nhau nhiều. Bên thắng khi đấu trực diện cũng phải mất gần hết quân, không áp đảo.
+- Lính bậc 1 Kháng Chiến đội **mũ cối**, không phải mũ tai bèo.
+- Siêu vũ khí Kháng Chiến gọi là "Bệ Phóng Hạt Nhân" (công trình) và "Tên Lửa Hạt Nhân" (quả đạn).
+
+## Đơn vị và model
+
+- **Đã bỏ hệ số khắc chế** (V3.0). Khác biệt đến từ giáp, xuyên giáp, tầm bắn, vũ khí phụ, kỹ năng. Đừng dựng lại bảng khắc chế.
+- Mỗi đơn vị có dáng riêng, **nhìn xa vẫn phân biệt được**, kể cả lính. Bậc 1 nhỏ gọn, bậc 3 hầm hố. Tăng bậc 3 nòng to; AbramsX bề thế; tàu bậc 3 Liên Đoàn to hơn hẳn tàu bậc 2.
+- Chi tiết phải hợp lý vật lý: nòng nâng hạ không xuyên qua cabin, pháo tự hành nâng cả khẩu.
+- Nòng luôn quay về mục tiêu. Đạn bay ra **đúng miệng nòng hoặc ống phóng** của model.
+- Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
+- Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
+- Không viền đen quanh model. Đơn vị được chọn có viền mỏng chạy theo dáng, không có vòng tròn dưới chân.
+
+## Đạn, tên lửa, cháy nổ
+
+- Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
+- Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
+- Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng, vừa cỡ ống phóng.
+- Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
+- Tên lửa vác vai bay thẳng (riêng Javelin bổ nóc). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
+- Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
+
+## Siêu vũ khí
+
+- Bắn bằng tay. Mỗi phát phải đặt sản xuất: 2000 tài nguyên + 50 QS; QS trả lại khi bắn xong, hủy, hoặc nhà bị phá. Xây nhà không tốn QS.
+- Tên lửa hạt nhân bay vòng cung trong tầm nhìn, không vọt khỏi màn hình.
+- Sát thương nổ không giảm ở rìa. Sóng xung kích lan tới 300% bán kính nổ, sát thương 35% ở tâm còn 5% ở rìa, đẩy lùi 0,5–3 ô (càng to càng ít).
+- Sóng phá vật nhỏ tới 250%, vật lớn tới 200%, nhà và cổ thụ tới 150% bán kính nổ; không phá đồi. Vật còn đứng thì che chắn cho quân nấp sau.
+- Sóng phải trông như thật, không phải vòng hào quang.
+
+## Điều khiển và giao diện trong trận
+
+- Chạm 1 lần vào đất: **Di Chuyển** (ưu tiên đi, ai bắn được khi chạy thì vừa chạy vừa bắn). Chạm 2 lần: **Tấn Công Vào Vị Trí** (dấu ⚔️). Chạm vào địch: **Tấn Công Mục Tiêu** (dấu ngắm trên đầu).
+- **Đã bỏ tự động giữ khoảng cách** ở tầm bắn tối đa. Đừng đưa lại.
+- Ra lệnh cho nhiều quân thì chỉ vẽ một đường đi.
+- Quân tự hỗ trợ đồng đội trong 8 ô, nhưng tôn trọng Giữ Vị Trí, Ngừng Bắn, Im Lặng và lệnh đang giao.
+- Không chọn gì mà chạm đúp vào đất trống: chọn quân **đang trong màn hình**, không phải cả bản đồ.
+- 4 ô nhóm quân, ở góc phải trên cho cả màn hình ngang lẫn dọc. Dấu "+" nằm **ngoài** ô. Một đơn vị chỉ thuộc một ô. Ảnh ô: loại đông nhất, bằng nhau thì bậc cao hơn, rồi Tàu > Máy bay > Xe đặc biệt > Xe quân sự > Lính.
+- Nút hủy chọn (X) ở cuối thanh điều khiển. Chạm vùng trống để đóng bảng xây, nâng cấp, đào tạo.
+- Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.
+- Công trình đang sản xuất mà nâng cấp thì tạm dừng sản xuất. Hàng chờ không giới hạn, hiện "x2", "x3".
+- Màn hình dọc và ngang tự sắp xếp lại; không được tràn hay cắt ô.
+- Chữ CHIẾN THẮNG / THẤT BẠI hiện **sau** hội thoại, rồi mới tới bảng kết quả.
+
+## Nhiệm vụ, AI, cốt truyện
+
+- 100 màn mỗi phe, truyện khác nhau, hội thoại ở khoảng 1/3 dưới màn hình (nhân vật bên trái, người chơi bên phải). Có những màn dạy thế mạnh từng đơn vị.
+- Mỗi màn trung bình khoảng 10 phút, không giới hạn thời gian.
+- **Không đánh dấu sẵn** căn cứ, cứ điểm hay mục tiêu cần phá; người chơi tự khám phá. Ngoại lệ là mục tiêu tranh chấp hai bên cùng giành: thùng hàng được báo trước 15 giây.
+- Màn phòng thủ: địch không có căn cứ, tràn vào từ rìa bản đồ, **không báo trước** gì cả.
+- Địch **có căn cứ thì chơi công bằng**: cùng luật, cùng giá, không viện trợ, không cộng chỉ số. Khó hơn nhờ chỉ huy giỏi hơn.
+- Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.
+- Thua vẫn được thưởng ít. Thoát ra vẫn lưu trận đang chơi.
+- Đơn vị bậc cao bị giới hạn nâng cấp theo quân hàm; giới hạn mở dần khi lên hàm.
+
+## Bản đồ
+
+- "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.
+- Phải dễ nhìn thấy quân khi thu nhỏ.
+- Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.
+- Rễ cây cổ thụ phải cắm vào đất, có cỏ và mùn quanh gốc.
