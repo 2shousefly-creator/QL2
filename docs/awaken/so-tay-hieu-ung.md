@@ -30,6 +30,22 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 
 - Đạn là vạch cam trắng ngắn (khoảng nửa thân xe), để lại **một sợi khói rất mờ nối nòng với mục tiêu gần 1 s**. Sợi này cho biết ai bắn ai mà không giống laser.
 - Chớp nòng: lưỡi lửa ngắn 1–2 khung → cục khí **đỏ sẫm** → cụm khói xám nhỏ đứng yên trước nòng 0,6–0,8 s.
+- Đã làm ở V3.2 (`effects.ts`: `projectile`, `flash`, `FUMES`):
+  - Thân đạn là ba lớp `NEEDLE` hẹp dần (viền cam, lõi, tâm trắng) phủ **quá mũi đạn**; quầng sáng quanh đầu đạn chỉ để nhẹ, để to là đạn thành cục loá.
+  - Đạn trong `missiles.ts` tự nóng sáng (tham số `hot` của `Missiles.draw`), nếu không sẽ thấy khối thép xám bay như tên lửa.
+  - Khí nòng dùng sách `air` cắt ở `to:.62`: để chạy hết sách thì khói vỡ thành "chùm nho" đen.
+  - Kháng Chiến cam đỏ, Liên Đoàn vàng trắng (màu đạn vạch đường thật); chỉ railgun còn xanh.
+  - Tốc độ đạn giữ nguyên: đo ra đã ngang video. Muốn thấy đạn khi quay phải vẽ 60 khung/giây (`sub:2`), vì đạn chỉ sống 0,05–0,12 s.
+- Lửa nguội trong `volumes.ts` chuyển thẳng sang khói đen, chỉ còn đỏ trong khe múi (dòng `heat*=smoothstep`). Bỏ dòng này là cả đám khói ngả đỏ gạch.
+
+## Đường bay tên lửa hạt nhân (V3.2)
+
+Dựa trên số liệu tên lửa thật (V-2, tên lửa đạn đạo xuyên lục địa) thu gọn vào bản đồ, nằm trong `courseOf` của `warhead.ts`:
+
+- Bốn đoạn: thẳng đứng 11 m → nghiêng dần theo trọng lực (`lean`) → tắt máy ở 92% độ cao đỉnh (`SPENT`) → bay quán tính qua đỉnh rồi rơi, góc rơi gắt hơn góc lên vì sức cản không khí (`DRAG`).
+- Đỉnh cao `21 + 0,175 × tầm bắn`, chặn trong 28–64 m (`summit`). Mức zoom xa nhất ở màn ngang thấy tới khoảng 73 m phía trên tâm; chỉ phát bắn sát mép bắc mới lọt đỉnh ra ngoài.
+- `heatOf` trả lực đẩy và độ nóng tái nhập. Lửa và khói dày chỉ có khi còn đẩy (`FUMES.doom`), sau đó là sợi hơi mảnh (`FUMES.vapour`), lúc lao xuống thì mũi rực lửa.
+- Mục tiêu gần hơn 36 m (`NEAREST`): phần rơi uốn ngược về, nếu không tên lửa lộn vòng trên đỉnh.
 
 ## Ánh sáng, bản đồ
 

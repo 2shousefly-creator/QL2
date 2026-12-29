@@ -122,6 +122,9 @@ export class Volumes {
           float strength=floor(paint.a);
           float heat=s.g*1.5*floor(strength/64.)/32.;
           float opacity=mod(strength,64.)/63.;
+          // What has gone cold is smoke at once. The glow draws back into the
+          // folds instead of turning the whole cloud brick red.
+          heat*=smoothstep(.02,.34,heat);
           vec3 fire=vec3(heat*3.5,pow(max(0.,heat*1.95-.12),1.3),pow(max(0.,heat*1.35-.46),1.5));
           if(burn.x<0.) fire=fire.bgr*vec3(1.,1.15,1.1)+vec3(0.,fire.r*.16,0.);
           vec3 c=paint.rgb*paint.rgb*s.r*1.45+fire;

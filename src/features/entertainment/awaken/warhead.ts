@@ -1,58 +1,131 @@
 import { BELLS, NOSE, STRIKE_WARNING, clamp, type Point } from './arsenal';
 import type { Actor } from './battle';
 
-// The nuclear missile on its way from the silo to the target. It climbs out
-// of the pit, bends over at a height that is still on the screen and comes
-// down on the mark, so that the player can follow all of it.
+// The nuclear missile on its way from the silo to the target. It flies the way
+// a real ballistic missile does. It climbs straight out of the pit until it is
+// well clear, then leans over and lets its own weight bend the climb flatter
+// and flatter while the engine burns: a gravity turn. High up the engine is
+// spent. From there it is a thrown stone that coasts over the top and falls,
+// steeper than it rose because the air holds it back.
+//
+// The proportions are those of the V-2, which rose 90 km on its way over
+// 320 km, and of the lofted shots that real crews fire at a close target. Only
+// the burn is longer, so that there is a flame to see on the way up. On the
+// widest view all of it fits the screen. The top leaves it on long shots along
+// the far edge of the map, where the view cannot follow any further.
 type Cast = NonNullable<Actor['cast']>;
 // The body of the missile: its middle above its own foot, half its length, how
 // deep it stands in the shaft with nothing but the head outside, and how far it
-// climbs before it starts to lean over.
+// climbs before it is a thing of its own.
 export const TALL = .95, HALF = (NOSE-BELLS)/2*TALL, MIDDLE = BELLS*TALL+HALF, DEEP = 4.75, CLIMB = 6;
-const RISE = 28, FALL = 52;
+// Straight up for so many metres. The share of the height at which the engine
+// stops, how much more the fall bends than the rise, and the closest target
+// that can be reached without the missile tumbling over its own top.
+const CLEAR = 11, SPENT = .92, DRAG = 1.3, NEAREST = 36;
+const summit = (far: number) => clamp(21+far*.175,28,64);
+const TURN = 40, REST = 72;
 
 export interface Pose { x: number; y: number; z: number; dx: number; dy: number; dz: number; pace: number; way: number }
-interface Course { at: Float64Array; long: number; time: number; haste: number }
+// `burn` and `crest` are the metres flown when the engine stops and at the top.
+interface Course { at: Float64Array; long: number; burn: number; crest: number; time: number; haste: number; lit: number; fast: number }
 const courses = new WeakMap<Cast, Course>();
+
+// How far it has leant over after a share `q` of the turn: gently at first,
+// most of it early on while it is slow, and hardly any more at the end.
+const lean = (q: number) => .82*q*q*(6-8*q+3*q*q)+.18*q;
+// The turn that ends `low` radians above level, for one metre of its length.
+function turned(low: number) {
+  const path = [0,0];
+  let x = 0, y = 0;
+  for (let i=0;i<TURN;i++) {
+    const a = Math.PI/2-(Math.PI/2-low)*lean((i+.5)/TURN);
+    path.push(x += Math.cos(a)/TURN,y += Math.sin(a)/TURN);
+  }
+  return path;
+}
 
 function courseOf(a: Point, cast: Cast): Course {
   let course = courses.get(cast);
   if (course) return course;
   const dx = cast.x-a.x, dz = cast.z-a.z, far = Math.hypot(dx,dz) || 1, ux = dx/far, uz = dz/far;
-  // Up, over in a wide turn and level at the top, then down in one long sweep.
-  // Close by there is no room for that, so it flies past and comes back.
-  const low = MIDDLE-DEEP*TALL, foot = low+CLIMB, top = clamp(15+far*.06,16,18.5), turn = clamp(far*.4,8,12), rest = far-turn;
-  const out = turn+Math.max(6,rest*.5), back = far-Math.min(rest*.22,6)+Math.max(0,12-rest)*.4;
-  const at = new Float64Array((RISE+FALL+2)*4);
-  let n = 0;
-  const put = (along: number, y: number) => {
-    const x = a.x+ux*along, z = a.z+uz*along, k = n*4;
-    at[k] = x; at[k+1] = y; at[k+2] = z;
-    at[k+3] = n++ ? at[k-1]+Math.hypot(x-at[k-4],y-at[k-3],z-at[k-2]) : 0;
+  const foot = MIDDLE-DEEP*TALL, high = Math.max(far,NEAREST), top = summit(far), up = foot+CLEAR, spent = top*SPENT, left = top-spent;
+  // The angle at which the engine stops decides how far it is thrown. The
+  // steeper, the shorter.
+  const thrown = (low: number) => {
+    const path = turned(low), size = (spent-up)/path[path.length-1], slope = Math.tan(low), rise = 2*left/slope;
+    return { path, size, slope, rise, out:path[path.length-2]*size, fall:Math.sqrt(top*4*left/DRAG)/slope };
   };
-  put(0,low);
-  for (let i=0;i<=RISE;i++) { const r = i/RISE*Math.PI/2; put(turn*(1-Math.cos(r)),foot+(top-foot)*Math.sin(r)); }
-  for (let i=1;i<=FALL;i++) {
-    const t = i/FALL, u = 1-t, p = u*u*u, q = 3*u*u*t, r = 3*u*t*t, d = t*t*t;
-    put(p*turn+q*out+r*back+d*far,(p+q)*top+r*top*.74+d*HALF);
+  let flat = .04, steep = 1.5;
+  for (let i=0;i<30;i++) {
+    const mid = (flat+steep)/2, t = thrown(mid);
+    if (t.out+t.rise+t.fall > high) flat = mid; else steep = mid;
   }
-  const long = at[at.length-1];
-  const need = after(long), time = Math.min(need,LONGEST);
-  course = { at, long, time, haste:need/time };
+  const {path,size,rise,out,fall} = thrown((flat+steep)/2), over = out+rise, n = 2+TURN+REST, at = new Float64Array(n*4);
+  let k = 0, burn = 0, crest = 0;
+  const put = (along: number, y: number) => {
+    at[k] = a.x+ux*along; at[k+1] = y; at[k+2] = a.z+uz*along;
+    at[k+3] = k ? at[k-1]+Math.hypot(at[k]-at[k-4],y-at[k-3],at[k+2]-at[k-2]) : 0;
+    k += 4;
+    return at[k-1];
+  };
+  put(0,foot);
+  for (let i=0;i<=TURN;i++) burn = put(path[i*2]*size,up+path[i*2+1]*size);
+  for (let i=1;i<=REST;i++) {
+    const x = out+(rise+fall)*i/REST, d = x-over, y = d < 0 ? top-left*(d/rise)**2 : top*(1-(d/fall)**2);
+    // A target closer than the closest lies behind the top: the fall bends back
+    // to it, more and more, so that it never spins.
+    const way = put(d < 0 ? x : x-(high-far)*(d/fall)**2,y);
+    if (d <= 0) crest = way;
+  }
+  // Its nose is what hits.
+  const long = at[n*4-1]-HALF;
+  course = { at, long, burn, crest, time:0, haste:1, lit:(burn/PULL)**(1/POWER), fast:0 };
+  course.fast = POWER*burn/course.lit;
+  const need = after(course,long);
+  course.time = Math.min(need,LONGEST);
+  course.haste = need/course.time;
   courses.set(cast,course);
   return course;
 }
 
-// Every flight is the same: it leaves the shaft slowly, heaves itself up and
-// goes on gaining speed all the way into the target. A far target therefore
-// makes it leave earlier, so that it hits at zero. Only from one corner of the
-// map to the other it has to hurry a little.
-const PULL = .4, POWER = 2.7, LONGEST = STRIKE_WARNING-.3;
-const after = (way: number) => (Math.max(0,way)/PULL)**(1/POWER);
-const reached = (t: number) => PULL*Math.max(0,t)**POWER;
+// It leaves the shaft slowly, heaves itself up and goes on gaining speed all
+// the way into the target: hard while the engine burns and its fuel gets less,
+// hardly over the top, and hard again in the fall. A far target therefore makes
+// it leave earlier, so that it hits at zero, and to hurry a little.
+const PULL = .235, POWER = 3, LONGEST = STRIKE_WARNING-.3;
+// What the speed at the end of the burn has grown to at the top and at the end.
+const COAST = 1.22, DIVE = 2.9;
+function after({burn,crest,long,lit,fast}: Course, way: number) {
+  if (way <= burn) return (Math.max(0,way)/PULL)**(1/POWER);
+  const over = 2*(crest-burn)/(fast*(1+COAST));
+  if (way <= crest) return lit+gained(way-burn,crest-burn,over,fast,fast*COAST);
+  return lit+over+gained(way-crest,long-crest,2*(long-crest)/(fast*(COAST+DIVE)),fast*COAST,fast*DIVE);
+}
+function reached({burn,crest,long,lit,fast}: Course, t: number, out: { way: number; pace: number }) {
+  if (t <= lit) { out.way = PULL*Math.max(0,t)**POWER; out.pace = PULL*POWER*Math.max(0,t)**(POWER-1); return out; }
+  const over = 2*(crest-burn)/(fast*(1+COAST)), top = t > lit+over;
+  const s = t-lit-(top ? over : 0), time = top ? 2*(long-crest)/(fast*(COAST+DIVE)) : over, v = top ? fast*COAST : fast, w = fast*(top ? DIVE : COAST);
+  out.pace = v+(w-v)*s/time;
+  out.way = (top ? crest : burn)+(v+out.pace)/2*s;
+  return out;
+}
+// Seconds for `way` of a stretch of `long` metres on which the speed grows
+// steadily from `v` to `w` in `time` seconds.
+function gained(way: number, long: number, time: number, v: number, w: number) {
+  if (long <= 0) return 0;
+  const pull = (w-v)/time;
+  return (Math.sqrt(v*v+2*pull*way)-v)/pull;
+}
+const run = { way:0, pace:0 };
 
 // Seconds from the moment the engines light to the hit.
 export const airtime = (a: Point, cast: Cast) => courseOf(a,cast).time;
+// What drives the missile after `way` metres: how hard its engine burns, which
+// dies away within a few metres, and how hot the air makes it in the fall.
+export function heatOf(a: Point, cast: Cast, way: number) {
+  const {burn,crest,long} = courseOf(a,cast);
+  return { thrust:1-smooth((way-burn+4)/9), glow:smooth((way-crest-(long-crest)*.22)/((long-crest)*.5)) };
+}
 
 // Where the path leads after `way` metres. It goes on straight at both ends.
 function along(at: Float64Array, way: number, out: [number,number,number]) {
@@ -67,12 +140,13 @@ const tail: [number,number,number] = [0,0,0], tip: [number,number,number] = [0,0
 // Where the middle of the missile is and which way it points. Its nozzles and
 // its nose both ride on the path, so the smoke starts where the body ends.
 export function poseOf(a: Point, cast: Cast, now: number, out: Pose = still()) {
-  const {long,time,haste} = courseOf(a,cast), t = clamp(now-cast.end+time,0,time)*haste;
-  poseAt(a,cast,Math.min(long,reached(t)),out);
-  out.pace = PULL*POWER*t**(POWER-1)*haste;
+  const course = courseOf(a,cast), {long,time,haste} = course;
+  reached(course,clamp(now-cast.end+time,0,time)*haste,run);
+  poseAt(a,cast,Math.min(long,run.way),out);
+  out.pace = run.pace*haste;
   return out;
 }
-export function poseAt(a: Point, cast: Cast, way: number, out: Pose) {
+function poseAt(a: Point, cast: Cast, way: number, out: Pose) {
   const {at} = courseOf(a,cast);
   along(at,way-HALF,tail); along(at,way+HALF,tip);
   const dx = tip[0]-tail[0], dy = tip[1]-tail[1], dz = tip[2]-tail[2], n = Math.hypot(dx,dy,dz) || 1;
@@ -84,8 +158,8 @@ export function poseAt(a: Point, cast: Cast, way: number, out: Pose) {
 // The point of the path after `way` metres, and when the nozzles went by it.
 export const spotAt = (a: Point, cast: Cast, way: number, out: [number,number,number]) => along(courseOf(a,cast).at,way,out);
 export function passed(a: Point, cast: Cast, way: number) {
-  const {time,haste} = courseOf(a,cast);
-  return cast.end-time+after(way+HALF)/haste;
+  const course = courseOf(a,cast);
+  return cast.end-course.time+after(course,way+HALF)/course.haste;
 }
 
 // The line that flame and smoke share, from the oldest point to the nozzles.

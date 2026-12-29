@@ -70,7 +70,7 @@ Trong code:
 
 | File | Việc |
 |---|---|
-| `effects.ts` | nổ, chớp đầu nòng, vệt đạn (`TRACERS`: mỗi vũ khí một kiểu, giữ `long` nhỏ), khói lửa, kỹ năng |
+| `effects.ts` | nổ, chớp đầu nòng, vệt đạn (`TRACERS`: mỗi vũ khí một kiểu, giữ `long` nhỏ; cách dựng ở `so-tay-hieu-ung.md`), khói lửa, kỹ năng |
 | `missiles.ts` | `MISSILES`: mỗi bệ phóng một thân tên lửa, kích thước mét thật, kèm lửa và khói riêng |
 | `plumes.ts` | vệt khói là một dải liền chạy theo đường đã bay |
 | `cataclysm.ts`, `squall.ts`, `gale.ts`, `shockwave.ts`, `wasteland.ts` | siêu vũ khí: vụ nổ, sóng xung kích, tàn phá |

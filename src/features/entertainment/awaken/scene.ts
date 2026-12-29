@@ -26,7 +26,7 @@ import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
 import { Strikes, type Aim } from './strike';
 import { Wakes } from './wake';
-import { CLIMB, poseOf, type Pose } from './warhead';
+import { CLIMB, heatOf, poseOf, type Pose } from './warhead';
 import { Warheads } from './warheads';
 
 // How coarse the picture may get while a superweapon goes off.
@@ -537,15 +537,15 @@ export class Battlefield {
 
   private drawWarhead(b: Battle, a: Actor, now: number) {
     const p = poseOf(a,a.cast!,now), v = this.view;
-    if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p);
+    if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p,heatOf(a,a.cast!,p.way).glow);
   }
-  private addWarhead(kind: Kind, side: Side, faction: Faction, p: Pose) {
+  private addWarhead(kind: Kind, side: Side, faction: Faction, p: Pose, heat = 0) {
     const {puppet,fit} = this.batch(kind,side,faction), base = this.bones.reserve(puppet.rig.bones.length);
     if (base < 0) return;
     puppet.only('part');
     puppet.arm.write(this.bones.buffer,base);
     const name = skinKey(kind,faction);
-    this.warheads.add(name+side,this.skins.get(name)!,side,base,p,fit);
+    this.warheads.add(name+side,this.skins.get(name)!,side,base,p,fit,heat);
   }
 
   private upload(mesh: T.InstancedMesh, address: T.InstancedBufferAttribute) {

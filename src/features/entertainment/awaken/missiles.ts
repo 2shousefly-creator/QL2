@@ -163,10 +163,10 @@ const SHELLS = {
     paint:[[0,.5,0xa8672f],[0,.09,0xff9a3c],[.09,.17,0xf0b45a],[.42,.47,0xe2492a],[.5,.9,0xc25a24],[.9,1,0xffe08a]], fins:[] },
   ap: { long:.46, girth:.06, body:[[0,.1],[.08,.125],[.52,.125],...nose(.52,.125,.6)],
     paint:[[0,.52,0xc06a34],[.1,.19,0xf0b45a],[.52,1,0xffa45a]], fins:[] },
-  dart: { long:.98, girth:.11, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
-    paint:[[0,.8,0xd9b48e],[.16,.22,0xe0452a],[.8,1,0xffc27a]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.09, color:0xb23a22 }] },
-  lance: { long:.9, girth:.09, body:[[0,.03],[.04,.045],[.8,.045],...nose(.8,.045,0)],
-    paint:[[0,.8,0xdfe7ee],[.16,.22,0x2f6fce],[.8,1,0x9fd8ff]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.1, color:0x4a78c8 }] },
+  dart: { long:.62, girth:.11, body:[[0,.03],[.04,.045],[.7,.045],...nose(.7,.045,0)],
+    paint:[[0,.8,0xd9b48e],[.16,.22,0xe0452a],[.8,1,0xffc27a]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.08, color:0xb2622a }] },
+  lance: { long:.52, girth:.09, body:[[0,.03],[.04,.045],[.7,.045],...nose(.7,.045,0)],
+    paint:[[0,.8,0xe6dccb],[.16,.22,0xc89a5a],[.8,1,0xffe9c4]], fins:[{ root:[0,.18], tip:[-.02,.05], span:.08, color:0xbfa074 }] },
   // What the rails of the great gun throw: a wedge that glows as it goes.
   rail: { long:1.24, girth:.2, body:[[0,.06],[.05,.1],[.42,.1],[.5,.075],...nose(.62,.075,.05)],
     paint:[[0,.42,0xd6e8f6],[.08,.16,0x35c6ff],[.3,.36,0x35c6ff],[.42,.5,0x3d5f86],[.5,1,0xbfeaff]], fins:[{ root:[0,.24], tip:[-.02,.08], span:.15, color:0x5b86bd }] },
@@ -180,6 +180,7 @@ export type Shell = keyof typeof SHELLS;
 export type Make = keyof typeof MISSILES;
 // How much a shell has to grow to be a fifth wider than the barrel it leaves.
 export const caliber = (shell: Shell, bore: number) => 1.2*bore/SHELLS[shell].girth;
+export const lengthOf = (shell: Shell, bore: number) => SHELLS[shell].long*caliber(shell,bore);
 const ROUNDS: Record<string, Round> = { ...MISSILES, ...SHELLS };
 const MAKES = Object.keys(ROUNDS);
 
@@ -356,9 +357,11 @@ export class Missiles {
           }
           sum/=all;
           // What trails off behind the nozzle is lit up by the flame.
-          float tail=smoothstep(.12,-.06,at.x);
-          vec3 rgb=mix(sum.rgb,min(hue.rgb*1.25+.12,1.)*sum.a,tail*.85*hue.a);
-          gl_FragColor=vec4(rgb,sum.a*mix(1.,.55,tail*hue.a));
+          float tail=smoothstep(.12,-.06,at.x)*min(hue.a,1.);
+          // A shell glows from the heat of its own flight.
+          sum.rgb=mix(sum.rgb,vec3(1.,.91,.7)*sum.a,max(0.,hue.a-1.));
+          vec3 rgb=mix(sum.rgb,min(hue.rgb*1.25+.12,1.)*sum.a,tail*.85);
+          gl_FragColor=vec4(rgb,sum.a*mix(1.,.55,tail));
           if(gl_FragColor.a<.004) discard;
         }`,
       transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
@@ -371,13 +374,14 @@ export class Missiles {
   // `angle` is the way it points on the screen, `pace` how fast it crosses the
   // screen in metres a second and `grow` how much larger than life it is. What
   // trails off behind it is lit in `tint`, and at most `smear` lengths long.
-  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = 1.9) {
+  // `hot` is how far the body itself has begun to glow.
+  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = 1.9, hot = 0) {
     if (this.length >= MOST) return;
     const i = this.length++, long = ROUNDS[make].long*grow;
     this.place.setXYZW(i,x,y,z,angle);
     // The light always comes from the upper left.
     this.form.setXYZW(i,MAKES.indexOf(make),long,Math.min(pace*SHUTTER,long*smear),Math.cos(angle)*.88+Math.sin(angle)*.47 < 0 ? -1 : 1);
-    this.glow.setXYZW(i,(tint>>16)/255,((tint>>8)&255)/255,(tint&255)/255,tint ? 1 : 0);
+    this.glow.setXYZW(i,(tint>>16)/255,((tint>>8)&255)/255,(tint&255)/255,tint ? 1+hot : 0);
   }
 
   flush() {

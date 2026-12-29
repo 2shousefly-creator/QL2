@@ -41,6 +41,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 - Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
 - Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
+- Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng ngắn rồi thành khí đỏ sẫm, khói xám, và một sợi khói mờ nối nòng với mục tiêu.
 - Đạn xe phòng không Kháng Chiến phải nhìn rõ và **không đuổi mục tiêu**.
 - Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng.
 - Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng gọn, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm.
@@ -53,7 +54,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 ## Siêu vũ khí
 
 - Bắn bằng tay. Mỗi phát phải đặt sản xuất: 2000 tài nguyên + 50 QS; QS trả lại khi bắn xong, hủy, hoặc nhà bị phá. Xây nhà không tốn QS.
-- Tên lửa hạt nhân bay vòng cung trong tầm nhìn, không vọt khỏi màn hình. Rời bệ **chậm** rồi nhanh dần tới khi lao xuống.
+- Tên lửa hạt nhân bay **như tên lửa đạn đạo thật**: vút thẳng đứng, nghiêng dần, tắt máy gần đỉnh, bay theo quán tính rồi lao xuống. Ở mức zoom xa nhất hầu như thấy trọn đường bay; đỉnh vượt khỏi màn hình trong vài trường hợp thì được. Rời bệ **chậm** rồi nhanh dần tới khi chạm đất.
 - Đang sản xuất thì nắp hầm đóng, bệ hoạt động; sẵn sàng thì nắp từ từ mở và đầu tên lửa trồi lên. Hệ Thống Không Gian theo cùng tinh thần (cửa sập, lò nạp, mâm phát trồi lên).
 - Bấm **Theo dõi**: tự lùi ra mức xa nhất, nổ xong 4 giây thì trả về mức zoom cũ. Không khóa, người chơi vẫn tự zoom được.
 - Sát thương nổ không giảm ở rìa. Sóng xung kích lan tới 300% bán kính nổ, sát thương 35% ở tâm còn 5% ở rìa, đẩy lùi 0,5–3 ô (càng to càng ít).

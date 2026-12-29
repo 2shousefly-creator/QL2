@@ -55,11 +55,13 @@ export class Warheads {
       const target = new T.WebGLRenderTarget(SIZE,SIZE,{ type:T.HalfFloatType, samples:4 });
       const sheet = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
         transparent:true, depthWrite:false, premultipliedAlpha:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-        uniforms:{ shot:{ value:target.texture }, sweep:{ value:new T.Vector2() }, room:{ value:1 } },
+        uniforms:{ shot:{ value:target.texture }, sweep:{ value:new T.Vector2() }, room:{ value:1 }, nose:{ value:new T.Vector3() } },
         vertexShader:'uniform float room; varying vec2 at; void main(){ at=position.xy*room*.5+.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
         fragmentShader:`
           uniform sampler2D shot;
           uniform vec2 sweep;
+          // Where its nose is, and how hot the air makes it.
+          uniform vec3 nose;
           varying vec2 at;
           vec4 look(vec2 p){ vec2 q=step(0.,p)*step(p,vec2(1.)); return texture2D(shot,p)*q.x*q.y; }
           float grit(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -79,6 +81,8 @@ export class Warheads {
             gl_FragColor=vec4(sum.rgb/max(sum.a,.001),solid);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
+            float far=length(at-nose.xy)*7.;
+            gl_FragColor.rgb+=nose.z*(vec3(1.,.36,.08)*exp(-far*far*1.1)+vec3(.9,.75,.5)*exp(-far*far*9.));
             gl_FragColor.rgb*=gl_FragColor.a;
           }`,
       }));
@@ -98,7 +102,7 @@ export class Warheads {
   }
 
   // One missile in this pose, whose bones start at `base`.
-  add(key: string, skin: Skin, side: Side, base: number, p: Pose, fit: number) {
+  add(key: string, skin: Skin, side: Side, base: number, p: Pose, fit: number, heat = 0) {
     const shape = this.shapeOf(key,skin,side), i = this.jobs.length, m = this.body;
     if (i >= 4) return;
     this.way.set(p.dx,p.dy,p.dz);
@@ -112,11 +116,12 @@ export class Warheads {
     cast.address.setX(n,base);
     cast.mesh.visible = true;
     cast.mesh.instanceMatrix.needsUpdate = cast.address.needsUpdate = true;
-    const plate = this.plateAt(i), {sheet} = plate, {sweep,room} = sheet.material.uniforms;
+    const plate = this.plateAt(i), {sheet} = plate, {sweep,room,nose} = sheet.material.uniforms;
     const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER,HALF*2.3);
     // Sampling runs back along the flight, in parts of the picture.
     sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*REACH));
     room.value = 1+drag/REACH;
+    nose.value.set(.5+p.dx*HALF/(2*REACH),.5+(p.dy*cos-p.dz*sin)*HALF/(2*REACH),heat);
     sheet.position.set(p.x,p.y,p.z);
     sheet.scale.setScalar(REACH*room.value);
     sheet.visible = true;

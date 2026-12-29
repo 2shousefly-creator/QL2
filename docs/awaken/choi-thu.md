@@ -85,10 +85,12 @@ const lab = require('./lab.cjs');
 
 Máy cloud vẽ chậm nên ảnh chụp thường bỏ lỡ khoảnh khắc nổ. File này tự bước trận và vẽ từng khung, chụp thẳng từ canvas (không có HUD). Dùng khi chỉnh hiệu ứng.
 
+`sub:2` vẽ hai khung mỗi bước trận (60 khung/giây) như máy thật. Cần cho đạn: đạn bay xong trong 0,05–0,12 s nên quay 30 khung/giây sẽ không thấy viên nào.
+
 ```js
 // Quay từng khung 1/30 s của cảnh thật trong game, không phụ thuộc tốc độ máy.
 const lab = require('./lab.cjs'), fs = require('fs');
-exports.reel = async (name, { m = 0, f = 'kc', w = 960, h = 540, zoom, frames = 24, every = 1, warm = 0 }, setup) => {
+exports.reel = async (name, { m = 0, f = 'kc', w = 960, h = 540, zoom, frames = 24, every = 1, warm = 0, sub = 1 }, setup) => {
   const g = await lab.open({ m, f, w, h });
   const info = await g.run(([src, zoom]) => {
     const { cmd } = window, F = window.__field; cmd.paused = true; F.relax = () => {};
@@ -100,13 +102,13 @@ exports.reel = async (name, { m = 0, f = 'kc', w = 960, h = 540, zoom, frames = 
   await g.wait(200);
   fs.mkdirSync(name, { recursive:true });
   for (let i = 0; i < warm + frames * every; i++) {
-    const url = await g.run(([shoot, i]) => {
+    const urls = await g.run(([shoot, i, sub]) => {
       const { cmd } = window, F = window.__field, b = cmd.b;
       window.tick(); b.effects.length = 0; b.step(); window.each && window.each(i, cmd, b, F);
-      F.render(b, 1/30, 0, [], null, null);
-      return shoot ? F.renderer.domElement.toDataURL('image/jpeg', .92) : null;
-    }, [i >= warm && (i - warm) % every === 0, i]);
-    if (url) fs.writeFileSync(`${name}/${String((i - warm) / every).padStart(3, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64'));
+      const pics = []; for (let k = 0; k < sub; k++) { F.render(b, 1/30/sub, k/30/sub, [], null, null); if (shoot) pics.push(F.renderer.domElement.toDataURL('image/jpeg', .92)); }
+      return pics;
+    }, [i >= warm && (i - warm) % every === 0, i, sub]);
+    if (urls) urls.forEach((url, k) => fs.writeFileSync(`${name}/${String((i - warm) / every * sub + k).padStart(3, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64')));
   }
   await g.b.close();
 };
