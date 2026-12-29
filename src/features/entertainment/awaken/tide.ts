@@ -64,6 +64,9 @@ export function prey(e: Enemy, a: Actor): Point | null {
     const at = near?.at ?? b.paths.of(a.kind).snap(hq);
     return !near && dist2(at,a) < 12**2 ? null : at;
   }
+  // Pilots who know their trade leave the guns alone and look for something
+  // that cannot shoot back.
+  if (hq && a.spec.air && e.wits.part > .15 && a.id%3) return e.weakSpot(hq);
   const marks: Point[] = b.goal.type === 'storm' ? b.relays.filter(r => r.owner === 0) : [];
   // Convoys and freed prisoners are easy game, and so is what has to be kept.
   marks.push(...b.task?.bait ?? []);
@@ -94,11 +97,21 @@ function waylay(b: Battle) {
 // Whoever stands about goes on towards it.
 export function press(e: Enemy) {
   const {b} = e;
-  for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && !a.digs.length && canCommand(a)) {
-    const goal = prey(e,a);
-    if (goal) b.command([a],goal);
+  let idle = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && !a.digs.length && canCommand(a));
+  // One group after another, each of them those who stand together.
+  for (let room = 2+Math.round(e.wits.part*2); room > 0 && idle.length;) {
+    const [a] = idle, goal = prey(e,a), {air} = a.spec, ship = isShip(a.kind);
+    const group = goal ? idle.filter(u => u === a || dist2(u,a) < 20**2 && u.spec.air === air && isShip(u.kind) === ship && e.reaches(u,goal)) : [a];
+    idle = idle.filter(u => !group.includes(u));
+    if (!goal) continue;
+    e.hands.order(group,goal);
+    room--;
   }
 }
+
+// What is known to stand between a place on the edge and the player's base.
+export const guarded = ({intel}: Enemy, p: Point, hq: Point) =>
+  [.25,.5,.75].reduce((n,t) => n+intel.threat({ x:p.x+(hq.x-p.x)*t, z:p.z+(hq.z-p.z)*t },22),0);
 
 export function surge(e: Enemy) {
   const {b,style} = e, i = b.plan.level, {type} = b.goal, {gates} = b.field, siege = type === 'survive';
@@ -155,8 +168,10 @@ export function surge(e: Enemy) {
   const deck: Column[] = ['mixed','light',...i > 3 ? ['armour'] as const : [],...i > 6 ? ['wings'] as const : [],...i > 12 ? ['guns'] as const : []];
   const [slots,share] = KINDS[all || wave < 2 || !b.paths.linked || !b.tempo.surge ? 'mixed' : deck[(seed+wave*3)%deck.length]];
   const columns = new Map<number,Actor[]>();
+  // By turns from everywhere, or where there is the least in the way.
+  const sly = hq && ((seed+wave*37)%100)/100 < e.wits.part*.85, from = sly ? entries.indexOf([...entries].sort((p,q) => guarded(e,p,hq)-guarded(e,q,hq))[0]) : seed+wave;
   for (const [n,kind] of muster(e,budget*ease*style.size*share*(all ? siege ? 1.15 : 1.5 : i > 3 && !b.plan.raid ? .9 : 1),slots ?? undefined).entries()) {
-    const unit = enter(kind,seed+wave+n%fronts), goal = unit && prey(e,unit);
+    const unit = enter(kind,from+n%fronts), goal = unit && prey(e,unit);
     if (!goal) continue;
     b.command([unit],goal);
     columns.set(n%fronts,[...columns.get(n%fronts) ?? [],unit]);

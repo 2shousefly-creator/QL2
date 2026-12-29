@@ -57,7 +57,7 @@ Không đổi tên, không xóa. Hai số cần hiểu trước khi đụng: `SA
 
 ## Tình trạng hiện tại
 
-Bản đang chạy trên production: **V3.3** (bấm lại Giữ vị trí, Im lặng để hủy; vệt khói tan nhanh hơn 40%; vòng chiếm hòm tiếp tế chạy mượt). V3.2 làm đường bay tên lửa hạt nhân kiểu đạn đạo thật và hiệu ứng bắn đạn; V3.1 làm lại cháy nổ, tên lửa, laser, hòm tiếp tế, bệ siêu vũ khí và reset tiến độ về đầu. Không có tính năng nào làm dở.
+Bản đang chạy trên production: **V3.4** (bot chơi như người thật, khó dần sau mỗi màn; công trình lên cấp thêm 30% máu và giáp; giương nòng và hạ nòng chậm như nhau; thẻ nâng cấp mới; giao diện trận màn hình dọc làm lại). V3.3 sửa nút Giữ vị trí, Im lặng và vệt khói; V3.2 làm đường bay tên lửa hạt nhân và hiệu ứng bắn đạn; V3.1 làm lại cháy nổ, tên lửa, laser, hòm tiếp tế, bệ siêu vũ khí và reset tiến độ về đầu. Không có tính năng nào làm dở.
 
 Điểm còn mở, chưa ai yêu cầu làm:
 

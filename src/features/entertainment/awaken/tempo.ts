@@ -97,7 +97,7 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // and there is no way around a post at sea.
   const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
   const fair = edition > 8 && !loose, even = fair ? { ...calm, wane:Infinity, guns:0 } : rising, home = fair ? 0 : t.guard;
-  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: home && Math.round(home+index*.06), summit: index < 5 ? 3 : index < 18 ? 4 : 5, relaunch: 240 };
+  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: home && Math.round(home+index*.06), summit: index < 4 ? 3 : index < 9 ? 4 : 5, relaunch: 240 };
 }
 
 // What the enemy gets at this moment, compared to its usual income.

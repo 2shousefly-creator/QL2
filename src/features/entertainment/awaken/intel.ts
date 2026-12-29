@@ -6,7 +6,8 @@ import { suits } from './worth';
 export const strength = (a: Actor) => !a.spec.gun || a.kind === 'super' ? 0 : a.spec.cost*(a.spec.speed ? 1 : 1.3)*(.35+.65*a.hp/a.spec.hp);
 export const force = (units: readonly Actor[]) => units.reduce((n,a) => n+strength(a),0);
 
-type Sighting = Point & { time: number };
+// `since` is when it came into view, unless it has been in view all the time.
+type Sighting = Point & { time: number; since: number };
 // Troops have moved on by the time this many seconds have gone by.
 const MEMORY = 70;
 
@@ -14,31 +15,44 @@ const MEMORY = 70;
 // troops have in sight gets in here, which is why it sends out scouts.
 export class Intel {
   private readonly seen = new Map<Actor, Sighting>();
-  constructor(private b: Battle) {}
+  // Seconds until the commander has taken in what has just come into view.
+  constructor(private b: Battle, private notice = 0) {}
 
   observe() {
     const {b,seen} = this;
-    for (const a of b.actors) if (!a.side && alive(a) && seenBy(a,1)) seen.set(a,{ x:a.x, z:a.z, time:b.time });
+    for (const a of b.actors) if (!a.side && alive(a) && seenBy(a,1)) {
+      const last = seen.get(a);
+      seen.set(a,{ x:a.x, z:a.z, time:b.time, since: last && b.time-last.time < 6 ? last.since : b.time });
+    }
     for (const [a,{time}] of seen) if (!alive(a) || a.spec.speed && b.time-time > MEMORY) seen.delete(a);
   }
 
+  private knows(at: Sighting) { return this.b.time-at.since >= this.notice; }
+  // Whether it has one of the player's in view and has taken note of it.
+  noticed(a: Actor) { const at = this.seen.get(a); return !!at && seenBy(a,1) && this.knows(at); }
+
   // Buildings it has found so far, and troops it has seen lately.
-  get buildings() { return [...this.seen.keys()].filter(a => a.spec.size); }
-  get total() { return force([...this.seen.keys()]); }
+  get buildings() { return [...this.seen].filter(([a,at]) => a.spec.size && this.knows(at)).map(([a]) => a); }
+  get troops() { return [...this.seen].filter(([a,at]) => a.spec.speed && this.knows(at)).map(([a,at]) => ({ a, at })); }
+  get total() { return this.sum(() => true); }
   // The strength of a part of them.
-  sum(part: (a: Actor) => boolean) { return force([...this.seen.keys()].filter(part)); }
+  sum(part: (a: Actor) => boolean) {
+    let n = 0;
+    for (const [a,at] of this.seen) if (this.knows(at) && part(a)) n += strength(a);
+    return n;
+  }
 
   // The strength it knows of around a place, or has seen there in the last
   // few seconds.
   threat(p: Point, radius: number, lately = Infinity) {
     let n = 0;
-    for (const [a,at] of this.seen) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately) n += strength(a);
+    for (const [a,at] of this.seen) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately && this.knows(at)) n += strength(a);
     return n;
   }
 
   // Whether anybody has had a look at a place in the last few seconds.
   watched(p: Point, radius: number, lately: number) {
-    for (const at of this.seen.values()) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately) return true;
+    for (const at of this.seen.values()) if (dist2(at,p) < radius**2 && this.b.time-at.time < lately && this.knows(at)) return true;
     return false;
   }
 
@@ -46,7 +60,7 @@ export class Intel {
   afield(lately: number) {
     const {b} = this, home = b.field.homes[0];
     let n = 0;
-    for (const [a,at] of this.seen) if (a.spec.speed && b.time-at.time < lately && dist2(at,home) > 45**2) n += strength(a);
+    for (const [a,at] of this.seen) if (a.spec.speed && b.time-at.time < lately && this.knows(at) && dist2(at,home) > 45**2) n += strength(a);
     return n;
   }
 
@@ -55,7 +69,7 @@ export class Intel {
   stray(home: Point, reach: number, power: number, can: (p: Point) => boolean): Point | null {
     let best: Point | null = null, near = Infinity;
     for (const [a,at] of this.seen) {
-      if (!a.spec.speed || a.spec.group === 4 || a.spec.group === SHIP || this.b.time-at.time > 12 || dist2(at,home) < 40**2) continue;
+      if (!a.spec.speed || a.spec.group === 4 || a.spec.group === SHIP || this.b.time-at.time > 12 || !this.knows(at) || dist2(at,home) < 40**2) continue;
       const d = dist2(at,this.b.field.homes[1]);
       if (d < near && d < reach**2 && this.threat(at,15) < power*.8 && can(at)) { best = { x:at.x, z:at.z }; near = d; }
     }
@@ -67,7 +81,8 @@ export class Intel {
   answer(kind: Unit) {
     const suit = suits(kind);
     let all = 0, hit = 0;
-    for (const a of this.seen.keys()) {
+    for (const [a,at] of this.seen) {
+      if (!this.knows(at)) continue;
       const n = a.spec.gun ? strength(a) : 40;
       all += n;
       hit += n*suit[a.spec.group]/100;

@@ -14,10 +14,21 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
 | Bản đồ | `fields.ts` (bố cục), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
-| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts` |
+| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `QuickActions.tsx`, `Lobby.tsx`, `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
 | Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
+
+## Máy chỉ huy: luật phải giữ
+
+- `battle.step()` gọi `enemy.beat()` ở mọi nhịp. Suy nghĩ (`think`, `lead`, `explore`, `manage`) là **generator**, mỗi nhịp chỉ làm một đoạn rồi `yield`, nên không bao giờ dồn cả vòng vào một khung hình. Thêm việc nặng thì chia nhỏ theo cách đó.
+- Mọi lệnh điều quân của bot đi qua `this.hands.order(...)`, mọi việc xây, nâng, đào tạo gọi `hands.tap(...)`. Đừng gọi thẳng `b.command` trong code của bot: như vậy bot sẽ ra lệnh hàng loạt như hack. Ngoại lệ là các đợt quân kịch bản của địch không có căn cứ trong `tide.ts` và `onslaught.ts`.
+- Muốn bot khó hơn hay dễ hơn thì chỉnh `wits.ts`. Không cho thêm tiền, máu hay sát thương.
+- `intel.ts` chỉ trả về thứ bot **đã kịp nhận ra** (`notice` giây sau khi thấy). Đừng đọc thẳng danh sách quân của người chơi.
+- `hands`, `lookout`, `drill` và vòng suy nghĩ đang dở **không lưu vào save**, mở lại trận thì dựng lại.
+- Đổi cấp công trình thì dùng `raise(a, cấp)` (`combat.ts`), đừng gán `a.tier`: `raise` cộng luôn máu và giáp (`STURDY`). Save cũ không có cờ `sturdy` thì `thaw` tự cộng phần máu còn thiếu.
+- Tầm nhìn là việc nặng nhất của mỗi nhịp: `step()` tính phe 0 ở nhịp 2, phe 1 ở nhịp 4 và ai thấy ai ở nhịp 0 của mỗi vòng 6 nhịp (`lightUp`, `discern`). `updateVision()` làm cả ba một lúc, chỉ gọi khi thật cần.
+- Tốc độ giương và hạ nòng lấy chung từ `hoist()` (`arsenal.ts`); tư thế quỳ, dựng bệ lấy từ `brace`, hai chiều bằng nhau.
 
 ## Đơn vị đo và cách tính
 
@@ -75,4 +86,5 @@ Hằng số tính ngay lúc tải file **không được dùng `STEP`** của `b
 ## UI
 
 - Có hai bố cục trong `awaken.css`: ngang là gốc, dọc nằm trong `@media (orientation: portrait)`; sảnh và bảng nghiên cứu co theo `@container`. Sửa một bên phải xem bên kia.
+- Màn dọc trong trận dùng `--key`, `--slot`, `--bar`, `--dock` để xếp thanh nút dưới; tên nút (`.aw-name`) và số quân trên nút "Tất Cả" chỉ hiện ở màn dọc. Tên lớp CSS dùng chung cho cả sảnh lẫn trận: thêm lớp mới thì `grep` trước kẻo trùng.
 - HUD vẽ lại mỗi 125 ms, còn cảnh 3D chạy tối đa 60 hình/giây. Thứ gì cần mượt thì đừng đặt trong React.

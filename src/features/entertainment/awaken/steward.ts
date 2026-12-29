@@ -1,8 +1,9 @@
-import { BUILD_LIMIT, ROSTER, SPECS, WARHEAD, clamp, dist2, seaborne, type Base, type Unit } from './arsenal';
+import { BUILD_LIMIT, ROSTER, SPECS, WARHEAD, clamp, dist2, seaborne, type Base, type Point, type Unit } from './arsenal';
 import { REPAIR_COST, alive, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor, type Battle } from './battle';
 import { profile } from './career';
 import type { Enemy, Tactic } from './enemy';
 import { force } from './intel';
+import { skillRadius } from './combat';
 import { tailor } from './lessons';
 import type { Style } from './goals';
 
@@ -76,14 +77,13 @@ const COAST: readonly Shop[] = [['bastion',1,230],['bastion',2,380]];
 const SPARE: readonly Shop[] = [['barracks',2,0],['factory',2,0],['special',2,0],['airfield',2,0],['yard',4,0],['bunker',3,0],['sam',3,0],['tower',4,0],['runway',2,0]];
 // The headquarters earns more and allows more with every step. When a poor
 // commander takes the next one, and when a good one does.
-const LATE = [0,130,340,615,850], EARLY = [0,4,110,250,420];
+const LATE = [0,130,330,570,780], EARLY = [0,4,105,235,370];
 // Most units an army fields at once, to keep a long match playable.
 const CROWD = 140;
 
 const mix = (a: number, b: number, t: number) => a+(b-a)*t;
-// How well it plays, from nothing to one, and how much slower than the others
-// the first few are.
-export const skillOf = (b: Battle) => clamp(.02+b.plan.level/20,0,1);
+// How well it plays: one is a sound player, see wits.ts.
+const skillOf = (e: Enemy) => e.wits.skill;
 
 // Chooses how to fight, and thinks again every so often: when its attacks come
 // to nothing, or when the scouts have seen an army that something else would
@@ -95,7 +95,7 @@ export function decide(e: Enemy) {
   e.review = b.time+Math.max(95,190-level*2);
   e.tally = [army.kills,army.losses];
   if (list.length < 2) return;
-  const units = ROSTER[b.factions[1]], eye = level < 3 || fresh ? 0 : .5+skillOf(b)*.9;
+  const units = ROSTER[b.factions[1]], eye = level < 3 || fresh ? 0 : .5+Math.min(1,skillOf(e))*.9;
   const worth = list.map((d,i) => {
     const fits = d.core.reduce((n,slot) => n+e.intel.answer(units[slot]),0)/d.core.length-.5;
     // The very first missions are fought without any tricks.
@@ -116,8 +116,8 @@ function chance(seed: number, n: number) {
 
 // One round of housekeeping: mend, fill the ranks, invest, and keep the
 // workshops busy with what is left.
-export function manage(e: Enemy, hq: Actor) {
-  const {b,style} = e, team = b.armies[1], {level:index} = b.plan, {ease,tech} = b.ai, skill = skillOf(b);
+export function* manage(e: Enemy, hq: Actor): Generator<void> {
+  const {b,style} = e, team = b.armies[1], {level:index} = b.plan, {ease,tech} = b.ai, skill = skillOf(e);
   decide(e);
   const doctrine = doctrines(b)[e.doctrine] ?? doctrines(b)[0], own = b.actors.filter(a => a.side === 1 && ready(a)), army = own.filter(a => a.spec.speed);
   // Its clock runs ahead of the average one, or behind it.
@@ -125,23 +125,28 @@ export function manage(e: Enemy, hq: Actor) {
   const troops = army.reduce((n,a) => n+(a.guardPost ? 0 : a.spec.qs),0);
   // Somebody is at the gates, or on his way there in numbers.
   const siege = e.intel.threat(hq,48,9), pressed = siege > 300 && siege > force(army.filter(a => dist2(a,hq) < 50**2))*.8;
+  // Each of these is an order of its own, and takes the time of one.
+  const did = () => e.hands.tap(hq);
   if (team.cash > 150) for (const a of own)
-    if (!a.spec.speed && a.hp < a.spec.hp*.75 && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > mix(40,8,skill) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.4) b.repair(a);
+    if (alive(a) && !a.spec.speed && a.hp < a.spec.hp*.75 && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > mix(40,8,skill) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.4 && !b.repair(a)) { did(); yield; }
   // An army comes before everything that pays off later, and it has to grow
-  // with the match.
-  const floor = Math.min(22+index*.8,b.cap(1)*.65,7+b.time/mix(26,11,skill))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
-  if ((pressed || b.time > 30 && troops < floor) && recruit(e,own,doctrine,0,pressed)) return;
+  // with the match, and with the one the scouts have seen.
+  const crowd = e.intel.troops.reduce((n,{a}) => n+a.spec.qs,0), match = level > 1 ? crowd*mix(.45,.95,Math.min(1,skill)) : 0;
+  const floor = Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),7+b.time/mix(26,11,skill)),Math.min(match,16+b.time/7))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
+  if ((pressed || b.time > 30 && troops < Math.min(floor,b.cap(1)*.7))) { const {cash} = team; if (recruit(e,own,doctrine,0,pressed)) { if (team.cash < cash) did(); return; } }
   let reserve = 0;
   // A shot for the superweapon is worth waiting for once there is an army.
   const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed);
   if (silo) {
-    if (!b.arm(silo)) return;
+    if (!b.arm(silo)) return did();
     if (troops > Math.min(45,b.cap(1)*.4)) reserve = WARHEAD.cost;
   }
-  const next = upgradeOf(hq), due = LATE[level]+(EARLY[level]-LATE[level])*skill;
-  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && b.time*ease > due) {
+  const next = upgradeOf(hq), due = LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill);
+  // Whoever has the supplies lying about does not wait for the right moment.
+  const rich = !!next && index > 2 && team.cash > next[0]+350;
+  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && b.time*ease > due*(rich ? .65 : 1)) {
     reserve = next[0];
-    if (!b.upgrade(hq)) return;
+    if (!b.upgrade(hq)) return did();
   }
   // The works it stands and falls with are improved before anything else goes
   // up, the others after that. Only one of them stops work at a time.
@@ -152,17 +157,21 @@ export function manage(e: Enemy, hq: Actor) {
     if (reserve || shops.some(a => a.upgrading) && team.cash < 700) return false;
     const shop = shops.filter(a => !a.queue.length && !a.upgrading && upgradeOf(a) && level >= requiredHQ(a) && first === (need.get(a.kind as Base) ?? 0) > a.tier).sort((p,q) => p.tier-q.tier)[0];
     if (!shop) return false;
-    if (!b.upgrade(shop)) return true;
+    if (!b.upgrade(shop)) { did(); return true; }
     reserve = upgradeOf(shop)![0];
     return false;
   };
   if (improve(true)) return;
   if (!reserve) reserve = construct(e,hq,own,doctrine,elapsed);
-  if (reserve < 0 || improve(false)) return;
+  if (reserve < 0) return did();
+  if (improve(false)) return;
   // Nobody saves up while the workshops stand idle for want of a few coins.
   for (let i = 0; i < 1+tech; i++) {
     const {cash} = team;
     if (!recruit(e,own,doctrine,reserve,false) || team.cash === cash) break;
+    did();
+    yield;
+    if (!alive(hq)) return;
   }
 }
 
@@ -170,11 +179,13 @@ export function manage(e: Enemy, hq: Actor) {
 // less than nothing once the order has been given.
 function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapsed: number) {
   const {b} = e, team = b.armies[1], {level} = b.plan, sea = !!b.field.sea, tier = hq.tier, hasty = level > 5 && tier > 1 && !hq.upgrading;
-  const list = [...doctrine.shops,...WORKS[b.plan.style],...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
+  // The last word is spoken the sooner, the further the campaign has gone.
+  const word = mix(1,.5,e.wits.part), works = WORKS[b.plan.style].map(w => w[0] === 'super' ? ['super',1,w[2]*word] as const : w);
+  const list = [...doctrine.shops,...works,...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
   // Aircraft overhead call for something to bring them down.
   const air = e.intel.sum(a => a.spec.air), cover = b.count(1,'sam');
   if (level > 2 && air > 350*(1+cover*1.6) && cover < 4) list.unshift(['sam',cover+1,0]);
-  if (team.cash > 1100 && b.time > 200 && level > 3) list.push(...SPARE);
+  if (level > 1 && b.time > mix(220,75,Math.min(1,skillOf(e))) && team.cash > mix(1200,650,Math.min(1,skillOf(e)))) list.push(...SPARE);
   for (const [kind,count,after] of list) {
     const s = SPECS[kind], gun = s.gun && kind !== 'super';
     // Supplies that lie about are of no use to anybody.
@@ -194,11 +205,14 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
 // Trains the next unit on the list. Says whether it is worth waiting for.
 function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pressed: boolean) {
   const {b,style} = e, {ai,plan:{level},tempo} = b, team = b.armies[1], kinds: readonly Unit[] = ROSTER[b.factions[1]], {slots} = doctrine, n = slots.length;
-  const shops = own.filter(a => !a.queue.length && !a.upgrading && a.spec.production);
+  // Whoever has enough puts a second one in line, so that nothing stands still
+  // while he looks somewhere else.
+  const line = team.cash > reserve+450 ? 2 : 1, shops = own.filter(a => alive(a) && a.queue.length < line && !a.upgrading && a.spec.production).sort((p,q) => p.queue.length-q.queue.length);
   if (!shops.length) return false;
-  // The first few commanders keep a small army. All others train for as long
-  // as there are supplies and quarters.
-  const ranks = level > 11 ? CROWD : (ai.reserve*style.reserve+b.time/ai.growth*ai.ease)*(1+level*.06)*mix(.4,1,clamp(level/8,0,1))*tempo.host;
+  // The first few commanders keep a small army, unless they have more than
+  // they know what to do with. All others train for as long as there are
+  // supplies and quarters.
+  const ranks = level > 11 ? CROWD : (ai.reserve*style.reserve+b.time/ai.growth*ai.ease)*(1+level*.06)*mix(.4,1,clamp(level/8,0,1))*tempo.host+(level > 2 ? Math.max(0,team.cash-reserve-450)/40 : 0);
   if (b.reserved(1)-b.magazine(1) >= Math.min(b.cap(1),CROWD,Math.floor(ranks))) return false;
   const menu = slots.map((_,j) => slots[(e.choice+j)%n]);
   // What the scouts saw decides which of the next few comes first. With the
@@ -207,6 +221,8 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   menu.splice(0,look,...menu.slice(0,look).map((slot,j) => [slot,e.intel.answer(kinds[slot])-j*(pressed ? .02 : .06)] as const).sort((p,q) => q[1]-p[1]).map(([slot]) => slot));
   const air = e.intel.sum(a => a.spec.air), aa = kinds[6];
   if (air > b.count(1,aa)*SPECS[aa].cost*1.6 && b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,aa) < 8) menu.unshift(6);
+  // Somebody has to look for the crates.
+  if (e.lookout.short && !pressed && b.paths.linked) menu.unshift(3);
   // The first troops of each kind keep any doctrine moving before the works
   // for the others stand. Riflemen are no use to an island base.
   menu.push(...b.paths.linked ? [1,3,0] : [12,9]);
@@ -222,15 +238,30 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   return false;
 }
 
-// Where the superweapon does the most damage among what is in sight: the
-// middle of the thickest crowd, or whatever cost the most to put up.
-export function bullseye(b: Battle, silo: Actor): Actor | null {
-  const seen = b.actors.filter(a => !a.side && alive(a) && seenBy(a,1) && !a.spec.air), reach = silo.spec.splash**2;
-  let mark: Actor | null = null, best = 800;
-  for (const a of seen) {
-    let worth = 0;
-    for (const u of seen) if (dist2(a,u) < reach) worth += u.kind === 'hq' ? 900 : u.spec.cost;
-    if (worth > best) { best = worth; mark = a; }
+// Where the superweapon does the most damage: the middle of the thickest crowd
+// in sight, or whatever cost the most to put up, whether somebody is looking at
+// it right now or a scout has found it earlier. It says so ten seconds ahead,
+// so a clever commander would rather hit what cannot walk away. Its own men in
+// the circle count against it, and what would end the match counts for more
+// than anything else.
+export function bullseye(e: Enemy, silo: Actor): Point | null {
+  const {b,intel} = e, reach = skillRadius(silo)**2, walks = mix(.9,.4,e.wits.part);
+  const seen: { at: Point; worth: number }[] = [];
+  for (const a of intel.buildings) if (b.explored(a,1)) {
+    let paid = a.spec.cost;
+    for (let i = 0; i < a.tier-1; i++) paid += a.spec.upgrades?.[i]?.[0] ?? 0;
+    const falls = a.hp < silo.spec.damage*100/(100+a.spec.armor)*.95;
+    seen.push({ at:a, worth: a.kind === 'hq' ? falls ? 20000 : 900 : Math.min(2600,paid*(falls ? 1.15 : .5)) });
   }
-  return mark;
+  for (const {a} of intel.troops) if (alive(a) && seenBy(a,1) && !a.spec.air) seen.push({ at:a, worth:a.spec.cost*(b.time-a.movedAt > 5 ? 1 : walks) });
+  const own = b.actors.filter(a => a.side === 1 && alive(a) && !a.spec.air);
+  let mark: Point | null = null, best = 800;
+  for (const {at} of seen) {
+    let sum = 0;
+    for (const u of seen) if (dist2(at,u.at) < reach) sum += u.worth;
+    if (sum <= best) continue;
+    for (const u of own) if (dist2(at,u) < reach*1.2) sum -= u.spec.cost*.8;
+    if (sum > best) { best = sum; mark = at; }
+  }
+  return mark && { x:mark.x, z:mark.z };
 }

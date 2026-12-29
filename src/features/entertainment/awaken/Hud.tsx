@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Anchor, ArrowDown, ArrowUp, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield,
+  Anchor, ArrowDown, ArrowUp, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield, LockOpen, ShieldPlus,
   ShieldHalf, Swords, TrendingUp, UserMinus, UserPlus, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
@@ -10,7 +10,7 @@ import { canCease } from './aviation';
 import { productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, upgradeOf, type Actor } from './battle';
 import { goalText } from './campaign';
 import { hqIncome } from './career';
-import { loaded, rangeOf, skillName } from './combat';
+import { STURDY, loaded, rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
 import { ARMS, figurehead, type Arm } from './callup';
 import { Bin, ChargeIcon, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, GoalIcon, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
@@ -147,7 +147,7 @@ function Train({ cmd }: Props) {
   const total = orders.reduce((n,a) => n+a.queue.length,0);
   return <button className="aw-tile aw-train" data-busy={!!first || undefined} aria-pressed={cmd.menu === 'train'} title="Đào tạo"
     aria-label={first ? `Đào tạo, ${total} quân đang chờ` : 'Đào tạo'} onClick={() => cmd.toggle('train')}>
-    <Enlist/>
+    <Enlist/><span className="aw-name">Đào tạo</span>
     {first && kind && <>
       <b>{total}</b><small>{brief(Math.ceil(productionLeft(first)))}</small>
       <progress max={SPECS[kind].seconds} value={Math.min(first.production,SPECS[kind].seconds)}/>
@@ -208,13 +208,16 @@ function BuildTray({ cmd }: Props) {
   </section>;
 }
 
-// What the next level of a building is good for.
-function Gain({ cmd, a }: Props & { a: Actor }) {
-  if (a.kind === 'hq') return <span className="aw-gift">
-    <span title="Thu nhập mỗi phút"><TrendingUp/>+{hqIncome(a.spec,a.tier+1)-hqIncome(a.spec,a.tier)}</span>
-    <span title="Quân số tối đa"><Force size={12}/>+{HQ_CAP[a.tier]-HQ_CAP[a.tier-1]}</span></span>;
+// What the next level of a building is good for: one line for what only this
+// one brings, and one that is the same for all of them.
+function Gains({ cmd, a }: Props & { a: Actor }) {
   const kind = ROSTER[cmd.b.factions[0]].find(k => SPECS[k].producer === a.kind && SPECS[k].tier === a.tier+1);
-  return kind ? <span className="aw-gift" title={'Mở khóa ' + SPECS[kind].name}><Portrait kind={kind} faction={a.faction} bare/>{SPECS[kind].short}</span> : null;
+  return <span className="aw-yield">
+    {a.kind === 'hq' ? <span><i title="Thu nhập mỗi phút"><TrendingUp/><b>+{hqIncome(a.spec,a.tier+1)-hqIncome(a.spec,a.tier)}</b></i>
+      <i title="Quân số tối đa"><Force size={14}/><b>+{HQ_CAP[a.tier]-HQ_CAP[a.tier-1]}</b></i></span> :
+      <span>{kind && <><i title="Mở khóa">{SPECS[kind].short.length > 10 ? <LockOpen/> : 'Mở khóa'}</i><i title={SPECS[kind].name}><Portrait kind={kind} faction={a.faction} bare/><b>{SPECS[kind].short}</b></i></>}</span>}
+    <span><i><ShieldPlus/>Máu, giáp</i><b>+{STURDY*100}%</b></span>
+  </span>;
 }
 
 // Every building that can go up a level, without a trip back to the base.
@@ -238,14 +241,16 @@ function UpgradeTray({ cmd }: Props) {
             if (busy) cmd.look(a); else b.notify(b.upgrade(a) || 'Đang nâng cấp ' + a.spec.name);
             cmd.refresh();
           }}>
-          <span className="aw-lift-head"><Portrait kind={a.kind} faction={a.faction} bare/><span><b>{a.spec.name}</b><Gain cmd={cmd} a={a}/></span></span>
-          <span className="aw-step"><i>Cấp <b>{a.tier}</b></i><svg viewBox="0 0 30 16" aria-hidden="true"><path d="m3 2 6 6-6 6M12 2l6 6-6 6M21 2l6 6-6 6"/></svg><em>Cấp <b>{a.tier+1}</b></em></span>
+          <span className="aw-lift-head"><Portrait kind={a.kind} faction={a.faction} bare/><span>
+            <b>{a.spec.name}</b>
+            <span className="aw-step">Cấp<i>{a.tier}</i><svg viewBox="0 0 30 16" aria-hidden="true"><path d="m3 2 6 6-6 6M12 2l6 6-6 6M21 2l6 6-6 6"/></svg><em>{a.tier+1}</em></span>
+          </span></span>
+          <Gains cmd={cmd} a={a}/>
           <span className="aw-lift-foot">
-            {busy ? <span className="aw-wait"><Dial/>Còn {brief(Math.ceil(a.upgrading))}</span> :
-              state === 'shut' ? <span className="aw-need"><Lock/>{lock}</span> :
+            {busy ? <><progress className="aw-gold" max={seconds} value={seconds-a.upgrading}/><span><Dial/>Còn {brief(Math.ceil(a.upgrading))}</span></> :
+              state === 'shut' ? <span><Lock/>{lock}</span> :
               <><span data-poor={poor || undefined}><Ingot size={14}/>{cost}</span><span><Dial/>{seconds}s</span></>}
           </span>
-          {busy && <progress className="aw-gold" max={seconds} value={seconds-a.upgrading}/>}
         </button>;
       })}
     </Shelf>
@@ -490,11 +495,17 @@ function Aim({ cmd }: Props) {
 // With nobody selected the whole force is one touch away, arm by arm.
 const badges: Record<Arm, typeof Foot> = { foot:Foot, armor:Panzer, heli:Chopper, jet:Fighter, ship:Frigate };
 export const ArmIcon = ({ arm, size }: { arm: Arm; size?: number }) => { const Icon = badges[arm]; return <Icon size={size}/>; };
+const everyone = (cmd: Commander, count = cmd.muster) => ARMS.reduce((n,s) => n+(cmd.call.has(s.arm) ? count[s.arm] : 0),0);
+// Held upright, an arm turns up once the player has had some of it, and then it
+// keeps its place, so that nothing moves away from under a finger.
+const met = new WeakMap<Commander, Set<Arm>>();
 function CallBar({ cmd }: Props) {
-  const count = cmd.muster, all = ARMS.reduce((n,s) => n+(cmd.call.has(s.arm) ? count[s.arm] : 0),0);
-  return <div className="aw-tactics aw-callbar" role="group" aria-label="Chọn nhanh">
+  const count = cmd.muster, all = everyone(cmd,count), had = met.get(cmd) ?? new Set<Arm>();
+  met.set(cmd,had);
+  for (const {arm} of ARMS) if (count[arm]) had.add(arm);
+  return <div className="aw-tactics aw-callbar" data-many={had.size > 3 || undefined} role="group" aria-label="Chọn nhanh">
     <button data-tone="all" disabled={!all} aria-label={`Chọn tất cả, ${all} quân`} onClick={() => cmd.all()}><Everyone/><span>Tất Cả</span><b>{all}</b></button>
-    {ARMS.map(({arm,name}) => <button key={arm} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={() => cmd.all(arm)}>
+    {ARMS.map(({arm,name}) => <button key={arm} data-tone={arm} data-new={!had.has(arm) || undefined} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={() => cmd.all(arm)}>
       <ArmIcon arm={arm}/><span>{name}</span>{count[arm] > 0 && <b>{count[arm]}</b>}</button>)}
     {cmd.gathers && <button data-tone="gather" aria-label="Đặt điểm tập kết cho toàn bộ đơn vị mới" onClick={() => cmd.setMode('global')}><Rally size={27}/><span>Tập Kết Toàn Bộ</span></button>}
   </div>;
@@ -515,7 +526,7 @@ function Hangar({ cmd }: Props) {
 
 export function Controls({ cmd }: Props) {
   const {b,mode} = cmd, own = cmd.base && !cmd.inspection ? cmd.base : null;
-  const aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode && mode !== 'mine';
+  const total = everyone(cmd), aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode && mode !== 'mine';
   return <>
     {own && !busy && !cmd.menu && <Around key={own.id} cmd={cmd} a={own}/>}
     {cmd.placement && <Site key={cmd.placement.kind} cmd={cmd}/>}
@@ -529,12 +540,12 @@ export function Controls({ cmd }: Props) {
     {b.hqs[0] && <div className="aw-corner">
       <Train cmd={cmd}/>
       <button className="aw-tile aw-uplift" aria-label="Nâng cấp nhanh" title="Nâng cấp nhanh" aria-pressed={cmd.menu === 'upgrade'}
-        data-ready={cmd.upgrades.some(a => !b.upgradeError(a)) || undefined} onClick={() => cmd.toggle('upgrade')}><Uplift/></button>
-      <button className="aw-tile aw-crane" aria-label="Xây dựng" aria-pressed={cmd.menu === 'build'} onClick={() => cmd.toggle('build')}><Crane/></button>
+        data-ready={cmd.upgrades.some(a => !b.upgradeError(a)) || undefined} onClick={() => cmd.toggle('upgrade')}><Uplift/><span className="aw-name">Nâng cấp</span></button>
+      <button className="aw-tile aw-crane" aria-label="Xây dựng" aria-pressed={cmd.menu === 'build'} onClick={() => cmd.toggle('build')}><Crane/><span className="aw-name">Xây dựng</span></button>
     </div>}
     <div className="aw-tools-right">
-      <button className="aw-tile" aria-label="Chọn toàn quân" title="Chọn toàn quân" onClick={() => cmd.all()}><Users/></button>
-      <button className="aw-tile" aria-label="Khoanh vùng chọn" title="Khoanh vùng" aria-pressed={mode === 'box'} onClick={() => cmd.setMode('box')}><Scan/></button>
+      <button className="aw-tile" aria-label="Chọn toàn quân" title="Chọn toàn quân" onClick={() => cmd.all()}><Users/><span className="aw-name">Tất Cả</span>{total > 0 && <b>{total}</b>}</button>
+      <button className="aw-tile" aria-label="Khoanh vùng chọn" title="Khoanh vùng" aria-pressed={mode === 'box'} onClick={() => cmd.setMode('box')}><Scan/><span className="aw-name">Khoanh vùng</span></button>
     </div>
   </>;
 }

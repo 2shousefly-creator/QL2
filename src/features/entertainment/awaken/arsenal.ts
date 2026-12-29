@@ -426,6 +426,9 @@ export const shortOf = (k: Kind, f: Faction) => SPECS[k].producer ? SPECS[k].sho
 // Big machines take twice as long as the rest to lay a gun or a launcher.
 export const HEAVY: ReadonlySet<Kind> = new Set<Kind>(['xcb01','t90','shilka','pth152','jammer','mi171','vuc2','gepard','kilo',
   'bradley','abrams','laser','himars','c4isr','ac130','lcs','burke','zumwalt','bunker','sam','bastion']);
+// How fast a barrel or a launcher goes up, in radians per second. It comes down
+// again exactly as slowly.
+export const hoist = (k: Kind) => HEAVY.has(k) ? .85 : 1.5;
 export const isAA = (k: Kind) => k === 'shilka' || k === 'laser' || k === 'sam';
 // Built on the water, inside the zone of a construction yard.
 export const seaborne = (k: Kind) => k === 'shipyard' || k === 'bastion';

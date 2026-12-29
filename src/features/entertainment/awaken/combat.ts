@@ -1,6 +1,6 @@
 import {
-  AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOFT, MINE_GLOW, MINE_RADIUS, ROCKET_SPEED, SHELL_SPEED, SHIP, STRIKE_WARNING, VOLLEY_COST, X, Z,
-  afloat, arsenalOf, clamp, dist2, gunOf, heading, isAA, isShip, mountsOf, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
+  AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOFT, MINE_GLOW, MINE_RADIUS, ROCKET_SPEED, SHELL_SPEED, SHIP, SPECS, STRIKE_WARNING, VOLLEY_COST, X, Z,
+  afloat, arsenalOf, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
 } from './arsenal';
 import type { Leg } from './aviation';
 import { provoke, type Grudge } from './garrison';
@@ -137,6 +137,21 @@ export function enlarge(a: Actor, giant: number) {
   a.giant = giant;
   a.spec = { ...a.spec, height:a.spec.height*giant };
   outgrow(a);
+}
+// Each level a building is raised to makes it sturdier: this share of the
+// health and the armour of a plain one comes on top of whatever it has.
+export const STURDY = .3;
+export const sturdy = (s: Profile, kind: Kind, tier: number): Profile => tier < 2 || !s.size ? s :
+  { ...s, hp:s.hp+Math.round(SPECS[kind].hp*STURDY*(tier-1)), armor:s.armor+SPECS[kind].armor*STURDY*(tier-1) };
+export function raise(a: Actor, tier: number) {
+  if (tier === a.tier) return a;
+  const more = STURDY*(tier-a.tier), {hp,armor} = SPECS[a.kind];
+  if (a.spec.size) {
+    a.spec = { ...a.spec, hp:a.spec.hp+Math.round(hp*more), armor:a.spec.armor+armor*more };
+    a.hp = Math.min(a.spec.hp,a.hp+hp*more);
+  }
+  a.tier = tier;
+  return a;
 }
 export function outgrow(a: Actor) {
   a.radius = a.spec.radius*a.giant;
@@ -422,6 +437,8 @@ function advanceArms(b: Battle, a: Actor) {
     if (silent) kit.target = null;
     else if (!held || !alive(held) || (b.tick+a.id+i*3)%9 === 0) kit.target = pick(b,a,w,held);
     const target = kit.target;
+    // The barrel of a machine gun has to come up first as well.
+    if (target && !held && target.spec.air && w.gun === 'burst' && !a.spec.air) kit.reload = Math.max(kit.reload,.95/hoist(a.kind));
     if (w.seat === 'ring') {
       const turn = shortTurn((target ? heading(a,target)-a.yaw : a.kind === 'bastion' ? Math.PI : 0)-kit.turn);
       const step = STEP*(RINGS[a.kind] ?? 6)*(1+a.net);

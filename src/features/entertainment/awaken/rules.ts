@@ -2,7 +2,7 @@ import { CELL, GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Bas
 import { alive, visible, type Actor, type Battle, type Relay } from './battle';
 import { parTime } from './campaign';
 import { profile } from './career';
-import { cast } from './combat';
+import { cast, raise } from './combat';
 import { snapBuilding } from './construction';
 import { park } from './aviation';
 import type { Gear } from './goals';
@@ -25,10 +25,10 @@ function base(b: Battle, side: 0 | 1) {
   };
   const stage = stageOf(b.plan.level);
   const hq = b.hqs[side] = put('hq',0,0);
-  hq.tier = stage;
-  put('barracks',0,-9).tier = stage;
+  raise(hq,stage);
+  raise(put('barracks',0,-9),stage);
   put('tower',12,0);
-  if (stage > 1) put('factory',-1.5,10.5).tier = stage-1;
+  if (stage > 1) raise(put('factory',-1.5,10.5),stage-1);
   if (b.field.sea) {
     // A yard by the water makes room for building at sea.
     const mooring = b.field.moorings[side] ?? home;
@@ -47,7 +47,7 @@ function base(b: Battle, side: 0 | 1) {
           continue;
         }
       }
-      if (!b.grid.footprintError(side,kind,p)) b.spawn(kind,side,p.x,p.z).tier = kind === 'yard' ? 1 : stage-1;
+      if (!b.grid.footprintError(side,kind,p)) raise(b.spawn(kind,side,p.x,p.z),kind === 'yard' ? 1 : stage-1);
     }
   }
   if (!side && (b.goal.type === 'survive' || b.goal.type === 'guard')) {
@@ -156,13 +156,12 @@ function quarters(b: Battle) {
   const {field} = b, units = ROSTER[b.factions[0]], home = field.homes[0], face = field.facing(0);
   const build = (kind: Base, near: Point, tier = 1) => {
     const old = b.actors.find(a => !a.side && a.kind === kind);
-    if (old && kind !== 'tower' && kind !== 'runway') { old.tier = Math.max(old.tier,tier); return old; }
+    if (old && kind !== 'tower' && kind !== 'runway') return raise(old,Math.max(old.tier,tier));
     b.obstacles();
     const p = b.grid.suggest(kind,near,0);
     if (b.grid.footprintError(0,kind,p)) return null;
     const a = b.spawn(kind,0,p.x,p.z);
-    a.tier = SPECS[kind].upgrades ? tier : 1;
-    return a;
+    return raise(a,SPECS[kind].upgrades ? tier : 1);
   };
   const call = (slots: readonly number[], at: Point) => {
     b.obstacles();
@@ -240,14 +239,14 @@ function lend(b: Battle, star: readonly Unit[]) {
 // Both sides have been getting ready for the last battle for a long time.
 function arm(b: Battle, side: 0 | 1) {
   const {field} = b, home = field.homes[side], face = field.facing(side), units = ROSTER[b.factions[side]];
-  b.hqs[side]!.tier = 5;
-  for (const a of b.actors) if (a.side === side && a.spec.upgrades) a.tier = Math.max(a.tier,a.spec.upgrades.length+1);
+  raise(b.hqs[side]!,5);
+  for (const a of b.actors) if (a.side === side && a.spec.upgrades) raise(a,Math.max(a.tier,a.spec.upgrades.length+1));
   const put = (kind: Base, ahead: number, across: number, near: Point = { x:home.x+ahead*face, z:home.z+across*face }) => {
     b.obstacles();
     const p = b.grid.suggest(kind,near,side);
     if (b.grid.footprintError(side,kind,p)) return null;
     const a = b.spawn(kind,side,p.x,p.z);
-    if (a.spec.upgrades) a.tier = a.spec.upgrades.length+1;
+    if (a.spec.upgrades) raise(a,a.spec.upgrades.length+1);
     return a;
   };
   put('yard',9,14); put('yard',9,-15);

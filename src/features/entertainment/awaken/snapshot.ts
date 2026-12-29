@@ -3,7 +3,7 @@ import type { Actor, Battle, Relay, Setup, Shot } from './battle';
 import type { Plot } from './enemy';
 import { EDITION, LENGTH } from './campaign';
 import { profile } from './career';
-import { laterState, outgrow, promote } from './combat';
+import { laterState, outgrow, promote, sturdy } from './combat';
 
 // A paused match as plain JSON. Actors point at each other, so every link is
 // written as an index. Profiles are left out and rebuilt from the research,
@@ -11,7 +11,8 @@ import { laterState, outgrow, promote } from './combat';
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Fields = { [key: string]: Json };
 export type Frozen = {
-  version: 1; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
+  // `sturdy` says that the levels of buildings count in their health.
+  version: 1; sturdy?: boolean; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
   relays: Fields[]; camps: Fields[]; shots: Json[]; mines?: Fields[]; waves?: Fields[]; enemy: number[];
   fog: string[]; memories: [number, number, number][];
   // What the enemy was up to. Older saves have none.
@@ -67,7 +68,7 @@ export function freeze(b: Battle): Frozen {
       .map(([key,value]) => [key,pack(value)]));
   const field = b.actors.map(ref);
   const frozen: Frozen = {
-    version: 1, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
+    version: 1, sturdy: true, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
     supplies: fields(b.supplies.state), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)), waves: b.waves.map(w => fields(w)),
@@ -102,7 +103,10 @@ export function thaw(b: Battle, f: Frozen) {
     const a = actors[i];
     fill(a,source);
     if (!SPECS[a.kind]) throw new Error('Unknown unit');
-    a.spec = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1),a.elite,a.giant);
+    const plain = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1),a.elite,a.giant);
+    a.spec = sturdy(plain,a.kind,a.tier);
+    // Saved before levels made buildings sturdier.
+    if (!f.sturdy) a.hp += a.spec.hp-plain.hp;
     a.hp = Math.min(a.hp,a.spec.hp);
     outgrow(a);
   });

@@ -3,7 +3,7 @@ import type { Actor, Battle } from './battle';
 import type { Enemy } from './enemy';
 import { sieged } from './goals';
 import { tailor } from './lessons';
-import { press, prey } from './tide';
+import { guarded, press, prey } from './tide';
 
 // A siege. The enemy has no base that could be attacked instead: its troops
 // come over the edge of the map in waves and look for a way to the player's
@@ -93,7 +93,14 @@ function draw(b: Battle, wave: number, at: number) {
   const sides = [...new Set(doors.map(d => d.side))];
   let turn = Math.floor(dice(seed,0,20)*sides.length);
   for (let w = 1; w <= wave && sides.length > 1; w++) turn = (turn+1+Math.floor(dice(seed,w,20)*(sides.length-1)))%sides.length;
-  const first = doors.filter(d => d.side === sides[turn]);
+  let first = doors.filter(d => d.side === sides[turn]);
+  // A commander who has learned from the waves before goes where the player's
+  // guns are not.
+  const hq = b.hqs[0];
+  if (hq && wave && doors.length && dice(seed,wave,31) < e.wits.part*.85) {
+    const some = Array.from({ length:8 },(_,k) => doors[Math.floor(dice(seed,wave*7,k+40)*doors.length)]);
+    first = [some.map(d => [d,guarded(e,d,hq)] as const).sort((p,q) => p[1]-q[1])[0][0]];
+  }
   // Each front as far away from the others as a few throws allow.
   for (let n = 0; n < fronts && doors.length; n++) {
     let best = doors[0], far = -1;

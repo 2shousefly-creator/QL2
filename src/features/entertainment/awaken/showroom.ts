@@ -277,7 +277,7 @@ export class Showroom {
     else if (!a.target) a.target = this.foil(a);
     a.mark = a.target;
     const brace = spec.brace || .3;
-    a.posture = clamp(a.posture+dt/(shooting ? brace : -brace*.7),0,1);
+    a.posture = clamp(a.posture+dt/(shooting ? brace : -brace),0,1);
     if (shooting && a.posture >= 1 && t < round-.8) {
       this.next -= dt;
       if (this.next <= 0) {

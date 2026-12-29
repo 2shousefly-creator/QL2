@@ -26,11 +26,13 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Đơn vị và model
 
+- **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
 - **Đã bỏ hệ số khắc chế** (V3.0). Khác biệt đến từ giáp, xuyên giáp, tầm bắn, vũ khí phụ, kỹ năng. Đừng dựng lại bảng khắc chế.
 - Mỗi đơn vị có dáng riêng, **nhìn xa vẫn phân biệt được**, kể cả lính. Bậc 1 nhỏ gọn, bậc 3 hầm hố. Tăng bậc 3 nòng to; AbramsX bề thế; tàu bậc 3 Liên Đoàn to hơn hẳn tàu bậc 2.
 - Chi tiết phải hợp lý vật lý: nòng nâng hạ không xuyên qua cabin, pháo tự hành nâng cả khẩu.
 - Nòng luôn quay về mục tiêu. Đạn bay ra **đúng miệng nòng hoặc ống phóng** của model.
 - Bắn máy bay trên cao thì nòng phải **chĩa thật cao**, không nằm ngang.
+- **Giương nòng và hạ nòng chậm như nhau** ở mọi đơn vị, cả hai phe. Bắn máy bay thì nòng nâng xong mới khai hỏa.
 - Nòng và ống phóng chĩa **về phía trước**, không chĩa sang hai bên. Bệ nào buộc phải lệch hướng thì tên lửa bay theo đúng hướng ống rồi mới vòng lại mục tiêu.
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
 - **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
@@ -76,7 +78,9 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Bảng nâng cấp: model to, mọi loại **cùng cỡ khung**, các ô chỉ số nằm ngoài rìa, không che model.
 - Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.
 - Công trình đang sản xuất mà nâng cấp thì tạm dừng sản xuất. Hàng chờ không giới hạn, hiện "x2", "x3".
-- Màn hình dọc và ngang tự sắp xếp lại; không được tràn hay cắt ô.
+- Màn hình dọc và ngang có **bố cục riêng, độc lập với nhau**, xoay máy là tự đổi; không được tràn hay cắt ô.
+- **Màn dọc** (V3.4): nút không được chen chúc hay lệch cỡ, tránh bấm nhầm. Dưới cùng là thanh 5 nút bằng nhau có ghi tên; hàng trên nó chỉ có những loại quân đã có kèm số lượng, "Tập Kết Toàn Bộ" đứng riêng một bên; chỉ số gộp một dải trên cùng; bản đồ nhỏ gọn.
+- Thẻ **nâng cấp nhanh** đọc từ trên xuống theo một thứ tự cố định: công trình và cấp → nhận được gì (dòng riêng của công trình, rồi dòng máu giáp) → giá và thời gian.
 - Chữ CHIẾN THẮNG / THẤT BẠI hiện **sau** hội thoại, rồi mới tới bảng kết quả.
 
 ## Nhiệm vụ, AI, cốt truyện
@@ -87,6 +91,10 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Hòm tiếp tế** (thùng gỗ quân sự): 30 giây một hòm, ở chỗ ngẫu nhiên, một phần nhỏ gần hai căn cứ, còn lại rải khắp bản đồ. Nằm đó tới khi có người nhặt. **Không báo, không chỉ dẫn vị trí.** Đứng trong vòng 5 giây thì được +350; hai phe cùng đứng là tranh chấp. Thay hẳn hòm dấu + cũ.
 - Màn phòng thủ: địch không có căn cứ, tràn vào từ rìa bản đồ, **không báo trước** gì cả.
 - Địch **có căn cứ thì chơi công bằng**: cùng luật, cùng giá, không viện trợ, không cộng chỉ số. Khó hơn nhờ chỉ huy giỏi hơn.
+- **Bot chơi như người thật** (V3.4): cho xe đi trinh sát và tìm hòm tiếp tế, quản lý tiền để xây và nâng cấp, chiếm cứ điểm, đánh dồn vào một mục tiêu, kéo quân bị thương về sửa, phản công khi người chơi vắng nhà, dùng cả siêu vũ khí.
+- Bot có tài nguyên **giống hệt người chơi**: cùng tiền đầu trận, cùng thu nhập. Không đủ tiền thì không xây, không đào tạo được; muốn thêm thì phải tự chiếm cứ điểm, tự nhặt hòm.
+- Bot có **độ trễ như con người**: mỗi lúc chỉ ra một lệnh, nhìn sang chỗ khác trên bản đồ cũng tốn thời gian, thấy gì mới cũng phải một lúc mới nhận ra. Không bao giờ ra lệnh hàng loạt.
+- Độ khó tăng **sau mỗi màn**: bot nhanh tay hơn, để ý nhanh hơn, tính toán giỏi hơn. Không tăng bằng cách cho thêm tiền hay chỉ số.
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.
 - Thua vẫn được thưởng ít. Thoát ra vẫn lưu trận đang chơi.
 - Đơn vị bậc cao bị giới hạn nâng cấp theo quân hàm; giới hạn mở dần khi lên hàm.

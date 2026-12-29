@@ -47,6 +47,7 @@ export class Recon {
       const copy = previous.actor;
       copy.hp = a.hp;
       copy.tier = a.tier;
+      copy.spec = a.spec;
       copy.build = a.build;
       copy.upgrading = a.upgrading;
       copy.aim = copy.oldAim = a.aim;

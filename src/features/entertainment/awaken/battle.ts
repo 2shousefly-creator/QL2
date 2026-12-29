@@ -1,7 +1,7 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
   CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, viewAngle, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
-  type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
+  hoist, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
 import { suits } from './worth';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
@@ -25,7 +25,7 @@ import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
 import {
-  FLAT, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, rangeOf, suppress, swims, under,
+  FLAT, STURDY, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
 } from './combat';
 
@@ -977,15 +977,27 @@ export class Battle {
   }
 
   updateVision() {
-    const {sight} = this;
-    for (const map of this.scouts) map.begin();
-    for (const a of this.actors) if (a.side !== GUARD && ready(a)) {
-      sight.look(this.scouts[a.side],a,a,sightOf(a),sight.eyes(a),a.spec.size ? null : facing(a),viewAngle(a.kind),a.radius+NEAR);
-      if (steers(a)) sight.look(this.scouts[a.side],null,a,sightOf(a),sight.eyes(a),a.yaw,viewAngle(a.kind));
+    this.lightUp(0);
+    this.lightUp(1);
+    this.discern();
+  }
+
+  // What one side lights up. With two full armies this is the heaviest work
+  // there is, so during play each side has a step of its own.
+  private lightUp(side: 0 | 1) {
+    const {sight} = this, map = this.scouts[side];
+    map.begin();
+    for (const a of this.actors) if (a.side === side && ready(a)) {
+      sight.look(map,a,a,sightOf(a),sight.eyes(a),a.spec.size ? null : facing(a),viewAngle(a.kind),a.radius+NEAR);
+      if (steers(a)) sight.look(map,null,a,sightOf(a),sight.eyes(a),a.yaw,viewAngle(a.kind));
     }
-    for (const site of this.relays) if (site.owner === 0 || site.owner === 1)
-      sight.look(this.scouts[site.owner],site,site,SITE_SIGHT,POST);
-    for (const m of this.mines) if (m.side !== GUARD) this.scouts[m.side].reveal(m,MINE_RADIUS);
+    for (const site of this.relays) if (site.owner === side) sight.look(map,site,site,SITE_SIGHT,POST);
+    for (const m of this.mines) if (m.side === side) map.reveal(m,MINE_RADIUS);
+  }
+
+  // Who hides, who is noticed, and who covers whom.
+  private discern() {
+    const {sight} = this;
     const guards = this.actors.filter(a => a.side === GUARD && ready(a));
     const ranks = this.actors.filter(a => a.kind === 'marine' && ready(a));
     const posts = this.actors.filter(a => a.kind === 'c4isr' && ready(a) && !a.stun);
@@ -1147,6 +1159,8 @@ export class Battle {
           // What only a lesser weapon reaches comes after what the main one is
           // good for.
           + (strikes(a.spec,b) ? (100-suits(a.kind)[b.spec.group])*.09 : 300);
+        // The target the enemy commander has given to those around here.
+        if (a.side === 1 && inRange) score -= this.enemy.drill.bonus(b);
         // The beam goes for whatever costs most, until that stands still.
         if (a.kind === 'jammer' && inRange) score += b.immune > this.time ? 900 : b === current ? -2000 : -b.spec.cost;
         if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
@@ -1332,12 +1346,13 @@ export class Battle {
     return true;
   }
 
-  // Kneel, lie down, raise a barrel or open a launcher, and the way back.
+  // Kneel, lie down, raise a barrel or open a launcher, and the way back, which
+  // takes just as long.
   // True once the weapon is fully deployed, or fully stowed.
   private pose(a: Actor, up: boolean) {
     const {brace} = a.spec;
     if (!brace) return true;
-    a.posture = clamp(a.posture + STEP/(up ? brace : -brace*.7),0,1);
+    a.posture = clamp(a.posture + STEP/(up ? brace : -brace),0,1);
     return up ? a.posture === 1 : a.posture === 0;
   }
 
@@ -1525,7 +1540,12 @@ export class Battle {
     a.locked += STEP;
     // A stable target can be aimed at during the last part of a reload.
     // Men need a moment to bring the weapon to the shoulder.
-    if (a.reload <= 0 && a.locked >= (s.lock || (s.group === 0 ? .16 : 0)) && (!s.brace || a.posture === 1) && turn < .05) fire(this,a,gunTarget);
+    if (a.reload <= 0 && a.locked >= Math.max(s.lock,s.group === 0 ? .16 : this.steep(a,gunTarget)) && (!s.brace || a.posture === 1) && turn < .05) fire(this,a,gunTarget);
+  }
+
+  // A barrel that was level has to come up before it can fire at the sky.
+  private steep(a: Actor, foe: Actor) {
+    return a.spec.gun === 'burst' && foe.spec.air && !foe.landed && !a.spec.air && this.time-a.lastFire > 2.5 ? .95/hoist(a.kind) : 0;
   }
 
   // Whoever carries no weapon only walks.
@@ -1552,14 +1572,17 @@ export class Battle {
     this.time += STEP;
     this.paths.refresh();
     for (const building of this.attacked) if (this.time - building.lastHit >= 4) this.attacked.delete(building);
-    if (++this.tick % 6 === 0) {
+    const beat = ++this.tick % 6;
+    if (beat === 2) this.lightUp(0);
+    else if (beat === 4) this.lightUp(1);
+    else if (!beat) {
       this.supplies.look();
       this.supportHealing();
-      this.updateVision();
+      this.discern();
       keepPosts(this);
     }
     if (this.time > Math.min(this.tempo.wane,this.tempo.heat) && this.tick % 300 === 0) this.updateIncome();
-    if (this.tick % this.ai.cadence === 0) this.enemy.think();
+    this.enemy.beat();
     for (const army of this.armies) army.cash += army.income * STEP / 60;
     for (const a of this.actors) {
       if (!alive(a)) continue;
@@ -1587,9 +1610,9 @@ export class Battle {
         } else {
           a.upgrading = Math.max(0, a.upgrading - STEP);
           if (!a.upgrading) {
-            a.tier++;
+            raise(a,a.tier+1);
             if (a.kind === 'hq') this.updateIncome();
-            if (!a.side) this.announce(a.spec.name[0] + a.spec.name.slice(1).toLowerCase() + ' đã được nâng lên cấp ' + a.tier);
+            if (!a.side) this.announce(a.spec.name[0] + a.spec.name.slice(1).toLowerCase() + ' đã được nâng lên cấp ' + a.tier + ' · Máu, giáp +' + STURDY*100 + '%');
           }
         }
         if (!a.build && !a.upgrading && visible(a))
@@ -1630,7 +1653,8 @@ export class Battle {
     }
     if (dead) {
       this.actors = this.actors.filter(alive);
-      this.updateVision();
+      // The dark closes in on a fallen soldier within a fifth of a second.
+      if (changed) this.updateVision();
     }
     // Trees grow back where nobody is about. What a barrage brings down is
     // dealt with twice a second, and a superweapon at once.

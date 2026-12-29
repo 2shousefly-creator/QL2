@@ -1,4 +1,4 @@
-import { HEAVY, LAUNCH_TIME, LOFT, SPECS, clamp, gunOf, heading, mountsOf, shortTurn, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { LAUNCH_TIME, LOFT, SPECS, clamp, gunOf, heading, hoist, mountsOf, shortTurn, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { DEEP, TALL, craneAt, rising, works } from './warhead';
 import { elevation, progressOf, type Actor } from './battle';
 import { Armature, RISING, STANDING, type Ends, type Rig, type Spans, type Vec } from './rig';
@@ -61,6 +61,8 @@ const SKY = [.72, 1.2] as const;
 const skyward = (a: Actor, u: Actor, gun: Gun | undefined, at: number) => gun !== 'burst' || !u.spec.air || u.landed || a.spec.air ? at :
   Math.max(at, SKY[0] + (SKY[1] - SKY[0]) * clamp(1 - Math.hypot(u.x - a.x, u.z - a.z) / 30, 0, 1));
 const over = (u: Actor) => elevation(u) + u.spec.height * .5;
+// Gears turn at one pace, up as well as down, and come to rest gently.
+const crank = (from: number, to: number, dt: number, rate: number) => from + clamp((to - from) * (1 - Math.exp(-dt * 9)), -dt * rate, dt * rate);
 function tilt(a: Actor, now: number) {
   const [low, high] = SWING[a.kind] ?? (a.spec.air ? [-1.3, 1.15] : [-.6, 1.15]), u = a.mark, beam = a.ray;
   const height = mountsOf(a.kind, a.faction)?.[0].height ?? a.spec.height * .7;
@@ -94,7 +96,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
     m.open = Number(a.kind === 'c4isr' && !a.moving);
     return 0;
   }
-  const dt = Math.min(.1, f.now - m.at), slow = HEAVY.has(a.kind) ? .5 : 1;
+  const dt = Math.min(.1, f.now - m.at), rate = hoist(a.kind);
   if (dt <= 0) return 0;
   const step = ((x - m.x) * Math.sin(f.yaw) + (z - m.z) * Math.cos(f.yaw)) / f.fit, turned = shortTurn(f.yaw - m.yaw);
   const speed = Math.abs(step) < 3 ? step / dt : 0, before = m.speed;
@@ -116,7 +118,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
     const n = i + 1;
     if (kit.fired !== m.fired[n]) { log(m, a, n, kit.fired, f.now); m.fired[n] = kit.fired; }
     m.rings[n] += shortTurn(kit.turn - m.rings[n]) * (1 - Math.exp(-dt * 22));
-    m.tilts[n] = towards(m.tilts[n], climb(a, n), dt, (kit.target ? 12 : 3) * slow);
+    m.tilts[n] = crank(m.tilts[n], climb(a, n), dt, rate);
   }
   // Springs of the suspension, or the give of a hull in the air or on water.
   const stiff = a.spec.air ? 26 : 90, damp = a.spec.air ? 5 : 9;
@@ -129,9 +131,10 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   }
   const engaged = !!a.target || f.now - a.lastFire < 1.4;
   m.run = towards(m.run, a.moving && Math.abs(m.speed) > .15 ? 1 : 0, dt, 11);
-  m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, engaged ? 15 : 7);
-  // Weapons follow a target smoothly and sink back once there is none.
-  m.tilt = towards(m.tilt, a.mark || a.ray || !engaged ? tilt(a, f.now) : m.tilt, dt, (a.mark || a.ray ? 13 : 4) * slow);
+  m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, 9);
+  // Weapons follow a target smoothly and sink back once there is none, at the
+  // same pace both ways.
+  m.tilt = crank(m.tilt, a.mark || a.ray || !engaged ? tilt(a, f.now) : m.tilt, dt, rate);
   m.eye = towards(m.eye, a.mark ? clamp(shortTurn(heading(a, a.mark) - f.yaw), -2.6, 2.6) : .8 * Math.sin(f.now * .6 + a.id), dt, a.mark ? 8 : 2);
   m.dig = clamp(m.dig + (a.digging > 0 ? dt : -dt) / .5, 0, 1);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);

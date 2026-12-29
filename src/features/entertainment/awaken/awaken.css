@@ -295,6 +295,8 @@
 .aw-train progress::-webkit-progress-value { background: var(--sun) !important; }
 
 .aw-tools-right { position: absolute; right: var(--right); bottom: var(--bottom); display: grid; gap: 6px; }
+/* Names and the number of troops only fit the bar of the upright screen. */
+.aw-name, .aw-tools-right b { display: none; }
 
 .aw-notes {
   position: absolute; z-index: 2; left: 50%; top: calc(var(--top) + 40px); transform: translateX(-50%);
@@ -376,43 +378,46 @@
 .aw-muster .aw-card.aw-warhead b { height: 2.1em; font-size: 11px; line-height: 1.05; }
 .aw-count { position: absolute; z-index: 1; right: 5px; top: 4px; padding: 0 6px; border-radius: 8px; background: #0c1216c9; font-size: 12px; }
 .aw-count[data-full] { color: #ff9c86; }
-/* Quick upgrades. One line says it all: this level, that level. */
-.aw-uplifts { --card: 166px; --row: 114px; }
+/* Quick upgrades, read from top to bottom: which building and which level,
+   what that brings, what it costs. Every card has all of it in the same place. */
+.aw-uplifts { --card: 166px; --row: 122px; }
 .aw-root .aw-lift {
-  position: relative; display: grid; grid-template: 1fr 27px 21px / minmax(0,1fr); justify-content: stretch; gap: 4px; width: 100%; min-width: 0; height: 100%; padding: 4px 7px 5px; overflow: hidden;
+  position: relative; display: grid; grid-template: minmax(0,1fr) 35px 22px / minmax(0,1fr); justify-content: stretch; gap: 4px; width: 100%; min-width: 0; height: 100%; padding: 4px 5px 5px; overflow: hidden;
   border: 1px solid var(--edge); border-radius: 10px; background: linear-gradient(#36454f,#1f2930); text-align: left;
 }
 .aw-root .aw-lift[data-state="ready"] { border-color: #63e08e80; background: linear-gradient(#33504a,#1d2d2c); }
 .aw-root .aw-lift[data-state="busy"] { border-color: #ffd06e9c; background: linear-gradient(#4a4430,#2a271c); }
 .aw-lift > * { min-width: 0; }
-.aw-lift-head { display: flex; align-items: center; gap: 5px; min-height: 0; }
-.aw-lift-head > .aw-portrait { flex: none; width: 44px; height: 44px; margin: -2px 0; }
-.aw-lift-head > span:last-child { display: grid; gap: 1px; min-width: 0; }
-.aw-lift-head b { font-size: 12px; line-height: 1.08; text-wrap: balance; color: #f0f5f3; }
-.aw-gift { display: flex; align-items: center; gap: 7px; height: 15px; color: #a9ecbf; font-size: 11px; font-weight: 900; white-space: nowrap; }
-.aw-gift > span:not(.aw-portrait) { display: inline-flex; align-items: center; gap: 2px; }
-.aw-gift svg { width: 12px; height: 12px; }
-.aw-gift .aw-portrait { flex: none; width: 19px; height: 19px; margin-right: -4px; }
-.aw-step { display: grid; grid-template-columns: 1fr 30px 1fr; align-items: center; gap: 3px; }
-.aw-step :is(i,em) { display: flex; align-items: center; justify-content: center; gap: 4px; height: 27px; border-radius: 7px; font-size: 12.5px; font-style: normal; font-weight: 900; }
-.aw-step b { font-size: 18px; font-weight: 1000; line-height: 1; }
-.aw-step i { background: #0b1115c7; color: #b6c5cc; }
-.aw-step em { background: linear-gradient(#8bf5b0,#33c971); color: #06301a; box-shadow: 0 0 9px #46e08a59; }
-.aw-step svg { width: 30px; height: 16px; fill: none; stroke: #7df0a8; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.aw-lift[data-state="ready"] .aw-step svg, .aw-lift[data-state="busy"] .aw-step svg { animation: aw-onward 1.1s linear infinite; }
+.aw-lift-head { display: flex; align-items: center; gap: 6px; min-height: 0; }
+.aw-lift-head > .aw-portrait { flex: none; width: 48px; height: 48px; margin: -2px 0; }
+.aw-lift-head > span:last-child { display: grid; gap: 3px; min-width: 0; }
+.aw-lift-head b { font-size: 12px; line-height: 1.06; text-wrap: balance; color: #f0f5f3; }
+.aw-step { display: flex; align-items: center; gap: 4px; height: 18px; color: #b6c5cc; font-size: 11px; font-weight: 900; }
+.aw-step :is(i,em) { min-width: 18px; border-radius: 5px; font-size: 13.5px; font-style: normal; font-weight: 1000; line-height: 18px; text-align: center; }
+.aw-step i { background: #0b1115c7; color: #d3dee3; }
+.aw-step em { background: linear-gradient(#8bf5b0,#33c971); color: #06301a; }
+.aw-step svg { width: 21px; height: 11px; fill: none; stroke: #7df0a8; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.aw-lift:is([data-state="ready"],[data-state="busy"]) .aw-step svg { animation: aw-onward 1.1s linear infinite; }
 @keyframes aw-onward { 0%, 100% { opacity: .55; transform: translateX(-2px); } 50% { opacity: 1; transform: translateX(2px); } }
-.aw-lift[data-state="busy"] .aw-step em { background: linear-gradient(#ffe09a,#f0a92f); color: #3a2503; box-shadow: 0 0 9px #ffc25359; }
+.aw-lift[data-state="busy"] .aw-step em { background: linear-gradient(#ffe09a,#f0a92f); color: #3a2503; }
 .aw-lift[data-state="busy"] .aw-step svg { stroke: var(--sun); }
-.aw-lift[data-state="shut"] .aw-step em { background: #3f4c53; color: #cfdadf; box-shadow: none; }
+.aw-lift[data-state="shut"] .aw-step em { background: #4b5960; color: #dfe8ec; }
 .aw-lift[data-state="shut"] .aw-step svg, .aw-lift[data-state="poor"] .aw-step svg { stroke: #7f9099; }
-.aw-lift[data-state="shut"] .aw-lift-head .aw-portrait { filter: grayscale(.8) brightness(.7); }
-.aw-lift[data-state="poor"] .aw-step em { background: #2e6a49; color: #d5f7e2; box-shadow: none; }
-.aw-lift-foot { display: flex; align-items: center; justify-content: space-evenly; gap: 6px; font-size: 13px; font-weight: 950; white-space: nowrap; color: #ffe2a4; }
-.aw-lift-foot span { display: inline-flex; align-items: center; gap: 4px; }
+.aw-lift[data-state="shut"] .aw-lift-head > .aw-portrait { filter: grayscale(.8) brightness(.7); }
+.aw-yield { display: grid; grid-template-rows: 1fr 1fr; padding: 1px 6px; border-radius: 6px; background: #0b111573; color: #a9b9c1; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.aw-yield > span { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.aw-yield > span + span { border-top: 1px solid #ffffff14; }
+.aw-yield i { display: inline-flex; align-items: center; gap: 4px; font-style: normal; }
+.aw-yield b { color: #a6f0c0; font-size: 12px; font-weight: 950; }
+.aw-yield svg { flex: none; width: 14px; height: 14px; color: #8fdcab; }
+.aw-yield .aw-portrait { flex: none; width: 21px; height: 21px; margin: -3px 0; }
+.aw-lift[data-state="shut"] .aw-yield b { color: #cfdadf; }
+.aw-lift-foot { position: relative; display: flex; align-items: center; justify-content: space-evenly; gap: 6px; overflow: hidden; border-radius: 6px; background: #0b1115a6; font-size: 13px; font-weight: 950; white-space: nowrap; color: #ffe2a4; }
+.aw-lift[data-state="ready"] .aw-lift-foot { background: linear-gradient(#2f9a5f,#217245); color: #fff; }
+.aw-lift-foot span { position: relative; display: inline-flex; align-items: center; gap: 4px; }
 .aw-lift-foot svg { width: 14px; height: 14px; }
 .aw-lift-foot [data-poor] { color: #ff8d79; }
-.aw-lift-foot .aw-need { color: #ffd98f; }
-.aw-lift progress { position: absolute; left: 0; bottom: 0; border-radius: 0; }
+.aw-lift-foot progress { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; opacity: .5; }
 .aw-muster .aw-price, .aw-muster .aw-price > span { display: inline-flex; align-items: center; gap: 3px; }
 .aw-muster .aw-price { gap: 7px; font-size: 12.5px; }
 .aw-muster .aw-price svg { width: 13px; height: 13px; }
@@ -939,7 +944,7 @@
   .aw-root .aw-mine { width: 56px; height: 56px; }
   .aw-tray { left: calc(var(--left) + 62px); --row: 110px; --card: 88px; }
   .aw-muster { --row: 96px; }
-  .aw-uplifts { --card: 160px; --row: 110px; }
+  .aw-uplifts { --card: 160px; --row: 118px; }
   .aw-root .aw-callbar button { height: 50px; font-size: 10.5px; }
   .aw-callbar svg { width: 24px; height: 24px; }
   .aw-notes { top: calc(var(--top) + 37px); }
@@ -1023,82 +1028,123 @@
 @media (max-height: 330px) and (orientation: landscape) {
   .aw-squads { gap: 6px; --tile: 36px; }
 }
-/* Held upright: readouts on top with the map below them, and every control in
-   one bar along the bottom, within reach of a thumb. */
+/* Held upright the battle has a screen of its own. On top one strip of
+   readouts, below it a small map and the squads. Along the bottom, where the
+   thumbs are, a bar of five equal keys that never move, and over it whatever
+   goes with the troops at hand. No key is smaller than a fingertip, and there
+   is always a gap between two of them. */
 @media (orientation: portrait) {
   .aw-root {
-    --tile: 42px;
+    --tile: 44px;
     --span: calc(100vw - var(--left) - var(--right));
-    --map: min(28.8vw,192px);
-    --slot: min((var(--span) - 24px) / 5,60px);
+    --map: clamp(74px,21.6vw,168px);
+    --key: 58px;
+    --slot: min((var(--span) - 28px) / 5,104px);
     --squads: calc(var(--tile) + 44px);
-    --under: calc(var(--top) + 38px);
-    --dock: calc(var(--bottom) + 58px);
+    --under: calc(var(--top) + 46px);
+    --bar: calc(var(--bottom) + var(--key) + 9px);
+    --dock: calc(var(--bar) + 9px);
   }
   .aw-hud::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(#060b0fb3,#060b0f00) top/100% calc(var(--top) + 52px) no-repeat,
-      linear-gradient(#060b0f00,#060b0fe0 55%) bottom/100% calc(var(--bottom) + 80px) no-repeat;
+      linear-gradient(#060b0fb3,#060b0f00) top/100% calc(var(--top) + 60px) no-repeat,
+      linear-gradient(#ffffff26,#ffffff26) 0 calc(100% - var(--bar))/100% 1px no-repeat,
+      linear-gradient(#151d23f5,#0b1014f5) bottom/100% var(--bar) no-repeat,
+      linear-gradient(#060b0f00,#060b0f8c) 0 calc(100% - var(--bar))/100% 64px no-repeat;
   }
 
-  .aw-stats { left: var(--left); right: var(--right); gap: 4px; }
-  .aw-stats > * { flex: 1 1 auto; justify-content: center; gap: 3px !important; padding: 0 3px !important; font-size: clamp(11px,3.4vw,16px) !important; }
-  .aw-stats svg { width: 16px; height: 16px; }
-  .aw-stats .aw-gain { gap: 0 !important; }
+  /* One strip instead of five boxes. Income belongs to the supplies. */
+  .aw-stats { left: var(--left); right: var(--right); gap: 0; height: 38px; padding: 0 3px; border: 1px solid var(--edge); border-radius: 12px; background: #12181de0; box-shadow: 0 2px 10px #0006; }
+  .aw-stats > * { flex: 1 1 auto; align-self: center; justify-content: center; gap: 4px !important; height: 22px; padding: 0 5px !important; border-radius: 0; background: none !important; font-size: clamp(12px,3.6vw,17px) !important; }
+  .aw-stats > * + :not(.aw-gain,.aw-goal) { border-left: 1px solid #ffffff24; }
+  .aw-stats svg { width: 17px; height: 17px; }
+  .aw-stats > :has(+ .aw-gain) { flex: 0 0 auto; padding-right: 0 !important; }
+  .aw-stats .aw-gain { flex: 0 1 auto; gap: 0 !important; padding-right: 8px !important; font-size: clamp(10.5px,3vw,14px) !important; }
   .aw-stats .aw-gain::before { content: "+"; }
   .aw-stats .aw-gain svg { display: none; }
+  .aw-stats .aw-goal { height: 30px; padding: 0 8px !important; border-radius: 9px; }
 
-  .aw-radar { top: var(--under); grid-template-columns: var(--map) var(--tile); gap: 4px 6px; }
+  .aw-radar { top: var(--under); grid-template-columns: var(--map) auto; gap: 8px; }
+  .aw-radar-keys { display: flex; gap: 8px; }
+  .aw-map { border-radius: 10px; }
+  .aw-root :is(.aw-radar-keys,.aw-squads) .aw-tile { border-radius: 12px; }
   .aw-quick {
-    position: absolute; top: 0; left: calc(100% + 6px); width: calc(var(--span) - 100% - 6px - var(--squads));
-    display: grid; grid-template-columns: repeat(auto-fill,minmax(46px,58px)); justify-content: start;
+    position: absolute; top: calc(var(--tile) + 8px); left: calc(var(--map) + 8px); width: calc(var(--span) - var(--map) - 8px - var(--squads));
+    display: grid; grid-template-columns: repeat(auto-fill,minmax(50px,60px)); gap: 7px; justify-content: start;
   }
-  .aw-quick .aw-shortcut { width: 100%; height: 52px; font-size: 9.5px !important; }
-  .aw-quick .aw-shortcut svg { width: 26px; height: 26px; }
-  .aw-quick .aw-release { grid-column: 1 / -1; }
+  .aw-quick .aw-shortcut { width: 100%; height: 54px; border-radius: 12px; font-size: 10px !important; }
+  .aw-quick .aw-shortcut svg { width: 27px; height: 27px; }
+  .aw-quick .aw-release { height: 40px; border-radius: 12px; }
   .aw-quick .aw-release span { display: none; }
 
-  .aw-notes { top: calc(var(--under) + var(--map) + 10px); max-width: calc(var(--span) - var(--squads)); }
-  .aw-squads { top: var(--under); }
+  .aw-notes { top: calc(var(--under) + var(--map) + 12px); max-width: calc(var(--span) - 2*var(--tile) - 12px); }
+  .aw-hud:has(.aw-shortcut) .aw-notes { top: calc(var(--under) + var(--map) + 34px); }
+  .aw-squads { top: var(--under); gap: 10px; }
+  .aw-hud:not(:has(.aw-commands)) .aw-squads [data-empty] { opacity: .62; }
 
-  /* Equal slots in two clusters. Without an HQ the first is absent. */
-  .aw-corner, .aw-tools-right { top: auto; bottom: var(--bottom); display: flex; gap: 4px; }
-  .aw-corner .aw-uplift { order: -1; }
-  .aw-root :is(.aw-corner,.aw-tools-right) > .aw-tile { width: var(--slot); height: 50px; }
-  .aw-root .aw-crane svg { width: 31px; height: 31px; }
-  .aw-root .aw-corner .aw-train { position: absolute; left: 0; bottom: calc(100% + 6px); width: var(--slot); height: 52px; }
-  .aw-root .aw-corner .aw-train svg { width: 31px; height: 31px; }
-  .aw-train small { left: 2px; font-size: 10px; }
-  .aw-train b { right: 2px; min-width: 16px; padding: 0 3px; font-size: 11.5px; line-height: 16px; }
-  .aw-tray ~ .aw-corner .aw-train { display: none; }
-  .aw-flank { left: var(--left); bottom: calc(var(--dock) + 60px); }
-  .aw-hud[data-nomad] .aw-flank { bottom: calc(var(--dock) + 4px); }
+  /* Five equal keys: what the base does on the left, whom to call on the right.
+     Without a headquarters the two on the right have the bar to themselves. */
+  .aw-corner, .aw-tools-right { top: auto; bottom: var(--bottom); display: flex; gap: 7px; }
+  .aw-root :is(.aw-corner,.aw-tools-right) > .aw-tile {
+    width: var(--slot); height: var(--key); flex-direction: column; gap: 3px; padding: 3px 0 5px; overflow: hidden;
+    border: 1px solid #ffffff1f; border-radius: 13px; background: linear-gradient(#ffffff17,#ffffff0a); box-shadow: none; color: #dfe9ee;
+  }
+  .aw-root :is(.aw-corner,.aw-tools-right) > .aw-tile svg { width: 29px; height: 29px; }
+  .aw-root .aw-tools-right > .aw-tile svg { width: 25px; height: 25px; margin: 2px 0; }
+  .aw-name { display: block; color: #d3dfe5; font-size: clamp(9.5px,2.65vw,13px); font-weight: 850; line-height: 1.15; letter-spacing: -.015em; white-space: nowrap; }
+  .aw-root :is(.aw-corner,.aw-tools-right) > .aw-tile[aria-pressed="true"] { border-color: var(--sun); background: linear-gradient(#ffd06e3d,#ffd06e1f); }
+  .aw-root :is(.aw-corner,.aw-tools-right) > .aw-tile[aria-pressed="true"] .aw-name { color: var(--sun); }
+  .aw-root .aw-corner .aw-uplift[data-ready]:not([aria-pressed="true"]) { border-color: #37d67a99; background: linear-gradient(#2c8f58b3,#1a5535b3); }
+  .aw-root .aw-corner .aw-crane { color: #ffd98f; }
+  .aw-tools-right b { display: block; position: absolute; right: 4px; top: 4px; min-width: 19px; padding: 0 4px; border-radius: 9px; background: #0a0f13d9; color: #fff; font-size: 12px; line-height: 17px; }
+  .aw-hud[data-nomad] .aw-tools-right { left: var(--left); justify-content: center; }
+  .aw-root .aw-hud[data-nomad] .aw-tools-right > .aw-tile { flex: 0 1 200px; }
+  /* While somebody is in training the time left takes the place of the name. */
+  .aw-root .aw-corner .aw-train[data-busy] svg { transform: translateX(-8px); }
+  .aw-train[data-busy] .aw-name { display: none; }
+  .aw-train small { position: static; color: var(--sun); font-size: clamp(10.5px,2.9vw,13px); line-height: 1.15; }
+  .aw-train b { right: 4px; top: 4px; bottom: auto; min-width: 18px; font-size: 12px; line-height: 17px; }
 
   .aw-tray, .aw-tactics { left: var(--left); right: var(--right); bottom: var(--dock); max-width: 560px; margin-inline: auto; }
-  .aw-tactics { left: calc(var(--left) + var(--slot) + 6px); }
+  .aw-flank { left: var(--left); bottom: calc(var(--dock) + 56px); }
+  .aw-tactics:not(.aw-callbar) ~ .aw-flank { bottom: calc(var(--dock) + 126px); }
   .aw-tray { --card: 80px; --row: 114px; --rows: 3; }
   .aw-muster { --row: 100px; }
-  .aw-uplifts { --card: 158px; --row: 112px; }
+  .aw-uplifts { --card: 158px; --row: 120px; }
   .aw-shelf { width: 100%; }
-  .aw-tray nav { padding: 0 6px; }
-  .aw-tray nav button { flex: 1; height: 38px; }
-  .aw-tactics { flex-direction: column; align-items: center; gap: 6px; }
+  .aw-tray nav { gap: 7px; padding: 0 6px; }
+  .aw-tray nav button { flex: 1; height: 42px; }
+  .aw-tactics { flex-direction: column; align-items: center; gap: 8px; }
   .aw-tactics.aw-aim { flex-flow: row wrap; }
-  .aw-tactics.aw-callbar { flex-direction: row; gap: 4px; }
-  .aw-root .aw-callbar button { flex: 1 1 0; height: 52px; padding: 2px 0 3px; font-size: clamp(9px,2.5vw,12px); }
-  .aw-root .aw-callbar button:nth-child(3) { flex-grow: 1.42; }
-  .aw-root .aw-callbar [data-tone="gather"] { flex-grow: 1.42; }
-  .aw-callbar svg { width: 25px; height: 25px; }
-  .aw-callbar b { right: 1px; top: 1px; font-size: 11px; line-height: 15px; }
+  /* One chip for each arm there is, just its sign and how many. The rallying
+     point has nothing to do with them, so it keeps its distance. */
+  .aw-tactics.aw-callbar { flex-direction: row; justify-content: flex-start; gap: 7px; }
+  .aw-root .aw-callbar button { flex: 0 1 64px; flex-direction: row; gap: 5px; width: auto; min-width: 0; height: 46px; padding: 0 4px; border-radius: 13px; font-size: 11px; }
+  .aw-root .aw-callbar :is([data-tone="all"],[data-new]) { display: none; }
+  .aw-callbar span { display: none; }
+  .aw-callbar svg { width: 27px; height: 27px; }
+  .aw-callbar b { position: static; min-width: 0; padding: 0; background: none; font-size: 15px; }
+  .aw-root .aw-callbar [data-tone="gather"] { flex: 0 0 auto; margin-left: auto; padding: 0 10px 0 6px; }
+  .aw-callbar [data-tone="gather"] span { display: block; width: 4.6em; font-size: 11px; line-height: 1.12; text-align: left; }
+  /* A new chip appears on the spot, it never slides across its neighbour. */
+  .aw-callbar > * { animation-name: aw-pop; }
+  .aw-callbar[data-many] { gap: 5px !important; }
+  .aw-root .aw-callbar[data-many] button { gap: 2px; padding: 0 2px; }
+  .aw-callbar[data-many] svg { width: 23px; height: 23px; }
+  .aw-callbar[data-many] b { font-size: 14px; letter-spacing: -.03em; }
+  .aw-root .aw-callbar[data-many] [data-tone="gather"] { padding: 0 4px 0 2px; }
+  .aw-callbar[data-many] [data-tone="gather"] span { font-size: 10px; }
   .aw-aim strong { white-space: nowrap; }
   .aw-roll { max-width: 100%; }
-  .aw-commands { width: 100%; justify-content: center; }
-  .aw-commands button { flex: 1 1 0; width: auto; min-width: 0; max-width: 130px; height: 48px; }
-  .aw-commands svg { width: 22px; height: 22px; }
-  .aw-commands .aw-quit { flex: 0 0 56px; width: 56px; }
+  .aw-commands { width: 100%; justify-content: center; gap: 7px; }
+  .aw-commands button { flex: 1 1 0; width: auto; min-width: 0; max-width: 130px; height: 54px; border-radius: 13px; }
+  .aw-commands svg { width: 23px; height: 23px; }
+  .aw-commands button span { white-space: normal; text-wrap: balance; line-height: 1.08; }
+  .aw-commands .aw-quit { flex: 1 1 0; width: auto; }
+  .aw-aim .aw-commands .aw-quit { flex: 0 0 64px; }
   .aw-aim .aw-commands { width: auto; }
   .aw-unitcard small span:nth-child(n+4) { display: inline-flex; }
 
