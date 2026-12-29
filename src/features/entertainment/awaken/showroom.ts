@@ -56,17 +56,23 @@ function measure(skin: Skin) {
     ways.push(new T.Vector3(r*Math.cos(a),y,r*Math.sin(a)));
   }
   const best = ways.map(() => -Infinity), hull = ways.map(() => new T.Vector3());
-  let reach = 0, top = 0;
+  let reach = 0, tip = 0;
+  for (let i=0;i<pos.count;i++) { reach = Math.max(reach,Math.hypot(pos.getX(i),pos.getZ(i))); tip = Math.max(tip,pos.getY(i)); }
+  // An aerial or a flagpole is no reason to show the whole vehicle smaller, so
+  // a model ends where it is last as wide as something solid.
+  const SLABS = 48, slabs = Array.from({ length:SLABS },() => [Infinity,-Infinity,Infinity,-Infinity]);
   for (let i=0;i<pos.count;i+=2) {
     at.fromBufferAttribute(pos,i);
-    reach = Math.max(reach,Math.hypot(at.x,at.z));
-    top = Math.max(top,at.y);
+    const slab = slabs[Math.min(SLABS-1,Math.max(0,Math.floor(at.y/tip*SLABS)))];
+    slab[0] = Math.min(slab[0],at.x); slab[1] = Math.max(slab[1],at.x); slab[2] = Math.min(slab[2],at.z); slab[3] = Math.max(slab[3],at.z);
     for (let k=0;k<ways.length;k++) {
       const far = ways[k].dot(at);
       if (far > best[k]) { best[k] = far; hull[k].copy(at); }
     }
   }
-  return { reach, top, hull };
+  let solid = SLABS;
+  while (solid > 1 && !(Math.hypot(slabs[solid-1][1]-slabs[solid-1][0],slabs[solid-1][3]-slabs[solid-1][2]) > reach*.3)) solid--;
+  return { reach, top:tip*solid/SLABS, hull };
 }
 
 const rings = () => new T.ShaderMaterial({

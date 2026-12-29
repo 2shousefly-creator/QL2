@@ -9,7 +9,7 @@ import { Kit, seed } from './mesh';
 // The ground both armies fight over stays bare, so that troops, rounds and
 // fire are what stands out. None of it is in anybody's way: it lies closer to
 // the rock than any hull can come.
-const RUST = 0x7c4a2d, SCALE = 0x5e3a28, OLIVE = 0x5c6644, BLUE = 0x4b5c66, TYRE = 0x2d2b29, SACK = 0x948663, SACK2 = 0x837654, PLANK = 0x8d7046, PALE = 0xa3845a, CONCRETE = 0x9b968b, SOOT = 0x34302d, IRON = 0x55524d, DARKER = 0x6b5433;
+const RUST = 0x7c4a2d, SCALE = 0x5e3a28, OLIVE = 0x5c6644, BLUE = 0x4b5c66, TYRE = 0x57534e, TREAD = 0x47433f, SACK = 0x948663, SACK2 = 0x837654, PLANK = 0x8d7046, PALE = 0xa3845a, CONCRETE = 0x9b968b, SOOT = 0x34302d, IRON = 0x55524d, DARKER = 0x6b5433;
 const TAU = Math.PI*2;
 
 const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: Kit) => void }[] = [
@@ -29,10 +29,16 @@ const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: 
     for (let i=0;i<4;i++) m.box(i%2 ? PLANK : DARKER,.72+i*.05,.14+i*.006,.12+i*.24,1,.05,.17,.35+(i === 2 ? .16 : 0));
     for (const x of [-.34,.34]) m.box(DARKER,.8+x*.94,.06,.48-x*.34,.1,.09,.95,.35);
   } },
-  // Tyres.
+  // Tyres: hollow rings, for a solid disc is a black lump from up here.
   { reach:1, build: m => {
-    const tyre = (x: number, y: number, z: number, lean = 0, turn = 0) => m.tube(TYRE,x,y,z,.46,.26,12,.46,lean,turn).tube(0x46413c,x,y+(lean ? 0 : .135),z,.24,lean ? .28 : .02,10,.24,lean,turn);
-    tyre(-.3,.14,-.1); tyre(-.24,.4,-.14); tyre(-.33,.66,-.06); tyre(.55,.14,.18); tyre(.3,.44,.62,1.15,.5);
+    const tyre = (x: number, y: number, z: number, lean = 0, turn = 0) => {
+      const at = (i: number) => {
+        const a = i*TAU/10, u = Math.sin(a)*.36, v = Math.cos(a)*.36, w = v*Math.cos(lean);
+        return [x+u*Math.cos(turn)+w*Math.sin(turn),y+v*Math.sin(lean),z-u*Math.sin(turn)+w*Math.cos(turn)] as const;
+      };
+      for (let i=0;i<10;i++) m.rod(i%2 ? TREAD : TYRE,...at(i),...at(i+1.12),.135,6);
+    };
+    tyre(-.36,.14,-.16); tyre(-.29,.4,-.21); tyre(-.38,.65,-.12); tyre(.62,.14,.1); tyre(.3,.43,.68,1.12,.5);
   } },
   // A bend of sandbags.
   { reach:1.5, build: m => {
@@ -56,7 +62,7 @@ const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: 
     m.box(SCALE,0,.98,-1.66,1.28,.5,.07);
     for (let i=0;i<3;i++) m.rod(IRON,-.6,1.2,-1.4+i*.72,-.42+i*.1,1.86-i*.14,-1.4+i*.72,.035,4).rod(IRON,.6,1.2,-1.4+i*.72,.36,1.8,-1.4+i*.72,.035,4);
     for (const [x,z] of [[-.66,1.2],[.66,1.2],[-.66,-1.1]]) m.tube(SOOT,x,.36,z,.36,.2,10,.36,0,0,Math.PI/2);
-    m.tube(TYRE,1.25,.12,-1.2,.4,.22,11).box(RUST,-1.15,.07,.4,.9,.05,.6,.5,.06);
+    m.tube(TREAD,1.25,.12,-1.2,.4,.22,11).tube(SOOT,1.25,.235,-1.2,.2,.01,11).box(RUST,-1.15,.07,.4,.9,.05,.6,.5,.06);
   } },
 ];
 export class Litter {
