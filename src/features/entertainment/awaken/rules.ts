@@ -6,11 +6,12 @@ import { cast } from './combat';
 import { snapBuilding } from './construction';
 import { park } from './aviation';
 import type { Gear } from './goals';
+import { LESSONS, tailor } from './lessons';
 
 // Ships need far more room than tanks. The circle has to hold a whole convoy
 // that drew up in its usual formation after one single order.
 const exitRadius = (b: Battle) => b.field.afloat(b.field.exit!.x,b.field.exit!.z) ? 25 : 12;
-const GARRISON: readonly Unit[] = ['ares','scorpion','armadillo','ares','porcupine','scorpion','armadillo','dragonfly','zeus'];
+const GARRISON: readonly Unit[] = ['marine','b41','xcb01','marine','shilka','b41','xcb01','mi171','abrams'];
 // Later chapters open with a stronger base, so matches skip the slow start.
 export const stageOf = (index: number) => index < 18 ? 1 : index < 38 ? 2 : 3;
 export const enemyBase = (b: Battle) => !b.plan.loose;
@@ -86,7 +87,7 @@ function neutral(b: Battle, site: Relay) {
 export function fortify(b: Battle, post: Point, list: Actor[], guns: number, troops = 0, boats = true, clear = 0, share = 1) {
   const {level:index} = b.plan, units = ROSTER[b.factions[1]], home = b.field.homes[0];
   const level = 1+Math.floor((index+6)/12);
-  const slots = [0,1,4,0,6,3,5,1,9,2,8,7].filter(i => SPECS[units[i]].hq <= level && !SPECS[units[i]].limit);
+  const slots = tailor([0,1,4,0,6,3,5,1,9,2,8,7],b.plan,false).filter(i => SPECS[units[i]].hq <= level && !SPECS[units[i]].limit);
   const n = troops || Math.max(3,Math.round(clamp(4+Math.floor(index/5),4,12)*b.tempo.posts*share)), aim = Math.atan2(home.x-post.x,home.z-post.z);
   for (let i=0;i<guns;i++) {
     const kind: Base = i%3 === 1 ? 'bunker' : i%3 === 2 && index > 12 ? 'sam' : 'tower';
@@ -126,20 +127,33 @@ const REBELS = [12,13,9,12,12,13,14,9,13,12,9,13,12,12,13];
 function column(b: Battle, n: number) {
   const units = ROSTER[b.factions[0]], {field,plan} = b, {gear} = plan, home = field.homes[0], fleet = field.bank(home.x,home.z) < 0 || gear === 'navy';
   const from = fleet && field.bank(home.x,home.z) >= 0 ? field.moorings[0] ?? home : home;
-  const slots = fleet ? b.factions[0] === 'kc' ? REBELS : PARTIES.navy : gear ? PARTIES[gear] : RAID;
+  const usual = fleet ? b.factions[0] === 'kc' ? REBELS : PARTIES.navy : gear ? PARTIES[gear] : RAID;
+  // The ones it is a lesson about make up half of the column.
+  const star = (plan.star ?? []).map(k => units.indexOf(k)), slots = star.length ? usual.map((slot,i) => i%2 ? slot : star[i/2%star.length]) : usual;
+  const kinds: Unit[] = [];
   for (let i=0;i<n;i++) {
-    let slot = slots[i%slots.length];
-    if (SPECS[units[slot]].limit && b.count(0,units[slot])) slot = slots[0];
-    const gap = fleet ? 6.2 : 3.6;
-    const p = b.paths.of(units[slot]).snap({ x:from.x+7-Math.floor(i/4)*gap, z:from.z+(i%4-1.5)*gap });
-    b.spawn(units[slot],0,p.x,p.z);
+    const kind = units[slots[i%slots.length]];
+    kinds.push(SPECS[kind].limit && kinds.includes(kind) ? units[usual[0]] : kind);
+  }
+  // Ranks as far apart as the hulls in them are long, and heavy armour in a
+  // wider front, so that nobody starts on top of somebody else.
+  const wide = kinds.some(k => SPECS[k].radius > 1.15), files = wide && !fleet ? 5 : 4, face = field.facing(0);
+  const across = fleet ? 6.2 : Math.max(3.6,...kinds.map(k => SPECS[k].radius*2.2+.8));
+  let back = 0;
+  for (let i=0;i<n;i+=files) {
+    const rank = kinds.slice(i,i+files), deep = fleet ? 6.2 : Math.max(3.6,...rank.map(k => SPECS[k].radius*3.7+.6));
+    for (const [j,kind] of rank.entries()) {
+      const p = b.paths.of(kind).snap({ x:from.x+(7-back)*face, z:from.z+(j-(files-1)/2)*across });
+      b.spawn(kind,0,p.x,p.z);
+    }
+    back += deep;
   }
 }
 
 // What the player's base has on top of the usual when a mission is about one
 // arm of the service. A workshop that is already there is improved instead.
-function outfit(b: Battle, gear: Gear) {
-  const {field,plan} = b, stage = stageOf(plan.level), units = ROSTER[b.factions[0]], home = field.homes[0], face = field.facing(0), late = stage > 1;
+function quarters(b: Battle) {
+  const {field} = b, units = ROSTER[b.factions[0]], home = field.homes[0], face = field.facing(0);
   const build = (kind: Base, near: Point, tier = 1) => {
     const old = b.actors.find(a => !a.side && a.kind === kind);
     if (old && kind !== 'tower' && kind !== 'runway') { old.tier = Math.max(old.tier,tier); return old; }
@@ -150,13 +164,17 @@ function outfit(b: Battle, gear: Gear) {
     a.tier = SPECS[kind].upgrades ? tier : 1;
     return a;
   };
-  const field2 = { x:home.x+15*face, z:home.z }, call = (slots: readonly number[], at: Point) => {
+  const call = (slots: readonly number[], at: Point) => {
     b.obstacles();
-    for (const [i,slot] of slots.entries()) {
+    return slots.flatMap((slot,i) => {
       const kind = units[slot], p = b.vacancy(kind,b.paths.of(kind).snap(at),1+Math.floor(i/6)*2,face);
-      if (p) b.spawn(kind,0,p.x,p.z);
-    }
+      return p ? [b.spawn(kind,0,p.x,p.z)] : [];
+    });
   };
+  return { home, face, build, call, front:{ x:home.x+15*face, z:home.z } };
+}
+function outfit(b: Battle, gear: Gear) {
+  const {field,plan} = b, stage = stageOf(plan.level), units = ROSTER[b.factions[0]], late = stage > 1, {home,face,build,call,front:field2} = quarters(b);
   if (gear === 'air') {
     build('airfield',{ x:home.x-6*face, z:home.z-11 },stage);
     const strips = [build('runway',{ x:home.x-4*face, z:home.z+13 }),...late ? [build('runway',{ x:home.x+6*face, z:home.z+14 })] : []];
@@ -179,6 +197,43 @@ function outfit(b: Battle, gear: Gear) {
     build('tower',{ x:home.x+12*face, z:home.z-12 });
     build('tower',{ x:home.x+12*face, z:home.z+12 });
     call(late ? [7,7,6,4] : [7,6,4],field2);
+  }
+}
+
+// How many of the units a lesson is about the player's army has from the start.
+const lent = (kind: Unit, stage: number) => clamp(Math.round((9+stage*3)/SPECS[kind].qs),1,SPECS[kind].limit ?? 6);
+// A lesson: these come on top of everything else and take up no quarters. The
+// workshop that turns out more of them stands as well, and the enemy has a few
+// of what they are good against.
+function lend(b: Battle, star: readonly Unit[]) {
+  const {field,plan} = b, stage = stageOf(plan.level), {home,face,build,call,front} = quarters(b), roster = ROSTER[b.factions[0]];
+  for (const kind of star) {
+    const s = SPECS[kind], mooring = field.moorings[0] ?? home, n = Math.max(1,Math.round(lent(kind,stage)/star.length)), ship = isShip(kind);
+    if (ship) build('yard',mooring);
+    build(s.producer!,ship ? mooring : { x:home.x-6*face, z:home.z+(s.air ? -11 : 11) },Math.min(s.tier,stage+1));
+    let group: Actor[] = [];
+    if (s.group === 4) {
+      const strips = Array.from({ length:Math.ceil(n/2) },(_,i) => build('runway',{ x:home.x+(10*i-4)*face, z:home.z+13+i }));
+      b.obstacles();
+      for (const strip of strips) if (strip) for (const bay of [-1,1]) {
+        const a = b.spawn(kind,0,strip.x,strip.z);
+        park(a,strip,bay);
+        group.push(a);
+      }
+    } else group = call(Array.from({ length:n },() => roster.indexOf(kind)),ship ? mooring : front);
+    for (const a of group) { a.guest = true; b.armies[0].count -= s.qs; }
+  }
+  const foe = b.hqs[1], units = ROSTER[b.factions[1]], foes = foe ? field.homes[1] : null;
+  if (!foes) return;
+  let left = 5+stage*2;
+  b.obstacles();
+  for (const slot of [...new Set(star.flatMap(k => LESSONS[k].prey))]) {
+    const kind = units[slot], s = SPECS[kind], at = isShip(kind) ? field.moorings[1] ?? foes : { x:foes.x-14*face, z:foes.z };
+    if (s.hq > stage+1 || s.group === 4 || s.qs > left) continue;
+    const p = b.vacancy(kind,b.paths.of(kind).snap(at),1,-face);
+    if (!p) continue;
+    b.spawn(kind,1,p.x,p.z);
+    left -= s.qs;
   }
 }
 
@@ -228,6 +283,7 @@ export function deploy(b: Battle) {
     if (plan.gear) outfit(b,plan.gear);
   }
   if (enemyBase(b)) base(b,1);
+  if (plan.star && !plan.raid) lend(b,plan.star);
   if (goal.type === 'final') { arm(b,0); arm(b,1); }
   b.obstacles();
   if (enemyBase(b) && b.tempo.guard) {
@@ -325,9 +381,11 @@ export function judge(b: Battle, dt: number) {
   } else if (goal.type === 'trek') {
     if (b.time >= goal.seconds && b.time-dt < goal.seconds && b.time > 1) b.notify('Điểm rút đã mở',4);
     const exit = b.field.exit!, reach = exitRadius(b), team = b.actors.filter(a => !a.side && a.spec.speed && alive(a));
-    b.score[0] = team.filter(a => dist2(a,exit) <= reach**2).length;
+    // Whoever a helicopter carries comes along with it.
+    const heads = (list: Actor[]) => list.reduce((n,a) => n+1+a.cargo.length,0), left = heads(team);
+    b.score[0] = heads(team.filter(a => dist2(a,exit) <= reach**2));
     if (b.score[0] >= goal.units && b.time >= goal.seconds) b.winner = 0;
-    else if (!team.length || team.length+b.tempo.rescue*b.camps.filter(c => !c.cleared).length < goal.units) b.winner = 1;
+    else if (!team.length || left+b.tempo.rescue*b.camps.filter(c => !c.cleared).length < goal.units) b.winner = 1;
   }
 }
 

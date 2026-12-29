@@ -1,4 +1,4 @@
-import { CELL, GUARD, MINES, SITE_RADIUS, X, Z, artillery, clamp, dist2, isAA, isShip, type Point } from './arsenal';
+import { CELL, CHARGES, GUARD, SITE_RADIUS, X, Z, artillery, clamp, dist2, isAA, isShip, type Point } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, canHit, ready, seenBy, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
@@ -7,10 +7,12 @@ import { WARNING, type Drops } from './drops';
 import { develop, mobilise } from './economy';
 import type { Grudge } from './garrison';
 import { Intel, force, strength } from './intel';
+import { tailor } from './lessons';
 import { LIT } from './recon';
 import { bullseye, doctrines, manage, skillOf } from './steward';
 import { besiege } from './onslaught';
 import { surge } from './tide';
+import { reaches, suits } from './worth';
 
 // How the enemy goes about an attack. The small ones go on all the time: a
 // probe is a few quick troops against whatever stands alone, a raid comes
@@ -65,7 +67,7 @@ export class Enemy {
 
   constructor(readonly b: Battle) {
     this.intel = new Intel(b);
-    const style = STYLES[b.plan.style], {field} = b;
+    const {field} = b, plain = STYLES[b.plan.style], style = { ...plain, roster:tailor(plain.roster,b.plan,!b.plan.loose) };
     this.style = !field.sea ? style : b.paths.linked ? {
       // Every third unit goes to sea where there is a land route as well.
       ...style, roster: style.roster.flatMap((slot,i) => i%3 === 1 ? [slot,[12,13,12,14][(i-1)/3%4]] : [slot]),
@@ -73,7 +75,7 @@ export class Enemy {
     } : {
       ...style, // Torpedo boats are no use against a base, so the Resistance builds more
       // rocket ships.
-      roster: b.factions[1] === 'kc' ? [12,9,13,9,4,13,9,12,14,13,10,13,11] : [12,9,12,13,12,9,12,14,13,10,12,11],
+      roster: tailor(b.factions[1] === 'kc' ? [12,9,13,9,4,13,9,12,14,13,10,13,11] : [12,9,12,13,12,9,12,14,13,10,12,11],b.plan,!b.plan.loose),
       plan: [['shipyard',1,30],['factory',1,60],['yard',1,90],['airfield',1,120],['tower',2,150],['bastion',1,180],['shipyard',2,240],['sam',1,280],
         ['yard',2,300],['runway',1,360],['bastion',2,340],['bunker',1,400],['special',1,440],['bastion',3,520],['sam',2,560],['super',1,900]],
     };
@@ -138,7 +140,7 @@ export class Enemy {
   private bury(army: Actor[]) {
     const {b} = this;
     if (b.factions[1] !== 'kc' || b.mines.filter(m => m.side === 1).length >= 4+b.ai.tech) return;
-    const a = army.find(u => u.kind === 'scorpion' && u.mines > MINES-3 && !u.order && !u.target && !u.digs.length);
+    const a = army.find(u => u.kind === 'sapper' && u.mines === CHARGES.sapper!.count && !u.order && !u.target && !u.digs.length);
     if (!a) return;
     const home = b.hqs[1] ?? a, lane = b.field.lanes[(b.setup.seed+a.id) % b.field.lanes.length];
     const near = [...lane].sort((p,q) => dist2(p,home)-dist2(q,home))[0], ground = b.paths.of(a.kind);
@@ -252,8 +254,8 @@ export class Enemy {
     const size = guards ? Math.max(4,guards-1) : site.owner === 0 ? 4 : 2;
     if (patrol.length < size+2) return false;
     // Include anti-air and anti-vehicle fire before filling in the squad.
-    const escort = patrol.find(a => isAA(a.kind)) ?? patrol.find(a => a.spec.factors[3]);
-    const armor = patrol.find(a => a.spec.factors[1] >= 75 && a !== escort);
+    const escort = patrol.find(a => isAA(a.kind)) ?? patrol.find(a => reaches(a.spec)[3]);
+    const armor = patrol.find(a => suits(a.kind)[1] >= 45 && a !== escort);
     if (guards && (!escort || !armor)) return false;
     const squad = new Set<Actor>();
     if (escort) squad.add(escort);
@@ -278,7 +280,7 @@ export class Enemy {
       // The keepers of a flag are there from the start and hardly a secret.
       const held = r.guards.filter(alive), need = Math.max(120,force(held)*mix(.8,1.6,skill)+intel.threat(r,20)*1.2);
       // Rifles are not much use against tanks.
-      const use = (a: Actor) => strength(a)*(held.length ? held.reduce((n,u) => n+Math.min(100,a.spec.factors[u.spec.group]),0)/held.length/100 : 1);
+      const use = (a: Actor) => strength(a)*(held.length ? held.reduce((n,u) => n+suits(a.kind)[u.spec.group],0)/held.length/100 : 1);
       const worth = able.map(a => [a,use(a)] as const).filter(([a,n]) => n > 0 && this.reaches(a,r)).sort((p,q) => q[1]/q[0].spec.cost-p[1]/p[0].spec.cost || q[1]-p[1]);
       const squad: Actor[] = [];
       let sum = 0;

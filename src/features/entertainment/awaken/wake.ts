@@ -235,7 +235,7 @@ export class Wakes {
   private follow(a: Actor, now: number, alpha: number) {
     const x = a.oldX+(a.x-a.oldX)*alpha, z = a.oldZ+(a.z-a.oldZ)*alpha, yaw = a.oldYaw+(a.yaw-a.oldYaw)*alpha;
     let dx = Math.sin(yaw), dz = Math.cos(yaw);
-    const ship = isShip(a.kind), sub = a.kind === 'orca' && a.hidden ? 1 : 0;
+    const ship = isShip(a.kind), sub = a.kind === 'kilo' && a.hidden ? 1 : 0;
     let t = this.trails.get(a);
     const moved = t ? Math.hypot(x-t.head.x,z-t.head.z) : 0, dt = t ? now-t.head.time : 0;
     const speed = Math.hypot(a.x-a.oldX,a.z-a.oldZ)/STEP, ahead = ((a.x-a.oldX)*dx+(a.z-a.oldZ)*dz)/STEP;

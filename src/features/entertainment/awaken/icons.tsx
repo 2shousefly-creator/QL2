@@ -1,5 +1,6 @@
 import React from 'react';
 import { Axe, Bomb, Castle, Crosshair, Crown, HeartHandshake, Package, Radiation, Route, ShieldHalf, ShieldPlus, Skull, Swords, Target, Truck } from 'lucide-react';
+import type { Kind } from './arsenal';
 import type { GoalType } from './campaign';
 
 type Props = { size?: number };
@@ -48,14 +49,29 @@ export const Uplift = ({ size = 34 }: Props) => <svg {...frame(size)}>
 </svg>;
 
 // An anti-tank mine seen from the side, with its fuse lit.
-export const Charge = ({ size = 34 }: Props) => <svg {...frame(size)}>
-  <path d="M4 22c0-4 5.4-7 12-7s12 3 12 7v3c0 1.7-5.4 3-12 3S4 26.7 4 25Z" fill="#4e5a35"/>
-  <ellipse cx="16" cy="21.4" rx="12" ry="5.4" fill="#8b9a5b"/>
-  <ellipse cx="16" cy="20.6" rx="6.4" ry="2.9" fill="#59663b"/>
-  <path d="M13 15h6v5.4c0 1-6 1-6 0Z" fill="#30382a"/><ellipse cx="16" cy="15" rx="3" ry="1.4" fill="#ff5b3c"/>
-  <path d="M16 11V4m-6.4 8.4L6 7.8m16.4 4.6L26 7.8" stroke="#ffcf6b" strokeWidth="2.6" strokeLinecap="round"/>
-  <path d="M6.6 23.4v2.6m4-1.2v2.9m10.8-2.9v2.9m4-4.3v2.6" stroke="#2c331f" strokeWidth="1.6" strokeLinecap="round"/>
+// A bundle of sticks with a burning cord.
+const Satchel = ({ size = 34 }: Props) => <svg {...frame(size)}>
+  <path d="M5 13h22v14H5Z" fill="#5a6636"/><path d="M5 20h22M10.5 13v14M16 13v14M21.5 13v14" stroke="#3a4322" strokeWidth="1.5"/>
+  <path d="M5 13h22v2.500H5Z" fill="#8b9a5b"/><path d="M8 12.500v15M24 12.500v15" stroke="#d9b46a" strokeWidth="2.4"/>
+  <path d="M16 13V9.500c0-3 5-1.5 5.5-5" fill="none" stroke="#e8dcb4" strokeWidth="2" strokeLinecap="round"/>
+  <circle cx="22" cy="4" r="2.6" fill="#ff7a35"/><circle cx="22" cy="4" r="1.2" fill="#fff0b8"/>
 </svg>;
+// Plastic explosive with its timer.
+const Brick = ({ size = 34 }: Props) => <svg {...frame(size)}>
+  <path d="M4 11h11v17H4ZM17 11h11v17H17Z" fill="#d8d0b4"/><path d="M4 11h11v3H4ZM17 11h11v3H17Z" fill="#f1ebd6"/>
+  <path d="M4 17.500h24M4 25h24" stroke="#33404b" strokeWidth="2.2"/>
+  <rect x="9" y="5" width="14" height="10" rx="2" fill="#22303b" stroke="#6b7f90"/><path d="M11.5 8h9v4h-9Z" fill="#0b1720"/>
+  <path d="M13 10h2m1.5 0h2.5" stroke="#ff5b3c" strokeWidth="2.2"/><path d="M11 15v4m10-4v4" stroke="#3d8bff" strokeWidth="1.8"/>
+</svg>;
+// A horned mine on the water.
+const Horned = ({ size = 34 }: Props) => <svg {...frame(size)}>
+  <path d="M16 5V2M8.5 7.5 6.5 5M23.5 7.500l2-2.500M5.5 14H2.500M26.5 14h3" stroke="#ffcf6b" strokeWidth="2.6" strokeLinecap="round"/>
+  <circle cx="16" cy="15" r="10.5" fill="#59656b"/><path d="M7.5 9.500a10.5 10.5 0 0 1 17 0Z" fill="#87959c"/>
+  <path d="M5.6 14.500h20.800v3H5.600Z" fill="#c23a2a"/>
+  <path d="M1 23c2.5-2 5-2 7.5 0s5 2 7.5 0 5-2 7.5 0 5 2 7.5 0v7H1Z" fill="#2f86b5"/>
+  <path d="M1 23c2.5-2 5-2 7.5 0s5 2 7.5 0 5-2 7.5 0 5 2 7.5 0" fill="none" stroke="#bfe9ff" strokeWidth="1.6"/>
+</svg>;
+export const ChargeIcon = ({ kind, size }: Props & { kind: Kind }) => kind === 'cb90' ? <Horned size={size}/> : kind === 'seal' ? <Brick size={size}/> : <Satchel size={size}/>;
 
 const goals = { raze: Castle, storm: Swords, hold: Crosshair, survive: ShieldHalf, trek: Route, hunt: Radiation, supply: Package,
   strike: Bomb, rescue: HeartHandshake, slay: Skull, escort: Truck, ambush: Axe, guard: ShieldPlus, toll: Target, final: Crown };
@@ -101,7 +117,7 @@ export const Frigate = ({ size = 24 }: Props) => <svg {...arm(size)}>
 </svg>;
 // The lid is a part of its own, so it can fly open.
 export const Bin = ({ size = 34 }: Props) => <svg {...frame(size)} fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round">
-  <path d="M6.500 11.500 8.300 27a2.500 2.500 0 0 0 2.500 2.200h10.400a2.500 2.500 0 0 0 2.500-2.200l1.800-15.500Z" fill="currentColor" fillOpacity=".22"/>
-  <path d="M12.700 16l.6 8.500M16 16v8.500M19.300 16l-.6 8.500"/>
-  <g className="aw-lid"><path d="M4.500 8.300h23M12 8V5.200c0-.9.7-1.600 1.600-1.600h4.800c.9 0 1.600.7 1.600 1.600V8"/></g>
+  <path d="M6.5 11.5 8.3 27a2.5 2.5 0 0 0 2.5 2.200h10.400a2.5 2.5 0 0 0 2.5-2.200l1.8-15.500Z" fill="currentColor" fillOpacity=".22"/>
+  <path d="M12.7 16l.6 8.500M16 16v8.500M19.3 16l-.6 8.5"/>
+  <g className="aw-lid"><path d="M4.5 8.300h23M12 8V5.200c0-.9.7-1.6 1.6-1.600h4.800c.9 0 1.6.7 1.6 1.600V8"/></g>
 </svg>;

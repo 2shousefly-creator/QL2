@@ -109,3 +109,85 @@ def powerpack(main=plate, accent=cobalt, h=.3, w=.25, d=.12):
     for s in both:
         cyl((s * w * .42, .95, -.12 - d * .5), (s * w * .42, 1.2, -.12 - d * .5), .036, accent, n=10, bevel=.008)
         cyl((s * w * .42, 1.2, -.12 - d * .5), (s * w * .42, 1.235, -.12 - d * .5), .018, black, n=8)
+
+
+# ------------------------------------------------------------ line infantry
+marpat = material('marpat', 0xa8977a, .95, camo=0x6f5f4a, camo2=0xc9bda2, camo_scale=13, grime=.3, dust=.2, dust_top=.4, noise_scale=16, occlusion=1.5, reach=.14)
+multicam = material('multicam', 0xa9a487, .95, camo=0x6d7a52, camo2=0x7f6448, camo_scale=11, grime=.3, dust=.15, dust_top=.3, noise_scale=16, occlusion=1.5, reach=.14)
+kit_ = material('coyote', 0x7a6a50, .92, grime=.4, dust=.2, noise_scale=20, occlusion=1.5, reach=.08)
+ranger = material('ranger', 0x5c6152, .92, grime=.4, dust=.2, noise_scale=20, occlusion=1.5, reach=.08)
+suede = material('suede', 0x8b7352, .9, grime=.4, dust=.4, dust_top=.4, noise_scale=16, reach=.08)
+patch = material('patchwhite', 0xe8eef4, .8, grime=.2, dust=.05, reach=.06)
+fair = material('fairskin', 0xd3a17f, .62, grime=.18, dust=.05, occlusion=1.1, reach=.12, noise_scale=9)
+tan_ = material('tanpolymer', 0xa58a62, .55, wear=.4, bare=0x5d5646, dust=.1, edge=.005, reach=.06, noise_scale=18)
+
+
+def shoulderpatch(t=.3, side=1):
+    """White and cobalt panel over the upper arm: seen from above first."""
+    bone('upL' if side > 0 else 'upR')
+    a, b = Vector((side * SHOULDER[0], *SHOULDER[1:])), Vector((side * ELBOW[0], *ELBOW[1:]))
+    q = (-1.0, 1.35) if side > 0 else (math.pi - 1.35, math.pi + 1.0)
+    armour(a, b, [(-.12, .068), (.02, .074), (.2, .072), (.36, .064)], *q, patch, .008, 7, bevel=.002)
+    armour(a, b, [(.05, .08), (.19, .079)], *q, cobalt, .006, 7, bevel=.002)
+
+
+def platecarrier(mat, pouches=None, wide=1.0):
+    """Ceramic plates front and back under a cummerbund full of pockets."""
+    m = pouches or mat
+    bone('chest')
+    solid([(s * a * wide, y, z) for s in both for a, y, z in ((.105, .93, .1), (.112, 1.1, .108), (.07, 1.2, .092), (.1, .93, .138), (.106, 1.1, .148), (.066, 1.19, .128))], mat, .012)
+    solid([(s * a * wide, y, z) for s in both for a, y, z in ((.108, .92, -.1), (.112, 1.12, -.112), (.07, 1.21, -.094), (.104, .92, -.138), (.107, 1.12, -.15), (.066, 1.2, -.13))], mat, .012)
+    for s in both:
+        box(s * .137 * wide, .985, .0, .03, .12, .19, mat, .01)
+        pouch(s * .16 * wide, .98, .02, .04, .11, .08, m, yaw=0)
+        strap([((s * .07, 1.17, .125), (0, .3, 1)), ((s * .078, 1.225, .06), (0, .9, .5)), ((s * .08, 1.24, .0), (0, 1, 0)), ((s * .078, 1.225, -.066), (0, .9, -.5)), ((s * .07, 1.18, -.13), (0, .3, -1))], .05, mat, .014)
+    for i, x in enumerate((-.066, 0, .066)):
+        with placed(x, .985, .162, x * 1.2):
+            box(0, 0, 0, .056, .115, .036, m, .008)
+            box(0, .06, 0, .042, .05, .024, black, .004)
+    box(0, 1.125, .152, .15, .04, .02, m, .006)
+    box(-.03, 1.125, .164, .055, .034, .006, cobalt, .002)
+    box(.035, 1.125, .164, .055, .034, .006, patch, .002)
+
+
+def highcut(mat, tubes=2, goggles=None, bands=None):
+    """High-cut helmet with rails, headset and night vision on its mount."""
+    bone('head')
+    y = 1.445
+    rows = []
+    for h, w, d in ((-.006, .083, .1), (-.004, .089, .108), (.03, .088, .107), (.066, .078, .096), (.096, .056, .071), (.112, .03, .038), (.117, .003, .004)):
+        rows.append([(w * math.cos(q), y + h - (.045 * max(0, -math.sin(q)) ** 1.5 if h < .02 else 0), d * math.sin(q) - .012) for q in (TAU * i / 20 for i in range(20))])
+    surface([[(x * .86, yy + .004, z * .86) for x, yy, z in rows[0]], *rows], mat)
+    for s in both:
+        # Rail, ear cup and its boom, chin strap.
+        solid([(s * a, y + h, z) for a, h, z in ((.084, .012, .05), (.084, .03, .05), (.086, .0, -.05), (.086, .026, -.05), (.095, .012, .05), (.095, .028, .05), (.097, .002, -.05), (.097, .024, -.05))], black, .003)
+        ball(s * .084, 1.402, -.006, .024, .036, .03, ranger, 10, 7)
+        ball(s * .1, 1.402, -.006, .012, .024, .02, black, 8, 5)
+        strap([((s * .072, 1.41, .01), (s, 0, 0)), ((s * .064, 1.36, .034), (s, 0, .3)), ((s * .03, 1.3, .062), (s * .5, -.4, .6)), ((0, 1.29, .07), (0, -.7, .7))], .014, black, .005)
+    wire([(.09, 1.385, .012), (.075, 1.345, .08), (.03, 1.335, .108)], .004, black, 4)
+    # Shroud and arm, tubes folded up above the brow.
+    box(0, y + .04, .096, .04, .036, .02, black, .004, pitch=-.35)
+    box(0, y + .066, .112, .022, .022, .05, black, .004)
+    xs = (-.024, .024) if tubes == 2 else (-.052, -.02, .02, .052)
+    for i, x in enumerate(xs):
+        w = x * (.25 if tubes > 2 and abs(x) > .04 else 0)
+        cyl((x, y + .074, .118), (x + w, y + .092, .182), .0155, black, .018, n=10)
+        cyl((x + w, y + .092, .182), (x + w * 1.05, y + .0935, .186), .0145, glowline, n=10)
+    box(0, y + .07, -.1, .05, .034, .02, black, .004)
+    # Bands of white and cobalt over the crown.
+    surface([[(w * math.cos(TAU * i / 20), y + h, d * math.sin(TAU * i / 20) - .012) for i in range(20)] for h, w, d in ((.05, .083, .101), (.051, .088, .106), (.064, .0835, .1015), (.065, .078, .096))], bands or cobalt, caps=False)
+    if goggles:
+        armour((0, y - .044, -.004), (0, y - .004, -.004), [(0, .077), (.15, .082), (.85, .082), (1, .077)], .28, math.pi - .28, goggles, .008, 10, .93, 1.17, .003)
+        armour((0, y - .03, -.004), (0, y - .018, -.004), [(0, .078), (1, .078)], math.pi - .3, TAU + .3, black, .006, 12, 1, 1.2, 0)
+
+
+def assaultpack(mat, h=.28, w=.23, d=.12, y=1.06):
+    bone('chest')
+    box(0, y, -.14 - d / 2, w, h, d, mat, .03, top=.9)
+    box(0, y - h * .16, -.14 - d * 1.06, w * .78, h * .5, .04, mat, .014)
+    box(0, y + h * .24, -.14 - d * 1.03, w * .7, h * .22, .035, mat, .012)
+    for s in both:
+        box(s * w * .5, y - h * .14, -.14 - d * .5, .045, h * .5, d * .66, mat, .012)
+        box(s * w * .27, y, -.14 - d * 1.2, .016, h * .84, .008, black)
+    box(-.03, y + h * .25, -.14 - d * 1.2, .05, .034, .006, patch, .002)
+    box(.03, y + h * .25, -.14 - d * 1.2, .05, .034, .006, cobalt, .002)

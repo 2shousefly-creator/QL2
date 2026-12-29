@@ -17,13 +17,15 @@ both = (-1, 1)
 SLOTS, LINK = 64, .6
 
 
-def bone(name, at=(0, 0, 0), parent='root', r=None, k=None):
+def bone(name, at=(0, 0, 0), parent='root', r=None, k=None, d=None):
     if not any(b['name'] == name for b in rig):
         b = {'name': name, 'parent': next(i for i, q in enumerate(rig) if q['name'] == parent), 'at': [round(v, 4) for v in at]}
         if r is not None:
             b['r'] = round(r, 4)
         if k is not None:
             b['k'] = k
+        if d is not None:
+            b['d'] = [round(v, 3) for v in Vector(d).normalized()]
         rig.append(b)
     group(name)
 
@@ -75,6 +77,55 @@ def twin(name, at, parent='root', r=None, k=None):
     now = state['group']
     bone(name, at, parent, r, k)
     state['group'] = now
+
+
+def mark(arm, tube, x, y, z, aim=None):
+    """Where a round of one weapon leaves the model, on the part being built,
+    and which way it goes unless that is along the part."""
+    now = state['group']
+    bone(f'm{arm}-{tube}', (x, y, z), now, d=aim)
+    group(now)
+
+
+def load(arm, tube, x, y, z):
+    """Start the round that waits in one tube or on one rail."""
+    bone(f'load{arm}-{tube}', (x, y, z), state['group'])
+
+
+def ram(n, low, high, r, shell, rod, xs=(0,), base='turret', load='gun'):
+    """A hydraulic ram that lifts one part on another: the shell turns on the
+    base about `low`, the rod on the load about `high`, both (y, z), and the
+    game keeps them in line however high the load stands."""
+    a, b = Vector((0, *low)), Vector((0, *high))
+    way = b - a
+    bone(f'ram{n}', tuple(a), base)
+    for x in xs:
+        side = Vector((x, 0, 0))
+        cyl(tuple(a + side), tuple(a + side + way * .96), r, shell, n=12)
+        cyl(tuple(a + side + way * .88), tuple(a + side + way * .98), r * 1.18, shell, n=12)
+        cyl((x - r * 1.3, *low), (x + r * 1.3, *low), r * .8, rod, n=10)
+    bone(f'rod{n}', tuple(b), load)
+    for x in xs:
+        side = Vector((x, 0, 0))
+        cyl(tuple(a + side + way * .06), tuple(b + side), r * .62, rod, n=10)
+        cyl((x - r * 1.3, *high), (x + r * 1.3, *high), r * .85, shell, n=10)
+
+
+def slab(sections, mat, bevel=.012):
+    """Convex body symmetric about the middle from (half width, y, z) corners."""
+    return solid([(s * a, y, z) for s in both for a, y, z in sections], mat, bevel)
+
+
+def pair(sections, mat, bevel=.008):
+    """The same convex block on both sides from (x, y, z) corners."""
+    for s in both:
+        solid([(s * a, y, z) for a, y, z in sections], mat, bevel)
+
+
+def plate(corners, mat, thick=.02, out=(1, 0, 0), bevel=.004, sides=True):
+    """Sheet on both flanks: corners on the outer face, `thick` inwards."""
+    for s in both if sides else (1,):
+        solid([(s * (x - out[0] * d), y - out[1] * d, z - out[2] * d) for x, y, z in corners for d in (0, thick)], mat, bevel)
 
 
 # ---------------------------------------------------------------- running gear
@@ -277,6 +328,35 @@ def finish(name, size=1024, sharp=40, scale=1):
                               export_image_format='NONE', export_materials='EXPORT')
 
 
+def strike(obj, lift, part='gun', turn=0):
+    """Raise the gun of the finished model, to look for parts that clash."""
+    n = len(obj.data.vertices)
+    bones, co = np.empty(n, np.float32), np.empty(n * 3, np.float32)
+    obj.data.attributes['bone'].data.foreach_get('value', bones)
+    obj.data.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    names = {b['name']: i for i, b in enumerate(rig)}
+    pitch = {part: -lift, 'lock': -1.5 if lift > .1 else 0}
+    for i in range(4):
+        if f'ram{i}' in names:
+            t, a, b = (rig[names[q]]['at'] for q in (part, f'ram{i}', f'rod{i}'))
+            y, z = b[1] - t[1], b[2] - t[2]
+            y, z = t[1] + y * math.cos(lift) + z * math.sin(lift), t[2] + z * math.cos(lift) - y * math.sin(lift)
+            d = -math.atan2(y - a[1], z - a[2]) + math.atan2(b[1] - a[1], b[2] - a[2])
+            pitch[f'ram{i}'], pitch[f'rod{i}'] = d, d + lift
+    world = []
+    for b in rig:
+        at = Vector((b['at'][0], -b['at'][2], b['at'][1]))
+        spin = Matrix.Translation(at) @ Matrix.Rotation(pitch.get(b['name'], 0), 4, 'X') @ Matrix.Rotation(turn if b['name'] == 'turret' else 0, 4, 'Z') @ Matrix.Translation(-at)
+        world.append(world[b['parent']] @ spin if b['parent'] >= 0 else spin)
+    for i, m in enumerate(world):
+        mine = np.rint(bones) == i
+        m = np.array(m)
+        co[mine] = co[mine] @ m[:3, :3].T + m[:3, 3]
+    obj.data.vertices.foreach_set('co', co.ravel())
+    obj.data.update()
+
+
 def preview(name, scale=1):
     """Quick studio pictures from three sides, without baking."""
     for m in mats.values():
@@ -295,8 +375,8 @@ def preview(name, scale=1):
     stamp(obj, ids)
     print(f'{name}: {sum(len(p.vertices) - 2 for p in obj.data.polygons)} tris, {len(rig)} bones')
     grow(obj, scale)
-    if os.environ.get('POSE'):
-        exec(os.environ['POSE'])
+    if os.environ.get('LIFT'):
+        strike(obj, math.radians(float(os.environ['LIFT'])))
     corners = np.empty(len(obj.data.vertices) * 3, np.float32)
     obj.data.vertices.foreach_get('co', corners)
     corners = corners.reshape(-1, 3)

@@ -1,4 +1,4 @@
-import { BOW_GUNS, LAUNCH_TIME, LOFT, SPECS, clamp, mounts, racks, shortTurn, volley, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { LAUNCH_TIME, LOFT, SPECS, clamp, gunOf, heading, mountsOf, shortTurn, type Faction, type Kind, type Mount } from './arsenal';
 import { TALL, rising } from './warhead';
 import { elevation, progressOf, type Actor } from './battle';
 import { Armature, RISING, STANDING, type Ends, type Rig, type Spans, type Vec } from './rig';
@@ -7,12 +7,15 @@ import { Armature, RISING, STANDING, type Ends, type Rig, type Spans, type Vec }
 // muzzle towards +z, the left hand towards +x and the ground at y 0.
 export type Frame = { now: number; yaw: number; aim: number; fit: number; dying: number };
 
-// What the picture remembers between frames: distances rolled, springs and
-// how far each change of posture has come.
+// What the picture remembers between frames: distances rolled, springs, how
+// far each change of posture has come and, for each weapon, when its tubes
+// last fired, how its ring is turned and how high it points.
+const LOG = 24;
 export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
-  run: 0, aimed: 0, dig: 0, tip: 0, open: 0, veil: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
-  fired: 0, shots: new Float64Array(12).fill(-9), spin: 0, loaded: 1, tilt: 0, sky: 0, climb: 0,
+  run: 0, aimed: 0, dig: 0, tip: 0, open: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
+  fired: [0, 0, 0], shots: [0, 1, 2].map(() => new Float64Array(LOG).fill(-1e3)), rings: [0, 0, 0], tilts: [0, 0, 0],
+  doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, wet: 0, dish: 0, drone: 0, eye: 0,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -22,41 +25,67 @@ const wrap = (n: number) => n - Math.floor(n);
 
 // Weight of a shot on the vehicle that fires it.
 const SHOVE: Partial<Record<Kind, number>> = {
-  coyote: .1, armadillo: .8, jaguar: 1.2, porcupine: .3, mammoth: 2.1, salamander: 1.1, heimdall: .14, mars: 1.25, zeus: 2.1,
-  artemis: .4, apollo: .5, triton: .1, njord: .7, octopus: .4, piranha: .35, horus: .5, dragonfly: .2, atlas: .35, leviathan: .12, seraphim: .3,
+  xtc02: .1, xcb01: .55, t90: 1.2, shilka: .05, pth152: 2.1, jltv: .14, bradley: .1, abrams: 2.1,
+  himars: .5, lcs: .1, burke: .7, gepard: .2, cb90: .06, zumwalt: .5, apache: .2, mi171: .15, vuc2: .12, ac130: .5,
 };
 // Outriggers bite first and the barrel rises after them. Packing up runs the
 // other way round.
 const dug = (lift: number) => ease(clamp(lift / .38, 0, 1));
 const raised = (lift: number) => ease(clamp((lift - .26) / .74, 0, 1));
-// How far a carriage raises its barrel or launcher to fire.
-const RAISE: Partial<Record<Kind, number>> = { mammoth: .82, apollo: .72, salamander: .5, octopus: .7 };
-// Rails for homing missiles point where the round will climb.
-const RAILS = new Set<Kind>(['porcupine', 'artemis', 'sam']);
+// How far a carriage raises its barrel or launcher to fire. It stays locked
+// in line with the hull on the march.
+const RAISE: Partial<Record<Kind, number>> = { pth152: .82, himars: .9 };
+// How far a mounting lets its main weapon dip and rise.
+const SWING: Partial<Record<Kind, readonly [low: number, high: number]>> = {
+  t90: [-.1, .3], xcb01: [-.1, .5], xtc02: [-.15, .95], shilka: [-.08, 1.3], jammer: [-.1, .5], cb90: [-.2, .9],
+  abrams: [-.14, .34], bradley: [-.15, .9], jltv: [-.3, 1.1], laser: [-.1, 1.2], lcs: [-.12, 1], burke: [-.1, .9], zumwalt: [0, .9],
+  ac130: [-1.2, .1], sam: [.3, 1.15], bunker: [-.3, .4], javelin: [.1, .8],
+};
+// Naval shells leave in a bow and missiles climb off the rail, so the weapon
+// points above the target by a share of the distance.
+const BOW = .357;
+const HIGH: Partial<Record<Kind, number>> = { sam: LOFT, lcs: BOW, burke: BOW, javelin: .42 };
+// The guns of the flying battery were modelled looking down to the left.
+const ABEAM = Math.PI / 2, SLOPE = -.164;
 // How launchers wait for the next aircraft.
-const REST: Partial<Record<Kind, number>> = { sam: .72, bastion: .5, neptune: .34, atlas: 0 };
-// The angle at which a weapon at some height looks at its target. Long
-// barrels of a post tip about an axle well ahead of its middle.
-function angle(a: Actor, u: Actor, height: number, rails: boolean) {
-  const flat = Math.max(1.5, Math.hypot(u.x - a.x, u.z - a.z) - (a.kind === 'bunker' ? 1.95 : a.kind === 'tower' ? 1 : 0));
-  const rise = elevation(u) + u.spec.height * .5 - elevation(a) - height + (rails ? Math.min(12, LOFT * flat) : 0);
-  return Math.atan2(rise, flat);
+const REST: Partial<Record<Kind, number>> = { sam: .72, ac130: SLOPE };
+// The angle at which a weapon at some height looks at a point. Long barrels
+// of a post tip about an axle well ahead of its middle.
+function angle(a: Actor, x: number, y: number, z: number, height: number, high = 0) {
+  const flat = Math.max(1.5, Math.hypot(x - a.x, z - a.z) - (a.kind === 'bunker' ? 1.95 : a.kind === 'tower' ? 1 : 0));
+  return Math.atan2(y - elevation(a) - height + Math.min(10, high * flat), flat);
 }
-function tilt(a: Actor) {
-  if (!a.mark) return a.kind === 'sam' ? REST.sam! : 0;
-  const mount = a.kind === 'tower' ? mounts.towers[a.faction] : a.kind === 'bunker' ? mounts.bunkers[a.faction] : mounts[a.kind];
-  // Guns under an aircraft look down as steeply as they have to.
-  return clamp(angle(a, a.mark, mount?.height ?? a.spec.height * .7, RAILS.has(a.kind)), a.spec.air ? -1.3 : a.kind === 'sam' ? .3 : a.kind === 'bunker' ? -.3 : -.6, a.kind === 'bunker' ? .4 : 1.15);
+const over = (u: Actor) => elevation(u) + u.spec.height * .5;
+function tilt(a: Actor, now: number) {
+  const [low, high] = SWING[a.kind] ?? (a.spec.air ? [-1.3, 1.15] : [-.6, 1.15]), u = a.mark, beam = a.ray;
+  const height = mountsOf(a.kind, a.faction)?.[0].height ?? a.spec.height * .7;
+  if (u) return clamp(angle(a, u.x, over(u), u.z, height, HIGH[a.kind]), low, high);
+  // A laser that burns drones out of the sky.
+  return beam && beam.until > now ? clamp(angle(a, beam.x, beam.y, beam.z, height), low, high) : REST[a.kind] ?? 0;
 }
-// The same for a launcher that picks its own targets.
-const climb = (a: Actor) => a.flier ? clamp(angle(a, a.flier, racks[a.kind]?.height ?? a.spec.height * .7, true), .1, 1.15) : REST[a.kind] ?? 0;
+// The same for a weapon that picks its own targets.
+function climb(a: Actor, n: number) {
+  const u = a.kits[n - 1].target, post = a.kind === 'bastion';
+  if (!u) return post ? .5 : a.kind === 'ac130' ? SLOPE : 0;
+  const height = mountsOf(a.kind, a.faction)?.[n]?.height ?? a.spec.height * .7;
+  const [low, high] = post ? [.1, 1.15] : a.spec.air ? [-1.2, .2] : a.kind === 'xcb01' ? [-.1, .5] : [-.2, 1.25];
+  return clamp(angle(a, u.x, over(u), u.z, height, post ? LOFT : gunOf(a.spec, n).gun === 'naval' ? BOW : 0), low, high);
+}
+// Which tubes let go when a trigger is pulled for the `n`th time, and when.
+function log(m: Memory, a: Actor, weapon: number, n: number, now: number) {
+  const w = gunOf(a.spec, weapon), hatch = w.gun === 'cruise' ? .35 : 0, door = a.kind === 'mi171' && weapon ? Number(a.kits[0].turn < 0) : -1;
+  for (let i = 0; i < w.rounds; i++) m.shots[weapon][door >= 0 ? door : (w.rounds > 1 ? n * w.rounds + i : n) % LOG] = now + hatch + i * w.gap;
+}
 
 function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
+  const { kits } = a, abeam = a.kind === 'ac130' && a.mark ? clamp(shortTurn(heading(a, a.mark) - f.yaw - ABEAM), -.6, .6) : 0;
   if (m.at < 0 || f.now < m.at || f.now - m.at > 1.5) {
     m.at = f.now; m.x = x; m.z = z; m.yaw = f.yaw; m.facing = a.moving ? f.yaw : f.aim;
     m.speed = m.accel = m.turn = m.pitching = m.rolling = m.pitch = m.roll = 0;
-    m.run = Number(a.moving); m.fired = a.fired; m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0);
-    m.depth = Number(a.hidden); m.lift = a.posture; m.veil = 1 - a.posture; m.tilt = tilt(a); m.climb = climb(a); m.sky = a.sky; m.still = m.low = 0;
+    m.run = Number(a.moving); m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0); m.fired[0] = a.fired; m.rings[0] = abeam;
+    for (const [i, kit] of kits.entries()) { m.fired[i + 1] = kit.fired; m.rings[i + 1] = kit.turn; m.tilts[i + 1] = climb(a, i + 1); }
+    m.depth = Number(a.hidden); m.lift = a.posture; m.tilt = tilt(a, f.now); m.wet = Number(a.wading); m.still = m.low = m.drone = 0;
+    m.open = Number(a.kind === 'c4isr' && !a.moving);
     return 0;
   }
   const dt = Math.min(.1, f.now - m.at);
@@ -70,12 +99,19 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.left += step - track;
   m.right += step + track;
   m.x = x; m.z = z; m.yaw = f.yaw; m.at = f.now;
-  if (a.fired !== m.fired) {
-    m.shots[((a.fired % 12) + 12) % 12] = f.now;
-    m.fired = a.fired;
-    const push = SHOVE[a.kind] ?? 0, side = f.aim - f.yaw;
+  if (a.fired !== m.fired[0]) {
+    log(m, a, 0, a.fired, f.now);
+    m.fired[0] = a.fired;
+    // A gun that looks out to the side rocks the aircraft sideways.
+    const push = SHOVE[a.kind] ?? 0, side = a.kind === 'ac130' ? ABEAM : f.aim - f.yaw;
     m.pitching -= push * Math.cos(side);
     m.rolling += push * Math.sin(side);
+  }
+  for (const [i, kit] of kits.entries()) {
+    const n = i + 1;
+    if (kit.fired !== m.fired[n]) { log(m, a, n, kit.fired, f.now); m.fired[n] = kit.fired; }
+    m.rings[n] += shortTurn(kit.turn - m.rings[n]) * (1 - Math.exp(-dt * 22));
+    m.tilts[n] = towards(m.tilts[n], climb(a, n), dt, kit.target ? 12 : 3);
   }
   // Springs of the suspension, or the give of a hull in the air or on water.
   const stiff = a.spec.air ? 26 : 90, damp = a.spec.air ? 5 : 9;
@@ -89,19 +125,18 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   const engaged = !!a.target || f.now - a.lastFire < 1.4;
   m.run = towards(m.run, a.moving && Math.abs(m.speed) > .15 ? 1 : 0, dt, 11);
   m.aimed = towards(m.aimed, engaged && !a.digs.length ? 1 : 0, dt, engaged ? 15 : 7);
-  // Launchers follow an aircraft smoothly and sink back once the sky is clear.
-  m.tilt = towards(m.tilt, a.mark || !engaged ? tilt(a) : m.tilt, dt, a.mark ? 13 : 4);
-  m.climb = towards(m.climb, climb(a), dt, a.flier ? 11 : 3);
-  m.sky += shortTurn(a.sky - m.sky) * (1 - Math.exp(-dt * 22));
+  // Weapons follow a target smoothly and sink back once there is none.
+  m.tilt = towards(m.tilt, a.mark || a.ray || !engaged ? tilt(a, f.now) : m.tilt, dt, a.mark || a.ray ? 13 : 4);
+  m.rings[0] = towards(m.rings[0], abeam, dt, 7);
+  m.eye = towards(m.eye, a.mark ? clamp(shortTurn(heading(a, a.mark) - f.yaw), -2.6, 2.6) : .8 * Math.sin(f.now * .6 + a.id), dt, a.mark ? 8 : 2);
   m.dig = clamp(m.dig + (a.digging > 0 ? dt : -dt) / .5, 0, 1);
   m.depth = towards(m.depth, a.hidden ? 1 : 0, dt, 1.7);
   m.lift = towards(m.lift, a.posture, dt, 14);
-  // The disguise comes off while the crew runs to the guns.
-  m.veil = m.lift > .995 ? 0 : 1 - m.lift;
+  m.wet = clamp(m.wet + (a.wading ? dt : -dt) / .7, 0, 1);
   // Riflemen who hold their ground in a fight go down on one knee, every
   // other man, so a squad fires in two ranks.
   m.still = a.moving ? 0 : m.still + dt;
-  const kneels = (a.kind === 'lynx' || a.kind === 'ares') && a.id % 2 === 1 && !!a.target && m.still > .5;
+  const kneels = (a.kind === 'rifleman' || a.kind === 'marine') && a.id % 2 === 1 && !!a.target && m.still > .5;
   m.low = clamp(m.low + (kneels ? dt / .6 : -dt / (a.moving ? .25 : .5)), 0, 1);
   m.loaded = towards(m.loaded, a.reload < a.spec.cycle * .34 ? 1 : 0, dt, a.reload < a.spec.cycle * .34 ? 6 : 60);
   // A man on the move turns his body as far as it takes to hold the weapon on
@@ -149,7 +184,7 @@ function follow(p: Stance, track: Track, t: number) {
 // gun: x, y, z, pitch, yaw, roll. hands: free, x, y, z for left then right.
 const STAND = stance({ hip: [-.015, 0, 0, -.3, 0], chest: [.05, .1, 0], left: [.13, .09, .1, 0], right: [-.14, .09, -.09, 0],
   knees: [.25, 0, 1, -.25, 0, 1], gun: [-.05, .93, .22, .42, .62, 0] });
-type Style = { idle: Stance; run: Stance; aim: Stance; down?: Track; low?: Track; high?: Stance };
+type Style = { idle: Stance; run: Stance; aim: Stance; down?: Track; low?: Track };
 // Weight on the left foot, the right one sliding back, weapon in both hands.
 const DIP = stance({ hip: [-.2, -.03, .14, -.32, 0], chest: [.2, .05, 0], left: [.16, .09, .25, 0], right: [-.16, .13, -.3, .75],
   knees: [.22, .2, 1, -.24, -.3, 1], head: [.1, .05], gun: [-.12, .95, .24, .22, .2, .05] }, STAND);
@@ -178,44 +213,23 @@ const launcher: Style = {
     [1, stance({ ...KNEE, chest: [.05, -.2, 0], gun: [-.175, .925, .335, 0, 0, 0], head: [.03, .08] })],
   ],
 };
-const sniper: Style = {
-  idle: stance({ gun: [-.06, .9, .22, .3, .95, .1] }, STAND),
-  run: stance({ chest: [.2, .05, 0], gun: [-.06, .93, .25, -.2, 1.05, .1] }, STAND),
-  aim: stance({ gun: [-.09, 1.12, .23, 0, 0, 0] }, rifle.aim),
-  down: [
-    // Crouch and take the rifle in the right hand.
-    [.24, stance({ hip: [-.24, -.05, .34, -.25, 0], chest: [.3, .06, 0], left: [.16, .09, .24, 0], right: [-.16, .13, -.3, .85],
-      knees: [.3, .4, 1, -.26, -.4, 1], head: [.1, .05], gun: [-.17, .74, .3, .12, .16, .05], hands: [.55, .19, .42, .42, 0, 0, 0, 0] })],
-    // Both knees down, the left hand on the ground ahead.
-    [.48, stance({ hip: [-.41, -.14, .82, -.08, 0], chest: [.3, .04, 0], left: [.17, .12, -.5, 1.2], right: [-.17, .12, -.52, 1.2],
-      knees: [.2, -1, .5, -.2, -1, .5], head: [.12, .05], gun: [-.17, .4, .42, .04, .06, .03], hands: [1, .2, .05, .46, 0, 0, 0, 0] })],
-    // Kick the legs back and take the weight on that arm.
-    [.76, stance({ hip: [-.5, -.38, 1.28, 0, 0], chest: [-.1, 0, 0], left: [.24, .1, -1.0, 1.4], right: [-.2, .09, -.92, 1.35],
-      knees: [.5, -1, 0, -.4, -1, 0], head: [.05, .03], gun: [-.12, .27, .36, -.05, 0, 0], hands: [.9, .22, .05, .3, 0, 0, 0, 0] })],
-    // Flat on the ground behind the bipod with the legs spread.
-    [1, stance({ hip: [-.6, -.52, 1.5, 0, 0], chest: [-.24, 0, 0], left: [.3, .08, -1.18, 1.45], right: [-.26, .08, -1.16, 1.45],
-      knees: [.6, -1, 0, -.6, -1, 0], gun: [-.09, .235, .33, 0, 0, 0], head: [.02, .02] })],
-  ],
-};
-// Nobody shoots at an aircraft lying down.
-sniper.high = rifle.low![1][1];
-const hipfire: Style = {
-  idle: stance({ gun: [-.17, .84, .2, .3, .35, 0] }, STAND),
-  run: stance({ chest: [.16, .05, 0], gun: [-.17, .88, .22, .05, .5, 0] }, STAND),
-  aim: stance({ hip: [-.09, -.02, -.02, -.45, 0], chest: [-.02, 0, 0], left: [.18, .09, .24, 0], right: [-.21, .09, -.22, 0],
-    gun: [-.2, .87, .24, 0, 0, 0] }, STAND),
-};
 // Whoever was held prisoner carries what is left to them in both arms.
 const burden: Style = {
   idle: stance({ chest: [.08, .06, 0], head: [.06, .1], gun: [0, .86, .27, 0, 0, 0], hands: [1, .13, .86, .27, 1, -.13, .86, .27] }, STAND),
   run: stance({ chest: [.24, .02, 0], gun: [0, .92, .28, -.1, 0, 0], hands: [1, .13, .92, .28, 1, -.13, .92, .28] }, STAND),
   aim: stance({ gun: [0, .86, .27, 0, 0, 0], hands: [1, .13, .86, .27, 1, -.13, .86, .27] }, STAND),
 };
-const STYLES: Partial<Record<Kind, Style>> = { lynx: rifle, ares: rifle, scorpion: launcher, tyr: launcher, owl: sniper, vulcan: hipfire, captive: burden };
+const STYLES: Partial<Record<Kind, Style>> = { b41: launcher, javelin: launcher, captive: burden };
 // Kneeling over a hole with the weapon slung across the back.
 const DIG = stance({ hip: [-.41, -.06, .5, 0, 0], chest: [.62, 0, 0], left: [.15, .13, -.46, 1.2], right: [-.15, .13, -.44, 1.2],
   knees: [.15, -1, .6, -.15, -1, .6], head: [.75, 0], gun: [.02, .78, -.24, -.35, 1.3, 0], hands: [1, .13, .1, .5, 1, -.13, .1, .5] });
 const DIGGING: Track = [[.45, DIP], [1, DIG]];
+// In deep water a man swims on his front with the weapon pushed ahead of him,
+// and treads water upright with it held clear of the waves.
+const SWIM = stance({ hip: [-.72, -.16, 1.36, 0, 0], chest: [-.2, 0, 0], left: [.12, .02, -1.05, 1.3], right: [-.12, .02, -1.05, 1.3],
+  knees: [.2, -1, 0, -.2, -1, 0], head: [-.05, 0], gun: [-.12, .17, .5, -.1, .12, .1], hands: [1, .24, .06, .62, 0, 0, 0, 0] });
+const TREAD = stance({ hip: [-1, 0, .12, 0, 0], chest: [.02, 0, 0], left: [.17, -.86, .1, .5], right: [-.17, -.82, -.12, .7],
+  knees: [.4, 0, 1, -.4, 0, 1], gun: [-.09, .3, .27, -.12, .1, 0] });
 const FALLEN = [
   stance({ hip: [-.62, .1, -1.5, .3, .1], chest: [.05, .2, .1], left: [.2, .08, .86, -.7], right: [-.28, .09, .7, -.9],
     knees: [.8, 1, 0, -1, .8, 0], head: [-1.3, .5], gun: [-.62, .05, .1, 0, .9, 1.5], hands: [1, .62, .06, -.5, 1, -.5, .06, -.72] }),
@@ -295,11 +309,21 @@ class Soldier {
     p[HEAD + 1] += calm * .75 * Math.sin(t * .43) * Math.max(0, Math.sin(t * .27));
     if (style.down) follow(p, style.down, m.lift > .995 ? 1 : m.lift);
     if (style.low) follow(p, style.low, m.low);
-    if (style.high) blend(p, style.high, ease(clamp((m.tilt - .16) / .24, 0, 1)) * m.aimed * m.lift);
+    const swims = m.wet * m.run * (1 - .7 * m.aimed), beat = t * 8.5;
+    if (m.wet > 0) {
+      const w = ease(m.wet);
+      blend(p, TREAD, w);
+      blend(p, SWIM, w * m.run * (1 - .7 * m.aimed));
+      p[HIP] += w * .03 * Math.sin(t * 1.9);
+      p[LEFT + 1] += w * mix(.05, .11, swims) * Math.sin(beat); p[RIGHT + 1] -= w * mix(.05, .11, swims) * Math.sin(beat);
+      p[LEFT + 2] += w * (1 - swims) * .13 * Math.cos(beat * .6); p[RIGHT + 2] -= w * (1 - swims) * .13 * Math.cos(beat * .6);
+      // The free arm pulls through the water and comes forward above it.
+      p[HANDS + 2] += swims * .13 * Math.sin(t * 4.2); p[HANDS + 3] += swims * .3 * Math.cos(t * 4.2);
+      p[HIP + 4] += swims * .16 * Math.sin(t * 4.2);
+    }
     // Recoil shoves the weapon and the shoulder behind it.
-    const kick = a.kick * a.kick, heavy = this.kind === 'scorpion' || this.kind === 'tyr' ? 1.8 : this.kind === 'owl' ? 1.5 : .7;
+    const kick = a.kick * a.kick, heavy = this.kind === 'b41' || this.kind === 'javelin' ? 1.8 : .7;
     p[GUN + 2] -= .055 * kick * heavy; p[GUN + 3] -= .05 * kick * heavy; p[CHEST] -= .06 * kick * heavy;
-    if (this.kind === 'vulcan' && f.now - a.lastFire < .8) { p[CHEST] += .03 * Math.sin(f.now * 31); p[GUN + 3] += .02 * Math.sin(f.now * 43); }
     p[CHEST] -= .12 * Math.max(0, a.hit - .3);
     // The upper body twists towards the target, the legs keep their course.
     const twist = clamp(shortTurn(f.aim - m.facing), -1.25, 1.25);
@@ -314,7 +338,7 @@ class Soldier {
     let turned = twist * (1 - m.dig);
     // The weapon swings up or down about the shoulder and the back leans
     // after it, so the muzzle looks straight at the target.
-    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (f.dying ? 0 : 1);
+    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (1 - swims) * (f.dying ? 0 : 1);
     if (up) {
       const pivot = 1.18 + p[HIP], high = p[GUN + 1] - pivot, ahead = p[GUN + 2] - p[HIP + 1], sin = Math.sin(up), cos = Math.cos(up);
       p[GUN + 1] = pivot + high * cos + ahead * sin;
@@ -358,32 +382,44 @@ class Soldier {
 // Quick snap back and a slower return to battery.
 const recoil = (t: number, back = .05, out = .5) => t < 0 ? 0 : t < back ? t / back : Math.max(0, 1 - (t - back) / out) ** 2;
 
-// Where a round leaves a model: a point at rest, the part that carries it
-// and whether that part was modelled looking astern.
-type Outlet = { bone: number; at: Vec; astern: boolean; rise?: number };
+// Where a round leaves a model: a point at rest, the part that carries it and
+// the way it points there.
+type Outlet = { bone: number; at: Vec; way: Vec };
 export type Muzzle = { x: number; y: number; z: number; ux: number; uy: number; uz: number };
+// A barrel that runs back, or a round that sits in its rail or tube: which
+// weapon it belongs to, which of its tubes it is and how far back it is now.
+type Piece = { bone: number; arm: number; tube: number; of: number; way: Vec; back: number };
+const AHEAD: Vec = [0, 0, 1];
 
 export class Puppet {
   readonly arm: Armature;
   private soldier: Soldier | null = null;
   private body: number; private turret: number; private gun: number; private part: number;
-  private wheels: number[]; private belts: [number, number]; private barrels: number[]; private rounds: number[]; private jacks: number[];
+  private wheels: number[]; private belts: [number, number]; private rounds: number[]; private jacks: number[];
   private aerials: number[]; private spinners: number[]; private props: number[]; private dish: number;
   private at: Vec = [0, 0, 0];
   private named = new Map<string, number>();
-  private bore: number[]; private cell: number[];
-  private legs;
-  private outlets = new Map<string, Outlet>();
+  private marks: number[][]; private pipes: Piece[] = []; private loads: Piece[] = []; private rams: number[] = [];
+  private outlets = new Map<number, Outlet>();
   private tail: Vec = [0, 0, 0];
+  // How far the hull leans forward and to its right just now.
+  private nose = 0; private heel = 0;
   constructor(readonly rig: Rig, readonly kind: Kind, private ends: Ends, private spans: Spans = []) {
-    const arm = this.arm = new Armature(rig);
+    const arm = this.arm = new Armature(rig), { bones } = rig;
     this.body = rig.find('body'); this.turret = rig.find('turret'); this.gun = rig.find('gun'); this.part = rig.find('part');
     this.wheels = rig.series('w'); this.belts = [rig.find('beltL'), rig.find('beltR')];
-    this.barrels = rig.series('barrel'); this.rounds = rig.series('round'); this.jacks = rig.series('jack');
+    this.rounds = rig.series('round'); this.jacks = rig.series('jack'); this.rams = rig.series('ram');
     this.aerials = rig.series('aerial'); this.spinners = rig.series('rotor'); this.props = rig.series('prop'); this.dish = rig.find('dish');
-    this.bore = this.tubes(this.barrels); this.cell = this.tubes(this.rounds);
+    // Every tube of every weapon is marked in the model.
+    this.marks = [0, 1, 2].map(n => rig.series(`m${n}-`));
+    for (const [n, list] of this.marks.entries()) for (const [tube, i] of list.entries()) {
+      const pipe = bones[i].parent, load = rig.find(`load${n}-${tube}`), piece = { arm: n, tube, of: list.length, way: bones[i].d ?? AHEAD, back: 0 };
+      if (pipe >= 0 && /^(barrel|pipe)/.test(bones[pipe].name)) this.pipes.push({ ...piece, bone: pipe });
+      if (load >= 0) this.loads.push({ ...piece, bone: load });
+    }
+    // Whatever stands on the hull rocks along with it.
+    if (this.turret > this.body && this.body > 0 && !bones[this.turret].parent) bones[this.turret].parent = this.body;
     if (SPECS[kind].group === 0 && rig.find('hips') >= 0) this.soldier = new Soldier(arm, kind);
-    this.legs = kind === 'atlas' ? [arm.limb('thL', 'shL', 'ftL', 1), arm.limb('thR', 'shR', 'ftR', 1)] : [];
   }
   private bone(name: string) {
     let i = this.named.get(name);
@@ -409,290 +445,262 @@ export class Puppet {
     const dt = frozen ? 0 : observe(m, a, x, z, f);
     if (a.spec.size) { this.building(a, m, f, frozen, dt); return f.yaw; }
     if (this.soldier) { this.soldier.pose(a, m, f, dt); return m.facing; }
-    if (this.part >= 0) { arm.set(this.part, 0, 0, 0, 0, a.spec.air ? f.now * 31 : f.aim - f.yaw); return f.yaw; }
-    if (a.spec.air) this.flyer(a, m, f);
-    else if (a.kind === 'atlas') this.walker(a, m, f, dt);
-    else if (a.spec.group === 6) this.ship(a, m, f);
-    else this.vehicle(a, m, f);
+    if (a.spec.air) this.flyer(a, m, f, dt);
+    else if (a.spec.group === 6) this.ship(a, m, f, dt);
+    else this.vehicle(a, m, f, dt);
     // Barrels and rounds ride on the turret, so they come after it.
-    this.common(a, m, f);
+    this.common(a, m, f, dt);
     return a.spec.air ? f.aim : f.yaw;
   }
 
-  private outlet(faction: Faction, gun: Gun, tube: number, turret?: number): Outlet {
-    const { rig, kind, ends } = this, { bones } = rig;
-    const tip = (part: number, bone = bones[part].parent, astern = false): Outlet => ({ bone, at: ends[part][astern ? 1 : 0], astern });
-    const seat = (name: string, mount: Mount): Outlet => {
+  private outlet(faction: Faction, weapon: number, tube: number): Outlet {
+    const { rig, kind, ends } = this, { bones } = rig, weaponBone = rig.find('weapon');
+    const tip = (part: number, bone = bones[part].parent): Outlet => ({ bone, at: ends[part][0], way: AHEAD });
+    const seat = (name: string, mount: Mount, rise = 0): Outlet => {
       const n = tube % mount.side.length;
-      return { bone: Math.max(0, rig.find(name)), at: [mount.side[n], mount.height + (mount.rise?.[n] ?? 0), (mount.pivot ?? 0) + mount.forward + (mount.reach?.[n] ?? 0)], astern: false };
+      return { bone: Math.max(0, rig.find(name)), at: [mount.side[n], mount.height + (mount.rise?.[n] ?? 0), (mount.pivot ?? 0) + mount.forward + (mount.reach?.[n] ?? 0)], way: [0, Math.sin(rise), Math.cos(rise)] };
     };
-    const second = gun !== SPECS[kind].gun, weapon = rig.find('weapon');
-    if (weapon >= 0) return tip(weapon, weapon);
-    if (turret != null) return tip(this.bone('barrel' + (2 * turret + tube % 2)), this.bone('gun' + turret), !!bones[this.bone('turret' + turret)].k);
-    if (gun === 'drone' || gun === 'nova' || gun === 'bomb') return { bone: this.body, at: [tube % 2 ? .2 : -.2, -.3, 0], astern: false };
-    if (kind === 'atlas') return second ? seat(tube & 1 ? 'podL' : 'podR', racks.atlas!) : tip(rig.find(tube & 1 ? 'spinL' : 'spinR'));
-    if (kind === 'octopus' && second) return tip(rig.find('bow' + tube % 2));
-    if (kind === 'bastion') return second ? tip(this.rounds[tube * (this.rounds.length >> 1)] ?? this.part) : seat('ring', mounts.bastion!);
-    // Straight up through the deck.
-    if (gun === 'cruise') return { ...seat('body', racks.orca!), rise: Math.PI / 2 };
-    if (second && racks[kind]) return seat(kind === 'neptune' ? 'rack' : kind === 'njord' ? 'ring' : 'body', racks[kind]!);
-    if (kind === 'tower') return seat('gun', mounts.towers[faction]);
-    if (kind === 'sam') return { ...seat('gun', mounts.sam!), rise: REST.sam };
+    const list = this.marks[weapon].length ? this.marks[weapon] : this.marks[0];
+    if (list.length) { const i = list[tube % list.length]; return { bone: i, at: [...bones[i].at], way: bones[i].d ?? AHEAD }; }
+    if (weaponBone >= 0) return tip(weaponBone, weaponBone);
+    const mounts = mountsOf(kind, faction);
+    if (kind === 'bastion') return weapon ? tip(this.rounds[(tube & 1) * (this.rounds.length >> 1)] ?? this.part) : seat('ring', mounts![0]);
+    if (kind === 'tower') return seat('gun', mounts![0]);
+    if (kind === 'sam') return seat('gun', mounts![0], REST.sam);
     if (kind === 'bunker') return tip(rig.find('tube' + tube % 2));
-    for (const [list, order] of [[this.barrels, this.bore], [this.rounds, this.cell]] as const) if (list.length) {
-      const n = tube % list.length, k = order.indexOf(n);
-      return tip(list[k < 0 ? n : k]);
-    }
     if (this.gun >= 0) return tip(this.gun, this.gun);
-    const mount = mounts[kind as keyof typeof mounts] as Mount | undefined;
-    return mount ? seat(this.part >= 0 ? 'part' : 'body', mount) : { bone: Math.max(0, this.body), at: [0, SPECS[kind].height * .7, 0], astern: false };
+    return { bone: Math.max(0, this.body), at: [0, SPECS[kind].height * .7, 0], way: AHEAD };
   }
 
   // The mouth of a barrel in the pose just struck, in model space, and which
   // way it points. Recoil and an empty launch tube do not move it.
-  muzzle(faction: Faction, gun: Gun, tube: number, turret: number | undefined, out: Muzzle) {
-    const key = gun + tube + ',' + turret, { arm, at, tail } = this;
+  muzzle(faction: Faction, weapon: number, tube: number, out: Muzzle) {
+    const key = weapon * LOG + tube % LOG, { arm, at, tail } = this;
     let o = this.outlets.get(key);
-    if (!o) this.outlets.set(key, o = this.outlet(faction, gun, tube, turret));
-    const pivot = this.rig.bones[o.bone].at, x = o.at[0] - pivot[0], y = o.at[1] - pivot[1], z = o.at[2] - pivot[2];
+    if (!o) this.outlets.set(key, o = this.outlet(faction, weapon, tube));
+    const pivot = this.rig.bones[o.bone].at, [u, v, w] = o.way, back = this.pipes.find(p => p.arm === weapon && p.tube === tube % p.of)?.back ?? 0;
+    const x = o.at[0] - pivot[0] + u * back, y = o.at[1] - pivot[1] + v * back, z = o.at[2] - pivot[2] + w * back;
     arm.spot(o.bone, at, x, y, z);
-    arm.spot(o.bone, tail, x, y - Math.sin(o.rise ?? 0), z + (o.astern ? 1 : -1) * Math.cos(o.rise ?? 0));
+    arm.spot(o.bone, tail, x - u, y - v, z - w);
     out.x = at[0]; out.y = at[1]; out.z = at[2];
     out.ux = at[0] - tail[0]; out.uy = at[1] - tail[1]; out.uz = at[2] - tail[2];
     return out;
   }
 
-  // Which muzzle of the simulation each barrel or missile stands for. The
-  // nearest one wins, so a model may number its parts in any order.
-  private tubes(list: number[]) {
-    const mount = mounts[this.kind as keyof typeof mounts] as Mount | undefined, { bones } = this.rig;
-    if (!mount || !list.length) return [];
-    const cells = mount.cells, spots = cells ? Array.from({ length: list.length }, (_, n) => [(n % cells.row - (cells.row - 1) / 2) * cells.wide, Math.floor(n / cells.row) * cells.high]) :
-      mount.side.map((x, n) => [x, mount.rise?.[n] ?? 0]);
-    if (spots.length !== list.length) return [];
-    const low = Math.min(...list.map(i => bones[i].at[1])), floor = Math.min(...spots.map(s => s[1]));
-    return list.map(i => spots.reduce((best, s, n) => {
-      const d = Math.hypot(bones[i].at[0] - s[0], bones[i].at[1] - low - s[1] + floor);
-      return d < best[0] ? [d, n] : best;
-    }, [Infinity, 0])[1]);
-  }
-  // Seconds since a muzzle last fired. A volley runs through them in turn.
-  private since(m: Memory, f: Frame, tube: number, of: number) {
-    const [rounds, gap] = volley(this.kind);
+  // Seconds since a tube last let go. Those of a volley do so one by one.
+  private since(m: Memory, f: Frame, weapon: number, tube: number, of: number) {
     let t = Infinity;
-    for (let s = 0; s < 12; s++) if (rounds > 1 || s % of === tube) t = Math.min(t, f.now - m.shots[s]);
-    return t < tube * gap && rounds > 1 ? Infinity : t - (rounds > 1 ? tube * gap : 0);
+    for (let s = tube; s < LOG; s += of) {
+      const past = f.now - m.shots[weapon][s];
+      if (past >= 0 && past < t) t = past;
+    }
+    return t;
   }
 
-  private common(a: Actor, m: Memory, f: Frame) {
+  private common(a: Actor, m: Memory, f: Frame, dt: number) {
     const { arm } = this, { bones } = this.rig;
-    // The battleship runs its three houses in ship().
-    if (!a.turrets.length) for (const [n, i] of this.barrels.entries()) {
-      const many = this.barrels.length, t = this.since(m, f, this.bore[n] ?? n, many);
-      const back = recoil(t, .045, Math.min(.55, a.spec.cycle * many * .7)) * (bones[i].k ?? .2);
-      arm.set(i, 0, 0, -back);
-      arm.glow(i, .34 * Math.exp(-t * 3) * (a.spec.cycle > 1 ? 1 : .5));
+    for (const p of this.pipes) {
+      const { cycle, gun } = gunOf(a.spec, p.arm), t = this.since(m, f, p.arm, p.tube, p.of);
+      p.back = recoil(t, .045, Math.min(.55, cycle * p.of * .7)) * (bones[p.bone].k ?? .2);
+      arm.set(p.bone, -p.way[0] * p.back, -p.way[1] * p.back, -p.way[2] * p.back);
+      // The rails of a railgun stay hot for a while.
+      arm.glow(p.bone, gun === 'pulse' ? 1.3 * Math.exp(-t * 1.5) : .34 * Math.exp(-t * 3) * (cycle > 1 ? 1 : .5));
     }
     // A missile leaves its own tube empty until the next one slides in.
-    for (const [n, i] of this.rounds.entries()) {
-      const tube = this.cell[n], t = tube == null ? 0 : this.since(m, f, tube, this.rounds.length);
-      const wait = volley(this.kind)[0] > 1 ? .62 : this.rounds.length * .55;
-      const ready = tube == null ? m.loaded : t === Infinity ? 1 : clamp((t - a.spec.cycle * wait) / .35, 0, 1);
-      if (ready < .98) arm.set(i, 0, 0, 0, 0, 0, 0, Math.max(.001, ready));
+    for (const p of this.loads) {
+      const w = gunOf(a.spec, p.arm), t = this.since(m, f, p.arm, p.tube, p.of);
+      const ready = clamp((t - w.cycle * p.of / w.rounds * .55) / .35, 0, 1);
+      if (ready < .98) arm.set(p.bone, 0, 0, 0, 0, 0, 0, Math.max(.001, ready));
     }
     for (const i of this.aerials) arm.set(i, 0, 0, 0, clamp(m.pitch * 2.2 - m.speed * .02, -.4, .3) + .03 * Math.sin(f.now * 7 + i), 0, clamp(m.roll * 2.2, -.3, .3) + .025 * Math.sin(f.now * 5.3 + i));
-    if (this.dish >= 0) arm.set(this.dish, 0, 0, 0, 0, f.now * 1.6 + a.id);
+    if (this.dish >= 0) {
+      // Search radars go round and round. One that lays guns looks ahead as
+      // soon as they have a target, and the panel has a drive of its own.
+      if (a.kind === 'c4isr') this.outpost(a, m, f, dt);
+      else if (a.kind === 'shilka' && m.aimed > .3) m.dish -= shortTurn(m.dish) * (1 - Math.exp(-dt * 7));
+      else m.dish += dt * (a.kind === 'shilka' ? 2.6 : 1.6);
+      arm.set(this.dish, 0, 0, 0, 0, m.dish);
+    }
     for (const i of this.jacks) arm.set(i, 0, -(bones[i].k ?? .2) * dug(m.lift), 0);
+    // Charges on the stern are gone once they have been laid.
+    if (a.kind === 'cb90') for (let i = a.mines; i < 4; i++) arm.hide(this.bone('charge' + i));
   }
 
-  // The bearing and elevation of the main weapon. `lean` is how far the body
-  // that carries it has pitched forward.
-  private lay(a: Actor, m: Memory, yaw: number, lean = 0) {
-    const { arm } = this, raise = RAISE[a.kind], up = this.jacks.length ? raised(m.lift) : ease(clamp(m.lift, 0, 1));
-    const pitch = raise != null ? -raise * up : a.kind === 'artemis' ? -m.tilt * up : -m.tilt - lean;
-    if (this.turret >= 0) arm.set(this.turret, 0, 0, 0, 0, yaw);
-    if (this.gun >= 0) arm.set(this.gun, 0, 0, 0, pitch, this.turret >= 0 ? 0 : yaw);
+  // The radar of a command post stands up and searches as soon as it halts,
+  // and its drone goes up. On the march both of them ride flat on the roof.
+  private outpost(a: Actor, m: Memory, f: Frame, dt: number) {
+    const { arm } = this, off = shortTurn(m.dish), drone = this.bone('drone'), wreck = !!f.dying;
+    if (a.moving) m.dish = Math.abs(off) > .04 ? off - Math.sign(off) * Math.min(Math.abs(off), dt * 3.6) : 0;
+    else if (m.open > .97) m.dish += dt * 1.1;
+    if (!a.moving || Math.abs(off) < .05) m.open = clamp(m.open + (a.moving ? -dt : dt) / 1.1, 0, 1);
+    arm.set(this.bone('panel'), 0, 0, 0, -1.42 * (1 - ease(m.open)));
+    m.drone = clamp(m.drone + (m.still > 1.6 && !wreck ? dt : -dt) / 1.5, 0, 1);
+    const up = ease(m.drone), wide = up * up, t = f.now * .55 + a.id;
+    arm.set(drone, wide * .95 * Math.sin(t), up * 1.25 + wide * .06 * Math.sin(f.now * 2.3), wide * (.25 + .8 * Math.cos(t)), wide * .1 * Math.sin(t), up * (t + Math.PI / 2) % (Math.PI * 2), -wide * .16);
+    for (let i = 0; i < 4; i++) arm.set(this.bone('spin' + i), 0, 0, 0, 0, m.drone > 0 ? f.now * (i % 2 ? -41 : 41) : 0);
   }
 
-  private vehicle(a: Actor, m: Memory, f: Frame) {
-    const { arm } = this, { bones } = this.rig, wreck = f.dying, blown = clamp(wreck / .9, 0, 1);
-    const hum = wreck ? 0 : this.props.length ? .045 + .03 * Math.sin(f.now * 2.1 + a.id) : .005 * Math.sin(f.now * 38 + a.id) + .012 * Math.min(1, Math.abs(m.speed) / 2) * Math.sin((m.left + m.right) * 1.9);
-    // On its outriggers the hull stands a hand higher.
-    const jacked = this.jacks.length ? .05 * clamp((m.lift - .2) / .2, 0, 1) : 0;
-    arm.set(this.body, 0, hum + jacked, 0, m.pitch + (wreck ? -.05 : 0), 0, m.roll + (wreck ? .06 * (a.id % 2 ? 1 : -1) : 0));
+  // How far the deck dips on a bearing off the bow.
+  private lean(yaw: number) { return this.nose * Math.cos(yaw) - this.heel * Math.sin(yaw); }
+
+  // The bearing and elevation of the main weapon.
+  private lay(a: Actor, m: Memory, f: Frame) {
+    const { arm } = this, raise = RAISE[a.kind], turn = shortTurn(f.aim - f.yaw);
+    if (raise != null) {
+      // The clamp lets go of the barrel, it rises, and only then it comes round.
+      const lift = raise * raised(m.lift);
+      arm.set(this.turret, 0, 0, 0, 0, turn * ease(clamp((m.lift - .24) / .5, 0, 1)));
+      arm.set(this.gun, 0, 0, 0, -lift);
+      arm.set(this.bone('lock'), 0, 0, 0, -1.5 * ease(clamp(m.lift / .3, 0, 1)));
+      this.push(lift);
+      return;
+    }
+    const [low, high] = SWING[a.kind] ?? [-.6, 1.15], rise = clamp(m.tilt + this.lean(turn), low, high);
+    const both = [this.turret, this.gun, this.bone('hood0'), this.bone('turret2'), this.bone('gun2'), this.bone('hood1')];
+    for (let i = 0; i < 6; i += 3) {
+      if (both[i] >= 0) arm.set(both[i], 0, 0, 0, 0, turn);
+      if (both[i + 1] >= 0) arm.set(both[i + 1], 0, 0, 0, -rise, both[i] >= 0 ? 0 : turn);
+      // Stealth housings open over the gun before it fires.
+      if (both[i + 2] >= 0) arm.set(both[i + 2], 0, 0, 0, -.5 * ease(m.open) - rise);
+    }
+  }
+  // Hydraulic rams between the carriage and the barrel. The shell turns about
+  // its foot and the rod about its head, so they stay in line at any height.
+  private push(lift: number) {
+    const { bones } = this.rig, t = bones[this.gun].at, cos = Math.cos(lift), sin = Math.sin(lift);
+    for (const [n, i] of this.rams.entries()) {
+      const a = bones[i].at, rod = this.bone('rod' + n), b = bones[rod].at;
+      const y = b[1] - t[1], z = b[2] - t[2], turned = Math.atan2(b[1] - a[1], b[2] - a[2]) - Math.atan2(t[1] + y * cos + z * sin - a[1], t[2] + z * cos - y * sin - a[2]);
+      this.arm.set(i, 0, 0, 0, turned);
+      this.arm.set(rod, 0, 0, 0, turned + lift);
+    }
+  }
+
+  // Weapons on a ring of their own, on the hull or on top of the turret.
+  private rings(a: Actor, m: Memory, f: Frame) {
+    const { arm } = this, { bones } = this.rig;
+    for (let n = 1; n <= a.kits.length; n++) {
+      const ring = this.bone('ring' + n), tilt = this.bone('tilt' + n), turn = m.rings[n];
+      if (tilt < 0) continue;
+      const aloft = ring >= 0 && bones[ring].parent === this.turret && this.turret >= 0;
+      if (a.kind === 'ac130') {
+        const yaw = clamp(shortTurn(turn - ABEAM), -.7, .7);
+        arm.set(ring, 0, 0, 0, 0, yaw);
+        arm.set(tilt, 0, 0, 0, 0, 0, clamp(m.tilts[n] + this.lean(ABEAM), -1.2, .1) - SLOPE);
+      } else {
+        if (ring >= 0) arm.set(ring, 0, 0, 0, 0, shortTurn(turn - (aloft ? f.aim - f.yaw : 0)));
+        arm.set(tilt, 0, 0, 0, -clamp(m.tilts[n] + this.lean(ring < 0 ? f.aim - f.yaw : turn), -1.2, 1.3));
+      }
+    }
+  }
+  // The gunners at the doors of a transport look out to their own side.
+  private doors(a: Actor, m: Memory, dt: number) {
+    const { target, turn } = a.kits[0];
+    for (const [i, name] of ['1', '1R'].entries()) {
+      const side = i ? -1 : 1, mine = !!target && (turn >= 0) === (side > 0), yaw = mine ? side * clamp(turn * side, .25, 2.9) : side * Math.PI / 2;
+      m.doors[i] = towards(m.doors[i], yaw, dt, mine ? 14 : 4);
+      this.arm.set(this.bone('ring' + name), 0, 0, 0, 0, m.doors[i]);
+      this.arm.set(this.bone('tilt' + name), 0, 0, 0, mine ? -clamp(m.tilts[1] + this.lean(m.doors[i]), -1.2, .3) : .12);
+    }
+  }
+
+  private vehicle(a: Actor, m: Memory, f: Frame, dt: number) {
+    const { arm } = this, { bones } = this.rig, wreck = f.dying, blown = clamp(wreck / .9, 0, 1), wet = ease(m.wet);
+    const hum = wreck ? 0 : (.005 * Math.sin(f.now * 38 + a.id) + .012 * Math.min(1, Math.abs(m.speed) / 2) * Math.sin((m.left + m.right) * 1.9)) * (1 - wet);
+    // On its outriggers the hull stands a hand higher. In the water it floats
+    // with the deck just clear and the bow up as it pushes on.
+    const jacked = this.jacks.length ? .05 * clamp((m.lift - .2) / .2, 0, 1) : 0, t = f.now * 1.5 + a.id * 1.3;
+    this.nose = m.pitch + (wreck ? -.05 : 0) + wet * (.02 * Math.sin(t * .8 + 1) - .05 * m.run);
+    this.heel = m.roll + (wreck ? .06 * (a.id % 2 ? 1 : -1) : 0) + wet * .03 * Math.sin(t * .73);
+    const sunk = wet * (.4 + .03 * Math.sin(t));
+    arm.set(this.body, 0, hum + jacked - sunk, 0, this.nose, 0, this.heel);
     for (const i of this.wheels) {
       const { at, r = .3, k = 0 } = bones[i], roll = (at[0] > 0 ? m.left : m.right) / r;
-      const bump = wreck ? 0 : .014 * Math.sin(roll * 1.3 + i * 2) * Math.min(1, Math.abs(m.speed) / 2);
-      arm.set(i, 0, bump, 0, roll, k * clamp(m.turn * (m.speed < -.1 ? -.45 : .45), -.55, .55));
+      const bump = wreck ? 0 : .014 * Math.sin(roll * 1.3 + i * 2) * Math.min(1, Math.abs(m.speed) / 2) * (1 - wet);
+      arm.set(i, 0, bump - sunk, 0, roll, k * clamp(m.turn * (m.speed < -.1 ? -.45 : .45), -.55, .55));
     }
-    for (const [n, i] of this.belts.entries()) if (i >= 0) arm.belt(i, wrap((n ? m.right : m.left) / (bones[i].r ?? .15)));
-    this.lay(a, m, shortTurn(f.aim - f.yaw));
+    for (const [n, i] of this.belts.entries()) if (i >= 0) { arm.set(i, 0, -sunk); arm.belt(i, wrap((n ? m.right : m.left) / (bones[i].r ?? .15))); }
+    this.lay(a, m, f);
+    this.rings(a, m, f);
     if (blown > 0 && this.turret >= 0) {
       // The ammunition throws the turret clear.
       const up = 2.3 * Math.sin(Math.PI * Math.min(1, blown * 1.04)), side = a.id % 2 ? 1 : -1;
       arm.set(this.turret, side * .5 * blown, Math.max(up, -.12), -.45 * blown, .5 * Math.sin(blown * 3.1) + .16 * blown, f.aim - f.yaw + blown * 1.7 * side, .34 * blown * side);
     }
-    const guard = this.bone('sentry');
-    if (guard >= 0) arm.set(guard, 0, 0, 0, 0, .9 * Math.sin(f.now * .7 + a.id));
-    const spin = this.bone('drum');
-    if (spin >= 0) { m.spin += (f.now - a.lastFire < .4 ? .55 : 0); arm.set(spin, 0, 0, 0, 0, 0, m.spin); }
-    // A hovercraft rides on air and is pushed by propellers.
-    for (const [n, i] of this.props.entries()) arm.set(i, 0, 0, 0, 0, 0, f.now * (13 + 9 * clamp(m.speed / 4, 0, 1)) * (n % 2 ? -1 : 1));
-    const shield = this.bone('screen');
-    if (shield >= 0) arm.set(shield, 0, 0, 0, 0, f.now * 2.4);
+    if (a.kind === 'bradley') for (const i of [0, 1]) {
+      // The launchers of the active protection system jump as they throw.
+      const kick = recoil(a.nextSpecial > 0 ? f.now - a.nextSpecial + 8 : Infinity, .04, .7);
+      arm.set(this.bone('fist' + i), 0, -.05 * kick, 0, -.35 * kick, (i ? -1 : 1) * (.5 * Math.sin(f.now * .8 + a.id) * (1 - m.aimed)));
+    }
   }
 
-  private flyer(a: Actor, m: Memory, f: Frame) {
-    const { arm } = this, { bones } = this.rig, jet = a.spec.group === 4, big = a.kind === 'leviathan' || a.kind === 'seraphim';
+  private flyer(a: Actor, m: Memory, f: Frame, dt: number) {
+    const { arm } = this, { bones } = this.rig, jet = a.spec.group === 4, big = a.kind === 'vuc2' || a.kind === 'ac130';
     const v = clamp(m.speed / Math.max(.5, a.spec.speed / f.fit), -1, 1), fall = f.dying;
     // Nose up in a climb and in the flare, and up on the wheels it is level.
     const aloft = jet ? clamp(1 + a.lift / 4.11, 0, 1) : 1;
-    if (jet) m.tip = towards(m.tip, clamp(a.vario * (a.vario > 0 ? .1 : .035), -.12, .36), 1 / 60, 6);
+    if (jet) m.tip = towards(m.tip, clamp(a.vario * (a.vario > 0 ? .1 : .035), -.12, .36), dt, 6);
     const pitch = a.landed ? 0 : jet ? (a.target ? .07 : .02) * aloft - m.tip : big ? .05 * v + .012 * Math.sin(f.now * .7 + a.id) : .24 * v + .02 * Math.sin(f.now * 1.5 + a.id);
     const roll = a.landed ? 0 : clamp(-m.turn * (jet ? .46 * aloft : big ? .16 : .24), -.75, .75) + (jet ? 0 : .022 * Math.sin(f.now * 1.9 + a.id * 2));
-    arm.set(this.body, 0, 0, 0, pitch + m.pitch + fall * .7, fall * (big ? .5 : 2.6), roll + fall * (a.id % 2 ? .8 : -.8));
+    this.nose = pitch + m.pitch; this.heel = roll + m.roll;
+    arm.set(this.body, 0, 0, 0, this.nose + fall * .7, fall * (big ? .5 : 2.6), this.heel + fall * (a.id % 2 ? .8 : -.8));
     for (const [n, i] of this.spinners.entries()) {
       // Main rotors turn level, tail rotors turn sideways.
       const w = (f.now * 23 + n) * (n % 2 ? -1 : 1);
       if (bones[i].k) arm.set(i, 0, 0, 0, w * 1.4); else arm.set(i, 0, 0, 0, 0, w);
     }
-    for (const [n, i] of this.props.entries()) arm.set(i, 0, 0, 0, 0, 0, f.now * (9 + 9 * Math.abs(v)) * (n % 2 ? -1 : 1));
-    // Ducts and nozzles lean into the direction of travel.
-    for (let n = 0; n < 4; n++) {
-      const duct = this.bone('duct' + n), vane = this.bone('vane' + n);
-      if (duct >= 0) arm.set(duct, 0, 0, 0, jet ? 0 : v * (bones[duct].k ?? .5) - pitch * .5, 0, -roll * .4);
-      if (vane >= 0) arm.set(vane, 0, 0, 0, bones[vane].k ? clamp(-m.turn * .25 * bones[vane].k!, -.4, .4) : 0, bones[vane].k ? 0 : clamp(-m.turn * .7, -.45, .45));
+    for (const [n, i] of this.props.entries()) arm.set(i, 0, 0, 0, 0, 0, f.now * (a.kind === 'ac130' ? 27 : 15 + 9 * Math.abs(v)) * (n % 2 ? -1 : 1));
+    if (a.kind === 'ac130') {
+      arm.set(this.turret, 0, 0, 0, 0, m.rings[0]);
+      arm.set(this.gun, 0, 0, 0, 0, 0, clamp(m.tilt + this.lean(ABEAM), -1.2, .1) - SLOPE);
     }
-    this.lay(a, m, 0, pitch + m.pitch);
-    const target = a.target, eye = this.bone('eye');
-    if (eye >= 0) arm.set(eye, 0, 0, 0, .35 * m.aimed + .12 * Math.sin(f.now * .8), target ? 0 : .8 * Math.sin(f.now * .6 + a.id));
-    for (const [side, name] of [[1, 'sideL'], [-1, 'sideR']] as const) {
-      const i = this.bone(name);
-      if (i < 0) continue;
-      let yaw = side * (.35 + .3 * Math.sin(f.now * .5 + a.id)), tilt = .25;
-      if (target) {
-        const [x, y, z] = bones[i].at, sin = Math.sin(f.aim), cos = Math.cos(f.aim);
-        const dx = target.x - (a.x + x * cos + z * sin), dz = target.z - (a.z - x * sin + z * cos);
-        yaw = clamp(shortTurn(Math.atan2(dx, dz) - f.aim) * side, -.5, 2.6) * side;
-        tilt = clamp(Math.atan2(elevation(a) + y - elevation(target) - 1, Math.hypot(dx, dz)), -.6, 1);
-      }
-      arm.set(i, 0, 0, 0, tilt, yaw);
-    }
+    if (a.kind === 'mi171') this.doors(a, m, dt); else this.rings(a, m, f);
+    const eye = this.bone('eye');
+    if (eye >= 0) arm.set(eye, 0, 0, 0, .35 * m.aimed + .12 * Math.sin(f.now * .8), m.eye);
     const gear = this.bone('gear'), burner = this.bone('burner'), bay = this.bone('bayL');
-    if (gear >= 0 && !a.landed && a.lift > -2.6) arm.hide(gear);
+    if (gear >= 0 && (jet || big) && !a.landed && a.lift > -2.6) arm.hide(gear);
     if (burner >= 0) arm.glow(burner, (a.landed || a.leg === 'bench' ? 0 : a.leg === 'spool' ? 2.2 * clamp(1 - (a.legAt - f.now) / .5, 0, 1) :
       a.leg === 'run' ? 2.6 : a.leg === 'final' ? .5 : 1.6) * (1 + .22 * Math.sin(f.now * 47)));
     if (bay >= 0) {
-      const wait = a.nextSpecial - f.now, open = a.nextSpecial > 0 && (wait < .5 && m.aimed > .5 || wait > (a.kind === 'leviathan' ? 6.6 : 10.4));
-      m.open = towards(m.open, open || jet && f.now - a.lastFire < .8 ? 1 : 0, 1 / 60, 7);
+      // The doors open just before a launch and shut right after it.
+      const open = f.now - a.lastFire < .75 || !!a.target && a.reload < .3 && !a.landed && aloft === 1;
+      m.open = towards(m.open, open ? 1 : 0, dt, open ? 16 : 6);
       arm.set(bay, 0, 0, 0, 0, 0, m.open * 1.5); arm.set(this.bone('bayR'), 0, 0, 0, 0, 0, -m.open * 1.5);
     }
   }
 
-  private ship(a: Actor, m: Memory, f: Frame) {
+  private ship(a: Actor, m: Memory, f: Frame, dt: number) {
     const { arm } = this, t = f.now * 1.1 + a.id * 1.3, size = a.box.length, way = clamp(m.speed / Math.max(.5, a.spec.speed), -1, 1);
-    const sinking = clamp(f.dying / 3.4, 0, 1), sub = a.kind === 'orca';
+    const sinking = clamp(f.dying / 3.4, 0, 1), sub = a.kind === 'kilo';
     const dive = sub ? .62 * m.depth : 0, plane = size < 2.2 ? .1 : .025;
-    arm.set(this.body, 0, .045 * Math.sin(t) - dive - sinking ** 2 * (1.4 + size * .5) + Math.max(0, way) * plane, 0,
-      m.pitch * .6 - way * plane + .03 * Math.sin(t * .8 + 1) * 1.6 / size - sinking * .42, 0,
-      m.roll * .8 + clamp(m.turn * way * .3, -.2, .2) + .05 * Math.sin(t * .73) * Math.min(1, 2.4 / size) + sinking * .7 * (a.id % 2 ? 1 : -1));
+    this.nose = m.pitch * .6 - way * plane + .03 * Math.sin(t * .8 + 1) * 1.6 / size - sinking * .42;
+    this.heel = m.roll * .8 + clamp(m.turn * way * .3, -.2, .2) + .05 * Math.sin(t * .73) * Math.min(1, 2.4 / size) + sinking * .7 * (a.id % 2 ? 1 : -1);
+    arm.set(this.body, 0, .045 * Math.sin(t) - dive - sinking ** 2 * (1.4 + size * .5) + Math.max(0, way) * plane, 0, this.nose, 0, this.heel);
     for (const [n, i] of this.props.entries()) arm.set(i, 0, 0, 0, 0, 0, f.now * (4 + 16 * Math.abs(way)) * (n % 2 ? -1 : 1));
-    for (const [i, gun] of a.turrets.entries()) {
-      const house = this.bone('turret' + i), barrel = this.bone('gun' + i);
-      const target = gun.target, far = target ? Math.hypot(target.x - a.x, target.z - a.z) : 0;
-      // A house modelled looking astern turns and lifts the other way round.
-      const back = this.rig.bones[house].k ?? 0, flip = back ? -1 : 1;
-      arm.set(house, 0, 0, 0, 0, gun.turn - back);
-      arm.set(barrel, 0, 0, 0, target ? -clamp(far * .014, 0, .42) * flip : 0);
-      const fired = gun.kick ? (1 - gun.kick) / 3 : Infinity, gap = volley(a.kind)[1];
-      for (let k = 0; k < 2; k++) {
-        const pipe = this.bone('barrel' + (2 * i + k)), t = fired - k * gap;
-        arm.set(pipe, 0, 0, -recoil(t < 0 ? Infinity : t, .045, .5) * (this.rig.bones[pipe].k ?? .3));
-        arm.glow(pipe, t < 0 || !gun.kick ? 0 : .34 * Math.exp(-t * 3));
-      }
-    }
-    if (!a.turrets.length) this.lay(a, m, shortTurn(f.aim - f.yaw));
-    if (a.kind === 'octopus') this.unmask(a, m, f);
-    const mast = this.bone('mast');
-    if (mast >= 0) arm.set(mast, 0, .5 * m.depth, 0, 0, .8 * Math.sin(f.now * .5 + a.id));
+    if (!sub) m.open = towards(m.open, a.target || f.now - a.lastFire < 1.5 ? 1 : 0, dt, 5);
+    this.lay(a, m, f);
+    this.rings(a, m, f);
+    if (!sub) return;
+    arm.set(this.bone('mast'), 0, .5 * m.depth, 0, 0, .8 * Math.sin(f.now * .5 + a.id));
     // The lid of a launch cell flies open, lets its missile out and shuts.
-    if (sub) for (let i = 0; i < 4; i++) {
-      const lid = this.bone('lid' + i), t = i === a.missileBarrel && a.missileReload ? a.spec.cycle / a.spec.cruise!.rate - a.missileReload : Infinity;
-      if (lid >= 0) arm.set(lid, 0, 0, 0, 0, 0, (i % 2 ? -1 : 1) * 2 * ease(clamp(t / .26, 0, 1)) * (1 - ease(clamp((t - 1.3) / .7, 0, 1))));
+    for (let i = 0; i < 4; i++) {
+      let left = -Infinity;
+      for (let s = i; s < LOG; s += 4) left = Math.max(left, m.shots[1][s]);
+      const past = f.now - left + .35;
+      arm.set(this.bone('lid' + i), 0, 0, 0, 0, 0, (i % 2 ? 1 : -1) * 2 * ease(clamp(past / .26, 0, 1)) * (1 - ease(clamp((past - 1.5) / .7, 0, 1))));
     }
-    // A second weapon turns on a ring of its own: torpedo tubes, or missiles
-    // that also climb after their aircraft.
-    const ring = this.bone('ring'), rack = this.bone('rack');
-    if (ring >= 0) arm.set(ring, 0, 0, 0, 0, shortTurn(m.sky - f.yaw));
-    if (rack >= 0) arm.set(rack, 0, 0, 0, -m.climb);
-  }
-
-  private walker(a: Actor, m: Memory, f: Frame, dt: number) {
-    const { arm, at } = this, { bones } = this.rig, [left, right] = this.legs;
-    if (!left || !right) return;
-    const hip = bones[left.upper].at, foot = bones[left.end].at, length = 3.1, planted = .62, half = planted * length / 2;
-    m.cycle = wrap(m.cycle + m.speed * dt / length);
-    const swing = Math.sin(m.cycle * 2 * Math.PI + .9), run = m.run, fall = clamp(f.dying / 1, 0, 1), t = f.now + a.id;
-    const kick = a.kick * a.kick, crouch = .06 + .05 * run * Math.cos(m.cycle * 4 * Math.PI) + (1 - run) * .012 * Math.sin(t * 1.4) + fall * fall * hip[1] * .62;
-    arm.set(this.bone('hips'), .07 * swing * run, -crouch, -.03 * kick, .04 * run, -.1 * swing * run, .035 * swing * run + fall * .25);
-    arm.set(this.bone('chest'), 0, 0, 0, .03 * run - .035 * kick + m.pitch + fall * .5, f.aim - f.yaw + .1 * swing * run, 0);
-    for (const [i, leg] of [left, right].entries()) {
-      const p = wrap(m.cycle + i * .5), side = i ? -1 : 1;
-      let y = foot[1], z = side * .22 * (1 - run), pitch = 0;
-      if (p < planted) z += run * (half - 2 * half * p / planted);
-      else {
-        const s = (p - planted) / (1 - planted);
-        y += run * .5 * Math.sin(Math.PI * s);
-        z += run * (-half + 2 * half * ease(s));
-        pitch = run * .5 * Math.sin(Math.PI * s) * (1 - 1.5 * s);
-      }
-      arm.reach(leg, side * Math.abs(foot[0]), y, z, side * .15, .1, 1, at);
-      arm.put(leg.end, at[0], at[1], at[2], pitch, side * .06);
-    }
-    const pitch = mix(.32, -clamp(m.tilt, -.7, .9), m.aimed);
-    if (f.now - a.lastFire < .5) m.spin += dt * 34;
-    for (const [i, name] of ['armL', 'armR'].entries()) {
-      const shot = i !== (a.fired & 1) ? kick : 0;
-      arm.set(this.bone(name), 0, 0, -.14 * shot, pitch + (i ? -1 : 1) * .05 * swing * run + fall * .7);
-      arm.set(this.bone(i ? 'spinR' : 'spinL'), 0, 0, 0, 0, 0, m.spin);
-      arm.glow(this.bone(i ? 'spinR' : 'spinL'), Math.exp(-(f.now - a.lastFire) * 2) * (shot ? .7 : .2));
-    }
-    // The shoulder pods open whenever an aircraft may come into reach.
-    m.open = towards(m.open, a.missileReload > 0 || a.flier ? 1 : 0, dt, 6);
-    for (const name of ['podL', 'podR']) arm.set(this.bone(name), 0, 0, 0, -m.climb, shortTurn(m.sky - f.aim));
-    arm.set(this.bone('lidL'), 0, 0, 0, -1.7 * m.open); arm.set(this.bone('lidR'), 0, 0, 0, -1.7 * m.open);
-    arm.set(this.bone('head'), 0, 0, 0, 0, (1 - m.aimed) * .5 * Math.sin(t * .6), 0);
-  }
-
-  // A fishing boat drops its boards, nets and wheelhouse, and the bridge and
-  // the bow gun of a warship come up from below.
-  private unmask(a: Actor, m: Memory, f: Frame) {
-    const { arm } = this, show = 1 - m.veil;
-    const drop = (name: string, from: number, sink: number, side = 0, fold = 0) => {
-      const t = ease(clamp((show - from) / .6, 0, 1)), i = this.bone(name);
-      if (t > .985) arm.hide(i); else arm.set(i, side * t * .5, -sink * t * t, 0, fold * t, 0, -side * t * .9, 1, 1 - .6 * t, 1);
-    };
-    const rise = ease(clamp((show - .3) / .7, 0, 1));
-    drop('boardL', 0, .9, 1); drop('boardR', .06, .9, -1);
-    drop('mask1', .1, .7); drop('mask0', .22, 1.1); drop('mask2', .02, .3, 0, -1.4);
-    arm.set(this.bone('cover'), 0, 0, 0, -1.9 * ease(clamp(show / .7, 0, 1)), 0, 0, m.veil > .02 ? 1 : 0);
-    arm.set(this.bone('bridge'), 0, -.25 * (1 - rise), 0, 0, 0, 0, .82 + .18 * rise, .06 + .94 * rise, .82 + .18 * rise);
-    const turn = shortTurn(f.aim - f.yaw) * rise, fired = this.since(m, f, 0, 1);
-    arm.set(this.bone('fore'), 0, -.3 * (1 - rise), 0, 0, turn, 0, .6 + .4 * rise, .1 + .9 * rise, .6 + .4 * rise);
-    arm.set(this.bone('foregun'), 0, 0, -.7 * (1 - rise), -.12 * m.aimed - .05 * rise);
-    for (const [i, delay] of BOW_GUNS.entries()) arm.set(this.bone('bow' + i), 0, 0, -.22 * recoil(fired === Infinity ? fired : fired - delay, .045, .5));
   }
 
   // Torpedo ring and missile launcher look for their own targets.
   private bastion(a: Actor, m: Memory, f: Frame) {
-    const { arm } = this, t = f.now * .9 + a.id;
+    const { arm } = this, t = f.now * .9 + a.id, kit = a.kits[0];
     arm.set(this.body, 0, .05 * Math.sin(t), 0, .012 * Math.sin(t * .8), 0, .014 * Math.sin(t * .63 + 1));
     arm.set(this.bone('ring'), 0, 0, 0, 0, f.aim - f.yaw);
-    arm.set(this.part, 0, 0, 0, 0, m.sky - f.yaw);
-    arm.set(this.gun, 0, 0, 0, a.build ? 0 : -m.climb - .03 * Math.sin(f.now * .7 + a.id));
+    arm.set(this.part, 0, 0, 0, 0, m.rings[1]);
+    arm.set(this.gun, 0, 0, 0, a.build ? 0 : -m.tilts[1] - .03 * Math.sin(f.now * .7 + a.id));
     arm.set(this.dish, 0, 0, 0, 0, f.now * 1.4);
     // The cell that has just fired stays empty for a moment.
-    if (a.missileReload > .5) arm.hide(this.rounds[a.missileBarrel * (this.rounds.length >> 1)] ?? -1);
+    if (kit.reload > .5) arm.hide(this.rounds[(kit.fired & 1) * (this.rounds.length >> 1)] ?? -1);
   }
 
   // The top of the model at a tier, and how far the works on it have come.

@@ -14,17 +14,17 @@ export function arrive(a: Actor) {
 // Half-width and half-length of the solid body in model space. Exclude
 // muzzle overhangs, antennae and the swept disc of a rotor.
 const dimensions: Record<Mover, [number,number]> = {
-  lynx:[.47,.46], scorpion:[.53,.61], owl:[.57,.59],
-  ares:[.52,.48], tyr:[.6,.62], vulcan:[.57,.59],
-  coyote:[.64,.84], armadillo:[.72,1.36], jaguar:[1.3,1.84],
-  heimdall:[.71,.87], mars:[.99,1.24], zeus:[1.6,2.3],
-  porcupine:[.76,1.17], mammoth:[.92,2.2], salamander:[1.16,1.95],
-  artemis:[.78,1.18], apollo:[1.14,1.52], atlas:[1.45,1.17],
-  dragonfly:[1.43,1.92], hawk:[2.01,1.72], leviathan:[2.32,2.31],
-  horus:[1.42,1.5], valkyrie:[2.08,1.78], seraphim:[2.95,2.22],
-  piranha:[.62,1.75], octopus:[1.05,2.7], orca:[.86,3.3],
-  triton:[.75,1.95], njord:[1,3.1], neptune:[2.2,5.2],
-  captive:[.46,.48], truck:[.8,1.54], marshal:[.82,1.54], freighter:[1.02,2.85],
+  rifleman:[.47,.46], b41:[.53,.61], sapper:[.57,.59],
+  marine:[.52,.48], javelin:[.6,.62], seal:[.57,.59],
+  xtc02:[.66,1.3], xcb01:[.78,1.48], t90:[1.18,1.84],
+  jltv:[.64,1.22], bradley:[.87,1.42], abrams:[1.4,2.18],
+  shilka:[.82,1.38], pth152:[.83,2.1], jammer:[.85,2],
+  laser:[.86,1.65], himars:[.76,1.72], c4isr:[.8,1.94],
+  mi171:[1.12,2.2], su30:[1.53,2.4], vuc2:[2.4,1.95],
+  apache:[1.09,2.3], f35:[1.58,2.1], ac130:[3.1,2.58],
+  cb90:[.62,1.85], gepard:[.69,3.1], kilo:[.75,3.1],
+  lcs:[1.34,2.6], burke:[.63,3.35], zumwalt:[1.19,5.6],
+  captive:[.46,.48], truck:[.78,1.53], marshal:[.81,1.47], freighter:[1,2.75],
 };
 
 export function footprint(kind: Kind, radius: number) {
@@ -35,14 +35,14 @@ export type Footprint = ReturnType<typeof footprint>;
 
 // Top turning speed in radians per second. Men pivot on the spot and a jeep
 // whips round. The larger and the more advanced a hull, the longer it takes:
-// a heavy tank needs three seconds to face about, the Zeus more than four and
-// a battleship seven.
+// a heavy tank needs three seconds to face about, the AbramsX more than four
+// and the Zumwalt seven.
 const TURNING: Record<Mover, number> = {
-  lynx:8.5, scorpion:7.4, owl:6.8, ares:8.2, tyr:7, vulcan:6.4,
-  coyote:3.5, armadillo:2.35, jaguar:1.2, heimdall:3, mars:1.75, zeus:.72,
-  porcupine:2.2, mammoth:1.05, salamander:1, artemis:1.95, apollo:1.15, atlas:.95,
-  dragonfly:3.1, hawk:0, leviathan:1.15, horus:3.3, valkyrie:0, seraphim:1.05,
-  piranha:2.1, octopus:1.05, orca:.8, triton:1.7, njord:.85, neptune:.45,
+  rifleman:8.5, b41:7.4, sapper:6.8, marine:8.2, javelin:7, seal:6.4,
+  xtc02:3.5, xcb01:2.35, t90:1.2, jltv:3, bradley:1.75, abrams:.72,
+  shilka:2.2, pth152:1.05, jammer:1, laser:1.95, himars:1.15, c4isr:.95,
+  mi171:3.1, su30:0, vuc2:1.15, apache:3.3, f35:0, ac130:1.05,
+  cb90:2.1, gepard:1.05, kilo:.8, lcs:1.7, burke:.85, zumwalt:.45,
   captive:8, truck:2, marshal:2.2, freighter:.9,
 };
 // Faster engines come with sharper steering, so research never widens a turn.
@@ -124,10 +124,10 @@ export function formation(units: Actor[], goal: Point, paths: Paths, actors: Act
     const structures = layer ? [] : actors.filter(u => u.spec.size && u.hp>0);
     // Sent into the trees, a mixed column splits up. The men go in and the
     // vehicles halt at the edge.
-    // Ships gather on the water next to the troops on the shore, and an
-    // amphibious tank may stop on either side of the waterline.
-    const crews = layer ? [members] : [members.filter(u => !isShip(u.kind) && u.kind !== 'armadillo'),
-      members.filter(u => u.kind === 'armadillo'),members.filter(u => isShip(u.kind))];
+    // Ships gather on the water next to the troops on the shore, and those who
+    // swim may stop on either side of the waterline.
+    const crews = layer ? [members] : [members.filter(u => !isShip(u.kind) && !u.spec.swim),
+      members.filter(u => u.spec.swim),members.filter(u => isShip(u.kind))];
     if (!layer && !paths.sails(goal) && !paths.wades(goal)) crews.splice(0,2,[...crews[0],...crews[1]]);
     const groups = !layer && paths.covert(goal) ?
       crews.flatMap(crew => [crew.filter(u => woodsman(u.kind)),crew.filter(u => !woodsman(u.kind))]) : crews;
@@ -366,23 +366,16 @@ export class Contacts {
     const wish = Math.hypot(a.pushX,a.pushZ);
     if (wish < 1e-6) { a.pace = a.spin = 0; return; }
     const course = Math.atan2(a.pushX,a.pushZ), error = shortTurn(course-a.yaw);
-    if (a.kind === 'vulcan' && a.boost > time+1e-6) {
-      // A leap goes straight for its victim.
-      a.yaw += error;
-      a.spin = 0;
-      a.pace = wish;
-    } else {
-      const rate = turning(a), top = a.spec.speed*dt;
-      a.spin += clamp(clamp(error*5,-rate,rate)-a.spin,-rate*6*dt,rate*6*dt);
-      a.yaw += a.spin*dt;
-      const grip = Math.cos(course-a.yaw);
-      let pace = wish*(a.spec.air ? clamp(.3+.75*grip,.12,1) : clamp((grip+.2)/1.15,0,1));
-      // Brake for a wall the nose still points at.
-      if (!a.spec.air && grip < .985 &&
-          !ground.open(a.x+Math.sin(a.yaw)*.8,a.z+Math.cos(a.yaw)*.8)) pace *= .4;
-      a.pace = Math.min(a.pace,top*1.3);
-      a.pace += clamp(pace-a.pace,-top*.25,top*.12);
-    }
+    const rate = turning(a), top = a.spec.speed*dt;
+    a.spin += clamp(clamp(error*5,-rate,rate)-a.spin,-rate*6*dt,rate*6*dt);
+    a.yaw += a.spin*dt;
+    const grip = Math.cos(course-a.yaw);
+    let pace = wish*(a.spec.air ? clamp(.3+.75*grip,.12,1) : clamp((grip+.2)/1.15,0,1));
+    // Brake for a wall the nose still points at.
+    if (!a.spec.air && grip < .985 &&
+        !ground.open(a.x+Math.sin(a.yaw)*.8,a.z+Math.cos(a.yaw)*.8)) pace *= .4;
+    a.pace = Math.min(a.pace,top*1.4);
+    a.pace += clamp(pace-a.pace,-top*.25,top*.12);
     a.pushX = Math.sin(a.yaw)*a.pace;
     a.pushZ = Math.cos(a.yaw)*a.pace;
     // Feet and tracks keep working through a turn on the spot.

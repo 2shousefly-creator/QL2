@@ -1,5 +1,5 @@
-import { LENGTH, OLD_LENGTH, nowadays } from './campaign';
-import { BUILDINGS, TROOPS, SPECS, TOWERS, HQ_INCOME, INCOME_STEP, cells, cellText, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
+import { LENGTH } from './campaign';
+import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile, type Unit } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -63,27 +63,31 @@ export type Career = { faction: Faction; stars: number; researchVersion: 2; upgr
   medals: Record<Faction, number[]>; reach: Record<Faction, number>; merit: number;
   // Research as it stood before the modules, kept in case it is needed.
   archive?: unknown;
-  // How many missions the journeys had when it was written, and how far the
-  // player had come on the shorter ones of old.
-  route?: number; trail?: unknown };
+  // Which story the medals belong to, and how far the player had come in the
+  // ones told before.
+  saga?: number; trail?: unknown };
 export type Report = { won: boolean; medals: [boolean, boolean, boolean]; before: number; after: number; earned: number };
 
 export function tracksOf(kind: Kind): Track[] {
   const s = SPECS[kind];
   if (kind === 'super') return ['hp','damage','cycle'];
   if (s.gun) return ['hp','damage','range'];
+  // The network of a command post is all it has.
+  if (kind === 'c4isr') return ['hp','range'];
   return ['hp',s.production ? 'production' : kind === 'hq' ? 'income' : kind === 'yard' ? 'zone' : 'heal'];
 }
 export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => key === 'cycle' ? !!SPECS[kind].gun :
   key === 'zone' ? kind === 'yard' : !!SPECS[kind][key] && !(kind === 'super' && key === 'range'));
 
-// Simple equipment can be refined the furthest. Advanced units start with a
-// low ceiling that rises with the player's rank, but never passes it.
+// Simple equipment can be refined the furthest from the start. Advanced units
+// begin with a low ceiling that rises with the player's rank, all the way up in
+// the end. Large buildings never get that far.
 export const classOf = (kind: Kind) => SPECS[kind].speed ? SPECS[kind].tier : Math.min(3,SPECS[kind].hq);
-const CEILING = [[6,.2,15],[3,1/6,12],[1,8/52,9]] as const;
-export const topLevel = (kind: Kind) => CEILING[classOf(kind)-1][2];
+const CEILING = { unit:[[6,.2,15],[3,12/50,15],[1,14/50,15]], building:[[6,.2,15],[3,1/6,12],[1,8/52,9]] } as const;
+const ceiling = (kind: Kind) => CEILING[SPECS[kind].speed ? 'unit' : 'building'][classOf(kind)-1];
+export const topLevel = (kind: Kind) => ceiling(kind)[2];
 export function capOf(kind: Kind, rank: number) {
-  const [base,step,top] = CEILING[classOf(kind)-1];
+  const [base,step,top] = ceiling(kind);
   return Math.min(top,base+Math.floor(rank*step+1e-9));
 }
 // The rank that opens one more level, or null at the ceiling.
@@ -127,16 +131,12 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   const s = kind === 'tower' ? TOWERS[faction] : SPECS[kind];
   const p = { ...s, name: nameOf(kind,faction) };
   const gain: Partial<Record<Stat, number>> = {};
+  let sharp = 0;
   for (const track of tracksOf(kind)) {
     const level = Math.min(topLevel(kind),levels[track] ?? 0);
     if (!level) continue;
     if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level + (beyond ? .02 * Math.max(0,levels[track]!-level) : 0));
-    else if (track === 'range') {
-      p.range = s.range + reach(s.range) * level;
-      if (s.cruise) p.cruise = { ...s.cruise, range: s.cruise.range + reach(s.range) * level };
-      if (s.tubes) p.tubes = { ...s.tubes, range: s.tubes.range + reach(s.range) * level };
-      if (s.airDefense) p.airDefense = { ...s.airDefense, range: s.airDefense.range + reach(s.range) * level };
-    }
+    else if (track === 'range') { sharp = level; p.range = s.range + reach(s.range) * level; }
     else if (track === 'production') p.production = 100 / (1 - .022 * level);
     else if (track === 'income') p.income += INCOME_STEP * level;
     else if (track === 'heal') p.heal = s.heal * (1 + .06 * level);
@@ -151,6 +151,10 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   if (gain.cycle && kind !== 'super') p.cycle /= 1 + gain.cycle;
   for (const key of ['hp','speed','splash','sight','heal'] as const) if (gain[key]) p[key] *= 1 + gain[key]!;
   for (const key of ['hp','armor','damage','range','sight','splash','heal'] as const) p[key] = round(p[key]);
+  // Whatever else it carries gets better along with the main weapon.
+  const share = (key: 'damage' | 'cycle' | 'splash') => s[key] ? p[key]/s[key] : 1;
+  if (s.arms.length) p.arms = s.arms.map(w => ({ ...w, damage: round(w.damage*share('damage')), cycle: w.cycle*share('cycle'),
+    splash: round(w.splash*share('splash')), range: round(w.range+reach(w.range)*sharp) }));
   if (kind === 'super') p.gun = faction === 'kc' ? 'nuke' : 'orbital';
   return p;
 }
@@ -184,16 +188,8 @@ export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction
   }).filter(g => g.plus);
 }
 
-export function missileStats(s: Profile) {
-  const rack = s.airDefense ?? s.cruise ?? s.tubes;
-  if (!rack) return '';
-  const rpm = round(60 * rack.rate / s.cycle);
-  return cellText(rack.range) + ' ô · ' + rpm.toLocaleString('vi-VN') + '/phút';
-}
-
-// Rounds in one pull of the trigger, for the damage figure on a unit card.
-export const volleyOf = (kind: Kind) => kind === 'jaguar' ? 2 : kind === 'artemis' ? 4 : kind === 'neptune' ? 3 : 1;
-export const dps = (kind: Kind, s: Profile) => s.cycle ? s.damage * volleyOf(kind) / s.cycle : 0;
+// Damage a second with everything it can fire at once, before armour.
+export const dps = (s: Profile) => arsenalOf(s).reduce((n,w) => n+w.damage/w.cycle,0);
 
 // A medal is one bit, so a later run can add the ones missed before.
 export const medalCount = (bits = 0) => (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1);
@@ -245,33 +241,36 @@ function convert(c: Career, old: Stored) {
   c.archive = old;
 }
 
+// The thirtieth version told a new story with new units. Medals start over with
+// it. Rank, merit and research stay, and what had been learned about a unit
+// passes to the one in its place.
+const SAGA = 3;
+const FORMER: Partial<Record<Unit, string>> = {
+  rifleman:'lynx', b41:'scorpion', sapper:'owl', xtc02:'coyote', xcb01:'armadillo', t90:'jaguar', shilka:'porcupine', pth152:'mammoth', jammer:'salamander',
+  mi171:'dragonfly', su30:'hawk', vuc2:'leviathan', cb90:'piranha', gepard:'octopus', kilo:'orca',
+  marine:'ares', javelin:'tyr', seal:'vulcan', jltv:'heimdall', bradley:'mars', abrams:'zeus', laser:'artemis', himars:'apollo', c4isr:'atlas',
+  apache:'horus', f35:'valkyrie', ac130:'seraphim', lcs:'triton', burke:'njord', zumwalt:'neptune',
+};
+
 export function loadCareer(): Career {
   const empty: Career = { faction: 'kc', stars: 0, researchVersion: 2, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
-    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0, route: LENGTH };
+    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0, saga: SAGA };
   try {
     // Import V0.1 records without modifying their key. Old matches had no stars.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
-    // Before there were two journeys both armies walked the same one, so what
-    // was won and opened on it counts for both.
-    const won = (faction: Faction) => { const list = Array.isArray(raw.medals) ? raw.medals : raw.medals?.[faction]; return blank(i => Math.min(7,count(list?.[i]))); };
-    const open = (faction: Faction) => Math.min(LENGTH,raw.reach ? count(raw.reach[faction]) : rankOf(count(raw.stars)).index);
-    // Those who got anywhere on the shorter journeys of old stand at the same
-    // point of the story now, and what lies behind them counts as won.
-    const moved = raw.route !== LENGTH, legacy = { kc: open('kc'), ld: open('ld') };
-    const ahead = (faction: Faction) => moved ? Math.round(Math.min(OLD_LENGTH,legacy[faction])*LENGTH/OLD_LENGTH) : legacy[faction];
-    const kept = (faction: Faction) => {
-      const old = won(faction);
-      if (!moved) return old;
-      const list = blank(i => i < ahead(faction) && old[Math.round(i*(OLD_LENGTH-1)/(LENGTH-1))] & 1);
-      for (let i=0;i<OLD_LENGTH;i++) if (nowadays(i) < ahead(faction)) list[nowadays(i)] |= old[i];
-      return list;
-    };
+    const told = raw.saga === SAGA, before = raw.medals || raw.reach || raw.trail;
+    const won = (faction: Faction) => blank(i => told ? Math.min(7,count(raw.medals?.[faction]?.[i])) : 0);
+    const open = (faction: Faction) => told ? Math.min(LENGTH,count(raw.reach?.[faction])) : 0;
     const career: Career = { ...empty, faction: raw.faction === 'ld' ? 'ld' : 'kc', stars: count(raw.stars), games: count(raw.games), wins: count(raw.wins),
       best: Number.isFinite(raw.best) && raw.best > 0 ? raw.best : 0, merit: count(raw.merit),
-      medals: { kc: kept('kc'), ld: kept('ld') }, reach: { kc: ahead('kc'), ld: ahead('ld') },
-      route: LENGTH, ...(moved && (legacy.kc || legacy.ld) ? { trail: { medals: raw.medals, reach: legacy } } : raw.trail ? { trail: raw.trail } : {}), ...(raw.archive ? { archive: raw.archive } : {}) };
+      medals: { kc: won('kc'), ld: won('ld') }, reach: { kc: open('kc'), ld: open('ld') },
+      ...(told ? raw.trail ? { trail: raw.trail } : {} : before ? { trail: { medals: raw.medals, reach: raw.reach, route: raw.route, before: raw.trail } } : {}),
+      ...(raw.archive ? { archive: raw.archive } : {}) };
+    const known = (faction: Faction, kind: Kind) => raw.upgrades?.[faction]?.[kind] ?? raw.upgrades?.[faction]?.[FORMER[kind as Unit] ?? ''];
     if (raw.researchVersion !== 2) {
-      if (raw.researchVersion === 1) convert(career,raw.upgrades ?? {});
+      const old: Stored = { kc: {}, ld: {} };
+      for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) { const levels = known(faction,kind); if (levels) old[faction]![kind] = levels; }
+      if (raw.researchVersion === 1) convert(career,old);
       // The very first shared pool was refunded in full.
       persist(career);
       return career;
@@ -280,11 +279,13 @@ export function loadCareer(): Career {
     for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) {
       const levels: Levels = {};
       for (const track of tracksOf(kind)) {
-        const level = Math.min(capOf(kind,rank),count(raw.upgrades?.[faction]?.[kind]?.[track]));
+        const level = Math.min(capOf(kind,rank),count(known(faction,kind)?.[track]));
         if (level) levels[track] = level;
       }
       if (spentLevels(levels)) career.upgrades[faction][kind] = levels;
     }
+    // Written at once, so that the new story never starts over again.
+    if (!told) persist(career);
     return career;
   } catch { return empty; }
 }

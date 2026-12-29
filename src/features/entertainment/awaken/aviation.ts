@@ -1,6 +1,6 @@
 import { CELL, JET_ENERGY, TRIM, VOLLEY_COST, X, Z, clamp, dist2, heading, shortTurn, world, type Point, type Side } from './arsenal';
-import { alive, ready, seenBy, STEP, type Actor, type Battle } from './battle';
-import { destroy, fire } from './combat';
+import { alive, canHit, ready, seenBy, STEP, type Actor, type Battle } from './battle';
+import { destroy, fire, rangeOf } from './combat';
 
 const PARK_LIFT = -4.11;
 // Middle of either lane from the middle of a runway.
@@ -225,8 +225,9 @@ function targets(b: Battle, a: Actor) {
   if (focus && (!alive(focus) || !seenBy(focus,a.side))) a.order = null;
   if (!a.noFire) for (const u of b.actors) {
     if (u.side === a.side || !alive(u) || !seenBy(u,a.side)) continue;
+    if (!canHit(a,u)) continue;
     const d = Math.sqrt(dist2(a,u));
-    const inRange = d <= a.spec.range+u.radius;
+    const inRange = d <= rangeOf(a,u)+u.radius;
     if (u !== focus && !inRange && d > a.spec.sight) continue;
     // Class takes precedence. Within a class, turn back to the last hit,
     // then choose the nearest visible replacement.
@@ -237,12 +238,7 @@ function targets(b: Battle, a: Actor) {
     if (inRange && score < bestShot && Math.abs(shortTurn(heading(a,u)-a.yaw)) < .45) { shot = u; bestShot = score; }
   }
   a.target = pursuit;
-  if (shot && a.lift > -2 && a.reload <= 0 && a.energy >= VOLLEY_COST) {
-    fire(b,a,shot);
-    // A bomber lays its bombs two volleys to a pass, one right behind the
-    // other. The long way round for the next pass makes up for the haste.
-    if (a.kind === 'valkyrie' && a.fired%2) a.reload = a.spec.cycle*.3;
-  }
+  if (shot && a.lift > -2 && a.reload <= 0 && a.energy >= VOLLEY_COST) fire(b,a,shot);
   return pursuit;
 }
 
@@ -270,7 +266,7 @@ function fly(b: Battle, a: Actor) {
     if (off > 1.15 && d < r*2.1) { course = a.yaw; pace *= .96; }
     else {
       course = heading(a,target);
-      pace *= off > .7 ? .82 : d < (spec.range+target.radius)*1.25 ? .7 : 1;
+      pace *= off > .7 ? .82 : d < (rangeOf(a,target)+target.radius)*1.25 ? .7 : 1;
     }
   } else if (flyTo) course = heading(a,flyTo);
   else {

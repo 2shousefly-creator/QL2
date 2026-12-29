@@ -369,14 +369,45 @@ def limb(rng, base, to, r, mat, bow=.18, thin=.4, sides=9):
 
 
 def roots(rng, reach, r, count, mat, rise=.7):
-    """Buttresses that run out over the ground."""
+    """Buttresses that swell out of the trunk and dive into the earth. They
+    stay thick to the end, so the ground swallows them instead of their tips
+    lying on it."""
     for i in range(count):
         a = i * TAU / count + rng.uniform(-.25, .25)
-        out, L = np.array([math.cos(a), math.sin(a), 0]), reach * rng.uniform(.75, 1.2)
-        side = np.array([-out[1], out[0], 0]) * rng.uniform(-.35, .35)
-        t = np.linspace(0, 1, 7)[:, None]
-        line = out * L * t + side * L * t ** 2 + np.array([0, 0, rise]) * (1 - t) ** 2.4 - [0, 0, .05]
-        tube(line, r * (1 - .86 * t[:, 0]) + .01, mat, 8, 'root')
+        out, L = np.array([math.cos(a), math.sin(a), 0]), reach * rng.uniform(.5, .78)
+        side = np.array([-out[1], out[0], 0]) * rng.uniform(-.3, .3)
+        t = np.linspace(0, 1, 9)[:, None]
+        line = out * L * t + side * L * t ** 2 + np.array([0, 0, 1]) * (rise * .85 * (1 - t) ** 2.8 - (r * 1.15) * t ** 1.5)
+        tube(line, r * (1 - .42 * t[:, 0]), mat, 10, 'root')
+    foot(np.random.default_rng(count * 7 + 1), reach * .72)
+
+
+# What grows at the foot of an old tree in each climate.
+FOOT = {'jungle': (0x5d7030, 0x4f6129, 0x6b7d35, 0x46562a), 'plains': (0x7f9440, 0x6f843a, 0x8f9c4c, 0x66783a), 'desert': (0xc4ab68, 0xa8905a, 0x9a9458), 'snow': (0xa8966a, 0xc0b088)}[BIOME]
+
+
+def foot(rng, reach):
+    """Grass that has closed over the roots, or the drift the wind has left."""
+    if SNOWY:
+        n, k = 72, 12
+        r, a = np.linspace(0, 1, k)[:, None], np.arange(n)[None] * TAU / n
+        wide = reach * (1.12 + .1 * np.sin(2 * a + 1) + .06 * np.sin(5 * a))
+        z = reach * .34 * (1 - r ** 2) ** 1.6 - .02
+        v = np.stack([r * wide * np.cos(a), r * wide * np.sin(a), np.broadcast_to(z, (k, n))], -1).reshape(-1, 3)
+        f = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(k - 1) for j in range(n)]
+        mesh('drift', v, f, solid_material('drift', 0xe6edf5, 0xf4f7fb, 4, bump=.05))
+    # Tufts close in on the bark and thin out from there.
+    spots, each = (16, 14) if SNOWY else (22, 20) if DRY else (64, 30)
+    a = np.arange(spots) * 2.39996 + rng.normal(0, .3, spots)
+    d = reach * (.62 + .72 * rng.random(spots) ** 1.5) * (1 + .14 * np.sin(3 * a + reach * 9))
+    k = np.repeat(np.arange(spots), each)
+    n = len(k)
+    p = np.stack([d[k] * np.cos(a[k]), d[k] * np.sin(a[k]), np.zeros(n)], 1) + rng.normal(0, .055, (n, 3)) * [1, 1, 0]
+    up = unit(rng.normal(0, .42, (n, 3)) * [1, 1, .2] + [0, 0, 1])
+    side = unit(np.cross(up, rng.normal(0, 1, (n, 3))))
+    tall = (.2 + .2 * rng.random(spots) * np.clip(1.8 - d / reach, .3, 1))[k] * rng.uniform(.6, 1.1, n)
+    v, f, c = blades(p, up, side, tall, .03, .45, palette(rng, n, FOOT), 5, .1, 'grass', 1.15)
+    mesh('foot', v, f, leaf_material('grass', .5, .45), c)
 
 
 def crown(rng, limbs_, reach, count, size, flat, low, high):
@@ -482,6 +513,7 @@ def baobab(seed, height, spread, colors, leaf=.09):
     trunk = np.concatenate([np.array([[.12, -.06]]) * np.sin(3 * t), fork * t], 1)
     girth = height * .115 * (1 + .22 * np.sin(np.pi * t[:, 0] * .9) - .42 * t[:, 0] ** 3 + .16 * np.exp(-t[:, 0] * 14))
     tube(trunk, girth, mat, 18, 'trunk')
+    roots(np.random.default_rng(seed), girth[0] * 2.3, girth[0] * .36, 9, mat, girth[0] * .8)
     lines = []
     for i in range(9):
         a, d = i * 2.39996, spread * (.35 + .5 * ((i * .618) % 1))
@@ -611,6 +643,8 @@ def acacia(seed, height, spread, colors, count=13, leaf=.075, girth=1, dense=.3,
     rng = np.random.default_rng(seed)
     blobs, fork = [], np.array([rng.uniform(-.15, .15), 0, height * .4])
     tube([[0, 0, 0], fork * [.4, 1, .5], fork], np.array([.13, .1, .09]) * girth, bark(), 9)
+    if girth > 2:
+        roots(np.random.default_rng(seed), .13 * girth * 2.6, .13 * girth * .42, 7, bark(), .13 * girth)
     for i in range(count):
         a, d = i * 2.39996 + rng.uniform(-.3, .3), spread * math.sqrt((i + .4) / count) * .85
         c = np.array([fork[0] + d * math.cos(a), d * math.sin(a), height * rng.uniform(.88, 1.0) - .12 * d])
@@ -1280,12 +1314,12 @@ ITEMS.update({
     'desert': {
         'elder0': (lambda: baobab(3, 6.4, 3.0, (0x7e8c46, 0x8a9552, 0x6d7c3d)), 64),
         'elder1': (lambda: acacia(27, 5.2, 3.6, (0x7e8c46, 0x909a50, 0x6d7c3d, 0x8a8f62), 24, .1, 2.4, .5, .5), 64),
-        'elder2': (lambda: clump((lambda: palm(31, 5.6, 1.9, .7), 0, 0), (lambda: palm(36, 4.6, 1.7, .9), .55, .3), (lambda: palm(41, 3.4, 1.6, 1.0), -.4, .2)), 64),
+        'elder2': (lambda: clump((lambda: palm(31, 5.6, 1.9, .7), 0, 0), (lambda: palm(36, 4.6, 1.7, .9), .55, .3), (lambda: palm(41, 3.4, 1.6, 1.0), -.4, .2), (lambda: foot(np.random.default_rng(5), .55), .05, .1)), 64),
     },
     'snow': {
         'elder0': (lambda: conifer(31, 7.8, 2.35, tiers=17, girth=.27), 64),
         'elder1': (lambda: conifer(35, 6.6, 2.0, (0x35503d, 0x426048, 0x2c4636), 15, .5, .24), 64),
-        'elder2': (lambda: limbs(17, 3.1, 1.05, frosty(), .32, 4, .3, True), 64),
+        'elder2': (lambda: clump((lambda: limbs(17, 3.1, 1.05, frosty(), .32, 4, .3, True), 0, 0), (lambda: foot(np.random.default_rng(5), .62), 0, 0)), 64),
     },
 }[BIOME])
 

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Crown, Lock, Medal, MessageCircle, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
-import { FACTIONS, X, Z, timer } from './arsenal';
+import { FACTIONS, SPECS, X, Z, timer } from './arsenal';
 import { GOAL_NAMES, STYLES, fieldOf, goalText, journeyOf, medalText, missionOf, naval, type MissionPlan, type Style } from './campaign';
 import { medalCount, rankOf, RANKS, unlocked, type Career } from './career';
 import { Dialogue } from './Dialogue';
@@ -10,6 +10,8 @@ import { BIOMES, type Biome } from './fields';
 import { GoalIcon } from './icons';
 import { radarTerrain } from './indicators';
 import { Landscape } from './landscape';
+import { LESSONS } from './lessons';
+import { Portrait } from './Portrait';
 import type { Saved } from './snapshot';
 import { loadTalk, type Line } from './story';
 
@@ -147,6 +149,9 @@ export function Campaign({ data, reduced, saved, start, resume, discard, focus, 
         <h3>{plan.name}</h3>
         <p className="aw-tale">{plan.brief}</p>
         <p><GoalIcon type={plan.goal.type} size={18}/>{goalText(plan.goal)}</p>
+        {plan.star && <div className="aw-stars">
+          {plan.star.map(k => <p key={k} className="aw-star"><Portrait kind={k} faction={data.faction} bare/><span><b>{SPECS[k].short}</b><em>{LESSONS[k].word}</em></span></p>)}
+        </div>}
         <Goals plan={plan} bits={bits}/>
       </div>
       <button className="aw-primary" onClick={() => old ? setAsking(true) : start(index)}><Crosshair/>{bits & 1 ? 'Đánh lại' : 'Vào trận'}</button>

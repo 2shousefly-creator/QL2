@@ -1,4 +1,4 @@
-import { CELL, JET_ENERGY, MINE_TIME, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp, type Point } from './arsenal';
+import { CELL, CHARGES, JET_ENERGY, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp, shortOf, type Point, type Profile } from './arsenal';
 import { poseOf } from './warhead';
 import { LOOKS } from './biomes';
 import { OUTSIDE_ZONE } from './construction';
@@ -186,6 +186,14 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       line(v.screenX(a.x),v.screenY(a.z,rise(a.x,a.z)),v.screenX(goal.x),v.screenY(goal.z,rise(goal.x,goal.z)),color);
     }
   }
+  // In a crowd only names with room of their own are written.
+  const names: { x: number; y: number; half: number }[] = [];
+  const roomy = (x: number, y: number, text: string) => {
+    const half = text.length*2.1+1;
+    if (names.some(n => Math.abs(n.y-y) < 8 && Math.abs(n.x-x) < n.half+half)) return false;
+    names.push({ x, y, half });
+    return true;
+  };
   for (const a of b.actors) {
     if (!visible(a) || !v.inView(a.x, a.z)) continue;
     const chosen = selected.includes(a);
@@ -198,7 +206,8 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if ((chosen && !framed) || (a.side && selected.some(unit => !unit.side && unit.order?.focus === a))) {
       const above = a.queue.length && !a.side ? clamp(k*.96,16,24)+19 :
         a.upgrading || a.build ? BADGE+9 : a.kind === 'super' && !a.side ? 27 : 5;
-      name(x,y-above,a.spec.name,color,!base);
+      const title = shortOf(a.kind,a.faction);
+      if (base || roomy(x,y-above,title)) name(x,y-above,title,color,!base);
     }
     if (chosen && !placement) {
       if (selected.length === 1 && ready(a)) {
@@ -209,10 +218,12 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
       if (selected.length === 1 && a.spec.range && a.kind !== 'super') {
         ctx.setLineDash([5, 6]);
-        ring(a.x, a.z, rangeOf(a), '#ffc155ee', '', 1);
-        if (a.spec.airDefense) ring(a.x,a.z,a.spec.airDefense.range,'#75e3ffee','',1);
-        if (a.spec.tubes) ring(a.x,a.z,a.spec.tubes.range,'#8fb6ffee','',1);
-        if (a.spec.cruise) ring(a.x,a.z,a.spec.cruise.range,'#ff8f6bee','',1);
+        // What a command post reaches is its network, not a target.
+        const main = rangeOf(a);
+        ring(a.x, a.z, main, a.spec.gun ? '#ffc155ee' : '#58e6c8ee', a.spec.gun ? '' : '#58e6c80f', 1);
+        for (const [reach,tint] of others(a.spec,main)) ring(a.x,a.z,reach,tint,'',1);
+        const blind = Math.max(a.spec.dead,...a.spec.arms.map(w => w.dead));
+        if (blind) ring(a.x,a.z,blind,'#ff7a5caa','',1);
         ctx.setLineDash([]);
       }
       if (!a.side && a.rally) flag(ctx,v.screenX(a.rally.x),v.screenY(a.rally.z,rise(a.rally.x,a.rally.z)),k,b.time,b.time-cmd.rallied,ally);
@@ -221,9 +232,8 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (framed) continue;
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
-    if (a.shield) bar(x,y+6,32,a.shield/(a.spec.hp*.2),'#71faff');
-    if (a.slow>b.time || a.repairing) {
-      ctx.fillStyle = a.repairing ? '#73ffaf' : '#8cf6ff';
+    if (a.slow>b.time || a.stun>b.time || a.repairing) {
+      ctx.fillStyle = a.repairing ? '#73ffaf' : a.stun>b.time ? '#ff7a4a' : '#8cf6ff';
       ctx.fillRect(x-9,y+5,18,2.5);
     }
     if (chosen || a.side || base || a.hp < a.spec.hp) {
@@ -232,7 +242,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       else {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
         // A barrel on its way up, a launcher opening, a sapper at work.
-        if (chosen && a.digging) bar(x,y+5,width,a.digging/MINE_TIME,amber);
+        if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);
         else if (chosen && a.spec.brace > 1 && a.posture > 0 && a.posture < 1) bar(x,y+5,width,a.posture,amber);
         const job = a.side ? null : progressOf(a);
         if (job != null) badge(ctx,x,y-4,a,job,a.upgrading,b.time,a.radius*2*k);
@@ -352,11 +362,16 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.lineWidth = 2;
     ctx.strokeRect(v.screenX(x), v.screenY(z), size * CELL * k, size * CELL * k * SIN);
     if (spec.range && kind !== 'super') ring(point.x, point.z, spec.range, amber, '', 1);
-    if (spec.airDefense) ring(point.x, point.z, spec.airDefense.range, '#75e3ffee', '', 1);
+    for (const [reach,tint] of others(spec,spec.range)) ring(point.x, point.z, reach, tint, '', 1);
     if (spec.zone) zoneOutline(point,spec.zone,0);
     if (spec.repairRange && !spec.zone) ring(point.x, point.z, spec.repairRange, '#70ff77', '', 1.6);
   }
 }
+
+// How far the further weapons reach, where that is not as far as the main one:
+// blue for those against aircraft, violet for torpedoes, red for the rest.
+const others = (spec: Profile, main: number) => spec.arms.filter(w => Math.abs(w.range-main) > .8)
+  .map(w => [w.range,w.gun === 'torpedo' ? '#8fb6ffee' : w.hits[4] && !w.hits[1] ? '#75e3ffee' : '#ff8f6bee'] as const);
 
 // The plate of a targeting computer beside a strike: the grid square, the
 // weapon and the seconds, on a line that comes from the locked brackets.

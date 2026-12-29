@@ -5,7 +5,7 @@ import * as T from 'three';
 // one kind with turning wheels, tracks and limbs still costs one draw call.
 // `r` is the radius of a wheel or the pitch of a track link, `k` how far a
 // wheel steers.
-export type Bone = { name: string; parent: number; at: readonly [number, number, number]; r?: number; k?: number };
+export type Bone = { name: string; parent: number; at: readonly [number, number, number]; r?: number; k?: number; d?: Vec };
 
 // The front and rear end of each part in the resting model.
 export type Ends = readonly (readonly [front: Vec, back: Vec])[];

@@ -1,4 +1,4 @@
-import { X, Z, clamp, heading, shortTurn, viewAngle, type Point } from './arsenal';
+import { X, Z, arsenalOf, clamp, heading, shortTurn, viewAngle, type Point } from './arsenal';
 import type { Actor } from './battle';
 import type { Field } from './fields';
 import type { Landscape } from './landscape';
@@ -228,7 +228,7 @@ export class Sight {
 
 // Everybody notices what stands right next to them.
 export const NEAR = 1.6;
-export const radar = (a: Actor) => !!a.spec.size || a.spec.factors[4] >= 100 && !a.spec.air || !!a.spec.airDefense || !!a.spec.tubes;
+export const radar = (a: Actor) => !!a.spec.size || !a.spec.air && a.spec.group > 0 && arsenalOf(a.spec).some(w => w.hits[4]);
 // Troops and turrets look along their weapon, aircraft and ships ahead.
 // The gun may be busy with somebody at the side. The driver watches the way.
 export const steers = (a: Actor) => a.moving && !a.spec.air && a.spec.group !== 6 && Math.abs(shortTurn(a.aim-a.yaw)) > .3;

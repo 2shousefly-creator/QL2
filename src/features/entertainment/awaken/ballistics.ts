@@ -16,24 +16,22 @@ interface Thrust { out: number; wait: number; burn: number }
 const boost = (out: number, wait: number, burn: number): Thrust => ({ out, wait, burn });
 const THRUST: Partial<Record<Kind, Thrust>> = {
   // Thrown out by a charge, then the rocket motor cuts in.
-  scorpion:boost(.34,.1,.4), tyr:boost(.2,.2,.42),
+  b41:boost(.34,.1,.4), xcb01:boost(.3,.08,.4), javelin:boost(.13,.2,.5),
   // Off a rail under their own power, heavy or in a flash.
-  porcupine:boost(.16,0,.68), artemis:boost(.3,0,.3), sam:boost(.14,.06,.6),
-  // Let go first and lit once clear of the wing.
-  hawk:boost(.22,.12,.45), horus:boost(.26,.08,.45), dragonfly:boost(.36,0,.36),
-  // The heaviest of all hardly wants to leave its launcher.
-  salamander:boost(.07,0,1), octopus:boost(.24,0,.4), apollo:boost(.2,0,.5),
-  atlas:boost(.22,.06,.5), neptune:boost(.16,.1,.45), bastion:boost(.14,.08,.62), seraphim:boost(.2,0,.8),
+  sam:boost(.14,.06,.6), mi171:boost(.36,0,.36), apache:boost(.26,.05,.45),
+  // Carried along by a fast aircraft, so they are ahead of it at once.
+  su30:boost(.46,.05,.4), f35:boost(.42,.07,.4),
+  // Out of a box or a cell, with a booster behind them.
+  himars:boost(.2,0,.5), gepard:boost(.2,.06,.45), burke:boost(.18,0,.4), bastion:boost(.14,.08,.62),
 };
 const PLAIN = boost(.22,.05,.5), SWIM = boost(.5,0,.6), BUZZ = boost(.3,0,.7), COLD = boost(.16,.16,.6);
-const MOTORS: ReadonlySet<Gun> = new Set<Gun>(['rocket','plasma','salvo','fusion','cruise','nova','drone','torpedo']);
+const MOTORS: ReadonlySet<Gun> = new Set<Gun>(['rocket','plasma','salvo','cruise','drone','torpedo']);
 const thrust = (kind: Kind, gun: Gun) => gun === 'torpedo' ? SWIM : gun === 'drone' ? BUZZ : gun === 'cruise' ? COLD : THRUST[kind] ?? PLAIN;
 
 // The distance over which a missile keeps the average speed of its weapon.
 function usual(kind: Kind, gun: Gun) {
-  const {range,airDefense,cruise,tubes,gun:main} = SPECS[kind];
-  return .75*(gun === 'drone' ? world(9) : gun === main || kind === 'tower' ? range : gun === 'cruise' ? cruise?.range ?? range :
-    gun === 'torpedo' ? tubes?.range ?? range : airDefense?.range ?? range);
+  const {arms,range,gun:main} = SPECS[kind];
+  return .75*(gun === 'drone' ? world(9) : gun === main ? range : arms.find(w => w.gun === gun)?.range ?? range);
 }
 
 // The way covered after `u`, both as shares of a usual flight at top speed.
@@ -64,7 +62,7 @@ export function timeFor(kind: Kind, gun: Gun, speed: number, distance: number) {
 
 // How much the air slows a round down on its way: it arrives with e^-drag of
 // the speed it had at the muzzle. Light bullets lose the most.
-const DRAG: Partial<Record<Gun, number>> = { burst:.5, sniper:.24, cannon:.34, pulse:.2, naval:.34, grenade:.3, howitzer:.5 };
+const DRAG: Partial<Record<Gun, number>> = { burst:.5, cannon:.34, pulse:.2, naval:.34, howitzer:.5 };
 // The curve of a shell under gravity and drag, as a share of its height. `t`
 // is the ground it has covered, which is also how its height above the line
 // from the muzzle to the target follows from the time: it climbs in a long
@@ -94,10 +92,16 @@ export function climb(s: Shot, t: number) {
   return s.arc*(1-first/(1-t*(1-Math.exp(-drag))))/top;
 }
 
-// The bow of a cruise missile: straight up out of the hull, over and down.
-export const cruise = (t: number) => {
+// The bow of a missile that climbs and then comes down from above: out of the
+// hull or tube, over and down. How far along the way it bends, first and last,
+// makes the climb and the dive as steep as they are. The one of a submarine
+// goes straight up.
+type Bend = readonly [first: number, last: number];
+const COLD_BEND: Bend = [0,.74], TOP_BEND: Bend = [.7,.9], HIGH_BEND: Bend = [.3,.82];
+export const bendOf = (s: Shot): Bend | null => s.gun === 'cruise' ? COLD_BEND : s.seeks ? s.gun === 'salvo' ? HIGH_BEND : TOP_BEND : null;
+export const arch = (t: number, [first,last]: Bend) => {
   const v = 1-t, rise = v*v*v, bend = 3*v*v*t, dive = 3*v*t*t, end = t*t*t;
-  return { far:dive*.74+end, from:rise+bend, to:dive+end, up:bend+dive };
+  return { far:bend*first+dive*last+end, from:rise+bend, to:dive+end, up:bend+dive };
 };
 // Under its own power a missile is as fast through a bend as on the straight,
 // so its pace is measured along the curve, not over the ground. Gives the
@@ -111,9 +115,10 @@ function measured(s: Shot) {
   if (p && p.wide === wide && p.low === low && p.high === high && p.arc === arc) return p.way;
   if (!p) paths.set(s,p = { wide, low, high, arc, way:new Float32Array(PARTS+1) });
   Object.assign(p,{ wide, low, high, arc });
+  const bend = bendOf(s);
   let x = 0, y = low;
   for (let i=1;i<=PARTS;i++) {
-    const t = i/PARTS, c = s.gun === 'cruise' ? cruise(t) : null;
+    const t = i/PARTS, c = bend && arch(t,bend);
     const u = wide*(c ? c.far : t), v = c ? low*c.from+high*c.to+arc*c.up : low+(high-low)*t+loft(s,t);
     p.way[i] = p.way[i-1]+Math.hypot(u-x,v-y);
     x = u; y = v;

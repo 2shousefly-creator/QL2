@@ -2,6 +2,7 @@ import { CELL, ROSTER, SPECS, X, Z, artillery, dist2, isShip, type Point, type U
 import type { Actor, Battle } from './battle';
 import type { Enemy } from './enemy';
 import { sieged } from './goals';
+import { tailor } from './lessons';
 import { press, prey } from './tide';
 
 // A siege. The enemy has no base that could be attacked instead: its troops
@@ -82,7 +83,9 @@ function draw(b: Battle, wave: number, at: number) {
   const all = final || i > 1 && wave%(i < 12 ? 6 : 5) === (i < 12 ? 5 : 4);
   const book: Record<string,Recipe> = b.paths.linked ? LAND : SEA;
   const deck = Object.values(book).filter(r => r.level <= level);
-  const recipe = all ? book.mixed : b.plan.style === 'air' && wave%2 && level >= 2 ? book.wings : deck[(seed+wave*Math.max(1,deck.length-1))%deck.length];
+  // Every other wave of a lesson brings what the unit is best against.
+  const prey = b.plan.star && wave%2 === 0 && b.paths.linked ? tailor([0,3,0,1,3,0],b.plan,false) : null;
+  const recipe: Recipe = prey && !final ? { slots:prey.map(slot => [slot,1] as const), size:1, level:1 } : all ? book.mixed : b.plan.style === 'air' && wave%2 && level >= 2 ? book.wings : deck[(seed+wave*Math.max(1,deck.length-1))%deck.length];
   const sea = !b.paths.linked, doors = doorsOf(b,sea);
   const fronts = all ? i < 10 ? 2 : i < 24 ? 3 : 4 : 1+Number(i > 6 && wave%3 === 2)+Number(i > 20 && wave%2 === 1);
   const chosen: Door[] = [];

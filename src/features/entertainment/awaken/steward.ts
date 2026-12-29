@@ -3,6 +3,7 @@ import { REPAIR_COST, alive, ready, repairWait, requiredHQ, seenBy, upgradeOf, t
 import { profile } from './career';
 import type { Enemy, Tactic } from './enemy';
 import { force } from './intel';
+import { tailor } from './lessons';
 import type { Style } from './goals';
 
 // An enemy with a base of its own lives by the rules of the player: the same
@@ -57,6 +58,7 @@ export function doctrines(b: Battle) {
     // Where the player is after its aircraft or its ships, it lives on them.
     if (goal.type === 'toll') list = goal.prey === 'air' ? [sea && !open ? wings(kc) : AIR] : [fleet(kc)];
     else list = open ? sea ? LAND.map(afloat) : LAND : sea ? [fleet(kc),wings(kc)] : [AIR];
+    if (b.plan.star) list = list.map(d => ({ ...d, slots:tailor(d.slots,b.plan) }));
     books.set(b,list);
   }
   return list;

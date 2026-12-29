@@ -1,14 +1,27 @@
 """Running gear, armour and stowage of the Kháng Chiến vehicles.
 
-Everything looks repaired, borrowed and hidden: three-tone paint, cast domes,
-logs, drums, nets and leaves.
+Welded and cast steel in three-tone field paint, logs, drums, nets and leaves,
+with broad deep red bands to tell them from afar.
 """
 from forge import *
 
-paint = material('paint', OXIDE, .56, wear=.7, dust=.35, camo=UMBER, camo2=SOOT, camo_scale=1.9, grime=.35, noise_scale=7, edge=.014, plates=(.46, .009))
-plain = material('plain', 0x5a5933, .62, wear=.7, dust=.3, grime=.4, noise_scale=8, edge=.012)
-green = material('green', 0x434a28, .62, wear=.7, dust=.3, grime=.4, noise_scale=8, edge=.012)
-red = material('red', 0xd43019, .46, wear=.5, dust=.12, grime=.25, edge=.01)
+GREEN = 0x4d5f2f
+# Every type of vehicle wears field paint of its own, so that each is known by
+# its colour long before its outline can be made out. A model names its tone in
+# `state` before it imports this file: field, two patches, fittings, boxes.
+TONES = {
+    'jungle': (GREEN, 0x5e4327, 0x23271d, 0x5a5933, 0x434a28),
+    'sand': (0xa39577, 0x6a583d, 0x6f7355, 0x7c7053, 0x5f5b41),
+    'forest': (0x2c3b26, 0x40512b, 0x171d16, 0x36402a, 0x2a3322),
+    'ash': (0x8b9079, 0x6a6e5a, 0x55604a, 0x6f745f, 0x595f4c),
+    'autumn': (0x745b40, 0x4a5633, 0x33271b, 0x5f4c33, 0x494630),
+    'slate': (0x39403f, 0x4a5150, 0x2a302f, 0x505856, 0x2f3534),
+}
+tone_ = TONES[state.get('tone', 'jungle')]
+paint = material('paint', tone_[0], .6, wear=.55, bare=0x8b8a74, dust=.32, camo=tone_[1], camo2=tone_[2], camo_scale=1.7, grime=.35, noise_scale=7, edge=.014, plates=(.46, .009))
+plain = material('plain', tone_[3], .62, wear=.7, dust=.3, grime=.4, noise_scale=8, edge=.012)
+green = material('green', tone_[4], .62, wear=.7, dust=.3, grime=.4, noise_scale=8, edge=.012)
+red = material('red', 0xc3261a, .46, wear=.5, dust=.12, grime=.25, edge=.01)
 steel = material('steel', 0x666b6d, .36, wear=.7, bare=0xcfccc0, dust=.2, grime=.45, edge=.01)
 dark = material('dark', 0x2b2d2f, .48, wear=.6, bare=0x9b9a92, dust=.25, edge=.01)
 rubber = material('rubber', 0x2c2a28, .92, dust=.6, dust_top=.8)
@@ -272,6 +285,25 @@ def net(spots, seed=1, size=.17, n=4):
             solid([tuple(v) for v in (a, mid + w, mid - w, tip, mid + Vector((0, .012, 0)))], leaf if g.random() < .66 else dry)
 
 
+def branch(x, y, z, length, yaw, seed=0):
+    """A cut branch stuck into the kit, leaning out, leaves on both sides."""
+    rng = np.random.default_rng(seed + 40)
+    lean = .75 + rng.random() * .35
+    d = Vector((math.sin(yaw) * math.sin(lean), math.cos(lean), math.cos(yaw) * math.sin(lean)))
+    wide = Vector((math.cos(yaw), 0, -math.sin(yaw)))
+    a = Vector((x, y, z))
+    cyl(tuple(a), tuple(a + d * length), .012, wood, .005, n=5)
+    for i in range(7):
+        t = .2 + .8 * i / 6
+        c = a + d * length * t
+        for s in both if i < 6 else (0,):
+            tip = c + wide * s * (.17 - .07 * t) + d * (.12 if s == 0 else .07) + Vector((0, .02 - .05 * rng.random(), 0))
+            m = (c + tip) / 2
+            n = d.cross(wide).normalized() * .012
+            w = d * .045 if s else wide * .04
+            solid([tuple(c), tuple(tip), tuple(m + w + n), tuple(m - w + n), tuple(m - n)], leaf if (i + seed) % 3 else dry)
+
+
 def bricks(rows, mat=None, size=(.17, .06, .13), marked=()):
     """Reactive armour. Rows are lists of (x, y, z, yaw, pitch)."""
     i = 0
@@ -364,3 +396,22 @@ def crewman(x, y, z, seat=True, helmet=None, arms=((.11, -.2), (.11, -.2)), yaw=
             wire([tuple(shoulder), tuple(elbow), tuple(hand)], .038, cloth_, 7)
             ball(hand.x, hand.y, hand.z, .032, .032, .036, skin, 7, 5)
         solid([(s * a, h, d) for s in both for a, h, d in ((.07, .22, .05), (.03, .1, .1), (.05, .24, .07), (.01, .08, .112))], red)
+
+
+def trucktyre(width=.24, hub=None, lugs=14):
+    """Balloon tyre of the heavy trucks, a deep dish and a bolted hub."""
+    def draw(x, y, z, r):
+        w = width / 2
+        turned(x, y, z, [(-w * .8, r * .58), (-w, r * .7), (-w * .98, r * .9), (-w * .74, r), (w * .74, r), (w * .98, r * .9), (w, r * .7), (w * .8, r * .58)], rubber, 22)
+        for q in both:
+            around(x + q * w * .5, y, z, r * .99, lugs, lambda a, b, c, t: box(a, b, c, w * .84, .04, .055, rubber, pitch=t), 0 if q > 0 else TAU / lugs / 2)
+        turned(x, y, z, [(w * .56, r * .6), (w * .96, r * .6), (w * .8, r * .5), (w * .3, r * .42), (w * .34, r * .26), (w * .9, r * .22), (w * .98, .004)], hub or plain, 18)
+        turned(x, y, z, [(-w * .9, .004), (-w * .9, r * .6)], dark, 12)
+        around(x + w * .32, y, z, r * .34, 10, lambda a, b, c, t: cyl((a, b, c), (a + .03, b, c), .011, steel, n=5))
+    return draw
+
+
+def spare(x, y, z, r=.27, w=.2, axis='z'):
+    """Spare wheel bolted upright, facing back."""
+    with placed(x, y, z, yaw=math.pi / 2 if axis == 'z' else 0):
+        trucktyre(w)(0, 0, 0, r)

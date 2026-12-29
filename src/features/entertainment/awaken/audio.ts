@@ -5,6 +5,7 @@ import type { Impact } from './battle';
 const sounds = {
   burst: [.15, 180, .41, .66, .34, 5.4],
   sniper: [.6, 150, .72, .5, .24, 6.5],
+  hush: [.09, 240, .13, .7, .5, 6],
   gun: [.55, 96, .82, .42, .16, 5.4],
   heavy: [.95, 62, 1, .42, .09, 4.8],
   blast: [1.2, 74, 1, .3, .064, 5.2],
@@ -18,7 +19,11 @@ const sounds = {
   rubble: [2.1, 41, .95, .95, .07, 3],
   splash: [.95, 58, .5, .62, .3, 4.2],
   zap: [.3, 1240, .3, .3, .5, 6],
-  flame: [.7, 70, .3, .8, .12, 2.6],
+  // The whine of a laser and the hum of microwaves.
+  laser: [.42, 1720, .13, .1, .5, 2.2],
+  hum: [.5, 94, .42, .16, .3, 2],
+  // A small charge that throws something clear.
+  pop: [.3, 128, .5, .6, .3, 6.5],
   ping: [.12, 752, .28, 0, .34, 5.4],
 } as const;
 type Sound = keyof typeof sounds;
@@ -54,8 +59,8 @@ export class AudioBus {
             const t = i / data.length, s = i / ctx.sampleRate;
             const hiss = Math.random() * 2 - 1;
             rumble += (hiss - rumble) * damping;
-            phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
-            const tone = (name === 'zap' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
+            phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : name === 'laser' ? 1+.02*Math.sin(s*260) : name === 'hum' ? 1+.1*Math.sin(s*120) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
+            const tone = (name === 'zap' || name === 'hum' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
             const crack = hiss * Math.exp(-s * 48);
             data[i] = level * Math.min(1, s * 560) * Math.exp(-fade * t) *
               (tone + noise * (rumble * (damping < .05 ? 11 : 6) + crack * 2));
@@ -93,27 +98,33 @@ export class AudioBus {
     if (large) this.play('thud',pan,.9);
   }
   combat(e: Impact, pan: number) {
-    const {gun} = e, light = gun === 'burst' || gun === 'grenade';
+    const {gun} = e, light = gun === 'burst';
     switch (e.type) {
       case 'built': this.ping(); return;
-      case 'zap': this.play('zap',pan,.7); return;
+      case 'zap': this.play(e.kind === 'burke' ? 'heavy' : 'pop',pan,.6); this.play('blast',pan,.45); return;
+      case 'era': this.play('blast',pan,.8); return;
+      case 'smoke': case 'flare': this.play('pop',pan); this.play('engine',pan,.5); return;
+      case 'emp': this.play('zap',pan,1.6); this.play('boom',pan,.7); return;
+      case 'spark': this.play('zap',pan,.5); return;
       case 'ground':
         if (e.wet && !light) this.play('splash',pan);
-        else this.play(light || gun === 'pulse' || gun === 'sniper' ? 'burst' : 'thud',pan,light ? .5 : 1);
+        else this.play(light || gun === 'pulse' ? 'burst' : 'thud',pan,light ? .5 : 1);
         return;
       case 'ruin': this.play(e.wreck?.spec.group === 0 ? 'thud' : e.size > 2 || e.wreck?.spec.size ? 'boom' : 'blast',pan); return;
       case 'shot': {
         if (gun === 'nuke') { this.play('doom',pan*.5,.8); this.play('engine',pan,2.4); return; }
-        const sound: Sound = gun === 'burst' ? 'burst' : gun === 'sniper' ? 'sniper' : gun === 'flame' ? 'flame' :
-          gun === 'howitzer' || gun === 'naval' ? 'heavy' : gun === 'pulse' ? 'zap' :
-          gun === 'rocket' || gun === 'salvo' || gun === 'plasma' || gun === 'nova' || gun === 'fusion' || gun === 'torpedo' || gun === 'drone' || gun === 'cruise' ? 'engine' : 'gun';
-        this.play(sound,pan,gun === 'fusion' || gun === 'cruise' ? 1.6 : 1);
+        if (gun === 'laser' || gun === 'beam') { this.play(gun === 'beam' ? 'hum' : 'laser',pan); return; }
+        if (gun === 'pulse') { this.play('zap',pan,.8); this.play('heavy',pan,1.1); return; }
+        const sound: Sound = light ? e.kind === 'sapper' || e.kind === 'seal' ? 'hush' : e.kind === 'tower' && e.round?.source.faction === 'kc' ? 'sniper' : 'burst' :
+          gun === 'howitzer' || gun === 'naval' ? 'heavy' : gun === 'cannon' ? 'gun' : gun === 'bomb' ? 'hush' : 'engine';
+        this.play(sound,pan,gun === 'cruise' || e.kind === 'himars' ? 1.6 : 1);
         return;
       }
     }
     if (!e.size) return;
-    if (light || gun === 'sniper') { this.play('thud',pan,.4); return; }
-    this.play(gun === 'mine' || gun === 'fusion' || gun === 'nuke' || gun === 'orbital' || gun === 'bomb' ? 'boom' : gun === 'torpedo' ? 'splash' : 'blast',pan);
+    if (light) { this.play('thud',pan,.4); return; }
+    this.play(gun === 'mine' || gun === 'nuke' || gun === 'orbital' || gun === 'bomb' ? 'boom' : gun === 'torpedo' ? 'splash' : 'blast',pan);
+    if (gun === 'mine' && e.wet) this.play('splash',pan,1.6);
     if (gun === 'torpedo') this.play('blast',pan,.8);
     if (gun === 'nuke' || gun === 'orbital') { this.play('doom',pan*.3,1.9); this.play('heavy',pan,1.3); }
   }

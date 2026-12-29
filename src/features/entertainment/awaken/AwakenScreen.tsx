@@ -265,7 +265,13 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       resize();
       words.current = told;
       setTalk(told);
-      if (told?.opening.length && !b.time && !start.heard) { setPhase('opening'); return; }
+      if (told?.opening.length && !b.time && !start.heard) {
+        setPhase('opening');
+        // The very first frame only readies the graphics card and stays dark.
+        // The one after it is the picture people talk in front of.
+        frame = requestAnimationFrame(resize);
+        return;
+      }
       cmd.paused = document.hidden;
       setPhase(cmd.paused ? 'pause' : 'live');
       if (!cmd.paused) wake.current();
@@ -292,7 +298,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
     cmd.mode === 'box' && cmd.filling == null ? 'Kéo khung quanh quân cần chọn' :
     cmd.mode === 'global' || cmd.mode === 'rally' ? 'Chạm nơi tập kết' :
-    cmd.mode === 'mine' ? 'Chạm nơi gài mìn · còn ' + cmd.minesLeft : 
+    cmd.mode === 'mine' ? cmd.chargeHint : 
     b.alertUntil > b.time ? b.alert : '';
   const journey = journeyOf(b.setup.faction), next = journey.missions[plan.index+1];
   const promoted = report && report.after > report.before;

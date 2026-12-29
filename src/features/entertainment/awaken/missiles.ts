@@ -44,11 +44,6 @@ export const MISSILES = {
     paint:[[0,.42,0x6f6a58],[.4,.5,0x2f3326],[.5,.94,0x7d9440],[.6,.65,0xe0452a],[.93,1,0x3d423a]],
     fins:[{ root:[.02,.1], tip:[0,.05], span:.13, color:0x9a9684 }],
     fume:smoke(.82,.055,.22,1,0xcfc9bd,.62,[1.05,.13,0xff8430]) },
-  // A truck battery's heavy round: long narrow wings and big tail fins.
-  buk: { long:1.67, girth:.076, body:[...tube(.052),...nose(.74,.052,.25)],
-    paint:[[0,.74,0xe6e0d0],[.06,.09,0xd8432a],[.64,.68,0xd8432a],[.75,1,0xe04a2c]],
-    fins:[{ root:[.24,.66], tip:[.27,.44], span:.135, color:0x6f7848 },{ root:[.02,.13], tip:[0,.07], span:.16, color:0x6f7848 }],
-    fume:smoke(1.67,.095,.44,2,0xdcd3c4,.74,[2.4,.24,0xff8a35]) },
   // Two stages: a fat booster with paddle fins behind a slim dart.
   volga: { long:1.36, girth:.064, body:[...tube(.072),[.34,.072],[.39,.042],...nose(.78,.042,.2)],
     paint:[[0,.36,0x616c44],[.3,.34,0xd9d2bf],[.36,.8,0xb7a26c],[.52,.56,0xe6dcc6],[.8,1,0xd03c22]],
@@ -61,6 +56,28 @@ export const MISSILES = {
     fins:[{ root:[.03,.16], tip:[0,.08], span:.17, color:0x7a8352 },{ root:[.4,.6], tip:[.4,.46], span:.16, color:0x7a8352 }],
     pods:[0,1,2,3].map(i => ({ from:.1, to:.58, radius:.022, off:.062, turn:.35+i*Math.PI/2, color:0x9c2f1f })),
     fume:smoke(1,.075,.36,1.7,0xd6cbbb,.64,[2.1,.2,0xffb24e]) },
+  // Steered along a wire from the rail over the gun: a fat warhead on a
+  // stubby body with four broad wings.
+  malyutka: { long:.8, girth:.07, body:[...tube(.075),[.7,.075],[.75,.092],...nose(.77,.092,.05)],
+    paint:[[0,.72,0x7b8455],[.1,.14,0x20231c],[.62,.66,0xd9d2bf],[.74,1,0xb23a22]],
+    fins:[{ root:[.02,.3], tip:[0,.12], span:.24, color:0x6a7248 }],
+    fume:smoke(.8,.05,.2,1,0xd3cdc1,.5,[.9,.12,0xff9a48]) },
+  // For whatever stands on the ground: thick and white, with a glass eye.
+  kh29: { long:.98, girth:.07, body:[...tube(.066),...nose(.82,.066,.9)],
+    paint:[[0,.82,0xe4e2d8],[.1,.14,0xb9301e],[.58,.63,0xb9301e],[.82,.93,0xcfccc0],[.93,1,0x16201f]],
+    fins:[{ root:[.02,.34], tip:[0,.14], span:.19, color:0xc4c1b4 },{ root:[.74,.82], tip:[.73,.77], span:.12, color:0x8b2a1e }],
+    fume:smoke(.98,.075,.32,1.4,0xd8d2c8,.62,[1.7,.2,0xff8a36]) },
+  // A sea skimmer: a grey cigar with folding wings and a scoop below.
+  uran: { long:1.25, girth:.056, body:[...tube(.05),...nose(.84,.05,.6)],
+    paint:[[0,.84,0xb9bdb6],[0,.09,0x4a4e47],[.3,.33,0xb9301e],[.7,.74,0xb9301e],[.84,1,0xe6e2d6]],
+    fins:[{ root:[.4,.58], tip:[.42,.5], span:.16, color:0x8f9489 },{ root:[.1,.18], tip:[.08,.13], span:.12, color:0x8f9489 }],
+    pods:[{ from:.3, to:.5, radius:.02, off:.054, turn:-1.3, color:0x33352f }],
+    fume:smoke(1.25,.075,.3,1.3,0xdad6cd,.5,[1.5,.18,0xffa24a],.5) },
+  // A suicide drone: two sets of crossed wings and a propeller at the back.
+  lancet: { long:.78, girth:.046, body:[[0,.02],[.03,.05],[.1,.06],...nose(.8,.06,.95)],
+    paint:[[0,.8,0x5a6446],[.68,.74,0xc0392b],[.8,1,0x1d2325]],
+    fins:[{ root:[.5,.62], tip:[.5,.59], span:.3, color:0x454e35, roll:.7 },{ root:[.1,.2], tip:[.1,.18], span:.25, color:0x454e35, roll:.7 }],
+    fume:{ back:.36, size:.03, swell:.05, life:.4, tint:0xb9bfad, opacity:.14 } },
   // Unguided, from the pods of a helicopter.
   hydra: { long:.66, girth:.036, body:[...tube(.036),[.62,.036],[.66,.042],...nose(.8,.042,.4)],
     paint:[[0,.62,0x75805a],[.1,.13,0x20231c],[.62,1,0x9c3a22],[.95,1,0xc9c3b0]],
@@ -72,16 +89,6 @@ export const MISSILES = {
     fins:[{ root:[.02,.24], tip:[0,.1], span:.17, color:0xb4b2a6 },{ root:[.7,.78], tip:[.69,.73], span:.13, color:0x8b2a1e },
       { root:[.8,.86], tip:[.8,.83], span:.085, color:0x55584e }],
     fume:smoke(.86,.06,.26,1.15,0xdad6cd,.58,[1.5,.16,0xff9340]) },
-  // The heaviest warhead of the army, bulging over its motor.
-  thermo: { long:2.86, girth:.286, body:[...tube(.066),[.5,.066],[.57,.098],...nose(.8,.098,.55)],
-    paint:[[0,.56,0xeae6da],[.06,.1,0xd8432a],[.4,.425,0x26241f],[.425,.45,0xf0b52e],[.45,.475,0x26241f],[.475,.5,0xf0b52e],[.5,.525,0x26241f],[.56,1,0xd63f1f],[.64,.67,0xf0b52e],[.93,1,0x2b2824]],
-    fins:[{ root:[.02,.24], tip:[-.02,.1], span:.17, color:0xcf4124 },{ root:[.3,.4], tip:[.29,.33], span:.11, color:0xcf4124 }],
-    fume:smoke(2.86,.24,.82,2.7,0xa89a89,.86,[4.2,.58,0xff6418],.85) },
-  // Barrage rockets, slender as an arrow, with folded tail blades.
-  grad: { long:1.15, girth:.062, body:[...tube(.034),[.66,.034],[.67,.04],...nose(.82,.04,.35)],
-    paint:[[0,.66,0x7e8654],[.05,.08,0x1f221a],[.44,.47,0xc9bf9f],[.66,.95,0xa9341f],[.95,1,0x8d9090]],
-    fins:[{ root:[0,.1], tip:[-.015,.04], span:.095, color:0x35392a, roll:.9 }],
-    fume:smoke(1.15,.07,.3,1.35,0xbdb09c,.56,[1.55,.18,0xff7a26]) },
   // A cruise missile: a cigar with straight wings and a scoop below.
   kalibr: { long:1.6, girth:.08, body:[[0,.026],[.06,.046],[.12,.052],...nose(.86,.052,.75)],
     paint:[[0,.86,0xb8b9ae],[.1,.13,0x8b2a1e],[.6,.64,0x8b2a1e],[.86,1,0xa22e1e]],
@@ -94,11 +101,6 @@ export const MISSILES = {
     paint:[[0,.8,0x55626c],[.12,.17,0x4a9cf0],[.56,.8,0xe8edf0],[.8,1,0x4a9cf0]],
     fins:[{ root:[.4,.54], tip:[.36,.42], span:.15, color:0x39434b },{ root:[.02,.1], tip:[-.02,.04], span:.14, color:0x9fb0bb }],
     fume:smoke(.72,.04,.18,.85,0xeef2f5,.46,[.95,.11,0xffc27a],.35) },
-  // An interceptor that hits by itself: a needle with tiny fins.
-  patriot: { long:1.08, girth:.05, body:[...tube(.041),...nose(.66,.041,.08)],
-    paint:[[0,.66,0xf0f3f5],[.06,.1,0x2f6fce],[.4,.43,0x2f6fce],[.6,.64,0x2c333a],[.66,1,0x86bdee]],
-    fins:[{ root:[.02,.12], tip:[0,.05], span:.115, color:0xc9d3da },{ root:[.3,.44], tip:[.31,.36], span:.075, color:0xdfe6ea }],
-    fume:smoke(1.08,.07,.35,1.8,0xf6f9fb,.72,[2.4,.19,0xffdc9c],.4) },
   // A slim dart with long strakes on a short booster.
   aster: { long:1.05, girth:.044, body:[...tube(.062),[.24,.062],[.29,.038],...nose(.82,.038,.2)],
     paint:[[0,.27,0xdfe5e9],[.18,.215,0x2f6fce],[.27,.82,0x4a78c8],[.76,.79,0xe8edf0],[.82,1,0x22386b]],
@@ -110,29 +112,23 @@ export const MISSILES = {
     paint:[[0,.86,0xeae6d6],[.3,.34,0x2f6fce],[.68,.71,0x2f6fce],[.86,1,0xf2b152]],
     fins:[{ root:[.02,.1], tip:[0,.04], span:.12, color:0xb7bdbd },{ root:[.72,.77], tip:[.71,.73], span:.11, color:0x4b5a66, count:2, roll:.9 }],
     fume:smoke(.82,.055,.25,1.15,0xf0f2f2,.56,[1.45,.145,0xffc173],.4) },
-  // A drone's hunter: dark and stubby, a glass eye in front.
-  hellfire: { long:.62, girth:.041, body:[...tube(.056),...nose(.86,.056,.97)],
+  // Dark and stubby, a glass eye in front.
+  hellfire: { long:.72, girth:.045, body:[...tube(.056),...nose(.86,.056,.97)],
     paint:[[0,.86,0x3d474f],[.24,.27,0xe0b32f],[.5,.54,0x4aa3ff],[.86,1,0x7fb6d8]],
     fins:[{ root:[.02,.22], tip:[.02,.12], span:.125, color:0x343d44 },{ root:[.7,.77], tip:[.69,.73], span:.095, color:0x55636d }],
-    fume:smoke(.62,.038,.16,.8,0xdfe6ea,.4,[1.15,.13,0xffb06a],.35) },
-  // An air-to-air missile with a white radome and two intakes.
-  meteor: { long:.84, girth:.041, body:[...tube(.044),...nose(.72,.044,.15)],
-    paint:[[0,.72,0x9fb1c0],[.1,.13,0x2f6fce],[.64,.72,0x2f6fce],[.72,1,0xf4f7f9]],
-    fins:[{ root:[.02,.14], tip:[0,.06], span:.15, color:0x6f8496 }],
-    pods:[-.75,.75].map(turn => ({ from:.12, to:.56, radius:.022, off:.052, turn:turn-Math.PI/2, color:0x4e606f })),
-    fume:smoke(.84,.045,.2,.95,0xe6f1fa,.42,[1.75,.15,0x9ed2ff],.3) },
+    fume:smoke(.72,.045,.2,1,0xe4e8ea,.5,[1.2,.14,0xffb06a],.35) },
+  // An air-to-air missile with a white radome and wings around the middle.
+  amraam: { long:.84, girth:.036, body:[...tube(.04),...nose(.78,.04,.15)],
+    paint:[[0,.78,0xb4c1cc],[.1,.13,0x2f6fce],[.64,.67,0xe0a92f],[.78,1,0xf4f7f9]],
+    fins:[{ root:[.02,.12], tip:[0,.05], span:.14, color:0x6f8496 },{ root:[.44,.58], tip:[.44,.49], span:.13, color:0x7d92a3 }],
+    fume:smoke(.84,.045,.2,.95,0xeef2f5,.42,[1.6,.14,0xffcf8e],.3) },
   // A guided barrage rocket: white, with small canards behind the tip.
-  gmlrs: { long:1.25, girth:.07, body:[...tube(.047),...nose(.78,.047,.12)],
+  gmlrs: { long:1.42, girth:.09, body:[...tube(.047),...nose(.78,.047,.12)],
     paint:[[0,.78,0xeef1f3],[.12,.15,0x20272d],[.5,.58,0x2f6fce],[.78,1,0xf2a540]],
     fins:[{ root:[0,.09], tip:[-.02,.03], span:.12, color:0xaab6bf },{ root:[.82,.87], tip:[.8,.83], span:.085, color:0x2f6fce }],
-    fume:smoke(1.25,.08,.33,1.4,0xf3f4f3,.6,[1.8,.2,0xffa65a]) },
-  // The shoulder missiles of the walker: blunt, with a ring of blue light.
-  titan: { long:.62, girth:.041, body:[...tube(.07),[.2,.07],[.24,.058],...nose(.7,.07,.6)],
-    paint:[[0,.7,0xe9eef2],[.2,.27,0x55c8ff],[.58,.62,0x55c8ff],[.7,1,0x2b3947]],
-    fins:[{ root:[.02,.2], tip:[-.02,.08], span:.15, color:0x3d5872 }],
-    fume:smoke(.62,.05,.23,1,0xe4eef7,.5,[1.4,.16,0x7cc4ff],-.35) },
+    fume:smoke(1.42,.1,.44,2,0xf3f4f3,.72,[2.3,.26,0xffa65a]) },
   // The fleet's shield: long strakes and a dark radome.
-  essm: { long:1.22, girth:.049, body:[...tube(.05),[.2,.05],[.23,.056],...nose(.8,.056,.2)],
+  standard: { long:1.22, girth:.049, body:[...tube(.05),[.2,.05],[.23,.056],...nose(.8,.056,.2)],
     paint:[[0,.8,0xd3dade],[.05,.09,0x27323b],[.2,.23,0x27323b],[.7,.735,0xe0a92f],[.8,1,0x35434e]],
     fins:[{ root:[.26,.68], tip:[.31,.6], span:.1, color:0xa5b2bb },{ root:[.02,.12], tip:[-.01,.05], span:.15, color:0x4a5b69 }],
     fume:smoke(1.22,.07,.32,1.5,0xf0f4f6,.62,[2,.18,0xffcb80],.4) },
@@ -147,10 +143,10 @@ export const MISSILES = {
     fins:[{ root:[.06,.15], tip:[.05,.1], span:.085, color:0xd8dfe3 }],
     fume:{ back:.65, size:.1, swell:.2, life:.5, tint:0xf2fbff, opacity:.3 } },
   // A gliding bomb with a guidance tail.
-  glide: { long:1.1, girth:.11, body:[[0,.05],[.06,.054],[.2,.05],[.3,.085],[.55,.098],...nose(.62,.098,.2)],
+  glide: { long:.78, girth:.07, body:[[0,.05],[.06,.054],[.2,.05],[.3,.085],[.55,.098],...nose(.62,.098,.2)],
     paint:[[0,.24,0xc9d2d8],[.24,.86,0x5d6b76],[.78,.815,0xe5b62e],[.86,1,0x2b353d]],
     fins:[{ root:[.02,.16], tip:[-.02,.07], span:.17, color:0x3f8fe0 },{ root:[.34,.72], tip:[.38,.6], span:.13, color:0x46535d }],
-    fume:{ back:.55, size:.05, swell:.12, life:.4, tint:0xe8f0f5, opacity:.22 } },
+    fume:{ back:.39, size:.04, swell:.1, life:.4, tint:0xe8f0f5, opacity:.2 } },
 } satisfies Record<string, Missile>;
 // What comes out of a barrel. Shells are blunt and heavy with a copper band,
 // darts long and thin with fins at the end.
@@ -171,8 +167,6 @@ const SHELLS = {
   // Bullets of every machine gun and rifle, white-hot at the tail.
   slug: { long:.26, girth:.035, body:[[0,.1],[.05,.13],[.5,.13],...nose(.5,.13,.35)],
     paint:[[0,.16,0xfff0c0],[.16,.52,0xc98a3e],[.52,1,0xf2c37c]], fins:[] },
-  egg: { long:.24, girth:.06, body:[[0,.12],[.1,.2],[.5,.25],...nose(.5,.25,.8)],
-    paint:[[0,.12,0xc9cfd3],[.12,1,0x3f5568],[.5,.6,0x63c4ff]], fins:[] },
 } satisfies Record<string, Round>;
 export type Shell = keyof typeof SHELLS;
 export type Make = keyof typeof MISSILES;
@@ -182,16 +176,16 @@ const ROUNDS: Record<string, Round> = { ...MISSILES, ...SHELLS };
 const MAKES = Object.keys(ROUNDS);
 
 const ROCKETS: Partial<Record<Shot['source']['kind'], Make>> = {
-  scorpion:'rpg', porcupine:'buk', dragonfly:'hydra', tyr:'javelin', artemis:'patriot', horus:'hellfire', atlas:'titan', neptune:'essm',
+  b41:'rpg', xcb01:'malyutka', su30:'kh29', gepard:'uran', javelin:'javelin', apache:'hellfire', burke:'standard',
 };
 // Which missile a round is, if it is one.
 export function makeOf({gun,source:{kind,faction}}: Shot): Make | null {
   const kc = faction === 'kc';
   switch (gun) {
     case 'rocket': return kind === 'bastion' ? kc ? 'ramjet' : 'ram' : ROCKETS[kind] ?? (kc ? 'volga' : 'aster');
-    case 'plasma': return kc ? 'archer' : 'meteor';
-    case 'salvo': return kc ? 'grad' : 'gmlrs';
-    case 'fusion': return 'thermo';
+    case 'plasma': return kc ? 'archer' : 'amraam';
+    case 'salvo': return kc ? 'hydra' : 'gmlrs';
+    case 'drone': return 'lancet';
     case 'cruise': return 'kalibr';
     case 'torpedo': return kc ? 'eel' : 'mark';
     case 'bomb': return 'glide';

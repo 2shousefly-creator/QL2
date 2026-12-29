@@ -1,7 +1,7 @@
 """Cloth, kit and small arms of the Kháng Chiến infantry."""
 from trooper import *
 
-cloth = material('fatigue', 0x7f3022, .95, camo=0x4c482a, camo2=0x2a231b, camo_scale=9, grime=.4, dust=.32, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
+cloth = material('fatigue', 0x66753c, .95, camo=0x7a5530, camo2=0x2b3021, camo_scale=9, grime=.4, dust=.32, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
 drab = material('drab', 0x5b5c33, .95, grime=.45, dust=.3, dust_top=.5, noise_scale=16, occlusion=1.5, reach=.14)
 web = material('web', 0xb0874d, .95, grime=.45, dust=.15, noise_scale=20, occlusion=1.5, reach=.08)
 sack = material('sack', 0x64573a, .95, grime=.5, dust=.2, noise_scale=16, occlusion=1.5, reach=.12)
@@ -23,19 +23,22 @@ def capbadge(x, y, z, r, mat=None, pitch=0, yaw=0):
         crest(lambda u, v, k: (u, v, .002 + k), r, mat or gilt, None, .006, False)
 
 
-def pith(y=1.44, band=None):
-    """The sun helmet: a low dome with a wide sloping brim."""
+def pith(y=1.44, band=None, mat=None):
+    """The cork sun helmet of the army: a high egg-shaped crown over a short
+    stiff brim that slopes down all round, longer in front and behind."""
     bone('head')
-    rows = []
-    for h, w, d in ((-.022, .128, .165), (-.012, .13, .168), (.016, .097, .122), (.022, .09, .112), (.05, .089, .11), (.082, .08, .1), (.108, .06, .076), (.124, .03, .038), (.128, .004, .005)):
-        rows.append([(w * math.cos(TAU * i / 18), y + h + .034 * math.sin(TAU * i / 18) * d / .165 + .01, d * math.sin(TAU * i / 18) - .012) for i in range(18)])
-    inner = [[(x * k, yy + .004, z * k) for x, yy, z in rows[0]] for k in (.7, 1)]
-    surface([*inner, *rows], drab)
-    surface([[(w * math.cos(TAU * i / 18), y + h, d * math.sin(TAU * i / 18) - .006) for i in range(18)] for h, w, d in ((.02, .092, .1145), (.021, .096, .1185), (.04, .095, .117), (.041, .09, .112))], band or leather, caps=False)
-    cyl((0, y + .125, -.006), (0, y + .14, -.006), .012, drab, n=8)
-    with placed(0, y + .055, .108, pitch=-.22):
-        cyl((0, 0, 0), (0, 0, .008), .024, signal, n=10)
-        capbadge(0, 0, .006, .019)
+    n = 24
+    ring = lambda h, w, d, dip=0.0: [(w * math.cos(q), y + h - dip * abs(math.sin(q)) ** 1.5 + .007 * math.sin(q), d * math.sin(q) - .006) for q in (TAU * i / n for i in range(n))]
+    crown = ((.03, .096, .12), (.036, .0925, .1155), (.062, .0915, .1145), (.09, .087, .108), (.115, .077, .095), (.136, .06, .074), (.15, .037, .046), (.156, .014, .018), (.157, .003, .004))
+    brim = ((-.022, .127, .162, .012), (-.017, .1305, .1665, .012), (-.008, .126, .16, .01), (.012, .11, .138, .004))
+    surface([ring(-.006, .094, .118), ring(-.02, .122, .157, .012), *(ring(*r) for r in brim), *(ring(*r) for r in crown)], mat or drab)
+    # Leather binding along the edge, the folded cloth band and the vent on top.
+    surface([ring(*r) for r in ((-.0235, .1265, .1615, .012), (-.0215, .1325, .1685, .012), (-.0155, .1325, .1685, .012), (-.0135, .1285, .1635, .012))], leather, caps=False)
+    surface([ring(*r) for r in ((.03, .096, .12), (.031, .1, .1245), (.054, .098, .122), (.056, .092, .115))], band or leather, caps=False)
+    cyl((0, y + .15, -.006), (0, y + .161, -.006), .012, mat or drab, .009, n=10)
+    with placed(0, y + .08, .106, pitch=-.2):
+        cyl((0, 0, 0), (0, 0, .008), .022, signal, n=12)
+        capbadge(0, 0, .006, .0175)
 
 
 def boonie(y=1.45, mat=None):
@@ -126,3 +129,21 @@ def kalashnikov(s=1.12):
 
 hole = material('bore', 0x0e0f10, .9, dust=0)
 glass = material('lens', 0x2b5f74, .1, dust=0, grime=.3)
+
+
+def armband(mat=None, side=1, t=.42, width=.2):
+    """Red cloth tied round the upper arm, its two ends hanging loose."""
+    bone('upL' if side > 0 else 'upR')
+    a, b = Vector((side * SHOULDER[0], *SHOULDER[1:])), Vector((side * ELBOW[0], *ELBOW[1:]))
+    tube(a, b, [(t - width / 2, .05), (t - width / 2 + .01, .068), (t, .07), (t + width / 2 - .01, .066), (t + width / 2, .048)], mat or signal, 10)
+    c = a.lerp(b, t)
+    solid([(c.x + side * .05, c.y + .04, -.03), (c.x + side * .062, c.y + .03, -.035), (c.x + side * .075, c.y - .07, -.1), (c.x + side * .1, c.y - .05, -.095), (c.x + side * .08, c.y - .04, -.07)], mat or signal, .003)
+
+
+def knife(x, y, z, yaw=0, up=False, mat=None):
+    """Combat knife in its sheath, handle down when it hangs on the chest."""
+    with placed(x, y, z, yaw, roll=0 if up else math.pi):
+        box(0, -.045, 0, .026, .12, .014, mat or leather, .004)
+        box(0, .018, 0, .042, .01, .016, gunmetal, .002)
+        cyl((0, .022, 0), (0, .085, 0), .011, gunmetal, n=8)
+        cyl((0, .083, 0), (0, .095, 0), .014, gunmetal, n=8)

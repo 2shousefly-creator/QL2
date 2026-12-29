@@ -389,6 +389,11 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
   for (let i=0;i<56;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,4.4+rand()*6.5,3.2+rand()*4.4,EARTH,.16+rand()*.26);
   // Damp hollows and rises keep wide meadows from looking flat.
   for (let i=0;i<110;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,8+rand()*12,5.5+rand()*8,SHADE,.05+rand()*.08);
+  // Old trees stand in the litter of many autumns, darkest at the foot.
+  for (const t of land.flora) if (t.age === ANCIENT) {
+    blot(t.x,t.z,1.9*t.size,1.6*t.size,WOOD,.9,.3);
+    blot(t.x,t.z,.95*t.size,.75*t.size,SHADE,.5,.35);
+  }
   for (const r of land.rocks) {
     blot(r.x,r.z,r.radius*1.55,r.radius*1.5,EARTH,.72,.4);
     blot(r.x,r.z,r.radius*1.3,r.radius*1.25,WOOD,.7,.5);

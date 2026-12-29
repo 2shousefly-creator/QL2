@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ART, BUILDINGS, GUARD, ROSTER, SPECS, mounts, type Faction, type Kind, type Side } from './arsenal';
+import { ART, BUILDINGS, GUARD, ROSTER, SPECS, mountsOf, type Faction, type Kind, type Side } from './arsenal';
 import { Rig, articulate, type Bone, type Ends, type Spans, type Vec } from './rig';
 import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 
@@ -10,7 +10,7 @@ import { RUIN_KINDS, type Field, type RuinKind } from './fields';
 // steps are in art/awaken/blender.
 const FOLDER = '/games/awaken/models/';
 // Garrison units wear amber in place of their army's livery.
-const GARRISON = new Set<Kind>(['ares','scorpion','armadillo','zeus','porcupine','dragonfly']);
+const GARRISON = new Set<Kind>(['marine','b41','xcb01','abrams','shilka','mi171']);
 
 // `reach` is how far the body of a building extends from its centre.
 export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; ends: Ends; spans: Spans; map: T.Texture; metal: number; reach: number };
@@ -106,7 +106,7 @@ function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: F
   if (groups.has('tubes')) {
     // Twin barrels share one axle and recoil on their own.
     bones.push({ name: 'gun', parent: 2, at: axle });
-    for (const [i, x] of mounts.bunkers[faction].side.entries()) attach('tube' + i, groups.get('tubes'), 3, x, [x, axle[1], axle[2]]);
+    for (const [i, x] of mountsOf('bunker',faction)![0].side.entries()) attach('tube' + i, groups.get('tubes'), 3, x, [x, axle[1], axle[2]]);
   }
   for (let tier = 2; tier <= 5; tier++) attach('tier' + tier, groups.get('tier' + tier));
   if (!parts.length) throw new Error('Incomplete model ' + kind);

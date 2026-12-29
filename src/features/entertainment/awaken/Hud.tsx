@@ -1,10 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Anchor, ArrowDown, ArrowUp, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield,
-  ShieldHalf, Swords, TrendingUp, Users, Wrench, X, Zap,
+  ShieldHalf, Swords, TrendingUp, UserMinus, UserPlus, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
-  HQ_CAP, JET_ENERGY, CREW, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, timer, type Base, type Point,
+  CHARGES, HQ_CAP, JET_ENERGY, CREW, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, shortOf, timer, type Base, type Point,
 } from './arsenal';
 import { canCease } from './aviation';
 import { productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, upgradeOf, type Actor } from './battle';
@@ -13,10 +13,9 @@ import { hqIncome } from './career';
 import { loaded, rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
 import { ARMS, figurehead, type Arm } from './callup';
-import { Bin, Charge, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, GoalIcon, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
+import { Bin, ChargeIcon, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, GoalIcon, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
 import { useSure } from './Lobby';
-import { Emblem } from './QuickActions';
-import { Portrait } from './Portrait';
+import { Portrait, Round } from './Portrait';
 import { progressOf } from './rules';
 import { COS, SIN } from './view';
 
@@ -215,7 +214,7 @@ function Gain({ cmd, a }: Props & { a: Actor }) {
     <span title="Thu nhập mỗi phút"><TrendingUp/>+{hqIncome(a.spec,a.tier+1)-hqIncome(a.spec,a.tier)}</span>
     <span title="Quân số tối đa"><Force size={12}/>+{HQ_CAP[a.tier]-HQ_CAP[a.tier-1]}</span></span>;
   const kind = ROSTER[cmd.b.factions[0]].find(k => SPECS[k].producer === a.kind && SPECS[k].tier === a.tier+1);
-  return kind ? <span className="aw-gift" title={'Mở khóa ' + SPECS[kind].name}><Portrait kind={kind} faction={a.faction} bare/>{SPECS[kind].name}</span> : null;
+  return kind ? <span className="aw-gift" title={'Mở khóa ' + SPECS[kind].name}><Portrait kind={kind} faction={a.faction} bare/>{SPECS[kind].short}</span> : null;
 }
 
 // Every building that can go up a level, without a trip back to the base.
@@ -268,7 +267,7 @@ function TrainTray({ cmd }: Props) {
       </button>;
     })}
       {loading && <button aria-label={`Tới ${silo.spec.name}, đang nạp ${title}`} onClick={() => { cmd.select([silo]); cmd.look(silo); }}>
-        <Emblem faction={faction}/><b>1</b><small>{brief(Math.ceil(silo.cooldown))}</small>
+        <Round faction={faction}/><b>1</b><small>{brief(Math.ceil(silo.cooldown))}</small>
         <progress className="aw-gold" max={silo.spec.cycle} value={silo.spec.cycle-silo.cooldown}/>
       </button>}</div>}
     <Shelf count={list.length+Number(!!silo)}>
@@ -282,7 +281,7 @@ function TrainTray({ cmd }: Props) {
             aria-label={`Đào tạo ${s.name}, ${s.role}, ${s.cost} tiếp tế, ${s.qs} QS. ${lock}`} onClick={() => cmd.enlist(k)}>
             <Portrait kind={k} faction={faction} bare/>
             {lock && !poor && !crowded && <span className="aw-lock">{/^Đã|Sân Bay/.test(lock) ? lock.replace('Cần thêm','Cần') : <Hourglass/>}</span>}
-            <b>{s.name}</b>
+            <b>{s.short}</b>
             <span className="aw-price"><span data-poor={poor || undefined}><Ingot size={13}/>{s.cost}</span><span data-poor={crowded || undefined}><Force size={13}/>{s.qs}</span></span>
           </button>
           {queued > 0 && <button className="aw-minus" aria-label={`Hủy 1 ${s.name}, đang chờ ${queued}`} onClick={() => cmd.dismiss(k)}><Minus/>x{queued}</button>}
@@ -291,9 +290,9 @@ function TrainTray({ cmd }: Props) {
       {silo && <div className="aw-seat">
         <button className="aw-card aw-warhead" aria-disabled={!!bar} title={title}
           aria-label={`Nạp ${title}, ${WARHEAD.cost} tiếp tế, ${WARHEAD.qs} QS. ${bar}`} onClick={() => cmd.arm()}>
-          <Emblem faction={faction}/>
+          <Round faction={faction} bare/>
           {silo.armed && !loading && <span className="aw-lock">{silo.cast ? 'Đang phóng' : 'Sẵn sàng'}</span>}
-          <b>{title.split(' ').slice(0,2).join(' ')}</b>
+          <b>{title}</b>
           <span className="aw-price"><span data-poor={bar === 'Thiếu tiếp tế' || undefined}><Ingot size={13}/>{WARHEAD.cost}</span><span data-poor={bar === 'Không đủ quân số' || undefined}><Force size={13}/>{WARHEAD.qs}</span></span>
         </button>
         {loading && <button className="aw-minus" aria-label={`Hủy nạp ${title}`} onClick={() => cmd.unload()}><Minus/>x1</button>}
@@ -345,7 +344,7 @@ function WarheadTile({ cmd, a }: Props & { a: Actor }) {
   const lock = cmd.b.armError(a), poor = lock === 'Thiếu tiếp tế', crowded = lock === 'Không đủ quân số', name = WARHEAD.name[a.faction];
   return <button className="aw-unit aw-warhead" aria-disabled={!!lock} title={name}
     aria-label={`Nạp ${name}, ${WARHEAD.cost} tiếp tế, ${WARHEAD.qs} QS. ${lock}`} onClick={() => cmd.arm()}>
-    <Emblem faction={a.faction}/>
+    <Round faction={a.faction} bare/>
     {a.armed && <span className="aw-queued">x1</span>}
     <span className="aw-price" data-poor={poor || undefined}><Ingot size={12}/>{WARHEAD.cost}</span>
     <span className="aw-price" data-poor={crowded || undefined}><Force size={12}/>{WARHEAD.qs}</span>
@@ -374,7 +373,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
       {(a.build > 0 || a.upgrading > 0) && <small>{brief(Math.ceil(a.build || a.upgrading))}</small>}
       {a.armed && a.cooldown > 0 && !a.side && <div className="aw-queue"><button aria-label={`Hủy nạp ${WARHEAD.name[a.faction]}, hoàn ${WARHEAD.cost} tiếp tế`}
         onClick={() => { b.unload(a); cmd.refresh(); }}>
-        <Emblem faction={a.faction}/><X/><progress className="aw-gold" max={s.cycle} value={s.cycle-a.cooldown}/></button><small>{brief(Math.ceil(a.cooldown))}</small></div>}
+        <Round faction={a.faction}/><X/><progress className="aw-gold" max={s.cycle} value={s.cycle-a.cooldown}/></button><small>{brief(Math.ceil(a.cooldown))}</small></div>}
       {a.queue.length > 0 && <div className="aw-queue" data-paused={a.upgrading > 0 || undefined}>{[...new Set(a.queue)].map((k,i) => {
         // One picture for each kind. The cross takes back the last one ordered.
         const n = a.queue.filter(q => q === k).length;
@@ -428,7 +427,7 @@ function UnitCard({ cmd, a }: Props & { a: Actor }) {
   return <div className="aw-unitcard" data-side={a.side}>
     <Portrait kind={a.kind} faction={a.faction} neutral={a.side === 2}/>
     <div>
-      <strong>{s.name}{s.upgrades && <b>LVL {a.tier}</b>}</strong>
+      <strong title={s.name}>{shortOf(a.kind,a.faction)}{s.upgrades && <b>LVL {a.tier}</b>}</strong>
       <progress className="aw-life" aria-label="Máu" value={a.hp} max={s.hp}/>
       {air && <progress className="aw-cell" aria-label="Năng lượng" value={a.energy} max={JET_ENERGY}/>}
       <small>
@@ -448,7 +447,7 @@ const Quit = ({ cmd, label }: Props & { label: string }) =>
 function Tactics({ cmd }: Props) {
   const {selected} = cmd, one = selected.length === 1;
   const ground = selected.filter(a => a.spec.group !== 4), gunners = selected.filter(a => a.noFire || canCease(a));
-  const kinds = [...TROOPS,...CREW].filter(k => selected.some(a => a.kind === k));
+  const kinds = [...TROOPS,...CREW].filter(k => selected.some(a => a.kind === k)), aboard = cmd.ferries.reduce((n,a) => n+a.cargo.length,0);
   return <div className="aw-tactics">
     {one ? <UnitCard cmd={cmd} a={selected[0]}/> : <div className="aw-roll">{kinds.map(k => {
       const group = selected.filter(a => a.kind === k);
@@ -464,6 +463,8 @@ function Tactics({ cmd }: Props) {
         <EyeOff/><span>Im lặng</span></button>}
       {cmd.aloft.length > 0 && <button data-tone="dock" onClick={() => cmd.recall()}>
         <PlaneLanding/><span>Quay về sân bay</span></button>}
+      {cmd.ferries.length > 0 && <button data-tone="lift" aria-label={aboard ? `Thả ${aboard} lính` : 'Đón tối đa 3 lính gần nhất'} onClick={() => cmd.ferry()}>
+        {aboard ? <UserMinus/> : <UserPlus/>}<span>{aboard ? `Thả quân ×${aboard}` : 'Đón quân'}</span></button>}
       <Quit cmd={cmd} label="Bỏ chọn"/>
     </div>
   </div>;
@@ -472,9 +473,9 @@ function Tactics({ cmd }: Props) {
 // Lights up while the player marks spots. A second touch puts it out.
 function Sapper({ cmd }: Props) {
   const {sappers} = cmd, on = cmd.mode === 'mine', carried = sappers.reduce((n,a) => n+a.mines,0), left = cmd.minesLeft;
-  return <button className="aw-mine" aria-pressed={on} disabled={!carried} onClick={() => cmd.toggleMines()}
-    aria-label={on ? `Hủy đặt mìn. Còn ${left} quả` : `Đặt mìn. Còn ${left} quả`} title={on ? 'Hủy đặt mìn' : 'Đặt mìn'}>
-    <Charge size={40}/><b>{left}</b>
+  const {kind} = sappers[0], {name} = CHARGES[kind]!, label = on ? 'Hủy đặt ' + name : 'Đặt ' + name;
+  return <button className="aw-mine" aria-pressed={on} disabled={!carried} onClick={() => cmd.toggleMines()} aria-label={`${label}. Còn ${left}`} title={label}>
+    <ChargeIcon kind={kind} size={40}/><b>{left}</b>
   </button>;
 }
 

@@ -1,8 +1,9 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
-  MINE_RADIUS, MINE_TIME, afloat, mounts, viewAngle, altitude, artillery, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
-  type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit,
+  CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, viewAngle, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
+  type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
+import { suits } from './worth';
 import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Drops } from './drops';
@@ -19,20 +20,21 @@ import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { NEAR, POST, Sight, facing, steers, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
-import { cruise, loft, progress } from './ballistics';
+import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
 import {
-  advanceBurn, advanceCombat, advanceMines, advanceShots, batteryTarget, broadside, cloaked, combatState, destroy, discovery, domeActive, fire, fixed, flat, promote, rangeOf, suppress, swims,
+  FLAT, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
 } from './combat';
 
 export const STEP = 1 / 30;
 // How fast heavy mounts traverse, in radians per second.
 const SLEW: Partial<Record<Kind, number>> = {
-  coyote:6, armadillo:4.2, jaguar:3.8, mars:3.4, zeus:1.6, mammoth:1.7, apollo:1.7, salamander:2.2, atlas:3, bunker:3, octopus:2, njord:2.4, orca:.8,
+  xtc02:6, xcb01:4.2, t90:3.8, jltv:6, bradley:3.6, abrams:1.7, shilka:6, laser:6, pth152:1.7, himars:1.7, jammer:3.4, bunker:3, kilo:.8,
+  mi171:2.4, apache:2.8, ac130:2.4, lcs:3.6, burke:2.6, zumwalt:1.8,
 };
-type Army = { atlas: Actor | null; cash: number; income: number; count: number; kills: number; losses: number };
+type Army = { cash: number; income: number; count: number; kills: number; losses: number };
 export type Relay = Point & {
   guards: Actor[]; owner: Side | null;
   contender: Side | null; seconds: number; contested: boolean;
@@ -51,7 +53,7 @@ const HOLD = .35;
 // How far a unit walks for a clear shot, and how many looks round the whole
 // field affords in one step.
 const DETOURS = [1.6,3,4.6,6.6,9,12], SEARCHES = 3;
-export const sightOf = (a: Actor, moving = a.moving) => (a.spec.sight + (a.kind === 'dragonfly' && !moving ? world(3) : 0))*(uphill(a) ? 1.2 : 1);
+export const sightOf = (a: Actor) => a.spec.sight*(uphill(a) ? 1.2 : 1);
 export type StopOrder = 'hold' | 'silent';
 // A plain move is a rush: it stops for nobody, and whoever cannot fire on the
 // move holds its fire until it has arrived. Any other order to a place is an
@@ -84,12 +86,17 @@ export type Shot = Point & {
   toX: number; toZ: number; toY: number; arc: number; age: number; duration: number;
   damage: number; splash: number; target: Actor | null;
   source: Actor; pierce: number; bend: number;
-  mode: 'aimed' | 'guided' | 'area'; miss: boolean; speed: number; launchRange: number;
+  mode: 'aimed' | 'guided' | 'area'; speed: number; launchRange: number;
+  // Which weapon of its unit fired it, counted from the main one, and what it
+  // takes to burn it out of the sky. A round that comes down from above may
+  // look for its target itself.
+  arm: number; hull?: number; seeks?: boolean;
   // Set when something stands in the way. The round ends there.
   wall?: Wall;
-  // Which barrel of its unit fired it, and in which gun house.
-  tube?: number; turret?: number;
-  // Bearing of the tube a torpedo leaves before it turns to its target.
+  // Which barrel of that weapon it left.
+  tube?: number;
+  // Bearing of the tube a torpedo leaves, or of the fighter that lets go of a
+  // missile, before it turns to its target.
   swing?: number;
   // A later round of a volley, aimed afresh when its turn comes.
   late?: boolean;
@@ -97,9 +104,9 @@ export type Shot = Point & {
   track?: number[];
 };
 export type Impact = Point & {
-  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'jump' | 'zap' | 'crush' | 'plant'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
+  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'zap' | 'crush' | 'plant' | 'era' | 'smoke' | 'emp' | 'spark'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
   // Who fired, what class of target was struck and where a beam came from.
-  kind?: Kind; on?: number; from?: Point;
+  kind?: Kind; arm?: number; on?: number; from?: Point;
   // How far the skin of what was struck is from its middle.
   girth?: number;
   // What stopped a round short of its target.
@@ -108,19 +115,23 @@ export type Impact = Point & {
   force?: number;
   // The round that a muzzle flash belongs to.
   round?: Shot;
+  // Fired where there is no ground to stir up.
+  bare?: boolean;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
 export const seenBy = (a: Actor, side: Side) => a.side === side || !!(a.vision & (1 << side));
 export const visible = (a: Actor) => seenBy(a,0);
-// Torpedoes only ever reach what floats or dives. The missiles of a
-// submarine take everything ashore and on the water, but nothing below it.
-export const gunHits = (a: Actor, b: Actor) => !b.sealed && a.spec.factors[b.spec.group] > 0 && (a.spec.gun !== 'torpedo' || b.spec.air || afloat(b.kind));
-export const cruiseHits = (a: Actor, b: Actor) => !b.sealed && !!a.spec.cruise && a.spec.cruise.factors[b.spec.group] > 0 && b.spec.cloak?.where !== 'deep';
-export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && (gunHits(a,b) || cruiseHits(a,b));
+// Under water, where only torpedoes reach it, seen or not.
+export const submerged = (a: Actor) => a.hidden && a.spec.cloak?.where === 'deep';
+// Whether a weapon can do anything to a target, wherever that is.
+export const strikes = (w: Weapon, b: Actor) => !!w.gun && !b.sealed && w.hits[b.spec.group] && (w.gun === 'torpedo' ? afloat(b.kind) : !submerged(b));
+export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && (strikes(a.spec,b) || a.spec.arms.some(w => strikes(w,b)));
+// Worth going after. Machine guns on the roof only take what comes close.
+const hunts = (a: Actor, b: Actor) => strikes(a.spec,b) || a.spec.arms.some(w => w.gun !== 'burst' && strikes(w,b));
 export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lift + a.ground;
 export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
-const team = (): Army => ({ atlas: null, cash: 580, income: HQ_INCOME[0], count: 0, kills: 0, losses: 0 });
+const team = (): Army => ({ cash: 580, income: HQ_INCOME[0], count: 0, kills: 0, losses: 0 });
 
 export const upgradeOf = (a: Actor) => a.spec.upgrades?.[a.tier - 1];
 // How far the works on a building have come, from 0 to 1. Null if there are none.
@@ -185,8 +196,9 @@ export function flight(shot: Shot, delay: number) {
   if (shot.mode === 'guided') { glide(shot,delay); return; }
   const t = progress(shot,moment(shot,delay));
   const dx = shot.toX - shot.fromX, dz = shot.toZ - shot.fromZ;
-  if (shot.gun === 'cruise') {
-    const {far,from,to,up} = cruise(t);
+  const bend = bendOf(shot);
+  if (bend) {
+    const {far,from,to,up} = arch(t,bend);
     shot.x = shot.fromX+dx*far;
     shot.z = shot.fromZ+dz*far;
     shot.y = shot.fromY*from+shot.toY*to+shot.arc*up;
@@ -310,7 +322,7 @@ export class Battle {
   refit() {
     this.tech[1] = {};
     for (const a of this.actors) if (a.side === 1 && a.spec.gun && a.kind !== 'super' && alive(a)) {
-      const spec = promote(profile(a.kind,this.levels(1,a.kind),a.faction,true),a.elite);
+      const spec = promote(profile(a.kind,this.levels(1,a.kind),a.faction,true),a.elite,a.giant);
       a.hp *= spec.hp/a.spec.hp;
       a.spec = spec;
     }
@@ -331,19 +343,12 @@ export class Battle {
     };
     actor.ground = actor.oldGround = this.field.height(x,z);
     this.actors.push(actor);
-    if (side !== GUARD) {
-      this.armies[side].count += spec.qs;
-      if (kind === 'atlas') this.armies[side].atlas = actor;
-    }
+    if (side !== GUARD) this.armies[side].count += spec.qs;
     return actor;
   }
 
-  // One Atlas per army. Resolve protection at the instant of a hit so
-  // moving across the edge and losing the emitter both take effect at once.
-  covered(a: Actor) {
-    const atlas = this.armies[a.side]?.atlas;
-    return !!atlas && atlas !== a && domeActive(atlas,this.time) && dist2(a,atlas) <= atlas.spec.detect**2;
-  }
+  // A kind without any research.
+  standard(kind: Kind) { return SPECS[kind]; }
 
   obstacles() {
     for (const a of this.actors) if (a.spec.size && alive(a)) this.land.clear(a,a.radius+1);
@@ -641,7 +646,7 @@ export class Battle {
       a.oldX = a.x; a.oldZ = a.z;
       a.pushX = a.pushZ = a.stepX = a.stepZ = 0;
       a.scanAt = a.navigateAt = a.passUntil = 0;
-      if (a.kind === 'vulcan') a.boost = a.lift = 0;
+      a.board = null;
       if (stance === 'silent' || !a.target || dist2(a,a.target) > (rangeOf(a,a.target)+a.target.radius)**2) {
         a.target = null;
         a.locked = 0;
@@ -659,7 +664,7 @@ export class Battle {
     // relevant only near arrival, avoiding a full flood per soldier.
     const shared = units.length > 5;
     // A relocation or a new focus cancels only the unlaunched part of
-    // an Apollo volley. Never emit rockets from the old launch position.
+    // a volley. Never emit rockets from the old launch position.
     for (const a of units) if (a.salvoEnd > this.time && !a.spec.mobile && (!focus || focus !== a.target)) {
       this.shots = this.shots.filter(s => s.age > 0 || s.source !== a);
       a.salvoEnd = 0;
@@ -668,10 +673,11 @@ export class Battle {
     this.drops?.around(destinations);
     for (const a of units) {
       const point = destinations.get(a)!;
-      a.detour = null;
+      a.detour = a.board = null;
       a.digs = [];
       a.stuck = a.dodge = a.passUntil = a.digging = a.waitUntil = a.waits = 0;
       if (a.spec.group === 4) { a.patrol = { x:p.x, z:p.z }; divert(a); }
+      else a.patrol = null;
       if (!a.side && a.cast && a.stance === 'hold') {
         a.cast = null;
         a.cooldown = 0;
@@ -694,55 +700,151 @@ export class Battle {
     }
   }
 
-  // The first Scorpion of the group lays mines until it has none left to
-  // promise, then the next one is sent.
-  layMine(units: Actor[], point: Point) {
-    const crew = units.filter(a => a.kind === 'scorpion' && !a.side && alive(a));
-    const a = crew.find(u => u.mines > u.digs.length);
-    if (!a) return 'Scorpion đã hết mìn';
-    const ground = this.paths.of('scorpion'), p = { x:point.x, z:point.z };
-    if (!ground.open(p.x,p.z) || !ground.linked(p,a) || this.field.afloat(p.x,p.z)) return 'Không thể gài mìn tại đây';
-    const close = (q: Point) => dist2(p,q) < world(.6)**2;
-    if (this.mines.some(m => !m.side && !m.blown && close(m)) || this.actors.some(u => !u.side && u.digs.some(close))) return 'Đã có mìn ở đây';
+  // Whoever of a group still has a charge to spare takes it to a place, or to
+  // the hostile vehicle or building that stands there.
+  charge(units: Actor[], point: Point, on: Actor | null = null) {
+    const crew = units.filter(a => CHARGES[a.kind] && !a.side && alive(a));
+    const spare = crew.filter(u => u.mines > u.digs.length && (on ? !CHARGES[u.kind]!.wet : CHARGES[u.kind]!.waits));
+    if (!spare.length) return crew.some(u => u.mines > u.digs.length) ? on ? 'Thủy lôi chỉ thả xuống nước' : 'Chọn xe hoặc công trình địch' : 'Đã hết, đang nạp thêm';
+    if (on && (!on.spec.size && on.spec.group !== 1 && on.spec.group !== 2 || on.sealed)) return 'Chỉ gài được lên xe và công trình';
+    const p = { x:point.x, z:point.z }, close = (q: Point) => dist2(p,q) < world(.6)**2;
+    const a = spare.filter(u => on || CHARGES[u.kind]!.wet === this.field.afloat(p.x,p.z) && this.paths.of(u.kind).open(p.x,p.z) && this.paths.of(u.kind).linked(p,u))
+      .sort((u,v) => dist2(u,p)-dist2(v,p))[0];
+    if (!a) return 'Không đặt được tại đây';
+    if (!on && (this.mines.some(m => !m.side && !m.blown && close(m)) || this.actors.some(u => !u.side && u.digs.some(close)))) return 'Đã có ở đây';
+    this.assign(a,on ? { ...p, on } : p);
+    return '';
+  }
+  assign(a: Actor, p: Point & { on?: Actor }) {
     if (!a.digs.length) {
-      a.order = a.next = a.detour = a.target = null;
+      a.order = a.next = a.detour = a.target = a.board = null;
       a.stance = 'free';
       a.assisting = false;
       a.locked = a.digging = a.stuck = 0;
     }
     a.digs.push(p);
-    return '';
   }
 
   private dig(a: Actor) {
-    const p = a.digs[0], d = dist2(a,p);
+    const p = a.digs[0], {on} = p, work = CHARGES[a.kind]!;
     a.target = null;
     a.locked = 0;
+    // Whatever drives out of sight is looked for where it was last seen.
+    const seen = !on || !!on.spec.size || seenBy(on,a.side), reach = on ? on.radius*(on.spec.size ? 1.25 : 1)+a.radius : 0;
+    if (on && (!alive(on) || !seen && dist2(a,p) < (reach+world(1))**2) || !a.mines) { a.digs.shift(); a.digging = 0; a.order = a.next = null; return; }
+    if (on && seen) { p.x = on.x; p.z = on.z; }
+    const d = dist2(a,p);
     // Settle for a spot beside the mark when someone else stands on it.
-    if (d > (a.digging ? 1.7 : a.stuck > .3 ? 1.5 : .6)**2) {
+    if (d > (reach+(a.digging ? 1.9 : a.stuck > .3 ? 1.6 : on ? 1.1 : work.wet ? 1.4 : .6))**2) {
       a.digging = 0;
-      if (!a.order || a.order.x !== p.x || a.order.z !== p.z) {
-        a.order = { ...p, focus: null, rush: true };
-        a.next = a.detour = null;
-        a.navigateAt = 0;
+      if (on && seen) { a.order = null; this.walk(a,on); }
+      else {
+        if (!a.order || a.order.x !== p.x || a.order.z !== p.z) {
+          a.order = { x:p.x, z:p.z, focus: null, rush: true };
+          a.next = a.detour = null;
+          a.navigateAt = 0;
+        }
+        this.walk(a,null);
       }
-      this.walk(a,null);
       this.track(a,a.yaw);
       return;
     }
     a.order = a.next = a.detour = null;
     this.pose(a,true);
+    if (on) this.track(a,heading(a,on));
     a.digging += STEP;
-    if (a.digging < MINE_TIME) return;
+    if (a.digging < work.seconds) return;
     a.digging = 0;
     a.digs.shift();
-    a.mines--;
-    this.mines.push({ ...p, side: a.side, owner: a, born: this.time, blown: 0 });
-    if (!a.side) {
-      this.effects.push({ type: 'plant', x:p.x, z:p.z, y:.1, size:1, side:a.side });
-      this.updateVision();
-    }
+    // Stuck to the side of a building, in front of whoever has put it there.
+    const far = on?.spec.size ? on.radius*.96 : 0, turn = on ? heading(on,a) : 0;
+    plant(this,a,on ? { x:on.x+Math.sin(turn)*far, z:on.z+Math.cos(turn)*far, on } : p);
+    if (!a.side) this.updateVision();
+    // Nobody waits next to a burning fuse.
+    if (!a.digs.length && (on || !work.waits)) this.scatter(a,p);
   }
+  private scatter(a: Actor, p: Point) {
+    const turn = heading(p,a), far = CHARGES[a.kind]!.radius+world(.6);
+    this.command([a],this.paths.of(a.kind).snap({ x:clamp(p.x+Math.sin(turn)*far,3-X,X-3), z:clamp(p.z+Math.cos(turn)*far,3-Z,Z-3) },a),null,true);
+  }
+
+  // The enemy uses its charges on whatever comes close enough, and leaves
+  // mines in the water where it meets a fleet.
+  private sabotage(a: Actor, target: Actor | null) {
+    const work = CHARGES[a.kind];
+    if (!work || !a.mines || a.stance !== 'free' || !target || target.sealed || (this.tick+a.id)%15 || a.wading) return false;
+    if (work.wet) {
+      if (!isShip(target.kind) || dist2(a,target) > world(6)**2 || this.mines.some(m => m.side === a.side && !m.blown && dist2(m,a) < world(1.5)**2)) return false;
+      plant(this,a,{ x:a.x, z:a.z });
+      return false;
+    }
+    if (!target.spec.size && target.spec.group !== 1 && target.spec.group !== 2 || target.hp < 500 ||
+      dist2(a,target) > (world(3)+target.radius)**2 || this.mines.some(m => m.on === target && !m.blown)) return false;
+    this.assign(a,{ x:target.x, z:target.z, on:target });
+    return true;
+  }
+
+  // The nearest three men come to a transport helicopter, or whoever is on
+  // board gets off where it is now.
+  ferry(a: Actor) {
+    if (a.kind !== 'mi171' || !ready(a)) return '';
+    if (a.cargo.length) {
+      const {field} = this, ashore = !field.afloat(a.x,a.z);
+      let left = 0;
+      for (const u of [...a.cargo]) {
+        const p = (ashore || u.spec.swim) && this.vacancy(u.kind as Unit,a,0,1);
+        if (!p) { left++; continue; }
+        a.cargo.splice(a.cargo.indexOf(u),1);
+        Object.assign(u,{ x:p.x, z:p.z, oldX:p.x, oldZ:p.z, yaw:a.yaw, aim:a.yaw, oldYaw:a.yaw, oldAim:a.yaw, order:null, target:null, next:null, board:null, anchor:null, aboard:false });
+        u.ground = u.oldGround = field.height(p.x,p.z);
+        this.actors.push(u);
+      }
+      this.updateVision();
+      return left ? 'Không có chỗ thả quân ở đây' : '';
+    }
+    const called = this.actors.filter(u => u.board === a);
+    if (called.length) { for (const u of called) u.board = null; return ''; }
+    const near = this.actors.filter(u => u.side === a.side && u.spec.group === 0 && u.spec.gun && alive(u) && !u.board && dist2(u,a) < world(9)**2)
+      .sort((u,v) => dist2(u,a)-dist2(v,a)).slice(0,3);
+    if (!near.length) return 'Không có lính trong 9 ô';
+    this.halt([a],'hold');
+    a.stance = 'free';
+    for (const u of near) {
+      u.order = u.next = u.detour = u.target = u.anchor = null;
+      u.digs = [];
+      u.stance = 'free';
+      u.board = a;
+      u.navigateAt = 0;
+    }
+    return '';
+  }
+  private embark(u: Actor, a: Actor) {
+    if (!alive(a) || a.cargo.length >= 3 || dist2(u,a) > world(14)**2) { u.board = null; return; }
+    if (dist2(u,a) > 2.1**2) { this.walk(u,a); this.track(u,u.yaw); return; }
+    u.board = u.target = u.mark = u.menace = null;
+    u.aboard = true;
+    a.cargo.push(u);
+    this.actors = this.actors.filter(v => v !== u);
+  }
+
+  // Round a target, or the place where it is waiting, with that on the left.
+  private circle(a: Actor, foe: Actor | null) {
+    const mid = foe ?? (a.patrol ??= { x:a.x, z:a.z }), r = foe ? a.spec.range*.62 : world(2.6);
+    if (foe) a.patrol = null;
+    const out = heading(mid,a), d = Math.sqrt(dist2(a,mid));
+    // Ahead on the circle, and in or out towards it.
+    const turn = d < .5 ? a.yaw : out+clamp(6/r,.2,.9), far = r+(d-r)*.35;
+    this.fly(a,{ x:clamp(mid.x+Math.sin(turn)*far,2-X,X-2), z:clamp(mid.z+Math.cos(turn)*far,2-Z,Z-2) });
+  }
+  private fly(a: Actor, p: Point) {
+    const turn = heading(a,p), speed = a.spec.speed*.8*STEP;
+    a.next = null;
+    a.pushX = Math.sin(turn)*speed;
+    a.pushZ = Math.cos(turn)*speed;
+    a.moving = true;
+  }
+  // The guns of a gunship stick out of its left side.
+  bears(a: Actor, p: Point) { return a.kind !== 'ac130' || Math.abs(shortTurn(heading(a,p)-a.yaw-Math.PI/2)) < 1.15; }
 
   // Is there a unit on the bench right now? An upgrade takes the whole
   // workshop, and a new fighter waits for a free bay.
@@ -761,7 +863,7 @@ export class Battle {
       rollOut(this,jet,a,slot.runway,slot.bay);
       a.queue.shift();
       a.production = 0;
-      if (!a.side) this.notify(jet.spec.name + ' đã rời xưởng, đang bay về Sân Bay');
+      if (!a.side) this.notify(jet.spec.short + ' đã rời xưởng, đang bay về Sân Bay');
       return;
     }
     const face = this.field.facing(a.side ? 1 : 0);
@@ -777,7 +879,7 @@ export class Battle {
     if (a.rally) this.command([unit], a.rally);
     else if (a.kind === 'shipyard') this.command([unit],goal);
     else this.command([unit], { x: goal.x, z: goal.z + (unit.id % 9 - 4) * 1.85 });
-    if (a.side === 0) this.notify(SPECS[k].name + ' đã sẵn sàng', 1.5);
+    if (a.side === 0) this.notify(SPECS[k].short + ' đã sẵn sàng', 1.5);
   }
 
   // Nearest free ground around a point for a new unit.
@@ -913,17 +1015,24 @@ export class Battle {
       sight.look(this.scouts[site.owner],site,site,SITE_SIGHT,POST);
     for (const m of this.mines) if (m.side !== GUARD) this.scouts[m.side].reveal(m,MINE_RADIUS);
     const guards = this.actors.filter(a => a.side === GUARD && ready(a));
-    const ranks = this.actors.filter(a => a.kind === 'ares' && ready(a));
+    const ranks = this.actors.filter(a => a.kind === 'marine' && ready(a));
+    const posts = this.actors.filter(a => a.kind === 'c4isr' && ready(a) && !a.stun);
     for (const a of this.actors) {
       a.hidden = cloaked(this,a) && !this.drops?.exposes(a);
-      // Three or more riflemen in close order cover each other.
-      if (a.kind === 'ares') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2)**2).length >= 3;
-      else if (a.kind === 'armadillo') a.wading = this.field.afloat(a.x,a.z);
-      a.vision = a.spotted = 0;
+      // Three or more marines in close order cover each other.
+      if (a.kind === 'marine') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2.5)**2).length >= 3;
+      else if (a.spec.swim) a.wading = this.field.afloat(a.x,a.z);
+      a.vision = a.spotted = a.net = a.calm = 0;
+      // The wider the network, the more it does for everybody in it.
+      for (const p of posts) if (p.side === a.side && p !== a && dist2(p,a) <= (p.spec.range+a.radius)**2) {
+        const might = clamp((p.spec.range/SPECS.c4isr.range-1)/.21,0,1);
+        a.net = .12+.12*might;
+        a.calm = .5+.15*might;
+      }
       const {air} = a.spec;
       for (const observer of a.hidden || air ? this.actors : guards) {
         if (seenBy(a,observer.side) || !ready(observer)) continue;
-        const reach = a.hidden ? Math.min(discovery(observer,a,this.time),sightOf(observer)) : sightOf(observer);
+        const reach = a.hidden ? Math.min(discovery(observer,a),sightOf(observer)) : sightOf(observer);
         if (!reach || !sight.notices(observer,a,reach)) continue;
         a.vision |= 1 << observer.side;
         // The sky is in plain view even over ground nobody can see.
@@ -964,8 +1073,9 @@ export class Battle {
   // Whether nothing solid stands between a flat-firing gun and its target.
   // Shells and missiles pass over whatever is in the way.
   aims(a: Actor, target: Actor) {
-    if (a.spec.gun === 'torpedo' && !target.spec.air) return cruiseHits(a,target) || swims(this,a,target);
-    return a.spec.air || target.spec.air || !flat(a) || this.sight.open(a,target);
+    const w = strikes(a.spec,target) ? a.spec : a.spec.arms.find(w => strikes(w,target)) ?? a.spec;
+    if (w.gun === 'torpedo') return swims(this,a,target);
+    return a.spec.air || target.spec.air || !(w === a.spec ? flat(a) : FLAT.has(w.gun!)) || this.sight.open(a,target);
   }
 
   // Cover that has just swallowed a round will take the next one as well,
@@ -990,7 +1100,7 @@ export class Battle {
     return a.line;
   }
 
-  private acquire(a: Actor, moving: boolean) {
+  private acquire(a: Actor) {
     const quarry = a.order?.quarry;
     if (quarry && (!alive(quarry) || seenBy(quarry,a.side))) Object.assign(a.order!,{ focus:quarry, quarry:undefined });
     const focus = a.order?.focus;
@@ -1017,21 +1127,21 @@ export class Battle {
     const airFirst = isAA(a.kind);
     if (a.order?.focus && (!a.side || !airFirst)) return a.order.focus;
     if (rush && !a.spec.mobile) return null;
-    const sight = sightOf(a,moving);
+    const sight = sightOf(a);
     const current = a.target;
     if (current) {
-      const range = rangeOf(a,current,rush);
+      const range = rangeOf(a,current);
       const reach = pursue ? Math.max(sight,range) : range;
       const d = dist2(a,current);
       if (!alive(current) || !seenBy(current,a.side) ||
           (!(pursue && a.assisting) && d > (reach + current.radius)**2) || (!pursue && !this.clears(a,current)) ||
           d > (range+current.radius)**2 && this.strays(a,current)) {
-        if (alive(current) && !seenBy(current,a.side) && this.time-a.lastFire < 3 && flat(a) && a.kind !== 'vulcan')
+        if (alive(current) && !seenBy(current,a.side) && this.time-a.lastFire < 3 && flat(a) && strikes(a.spec,current))
           this.seek(a,current,pursue && !a.order);
         a.target = null;
         a.assisting = false;
         a.scanAt = 0;
-      } else if (artillery(a.kind) && d <= (range+current.radius)**2 && (a.kind !== 'octopus' || isShip(current.kind))) {
+      } else if (artillery(a.kind) && d <= (range+current.radius)**2 && !under(a,current)) {
         // Do not keep resetting a valid firing solution as enemies cross.
         return current;
       }
@@ -1045,14 +1155,15 @@ export class Battle {
         if (a.guardPost && b.target?.guardPost !== a.guardPost &&
             dist2(a.guardPost,b) > (a.roused ? CHASE : WATCH)**2) continue;
         const d = dist2(a,b);
-        const inRange = d <= (rangeOf(a,b,rush) + b.radius)**2 && this.aims(a,b) && !this.fouled(a,b);
-        if (!inRange && (!pursue || this.strays(a,b))) continue;
-        const ownSight = b.hidden ? Math.min(sight,discovery(a,b,this.time)) : sight;
+        if (under(a,b)) continue;
+        const inRange = d <= (rangeOf(a,b) + b.radius)**2 && this.aims(a,b) && !this.fouled(a,b);
+        if (!inRange && (!pursue || !hunts(a,b) || this.strays(a,b))) continue;
+        const ownSight = b.hidden ? Math.min(sight,discovery(a,b)) : sight;
         const needsScout = !inRange && d > ownSight**2;
         if (needsScout && !(a.assisting && a.target === b)) {
           spotters ??= this.nearbySpotters(a);
           if (!spotters.some(u => {
-            const r = b.hidden ? Math.min(sightOf(u),discovery(u,b,this.time)) : sightOf(u);
+            const r = b.hidden ? Math.min(sightOf(u),discovery(u,b)) : sightOf(u);
             return r > 0 && dist2(u,b) <= r*r;
           }) && (b.hidden || !this.relays.some(r => r.owner === a.side &&
             dist2(a,r) <= SUPPORT_RANGE**2 && dist2(r,b) <= SITE_SIGHT**2))) continue;
@@ -1060,24 +1171,25 @@ export class Battle {
         // Stay with the foe it is already firing at unless another one is
         // clearly closer, or the gun swings to and fro between the two.
         const near = d / (CELL * CELL) * (b === current && inRange ? .55 : 1);
-        const score = near + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
-          + (a.spec.airDefense && (b.spec.group === 4 || a.spec.airDefense.only && b.spec.air) ? 1000 : 0)
-          // Rockets that reach helicopters as well still go for ships first.
-          - (a.kind === 'octopus' && isShip(b.kind) && inRange ? 2000 : 0)
-          - (airFirst && b.spec.air && inRange ? 2000 : 0);
+        let score = near + (b.spec.gun ? 0 : 130) + (inRange ? 0 : 600)
+          // What only a lesser weapon reaches comes after what the main one is
+          // good for.
+          + (strikes(a.spec,b) ? (100-suits(a.kind)[b.spec.group])*.09 : 300);
+        // The beam goes for whatever costs most, until that stands still.
+        if (a.kind === 'jammer' && inRange) score += b.immune > this.time ? 900 : b === current ? -2000 : -b.spec.cost;
         if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
       }
       a.target = chosen;
       a.assisting = assist;
     }
-    if (a.order?.focus && !(a.target?.spec.air && dist2(a,a.target) <= (rangeOf(a,a.target,rush) + a.target.radius) ** 2))
+    if (a.order?.focus && !(a.target?.spec.air && dist2(a,a.target) <= (rangeOf(a,a.target) + a.target.radius) ** 2))
       return a.order.focus;
     return a.target;
   }
 
   // Too far from the place it was sent to.
   private strays(a: Actor, b: Actor) {
-    return !!a.anchor && dist2(a.anchor,b) > (rangeOf(a,b,false)+b.radius+this.leash(a,a.anchor))**2;
+    return !!a.anchor && dist2(a.anchor,b) > (rangeOf(a,b)+b.radius+this.leash(a,a.anchor))**2;
   }
   private leash(a: Actor, anchor: Point) {
     const post = this.relays.some(r => r.owner !== a.side && dist2(r,anchor) <= SITE_RADIUS**2) || !!this.drops?.spot && dist2(this.drops.spot,anchor) <= SITE_RADIUS**2;
@@ -1095,21 +1207,6 @@ export class Battle {
     return this.calls.has(a);
   }
   private readonly calls = new WeakSet<Actor>();
-
-  // On its way to the one target it was sent after, a gun that fires on the
-  // move takes on whatever comes into reach in the meantime.
-  private passing(a: Actor) {
-    const fits = (u: Actor) => u.side !== a.side && alive(u) && seenBy(u,a.side) && canHit(a,u) &&
-      dist2(a,u) <= (rangeOf(a,u,true)+u.radius)**2 && this.aims(a,u);
-    if (a.prey && (this.tick+a.id)%6 && fits(a.prey)) return a.prey;
-    let best = Infinity, prey: Actor | null = null;
-    for (const u of this.actors) {
-      if (!fits(u)) continue;
-      const score = dist2(a,u)*(u === a.prey ? .55 : 1)+(u.spec.gun ? 0 : world(8)**2)-(isAA(a.kind) && u.spec.air ? 1e4 : 0);
-      if (score < best) { best = score; prey = u; }
-    }
-    return prey;
-  }
 
   // On a long march the members of a group keep abreast of each other in the
   // order they will stand in at the end, where there is room for it. All of
@@ -1161,9 +1258,9 @@ export class Battle {
     const next = a.detour ?? a.next!, turn = heading(a, next);
     // Ease up over the last stretch instead of stopping dead.
     const last = target || a.order?.route?.length ? 1 : clamp(.4 + Math.sqrt(dist2(a, goal)) * .4, .4, 1);
-    const boost = a.boost > this.time+1e-6 ? a.kind === 'vulcan' ? 12 : a.kind === 'piranha' ? 1.3 : 1.2 :
-      a.kind === 'salamander' && a.hp < a.spec.hp*.4 ? 1.25 : 1;
-    const speed = Math.min(Math.min(a.spec.speed, a.order?.pace ?? Infinity) * boost * (a.slow > this.time ? .85 : 1) * (a.wading ? .6 : 1) * last * STEP, Math.sqrt(dist2(a, next)));
+    // Off in a hurry after a shot, slower while the big gun is at work.
+    const boost = (a.boost > this.time ? 1.35 : 1)*(this.time-a.lastFire < 1.2 ? a.spec.drag : 1);
+    const speed = Math.min(Math.min(a.spec.speed, a.order?.pace ?? Infinity) * boost * (a.slow > this.time ? .7 : 1) * (a.wading ? a.spec.swim : 1) * last * STEP, Math.sqrt(dist2(a, next)));
     // Only the wish. Contacts turns the hull and moves it.
     a.pushX = Math.sin(turn) * speed;
     a.pushZ = Math.cos(turn) * speed;
@@ -1172,7 +1269,7 @@ export class Battle {
 
   // Where the weapon has to point, seen from the ring it turns on.
   private bearing(a: Actor, p: Point) {
-    const ring = fixed(a.kind) ? 0 : mounts[a.kind]?.pivot ?? 0;
+    const ring = fixed(a.kind) ? 0 : mountsOf(a.kind,a.faction)?.[0].pivot ?? 0;
     return ring ? heading({ x:a.x+Math.sin(a.yaw)*ring, z:a.z+Math.cos(a.yaw)*ring },p) : heading(a,p);
   }
 
@@ -1186,21 +1283,23 @@ export class Battle {
   // Swing the weapon towards a bearing. Returns how far off it still is. A
   // hull that has to point the way itself comes round on the spot.
   private track(a: Actor, bearing: number) {
-    const stuck = fixed(a.kind);
+    const stuck = fixed(a.kind), arc = arcOf(a.kind);
+    // Rails and tubes all round need not point anywhere.
+    if (arc > 3) { a.aim = a.yaw; return 0; }
     if (stuck && a.moving) a.aim = a.yaw;
-    const turn = shortTurn(bearing - a.aim), rate = stuck && a.moving ? 0 : SLEW[a.kind] ?? (a.spec.group === 0 ? 8 : 4.6);
+    const turn = shortTurn(bearing - a.aim), rate = (stuck && a.moving ? 0 : SLEW[a.kind] ?? (a.spec.group === 0 ? 8 : 4.6))*(1+a.net);
     const swing = clamp(turn, -STEP * rate, STEP * rate);
     a.aim += swing;
     if (stuck) a.yaw = a.aim;
-    // Homing torpedoes find the way from a rough bearing.
-    return Math.max(0,Math.abs(turn-swing)-(stuck ? .3 : 0));
+    // What homes in finds the way from a rough bearing.
+    return Math.max(0,Math.abs(turn-swing)-arc);
   }
 
   // The nearest spot from which nothing stands between the gun and its target.
   // It lies within range, on ground the unit can reach, and not on top of a
   // comrade.
   private vantage(a: Actor, foe: Actor): Point | null {
-    const ground = this.paths.of(a.kind), eyes = this.sight.eyes(a), range = rangeOf(a,foe,true)+foe.radius;
+    const ground = this.paths.of(a.kind), eyes = this.sight.eyes(a), range = rangeOf(a,foe)+foe.radius;
     const bearing = heading(a,foe), leash = a.anchor ? this.leash(a,a.anchor) : 0;
     let best = Infinity, spot: Point | null = null;
     for (const far of DETOURS) {
@@ -1264,10 +1363,8 @@ export class Battle {
   // Kneel, lie down, raise a barrel or open a launcher, and the way back.
   // True once the weapon is fully deployed, or fully stowed.
   private pose(a: Actor, up: boolean) {
-    const {brace,cloak} = a.spec;
+    const {brace} = a.spec;
     if (!brace) return true;
-    // A warship leaves its guns out until it may pass for a fishing boat again.
-    if (cloak?.where === 'calm') up ||= a.side === GUARD || this.time-a.lastFire < cloak.after-1;
     a.posture = clamp(a.posture + STEP/(up ? brace : -brace*.7),0,1);
     return up ? a.posture === 1 : a.posture === 0;
   }
@@ -1281,7 +1378,7 @@ export class Battle {
       const d = Math.sqrt(dist2(a,b))-b.radius;
       // A weapon that can do nothing to a building or a vehicle has no
       // business next to it.
-      if (!b.spec.air && !a.spec.air && d < near && d < rangeOf(a,undefined,true) && !canHit(a,b)) { near = d; a.shun = b; }
+      if (!b.spec.air && !a.spec.air && d < near && d < rangeOf(a) && !canHit(a,b)) { near = d; a.shun = b; }
       if (!b.spec.gun || b.kind === 'super') continue;
       if (d < best && d < rangeOf(a,b)*1.05 && canHit(a,b) && this.aims(a,b)) { best = d; a.menace = b; }
     }
@@ -1313,7 +1410,7 @@ export class Battle {
   private halts(a: Actor, target: Actor | null) {
     const {order,shun} = a;
     return !!order && !!shun && !target && !order.focus && !order.rush && !order.climbs && alive(shun) && !(a.guardPost && !a.roused) &&
-      Math.sqrt(dist2(a,shun))-shun.radius < rangeOf(a,undefined,true)*.98 && Math.cos(heading(a,a.next ?? order)-heading(a,shun)) > .15;
+      Math.sqrt(dist2(a,shun))-shun.radius < rangeOf(a)*.98 && Math.cos(heading(a,a.next ?? order)-heading(a,shun)) > .15;
   }
 
   // Back to the place it was sent to hold, once nothing is left to shoot at.
@@ -1327,17 +1424,18 @@ export class Battle {
     a.navigateAt = 0;
   }
 
-  private engage(a: Actor, previousMove: boolean): void {
+  private engage(a: Actor): void {
     const s = a.spec;
     if (s.group === 4) { sortie(this,a); return; }
     if (a.mark && !alive(a.mark)) a.mark = null;
     if (a.digs.length) { a.mark = null; this.dig(a); return; }
+    if (a.board) { a.mark = null; this.embark(a,a.board); return; }
     if (a.stance === 'silent' || a.noFire) {
       if (a.order && a.stance !== 'silent') this.walk(a,null);
       else this.pose(a,false);
       a.mark = null;
       if (a.noFire) this.track(a,a.yaw);
-      if (a.turrets.length) broadside(this,a);
+      if (a.kind === 'ac130' && !a.moving) this.circle(a,null);
       return;
     }
     if (a.salvoEnd > this.time && !s.mobile) {
@@ -1345,7 +1443,7 @@ export class Battle {
       return;
     }
     const previous = a.target;
-    const target = this.acquire(a,previousMove);
+    const target = this.acquire(a);
     if (previous !== target) {
       a.next = a.detour = null;
       a.navigateAt = 0;
@@ -1365,15 +1463,13 @@ export class Battle {
       a.next = a.detour = null;
       a.navigateAt = 0;
     }
-    // A plain move takes precedence even over a Jaguar's siege bonus. On an
-    // attack it makes the most of that and halts as soon as it can reach.
+    if (a.side && this.sabotage(a,target)) return;
     // A foe that slips behind cover still draws fire for a moment, and the
     // cover takes it. Only then does the unit look for a better angle.
     const open = !!target && (this.clears(a,target) || !order && this.time-a.lineSeen < HOLD);
-    const siege = !going && a.kind === 'jaguar' && open && dist2(a,target!) <= (rangeOf(a,target!,false)+target!.radius)**2;
     // After one that is walking off, it goes a little further than it has to.
-    const near = previousMove && target && s.brace && Math.hypot(target.stepX,target.stepZ) > .01 ? .94 : 1;
-    const inRange = open && dist2(a, target!) <= (rangeOf(a,target!,previousMove && !siege)*near + target!.radius) ** 2;
+    const near = target && s.brace && Math.hypot(target.stepX,target.stepZ) > .01 ? .94 : 1;
+    const inRange = open && dist2(a, target!) <= (rangeOf(a,target!)*near + target!.radius) ** 2;
     // Hit from somewhere it was not looking, a unit turns round. The enemy
     // also goes to see who that was.
     if (a.alarm && (target || a.alarm.until < this.time)) a.alarm = null;
@@ -1413,11 +1509,6 @@ export class Battle {
         if (dist2(a,a.quest) < .5) a.quest = null; else { this.walk(a,a.quest); steady = false; }
       }
       else if (target && !inRange) {
-        if (a.kind === 'vulcan' && a.boostReady <= this.time && dist2(a,target) <= (s.sight + target.radius) ** 2) {
-          a.boostReady = this.time + 8;
-          a.boost = this.time + .55;
-          if (visible(a)) this.effects.push({ type: 'jump', x:a.x, z:a.z, y:.3, size:1, side:a.side });
-        }
         // Stuck behind its own side, it looks for another place to fire from.
         if (a.waits >= 2 && !a.post && !s.air && this.searches < SEARCHES) {
           this.searches++;
@@ -1430,17 +1521,16 @@ export class Battle {
       }
       else this.regroup(a);
     }
-    if (a.turrets.length) {
-      a.aim = a.yaw;
-      broadside(this,a);
-      return;
-    }
-    // A focus on a fighter steers the unit and its launcher, but leaves
-    // the guns free to engage a different enemy on the ground or in a heli.
-    a.prey = s.mobile && order?.focus && target === order.focus && !inRange ? this.passing(a) : null;
-    const gunTarget = s.airDefense || s.cruise ? batteryTarget(this,a,false) : a.prey ?? target;
-    // A bow with torpedo tubes need not point at what only missiles reach.
-    const foe = gunTarget ?? (a.kind === 'bastion' || s.cruise ? null : target);
+    // A gunship never stands still. It goes round and round, with its guns
+    // towards the middle.
+    if (a.kind === 'ac130' && !a.moving) { this.circle(a,target && inRange ? target : null); steady = false; }
+    // On its way to the one target it was sent after, or while only another
+    // weapon reaches that, the main gun takes on whatever else is close.
+    const busy = !!target && strikes(s,target);
+    a.prey = target && (!busy || s.mobile && order?.focus && target === order.focus && !inRange) ?
+      a.prey && (this.tick+a.id)%6 && alive(a.prey) && strikes(s,a.prey) && seenBy(a.prey,a.side) && dist2(a,a.prey) <= (rangeOf(a,a.prey)+a.prey.radius)**2 ? a.prey : pick(this,a,s,a.prey) : null;
+    const gunTarget = a.prey ?? (busy ? target : null);
+    const foe = gunTarget ?? (a.kind === 'bastion' || a.kind === 'kilo' ? null : target);
     if (a.lost && (foe || a.moving || a.lost.until < this.time || dist2(a,a.lost) > rangeOf(a)**2)) a.lost = null;
     const spot = a.lost;
     // A turret that may not fire on the move still covers the nearest threat.
@@ -1448,28 +1538,30 @@ export class Battle {
     a.mark = a.burst?.foe ?? foe ?? (s.group !== 0 && !spot && !fixed(a.kind) ? a.menace : null);
     const point = a.mark ?? spot ?? a.alarm, turn = this.track(a,point ? this.bearing(a,point) : this.rest(a));
     // Guns keep firing for a moment at a foe that has just slipped away.
-    const fits = !!gunTarget && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
+    const fits = !!gunTarget && !under(a,gunTarget) && this.bears(a,gunTarget) && dist2(a,gunTarget) <= (rangeOf(a,gunTarget)+gunTarget.radius)**2 &&
       (gunTarget === a.lineOn || gunTarget === target ? this.clears(a,gunTarget) || this.time-a.lineSeen < HOLD : this.aims(a,gunTarget));
     // Stay down between shots, then rise once the field is quiet.
     if (steady || s.mobile) this.pose(a,fits || !!spot || this.time-a.lastFire < 1.6);
     if (spot) {
-      if (a.reload <= 0 && !a.lift && (!s.brace || a.posture === 1) && turn < .05) suppress(this,a,spot);
+      if (a.reload <= 0 && (!s.brace || a.posture === 1) && turn < .05) suppress(this,a,spot);
       return;
     }
-    if (!fits || (a.moving && !s.mobile) || a.lift > 0) {
+    if (!fits || (a.moving && !s.mobile)) {
       a.locked = 0;
       return;
     }
     a.locked += STEP;
     // A stable target can be aimed at during the last part of a reload.
     // Men need a moment to bring the weapon to the shoulder.
-    if (a.reload <= 0 && a.locked >= (artillery(a.kind) ? .35 : s.group === 0 ? .16 : 0) && (!s.brace || a.posture === 1) && turn < .05) fire(this,a,gunTarget);
+    if (a.reload <= 0 && a.locked >= (s.lock || (s.group === 0 ? .16 : 0)) && (!s.brace || a.posture === 1) && turn < .05) fire(this,a,gunTarget);
   }
 
   // Whoever carries no weapon only walks.
   private roam(a: Actor) {
     if (a.quest && (a.quest.until < this.time || dist2(a,a.quest) < .5)) a.quest = null;
-    if (a.order) this.walk(a,null);
+    // A command post stays behind those it links.
+    if (a.board) this.embark(a,a.board);
+    else if (a.order) this.walk(a,null);
     else if (a.quest) this.walk(a,a.quest);
     else if (a.moving) a.next = null;
     this.track(a,a.yaw);
@@ -1480,7 +1572,7 @@ export class Battle {
   private blocked(a: Actor, target: Actor, open: boolean) {
     const {post} = a;
     if (open && post && dist2(a,post) < 1.2) a.post = null;
-    return (!open || !!a.post) && dist2(a,target) <= (rangeOf(a,target,true)*1.25+target.radius)**2;
+    return (!open || !!a.post) && dist2(a,target) <= (rangeOf(a,target)*1.25+target.radius)**2;
   }
 
   step() {
@@ -1502,11 +1594,12 @@ export class Battle {
       a.oldX = a.x; a.oldZ = a.z;
       a.oldAim = a.aim; a.oldYaw = a.yaw; a.oldGround = a.ground; a.oldLift = a.lift;
       a.pushX = a.pushZ = 0;
-      const moving = a.moving;
       a.moving = false;
       a.hit = Math.max(0, a.hit - STEP);
       a.kick = Math.max(0, a.kick - STEP * 4);
       a.reload = a.reload > 0 ? a.reload - STEP : 0;
+      if (a.stun && a.stun <= this.time) a.stun = 0;
+      for (const u of a.cargo) { u.x = u.oldX = a.x; u.z = u.oldZ = a.z; u.ground = a.ground; }
       if (a.burner) {
         advanceBurn(this,a);
         if (!alive(a)) continue;
@@ -1532,9 +1625,9 @@ export class Battle {
         if (a.build) continue;
       }
       this.recover(a);
-      if (advanceCombat(this,a)) continue;
+      if (advanceCombat(this,a) || a.stun) continue;
       if (a.queue.length) this.produce(a);
-      if (a.spec.gun) { if (a.kind !== 'super') this.engage(a,moving); }
+      if (a.spec.gun) { if (a.kind !== 'super') this.engage(a); }
       else if (a.spec.speed) this.roam(a);
     }
     this.contacts.move(this.actors,this.paths,this.time,STEP);
@@ -1560,7 +1653,6 @@ export class Battle {
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {
       dead = true;
-      if (a.kind === 'atlas' && a.side !== GUARD) this.armies[a.side].atlas = null;
       if (!a.spec.speed) changed = true;
     }
     if (dead) {

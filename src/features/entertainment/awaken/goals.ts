@@ -33,8 +33,8 @@ export type Cargo = 'rice' | 'relief' | 'medicine' | 'parts' | 'satellite' | 'pr
 // How it is called, and whether it falls out of the sky instead of hanging on
 // a parachute.
 export const CARGOES: Record<Cargo, { name: string; meteor?: true }> = {
-  rice: { name: 'thùng lúa' }, relief: { name: 'thùng cứu trợ' }, medicine: { name: 'thùng thuốc' },
-  parts: { name: 'thùng linh kiện' }, satellite: { name: 'mảnh vệ tinh', meteor: true }, prototype: { name: 'mảnh nguyên mẫu' },
+  rice: { name: 'thùng gạo' }, relief: { name: 'thùng cứu trợ' }, medicine: { name: 'thùng thuốc' },
+  parts: { name: 'thùng linh kiện' }, satellite: { name: 'mảnh vệ tinh', meteor: true }, prototype: { name: 'thùng dữ liệu' },
 };
 export type GoalType = Goal['type'];
 // The enemy keeps coming until a clock has run out.

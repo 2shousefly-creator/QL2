@@ -2,9 +2,9 @@ import type { Faction } from './arsenal';
 
 // Everybody who has something to say. The red army comes from the villages of
 // Vietnam and its neighbours, the League from Europe and America.
-type Figure = { name: string; role: string; side: Faction };
+type Figure = { name: string; role: string; side: Faction; face?: string };
 export const CAST = {
-  moc: { name: 'Già Mộc', role: 'Trưởng làng', side: 'kc' },
+  moc: { name: 'Già Mộc', role: 'Người giữ đèn biển', side: 'kc' },
   thao: { name: 'Thảo', role: 'Quân y', side: 'kc' },
   cuong: { name: 'Cương', role: 'Lính tăng', side: 'kc' },
   tram: { name: 'Trầm', role: 'Thủ lĩnh Kháng Chiến', side: 'kc' },
@@ -12,7 +12,7 @@ export const CAST = {
   hai: { name: 'Hải', role: 'Thuyền trưởng', side: 'kc' },
   pao: { name: 'A Páo', role: 'Thủ lĩnh vùng tuyết', side: 'kc' },
   nguyet: { name: 'Nguyệt', role: 'Sứ giả bảy nước', side: 'kc' },
-  nhien: { name: 'Nhiên', role: 'Em của bạn', side: 'kc' },
+  nhien: { name: 'Nhiên', role: 'Phiên dịch', side: 'kc' },
   varo: { name: 'Varo', role: 'Thống chế Liên Đoàn', side: 'ld' },
   elara: { name: 'Elara', role: 'Chủ tịch Liên Đoàn', side: 'ld' },
   claire: { name: 'Claire', role: 'Kỹ sư trưởng', side: 'ld' },
@@ -21,6 +21,10 @@ export const CAST = {
   grace: { name: 'Grace', role: 'Bác sĩ', side: 'ld' },
   sigrid: { name: 'Sigrid', role: 'Đô đốc', side: 'ld' },
   iris: { name: 'IRIS', role: 'Trợ lý ảo', side: 'ld' },
+  echo: { name: 'ECHO', role: 'Tiếng vọng', side: 'ld' },
+  // The player of the other journey, on the far side of the front.
+  lamp: { name: 'Chỉ huy Xóm Đèn', role: 'Kháng Chiến', side: 'kc', face: 'kc-player' },
+  union: { name: 'Chỉ huy Halden', role: 'Liên Đoàn', side: 'ld', face: 'ld-player' },
 } satisfies Record<string, Figure>;
 export type Who = keyof typeof CAST;
 // Over the radio, a voice whose face nobody has seen, one nobody knows.
@@ -48,7 +52,7 @@ function story(faction: Faction) {
 }
 
 // The number goes up with every new set of pictures, or browsers would keep the old one.
-export const faceOf = ({who,look}: Pick<Line, 'who' | 'look'>, faction: Faction) => `/games/awaken/people/${who === 'me' ? faction+'-player' : who+(look ? '-'+look : '')}.webp?v=2`;
+export const faceOf = ({who,look}: Pick<Line, 'who' | 'look'>, faction: Faction) => `/games/awaken/people/${who === 'me' ? faction+'-player' : ((CAST[who] as Figure).face ?? who)+(look ? '-'+look : '')}.webp?v=2`;
 const faces = new Map<string, Promise<unknown>>();
 function face(src: string) {
   let ready = faces.get(src);

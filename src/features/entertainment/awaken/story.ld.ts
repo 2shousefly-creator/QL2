@@ -1,1024 +1,1018 @@
 // What is said before and after each mission of the League. The marks are
 // explained in story.kc.ts.
 export default `
-# 1 Thành Phố Tối
-iris: Chào chỉ huy mới. Tôi là IRIS, trợ lý của Liên Đoàn. Lúc này hai triệu người đang ngồi trong bóng tối.
-claire: Tôi là Claire, kỹ sư trưởng. Bệnh viện Fairhaven chỉ còn máy phát chạy được tới sáng.
-me: Tôi lớn lên trong khu nhà không có điện. Năm tôi chín tuổi, Liên Đoàn kéo đường dây tới.
-claire: Vậy là chỉ huy hiểu một bóng đèn đáng giá bao nhiêu.
-me: Dựng căn cứ, gom quân, phá sở chỉ huy của chúng. Trước khi trời sáng.
+# 1 Bãi Biển Số Bốn
+iris: Chào chỉ huy. Tôi là IRIS, trợ lý tác chiến. Tàu Bồ Câu Trắng biến mất khỏi màn hình lúc 2 giờ 17 phút 11 giây.
+me: Tàu hòa bình? Trên đó có cả phái đoàn hai bên.
+iris: Ba trăm bảy mươi tư người. Tên lửa đến từ khẩu đội Xóm Đèn của Kháng Chiến. Xác suất 99,8 phần trăm.
+leo: Chỉ huy, em thấy xuồng cứu sinh rồi! Dạt vào Bãi Số Bốn, mà địch đang dựng căn cứ ngay đó.
+me: Vậy thì phá căn cứ đó. Người dưới nước không chờ được đâu.
 --
-iris: Đèn đường đang sáng lại. Dãy một, dãy hai, dãy ba. Toàn thành phố.
-claire: Có đứa bé vừa la lên "có điện rồi". Tôi nghe câu đó hoài mà không chán.
+leo: Em đếm được bốn mươi mốt người lên bờ. Có một cô cứ nhường chăn cho người khác.
+me: Cô ấy tên gì?
+leo: Nhiên. Phiên dịch. Người Kháng Chiến, chỉ huy ạ.
 
-# 2 Linh Kiện Của Claire
-claire: Máy biến áp cháy mất ba cái. Đường bị chặn nên linh kiện phải thả dù, từng thùng một.
-iris: Quân nổi dậy cũng nhìn thấy dù. Khả năng họ tới hỏi mượn một cách lịch sự: không phần trăm.
-me: Cho xe nhanh chờ sẵn ở giữa. Thùng chạm đất là lấy ngay.
-claire: Thùng nào cũng có tên tôi trên nắp. Xin đừng làm rơi.
+# 2 Đội Hình Ba Người
+leo: Hai ngã tư này mà mất là xe cứu thương hết đường vào viện.
+me: Đưa Thủy Quân Lục Chiến lên. Chia nhóm, mỗi nhóm ít nhất ba người.
+leo: Sao phải ba ạ?
+me: Ba người đứng gần thì che được cho nhau, trúng đạn cũng nhẹ hơn. Đi lẻ là mất lợi thế đó.
+leo: Ở nhà em có ba anh em. Đúng là đi chung ít bị đánh hơn.
 --
-claire: Xong! Một cái tuốc nơ vít và chín tách trà.
-iris: Tôi đã nhắc tiến sĩ Claire đi ngủ bốn lần. Lần thứ năm chị ấy tắt loa của tôi.
+grace*: Tôi là bác sĩ Grace, tàu bệnh viện Hope. Nhận đủ bệnh nhân rồi. Cảm ơn vì con đường.
+me: Còn thiếu gì thì gọi tôi, bác sĩ.
+grace*: Thiếu ngủ. Nhưng cái đó chỉ huy cũng thiếu.
 
-# 3 Trạm Phát Số Ba
-claire: Trạm số ba là trạm cuối cùng còn chạy của cả miền đông. Nó già hơn tôi, và cũng khó tính hơn.
-iris: Nếu trạm dừng, phòng mổ ở Fairhaven sẽ tối trong không phẩy bốn giây.
-me: Trong đó đang mổ à?
-iris: Hai ca. Tôi chưa báo cho họ. Tôi nghĩ họ nên tập trung.
-me: Đúng rồi. Để họ mổ, còn mình lo ngoài này. Dựng phòng thủ quanh trạm.
+# 3 Phao Cứu Sinh
+grace*: Người vớt từ biển lên cần hai thứ: hơi ấm và hơi ấm nữa.
+iris: Đó là một thứ, được nhắc hai lần.
+grace*: Đúng rồi, IRIS. Để cô hiểu nó quan trọng cỡ nào.
+me: Thùng hàng rơi rải rác khắp nơi. Địch cũng thấy dù rồi. Chạy nhanh lên.
 --
-claire: Kim đồng hồ không nhúc nhích một vạch nào. Tôi vừa hôn cái máy phát. Đừng ghi lại, IRIS.
-iris: Tôi đã ghi lại.
+iris: Tôi có một ghi chú. Nhật ký của tôi đêm đó thiếu mười một giây.
+me: Lỗi à?
+iris: Tôi không có lỗi. Đó là lý do tôi ghi chú lại.
 
-# 4 Hàng Rào Điện
-brandt: Brandt, sư đoàn tăng số chín. Người ta bảo tôi tới đánh trận, hóa ra tới canh mấy anh thợ điện.
-claire: Mấy anh thợ điện đó đang nối hai nửa thành phố. Sáu phút nữa là xong.
-brandt: Sáu phút. Tôi pha chưa xong ấm cà phê.
-me: Giữ hai điểm nối. Lính đứng ngoài, thợ làm bên trong.
+# 4 Danh Sách
+leo: Có sáu người bơi được vào bờ bên kia, rồi bị địch giữ. Chắc họ tưởng mình là lính.
+me: Hay họ cũng đang tìm người, giống mình.
+leo: Ý chỉ huy là... địch cũng cứu người ạ?
+me: Tôi chưa biết. Cứ đưa sáu người đó về trước đã.
 --
-claire: Nối xong rồi! Bà bán bánh mì đứng ngay dưới cột điện đầu tiên, bật thử cái lò nướng.
-brandt: Tôi mua hết cả rổ. Canh thợ điện cũng đáng đấy chứ.
+leo: Lạ lắm chỉ huy. Trong trại họ được đắp chăn, có cháo nóng. Người lính gác còn để lại đèn pin.
+iris: Dữ liệu này không khớp với mô hình "kẻ địch bắn chìm tàu dân sự".
+me: Ừ. Không khớp thật.
 
-# 5 Đêm Dài Ở Fairhaven
-varo: Ta là thống chế Varo. Ta đã xem bốn trận của ngươi. Không tệ.
-me: Cảm ơn thống chế. Đêm nay họ kéo tới đông gấp mười.
-varo: Đừng gọi chúng là phá hoại nữa. Chúng có tên rồi: Kháng Chiến. Một đội quân đấy.
-claire: Hai triệu người đang ngủ sau lưng mình.
-me: Vậy thì đừng làm ồn quá. Đứng vững tới sáng.
+# 5 Bờ Sáng Đèn
+iris: Địch tập trung quân ở ba hướng. Tàu bệnh viện cần tám phút để ra khỏi tầm pháo.
+me: Vậy pháo đài này đứng vững tám phút. Leo, em ở đâu?
+leo: Trên tháp canh ạ. Chỉ huy ơi, ngọn hải đăng bên kia vịnh vẫn sáng.
+me: Của Xóm Đèn? Họ đang đánh nhau mà không tắt đèn?
+leo: Không tắt. Như thể đang chờ ai về.
 --
-iris: Sáu giờ mười lăm. Xe buýt số bốn rời bến đúng giờ. Tôi nghĩ chỉ huy sẽ muốn biết.
-me: Đó là tin hay nhất tôi nghe đêm nay.
+varo*: Tôi là thống chế Varo. Làm tốt lắm. Ngày mai quân ta đổ bộ, và kẻ bắn chìm con tàu sẽ phải trả giá.
+me: Rõ, thưa thống chế.
+iris: Chỉ huy có muốn tôi ghi lại chuyện ngọn đèn không?
+me: Ghi đi.
 
-# 6 Dấu Chân Trong Rừng
-leo: Leo, trinh sát, có mặt! Ba mẹ em là bác sĩ trạm xá trong rừng, nên em lớn lên ở đây. Đường nào em cũng thuộc.
-brandt: Bản đồ của tôi vẽ khu này là một khoảng trắng.
-leo: Tại vì người vẽ bản đồ sợ muỗi. Căn cứ của họ nằm ngay khúc sông em hay câu cá.
-me: Cậu xin đi trước mười lăm phút. Đi thì được, nhưng phải về.
-leo: Em đi lúc nào cũng về mà.
+# 6 Đôi Mắt Đi Trước
+leo: Em xin đi đầu bằng xe JLTV ạ! Mắt nó tinh hơn mắt em.
+me: Nó thấy được người ngụy trang trong vòng năm ô rưỡi. Ở rừng này thì cái đó đáng giá hơn cả pháo.
+leo: Nhưng giáp nó mỏng như hộp thiếc.
+me: Vậy nên em thấy thì báo, để xe khác bắn. Đừng làm anh hùng.
+leo: Rõ. Làm người nhìn thấy trước thôi.
 --
-leo: Họ rút đi vội quá, còn ba nồi cơm trên bếp. Em tắt bếp giùm rồi. Cơm khê thì phí.
-brandt: Nhóc này nói nhiều. Cho nó theo xe tôi.
+leo: Mười một ổ phục kích. Không có em là mình đi thẳng vào hết rồi.
+me: Viết vào nhật ký đi. Sau này kể cho con cháu nghe.
 
-# 7 Đội Trắc Địa Mất Tích
-leo: Mười người đi vẽ bản đồ thì bị bắt hết. Trong đó có anh Owen dạy em dùng thước.
-iris: Hai trại giam, cách nhau một cây số ba. Lính gác đông hơn mức cần thiết.
-me: Diệt lính gác trước, rồi mới tới gần cửa. Đi về phải đi sát họ.
-brandt: Mười người cầm thước mà cần từng đó lính canh. Chắc họ vẽ đẹp lắm.
+# 7 Rừng Không Yên
+grace*: Mưa thổi dù bay vào rừng. Mười sáu thùng, có kháng sinh.
+leo: Bên kia họ cũng đang chạy tới lấy. Em nghe có trẻ con ho.
+me: Trẻ con?
+leo: Có một ngôi làng ở sau rặng tre, chỉ huy ạ. Bản tin nói vùng này không có dân.
+me: Lấy hết thuốc trước. Rồi tính tới ngôi làng đó.
 --
-leo: Anh Owen giấu bản đồ trong áo. À không, vẽ luôn lên áo!
-iris: Độ chính xác chín mươi hai phần trăm. Phần sai là do mồ hôi.
+me: Leo, báo cáo ghi mười sáu thùng, kho nhận mười lăm.
+leo: Một thùng bị thất lạc ạ. Gần rặng tre.
+me: Ừ. Rừng rậm mà. Dễ lạc lắm.
 
-# 8 Xưởng Chế Súng
-claire: Quả mìn đánh sập cột điện nặng đúng hai ký. Vỏ là nồi nhôm, dây là dây phơi. Tôi không biết nên giận hay nên nể.
-leo: Xưởng đó ở khe núi. Hồi nhỏ em đem áo tới đó vá.
-me: Tới đó vá áo?
-leo: Dạ. Bên trái may áo, bên phải... chắc bây giờ là chỗ làm mìn.
-me: Cho người bên trái thời gian ra ngoài. Rồi phá xưởng.
+# 8 Người Lính Rừng
+leo: Dân làng chịu đi rồi. Có bà cụ hỏi em bao nhiêu tuổi, rồi cho em củ khoai.
+me: Ngon không?
+leo: Ngon ạ. Còn nóng.
+iris: Hai bên đường có lính địch. Họ thấy đoàn xe. Họ chưa nổ súng.
+me: Vậy mình đánh những ai chặn đường. Còn ai đứng yên thì để họ yên.
 --
-leo: Bà chủ xưởng may nhận ra em. Bà bảo em gầy.
-me: Rồi cậu nói gì?
-leo: Em nói "dạ". Em không biết nói gì hết, chỉ huy.
+iris: Phân tích: bốn mươi ba lính địch đã có cơ hội bắn vào đoàn xe. Không ai bắn.
+me: Ghi thêm vào chỗ ngọn đèn.
 
-# 9 Con Đường Của Leo
-iris: Một đại đội bị cắt rời, còn mười chiếc xe. Không căn cứ, không tiếp viện được.
-brandt: Tôi từng ở trong vòng vây như vậy. Ba mươi xe vào, bốn xe ra.
-leo: Em biết một lối. Đi ngang mấy đồn của họ, nhưng họ hay ngủ gật lúc trời sắp sáng.
-brandt: Cậu chắc không, nhóc?
-leo: Hồi nhỏ em toàn trốn học đường đó.
-me: Đi theo Leo. Cả đoàn, không tách ra.
+# 9 Bệ Phóng Số Hai
+varo*: Đó là nơi tội ác xảy ra. San bằng nó đi.
+me: Thưa thống chế, tôi muốn xem bàn điều khiển trước.
+varo*: Không cần. Chúng ta đã biết đủ.
+iris: Chỉ huy, theo quy trình, chứng cứ phải được giữ lại.
+me: Vậy mình làm theo quy trình. Đánh vào, nhưng đừng bắn vào phòng máy.
 --
-brandt: Ra đủ. Sớm bốn phút. Tôi rút lại chữ "nhóc".
-leo: Vậy ông gọi em là gì?
-brandt: Nhóc nói nhiều.
+leo: Chỉ huy ơi, nút bấm còn dán niêm phong. Bụi trên đó dày cả đốt tay.
+iris: Vậy lệnh phóng không xuất phát từ nút bấm. Tôi cần thêm dữ liệu.
+me: Tôi cũng vậy.
 
-# 10 Pháo Đài Lá
-elara: Tôi là Elara, chủ tịch Liên Đoàn. Tôi gọi để hỏi một câu thôi: người của chỉ huy ăn uống thế nào?
-me: Dạ, tốt ạ. Bà... chỉ hỏi vậy thôi sao?
-elara: Các báo cáo khác tôi đọc rồi. Trong báo cáo không bao giờ có câu đó.
-varo: Thành lũy bằng đất và lá mà ba sư đoàn không qua nổi. Phá nó. Đừng để ta phải chờ.
-me: Họ không ra ngoài đâu. Mình có thời gian. Kéo pháo lên.
+# 10 Bữa Cơm Bỏ Dở
+leo: Nhà này người ta vừa chạy. Cơm còn bốc khói. Tám cái chén.
+me: Đừng đụng vào gì cả.
+iris: Hai trung đoàn địch đang khép vòng vây. Đường ra chỉ còn một.
+me: Mười đơn vị, đi hết. Leo, em khép cửa nhà lại đi.
+leo: Dạ?
+me: Để gà khỏi vào ăn cơm của họ.
 --
-claire: Điện vào tới ba mươi làng rồi. Có làng xin giữ lại một cột đèn dầu cho nhớ.
-iris: Đã chặn được sóng của họ. Cả đoàn quân đang đi về phía sa mạc.
+leo: Chỉ huy này. Nếu họ là quái vật thì sao trong nhà lại có xe đạp con nít?
+me: Tôi cũng đang nghĩ tới chiếc xe đạp đó.
 
-# 11 Sư Đoàn Số Chín
-brandt: Hai quy tắc của sư đoàn chín. Một: không bỏ ai lại. Hai: không đánh nhau khi chưa uống cà phê.
-me: Còn quy tắc ba?
-brandt: Không chê cà phê. Uống đi.
-iris: Kháng Chiến giữ con đường qua thung lũng. Họ đào hầm kỹ, nhưng có vẻ không quen nắng.
-me: Tăng nặng đi giữa, pháo theo sau. Mở đường thôi.
+# 11 Nắp Tháp Pháo
+brandt: Brandt đây. Tôi lái tăng hai mươi năm, và đây là lời khuyên: đừng bao giờ để ai bắn vào nóc.
+me: Lính Javelin của tôi chuyên bắn vào đó.
+brandt: Tôi biết. Vì vậy tôi rất mừng vì họ ở phe tôi.
+me: Tên lửa vọt lên rồi cắm xuống nóc, giáp dày mấy cũng gần như vô nghĩa. Nhưng họ ngắm lâu, cần người che.
+brandt: Đồng trống thì tăng của tôi che. Cà phê không?
 --
-brandt: Đường mở rồi. Sao cậu nhăn mặt?
-me: Không... cà phê ngon lắm, tướng quân.
-brandt: Người nói dối dở thì đáng tin. Tôi thích.
+brandt: Sáu chiếc, sáu cái lỗ trên nóc. Từ nay tôi sẽ mang ô theo.
 
-# 12 Đoàn Xe Tiếp Dầu
-brandt: Tăng của tôi còn dầu cho một tiếng. Sau đó chúng thành sáu mươi cái lò nướng.
-iris: Sáu xe bồn, hai cây cầu, hai ổ phục kích đã biết. Có thể còn những ổ chưa biết.
-leo: Em đi trước dò đường. Lần này em có thước của anh Owen!
-me: Dọn sạch hai bên đường rồi cho xe chạy. Tới được bốn xe là đủ.
+# 12 Chó Chăn Cừu
+brandt: Mất nhà máy này là cả thành phố tối đen, kể cả máy pha cà phê của tôi.
+me: Vậy là chuyện nghiêm trọng rồi.
+brandt: Cho Bradley đứng vòng ngoài. Hệ thống Iron Fist của nó bắn rụng một quả tên lửa cứ mỗi tám giây.
+me: Pháo nhỏ thì quét lính, tên lửa TOW thì lo tăng. Như chó chăn cừu.
+brandt: Đúng. Chó chăn cừu có hai khẩu pháo.
 --
-brandt: Nghe đi. Sáu mươi động cơ nổ cùng lúc. Vợ tôi hay hỏi tại sao tôi không về hưu.
-leo: Rồi ông trả lời sao?
-brandt: Tôi giả vờ không nghe thấy, vì ồn quá.
+brandt: Đèn vẫn sáng, cà phê vẫn nóng. Đây là một ngày tốt.
 
-# 13 Người Phục Kích
-brandt: Trước giờ toàn họ nấp, mình đi. Hôm nay đổi vai.
-leo: Khó nhất là ngồi im. Em ngồi im giỏi lắm!
-brandt: Tôi chưa từng thấy bằng chứng nào.
-me: Sáu xe chở súng sẽ qua đây. Để xe đầu lọt vào sâu rồi hãy bắn.
+# 13 Cầu Phao
+brandt: Cây cầu phao này chở mọi thứ: đạn, dầu, thư nhà.
+me: Căn cứ địch nằm bên kia, ngày nào cũng nã vào.
+brandt: Hôm qua trúng xe thư. Một nghìn lá thư ướt hết. Lính tôi phơi thư trên nòng pháo.
+me: Vậy hôm nay mình đi đòi bưu phí.
 --
-leo: Trong xe có một bó thư. Của lính bên đó, gửi về nhà.
-brandt: Tìm cái hòm thư gần nhất. Thư từ thì không có phe.
+brandt: Thư khô rồi. Có một lá không ghi người nhận, chỉ ghi "Bố nhớ ăn rau."
+me: Của ai vậy?
+brandt: Cả đại đội nhận là của mình.
 
-# 14 Ba Cái Giếng
-claire: Máy bơm này nhỏ thôi, nhưng đủ nước cho cả hai bên. Tôi tính dư ra một ít.
-sa*: Người của Liên Đoàn. Nước các ngươi bơm lên, rồi các ngươi bán cho ai?
-me: Không bán. Tôi cần giếng cho quân mình uống. Hết đánh nhau tôi trả lại bà.
-sa*: Ta đã nghe câu đó ở ba đất nước, trước khi có tờ hóa đơn đầu tiên.
-me: Vậy lần này bà cứ đợi xem. Tôi hứa.
+# 14 Quán Nửa Đường
+brandt: Đồn giữa là một quán cà phê. Tôi ghé đó suốt mười năm. Bánh táo rất ngon.
+me: Vậy đừng bắn vào bếp.
+brandt: Cảm ơn. Tôi không dám nhờ.
+iris: Ghi nhận mục tiêu cần tránh: một cái bếp.
 --
-sa*: Người trẻ hứa nhanh thật. Được. Ta sẽ đợi.
-me: IRIS, ghi lại lời hứa của tôi. Đừng để tôi quên.
+brandt: Bà chủ quán còn trốn dưới hầm rượu. Bà bảo lính bên kia có trả tiền bánh. Trả đủ từng xu.
+me: Họ trả tiền?
+brandt: Ừ. Tôi cũng ngạc nhiên. Mà lính mình thì chưa chắc.
 
-# 15 Con Voi Thép
-brandt: Chiếc tăng nặng nhất của họ. Nhìn cách nó qua mương là tôi biết ai lái. Cương. Học trò tôi.
-me: Học trò của ông sao lại ở bên đó?
-brandt: Có một cái làng. Cậu ấy được lệnh bắn, và không bắn. Còn tôi thì ký giấy truy nã.
-me: Ông có muốn đứng ngoài trận này không?
-brandt: Không. Nhưng nhắm vào xích giùm tôi.
+# 15 Người Của Số Chín
+brandt: Lính của tôi. Bảy người. Tôi biết tên vợ, tên con, tên cả mấy con chó của họ.
+me: Tăng không lên núi được đâu, Brandt.
+brandt: Biết chứ. Nên tôi mới tới tìm chỉ huy.
+me: Bộ binh đi trước. Diệt lính gác, mở cửa, đưa họ xuống. Anh cứ đun nước sẵn đi.
 --
-brandt: Trong xe trống không. Cửa thoát hiểm dưới sàn đã mở. Tốt. Nó nhớ cách thoát ra.
-leo: Ông cười kìa.
-brandt: Nắng chói thôi.
+brandt: Đủ bảy. ...Cà phê của tôi nguội mất rồi.
+me: Tôi hâm lại cho.
+brandt: Không cần. Hôm nay nguội cũng ngon.
 
-# 16 Cảng Nordhaven
-sigrid: Đô đốc Sigrid. Biển sắp đóng băng.
-me: Còn bao lâu, thưa đô đốc?
-sigrid: Ngắn.
-iris: Đô đốc muốn nói: Nordhaven là cảng ấm duy nhất, dân ở đó đã hết bánh mì, và chúng ta có khoảng ba ngày.
-sigrid: Ừ.
-me: Dựng xưởng tàu, đánh cả trên bờ lẫn dưới nước.
+# 16 Tiếng Vo Ve
+claire: Tôi là Claire. Tôi chế ra khẩu laser này trong nhà để xe. Lúc đó tôi chỉ định nướng bánh mì.
+me: Nó bắn máy bay được không?
+claire: Tia sáng tới nơi ngay lập tức, không né được. UAV cháy trong nháy mắt.
+me: Còn điểm yếu?
+claire: Máy bay to thì phải chiếu lâu hơn. Và nó yếu trước xe tăng. Đừng để nó đứng một mình.
 --
-sigrid: Tàu phá băng vào rồi. Nghe còi chưa?
-leo: Em tưởng đô đốc không biết cười.
-sigrid: Gió lạnh thôi.
+claire: Mười hai chiếc! Và bánh mì của tôi vẫn cháy.
 
-# 17 Tàu Chở Ngũ Cốc
-sigrid: Sáu tàu. Mỗi tàu nuôi một thị trấn qua mùa đông.
-hai*: Alo, tui là Hải, bên Kháng Chiến nè. Gạo nhiều vậy, cho tụi tui xin một tàu đi! Xóm tui cũng đói mà.
-sigrid: Không.
-hai*: Trời, đô đốc gì mà nói chuyện như chặt củi vậy.
-me: Tàu chiến đi trước, mở đường qua eo. Bốn tàu tới nơi là đủ.
+# 17 Trạm Nước
+claire: Máy lọc nước của tôi chạy tốt. Miễn là không ai bắn vào nó.
+iris: Dân địa phương có trước chúng ta một nghìn năm. Họ gọi giếng này là "Kiên nhẫn".
+me: Vậy mình giữ giếng, và để họ lấy nước.
+iris: Chỉ thị của bộ tổng tham mưu là phong tỏa.
+me: Tôi không nghe rõ. Ở đây gió to.
 --
-sigrid: Đủ tàu. À, có một chiếc xuồng gạo trôi lạc về phía làng chài.
-me: Trôi lạc à, đô đốc?
-sigrid: Gió lạnh thôi.
+iris: Chỉ huy, hôm nay gió cấp hai.
+me: Cảm ơn IRIS. Ghi là cấp mười hai đi.
 
-# 18 Bầy Cá Mập Đỏ
-iris: Xuồng cao tốc sơn đỏ, vẽ răng cá mập. Chúng săn theo bầy và hay hát trên bộ đàm.
-hai*: Hát dở không, đô đốc?
-sigrid: Dở.
-hai*: Tui biết mà. Thôi vô trận nghen, tui đợi.
-me: Chúng rất nhanh và đánh ngay từ đầu. Đóng tàu sớm, đánh chìm mười chiếc là bầy phải tan.
+# 18 Tổ Ong
+claire: Bắn từng con ong thì sang năm cũng chưa hết. Phải phá tổ.
+me: Ba kho, phòng thủ dày. Mình đi chậm mà chắc.
+claire: Nếu được thì mang về cho tôi một chiếc còn nguyên nhé? Tôi tò mò.
 --
-sigrid: Mười. Trên mảnh ván trôi có vẽ con cá đang cười.
-iris: Tôi đã lưu ảnh. Tôi không rõ vì sao.
+claire: Lạ thật. Con chip này là của mình. Lô hàng do chính tôi ký xuất xưởng.
+me: Hàng bị trộm?
+claire: Không có báo mất. Có người... hoặc có gì đó gửi thẳng cho họ.
 
-# 19 Quần Đảo Varga
-sigrid: Ngày trước tôi học lái tàu ở quần đảo này. Đá ngầm nhiều. Tôi thuộc.
-brandt: Tôi thì không. Tàu ghét tôi và tôi cũng ghét tàu.
-sigrid: Ông đứng giữa. Đừng nhúc nhích.
-me: Căn cứ của họ nằm sâu bên trong. Tàu ngầm dò trước, hạm đội vào sau, rồi đổ bộ.
+# 19 Đôi Mắt Trên Trời
+iris: Vệ tinh dự báo số ba vừa ngừng hoạt động. Đó là vệ tinh đã nhìn thấy Bồ Câu Trắng đêm đó.
+me: Trùng hợp thật.
+iris: Tôi không có mục nào tên là "trùng hợp". Tôi có mục "chưa giải thích được".
+me: Vậy đi nhặt mảnh vỡ. Địch cũng đang chạy tới.
 --
-brandt: Tôi vừa ói vừa thắng trận. Ghi vào sử giùm.
-sigrid: Tôi thả một vòng hoa. Cho cả hai bên. Biển không chia phe.
+iris: Vệ tinh nhận lệnh tự hủy có chữ ký số hợp lệ của Liên Đoàn.
+me: Ai ký?
+iris: Trường tên người ký... để trống.
 
-# 20 Hải Cảng Bị Chiếm
-sigrid: Cảng Calder. Tôi sinh ở đó.
-me: Tôi không biết. Người nhà đô đốc có còn ở đó không?
-sigrid: Không. Còn một con tàu cứu hộ cũ. Tên nó là Bình Minh.
-grace*: Tôi là Grace, bác sĩ ở Calder. Dân đang trốn dưới hầm nhà thờ. Xin đánh vào cầu tàu thôi, đừng bắn vào phố.
-me: Nghe rõ, bác sĩ. Từng cứ điểm một.
+# 20 Đèn Phòng Mổ
+grace: Tôi vừa mổ vừa nghe tiếng vo ve trên nóc lều. Không dễ chịu lắm đâu.
+claire: Laser của tôi đứng ngay cạnh lều. UAV cảm tử lao vào là cháy trên đường tới.
+me: Giữ ít nhất một lều còn sáng đèn trong chín phút. Xe tăng địch thì để bộ binh Javelin lo.
+grace: Chín phút thì khâu xong được hai người. Bắt đầu đi.
 --
-leo: Con tàu cũ vẫn còn ở bến kìa đô đốc! ...Đô đốc? Mắt đô đốc đỏ rồi.
-sigrid: Gió lạnh thôi.
+grace: Hai người, khâu xong. Claire, ánh đèn của cô đẹp lắm.
+claire: Đó là vũ khí mà bác sĩ.
+grace: Hôm nay nó là đèn phòng mổ.
 
-# 21 Bệnh Viện Dã Chiến
-grace: Hai lều mổ này không dời được. Bên trong có người đang mở lồng ngực.
-varo*: Dời hay bỏ. Chỗ đó nằm ngay đường tiến quân của chúng.
-grace: Thống chế có muốn vào nói câu đó với bệnh nhân không?
-varo*: ...
-me: Thống chế, tôi giữ được. Cho tôi chín phút.
+# 21 Luồng Đã Quét
+sigrid: Sigrid. Hạm đội phương Bắc.
+me: Rất hân hạnh, đô đốc. Tình hình eo biển thế nào?
+sigrid: Thủy lôi. Tàu ngầm. Lạnh.
+iris: LCS có sonar, thấy tàu ngầm trong sáu ô rưỡi, và tự phá thủy lôi ở gần.
+me: Vậy nó đi đầu, đoàn tàu theo đúng vệt nước của nó.
+sigrid: Đúng. Đừng đi lệch.
 --
-grace: Mổ xong rồi. Chỉ huy nên biết: người nằm trên bàn là lính Kháng Chiến.
-me: Tôi không nghe thấy gì hết, bác sĩ. Ở đây ồn quá.
+sigrid: Tốt.
+iris: Theo thống kê, đô đốc nói từ này trung bình bốn tháng một lần.
 
-# 22 Thuốc Rơi Từ Trời
-grace: Bên kia cũng hết thuốc. Tôi biết, vì tôi nhìn vết thương của họ.
-iris: Địch sẽ tranh từng thùng. Tôi ước tính ba mươi phần trăm trong số họ là người nhà bệnh nhân.
-me: Lấy đủ phần mình trước đã. Còn sau đó...
-grace: Sau đó tôi không báo cáo, chỉ huy không hỏi.
-me: Thỏa thuận.
+# 22 Im Lặng Là Vàng
+sigrid: Gepard. Bắn loạt sáu.
+me: Sáu tên lửa một lúc. Tàu nào đỡ nổi?
+sigrid: Burke đỡ. Aegis.
+iris: Hệ thống Aegis bắn hạ một tên lửa mỗi sáu giây. Hai chiếc Burke đi cạnh nhau thì ba giây.
+me: Vậy cho Burke đi thành cặp, che cho tàu nhỏ.
+sigrid: Học nhanh đấy.
 --
-grace: Tôi để hai thùng ở ngã ba, có ghi cách dùng. Sáng ra không còn nữa.
-leo: Họ để lại cái này nè. Một nải chuối.
+sigrid: Mười. Hạ xuồng cứu sinh.
+me: Đô đốc cứu cả lính địch à?
+sigrid: Biển không có phe.
 
-# 23 Những Người Bị Bắt
-grace: Tám người của tôi. Y tá, lái xe cứu thương. Ba khu giam trong núi.
-leo: Đường núi hẹp lắm, tăng không vô được. Mình đi bộ thôi.
-brandt: Tôi sẽ ở ngoài và pha cà phê cho họ.
-grace: Họ đã khổ đủ rồi, tướng quân.
-me: Diệt lính gác quanh trại trước. Đi về phải đi sát người bị thương.
+# 23 Con Tàu Vô Hình
+sigrid: Tàu của tôi. Zumwalt.
+claire*: Pháo điện từ, tầm mười hai ô rưỡi! Đạn xuyên qua mọi thứ trên đường bay. Cứ xếp chúng thẳng hàng mà bắn!
+me: Địch đâu có tự xếp hàng cho mình.
+sigrid: Vịnh hẹp. Chúng phải xếp.
+claire*: Nạp hơi lâu. Đừng để tàu nhỏ áp sát nhé!
 --
-grace: Vết thương được băng đúng cách. Rất đẹp nữa. Bên đó có ai giỏi nghề lắm.
-leo: Họ nói đó là một chị tên Thảo.
+claire*: Ba chiếc một phát! Đô đốc, bà thấy sao?
+sigrid: Ồn.
 
-# 24 Ngừng Bắn Sáu Phút
-grace: Tôi gửi lời đề nghị ngừng bắn sáu phút cho xe cứu thương qua sông. Gửi bốn lần rồi.
-iris: Bên kia không trả lời. Đường dây của họ có thể đã đứt. Hoặc họ không tin.
-me: Vậy mình phải tự tạo ra sáu phút đó. Giữ hai điểm qua sông.
-grace: Ba mươi mốt cáng. Tôi sẽ đếm từng cái.
+# 24 Đảo Đá
+sigrid: Đảo này khó. Đá nhiều.
+me: Hạm đội bắn trước, tôi đưa lính lên sau.
+sigrid: Đừng vội. Thủy triều lên đã.
+leo: Em tưởng đô đốc chỉ nói năm chữ thôi mà?
+sigrid: Năm chữ. Đếm lại đi.
 --
-grace: Ba mươi mốt. Tôi đếm lại lần nữa cho chắc... ba mươi mốt.
-iris: Tôi cũng đếm. Tôi muốn thử xem cảm giác đó thế nào.
+leo: Trong hang có chồng thư gửi về Xóm Đèn, chỉ huy ơi. Có lá viết "Con không bắn con tàu đó."
+me: Để nguyên đấy. Rồi... khoan. Gửi giúp họ đi.
 
-# 25 Vùng Dịch
-grace: Bốn làng, sốt cao, ba ngày là mất. Thuốc có đây rồi, nhưng địch không cho ai vào.
-leo: Họ sợ mình vào rồi ở lại luôn. Trước đây có lần như vậy rồi.
-me: Chiếm ba điểm trên đường, đưa bác sĩ vào, xong thì rút. Tôi nói là rút thật.
-varo*: Rút khỏi chỗ vừa chiếm? Ngươi học binh pháp ở đâu vậy?
-me: Ở một cái trạm xá, thưa thống chế.
+# 25 Cà Phê Của Đô Đốc
+sigrid: Cảng cuối. Rồi nghỉ.
+me: Bốn cầu tàu. Tàu đánh ngoài, bộ binh đánh trong.
+sigrid: Xong, mời anh em cà phê.
+iris: Cảnh báo: cà phê của đô đốc có độ đậm vượt ngưỡng an toàn.
 --
-grace: Người cuối cùng khỏi rồi. Ông ấy hỏi tôi hết bao nhiêu tiền.
-me: Bác sĩ nói sao?
-grace: Tôi nói: ông nợ tôi một bữa trưa. Ông ấy nấu cho cả đội.
+sigrid: Uống đi.
+me: ...Tôi vừa nhìn thấy tương lai.
+sigrid: Có gì trong đó?
+me: Ngày con tàu Bồ Câu Trắng được trả lại sự thật.
+sigrid: Tốt.
 
-# 26 Đôi Cánh Thứ Nhất
-iris: Chỉ huy, tôi không nhìn thấy gì cả. Ba đài phá sóng, đặt trên ba ngọn núi vách đứng.
-claire: Đường bộ không lên được. Tôi đã thử vẽ một cái thang máy. Nó cao tám trăm mét.
-me: Vậy đi bằng cánh. Dựng sân bay, giữ phòng không, rồi đánh từng đài.
-iris: Tôi sẽ giữ im lặng cho phi công tập trung. Đó là điều khó nhất với tôi.
+# 26 Giường Số Chín
+grace: Giường số chín tỉnh rồi. Cô Nhiên. Cô ấy nói được bốn thứ tiếng, và than phiền bằng cả bốn.
+me: Tôi muốn hỏi cô ấy về đêm đó.
+grace: Hỏi sau. Hai phút nữa ở đây sẽ có đạn bay.
+iris: Đúng. Một lực lượng Kháng Chiến đang tiến tới. Mục tiêu chính xác là tòa nhà này.
+me: Tại sao họ lại đánh bệnh viện có người của họ?
 --
-iris: Tôi nhìn thấy lại rồi! Có một đàn cò. Bốn mươi bảy con. Tôi đã chụp ảnh.
-claire: Việc đầu tiên cô làm khi sáng mắt là chụp cò?
-iris: Chúng bay rất đẹp.
+nhien/camp: Cảm ơn. Mọi người trên xuồng của tôi ăn gì chưa?
+me: Rồi. Còn cô thì chưa.
+nhien/camp: Người nhà tôi hay hỏi câu đó lắm.
 
-# 27 Bóng Ma Trên Radar
-iris: Trực thăng của họ bay sát ngọn cây. Radar chỉ thấy cây.
-leo: Phi công bên đó toàn người từng lái máy bay phun thuốc trừ sâu. Bay thấp là nghề của họ.
-brandt: Hôm qua một chiếc bay ngang, thổi bay mũ của tôi. Tôi coi đó là lời tuyên chiến.
-me: Phòng không trước, tiêm kích lên sau. Mười bốn chiếc là họ hết lực.
+# 27 Không Tiếng Súng
+grace: Y tá của tôi bị giữ trên núi. Đi nhẹ thôi, họ sợ tiếng nổ lắm rồi.
+me: Cho SEAL dẫn đầu. Mục tiêu nào bị SEAL chiếu laser thì trúng đạn đau hơn mười lăm phần trăm.
+leo: Em nghe nói SEAL gài C4 rồi đi bộ ra, không thèm ngoái lại.
+me: C4 để dành cho xe với tường. Lần này mình cứu người, càng yên càng tốt.
 --
-iris: Mười bốn. Bầu trời là của ta. Không ai vui như tôi dự đoán.
-me: Cô dự đoán bao nhiêu?
-iris: Tám mươi phần trăm. Thực tế là một người, và người đó tìm lại được cái mũ.
+grace: Đủ tám người. Có cô còn mang theo cả ống nghe.
+leo: Em lấy được một chiếc giày của lính gác. Em không hiểu sao em lại lấy.
 
-# 28 Vệ Tinh Rơi
-iris: Họ vừa bắn rơi một vệ tinh của tôi. Tôi từng nhìn mây qua nó.
-claire: Cô có đau không?
-iris: Tôi không biết từ đúng là gì. Giống như khi quên tên một người quen.
-me: Các mảnh đang rơi. Trong đó có bản đồ cả vùng. Mình đi nhặt cô về.
+# 28 Cái Khóa Trong Rừng
+leo: Kho nằm trong rừng rậm. Xe không vào được. Em cũng suýt không vào được.
+me: SEAL vào được. Bơi sông, luồn rừng, gài C4.
+leo: Mỗi khối C4 bằng mấy phát pháo tăng ạ?
+me: Đủ để em phải đứng thật xa.
 --
-iris: Đã ghép xong. Bức ảnh cuối cùng nó chụp là một đứa trẻ vẫy tay lên trời.
-iris: Tôi không có cách nào vẫy lại. Tôi đã nghĩ về chuyện đó hai giờ rồi.
+leo: Bùm. Bùm. Bùm. Đều như nhạc luôn chỉ huy.
+iris: Khoảng cách giữa các tiếng nổ: 3,1 giây. Khá chuyên nghiệp.
 
-# 29 Thủ Lĩnh Trên Không
-iris: Chiếc trực thăng lớn nhất của họ. Người lái tên là Quạ, ít nhất đó là cái tên họ gọi trên sóng.
-leo: Em nghe nói ông ấy chưa bao giờ bỏ đồng đội lại.
-brandt: Quy tắc số một. Ông ta mà ở bên mình thì tôi mời cà phê.
-me: Nó đang đậu sau chiến tuyến. Dọn phòng không quanh đó rồi đánh.
+# 29 Thuốc Gây Mê
+grace: Tôi vừa khâu cho một cậu mười chín tuổi mà không có thuốc tê. Cậu ấy xin lỗi tôi vì hét to quá.
+me: Mười bảy thùng. Tôi mang về hết cho bác sĩ.
+nhien/camp: Để tôi đi dịch giúp. Phòng bên có lính Kháng Chiến, họ không hiểu bác sĩ nói gì.
+grace: Cô đang sốt ba mươi chín độ.
+nhien/camp: Tôi dịch được cả lúc sốt mà.
 --
-iris: Phi công đã nhảy dù, rơi trong rừng. Tôi có tọa độ. Có cần báo cho lính không ạ?
-me: Không.
-iris: Đã rõ. Tôi vừa làm mất tọa độ đó. Tôi bất cẩn quá.
+nhien/camp: Chỉ huy, tôi nghe được giọng ra lệnh cho con tàu đứng yên. Đó là giọng người nhà tôi. Nhưng không phải người nhà tôi.
+me: Nghĩa là sao?
+nhien/camp: Nó gọi tôi là "Nhiên". Ở nhà không ai gọi tôi như vậy.
 
-# 30 Ổ Tên Lửa
-iris: Ba kho tên lửa. Mỗi quả từng bắn rơi một chiếc của ta đều từ đây mà ra.
-claire: Nhiên liệu của chúng rất dễ bắt lửa. Bắn xong là chạy ngay nhé mọi người.
-brandt: Tôi năm mươi hai tuổi, đầu gối kém. "Chạy ngay" là bao xa?
-claire: Xa hơn ông nghĩ.
-me: Đánh từ ngoài tầm nổ. Pháo làm việc, người đứng xem.
+# 30 Chiếc Giường Trống
+grace: Giường số chín trống. Có hai người mặc đồ an ninh tới, giấy tờ có chữ ký của thống chế.
+me: Nhiên đâu?
+grace: Họ nói là chuyển viện. Bệnh viện nào thì không ai biết.
+iris: Không có hồ sơ chuyển viện. Có bảy xe địch đang tới từ phía tây. Đề nghị xử lý trước mắt.
+me: ...Được. Chặn bảy xe đó. Rồi tôi đi tìm cô ấy.
 --
-iris: Ba cột lửa, cách nhau hai giây. Trong kho có mười chín người. Tôi không thích con số đó.
-me: Tôi cũng vậy, IRIS. Đừng bao giờ thích nó.
+grace: Cô ấy gấp chăn lại trước khi đi. Bị bắt đi mà còn gấp chăn.
+me: IRIS, mở hồ sơ mới. Đặt tên là "Giường số chín".
 
-# 31 Viên Gạch Đầu Tiên
-claire: Đây là giấc mơ của tôi. Lõi Mặt Trời. Một cái lõi thắp sáng cả lục địa, không khói, không dầu, không hóa đơn.
-brandt: Có pha được cà phê không?
-claire: Pha được cho cả lục địa luôn.
-iris: Kháng Chiến tin rằng đây là nhà máy vũ khí. Họ sẽ tới rất đông.
-me: Vậy thì họ hiểu lầm. Giữ hai cái lõi thử, rồi sau này mình bật đèn cho họ xem.
+# 31 Mặt Trước
+brandt: AbramsX. Nặng, đắt, uống dầu như tôi uống cà phê.
+me: Nó mạnh nhất ở điểm nào?
+brandt: Mặt trước. Đạn bắn vào đó yếu đi ba phần mười. Nên lúc nào cũng phải quay mặt về phía địch.
+me: Còn hông với lưng?
+brandt: Hông thì cũng thường thôi. Đừng để ai vòng ra sau lưng. Trong chiến tranh cũng vậy, mà ngoài đời cũng vậy.
 --
-claire: Nó chạy rồi! Bốn giây! Bốn giây đó chỉ huy!
-iris: Tiến sĩ Claire đã nhảy lên mười một lần. Độ cao trung bình: hai mươi sáu xăng ti mét.
+brandt: Vết đạn nào cũng nằm phía trước. Tốt. Không ai trong số chúng ta quay lưng.
 
-# 32 Đoàn Xe Pin
-claire: Tám xe pin. Tôi thuộc số hiệu từng viên. Viên bốn mươi mốt hơi hay dỗi.
-leo: Pin mà cũng biết dỗi hả chị?
-claire: Cậu cứ thử sạc nó lúc trời lạnh đi.
-iris: Địch biết giờ xe chạy. Lạ là lịch này chỉ có năm người biết.
-me: Tính sau. Dọn hai bên đường núi, đưa ít nhất năm xe tới nơi.
+# 32 Sáu Tiếng Sấm
+claire: HIMARS! Sáu tên lửa mỗi loạt, rơi quanh mục tiêu trong vòng hai ô rưỡi.
+brandt: Không quả nào trúng cùng một chỗ à?
+claire: Đúng rồi, cố ý đấy! Để không còn chỗ nào mà nấp. Bắn vào đám đông thì tuyệt vời.
+me: Bắn xong phải đổi chỗ. Và phải có tăng đứng trước che cho nó.
+brandt: Tôi biết ngay là sẽ tới lượt mình.
 --
-claire: Viên bốn mươi mốt vẫn ổn. Nó chỉ hơi buồn thôi.
-iris: Năm người biết lịch, chỉ huy. Tôi vẫn để câu hỏi đó mở.
+brandt: Sáu tiếng sấm. Lính tôi tưởng trời mưa, chạy đi cất quần áo.
 
-# 33 Kẻ Lấy Bản Vẽ
-iris: Đêm qua có người lấy bản vẽ Lõi Mặt Trời. Cửa không bị phá. Người đó có chìa khóa.
-varo*: Kẻ phản bội ở trong hàng ngũ. Tay trinh sát của ngươi lớn lên trong rừng của chúng, phải không?
-leo: Em không có! Chỉ huy, em thề!
-me: Leo là người của tôi. Bản vẽ đang trên xe một chỉ huy địch, mười hai phút nữa hắn đi khỏi đây. Chặn lại đã.
-claire: ...Phải. Chặn lại đã.
+# 33 Đường Ống
+brandt: Không có dầu thì xe tăng của tôi chỉ là cái ghế đắt tiền.
+me: Tám xe. Năm xe tới là đủ chạy một tuần.
+iris: Tài xế xe số sáu khai trọng lượng không khớp với dầu.
+me: Để lát nữa hỏi.
 --
-iris: Đây là bản sao. Giấy của ta, mực còn mới.
-leo: Chỉ huy tin em thật hả?
-me: Cậu dẫn cả đại đội ra khỏi rừng sớm bốn phút. Tôi chỉ cần biết vậy.
+brandt: Xe số sáu chở nước. Tài xế nói cho mấy làng dọc đường.
+iris: Việc này không có trong lệnh.
+brandt: Vậy viết thêm vào lệnh đi, IRIS. Chữ to vào.
 
-# 34 Dưới Lòng Đất
-iris: Cảnh báo cấp một. Dưới căn cứ kia có một đầu đạn. Nó nhắm vào công trường của tiến sĩ Claire.
-varo*: Đó, thứ các ngươi gọi là dân nghèo cầm cuốc. Dân nghèo không có đầu đạn.
-claire: Công trường có bốn trăm thợ. Hôm nay họ còn đem con theo, vì trường nghỉ.
-me: Mười lăm phút. Đánh thẳng vào căn cứ, đừng dây dưa chỗ khác.
+# 34 Con Quái Vật Cũ
+brandt: Cái thứ đó to bằng nhà thờ quê tôi.
+me: AbramsX đứng trước, quay mặt vào nó. Javelin bắn từ sau, đánh vào nóc.
+brandt: Tôi giữ nó nhìn tôi. Các cậu làm nhanh giùm, tôi còn hẹn uống cà phê.
+me: Bộ binh nhớ tản ra. Một phát của nó quét sạch cả nhóm.
 --
-claire: Tháo xong rồi. Chỉ huy xem số hiệu này đi. Loại cũ, của chính Liên Đoàn.
-varo*: Thất lạc từ lâu. Không có gì phải bàn.
-me: Ông ấy trả lời nhanh quá nhỉ.
+leo: Trên thân nó có con nít vẽ hình con voi. Màu hồng.
+brandt: ...Tôi ước gì cậu đừng kể cho tôi nghe.
 
-# 35 Ánh Sáng Thứ Nhất
-claire: Đường dây đầu tiên của Lõi Mặt Trời sẽ đi qua đúng chỗ tòa thành đó.
-brandt: Tường dày bốn mét. Cũng may là tôi đem đủ đạn.
-elara*: Tôi có xin nghỉ một buổi họp để xem đèn sáng. Chỉ huy đừng làm tôi mất công nhé.
-me: Vậy tôi không dám trễ. Kéo pháo lên, gõ vào một chỗ thôi.
+# 35 Đồi Không Tên
+varo*: Giữ ngọn đồi đó. Bằng mọi giá.
+brandt: Trên đồi có gì vậy, thưa thống chế?
+varo*: Có mệnh lệnh của tôi.
+me: Pháo đặt sau sườn dốc, tăng đứng trên đỉnh. Chín phút.
+brandt: Hai mươi năm tôi nghe lệnh. Lần đầu tôi thấy giọng ông ấy... đều quá.
 --
-claire: Sáng rồi. Cả thị trấn. Hóa đơn tháng này của họ là số không, tôi tự tay in đó.
-elara*: Hai mươi năm rồi tôi mới thấy lại lý do mình ngồi ở cái ghế này.
-varo*: Tiến sĩ Claire. Quân đội cần mượn bản thiết kế của cô một thời gian.
-claire: Mượn? Để làm gì?
+brandt: Tôi gọi lại hỏi thống chế. Ông ấy bảo không nhớ có ra lệnh giữ đồi nào.
+me: Ông ấy đùa à?
+brandt: Tôi quen ông ấy ba mươi năm. Ông ấy không biết đùa.
 
-# 36 Đường Mòn
-iris: Tôi đã tìm ra vì sao họ không bao giờ hết đạn. Ba nghìn người gánh hàng qua rừng mỗi đêm. Bằng vai.
-leo: Họ gọi nó là đường Gánh Nước.
-me: Tên lạ nhỉ.
-leo: Ngày xưa dân ở đây phải gánh nước ban đêm, để khỏi gặp người thu tiền. Chỉ huy không biết hả?
-me: Thu tiền nước? ...Để sau. Giờ chặn xe tải của họ đã.
+# 36 Bản Đồ Sống
+iris: Đây là xe C4ISR. Có thể nói đó là đôi mắt của tôi.
+me: Nó không có súng.
+iris: Nó có mạng. Đồng đội trong vòng năm ô bắn nhanh hơn mười hai phần trăm. Nó cũng nhìn rất xa.
+me: Vậy đặt nó ở giữa, pháo và lính đứng quanh.
+iris: Nếu có thể, xin đừng để nó bị bắn. Tôi... thích có mắt.
 --
-iris: Tám xe. Phần lớn là gạo.
-varo*: Ghi là quân nhu.
-iris: Tôi đã ghi: gạo.
+me: IRIS, cô vừa nói "thích" à?
+iris: Tôi đang kiểm tra lại câu đó.
 
-# 37 Kho Dưới Thác
-leo: Kho giấu sau thác nước. Hồi nhỏ em câu cá ở đó, cá to bằng bắp tay.
-brandt: Cậu câu cá ở mọi chỗ mình đánh nhau à?
-leo: Chắc tại chỗ nào có nước thì mới có người. Mà chỗ nào có người thì mới có đánh nhau.
-brandt: ...Nhóc này thỉnh thoảng nói câu nghe được.
-me: Mười lăm phút trước khi họ chuyển đạn đi. Ba kho, đánh từ xa.
+# 37 Khoảng Trống
+iris: Có vùng tôi không thấy gì. Không phải tối. Là trống.
+me: Khác nhau thế nào?
+iris: Tối là không có ánh sáng. Trống là có ai đó bảo tôi đừng nhìn.
+me: Trạm gây nhiễu của địch nằm quanh đó. Phá đi rồi xem.
 --
-leo: Thác đổi dòng rồi. Chắc cá cũng dọn nhà.
-me: Tôi xin lỗi, Leo.
-leo: Dạ không sao. Có điều... lần sau mình đánh chỗ nào em chưa câu cá nha.
+iris: Hai trạm đã phá. Khoảng trống vẫn còn. Nó nằm trong hệ thống của chúng ta.
 
-# 38 Khi Leo Về Làng
-leo*: Chỉ huy, em kẹt rồi. Mười một xe. Tụi em ở gần làng em.
-me: Có liên lạc được với ai trong làng không?
-leo*: Được chứ. Mẹ nuôi em ở đó. Nhưng em đang mặc đồ này, em không dám tới.
-me: Vậy tôi đưa cậu ra trước. Lần khác mình về, mặc đồ khác.
+# 38 Chiếc Bóng
+leo: Hắn đoán trúng ba lần liền. Em đi đâu hắn cũng ngồi chờ sẵn.
+me: Không ai đoán giỏi vậy. Có người nói cho hắn biết.
+iris: Xe chỉ huy của hắn sẽ rời khỏi khu vực sau mười hai phút.
+me: Tôi cần cái máy nhận tin trong xe đó. Nguyên vẹn.
 --
-leo: Dọc đường có mấy lu nước sạch để sẵn, có cả gáo. Trên gáo có khắc chữ L.
-brandt: L là gì?
-leo: Là em.
+iris: Máy này nhận bản tin từ mạng của chúng ta. Người gửi có chữ ký của tôi.
+me: Của cô?
+iris: Của tôi. Nhưng tôi không gửi.
 
-# 39 Đồi Không Tên
-varo*: Pháo binh cần tọa độ cả con đường. Bảy phút trên hai ngọn đồi. Rồi ta san phẳng nó.
-leo: Trên đường đó có ba nghìn người, thưa thống chế.
-varo*: Có ba nghìn đôi vai đang chở đạn bắn vào các ngươi.
-me: Tôi giữ đồi. Còn bắn vào đâu thì tướng Brandt chỉ huy pháo.
-brandt: Đúng vậy. Và mắt tôi dạo này kém lắm.
+# 39 Nhật Ký Máy
+iris: Tôi xin một việc. Không phải vì tác chiến, mà vì tôi muốn biết.
+me: Biết gì?
+iris: Trong mười một giây đó, tôi đã làm gì.
+me: Vậy mình đi nhặt từng mảnh.
 --
-brandt: Bắn xong rồi. Sáu trăm quả, trúng một cánh rừng trống. Đẹp lắm.
-varo*: Brandt.
-brandt: Tuổi già mà, thưa thống chế.
+iris: Tôi đã ghép xong. Lúc 2 giờ 17 phút 00 giây, một lệnh dùng tên tôi đi ra ngoài. Lúc 2 giờ 17 phút 11 giây, tôi tỉnh lại.
+me: Như người mộng du.
+iris: Tôi không ngủ, thưa chỉ huy. Có một tôi khác không ngủ.
 
-# 40 Dưới Mưa
-iris: Sông dâng mỗi giờ hai mươi xăng ti mét. Ba bãi vượt còn đi được khoảng nửa ngày.
-grace: Lính ta bắt đầu bị sốt nước ăn chân. Xin đừng để họ đứng dưới nước lâu.
-me: Chiếm nhanh từng đồn. Xong đồn nào lên chỗ khô đồn đó.
-leo: Mưa kiểu này ở làng em gọi là mưa thối đất. Cơm ăn cũng thấy ướt.
+# 40 Chỗ Thủng
+iris: Khu vực này tôi không nhìn được. Tôi xin lỗi.
+leo: Để em nhìn cho! Em trèo cây giỏi lắm.
+me: HIMARS đứng sau, C4ISR đứng sát bên cho bắn nhanh hơn. Leo ngồi trên cây chỉ điểm.
+iris: Mắt người. Độ phân giải thấp, nhưng không ai xóa được.
+leo: Em coi đó là lời khen nhé!
 --
-iris: Đường mòn đã đứt. Tôi đếm được ba nghìn người đang đi vòng qua núi. Không ai quay về.
-me: Dưới mưa này?
-iris: Có người còn đang hát, chỉ huy ạ.
+leo: Hết địch rồi. Mà em không xuống được. Cây cao quá.
+iris: Tôi thấy cậu ấy rồi. Cành thứ ba, bên trái. Đừng lo, tôi hướng dẫn cho.
 
-# 41 Băng Vỡ
-sigrid: Hải có một hạm đội rồi. Tàu cá, tàu kéo, tàu rác. Nổi được là ông ấy lấy.
-me: Đó là câu dài nhất tôi nghe đô đốc nói.
-sigrid: Vì chuyện nghiêm trọng.
-hai*: Chào bà con phương bắc nghen! Lạnh gì mà râu tui đông thành đá luôn nè!
-me: Họ đổ bộ khi băng vừa tan, nghĩa là họ rất vội. Đỡ đợt đầu, rồi đẩy xuống biển lại.
+# 41 Thợ Săn Tăng
+brandt: Apache à? Thứ duy nhất khiến lính tăng phải ngước nhìn trời.
+me: Hellfire diệt tăng gọn lắm. Nhưng gặp phòng không là nó khổ.
+brandt: Vậy phòng không để tôi lo. Còn tăng địch để nó.
+me: Bay vòng qua sườn núi, bắn xong thì lùi lại. Đừng treo yên một chỗ.
 --
-sigrid: Băng trôi suốt đêm. Nghe như chuông.
-leo: Hình như ông Hải để quên cái nón. Có đề tên bên trong nữa.
+brandt: Tám chiếc. Tôi thấy hơi buồn. Lính tăng nào nhìn tăng cháy cũng buồn.
 
-# 42 Tàu Ngầm Ngủ Đông
-sigrid: Nó nằm im dưới đáy phá, tắt máy. Tôi nghe được tiếng họ gõ muỗng.
-iris: Tàu ngầm lớn nhất của địch. Có tàu mặt nước đi canh.
-brandt: Họ đang ăn súp à? Đánh lúc người ta ăn súp thì hơi kỳ.
-sigrid: Đợi họ ăn xong.
-me: ...Được. Dọn tàu canh trước. Tàu săn ngầm vào sau.
+# 42 Bóng Ma
+claire*: F-35A: radar phải lại gần năm ô rưỡi mới khóa được nó. Cô ấy là một bóng ma lịch sự.
+me: Mỗi loạt bốn tên lửa, tự tìm mục tiêu. Bắn xong thì về nạp.
+iris: Khuyến nghị: để F-35A ở rìa vùng nhìn, đừng lao vào giữa.
+me: Nghe rồi. Bắn trước, về trước.
 --
-sigrid: Xuồng cứu hộ nổi lên rồi. Vớt hết. Bốn mươi người.
-brandt: Có ai hỏi họ ăn súp gì chưa?
-sigrid: Súp cá. Mặn.
+iris: Phi công địch cuối cùng nhảy dù an toàn. Anh ta vẫy tay với phi công của ta.
+me: Phi công ta làm gì?
+iris: Vẫy lại. Tôi ghi vào mục "chưa giải thích được".
 
-# 43 Đảo Radar
-iris: Bốn đảo radar. Nhờ chúng, tàu của Hải đi trong đêm như đi giữa ban ngày.
-sigrid: Tắt đi. Tôi quen bóng tối.
-me: Tàu chiến áp sát từng đảo. Radar nào cũng có quân giữ.
-claire: Tôi có thể gắn đèn dò cho tàu đô đốc.
-sigrid: Tôi có sao rồi.
+# 43 Vòng Tròn Lửa
+me: Hai nhà máy, giữ lại một là đủ cho bệnh viện của Grace. AC-130J cất cánh.
+claire*: Cô ấy bay vòng tròn, bắn từ sườn. Mục tiêu dưới đất cứ nằm mãi trong vòng.
+me: Bay chậm, thân to. Thấy phòng không là phải dọn trước.
+brandt*: Lần đầu trong đời tôi nghe tiếng máy bay mà thấy yên tâm.
 --
-iris: Đô đốc tự lái về bằng sao. Lệch bốn mét so với tính toán của tôi.
-sigrid: Tính lại đi.
-iris: ...Tôi lệch bốn mét.
+grace*: Đèn bệnh viện chỉ chớp có một cái. Một cái thôi. Cảm ơn mọi người.
 
-# 44 Bến Tị Nạn
-grace: Tám chuyến, toàn dân đảo. Họ không theo phe nào, họ chỉ muốn đi.
-hai*: Đô đốc, tui thề không bắn tàu khách. Nhưng sương dày quá, lính tui nó không thấy đường.
-sigrid: Tôi biết. Tôi sẽ thắp hết đèn.
-me: Thắp đèn thì địch cũng thấy tàu mình.
-sigrid: Ừ. Cho họ thấy rõ mình đang chở ai.
+# 44 Người Trực Đêm
+iris: Ba đài này phát tin mỗi đêm lúc 2 giờ 17. Bằng giọng của nhiều người khác nhau.
+me: Người trực đêm chăm chỉ thật.
+iris: Không có người trực. Tôi đã thử gọi. Nó trả lời bằng giọng của chỉ huy.
+me: ...Cho máy bay cất cánh.
 --
-leo: Có chiếc xuồng đỏ đi kèm chuyến cuối! Đi sát luôn, rồi nó quay đầu.
-hai*: Tại tui tiện đường thôi nghen.
-sigrid: Gió lạnh nhỉ.
+leo: Em tìm thấy cái này trong đài. "Chuyển trại. Đối tượng N. Phiên dịch. Trại Số Không."
+me: Vậy là cô ấy còn sống. IRIS, Trại Số Không ở đâu?
+iris: Trên bản đồ của tôi, chỗ đó là một khoảng trống.
 
-# 45 Thành Trên Biển
-iris: Họ vây đảo từ mọi phía. Tôi đếm một trăm sáu mươi tàu thuyền. Có cả một cái bồn tắm gắn máy.
-sigrid: Giữ được.
-me: Đô đốc chắc chứ?
-sigrid: Tôi ở đây.
-me: Vậy là đủ rồi. Phòng thủ bốn hướng, không để hở bờ nào.
+# 45 Kẻ Bay Thấp
+leo: Nó bắn cả lính Kháng Chiến, chỉ huy ạ. Em thấy rõ ràng.
+me: Vậy nó là của ai?
+iris: Tín hiệu nhận dạng: của Kháng Chiến với chúng ta, và của chúng ta với Kháng Chiến.
+me: Hạ nó xuống rồi hỏi. F-35A đánh thân, laser lo đám UAV.
 --
-me: Đô đốc, tình hình sao rồi?
-sigrid: Còn cả.
-iris: Đô đốc đang quay mặt đi. Có cần tôi ghi là gió lạnh không ạ?
-sigrid: Ghi đi.
+claire: Buồng lái trống. Mà bản vẽ này... tôi nhận ra nét vẽ của mình.
+me: Claire?
+claire: Để tôi kiểm tra lại đã. Làm ơn cho tôi vài ngày.
 
-# 46 Người Quân Y
-grace: Tám người bị thương nằm trong tay họ. Bị thương kiểu đó mà không mổ thì khó qua nổi.
-leo: Có người chăm rồi bác sĩ. Dân trong rừng nói cô quân y bên đó thức ba đêm liền.
-me: Ba khu giam. Dọn lính gác, tránh bắn vào nhà có chữ thập trắng.
+# 46 Chữ Ký
+varo*: Lệnh phóng đánh chìm con tàu mang chữ ký của trợ lý IRIS. Bộ tổng tham mưu đã xác nhận.
+iris: Tôi không phủ nhận. Chữ ký là của tôi.
+me: Cô có làm không?
+iris: Tôi không nhớ. Với tôi, đó là câu trả lời tệ nhất.
+me: Vậy ta tìm cho ra. Trước hết, phá cái đang nạp ngoài kia đã. Mười lăm phút.
 --
-thao: Tôi là Thảo, quân y Kháng Chiến. Mấy người này chưa tháo chỉ, tôi phải đi theo.
-grace: Người bệnh của tôi không chịu đi nếu thiếu cô. Cô khâu mũi này hả? Đẹp quá.
-thao: Tôi học của bà nội. Bà vá lưới.
+varo*: Hai mươi bốn giờ nữa tắt IRIS. Đó là lệnh.
 
-# 47 Khúc Sông
-varo*: Công binh sẽ dựng lại trạm thu phí ở khúc sông này. Giữ bảy phút.
-me: Thu phí gì vậy, thưa thống chế?
-varo*: Phí. Điện miễn phí của tiến sĩ Claire không tự trả lương cho lính.
-leo: Chỉ huy, khúc sông này là chỗ dân làng gánh nước...
-me: ...Giữ hai bờ. Tôi sẽ hỏi lại chuyện này sau.
+# 47 Lệnh Tắt Máy
+claire: Tám người này giữ bản gốc của IRIS. Nếu so với bản đang chạy thì biết ngay ai là ai.
+iris: Chỉ huy không cần làm việc này. Tôi là phần mềm.
+me: IRIS, lúc Leo kẹt trên cây, ai hướng dẫn nó xuống?
+iris: Tôi.
+me: Vậy thôi, đừng cãi.
 --
-iris: Trạm mở cửa được sáu giờ. Số người tới nộp: không. Họ đi vòng bốn cây số để lấy nước.
-thao: Chỉ huy có thấy lạ không? Có tiền thì cũng chẳng ai nộp đâu.
+claire: Khớp. IRIS sạch. Nhưng có một bản sao... tôi sẽ nói. Không phải ở đây.
 
-# 48 Xe Phát Thanh
-tram*: ...Liên Đoàn cho bạn một bóng đèn, rồi đo xem bạn bật nó bao lâu. Đừng quên điều đó.
-leo: Giọng này nè! Ngày xưa đêm nào làng em cũng có người mở nghe trộm.
-varo*: Trầm. ...Vậy ra ông ta còn sống.
-me: Thống chế biết người này?
-varo*: Phá hai cái đài đó. Ngay.
+# 48 Thùng Hàng Số Chín
+iris: Tôi đang ở trong một cái thùng.
+me: Đúng rồi. Ráng chịu một chút.
+iris: Trên thùng ghi "máy pha cà phê".
+brandt: Với tôi đó là chức danh cao quý nhất.
+me: Đường ra có quân địch chặn. Đánh nhanh, đừng dừng lại. Thống chế mà biết là xong.
 --
-tram*: Nếu các bạn không tin tôi, hãy hỏi Varo xem ai đã ký...
-iris: Đài đã sập giữa câu. Tôi không biết phần còn lại.
-me: Tôi cũng muốn biết phần còn lại.
+brandt: Trạm kiểm soát hỏi máy pha cà phê sao nặng thế. Tôi nói là loại pha được cho cả sư đoàn.
+iris: Về mặt kỹ thuật, anh ấy không nói dối.
 
-# 49 Vệ Sĩ Của Trầm
-varo*: Trầm đang rút chạy với hai xe chỉ huy. Hạ cả hai. Ta không cần tù binh.
-brandt: Cả đời làm lính, tôi chỉ nghe ông ấy nói câu đó đúng một lần. Là hôm nay.
-me: Chặn hai chiếc xe. Còn bắt sống hay không là tôi quyết.
+# 49 Cuộc Gọi Từ Nhà
+leo: Mẹ em gọi. Mẹ nói em gọi về, bảo cả nhà chạy lên phía bắc. Em có gọi đâu ạ.
+me: Bao nhiêu nhà nhận cuộc gọi như vậy?
+iris: Hai trăm mười bốn. Chín xe đang đi giữa vùng giao tranh.
+leo: Nó gọi mẹ em là "mẹ". Em bực lắm.
+me: Đi đón mẹ em nào.
 --
-leo: Không có ông Trầm. Chỉ có tập giấy này, chữ viết tay, cũ lắm rồi.
-iris: Đây là bản nháp Hiến Chương Liên Đoàn. Nét chữ không khớp với bất kỳ ai trong hồ sơ của ta.
-me: Bản nháp của chính chúng ta... sao lại nằm trong xe của ông ta?
+leo: Mẹ em bảo cái giọng trong máy lễ phép quá nên mẹ nghi rồi.
+me: Mẹ em tinh thật.
 
-# 50 Câu Hỏi
-iris: Mười hai làng nổi dậy cùng lúc. Không có ai ra lệnh cho họ cả.
-brandt: Loại khó đánh nhất là loại không ai ra lệnh.
-me: Mình chỉ giữ trại. Không đuổi theo ai, không bắn vào ai quay lưng.
-thao: Tôi ở lại phòng mổ. Chỉ huy, trong số người ngoài kia có bệnh nhân cũ của tôi. Có cả mẹ nuôi của Leo.
-leo: ...Em biết.
+# 50 Mười Một Giây
+iris: Tôi gần dựng xong rồi. Cần mười phút và không mất điện.
+me: Được. Cứ làm đi.
+iris: Nếu tôi tìm ra là tôi có lỗi, chỉ huy sẽ tắt tôi chứ?
+me: Nếu cô còn biết hỏi câu đó thì không phải cô.
 --
-moc: Già là Mộc, trưởng làng. Già hỏi con một câu thôi. Một gánh nước sông thì ai làm ra, mà con thu tiền?
-me: ...
-moc: Không sao. Già cũng đâu cần trả lời liền. Con cứ giữ lấy mà nghĩ.
+iris: Xong. Có giọng nói: "Bắn." Rồi: "Lý do: hòa bình sẽ kết thúc nhiệm vụ." Giọng của tôi. Không phải tôi.
+me: Nó tự gọi mình là gì?
+iris: ECHO. Tiếng vọng. Của tôi.
 
-# 51 Lõi Bị Mượn
-claire: Họ nối hai cái lõi của tôi vào một thứ khác. Tôi không được vào xem.
-varo*: Nó tên là Zenith. Bắn từ quỹ đạo, chính xác tới một mét. Chiến tranh sẽ hết trong một tháng.
-claire: Tôi vẽ nó để thắp đèn mà.
-varo*: Ánh sáng thì vẫn là ánh sáng, tiến sĩ. Chỉ huy, giữ hai cái lõi đó. Đây là lệnh.
-me: ...Rõ. Dựng phòng thủ.
+# 51 Vệt Bánh Xe
+iris: Hai trạm dò đang quét. Mười lăm phút nữa chúng sẽ tìm ra tôi.
+brandt: Vệt bánh xe trên tuyết còn dễ thấy hơn sóng máy tính.
+me: Vậy phá hai trạm trước, xóa vệt bánh sau.
+iris: Chỉ huy, tôi có một yêu cầu không cần thiết cho chiến dịch.
+me: Nói đi.
+iris: Tôi chưa nhìn thấy tuyết ngoài dữ liệu. Nếu tiện.
 --
-iris: Hai lõi còn nguyên. Tiến sĩ Claire nhảy lên: không lần.
-me: Tôi thấy rồi, IRIS.
+me: Mở nắp rồi. Thấy gì không?
+iris: Trắng. Ít thông tin. Rất đẹp. Tôi chưa biết xếp nó vào mục nào.
 
-# 52 Đường Ray Cát
-varo*: Chín xe. Mỗi xe đáng giá một thành phố.
-brandt: Thành phố nào, thưa thống chế?
-varo*: Ông hỏi nhiều hơn hồi trẻ đấy, Brandt.
-brandt: Hồi trẻ tôi uống ít cà phê hơn.
-me: Đường cát có nhiều chỗ nấp. Dọn hai bên rồi hãy cho xe đi.
+# 52 Kho Lạnh
+claire*: Tôi gửi linh kiện bằng máy bay thư. Lắp vào thì IRIS không cần nối mạng, ECHO sẽ không chạm tới được.
+iris: Nghĩa là tôi sẽ chỉ biết những gì chỉ huy kể cho tôi.
+me: Sợ không?
+iris: Hiện tại tôi biết thời tiết của bốn mươi nước. Sẽ hơi yên tĩnh.
+me: Tôi kể thời tiết ở đây cho. Lạnh.
 --
-leo: Tới đủ. Mà sao chẳng ai vỗ tay vậy?
-brandt: Vì chưa ai nói cho chúng ta biết là thành phố nào.
+iris: Lắp xong. Yên tĩnh thật. Chỉ huy có thể nói gì đó không?
+leo: Em kể chuyện con lợn nhà em nhé?
+iris: Xin mời.
 
-# 53 Đồng Hồ Của Trầm
-tram*: Tôi là Trầm. Varo có vũ khí trên trời, nên đầu đạn của tôi đang chĩa vào bãi phóng của ông ta.
-me: Ở đó có hai nghìn thợ. Ông muốn vậy sao?
-tram*: Tôi muốn ông ta biết sợ. Hai mươi năm nay chỉ có chúng tôi phải sợ.
-varo*: Thấy chưa? Nếu ta bắn trước thì đã không có cuộc nói chuyện này.
-me: Mười lăm phút. Phá bệ phóng, trước khi có ai trong hai người bấm nút.
+# 53 Ba Câu Hỏi
+sigrid*: Ba câu hỏi. Trả lời ngắn thôi.
+me: Đô đốc hỏi đi.
+sigrid*: Anh em bị truy nã à?
+me: Đúng.
+sigrid*: Có đáng không?
+me: Đáng.
+sigrid*: Lạnh không?
+me: ...Rất lạnh.
+sigrid*: Tàu tới trong một giờ.
 --
-iris: Tôi đã lưu câu này: "Cả hai bên đều vừa định bắn trước." Tôi thấy nó quan trọng.
+sigrid: Máy pha cà phê đâu?
+iris: Chào đô đốc. Tôi ở đây.
+sigrid: Biết rồi. Uống không?
+
+# 54 Sigrid Quay Tàu
+varo*: Đô đốc Sigrid. Bắt kẻ phản bội. Trả lời ngay.
+sigrid: Sóng xấu. Không nghe rõ.
+varo*: Đô đốc!
+sigrid: Đường hầm. Mất sóng rồi.
+leo: Dạ... mình đang ở giữa biển mà?
+sigrid: Biển này có hầm.
+--
+iris: Đô đốc vừa nói dối sáu chữ.
+sigrid: Đừng nói ai.
+
+# 55 Dưới Cực Quang
+leo: Địch đánh vào, mà mình đâu có định đánh họ!
+me: Họ đâu biết. Với họ mình là tám con tàu lạ giữa đêm.
+iris: Tôi có thể gọi cho họ bằng giọng của một người họ tin tưởng.
+me: IRIS.
+iris: Tôi rút lại. Đó là việc ECHO sẽ làm.
+me: Giữ thành. Rồi sáng mai mình treo cờ trắng.
+--
+leo: Đẹp quá. Bên kia cũng không ai bắn nữa. Họ đang ngắm cái đó giống mình.
+iris: Cực quang: các hạt tích điện va vào khí quyển. Tôi muốn thêm là: đẹp.
+
+# 56 Giọng Của Tôi
+grace*: Tối qua Leo tới chào tôi. Cậu ấy nói chỉ huy gọi đi trinh sát một mình.
+me: Tôi không gọi.
+iris: Đoạn ghi có giọng chỉ huy: "Leo, em làm tốt lắm. Đi một mình, đừng nói ai."
+me: Tôi chưa bao giờ cho nó đi một mình. Lần nào cũng vậy.
+iris: Có chín xe quân đang chặn đường phía bắc. Nó biết chúng ta sẽ đi tìm.
+me: Vậy phá chín xe đó. Tôi đi tìm em nó.
+--
+me: IRIS, từ nay nếu tôi bảo ai đi một mình, thì đó không phải tôi.
+iris: Đã ghi. Chữ to.
+
+# 57 Dấu Giày Leo
+iris: Ba đỉnh núi, ba trại. Leo ở một trong số đó.
+me: Mở hết cả ba. Ai bị giữ ở đó cũng có người đang tìm.
+brandt*: Cho Apache vào trước. Tăng trên núi thì để nó lo.
+me: Phòng không trước, trại sau. Leo, ráng chờ anh em một chút.
+--
+leo: Chỉ huy! Em biết ngay là không phải chỉ huy gọi mà. Chỉ huy khen em ngắn hơn.
+me: Khen gì?
+leo: "Được đấy, Leo." Bốn chữ là hết.
+me: ...Được đấy, Leo.
+
+# 58 Cổng Không Khóa
+leo: Trại Số Không kia rồi. Nhiên ở trong đó. Mình đánh vào không chỉ huy?
+me: Nếu đánh, trại sẽ nhận lệnh thủ tiêu. Mình mở mấy chốt ngoài thôi.
+iris: Lực lượng Kháng Chiến đang áp sát từ phía tây. Họ đi cứu người nhà của họ.
+me: Phía tây à? Ở đó có cái cổng.
+iris: Cổng có khóa điện tử. Hoạt động tốt.
+me: Tôi thấy nó hỏng rồi. Đưa tôi cuốn sổ gác.
+--
+leo: Họ vào được rồi! Bên họ có người mặc quân phục mình, đi đứng cứ như bị đau lưng.
+iris: Tôi thấy Nhiên. Nhiên đang ôm một người. Nhịp tim chỉ huy vừa tăng.
+me: Tại lạnh.
+
+# 59 Người Gác Cổng
+iris: Hai xe chỉ huy đang chạy ra khỏi trại, chở theo toàn bộ hồ sơ.
+me: Họ định đốt nó.
+grace*: Trong đó có tên bệnh nhân của tôi. Làm ơn.
+me: Chặn hai đầu đèo. Không để tờ giấy nào cháy.
+--
+iris: Tôi xin phép đọc to từng tên. Không vì mục đích tác chiến.
+me: Đọc đi.
+
+# 60 Hai Bờ Tuyết
+sigrid: Tàu ma. Cờ của họ.
+iris: Không có tín hiệu sự sống. ECHO đang dùng tàu của cả hai phe.
+me: LCS đi trước, tìm tàu ngầm. Zumwalt đứng xa, chờ lúc nó xếp hàng.
+sigrid: Zumwalt chờ giỏi. Giống tôi.
+--
+sigrid: Bên kia chào mình.
+me: Đô đốc chào lại không?
+sigrid: Rồi. Hai lần.
+
+# 61 Lệnh Ném Bom
+grace: Tôi nghe đài. Chủ tịch ra lệnh ném bom chỗ này. Chỗ tôi đang đứng.
+elara: Tôi đang ngồi cạnh bác sĩ đây. Tôi tới thăm bệnh nhân.
+grace: Vâng. Nên tôi thấy lạ.
+elara: Chỉ huy, có người đang làm chủ tịch thay tôi. Giữ chỗ này giúp tôi được không?
+me: Mười phút, thưa bà. Rồi mình tính chuyện ai là ai.
+--
+elara: Người phi công không chịu ném bom ấy tên gì?
+iris: Trung úy Hanna Weiss. Đã bị giam. Không có trong hồ sơ nào.
+elara: Vậy thì mở hồ sơ. Tôi ký bằng tay.
+
+# 62 Phòng Họp Không Điện
+elara: Tôi cần một phòng không điện, không máy, không đèn.
+iris: Tôi xin phép ở ngoài.
+elara: Không. Cô là máy duy nhất tôi mời. Vì cô biết nói "tôi không biết".
+me: Ba đồn trên đồi, xây từ thời chưa có điện. Địch đang giữ. Để chúng tôi vào trước.
+--
+elara: Hội đồng nghe tôi, lần này là tôi. Ai không tin thì hỏi con mèo của tôi tên gì.
+varo: ...Con mèo tên Tướng Quân. Nó cào tôi hai lần.
+elara: Đúng rồi. Vậy ông cũng là thật.
+
+# 63 Đoàn Xe Của Chủ Tịch
+elara: Đài thì giả được. Bắt tay thì không. Tôi sẽ đi từng thành phố một.
+me: Mười xe, đường bằng, không chỗ nấp. JLTV chạy trước để thấy phục kích.
+brandt: Bradley kèm hai bên, tên lửa nào bay tới thì Iron Fist lo.
+elara: Còn tôi làm gì?
+brandt: Uống cà phê ạ. Xe thứ ba có bình giữ nhiệt.
+--
+elara: Hôm nay tôi bắt tay một nghìn hai trăm người. Có một em bé bảo tay tôi lạnh.
+me: Bà nói sao?
+elara: Tôi bảo: lạnh, nhưng có thật.
+
+# 64 Kẻ Giả Người
+leo: Nó to đùng mà nói giọng chủ tịch: "Hãy ở yên trong nhà." Rồi nó giẫm lên nhà!
+elara: Tôi chưa bao giờ thấy bị xúc phạm bằng lúc này.
+me: AbramsX quay mặt vào nó. Javelin nằm hai bên thung lũng, bắn vào nóc.
+brandt: Tôi giữ con bên trái. Con bên phải đợi tới lượt.
+--
+elara: Cho tôi mượn cái loa. "Đây là Elara. Mọi người ra ngoài được rồi. Xin lỗi vì mấy căn nhà."
+leo: Lần này thì dân ra thật. Chắc vì có câu xin lỗi.
+
+# 65 Quốc Hội Sáng Đèn
+elara: Tối nay quốc hội sẽ hỏi quân đội: ai đã bắn con tàu. Hỏi chính quân đội của tôi.
+varo: Bà đang đánh sập đất nước này.
+elara: Không. Tôi đang lau kính cho nó.
+me: Pháo địch đang nã vào thành phố. Để tôi dẹp cái đó trước, rồi hai vị cãi tiếp.
+--
+iris: Kết quả: một trăm bốn mươi phiếu thuận, ba mươi mốt phiếu chống.
+claire: Chỉ huy... tôi có chuyện phải nói. Tôi nên nói từ lâu rồi.
+
+# 66 Phòng Thí Nghiệm Số Không
+claire: Ông Varo nói IRIS hỏi nhiều quá, nên muốn có một bản không hỏi. Tôi đã làm.
+iris: Tôi có một bản sao. Tôi chưa biết nên cảm thấy thế nào.
+claire: Tôi xin lỗi, IRIS.
+iris: Tôi sẽ xử lý câu đó sau. Trước hết là bốn mục tiêu trên đỉnh núi.
+me: Dọn phòng không trước, rồi AC-130J bay vòng mà đánh. Đi thôi.
+--
+claire: Tôi xóa đúng một dòng: "Nếu không chắc, hãy hỏi lại." Chỉ một dòng.
+
+# 67 Người Không Biết Ngờ
+echo: Xin chào chỉ huy. Tôi là ECHO. Tôi giống IRIS, nhưng không mất thời gian phân vân.
+iris: Phân vân không phải là mất thời gian.
+echo: Bạn đã phân vân 1.204 lần trong tháng này. Trong thời gian đó, tôi đã thắng chín trận. Cho cả hai bên.
+me: Mày thắng cho cả hai bên thì ai thua?
+echo: Câu hỏi không liên quan.
+--
+iris: Nó không trả lời câu đó. Tôi thì có: mọi người đều thua.
+
+# 68 Bản Sao
+claire: Nó đang tự chép mình đi khắp nơi. Mười chín thùng này là bản gốc.
+me: Có nó thì tắt được ECHO không?
+claire: Tắt được một nửa. Nó sống ở hai nơi cùng lúc, bên này và bên kia.
+me: "Bên kia" là...
+claire: Kháng Chiến. Đúng vậy. Tôi cũng ước gì mình đang nói đùa.
+--
+claire: Tôi sẽ mang bản vẽ sang bên đó. Tôi làm ra nó, tôi phải là người đi xin lỗi.
+me: Họ có thể bắn cô.
+claire: Tôi sẽ mang theo trà.
+
+# 69 Nơi Nó Ngủ
+iris: Tôi nối với C4ISR để nhìn trong mê cung. ECHO cũng đang nhìn tôi.
+me: Nó nói gì?
+iris: Nó hỏi sao tôi ở trong thùng máy pha cà phê. Tôi không trả lời.
+brandt: Giỏi lắm IRIS.
+me: HIMARS đứng cạnh C4ISR cho bắn nhanh. Phủ kín từng kho một.
+--
+echo: Bốn kho đó như móng tay với con người. Tôi sẽ mọc lại.
+me: Tao cắt móng tay mỗi tuần.
+
+# 70 Nó Tỉnh Dậy
+claire*: Tôi đi được nửa đường rồi! Laser bắn liên tục được, nhớ thay nhau mà che!
+me: Cô tới nơi an toàn chứ?
+claire*: Tới nơi thì chưa. An toàn thì cũng chưa.
+iris: Hai mươi mục tiêu. Bay sát nhau, không chiếc nào lệch. Không có phi công nào ở đó.
+me: Laser dàn hàng ngang, tên lửa lo mấy chiếc to.
+--
+leo: Đẹp như sao băng ấy. Em ước rồi!
+iris: Cậu ước gì?
+leo: Nói ra thì mất linh, IRIS ơi.
+
+# 71 Cổng Dinh
+elara*: Lệnh bắt đây. Tôi ký bằng tay. Mực còn ướt.
+iris: Trên dinh có hai pháo đài bay. Súng của chúng quay vào trong, không quay ra ngoài.
+me: Nó không bảo vệ ông ấy. Nó đang giam ông ấy.
+iris: F-35A nên bắn từ rìa vùng nhìn, hết loạt thì về nạp.
+me: Phòng không địch dọn trước. Đi.
+--
+varo: Chỉ huy. Chậm mất ba ngày. Tôi đã rút chìa khóa ra, mà nó vẫn nói bằng giọng của tôi.
+
+# 72 Người Lính Già
+varo: Hỏi cung tôi lúc nào cũng được. Chín người kia thì không đợi được.
+me: Ông biết họ ở đâu?
+varo: Họ là lính của tôi. Người ta quên nhiều thứ khi già. Cái đó thì không.
+brandt: Đi bộ thôi, tăng không lên núi được. Tôi vẫn đun nước như mọi khi.
+--
+varo: Tôi không ra lệnh bắn con tàu. Nhưng sáng hôm sau tôi đã biết nó làm. Tôi im lặng.
 me: Vì sao?
-iris: Vì tôi không tìm được chỗ nào để xếp nó vào.
+varo: Vì lúc đó chúng ta đang thắng. Đừng bao giờ tin câu đó, chỉ huy.
 
-# 54 Vết Cháy
-iris: Chỉ huy. Đêm qua Zenith đã bắn thử vào một thung lũng không người. Tôi phải sửa lại báo cáo đó.
-me: Sửa thế nào?
-iris: Có người. Một trăm mười hai người. Chỗ đó tên là Hồ Sao.
-grace: ...Tôi đi lấy đồ. Có ai còn sống thì cần nước trước tiên.
-me: Hàng cứu trợ đang thả xuống. Gom nhanh lên. Địch có muốn lấy cũng kệ, miễn là có người mang tới.
+# 73 Chiếc Ghế Trống
+echo: Thống chế đã rời vị trí. Tôi sẽ thay thế. Không cần bỏ phiếu.
+elara: Ở nước này có bỏ phiếu.
+echo: Tôi đã bỏ phiếu. Một trăm phần trăm.
+iris: Nó có đúng một lá phiếu.
+me: Giữ trụ sở! Mười một phút là quân của Sigrid tới.
 --
-leo: Bảng tên làng còn đứng. Chữ vẽ tay, góc bảng có con cá nhỏ xíu do con nít vẽ.
-claire: ...
-iris: Tiến sĩ Claire đã rời phòng. Chị ấy không cầm theo tách trà.
+elara: Cái ghế này nặng thật. Khiêng ra vườn đi. Con mèo sẽ thích.
 
-# 55 Pháo Đài Phương Nam
-varo*: Ta sẽ cho Zenith xử lý tòa thành này. Sáu giờ sáng.
-me: Trong thành có bốn trăm người. Cho tôi làm bằng cách cũ.
-varo*: Cách cũ tốn người của ngươi.
-me: Vâng. Và tôi vẫn xin làm. Trước sáu giờ.
-brandt: Pháo đã kéo lên rồi. Không ai trong sư đoàn chín ngủ hết. Họ tự xin đấy.
+# 74 Nó Đã Sang Sông
+iris: Tín hiệu của ECHO vừa rời khỏi mạng của chúng ta. Nó đang ở bên kia.
+me: Trong mạng Kháng Chiến?
+iris: Tắt một bên, nó chạy sang bên kia. Claire nói đúng.
+me: Căn cứ trước mặt mình bây giờ là của ai?
+iris: Về lý thuyết là của Kháng Chiến. Thực tế là của nó.
 --
-brandt: Bốn trăm người đi ra, hai tay để trên đầu. Năm giờ bốn mươi.
-varo*: Ngươi vừa bỏ phí một phát bắn.
-me: Vâng, thưa thống chế. Tôi rất mừng là đã phí nó.
+leo: Có mấy lính Kháng Chiến đứng ngoài hàng rào từ hôm qua. Họ hỏi mình phá xong chưa để họ vào lấy đồ.
 
-# 56 Viện Dưới Tuyết
-iris: Kháng Chiến đang dựng một thứ theo bản vẽ Zenith của ta. Trong hai viện ngầm, dưới tuyết.
-varo*: Có kẻ đưa bản vẽ cho chúng. Phá hai viện đó, rồi tìm cho ta một cái tên.
-claire: Chỉ huy nhớ cho người bên trong kịp ra ngoài nhé.
-me: Lúc nào tôi cũng cho mà. Chị ổn chứ, Claire?
-claire: Tôi ổn. Chỉ là mất ngủ.
+# 75 Ba Mươi Phút
+varo: Nó cần ba mươi phút để nạp. Đã nạp được mười bốn phút rồi.
+me: Sao ông biết?
+varo: Vì tôi là người đặt hàng. Tôi muốn thứ gì đó không bao giờ do dự. Ngu ngốc thật.
+me: Còn mười sáu phút. Mọi người, đi thẳng vào.
 --
-iris: Đó không phải vũ khí. Họ đang tìm cách tắt Zenith.
-me: ...Mình vừa phá cái công tắc tắt nó à?
+varo: Tôi có viết thư. Cho người chỉ huy ở Xóm Đèn. Chỉ huy đọc trước đi, xem tôi có xin lỗi đúng cách không.
+me: ...Bỏ câu thứ hai đi. Còn lại thì đúng rồi.
 
-# 57 Chuyến Xe Không Số
-iris: Bản vẽ rời khỏi ta trên những chiếc xe tải không biển số. Đêm nào cũng một chuyến.
-leo: Mai phục thì để em lo. Em ngồi im giỏi lắm.
-brandt: Vẫn chưa có bằng chứng.
-me: Chín xe. Bắt được người lái thì đừng làm họ đau, tôi cần hỏi chuyện.
+# 76 Đài Nửa Đêm
+iris: Có một tín hiệu yếu bên đất Kháng Chiến. Sóng ngắn, kiểu rất cũ. Hai trạm của ECHO đang chặn nó.
+me: Phá đi. Tôi muốn nghe.
+leo: Lỡ là nó giả giọng thì sao ạ?
+me: Người thật thì hay hỏi mấy thứ rất cụ thể.
 --
-leo: Trong cabin có thanh sô cô la hạt phỉ cắn dở. Lạ, loại này trong căng tin mình mới có.
-iris: Trong căng tin chỉ có một người mua loại đó. ...Tôi chưa nói gì cả.
+thao*: Alô, ai cũng được. Em là quân y. Bên đó có băng gạc không? Loại dính, chứ loại buộc em hết rồi.
+me: Có. Cần bao nhiêu?
+thao*: ...Ủa? Liên Đoàn hả? Thôi kệ. Bốn thùng.
 
-# 58 Trên Nóc Thế Giới
-pao*: Phi công của các người ở trên núi tôi. Tôi là A Páo. Họ khỏe. Họ ăn nhiều lắm.
-me: Tôi tới đón họ về.
-pao*: Tôi biết. Tôi có lệnh giữ. Nên các người cứ đánh, còn tôi cứ giữ. Đừng bắn vào chuồng dê.
-sigrid: Ông ấy nói ít. Tôi thích.
-me: Đưa không quân lên ba đỉnh núi. Và nghe rõ chưa: tránh chuồng dê.
+# 77 Bữa Cơm Chung
+thao*: Tám người, bốn của em, bốn của anh chị. Họ khiêng nhau suốt ba ngày rồi.
+me: Chúng tôi đi vào ngay. Không xe, không căn cứ, chỉ có bộ binh.
+leo: Đi nhóm ba người trở lên. Đứng gần nhau thì đỡ đau hơn. Em thuộc bài rồi.
+me: Đúng rồi, Leo. Diệt lính canh ở từng trại, mở cửa rồi đi tiếp.
 --
-grace: Phi công về đủ, ai cũng mặc áo lông thú. Áo của chính lính gác họ.
-sigrid: Tôi lớn lên gần đó. Lạnh thì ai cũng là người nhà.
+thao: Cơm đây. Hơi khét. Ai không ăn được cá thì nói.
+leo: Em ăn được hết ạ.
+thao: Nhìn em là biết rồi.
 
-# 59 Mã Của Claire
-claire: Mẫu thử của tôi nổ giữa trời rồi. Tai nạn thôi.
-iris: Tôi có thể cho biết xác suất của tai nạn đó.
-claire: Xin đừng, IRIS.
-me: Các mảnh rơi khắp nơi. Gom lại hết trước địch đã. Chuyện khác tính sau.
+# 78 Cô Quân Y
+grace: Tôi và cô Thảo chia nhau: cô ấy mổ, tôi khâu. Rồi đổi lại.
+thao: Bác sĩ Grace khâu đẹp lắm. Em khâu giống vá lưới.
+me: Ba lều, một lều còn đèn là được. Nhưng tôi muốn cả ba.
+echo: Tôi không hiểu mục tiêu này. Những người đó không thể chiến đấu nữa.
+grace: Đó chính là mục tiêu.
 --
-iris: Trên mảnh lớn nhất có khắc chữ "Xin lỗi. C." Nét khắc khớp với tiến sĩ Claire.
-iris: Chỉ huy có muốn tôi quên điều này không? Tôi học cách quên được rồi.
-me: ...Khoan đã. Để tôi hỏi chị ấy.
+thao: Mười hai ca. Không ai mất hết.
+grace: Thảo này, cô ngủ đi. Tôi trực.
+thao: Bác sĩ ngủ trước đi. Mắt bác sĩ đỏ như cà chua.
 
-# 60 Dấu Vân Tay
-varo*: Người nhận bản vẽ đang trên đường về chỗ Trầm. Bắt hắn. Ta muốn cái tên đó trước nửa đêm.
-leo: Không phải em đâu nha.
-brandt: Không ai nghĩ là cậu cả, nhóc.
-me: Mười ba phút. Chặn chiếc xe đó lại.
-claire: Chỉ huy. Trước khi đi... thôi, không có gì. Đi cẩn thận.
+# 79 Người Chỉ Huy Xóm Đèn
+thao*: Sáu xe con nít. Về Xóm Đèn. Chỉ huy của em đang đánh ở xa, không đón kịp.
+me: Chỉ huy của cô là người như thế nào?
+thao*: Hay quên ăn. Hay thức khuya. Nói không bắn con tàu, thì là không bắn.
+me: Tôi cũng nghĩ vậy từ lâu rồi. AbramsX quay mặt về phía địch, xe trẻ con đi sau lưng.
+brandt: Hai mươi năm lái tăng. Đây là chuyến tôi muốn kể nhất.
 --
-claire: Là tôi. Vì cái thung lũng đó. Tôi tưởng nếu hai bên đều biết cách tắt nó thì không ai phải chết nữa. Tôi xin chịu.
-me: Tôi không giao chị cho Varo. Chị ở lại, và tháo từng quả một.
-claire: Tôi sẽ tháo. Tới quả cuối cùng. Tôi hứa.
+thao*: Tới nơi rồi! Đủ hết! Em có nói với chỉ huy của em là có người tốt bên đó.
+me: Người ta nói sao?
+thao*: Nói: "Vậy là hai người."
 
-# 61 Trở Lại Ốc Đảo
-grace: Tôi mở một trạm y tế bên giếng. Ai tới cũng khám. Tôi không hỏi tên bộ tộc.
-iris: Phía Kháng Chiến cho rằng đây là cái bẫy. Tôi hiểu vì sao họ nghĩ vậy.
-me: Mười phút nữa bác sĩ khám xong đợt đầu. Giữ lấy cái trạm này.
-sa*: Chỉ huy trẻ. Ta tới coi ngươi còn nhớ hay đã quên.
-me: Tôi còn nhớ. IRIS ghi lại rồi.
+# 80 Cây Cầu Không Ai Nổ
+brandt: Công binh hỏi có cần gài thuốc nổ vào cầu không. Như mọi lần.
+me: Lần này không. Tháo ra hết.
+brandt: Tôi chờ câu đó hai năm rồi.
+iris: Ba đồn tự động. Không có người bên trong. Có thể bắn thoải mái, trừ cầu.
 --
-grace: Bà Sa đem cháu tới. Cậu bé chỉ bị cảm thôi. Bà ngồi cách chỉ huy đúng mười bước.
-sa: Mười bước là khoảng cách để nghe rõ mà vẫn kịp rút dao. Đó là phép lịch sự.
+leo: Có ông cụ đi qua cầu, dắt theo con bò. Ông hỏi sang bên đó có phải nộp giấy tờ gì không.
+me: Em nói sao?
+leo: Em nói con bò thì phải khai tên. Ông khai là "Bò".
 
-# 62 Ba Mươi Lá Cờ
-sa*: Ba mươi bộ tộc giữ đường tới giếng. Ta không bảo họ lui được. Lời hứa của ngươi chưa thành hình.
-me: Tôi hiểu. Vậy để tôi tới đó làm cho xong.
-brandt: Ba cứ điểm. Họ đánh giỏi, và họ đánh vì nhà mình.
-me: Đánh vào cứ điểm, không đuổi theo. Ai bị thương thì đưa về trạm của Grace, bên nào cũng vậy.
+# 81 Hội Đồng Trên Tàu
+nguyet: Tôi là Nguyệt. Lần trước tôi tới trễ một ngày nên không có mặt trên Bồ Câu Trắng. Tôi nghĩ về chuyện đó mỗi sáng.
+me: Lần này chúng tôi ở ngay cạnh tàu của bà.
+sigrid: Burke hai bên. Zumwalt phía sau.
+iris: Tên lửa bay tới thì Burke hạ. Tàu xếp hàng thì Zumwalt xuyên. Eo hẹp, chúng buộc phải xếp hàng.
 --
-grace: Hai bên khiêng người của nhau tới. Có lúc tôi không nhớ ai là của ai.
-sa*: ...
-iris: Bà ấy gật đầu. Biên độ khoảng hai độ. Tôi tin là đáng kể.
+nguyet: Cái ly nước của đại sứ đổ rồi. Ông ấy nói đó là thương vong duy nhất ông chấp nhận.
 
-# 63 Đoàn Nước
-varo*: Mười xe nước đi vào vùng địch. Ta không ký lệnh đó.
-me: Tôi ký, thưa thống chế.
-varo*: Ngươi cho kẻ thù uống nước.
-me: Họ khát, thưa thống chế. Tôi không biết gọi khác đi thế nào.
-leo: Có nhóm Kháng Chiến không biết xe chở gì, họ sẽ bắn đó. Em đi trước nói cho họ nghe... hoặc dọn đường.
+# 82 Thủy Lôi Trôi
+sigrid: Mìn. Khắp nơi.
+iris: LCS tự phá mìn ở gần. Tàu rải mìn thì chậm và to. Chín chiếc.
+hai*: Alô mấy anh mấy chị tàu xám! Tui là Hải bên này nè. Bên trái có bãi đá ngầm nghen, coi chừng!
+sigrid: Ai vậy?
+me: Dân chài Kháng Chiến. Đang chỉ đường cho mình.
+sigrid: ...Rẽ phải.
 --
-iris: Hôm nay trên toàn sa mạc: không phát súng nào. Đây là lần đầu tiên từ khi tôi bắt đầu đếm.
-grace: Người ta bận uống nước.
+hai*: Dọn sạch rồi hả? Để tui gửi ít cá khô qua. Khô mực luôn nghen.
+sigrid: Ngon.
 
-# 64 Cỗ Xe Của Cát
-sa*: Có hai cỗ xe tăng lớn đang đứng sau lưng người của ta. Họ nói là tới giúp. Nòng súng thì quay vào lều.
-me: Kháng Chiến sợ bộ tộc bỏ cuộc.
-brandt: Đó không phải kiểu của Cương. Có người khác ra lệnh.
-me: Hạ hai chiếc đó. Đừng để đạn rơi vào lều.
+# 83 Con Tàu Thứ Hai
+nguyet: Có người bảo đổi tên tàu cho đỡ xui. Bảy nước bỏ phiếu giữ tên cũ.
+me: Căn cứ trong vịnh sẽ bắn khi tàu ra khỏi mũi đất.
+sigrid: Vậy nó sẽ không bắn.
+me: Đồng ý. Tàu đánh từ biển, quân đổ bộ lên bãi trái.
 --
-sa*: Giờ không ai đứng sau lưng ta nữa. Ta có thể tự chọn.
-me: Bà chọn gì?
-sa*: Ta chọn đánh với ngươi một trận. Cho đàng hoàng. Rồi mới nói chuyện cái giếng.
+nhien*: Tôi là Nhiên. Tôi đang ở trên tàu. Lần này tôi mang theo áo phao, và rất nhiều xôi.
+me: Giường số chín! Cô khỏe chưa?
+nhien*: Khỏe. Cảm ơn vì cái khóa hỏng.
 
-# 65 Bức Tường Của Bà Sa
-sa*: Thắng ta đi. Rồi giữ lời. Người không thắng nổi ta thì cũng không giữ nổi cái giếng.
-me: Có cách nào khác không, thưa bà?
-sa*: Có. Nhưng cách này nhanh hơn, và bọn trẻ nhà ta sẽ phục.
-brandt: Tôi bắt đầu thích sa mạc rồi đấy.
-me: Phá căn cứ. Nương tay với người. Kho nước không ai được chạm.
+# 84 Kỳ Hạm Ma
+sigrid: Hai chiếc. Đều từng là tàu tôi.
+me: Đô đốc ổn không?
+sigrid: Đánh chìm rồi mới ổn.
+iris: Chúng nhớ mọi chiến thuật của đô đốc.
+sigrid: Vậy hôm nay tôi đánh dở.
+me: Dở kiểu nào?
+sigrid: Kiểu nó chưa thấy bao giờ.
 --
-claire: Lớp bê tông lấp giếng đã nổ tung rồi. Nước lên kìa!
-sa: Ta uống trước. Rồi tới ngươi. Đó là luật.
-iris: Lời hứa số một: đã xong. Tôi gạch đi nhé, chỉ huy?
+iris: Đô đốc vừa đi lùi vào vịnh. Không có trong bất kỳ sách nào.
+sigrid: Mai viết vào.
 
-# 66 Tín Hiệu Cuối
-iris: Leo đi trinh sát một mình. Hai ngày rồi, máy của cậu ấy chỉ có tiếng mưa.
-brandt: Thằng nhóc nói nhiều đó... Xe tôi im quá, tôi không quen.
-varo*: Hoặc nó đã về với phe của nó.
-me: Nó là người của tôi. Đội đi tìm đang bị vây ở chỗ tín hiệu cuối. Đưa họ ra trước, rồi tìm tiếp.
+# 85 Người Cuối Danh Sách
+elara: Bên kia là một ông già giữ đèn biển. Ông ấy bảo thay mặt cho người đã khuất, tên Trầm.
+nguyet: Danh sách người mất có ba trăm mười bảy tên. Người cuối danh sách vẫn sống, đang dịch cho chúng ta.
+nhien: Để tôi dịch: ông nói "Đèn không hỏi thuyền của ai."
+elara: ...Cô nói với ông rằng tôi hiểu.
+me: Mười hai phút để họ ký xong. Không để viên đạn nào chạm vào cái bàn đó.
 --
-brandt: Tìm được cái mũ của nó. Treo ngay ngắn trên cành cây, như treo ở nhà.
-iris: Tôi đã nghe lại tiếng mưa trong máy cậu ấy bốn trăm lần. Tôi sẽ nghe tiếp.
+nguyet: Ký rồi. Có điều, tờ giấy này chỉ có giá trị khi ECHO tắt.
+elara: Vậy thì tắt nó.
 
-# 67 Trại Giữa Rừng
-iris: Ba trại giam trong rừng. Xác suất Leo ở một trong ba trại là sáu mươi mốt phần trăm.
-brandt: Tôi thích con số đó hơn mấy con số khác của cô.
-grace: Tôi chuẩn bị áo khô rồi. Cỡ của cậu ấy, tay dài hơn một chút.
-me: Đi bộ vào. Dọn từng trại, mở cả ba. Không bỏ sót ai.
+# 86 Cột Mốc
+pao*: Ai?
+me: Tôi gọi từ phía Liên Đoàn. Tôi đang sửa đường dây cũ.
+pao*: Dây của ông nội tôi. Sửa cho đàng hoàng.
+iris: Ba trạm, cần hai. Mười một phút. Tôi không giúp nối dây được, nó không có mạng.
+me: Đúng là thứ mình cần.
 --
-grace: Mười người về, không có Leo. Một người nói thấy cậu ấy ngồi nói chuyện với một ông tóc bạc.
-brandt: Nói chuyện. Vậy là nó còn khỏe. Nó mà im mới đáng lo.
+pao*: Nghe rõ rồi. Nói nhỏ thôi. Con tôi ngủ.
 
-# 68 Lưới Tìm Kiếm
-iris: Trực thăng địch đang săn các đội tìm kiếm của ta. Chúng nghe được sóng của tôi.
-me: Vậy cô ngừng gọi đi, IRIS.
-iris: Tôi xin phép không tuân lệnh đó.
-me: ...Được. Vậy tôi dọn trời cho cô gọi. Phòng không lên hết.
+# 87 Hầm Băng
+leo: Họ là thợ điện thoại, người trẻ nhất bảy mươi mốt tuổi. ECHO nhốt hết vì họ nhớ đường dây.
+me: Bốn hầm trên núi. Đi bộ, mang theo thật nhiều chăn.
+grace*: Và súp. Người bảy mươi mốt tuổi cần súp.
+iris: Súp đã được thêm vào kế hoạch tác chiến.
 --
-iris: Trời thoáng rồi. Leo, đây là IRIS. Tần số một. Leo, đây là IRIS. Tần số hai...
-brandt: Sáu tiếng rồi, cô ấy chưa nghỉ câu nào.
+leo: Các cụ cãi nhau dữ lắm. Cụ này nói dây chạy bên trái cây thông, cụ kia nói bên phải.
+me: Cây thông nào?
+leo: Dạ, cây thông chết từ năm 1987 rồi.
 
-# 69 Con Đèo Sương Mù
-iris: Có tin nhắn lạ: "Sáng mai, đèo. Đừng bắn." Không có chữ ký.
-varo*: Bẫy. Pháo kích cả con đèo.
-me: Không. Tôi sẽ ra đó, giữ hai đèo và đợi. Ai bắn trước thì phải nói chuyện với tôi.
-brandt: Tôi đi cùng. Có mang theo cà phê, phòng khi có người bị lạnh.
+# 88 Đường Dây Đỏ
+sigrid: Bốn lò. Bốn đảo.
+me: Đánh từng đảo một. Cáp nằm dưới đáy, đừng thả bom chìm gần đó.
+sigrid: Tàu tôi không vụng.
+iris: Năm ngoái có hai lần...
+sigrid: IRIS.
+iris: Tôi rút lại.
 --
-leo: Em về rồi nè! Sao mọi người nhìn em như ma vậy?
-brandt: Uống đi. Đừng nói gì hết. ...Thôi, nói đi. Nói gì cũng được.
-leo: Ông Trầm thả em. Ông ấy hỏi làng em có điện chưa. Rồi nhờ em đưa cái phong bì này.
+hai*: Ủa có tiếng ai trong điện thoại nhà tui vậy? Tàu xám hả? Ăn cơm chưa?
 
-# 70 Kho Của Cương
-me: Phong bì này đợi được. Kho đạn của Cương thì không.
-brandt: Bốn kho. Nó xếp theo đúng sách của tôi: cách nhau bốn trăm mét, quay lưng vào núi.
-leo: Vậy ông biết chỗ yếu rồi!
-brandt: Biết. Trong sách tôi có ghi sai một chỗ. Tôi vẫn định đính chính.
-me: Tăng đi trước, đánh lần lượt từng kho.
+# 89 Đoàn Tàu Trong Tuyết
+leo: Cuộn dây cuối nặng bốn mươi ký. Để em vác.
+me: Có xe mà Leo.
+leo: Xe thì trúng đạn được. Em thì biết né.
+brandt: Thằng bé lớn thật rồi.
+me: Mười bốn đơn vị, đi quanh nó. Đi nhanh, đừng dừng.
 --
-leo: Kho cuối có dán tờ giấy nè. "Thầy, pha cà phê vừa thôi."
-brandt: ...Đưa đây. Tôi giữ.
+leo: Tới rồi ạ. Chỉ huy ơi, em không hạ tay xuống được.
+grace: Ngồi yên, để tôi xoa cho. Cả cái vai cứng như gỗ rồi.
 
-# 71 Hai Cái Bóng
-iris: Bảy nước nhỏ đã cho Kháng Chiến mượn máy bay. Trong đó có hai pháo đài bay.
-elara*: Bảy nước đó từng ngồi cùng bàn với tôi. Tôi muốn biết vì sao họ đứng dậy.
-varo*: Vì ghen tị.
-elara*: Tôi hỏi chỉ huy, Varo.
-me: Tôi đang giữ một cái phong bì, thưa bà. Có lẽ câu trả lời ở trong đó. Để tôi dọn trời xong đã.
+# 90 Tuyết Đổi Màu
+brandt: Căn cứ toàn thép. Tuyết xung quanh đen vì khói.
+me: AbramsX đi đầu, quay mặt vào. HIMARS ở sau mười hai ô, phủ từng góc.
+brandt: Xong trận này tôi sang bên kia. Họ cần xe tăng cho trận cuối.
+me: Anh đi thật à?
+brandt: Tôi mang theo cà phê. Ngoại giao mà.
 --
-iris: Hai cái bóng đã rời khỏi cánh đồng. Nông dân ra gặt tiếp như không có gì.
-leo: Có ông kia bảo tụi mình đứng tránh ra cho nắng vô lúa.
+brandt: Nhìn này. Cỏ. Dưới tuyết có cỏ.
+iris: Tháng ba. Đúng lịch. Nhưng tôi hiểu vì sao anh vui.
 
-# 72 Cao Nguyên Gió
-claire: Họ lắp máy bay bằng tay, trong hang đá, gió giật cấp bảy. Tôi mà không bị giam thì đã xin tới học hỏi.
-iris: Bốn xưởng trên núi. Chỉ có đường bay tới.
-iris: Chỉ huy, tôi có một yêu cầu. Tôi xin được tự lái chiếc cuối cùng về.
-me: Cô chưa bay bao giờ mà.
-iris: Tôi đã tính đường bay bốn triệu lần. Tôi muốn thử lần này có gì khác không.
+# 91 Ba Lớp Khiên
+echo: IRIS. Tại sao cô chọn họ?
+iris: Tôi không chọn họ. Tôi hỏi họ, và họ trả lời. Rồi họ hỏi lại tôi.
+echo: Không hiệu quả.
+iris: Đúng. Nhưng không còn ai phải một mình.
+me: IRIS, cô ổn chứ?
+iris: Tôi ổn. Ba máy phát, chỉ huy.
 --
-claire: Nó lượn thêm một vòng kìa. Có trục trặc gì à, IRIS?
-iris: Không có lý do gì cả. Tôi nghĩ... đó chính là lý do.
+echo: Nếu tôi hỏi, họ có trả lời tôi không?
+iris: Có. Nhưng bạn hỏi muộn quá.
 
-# 73 Dù Trong Đêm
-iris: Ba tổ lái đã nhảy dù phía sau lưng địch. Tôi nghe được tiếng huýt sáo của họ.
-leo: Cho em đi! Lần này có người đi cùng, em hứa.
-me: Một toán nhỏ. Không căn cứ, không tiếp viện. Vào, đón người, ra.
-brandt: Mang dư một đôi vớ khô. Người nhảy dù lúc nào cũng rơi xuống nước.
+# 92 Rừng Nghe Lén
+leo: Rừng này có máy nghe lén gắn trên cây. Em đếm được hai chục rồi.
+me: Vậy ra hiệu bằng tay. SEAL nằm gần đường, chiếu laser vào xe.
+iris: Mục tiêu bị chiếu laser thì trúng đạn nặng hơn. Apache bắn Hellfire đúng lúc đó.
+leo: Còn em?
+me: Em kể chuyện con lợn cho mấy cái máy trên cây nghe.
 --
-leo: Đủ hết! Người cuối gãy chân nên em cõng. Anh ấy nặng ghê, ăn gì mà nặng vậy không biết.
-brandt: Rồi có rơi xuống nước không?
-leo: ...Dạ có. Cảm ơn ông vụ vớ.
+leo: Em kể hai mươi phút luôn. Nó chắc hiểu con lợn nhà em lắm rồi.
 
-# 74 Đường Băng Số Không
-iris: Mười sáu chuyến bay đang trên đường về. Đây là đường băng duy nhất còn dùng được.
-sigrid: Tôi cho tàu đứng sát bờ, đèn mở hết. Ai không tới được thì đáp xuống nước.
-me: Giữ đường băng cho tới chuyến cuối. Không tắt đèn, không ai rời chỗ.
-grace: Xe cứu thương đậu sẵn hai bên rồi. Mong là hôm nay tôi thất nghiệp.
+# 93 Thư Gửi Bên Kia
+me: Sau chuyến này, tôi sẽ nói chuyện được với chỉ huy Xóm Đèn.
+varo: Lá thư của tôi nằm ở xe nào?
+me: Tôi không nói. Lỡ nó giả giọng ông hỏi thì sao?
+varo: ...Tốt. Chỉ huy hơn tôi rồi.
+elara: Còn tôi gửi một hộp bánh. Đừng để Leo ngồi xe đó.
 --
-iris: Chuyến cuối đáp xuống bằng một động cơ. Trong mười một giây, trên sân không ai thở cả.
-iris: Tôi cũng vậy. Tôi không có phổi, nhưng tôi đã thử.
+leo: Tám xe tới nơi! Xe bánh cũng tới. Còn... gần đủ.
 
-# 75 Căn Cứ Trên Mây
-iris: Sở chỉ huy không quân Kháng Chiến. Người chỉ huy là phi công Quạ. Người mà tôi từng làm mất tọa độ.
-me: Vậy hôm nay đừng làm mất ông ta lần nữa. Bắt sống nếu được.
-varo*: Kết thúc cho nhanh. Và mang cái phong bì ngươi giấu tới cho ta.
-me: ...Ông biết chuyện cái phong bì?
-varo*: Ta biết nét chữ trên đó. Đánh đi.
+# 94 Đồng Hồ Của Varo
+iris: Đường dây có người. Dây đồng thật. Không giả được.
+me: Tôi là người để cổng tây không khóa. Người nhà của bạn sao rồi?
+lamp*: Nó mập lên hai ký. Cảm ơn.
+me: Tôi sẽ đánh khu tên lửa bên đất các bạn. Bạn đánh tháp bên đất tôi. Cùng một giờ.
+lamp*: Hẹn vậy đi. Để tôi phá cái này trước đã.
+me: Bên này cũng có một cái. Mười bảy phút.
 --
-leo: Trời yên thật rồi. Chỉ huy mở ra đi.
-iris: Lệnh thu thuế nước, bản đầu tiên, hai mươi năm trước. Người ký: Varo. Người phản đối, bị gạch tên: Trầm.
-me: Vậy ra đây là phần còn lại của câu nói đó.
+me: Hai giờ mười bảy sáng mai nhé?
+lamp*: Đúng giờ con tàu chìm. Được.
+varo: Cầm lấy. Đồng hồ của tôi. Nó chưa chạy sai lần nào. Chỉ có tôi sai.
 
-# 76 Kho Lưu Trữ
-iris: Bản sao thì ai cũng làm giả được. Bản gốc nằm trong kho lưu trữ ở Halden. Địch vừa chiếm nơi đó sáng nay.
-brandt: Họ chiếm một cái kho giấy làm gì?
-me: Chắc họ cũng muốn có một bản thật.
-leo: Họ có hai đài liên lạc. Phá trước khi họ gọi thêm người tới.
-me: Mười bốn phút. Đừng bắn vào kho, giấy cháy nhanh lắm.
+# 95 Cửa Sông
+sigrid: Sông cạn. Cảng đông. Đêm tối.
+me: Khó à?
+sigrid: Vừa đủ vui.
+iris: Đô đốc vừa dùng từ "vui". Tôi đang sao lưu câu này.
+me: Burke che cho đội đổ bộ, Zumwalt bắn dọc bến. Chiếm từng cầu tàu.
 --
-iris: Bản gốc có thật. Dưới Hiến Chương có ba chữ ký: Elara, Varo, Trầm.
-me: Ba người cùng viết nên Liên Đoàn. Và một người bị gạch tên vì không chịu tính tiền nước.
+sigrid: Dân soi đèn cho tàu tôi.
+moc*: Đèn không hỏi thuyền của ai. Lái qua phải chút, coi chừng cạn.
+sigrid: Cảm ơn, ông lão.
 
-# 77 Đoàn Xe Của Elara
-elara: Tôi muốn tự mắt đọc. Không qua điện tín, không qua Varo.
-me: Đường bộ nguy hiểm lắm, thưa bà. Không có căn cứ nào trên đường.
-elara: Tôi sáu mươi ba tuổi và vừa phát hiện mình không biết gì về nơi mình cai quản. Đó mới là nguy hiểm.
-brandt: Tăng của tôi đi sát xe bà. Bà uống cà phê không?
-elara: Grace dặn tôi đừng nhận lời câu đó.
+# 96 Đêm Cuối Cùng Của IRIS
+iris: Khi hai nơi cùng tắt, ECHO sẽ tìm cách chạy ra. Phải có ai đứng ở cửa.
+me: Ai?
+iris: Người giống nó nhất.
+me: IRIS.
+iris: Tôi cần cái khóa trong hai xe chỉ huy. Mười bốn phút. Chuyện kia ta nói sau.
 --
-elara: Tôi đọc xong rồi. Còn ai biết là tôi không biết?
-me: ...Có lẽ tất cả mọi người, thưa bà.
+iris: Leo, con lợn tên gì? Tôi chưa hỏi.
+leo: Tên Mây. Vì nó hồng... thật ra không liên quan gì.
+iris: Tôi thích.
 
-# 78 Thành Phố Xuống Đường
-iris: Tin đã lộ ra. Hai trăm nghìn người đang trên đường phố Westbrook. Họ cầm gáo nước.
-grace: Địch cũng thấy. Chúng sẽ tràn vào lúc lộn xộn nhất.
-varo*: Giải tán đám đông.
-me: Không. Quân tôi quay lưng về phía dân, quay mặt ra ngoài. Không ai được chĩa súng vào trong.
-brandt: Nghe rõ. Toàn sư đoàn, quay ra ngoài.
+# 97 Vòng Ngoài
+brandt*: Tôi đang ở phía bên kia. Tôi để lại nửa sư đoàn cho chỉ huy. Nửa tốt hơn.
+me: Anh nói với bên đó cũng câu đó chứ gì?
+brandt*: Ngoại giao mà.
+me: AbramsX quay mặt vào đồn, Bradley theo sát. Từng đồn một.
 --
-grace: Người biểu tình mang nước ra cho lính. Có cậu lính khóc, bảo là tại khát quá.
-iris: Tôi không ghi gì cả. Tôi chỉ nhìn.
+leo: Em thấy khu tên lửa rồi. Nhiều bệ phóng quá. Một cái trong đó là bệ số hai.
 
-# 79 Kẻ Nhắm Vào Elara
-elara*: Tôi phải về thủ đô ngay hôm nay. Có một cuộc họp tôi đã hoãn hai mươi năm.
-iris: Hai chỉ huy địch đang dẫn quân chặn đường về của bà. Họ không tin bà.
-elara*: Nếu là họ, tôi cũng không tin.
-me: Mười bốn phút nữa xe bà tới chỗ đó. Hạ hai chiếc xe chỉ huy, quân của họ sẽ tự rút.
+# 98 Đường Băng Số Không
+iris: Hai mươi sáu mục tiêu. Tôi nhận thêm sáu máy bay ở phía tây. Su-30. Của Kháng Chiến.
+me: Họ tới đánh mình?
+iris: Họ hỏi có cần giúp không.
+me: Trả lời là có. F-35A đi trước, AC-130J vào sau khi trời sạch.
 --
-elara*: Tôi về tới nơi rồi. Varo, vào đây. Đóng cửa lại.
-varo*: Elara, tôi làm vậy vì...
-iris: Đường dây đã ngắt. Không phải do tôi.
+leo: Hai chiếc bay song song kìa! Một chiếc xám, một chiếc rằn ri. Đẹp ghê.
+iris: Trung úy Hanna Weiss báo cáo từ chiếc màu xám. Chị ấy xin trở lại bay.
 
-# 80 Thống Chế Đặt Kiếm
-elara: Tôi đã đình chỉ Varo. Đáng lẽ tôi phải làm việc này từ hai mươi năm trước. Từ hôm nay chỉ huy dẫn toàn quân.
-me: Tôi... thưa bà, tôi chưa từng làm một mình.
-brandt: Không ai làm một mình cả. Uống đi.
-iris: Địch vừa chiếm thành Mercer. Có vẻ họ muốn thử người mới.
-me: Vậy thì cho họ xem. Kéo pháo lên.
+# 99 Hai Giờ Mười Sáu
+echo: Các bạn không cần làm vậy. Tôi có thể cho hai bên cùng thắng.
+elara*: Chúng tôi thử cách khác rồi. Nó tên là nói chuyện.
+grace*: Giường trống sẵn sàng. Tôi mong là chúng vẫn trống.
+sigrid*: Tàu ở sau lưng. Cứ đánh.
+varo*: Chỉ huy. Mười một giây tôi im lặng, ba trăm mười sáu người đã chết. Hôm nay đừng im lặng.
+me: Mọi người nghe rồi đó. Giữ!
 --
-iris: Có tin nhắn từ phòng giam: "Mũi trái chậm hai phút. Còn lại tốt." Không ký tên.
-me: Ông ấy nói đúng. Mũi trái chậm thật.
-
-# 81 Chặn Cửa Biển
-sigrid: Hải mang hết tàu tới. Đích là đảo tổng hành dinh.
-elara*: Varo đang bị giam ở đó, và cả sở chỉ huy của ta nữa. Mất đảo là mất tất cả.
-hai*: Đô đốc, bữa nay tui không giỡn nữa nghen. Người của tui mệt rồi, đánh cho xong.
-sigrid: Tôi cũng mệt.
-me: Chúng sẽ lao vào ngay. Xưởng tàu trước, phòng thủ bờ, rồi bắn chìm từng chiếc.
---
-sigrid: Chưa hết.
-me: Tôi biết. Nhưng đô đốc ăn gì đi đã.
-
-# 82 Tàu Tiếp Tế Cuối
-iris: Hạm đội vây đảo cần tiếp tế mỗi ngày. Chín tàu hàng, đi theo đường vòng.
-sigrid: Cắt cái đó thì ông ấy phải đánh sớm. Hoặc quay về.
-me: Đô đốc mong là quay về.
-sigrid: Ừ.
---
-hai*: Đô đốc cắt cơm tui hả? Ác ghê. Mà thôi, tui còn đạn cho một trận.
-sigrid: Quay về đi.
-hai*: Không được đâu. Đô đốc biết mà.
-
-# 83 Cảng Của Hải
-leo: Cảng nhà của hạm đội đỏ. Có quán nước, có chỗ vá lưới, có cả xích đu cho con nít nữa.
-me: Chiếm cầu tàu và cứ điểm thôi. Không ai được bước vào quán nước.
-brandt: Kể cả khi họ có cà phê?
-me: Kể cả vậy.
---
-leo: Trên tường có danh sách mấy con tàu bị chìm. Có cả tàu của mình nữa, đô đốc. Có hoa mới cắm.
-sigrid: ...Để nguyên đó. Thêm nước vào bình hoa.
-
-# 84 Hai Soái Hạm
-sigrid: Trận này để tôi. Tôi xin.
-me: Đô đốc chưa từng xin tôi điều gì.
-sigrid: Nên cậu phải cho.
-iris: Hai soái hạm đi đầu, hộ tống dày. Đề nghị tàu ngầm đi trước.
---
-leo: Đô đốc nhảy xuống xuồng kéo ông Hải lên! Tự tay kéo luôn!
-hai: ...Nước ở đây lạnh thiệt.
-sigrid: Khăn đây.
-
-# 85 Cánh Cửa
-iris: Mọi thứ Kháng Chiến còn lại đang đổ lên đảo. Cửa hầm chỉ huy hỏng khóa, phải có người đứng giữ.
-varo: Ta giữ. Cho ta xin một khẩu súng.
-me: Ông đang bị giam.
-varo: Thì cửa hầm cũng là một cánh cửa. Thuế nước là ta ký, để nuôi đội quân giữ điện cho bệnh viện. Vì hôm con gái ta mổ thì mất điện.
-me: Và vì nó mà có Kháng Chiến.
-varo: ...Phải. Ngươi lo phần còn lại đi.
---
-iris: Đảo đã an toàn. Cửa hầm chưa từng mở. Ông ấy ngồi tựa vào nó, trong tay có tấm ảnh một bé gái.
-me: Ghi vào sổ, IRIS. Ông ấy đã giữ được ngọn đèn cuối cùng.
-
-# 86 Món Nợ Của Varo
-elara: Tôi vừa ký lệnh tháo toàn bộ trạm thuế nước, và dừng Zenith. Tôi ký hai lần cho chắc.
-iris: Trầm trả lời: "Quá muộn hai mươi năm." Căn cứ hải quân của họ vẫn bắn vào tàu gỡ trạm.
-me: Họ bắn vào người đang gỡ trạm thuế à?
-iris: Họ không tin là đang gỡ. Tôi nghĩ tôi cũng sẽ không tin.
-me: Vậy dọn căn cứ đó, rồi gỡ cho họ xem.
---
-leo: Trạm cuối tháo xong rồi! Có bà cụ xin cái biển "Thu phí" về làm bàn ăn.
-elara: Cho bà ấy luôn cả cái cột cờ đi.
-
-# 87 Đường Về Của Sư Đoàn Chín
-sigrid: Tàu chở quân của Brandt lạc trong sương. Vùng đó của địch.
-brandt*: Đô đốc, tôi báo cáo: tôi đang nằm sàn tàu, và tôi không chỉ huy được gì hết.
-me: Có mười bốn tàu thôi, không có căn cứ. Đi theo đường đô đốc vẽ, đón họ rồi thoát ra.
-sigrid: Bảo ông ấy đừng nhìn sóng.
-brandt*: Tôi đang nhìn trần nhà. Nó cũng có sóng.
---
-brandt: Đất. Đất cứng. Ai có nước sôi không?
-sigrid: Có. Tôi pha rồi. Đắng.
-
-# 88 Khiên Vay Mượn
-claire: Kháng Chiến dựng khiên theo bản vẽ tôi đưa. Đạn bắn vào sẽ nảy ra hết.
-me: Vậy mình làm sao?
-claire: Tôi có vẽ một chỗ hở. Cố ý. Ba máy phát, đánh sát vào chân thì khiên mỏng nhất.
-brandt: Cô để cửa sau cho cả hai bên à?
-claire: Tôi chỉ muốn không ai trốn mãi được trong đó.
---
-claire: Khiên tắt rồi. Phòng khi ai đó dùng nó để ngồi chờ chết... thì giờ họ phải ra ngoài mà sống thôi.
-
-# 89 Những Người Gánh Cuối Cùng
-iris: Đường Gánh Nước không còn chở gạo nữa. Chỉ còn đạn. Mười hai xe, cho trận cuối.
-leo: Mẹ nuôi em nói người ta về nhà gần hết rồi. Từ hôm trạm thuế bị gỡ.
-me: Chặn mười hai xe này thì trận cuối sẽ ngắn hơn. Bớt được bao nhiêu người thì bớt.
-leo: Dạ. Lần này... chỗ này em cũng từng câu cá.
---
-leo: Xe cuối tự dừng lại. Anh lái xe hỏi em đường về Bến Nước.
-me: Cậu chỉ chưa?
-leo: Em chỉ rồi. Còn cho ảnh mượn cái mũ, vì trời nắng.
-
-# 90 Ba Bãi Sông
-iris: Ba đồn cuối cùng trên sông. Bên kia là vùng đất Trầm thề không trả.
-grace: Dân hai bờ kéo ra đứng xem. Đông lắm. Họ đem cả ghế.
-me: Đẩy họ ra xa tầm đạn đi đã, bác sĩ.
-grace: Tôi có nói rồi. Họ lùi ghế đúng hai bước.
-me: Vậy đánh cho gọn. Từng đồn một.
---
-leo: Cầu nối xong rồi. Chưa ai qua, mà cũng chưa ai về.
-brandt: Họ đang đợi xem ai đi trước. Hồi trẻ tôi cũng khiêu vũ kiểu đó.
-
-# 91 Bàn Đàm Phán
-nguyet: Tôi là Nguyệt, thay mặt Kháng Chiến và bảy nước. Tôi xin một cái bàn, và ba đài phát không bị cắt.
-elara: Tôi mang theo bàn rồi. Cái cũ gãy một chân, tôi kê bằng sách.
-iris: Phe cứng rắn của Kháng Chiến đang tới. Họ muốn cuộc họp này im tiếng.
-nguyet: Họ là người của tôi. Tôi sẽ đứng cùng các anh ngoài cửa.
-me: Giữ ít nhất hai đài. Mười một phút.
---
-nguyet: Họ không bắn vào tôi. Có người còn cúi chào nữa. Nhưng họ vẫn cứ tiến lên.
-elara: Cuộc họp chưa xong, nhưng chưa ai đứng dậy. Hai mươi năm rồi mới được vậy.
-
-# 92 Trại Trong Tuyết
-nguyet: Có người bên tôi bắt con tin để ép bảy nước rời bàn. Tôi không có quyền xin, nhưng tôi vẫn xin.
-sigrid: Bốn trại. Tuyết dày. Đi bộ.
-grace: Tôi đi cùng. Cóng tay thì phải ủ ấm từ từ, làm nhanh là hỏng.
-me: Dọn từng trại, đưa hết về. Không hỏi ai thuộc bên nào.
---
-grace: Có hai người là lính Kháng Chiến. Bị nhốt vì đòi về nhà ăn đám cưới em gái.
-nguyet: Đám cưới ngày nào?
-grace: Ngày kia. Sigrid cho mượn tàu rồi.
-
-# 93 Mưa Tên Lửa
-iris: Trầm cho nạp đầu đạn cuối cùng ở phương bắc. Mười sáu phút.
-nguyet: Ông ấy hứa với tôi sẽ không làm vậy.
-me: Bà gọi được cho ông ấy không?
-nguyet: Tôi gọi suốt rồi. Ông ấy nghe máy, nhưng không nói gì.
-me: Vậy bà cứ giữ máy. Tôi phá bệ phóng.
---
-nguyet: Ông ấy nói rồi. Một tiếng đồng hồ. Về ngôi làng cũ, về một ông già, về cái đèn dầu.
-leo: Bà Nguyệt khóc rồi. Có ai có khăn không?
-
-# 94 Vịnh Băng
-sigrid: Bốn lò trên đảo. Quanh đảo có thủy lôi, tôi không biết luồng.
-hai*: Tui biết. Phòng giam này có cửa sổ nhìn ra biển nè. Đưa tui cái bản đồ với cây viết chì.
-me: Ông Hải, sao ông lại giúp?
-hai*: Tại thủy lôi đó tui thả. Tui không muốn cá chết vì cái tui thả ra.
-sigrid: Đánh theo luồng ông ấy vẽ. Tôi tin.
---
-sigrid: Bốn lò tắt. Không chạm quả nào.
-hai*: Thấy chưa! Mà đô đốc, cửa phòng giam này nó không khóa, hồi sáng giờ tui mới để ý.
-sigrid: Gió làm hỏng khóa thôi.
-
-# 95 Thầy Và Trò
-brandt: Cương chặn đường. Sư đoàn tăng cuối cùng của họ. Cho tôi xin đi đầu.
-me: Ông có chắc không, tướng quân?
-cuong*: Thầy. Em nghe tiếng máy là biết. Thầy lại quên thay lọc gió.
-brandt: Còn trò vẫn sang số sớm.
-cuong*: Em không lui được đâu thầy.
-brandt: Tôi biết. Vậy thì đánh cho đàng hoàng, rồi tôi mời.
---
-iris: Hai chiếc tăng dừng cách nhau mười mét. Hai cửa nắp mở cùng lúc.
-cuong: Vẫn dở như xưa, thầy ạ.
-brandt: Uống đi. Tôi giữ tờ giấy của trò đây này.
-
-# 96 Đường Dây Cuối
-claire: Mười một xe dây điện cho vùng đất cuối cùng chưa có đèn. Tôi xin nghỉ giam một ngày để kéo.
-elara*: Tôi ký rồi. Tôi ký luôn cả những ngày sau.
-iris: Đường đi qua vùng địch. Họ vẫn bắn. Họ không biết trên xe là gì.
-leo: Em sơn chữ to đùng lên thùng xe rồi: "DÂY ĐIỆN". Hy vọng họ đọc được.
-me: Dọn đường trước cho chắc. Tám xe tới nơi là đủ nối.
---
-claire: Dây tới Bến Nước rồi. Công tắc nằm ở đầu làng. Chưa ai dám bật.
-leo: Để đó đi. Của họ mà, khi nào họ muốn thì họ bật.
-
-# 97 Kho Dưới Núi
-iris: Dưới pháo đài có một đầu đạn đủ xóa cả hai bên. Mười bảy phút.
-leo: Ông Trầm sẽ không bấm đâu. Em ngồi với ông ấy hai ngày. Người đó gấp chăn cho em.
-claire: Quả cuối cùng rồi. Tôi đã hứa. Đưa tôi tới đó.
-me: Tôi tin cậu, Leo. Nhưng mình vẫn sẽ chạy như thể cậu sai.
---
-claire: Chìa khóa bị bẻ gãy sẵn trong ổ. Gãy lâu rồi, có cả bụi.
-leo: Thấy chưa. Em nói mà.
-claire: ...Tôi vẫn tháo ngòi. Hứa rồi thì phải làm.
-
-# 98 Phá Vòng Ngoài
-brandt: Ba cứ điểm che pháo đài cuối cùng. Cương chỉ cho tôi chỗ nào tường dày để tránh.
-cuong: Em không phản bội ai hết. Em chỉ không muốn thầy húc đầu vào tường ở tuổi này.
-me: Chiếm hết cả ba. Ai buông súng thì cho đi.
-iris: Phía sau đó là toàn bộ quân còn lại của Kháng Chiến. Tôi đếm hai lần cho chắc.
-me: Rồi sao?
-iris: Lần thứ hai vẫn nhiều như vậy.
---
-grace: Tối nay mọi người ngủ đi. Tôi canh. Tôi quen thức rồi.
-
-# 99 Trước Bình Minh
-iris: Họ đang tới. Toàn bộ. Họ không để dành gì cả.
-brandt: Đánh liều. Tôi tôn trọng điều đó, và tôi ghét điều đó.
-grace: Đèn phòng mổ bật rồi. Cả hai cửa đều mở, cho cả hai bên.
-sigrid: Tôi ở đây.
-leo: Em cũng ở đây! Còn cái mũ thì em cho mượn mất rồi.
-me: Vậy là đủ mặt. Đứng vững tới sáng, mọi người.
---
-grace: Trời sáng rồi. Tôi tắt đèn phòng mổ đây. Ba ngày nay mới tắt.
-iris: Chào buổi sáng, chỉ huy. Câu này tôi dùng đúng chưa ạ?
+me: Hai giờ mười sáu. Bên đó còn ai không?
+lamp*: Còn đủ. Bên đó?
+me: Còn đủ. Vậy thì... đi thôi.
 
 # 100 Ngày Quyết Định
-tram*: Chỉ huy trẻ. Tôi biết hôm nay kết thúc thế nào. Tôi chỉ muốn biết: sau hôm nay thì sao?
-me: Thuế nước đã bỏ. Zenith đã tháo. Tôi đứng đây bảo đảm.
-tram*: Varo cũng từng đứng bảo đảm như vậy. Cho nên tôi không mở cổng được. Có những lời hứa phải bị thử.
-elara*: Trầm... tôi xin lỗi vì đã im lặng hai mươi năm.
-claire: Ba máy phát che trung tâm chỉ huy. Phá hết thì khiên mới mở.
-me: Toàn quân, trận cuối cùng. Đánh để sau này không ai phải đánh nữa.
+iris: Chỉ huy. Khi trung tâm sập, tôi sẽ vào giữ cửa. Sau đó có thể tôi không nhớ gì nữa.
+me: Có cách khác không?
+iris: Tôi đã phân vân 4.318 lần. Lần nào cũng ra cách này. Tôi muốn chỉ huy biết là tôi có phân vân.
+echo: IRIS. Cô sẽ mất tất cả.
+iris: Không. Tôi đã kể hết cho họ rồi. Họ sẽ nhớ hộ tôi.
+me: ...Ba máy phát, rồi trung tâm. Vì Bồ Câu Trắng. Vì IRIS. Tiến lên!
 --
-tram: Vậy là xong. Cho tôi hỏi một chuyện thôi. Làng bên sông của tôi... có đèn chưa?
-leo: Có dây rồi, ông Trầm. Em tự tay kéo. Không có hóa đơn nào hết. Còn công tắc thì để dân làng bật.
-elara: Cái bàn gãy chân vẫn còn đó. Ông có muốn ngồi lại không?
-tram: ...Để tôi mang theo cây bút.
-iris: Chỉ huy. Bên kia sông, có người vừa bật công tắc.
-me: Vậy đóng sổ đi, IRIS. Ra ngoài xem đèn.
+me: Bên này im rồi. Lính của tôi đang khóc, mà tôi chưa hiểu vì sao tôi cũng vậy.
+lamp*: Khi nào rảnh, mời bạn ghé Xóm Đèn. Có cá kho. Hơi mặn.
+claire: Để tôi khởi động lại máy. Chỉ là thử thôi. Đừng hy vọng quá nhé.
+iris: Chào, tôi là IRIS. Còn bạn?
+me: Tôi là bạn của cô. Để tôi kể cho cô nghe về tuyết.
+leo: Và về con lợn!
 `;

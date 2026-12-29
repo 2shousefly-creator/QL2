@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { SPECS, TURRETS, clamp, isShip, mounts, shortTurn, type Faction, type Kind, type Profile } from './arsenal';
+import { SPECS, clamp, gunOf, isShip, mountsOf, shortTurn, type Faction, type Kind, type Profile } from './arsenal';
 import { STEP, flight, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { LOOKS } from './biomes';
-import { abeam, advanceShots, combatState, drill } from './combat';
+import { advanceShots, arcOf, combatState, drill } from './combat';
 import { footprint } from './contacts';
 import { Effects } from './effects';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
@@ -23,16 +23,21 @@ const REST = 2.6, DRIVE = 2.8, SHOOT = 4.4;
 const PITCH = .5, FOV = 24;
 // Ships keep their proportions to the flagship of their army instead of all
 // filling the ring alike.
-const FLEET: Partial<Record<Kind, number>> = { piranha: .64, octopus: .86, triton: .58, njord: .68 };
-// Rounds vanish this far from the middle of the table. Battleships fire
-// their broadside at this angle off the bow.
-const EDGE = 3.4, BROADSIDE = 1.15;
+const FLEET: Partial<Record<Kind, number>> = { cb90: .64, gepard: .97, lcs: .58, burke: .68 };
+// Rounds vanish this far from the middle of the table.
+const EDGE = 3.4;
+// Where each weapon finds its target, as an angle off the bow. Most have it
+// dead ahead, and those with a ring of their own look somewhere else.
+const BEARINGS: Partial<Record<Kind, readonly number[]>> = {
+  burke:[1.05,.3,1.4], zumwalt:[1.05,-.9], lcs:[.8,1.4], gepard:[.35,-.75,1.1], ac130:[Math.PI/2,Math.PI/2], mi171:[0,1.5],
+  t90:[0,.7], abrams:[0,-.7], apache:[0,.45], cb90:[.6], jltv:[.5],
+};
+const bearing = (kind: Kind, weapon: number) => BEARINGS[kind]?.[weapon] ?? 0;
 
 // An actor that no battle knows about, posed by the same code as the troops.
 export function mannequin(kind: Kind, faction: Faction, spec: Profile): Actor {
-  const turrets = combatState(kind,spec).turrets.map(t => ({ ...t }));
   return {
-    box: footprint(kind,spec.radius), ...combatState(kind,spec), turrets, armed: kind === 'super', faction, buildTime: 0, upgrading: 0, id: 1, side: 0, kind, spec,
+    box: footprint(kind,spec.radius), ...combatState(kind,spec), armed: kind === 'super', faction, buildTime: 0, upgrading: 0, id: 1, side: 0, kind, spec,
     x: 0, z: 0, oldX: 0, oldZ: 0, stepX: 0, stepZ: 0, radius: spec.radius, tier: 5, stance: 'free', assisting: false, guardPost: null,
     hp: spec.hp, build: 0, yaw: 0, aim: 0, oldYaw: 0, oldAim: 0, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0,
     repairing: false, rally: null, queue: [], production: 0, target: null, order: null, next: null, navigateAt: 0, scanAt: 0,
@@ -101,6 +106,8 @@ export class Showroom {
   private vfx: Effects | null = null;
   private sheet: T.Texture | null = null;
   private lead = 0;
+  // How far the main weapon has come round from the bow.
+  private swing = 0;
   private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], effects: [] as Impact[], actors: [] as Actor[],
     lit: () => true, explored: () => true, sight: { trace: () => null, eyes: () => 1 },
     field: { height: () => 0, afloat: () => false, bank: () => 0 } } as unknown as Battle;
@@ -186,7 +193,7 @@ export class Showroom {
     this.model = this.build(kind,faction,spec,skin);
     this.scene.add(this.model.crew.mesh);
     this.cycle = this.clock = this.road = 0;
-    this.next = this.lead = 0;
+    this.next = this.lead = this.swing = 0;
     this.smoke.scale.setScalar(this.model.scale);
     this.range.shots.length = this.range.effects.length = 0;
     this.vfx?.clear();
@@ -202,18 +209,16 @@ export class Showroom {
     crew.mesh.customDepthMaterial = this.depth;
     // Long hulls fill the ring, soldiers stand on it like figures.
     // Artillery needs headroom for its raised barrel.
-    const scale = Math.min(1.18/reach,1.5/top/(spec.brace && spec.group ? 1.45 : 1))*(FLEET[kind] ?? 1), air = spec.air, mount = kind === 'tower' ? mounts.towers[faction] :
-      kind === 'bunker' ? mounts.bunkers[faction] : mounts[kind];
+    const scale = Math.min(1.18/reach,1.5/top/(spec.brace && spec.group ? 1.45 : 1))*(FLEET[kind] ?? 1), air = spec.air, mount = mountsOf(kind,faction)?.[0];
     const height = top*scale, actor = mannequin(kind,faction,spec);
     const muzzle = mount ? new T.Vector3(mount.side[mount.side.length-1],mount.height,(mount.pivot ?? 0)+mount.forward*(spec.size ? .8 : .72)).multiplyScalar(scale) :
       new T.Vector3(0,height*.72,reach*scale*.45);
-    if (kind === 'neptune') muzzle.z += TURRETS[0]*scale;
     const lift = air ? .52 : 0;
     muzzle.y += lift;
     // Sights sit on the turret, the mast or the head where there is one.
     const eye = ['head','bridge','turret','part','dish'].map(n => skin.rig.bones[skin.rig.find(n)]).find(Boolean);
     return { skin, crew, paint, puppet: new Puppet(skin.rig,kind,skin.ends), actor, memory: memory(), scale, lift, anchors: {
-      body: new T.Vector3(reach*scale*.3,lift+(air ? 0 : height*.3),-reach*scale*.3),
+      body: spec.speed && !spec.group ? new T.Vector3(0,height*.58,0) : new T.Vector3(reach*scale*.3,lift+(air ? 0 : height*.3),-reach*scale*.3),
       weapon: muzzle,
       top: eye ? new T.Vector3(eye.at[0]*scale,lift+Math.min(height*.9,(eye.at[1]+.3)*scale),eye.at[2]*scale) : new T.Vector3(0,lift+height*.8,-reach*scale*.08),
     } };
@@ -244,68 +249,60 @@ export class Showroom {
     if (!shooting) { a.target = null; this.next = 0; }
     else if (!a.target) a.target = this.foil(a);
     a.mark = a.target;
-    a.flier = a.target?.spec.air ? a.target : null;
     const brace = spec.brace || .3;
     a.posture = clamp(a.posture+dt/(shooting ? brace : -brace*.7),0,1);
-    a.hidden = a.kind === 'octopus' && !shooting && t < REST+DRIVE*.8;
     if (shooting && a.posture >= 1 && t < round-.8) {
       this.next -= dt;
       if (this.next <= 0) {
-        this.shoot(a);
+        this.shoot(a,0);
         this.next = clamp(spec.cycle,.08,2);
       }
     }
     a.kick = Math.max(0,a.kick-dt*4);
-    // Gun houses swing out for a broadside.
-    for (const [i,gun] of a.turrets.entries()) {
-      gun.kick = Math.max(0,gun.kick-dt*3);
-      gun.target = a.target;
-      gun.turn += clamp((shooting ? BROADSIDE : i === 2 ? Math.PI : 0)-gun.turn,-dt*2.4,dt*2.4);
-    }
-    // Launchers on a ring of their own wait looking astern.
-    if (spec.tubes || a.kind === 'neptune') {
-      const side = !shooting ? Math.PI : spec.tubes ? abeam(0,0) : BROADSIDE;
-      a.sky += clamp(shortTurn(side-a.sky),-dt*3,dt*3);
-      if (shooting && !spec.tubes) a.flier = this.bird(a,BROADSIDE);
+    const aside = shooting && !arcOf(a.kind) ? bearing(a.kind,0) : 0;
+    this.swing += clamp(aside-this.swing,-dt*2.4,dt*2.4);
+    // Every further weapon turns to a target of its own and fires at its pace.
+    for (const [i,kit] of a.kits.entries()) {
+      const w = spec.arms[i], side = bearing(a.kind,i+1);
+      kit.kick = Math.max(0,kit.kick-dt*4);
+      kit.target = !shooting ? null : kit.target ?? this.foil(a,i+1);
+      if (!shooting) kit.reload = .5+i*.45;
+      if (w.seat === 'ring') kit.turn += clamp(shortTurn((shooting ? side : a.kind === 'bastion' ? Math.PI : a.kind === 'ac130' ? side : 0)-kit.turn),-dt*3,dt*3);
+      if (shooting && t < round-.8 && a.posture >= 1 && (kit.reload -= dt) <= 0) {
+        this.shoot(a,i+1);
+        kit.reload = clamp(w.cycle,.08,2.6);
+      }
     }
     a.reload = shooting ? Math.max(0,this.next) : 0;
-    a.missileReload = Math.max(0,a.missileReload-dt);
     return m;
   }
 
   // Something far ahead to aim at: on the ground, in the sky or at sea.
-  private foil(a: Actor) {
-    const {factors} = a.spec, sky = !factors[1] && !factors[6];
-    const kind = sky ? 'dragonfly' : isShip(a.kind) && factors[6] || !factors[1] ? 'triton' : 'mars';
-    return { ...a, kind, side: 1, spec: SPECS[kind], x: 0, z: this.road+a.spec.range } as Actor;
-  }
-
-  // An aircraft out there for the missiles of a battleship.
-  private bird(a: Actor, side: number) {
-    const {range} = a.spec.airDefense!;
-    return { ...a, kind: 'dragonfly', side: 1, spec: SPECS.dragonfly, landed: false, lift: 0, ground: 0, x: Math.sin(side)*range, z: Math.cos(side)*range } as Actor;
+  private foil(a: Actor, weapon = 0, turn = 0, far = 0) {
+    const w = gunOf(a.spec,weapon), sky = !w.hits[1] && !w.hits[6];
+    const kind = sky ? 'mi171' : w.gun === 'torpedo' || isShip(a.kind) && w.hits[6] ? 'lcs' : 'bradley';
+    const side = turn+bearing(a.kind,weapon), d = Math.max(w.range,far);
+    // Nothing on the table can harm it.
+    return { ...a, kind, side: 1, spec: SPECS[kind], landed: false, lift: 0, ground: 0, sealed: true, x: Math.sin(side)*d, z: (far ? 0 : this.road)+Math.cos(side)*d } as Actor;
   }
 
   // Runs something with the model standing where the table shows it.
   private onTable(a: Actor, act: () => void) {
-    const {x,z,yaw,aim,sky,landed} = a;
+    const {x,z,yaw,aim,landed} = a;
     a.x = a.z = 0;
-    a.yaw = a.aim = this.turn;
-    a.sky = this.turn+sky;
+    a.yaw = this.turn;
+    a.aim = this.turn+this.swing;
     a.landed = true;
     act();
-    Object.assign(a,{x,z,yaw,aim,sky,landed});
+    Object.assign(a,{x,z,yaw,aim,landed});
   }
 
-  // The volley of a real fight, at a target beyond the edge of the stage.
-  private shoot(a: Actor) {
-    const far = Math.max(a.spec.range,EDGE*2/this.model!.scale), side = this.turn+(a.turrets.length ? BROADSIDE : 0);
-    const foe = { ...this.foil(a), x: Math.sin(side)*far, z: Math.cos(side)*far } as Actor;
+  // One pull of a trigger, at a target beyond the edge of the stage.
+  private shoot(a: Actor, weapon: number) {
+    const foe = this.foil(a,weapon,this.turn,EDGE*2/this.model!.scale);
     this.range.time = this.clock;
     this.range.actors = [foe];
-    const bird = a.kind === 'neptune' ? this.bird(a,side) : undefined;
-    a.energy = 1e6;
-    this.onTable(a,() => drill(this.range,a,foe,bird));
+    this.onTable(a,() => drill(this.range,a,weapon,foe));
   }
 
   // Moves the rounds on and ties each one to the barrel it leaves.
@@ -321,16 +318,15 @@ export class Showroom {
       });
     }
     if (!this.vfx) { range.effects.length = 0; return; }
-    const mouth = (gun: Shot['gun'], tube: number, turret?: number) => {
-      const o = puppet.muzzle(a.faction,gun,tube,turret,{} as Muzzle), sin = Math.sin(this.turn+heading), cos = Math.cos(this.turn+heading);
+    const mouth = (s: Shot) => {
+      const o = puppet.muzzle(a.faction,s.arm,s.tube ?? 0,{} as Muzzle), sin = Math.sin(this.turn+heading), cos = Math.cos(this.turn+heading);
       [o.x,o.z,o.ux,o.uz] = [o.x*cos+o.z*sin,o.z*cos-o.x*sin,o.ux*cos+o.uz*sin,o.uz*cos-o.ux*sin];
       o.y += high/scale;
       return o;
     };
-    for (const s of range.shots) if (!this.vfx.muzzles.has(s) || s.age <= STEP) this.vfx.muzzles.set(s,mouth(s.gun,s.tube ?? 0,s.turret));
-    if (a.kind === 'vulcan') this.vfx.nozzles.set(a,mouth('flame',0));
+    for (const s of range.shots) if (!this.vfx.muzzles.has(s) || s.age <= STEP) this.vfx.muzzles.set(s,mouth(s));
     // No dust on a table of light.
-    for (const e of range.effects) { e.wet = true; if (e.round) this.vfx.muzzles.set(e.round,mouth(e.round.gun,e.round.tube ?? 0,e.round.turret)); }
+    for (const e of range.effects) { e.bare = true; if (e.round) this.vfx.muzzles.set(e.round,mouth(e.round)); }
     this.onTable(a,() => this.vfx!.solo(a,range.shots,range.effects,this.clock,dt,this.lead));
   }
 
@@ -350,7 +346,7 @@ export class Showroom {
     bones.begin();
     const base = bones.reserve(puppet.rig.bones.length);
     a.z = a.oldZ = this.road;
-    const heading = puppet.pose(a,m,0,this.road,{ now: this.clock, yaw: 0, aim: 0, fit: 1, dying: 0 });
+    const heading = puppet.pose(a,m,0,this.road,{ now: this.clock, yaw: 0, aim: this.swing, fit: 1, dying: 0 });
     puppet.arm.write(bones.buffer,base);
     bones.upload();
     const bob = a.spec.air ? .03*Math.sin(this.clock*2) : 0;

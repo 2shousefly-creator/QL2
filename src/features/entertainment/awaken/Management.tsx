@@ -3,11 +3,11 @@ import {
   ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Minus, Plus, RotateCcw, Scan,
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench,
 } from 'lucide-react';
-import { BUILDINGS, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, cells, cellText, nameOf, type Faction, type Kind, type Profile } from './arsenal';
+import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, arsenalOf, cells, cellText, shortOf, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
 import { LENGTH } from './campaign';
 import {
-  RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, missileStats, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
-  statText, statsOf, topLevel, tracksOf, volleyOf, withLevels, type Career, type Levels, type Stat, type Track,
+  RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
+  statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Levels, type Stat, type Track,
 } from './career';
 import { Force, Ingot } from './icons';
 import { Factions } from './Lobby';
@@ -33,7 +33,7 @@ const nf = (n: number) => n.toLocaleString('vi-VN',{maximumFractionDigits:1});
 function RankChart({ data }: { data: Career }) {
   const rank = rankOf(data.stars), next = RANKS[rank.index+1];
   // One unit of each class shows how far that class can be researched.
-  const classes: Kind[] = ['lynx','scorpion','owl'];
+  const classes: Kind[] = ['rifleman','b41','sapper'];
   return <div className="aw-ranks">
     <aside>
       <span className="aw-emblem"><ChevronsUp size={44}/></span>
@@ -158,15 +158,36 @@ function Bar({ label, value, share }: { label: string; value: string; share: num
   return <div className="aw-bar"><span>{label}</span><i><u style={{ width: Math.max(4,Math.min(100,share*100)) + '%' }}/></i><Figure>{value}</Figure></div>;
 }
 
+// One card for each weapon: what it does and what it can be fired at.
+const force = (n: number) => Math.log10(Math.max(10,n)/10)/2.4;
+const pierces = (n: number) => Math.round(n*100) + '%';
+function Armament({ weapon: w, strategic }: { weapon: Weapon; strategic: boolean }) {
+  const rate = w.cycle ? 60/w.cycle : 0;
+  return <section className="aw-weapon">
+    <h3>{w.weapon}</h3>
+    <Bar label={w.rounds > 1 ? `Hỏa lực loạt ${w.rounds}` : 'Hỏa lực'} value={nf(w.damage >= 100 ? Math.round(w.damage) : w.damage)} share={force(w.damage)}/>
+    {strategic ? <Bar label="Nạp đạn (giây)" value={nf(w.cycle)} share={w.cycle/200}/> : <>
+      <Bar label="Tầm bắn (ô)" value={w.dead ? `${cellText(w.dead)} – ${cellText(w.range)}` : cellText(w.range)} share={cells(w.range)/14}/>
+      <Bar label={w.rounds > 1 ? 'Loạt/phút' : 'Phát/phút'} value={nf(rate)} share={Math.log10(Math.max(4,rate)/4)/2}/></>}
+    {w.pierce > 0 && <Bar label="Xuyên giáp" value={pierces(w.pierce)} share={w.pierce}/>}
+    <Bar label="Nổ lan (ô)" value={cellText(w.splash)} share={cells(w.splash)/(strategic ? 8 : 3)}/>
+    <p className="aw-targets" aria-label="Bắn được">{TARGETS.map((group,i) => <span key={group} data-off={!w.hits[i] || undefined}>{group}</span>)}</p>
+  </section>;
+}
+
 // Everything there is to know about a unit as it stands now.
 function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; spec: Profile; base: Profile }) {
   const shown = statsOf(kind).filter(s => !['damage','range','cycle','splash'].includes(s));
-  const rounds = volleyOf(kind), armed = !!spec.gun, rapid = spec.cycle ? 60/spec.cycle : 0;
+  const guns = arsenalOf(spec), work = CHARGES[kind];
   const rows: [string, React.ReactNode][] = [];
   if (spec.producer) rows.push(['Chế tạo tại',SPECS[spec.producer].name + (spec.tier > 1 ? ' cấp ' + spec.tier : '')]);
   if (kind !== 'hq') rows.push(['Yêu cầu','HQ cấp ' + spec.hq]);
   if (spec.speed) rows.push(['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
-  if (spec.brace) rows.push([kind === 'octopus' ? 'Đổi thành tàu chiến' : 'Vào thế bắn',nf(spec.brace) + ' giây']);
+  if (spec.brace) rows.push(['Vào thế bắn',nf(spec.brace+spec.lock) + ' giây']);
+  if (kind === 'c4isr') rows.push(['Bán kính mạng lưới',cellText(spec.range) + ' ô']);
+  if (spec.swim) rows.push(['Tốc độ trên nước',Math.round(spec.swim*100) + '%']);
+  if (guns.length > 1) rows.push(['DPS mọi vũ khí',nf(Math.round(dps(spec)))]);
+  else if (guns.length && kind !== 'super') rows.push(['DPS',nf(Math.round(dps(spec)))]);
   if (spec.detect) rows.push(['Phát hiện quân ẩn',cellText(spec.detect) + ' ô']);
   if (spec.front) rows.push(['Giáp trước giảm',Math.round(spec.front*100) + '%']);
   if (spec.limit) rows.push([spec.size ? 'Số lượng tối đa' : 'Giới hạn',spec.limit]);
@@ -184,31 +205,12 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
       {spec.seconds > 0 && <span data-stat="time"><Clock3/><b>{spec.seconds}s</b><small>Thời gian</small></span>}
       {spec.qs > 0 && <span data-stat="force"><Force size={20}/><b>{spec.qs}</b><small>Quân số</small></span>}
     </div>
-    {armed && <section className="aw-weapon">
-      <h3>{spec.weapon}</h3>
-      <Bar label={rounds > 1 ? `Hỏa lực ×${rounds}` : 'Hỏa lực'} value={statText(spec,'damage')} share={Math.log10(Math.max(10,spec.damage*rounds)/10)/2.4}/>
-      {kind === 'super' ? <Bar label="Nạp đạn (giây)" value={nf(spec.cycle)} share={spec.cycle/200}/> : <>
-        <Bar label="Tầm bắn (ô)" value={statText(spec,'range')} share={cells(spec.range)/13}/>
-        <Bar label="Phát/phút" value={nf(rapid)} share={Math.log10(Math.max(4,rapid)/4)/1.7}/></>}
-      <Bar label="Nổ lan (ô)" value={statText(spec,'splash')} share={cells(spec.splash)/(kind === 'super' ? 8 : 3)}/>
-      {kind !== 'super' && <Bar label="DPS" value={nf(Math.round(dps(kind,spec)))} share={dps(kind,spec)/420}/>}
-    </section>}
-    {spec.airDefense && <section className="aw-weapon"><h3>Tên lửa phòng không</h3>
-      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.airDefense.power*spec.factors[4]/100))} share={Math.log10(Math.max(10,spec.damage*spec.airDefense.power*spec.factors[4]/100)/10)/2.4}/>
-      <Bar label="Tầm bắn (ô)" value={cellText(spec.airDefense.range)} share={cells(spec.airDefense.range)/13}/>
-      <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.5}/></section>}
-    {spec.tubes && <section className="aw-weapon"><h3>Ngư lôi</h3>
-      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.tubes.power))} share={Math.log10(Math.max(10,spec.damage*spec.tubes.power)/10)/2.4}/>
-      <Bar label="Tầm bắn (ô)" value={cellText(spec.tubes.range)} share={cells(spec.tubes.range)/13}/>
-      <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.3}/></section>}
-    {spec.cruise && <section className="aw-weapon"><h3>Tên lửa phóng đứng</h3>
-      <Bar label="Hỏa lực" value={nf(Math.round(spec.damage*spec.cruise.power))} share={Math.log10(Math.max(10,spec.damage*spec.cruise.power)/10)/2.4}/>
-      <Bar label="Tầm bắn (ô)" value={cellText(spec.cruise.range)} share={cells(spec.cruise.range)/13}/>
-      <Bar label="Phát/phút" value={missileStats(spec).split(' · ')[1].split('/')[0]} share={.3}/></section>}
-    {armed && <div className="aw-matchups" aria-label="Hiệu quả theo mục tiêu">
-      {TARGETS.map((group,i) => { const share = Math.max(spec.factors[i],spec.cruise?.factors[i] ?? 0); return <span key={group} data-level={!share ? 'none' : share >= 80 ? 'strong' : share >= 50 ? 'fair' : 'weak'}>
-        <small>{group}</small><b>{share ? share+'%' : '—'}</b></span>; })}
-    </div>}
+    {guns.map(w => <Armament key={w.weapon} weapon={w} strategic={kind === 'super'}/>)}
+    {work && <section className="aw-weapon"><h3>{work.name} ×{work.count}</h3>
+      <Bar label="Hỏa lực" value={nf(Math.round(work.damage*spec.damage/base.damage))} share={force(work.damage)}/>
+      <Bar label="Xuyên giáp" value={pierces(work.pierce)} share={work.pierce}/>
+      <Bar label="Nổ lan (ô)" value={cellText(work.radius)} share={cells(work.radius)/3}/>
+      <Bar label="Nạp lại (giây)" value={nf(work.every)} share={work.every/30}/></section>}
     {spec.traits.map(([name,text]) => <p className="aw-trait" key={name}><b>{name}</b>{text}</p>)}
     {rows.length > 0 && <dl>{rows.map(([k,v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>}
     <p className="aw-about">{spec.detail}</p>
@@ -228,7 +230,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const spec = useMemo(() => profile(kind,levels,faction), [kind,levels,faction]);
   const rack = useRef<HTMLDivElement>(null);
   useEffect(() => { rack.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [kind]);
-  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || spec.gun || spec.airDefense || spec.cruise || spec.tubes);
+  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || arsenalOf(spec).length);
   const page = leaves.some(([id]) => id === leaf) ? leaf : 'tune';
   return <section className="aw-management" role="dialog" aria-modal="true" aria-label="Quản lý lực lượng">
     <header>
@@ -243,7 +245,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
         {list.map((k,i) => {
           const used = spentLevels(data.upgrades[faction][k] ?? {});
           return <button key={k} aria-pressed={kind === k} onClick={() => setSlots({...slots,[tab]:i})}>
-            <Portrait kind={k} faction={faction} bare/><span>{nameOf(k,faction)}</span>{used > 0 && <i title="Tổng cấp nghiên cứu">{used}</i>}
+            <Portrait kind={k} faction={faction} bare/><span>{shortOf(k,faction)}</span>{used > 0 && <i title="Tổng cấp nghiên cứu">{used}</i>}
           </button>;
         })}
       </div>

@@ -276,7 +276,7 @@ export class Battlefield {
     const yaw = spec.size && a.kind !== 'shipyard' ? a.side ? Math.PI : 0 : a.oldYaw + (a.yaw-a.oldYaw)*alpha;
     // Readable silhouettes at overview zoom without changing collision or range.
     const fit = spec.size ? batch.fit*spec.radius/SPECS[a.kind].radius : 
-      spec.speed && !air && !ship ? stature(a.kind,this.view.scale) : parkingScale(a);
+      spec.speed && !air && !ship ? stature(a.kind,this.view.scale)*a.giant : parkingScale(a);
     const m = this.transform, jet = spec.group === 4, sag = jet ? (a.oldLift-a.lift)*(1-alpha) : 0,
       hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;
     let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
@@ -358,15 +358,15 @@ export class Battlefield {
 
   // Note where the barrel of the pose just drawn lets go of each new round.
   private fire(a: Actor, puppet: Puppet, matrix: T.Matrix4) {
-    const place = (gun: NonNullable<Actor['spec']['gun']>, tube: number, turret?: number) => {
-      const o = puppet.muzzle(a.faction,gun,tube,turret,{} as Muzzle), p = this.slope.set(o.x,o.y,o.z).applyMatrix4(matrix);
+    const place = (weapon: number, tube: number) => {
+      const o = puppet.muzzle(a.faction,weapon,tube,{} as Muzzle), p = this.slope.set(o.x,o.y,o.z).applyMatrix4(matrix);
       o.x = p.x; o.y = p.y; o.z = p.z;
       p.set(o.ux,o.uy,o.uz).transformDirection(matrix);
       o.ux = p.x; o.uy = p.y; o.uz = p.z;
       return o;
     };
-    for (const s of this.firing.get(a) ?? []) this.vfx.muzzles.set(s,place(s.gun,s.tube ?? 0,s.turret));
-    if (a.kind === 'vulcan') this.vfx.nozzles.set(a,place('flame',0));
+    for (const s of this.firing.get(a) ?? []) this.vfx.muzzles.set(s,place(s.arm,s.tube ?? 0));
+    if (a.ray) this.vfx.nozzles.set(a,place(0,0));
   }
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));

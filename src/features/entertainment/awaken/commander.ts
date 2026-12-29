@@ -1,4 +1,4 @@
-import { clamp, ROSTER, SPECS, WARHEAD, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { CHARGES, clamp, ROSTER, SPECS, WARHEAD, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
 import { armOf, loadCall, storeCall, type Arm } from './callup';
 import { cast, loaded, skillRadius } from './combat';
@@ -68,16 +68,33 @@ export class Commander {
   }
   mode: Mode = null;
 
-  // Mine layers among the selected troops, and what they still carry.
-  get sappers() { return this.selected.filter(a => a.kind === 'scorpion' && !a.side && alive(a)); }
+  // Those among the selected troops who carry charges, and how many are left.
+  get sappers() { return this.selected.filter(a => CHARGES[a.kind] && !a.side && alive(a)); }
   get minesLeft() { return this.sappers.reduce((n,a) => n+a.mines-a.digs.length,0); }
 
   toggleMines() {
-    if (this.mode !== 'mine' && !this.sappers.some(a => a.mines > 0)) { this.b.notify('Scorpion đã hết mìn'); this.refresh(); return; }
+    if (this.mode !== 'mine' && !this.sappers.some(a => a.mines > 0)) { this.b.notify('Đã hết, đang nạp thêm'); this.refresh(); return; }
     this.setMode('mine');
   }
 
-  private lay(p: Point) {
+  // What to touch while charges are being placed.
+  get chargeHint() {
+    const kinds = new Set(this.sappers.map(a => a.kind)), left = ' · còn ' + this.minesLeft;
+    return (kinds.has('sapper') ? 'Chạm xe, công trình địch hoặc bãi đất để đặt Bộc Phá' : kinds.has('seal') ? 'Chạm xe hoặc công trình địch để đặt C4' : 'Chạm mặt nước để thả Thủy Lôi')+left;
+  }
+
+  // Transport helicopters among them.
+  get ferries() { return this.selected.filter(a => a.kind === 'mi171' && !a.side && alive(a)); }
+  ferry() {
+    // All of them do the same: get everybody off, or call men over.
+    const {ferries} = this, full = ferries.filter(a => a.cargo.length);
+    let error = '';
+    for (const a of full.length ? full : ferries) error = this.b.ferry(a) || error;
+    if (error) this.b.notify(error); else this.audio.ping();
+    this.refresh();
+  }
+
+  private lay(p: Point, on: Actor | null) {
     const {b} = this, crew = this.sappers;
     // Touching a marked spot again takes it off the list.
     for (const a of crew) {
@@ -89,7 +106,7 @@ export class Commander {
       this.refresh();
       return;
     }
-    const error = b.layMine(crew,p);
+    const error = b.charge(crew,p,on);
     if (error) b.notify(error);
     else this.audio.ping();
     if (!this.minesLeft) this.mode = null;
@@ -309,8 +326,9 @@ export class Commander {
     if (this.mode === 'skill' && (!this.caster || !alive(this.caster)) || this.filling != null && !this.groups[this.filling].length) this.resetTools();
     if (this.mode === 'mine' && !this.sappers.some(a => a.mines > 0)) this.mode = null;
     if (this.inspection && !visible(this.inspection)) this.selected = [];
-    if (this.selected.some(a => !alive(a))) {
-      this.selected = this.selected.filter(alive);
+    const here = (a: Actor) => alive(a) && !a.aboard;
+    if (!this.selected.every(here)) {
+      this.selected = this.selected.filter(here);
       if (!this.selected.length && !this.quickCaster && !this.menu) this.resetTools();
     }
   }
@@ -324,7 +342,7 @@ export class Commander {
 
   select(group: Actor[], center = false) {
     this.resetTools();
-    this.selected = group;
+    this.selected = group.filter(a => !a.aboard);
     this.inHand = null;
     if (center && group.length) {
       this.look(group[0]);
@@ -640,7 +658,7 @@ export class Commander {
     const found = this.pressedEnemy ?? this.pick(cursor);
     const last = this.previousTap;
     this.forgetTap();
-    if (this.mode === 'mine') { this.lay(p); return; }
+    if (this.mode === 'mine') { this.lay(p,found?.side ? found : null); return; }
     if (this.filling != null) {
       // One more can also be pointed out by hand.
       if (found && !found.side && found.spec.speed) this.recruit([found]); else this.cancel();

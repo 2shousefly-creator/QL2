@@ -1,11 +1,9 @@
-import { GUARD, SPECS, type Base, type Point } from './arsenal';
+import { GUARD, SPECS, type Point } from './arsenal';
 import type { Actor, Battle, Relay, Setup, Shot } from './battle';
 import type { Plot } from './enemy';
-import { LENGTH, OLD_LENGTH } from './campaign';
+import { EDITION, LENGTH } from './campaign';
 import { profile } from './career';
-import { laterState, promote } from './combat';
-import { snapBuilding } from './construction';
-import { footprint } from './contacts';
+import { laterState, outgrow, promote } from './combat';
 
 // A paused match as plain JSON. Actors point at each other, so every link is
 // written as an index. Profiles are left out and rebuilt from the research,
@@ -82,7 +80,7 @@ export function freeze(b: Battle): Frozen {
 
 export function thaw(b: Battle, f: Frozen) {
   // Fields added after a match was saved start from these values.
-  const actors = f.actors.map(a => ({ pace:0, spin:0, ...laterState(a.kind as Actor['kind']) }) as Actor);
+  const actors = f.actors.map(a => ({ pace:0, spin:0, ...laterState(a.kind as Actor['kind'],SPECS[a.kind as Actor['kind']]) }) as Actor);
   const unpack = (v: Json): unknown => {
     if (!v || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map(unpack);
@@ -103,25 +101,11 @@ export function thaw(b: Battle, f: Frozen) {
     const a = actors[i];
     fill(a,source);
     if (!SPECS[a.kind]) throw new Error('Unknown unit');
-    a.spec = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1),a.elite);
+    a.spec = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1),a.elite,a.giant);
     a.hp = Math.min(a.hp,a.spec.hp);
-    // Headquarters used to be half as wide. In a match saved back then the
-    // other buildings stand right next to it, so that one stays as it was.
-    if (a.kind === 'hq' && a.radius < a.spec.radius) a.spec = { ...a.spec, size:2, radius:a.radius };
-    a.radius = a.spec.radius;
-    a.box = footprint(a.kind,a.radius);
-    // Some buildings used to have a larger plot. Set them back on the grid.
-    if (a.spec.size && a.hp > 0) Object.assign(a,snapBuilding(a.kind as Base,a));
+    outgrow(a);
   });
   (armies as Fields[]).forEach((army,i) => fill(b.armies[i],army));
-  // A superweapon used to load itself and took its part of the army as soon
-  // as it stood. What it was loading then counts as ordered.
-  f.actors.forEach((source,i) => {
-    const a = actors[i];
-    if (a.kind !== 'super' || source.armed !== undefined || a.hp <= 0) return;
-    a.armed = true;
-    if (!a.guardPost) b.armies[a.side].count -= 40;
-  });
   b.actors = f.field.map(i => actors[i]);
   f.hqs.forEach((i,side) => { b.hqs[side] = i == null ? null : actors[i]; });
   b.prize = f.prize == null ? null : actors[f.prize];
@@ -129,11 +113,6 @@ export function thaw(b: Battle, f: Frozen) {
   f.camps.forEach((c,i) => fill(b.camps[i],c));
   f.crates.forEach((c,i) => fill(b.crates[i],c));
   b.shots = f.shots.map(s => unpack(s) as Shot);
-  // A round type that no longer exists lands as its closest kin.
-  for (const s of b.shots) {
-    if ((s.gun as string) === 'warhead') s.gun = 'nova';
-    if ((s.gun as string) === 'flak') s.gun = 'burst';
-  }
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   b.waves = (f.waves ?? []).map(w => unpack(w) as Battle['waves'][number]);
   if (f.land) b.land.restore(f.land);
@@ -155,7 +134,7 @@ export function readMatch(): Saved | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null') as Saved | null;
     const setup = saved?.battle?.version === 1 ? saved.battle.setup : undefined, mission = setup?.mission;
-    return Number.isInteger(mission) && mission! >= 0 && mission! < ((setup!.edition ?? 1) > 7 ? LENGTH : OLD_LENGTH) ? saved : null;
+    return Number.isInteger(mission) && mission! >= 0 && (setup!.edition ?? 1) >= EDITION && mission! < LENGTH ? saved : null;
   } catch { return null; }
 }
 export function dropMatch() {

@@ -17,7 +17,7 @@ type Obstacle = Point & { radius: number };
 // ground, on either side, has to go round.
 export const woodsman = (kind: Kind) => SPECS[kind].group === 0 && SPECS[kind].faction === 'kc';
 
-const BROAD: ReadonlySet<Kind> = new Set<Kind>(['jaguar','mammoth','salamander','zeus','apollo','atlas']);
+const BROAD: ReadonlySet<Kind> = new Set<Kind>(['t90','pth152','jammer','abrams','himars','c4isr']);
 export const broad = (kind: Kind) => BROAD.has(kind);
 
 // Hulls may brush past the outer cells of an obstacle, but a route keeps
@@ -439,14 +439,16 @@ export class Paths {
   private readonly ranger: Ground;
   // Broad hulls do not fit through every gap between two buildings.
   private readonly broad: Ground;
-  // Ships keep to deep water. The amphibious tank only minds hills and woods.
+  // Ships keep to deep water. Amphibious vehicles only mind hills and woods,
+  // and resistance sappers not even those.
   private readonly naval: Ground | null = null;
   private readonly swimmer: Ground;
+  private readonly diver: Ground;
   // Whether an army can walk from one base to the other.
   readonly linked: boolean;
   private readonly field: Field;
-  // Water and the border of the map, on foot, for the amphibious tank and
-  // for ships. None of it ever changes.
+  // Water and the border of the map, on foot, for whoever can swim and for
+  // ships. None of it ever changes.
   private readonly banks = new Uint8Array(SIZE);
   private readonly rim = new Uint8Array(SIZE);
   private readonly high: Uint8Array | null;
@@ -485,11 +487,12 @@ export class Paths {
       land.fell(track,2.2);
       reach = survey(this.plant(bare),start);
     }
-    const [ranger,common,swimmer] = this.chart();
+    const [ranger,common,swimmer,diver] = this.chart();
     this.ranger = new Ground(ranger,[],.85,this.high);
     this.broad = new Ground(common.slice(),land.trees,1.4,this.high);
     this.common = new Ground(common,land.trees,.85,this.high);
     this.swimmer = field.wet ? new Ground(swimmer,land.trees,.85,this.high) : this.common;
+    this.diver = field.wet ? new Ground(diver,[],.85,this.high) : this.ranger;
     if (sea) {
       // Ponds and creeks that lead nowhere are closed to ships.
       const deep = reachable(sea,[...field.moorings,...field.gates]);
@@ -549,7 +552,7 @@ export class Paths {
   // with a base or a camp of its own stays open to whoever stands there.
   private chart() {
     const [bare,open] = this.outline();
-    return [bare,this.plant(bare),this.plant(open)].map(mask => this.enclose(mask));
+    return [bare,this.plant(bare),this.plant(open),open].map(mask => this.enclose(mask));
   }
   private enclose(mask: Uint8Array) {
     const seen = reachable(mask,this.seeds);
@@ -567,7 +570,7 @@ export class Paths {
     this.enclose(common);
     yield;
     const swimmer = this.swimmer === this.common ? null : this.plant(open);
-    if (swimmer) { this.enclose(swimmer); yield; }
+    if (swimmer) { this.enclose(swimmer); yield; this.enclose(open); yield; }
     this.enclose(bare);
     yield;
     this.ranger.reform(bare);
@@ -575,18 +578,18 @@ export class Paths {
     this.broad.reform(common.slice());
     yield;
     this.common.reform(common);
-    if (swimmer) { yield; this.swimmer.reform(swimmer); }
+    if (swimmer) { yield; this.swimmer.reform(swimmer); yield; this.diver.reform(open); }
   }
 
   of(kind: Kind) {
-    return isShip(kind) ? this.naval ?? this.common : kind === 'armadillo' ? this.swimmer : woodsman(kind) ? this.ranger : broad(kind) ? this.broad : this.common;
+    return isShip(kind) ? this.naval ?? this.common : SPECS[kind].swim ? woodsman(kind) ? this.diver : this.swimmer : woodsman(kind) ? this.ranger : broad(kind) ? this.broad : this.common;
   }
 
   rebuild(bases: Obstacle[]) {
     this.common.rebuild(bases);
     this.ranger.rebuild(bases);
     this.broad.rebuild(bases);
-    if (this.swimmer !== this.common) this.swimmer.rebuild(bases);
+    if (this.swimmer !== this.common) { this.swimmer.rebuild(bases); this.diver.rebuild(bases); }
     this.naval?.rebuild(bases);
   }
 
@@ -597,7 +600,7 @@ export class Paths {
   refresh() {
     this.plans = 3;
     this.common.budget = 2;
-    this.ranger.budget = this.swimmer.budget = this.broad.budget = 1;
+    this.ranger.budget = this.diver.budget = this.swimmer.budget = this.broad.budget = 1;
     if (this.swimmer === this.common) this.common.budget = 2;
     if (this.naval) this.naval.budget = 1;
   }
@@ -640,7 +643,7 @@ export class Paths {
 
   // Inside the trees, where only some of the troops can follow.
   covert(p: Point) { return this.ranger.open(p.x,p.z) && !this.common.open(p.x,p.z); }
-  // Shallows and rivers only the amphibious tank gets into.
+  // Shallows and rivers only swimmers get into.
   wades(p: Point) { return this.swimmer.open(p.x,p.z) && !this.common.open(p.x,p.z); }
   // Water a ship can sail on.
   sails(p: Point) { return !!this.naval?.open(p.x,p.z); }

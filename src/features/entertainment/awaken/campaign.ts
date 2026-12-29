@@ -1,4 +1,4 @@
-import type { Base, Faction, Work } from './arsenal';
+import type { Base, Faction, Unit, Work } from './arsenal';
 import { Field, layouts, type Biome, type LayoutName, type Posts } from './fields';
 import { CARGOES, type Gear, type Goal, type GoalType, type Quarry, type Style } from './goals';
 import { JOURNEYS } from './journeys';
@@ -45,6 +45,8 @@ export type MissionPlan = {
   // Without one, the enemy comes over the edge of the map.
   loose: boolean;
   gear?: Gear;
+  // The units it shows off, see lessons.ts.
+  star?: readonly Unit[];
   // Why this battle is fought and what came of it.
   brief: string; outcome: string;
 };
@@ -55,8 +57,8 @@ function travel(faction: Faction) {
   const {name,prologue,finale,chapters} = JOURNEYS[faction], last = chapters.length*CHAPTER-1;
   const list = chapters.map((c,chapter) => ({ name:c.name, intro:c.intro, index:chapter,
     missions: c.missions.map(([title,layout,goal,style,brief,outcome,extra],i): MissionPlan => {
-      const index = chapter*CHAPTER+i, {biome = c.biome,raid = goal.type === 'trek',loose = raid || LOOSE.has(goal.type),gear} = typeof extra === 'string' ? { biome:extra } : extra ?? {};
-      return { index, level:Math.round(index*TOP/last), name:title, chapter, layout, goal, style, brief, outcome, biome, raid, loose, gear,
+      const index = chapter*CHAPTER+i, {biome = c.biome,raid = goal.type === 'trek',loose = raid || LOOSE.has(goal.type),gear,star} = typeof extra === 'string' ? { biome:extra } : extra ?? {};
+      return { index, level:Math.round(index*TOP/last), name:title, chapter, layout, goal, style, brief, outcome, biome, raid, loose, gear, star,
         seed:(faction === 'kc' ? 30011 : 70013)+index*617, flip:index%2 === (faction === 'kc' ? 1 : 0) };
     }) }));
   return { name, prologue, finale, chapters:list, missions:list.flatMap(c => c.missions) };
@@ -79,7 +81,7 @@ export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_
 // ninth an enemy with a base lives by the rules of the player. A match is
 // finished on the map and under the terms it was started on, whatever has
 // changed since.
-export const EDITION = 9;
+export const EDITION = 10;
 export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition > 7) return journeys[faction].missions[mission];
   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);

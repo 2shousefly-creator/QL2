@@ -5,8 +5,16 @@ light. Nothing is tied on: every part sits flush or under a cover.
 """
 from forge import *
 
-hull_ = material('ceramic', 0xb7c3ce, .42, wear=.28, bare=0x8f989d, dust=.14, dust_top=.8, grime=.3, edge=.009, noise_scale=6, plates=(.44, .012), under=(0x27456f, .47), flank=0x9fc0ea)
-grey = material('grey', 0x76838f, .46, wear=.35, bare=0xd0d6d9, dust=.16, grime=.35, edge=.009, noise_scale=7, plates=(.34, .01), flank=0xb0c8e6)
+# White ceramic, unless a model names another tone in `state` before it imports
+# this file: hull, its underside, its flanks, fittings, their flanks.
+TONES = {
+    'white': (0xb7c3ce, 0x27456f, 0x9fc0ea, 0x76838f, 0xb0c8e6),
+    'azure': (0x2f6fc9, 0x123463, 0x6fa4ee, 0x9fb2c6, 0xb0c8e6),
+    'night': (0x333e4b, 0x18222f, 0x4b617c, 0x56626f, 0x7d93ad),
+}
+tone_ = TONES[state.get('tone', 'white')]
+hull_ = material('ceramic', tone_[0], .42, wear=.28, bare=0x8f989d, dust=.14, dust_top=.8, grime=.3, edge=.009, noise_scale=6, plates=(.44, .012), under=(tone_[1], .47), flank=tone_[2])
+grey = material('grey', tone_[3], .46, wear=.35, bare=0xd0d6d9, dust=.16, grime=.35, edge=.009, noise_scale=7, plates=(.34, .01), flank=tone_[4])
 cobalt = material('cobalt', 0x155ccf, .4, wear=.3, bare=0xbfd0e2, dust=.12, grime=.25, edge=.009, noise_scale=7, plates=(.27, .01))
 graphite = material('graphite', 0x242e39, .5, wear=.4, bare=0x7f8a92, dust=.2, grime=.3, edge=.008, plates=(.19, .009))
 carbon = material('carbon', 0x171c22, .62, wear=.3, bare=0x59626a, dust=.25, edge=.008)
@@ -239,3 +247,47 @@ def barrel(name, x, y, z, length, r, k=.24, parent='gun', square=True, mat=None,
         box(x + q * r * 1.5, y, e - .07, r * .6, r * 1.1, .05, hole)
     cyl((x, y, e), (x, y, e + .003), r * .8, hole, n=12)
     group(here)
+
+
+# ----------------------------------------------------- standard road vehicles
+sand = material('sand', 0xc3bda9, .5, wear=.3, bare=0x8f989d, dust=.2, dust_top=.8, grime=.35, edge=.009, noise_scale=6, plates=(.44, .01), under=(0x6f6a5c, .4))
+rim = material('rim', 0x8d979f, .5, wear=.3, dust=.3, grime=.4, edge=.008)
+
+
+def offroad(width=.18, lugs=16, mat=None):
+    """Tall military tyre with staggered lugs on a bolted steel rim."""
+    def draw(x, y, z, r):
+        w = width / 2
+        turned(x, y, z, [(-w * .8, r * .56), (-w, r * .7), (-w, r * .9), (-w * .82, r * .965), (w * .82, r * .965), (w, r * .9), (w, r * .7), (w * .8, r * .56)], tyre, 22)
+        for q in both:
+            around(x + q * w * .55, y, z, r * .965, lugs, lambda a, b, c, t: box(a, b, c, w * .86, r * .07, r * .17, tyre, pitch=t, yaw=0), 0 if q > 0 else math.pi / lugs)
+            around(x + q * w * .98, y, z, r * .88, lugs, lambda a, b, c, t: box(a, b, c, w * .16, r * .11, r * .13, tyre, pitch=t), 0 if q > 0 else math.pi / lugs)
+        turned(x, y, z, [(-w * .8, .004), (-w * .8, r * .58), (w * .8, r * .58), (w * .86, r * .53), (w * .5, r * .48), (w * .55, r * .3), (w * .95, r * .26), (w * .95, .004)], mat or rim, 18)
+        turned(x, y, z, [(w * .93, r * .17), (w * 1.05, r * .15), (w * 1.05, .004)], cobalt, 10)
+        around(x + w * .6, y, z, r * .4, 8, lambda a, b, c, t: cyl((a, b, c), (a + w * .16, b, c), r * .035, graphite, n=6))
+    return draw
+
+
+def mirror_(x, y, z, side, h=.13):
+    """Wing mirror on a bent arm."""
+    wire([(side * (x - .12), y - .04, z - .03), (side * x, y, z + .02), (side * x, y + h, z + .02)], .009, graphite, 4)
+    box(side * x, y + h * .5, z + .02, .05, h, .03, graphite, .006)
+
+
+def lamps(x, y, z, side, yaw=.0, r=.04):
+    with placed(side * x, y, z, side * yaw):
+        box(0, 0, 0, r * 4.4, r * 2.6, .04, graphite, .008)
+        cyl((-r, 0, .015), (-r, 0, .028), r * .85, glow, n=12)
+        box(r * 1.15, 0, .02, r * 1.3, r * 1.2, .014, amber, .003)
+
+
+def machinegun(x, y, z, length=.6, mat=None, box_=True):
+    """Heavy machine gun that points along the part."""
+    with placed(x, y, z):
+        box(0, 0, .0, .06, .075, .26, graphite, .008)
+        cyl((0, .01, .12), (0, .01, length), .016, graphite, n=8)
+        for i in range(5):
+            cyl((0, .01, .15 + i * .04), (0, .01, .165 + i * .04), .028, carbon, n=9)
+        cyl((0, .01, length - .02), (0, .01, length + .05), .024, graphite, .018, n=9)
+        if box_:
+            box(.075, -.01, .02, .07, .1, .14, mat or hull_, .01)

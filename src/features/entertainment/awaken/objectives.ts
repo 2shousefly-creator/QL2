@@ -1,7 +1,8 @@
 import { CELL, ROSTER, SPECS, X, Z, clamp, dist2, isShip, type Faction, type Kind, type Point, type Unit, type Work } from './arsenal';
 import { alive, visible, type Actor, type Battle } from './battle';
-import { exalt, rangeOf } from './combat';
+import { enlarge, exalt, rangeOf } from './combat';
 import type { Goal, GoalType, Quarry } from './goals';
+import { tailor } from './lessons';
 import { fortify, guard } from './rules';
 import { prey } from './tide';
 
@@ -25,7 +26,7 @@ type State = {
 type Passage = { from: Point; to: Point };
 
 // Slots of the roster that stand for each quarry.
-const SLOT: Record<Exclude<Quarry, 'marshal'>, number> = { gunship: 11, flagship: 14, colossus: 8 };
+const SLOT: Record<Exclude<Quarry, 'marshal'>, number> = { gunship: 11, flagship: 14, colossus: 5 };
 // The part of a full garrison at each of one, two, three or four places.
 const SHARES = [1,.8,.64,.5];
 // How close to its destination somebody has arrived.
@@ -38,14 +39,14 @@ const IDLE = 2.5;
 type Ally = readonly [word: string, slots: readonly number[]];
 const ALLIES: Record<Faction, readonly Ally[]> = {
   kc: [
-    ['Cương dẫn đội xe tăng tới nơi', [4,4,5,4,5,4]], ['Hải đưa hạm đội áp sát bờ', [12,13,13,12,14]], ['Ba mươi bộ tộc của Sa băng cát tới', [3,3,3,3,0,0,1,1]],
+    ['Cương dẫn đội xe tăng tới nơi', [4,4,5,4,5,4]], ['Hải đưa hạm đội áp sát bờ', [12,13,13,12,14]], ['Bà Sa dẫn đoàn xe sa mạc tới', [3,3,3,3,0,0,1,1]],
     ['A Páo kéo pháo núi xuống', [7,7,1,1,0,0]], ['Nguyệt gọi được không quân bảy nước', [9,9,9,9]], ['Thảo mang người và thuốc lên tuyến đầu', [0,0,0,1,1,2,2,0]],
     ['Cương trở lại với xe nặng nhất', [8,5,5,4,6]], ['Cả bảy nước cùng xuất quân', [5,5,9,9,7,6,4]],
   ],
   ld: [
-    ['Brandt dẫn sư đoàn thiết giáp tới nơi', [4,4,5,4,5]], ['Sigrid đưa Hạm Đội Phương Bắc vào tầm bắn', [12,13,13,12,14]], ['Leo thả biệt kích xuống sườn địch', [0,0,1,1,2,2,0]],
-    ['Claire gửi cỗ máy mới nhất ra trận', [8,3,3]], ['IRIS điều toàn bộ drone về đây', [9,9,9,9,9]], ['Grace mang người và thuốc lên tuyến đầu', [0,0,0,1,1,6,3]],
-    ['Brandt trở lại với đơn vị dự bị cuối cùng', [5,5,4,4,6]], ['Cả Liên Đoàn cùng xuất quân', [5,5,9,9,7,7,4]],
+    ['Nửa sư đoàn của Brandt tới nơi', [4,4,5,4,5]], ['Sigrid đưa Hạm Đội Phương Bắc vào tầm bắn', [12,13,13,12,14]], ['Leo thả biệt kích xuống sườn địch', [0,0,1,1,2,2,0]],
+    ['IRIS điều xe mắt thần tới', [8,3,3]], ['Hanna Weiss dẫn phi đội tới nơi', [9,9,9,9,9]], ['Grace mang người và thuốc lên tuyến đầu', [0,0,0,1,1,6,3]],
+    ['Varo dẫn đơn vị dự bị cuối cùng tới', [5,5,4,4,6]], ['Cả Liên Đoàn cùng xuất quân', [5,5,9,9,7,7,4]],
   ],
 };
 
@@ -146,10 +147,11 @@ export class Task {
             const p = SPECS[kind].air ? camp : b.paths.of(kind).snap(camp), home = b.field.homes[0];
             const a = guard(b,kind,1,p,camp,Math.atan2(home.x-p.x,home.z-p.z));
             exalt(a,goal.mark === 'marshal' ? 1+level*.022 : elite);
+            if (goal.mark === 'colossus') enlarge(a,1.45);
             this.marks.push(a);
             b.obstacles();
           }
-          fortify(b,camp,camp.garrison,guns,0,true,i < goal.count ? 2.6 : 0,share);
+          fortify(b,camp,camp.garrison,guns,0,true,i < goal.count ? goal.mark === 'colossus' ? 4.6 : 2.6 : 0,share);
         }
         return true;
       }
@@ -350,7 +352,7 @@ export class Task {
         marks.push(a);
       }
       state.sent += lot;
-      const crew = sea ? [12,12,13] : [3,0,4,1,6,5];
+      const crew = sea ? [12,12,13] : tailor([3,0,4,1,6,5],b.plan,false);
       for (let i=0;i<2+Math.floor(level/10);i++) {
         const k = roster[crew[i%crew.length]], unit: Unit = SPECS[k].hq > 1+Math.floor(level/9) ? roster[sea ? 12 : 3] : k;
         const p = b.vacancy(unit,b.paths.of(unit).snap(way.from),2);

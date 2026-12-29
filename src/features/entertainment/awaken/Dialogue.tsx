@@ -55,7 +55,7 @@ export function Dialogue({ lines, faction, reduced, done }: { lines: readonly Li
     <div className="aw-parley">
       <Bust line={other} faction={faction} active={!mine}/>
       <Bust line={{ who:'me', text:'' }} faction={faction} active={mine} mine/>
-      <div className="aw-speech" key={at} data-side={figure?.side ?? faction} data-mine={mine || undefined}>
+      <div className="aw-speech" key={at} data-side={figure?.side ?? faction} data-who={line.who} data-mine={mine || undefined}>
         <h3>{line.air && <Radio/>}{figure ? line.air === 'stranger' ? 'Giọng nói lạ' : figure.name : 'Chỉ Huy'}
           <small>{figure ? line.air === 'stranger' ? 'Trên đài' : figure.role : 'Bạn'}</small></h3>
         <p aria-label={line.text}><span aria-hidden="true">{line.text.slice(0,shown)}<i>{line.text.slice(shown)}</i></span></p>

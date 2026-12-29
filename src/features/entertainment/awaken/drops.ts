@@ -32,7 +32,7 @@ export class Drops {
   constructor(private b: Battle, readonly cargo: Cargo) {
     this.spots = survey(b);
     const [home,foe] = b.field.homes, mid = { x:(home.x+foe.x)/2, z:(home.z+foe.z)/2 }, d = Math.sqrt(dist2(mid,foe)) || 1;
-    const back = (far: number) => b.paths.of('zeus').snap({ x:mid.x+(foe.x-mid.x)*far/d, z:mid.z+(foe.z-mid.z)*far/d },foe);
+    const back = (far: number) => b.paths.of('abrams').snap({ x:mid.x+(foe.x-mid.x)*far/d, z:mid.z+(foe.z-mid.z)*far/d },foe);
     this.camps = [back(33),back(66)];
   }
 
@@ -159,7 +159,7 @@ export class Drops {
 // the way there, with room around it for tanks to fight.
 function survey(b: Battle): Spot[] {
   const {field,paths} = b, [home,foe] = field.homes, spots: Spot[] = [];
-  const dry = paths.of('zeus'), sea = field.sea ? paths.of('triton') : null, [port,dock] = field.moorings;
+  const dry = paths.of('abrams'), sea = field.sea ? paths.of('lcs') : null, [port,dock] = field.moorings;
   const ways = [dry.walk(home),dry.walk(foe)], lanes = sea && port && dock ? [sea.walk(port),sea.walk(dock)] : null;
   const even = ([p,q]: ((p: Point) => number)[], at: Point, part: number) => { const u = p(at), v = q(at); return u < Infinity && v < Infinity && Math.abs(u-v) <= part*(u+v)/2; };
   const room = (open: (x: number, z: number) => boolean, x: number, z: number) => open(x,z) && [0,1,2,3,4,5].every(i => open(x+2.6*Math.cos(i*Math.PI/3),z+2.6*Math.sin(i*Math.PI/3)));
@@ -170,5 +170,5 @@ function survey(b: Battle): Spot[] {
     else if (sea && lanes && room((u,v) => sea.open(u,v),x,z) && even(lanes,p,.12)) spots.push({ ...p, wet:true });
   }
   // No map without a place for it, whatever its shape.
-  return spots.length ? spots : [{ ...paths.of('ares').snap({ x:clamp((home.x+foe.x)/2,-X,X), z:(home.z+foe.z)/2 }), wet:false }];
+  return spots.length ? spots : [{ ...paths.of('marine').snap({ x:clamp((home.x+foe.x)/2,-X,X), z:(home.z+foe.z)/2 }), wet:false }];
 }
