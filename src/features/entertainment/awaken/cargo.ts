@@ -270,7 +270,8 @@ export const ringMaterial = () => new T.ShaderMaterial({
       float rim=(1.-smoothstep(px,px*2.2,abs(d-.985)-.011))*mix(1.,dash,warn);
       float haze=smoothstep(.55,1.,d)*step(d,.985)*.2;
       float band=1.-smoothstep(px,px*2.,abs(d-.9)-.022);
-      float gone=mix(done,left,warn), arc=band*step(turn,gone), rail=band*.2*max(warn,step(.001,done));
+      // The end of the arc is a soft pixel, so it glides instead of ticking.
+      float gone=mix(done,left,warn), end=px/(6.28318*max(d,.5)), arc=band*smoothstep(-end,end,gone*(1.+2.*end)-end-turn), rail=band*.2*max(warn,step(.001,done));
       float leaf=abs(fract(turn*4.+.5)-.5);
       float wing=step(leaf*d,.075)*smoothstep(.3,.36,d)*(1.-smoothstep(.78,.84,d));
       float chevron=(1.-smoothstep(.1,.16,abs(fract(d*4.2+clock*.9-leaf*d*5.)-.5)))*wing*warn;

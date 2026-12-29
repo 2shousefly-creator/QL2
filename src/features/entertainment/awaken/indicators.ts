@@ -109,9 +109,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
 
   // Only what happens inside the ring of a crate is written over it.
   for (const c of b.supplies.list) if ((c.contested || c.contender != null) && b.lit(c) && v.inView(c.x,c.z)) {
-    const color = c.contested ? '#ffe08a' : colors[c.contender!], x = v.screenX(c.x), y = v.screenY(c.z,2.6)-10;
-    label(x,y,c.contested ? 'Tranh chấp' : (c.contender ? 'Địch lấy ' : 'Đang lấy ')+Math.ceil(CAPTURE_TIME-c.seconds)+'s',color);
-    if (!c.contested) bar(x,y+6,84,c.seconds/CAPTURE_TIME,color);
+    const color = c.contested ? '#ffe08a' : colors[c.contender!], x = v.screenX(c.x), y = v.screenY(c.z,2.6)-10, held = b.supplies.held(c,b.time);
+    label(x,y,c.contested ? 'Tranh chấp' : (c.contender ? 'Địch lấy ' : 'Đang lấy ')+Math.max(1,Math.ceil(CAPTURE_TIME-held))+'s',color);
+    if (!c.contested) bar(x,y+6,84,held/CAPTURE_TIME,color);
   }
   if (b.drops?.spot && !b.secured && b.winner == null) {
     const s = b.drops.state, wait = s.at-b.time, x = v.screenX(s.x), y = wait > 0 ? v.screenY(s.z)-44 : v.screenY(s.z,3.6)-10;

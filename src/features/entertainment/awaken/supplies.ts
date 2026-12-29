@@ -1,5 +1,5 @@
 import { CAPTURE_TIME, GUARD, X, Z, dist2, world, type Point } from './arsenal';
-import { alive, type Actor, type Battle } from './battle';
+import { STEP, alive, type Actor, type Battle } from './battle';
 import { nudge, clearOf } from './drops';
 import { LIT } from './recon';
 
@@ -8,8 +8,9 @@ import { LIT } from './recon';
 // of them anywhere else, no matter how far from either army. A crate stays
 // until somebody has its ring to himself for five seconds.
 export const EVERY = 30, WORTH = 350, REACH = world(2);
-// Seconds between two looks at who stands where: six steps of the battle.
-const LOOK = .2;
+// Steps of the battle between two looks at who stands where, and in seconds.
+// Not worked out from STEP, which is not there yet when this file is read.
+const BEAT = 6, LOOK = .2;
 // Half the width of a crate, how far apart two of them lie, and the share of
 // those that come down near a base.
 const GIRTH = 1.3, APART = 17, NEAR = .3;
@@ -34,6 +35,14 @@ export class Supplies {
   constructor(private b: Battle, private open: boolean) { this.spots = open ? survey(b) : []; }
 
   get list(): readonly Stock[] { return this.state.list; }
+
+  // How long a crate has been held at the moment `now` of a picture. The count
+  // itself goes up in lumps, once a look, and what is drawn must not.
+  held(c: Stock, now: number) {
+    const {b} = this;
+    if (c.contender == null || b.secured || b.winner != null) return c.seconds;
+    return Math.min(CAPTURE_TIME,c.seconds+b.tick%BEAT*STEP+Math.max(0,now-b.time));
+  }
 
   around(places: Map<Actor, Point>) { for (const c of this.list) clearOf(this.b,c,GIRTH,places); }
 

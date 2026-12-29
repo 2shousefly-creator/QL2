@@ -455,11 +455,11 @@ function Tactics({ cmd }: Props) {
         <Portrait kind={k} faction={group[0].faction}/><b>{group.length}</b></button>;
     })}</div>}
     <div className="aw-commands">
-      {!!ground.length && <button data-tone="hold" aria-pressed={ground.every(a => a.stance === 'hold')} onClick={() => cmd.stop('hold')}>
+      {!!ground.length && <button data-tone="hold" aria-pressed={cmd.under('hold')} onClick={() => cmd.stop('hold')}>
         <Shield/><span>Giữ vị trí</span></button>}
       <button data-tone="run" disabled={!gunners.length} aria-pressed={!!gunners.length && gunners.every(a => a.noFire)} onClick={() => cmd.toggleCease()}>
         <Ban/><span>Ngừng bắn</span></button>
-      {!!ground.length && <button data-tone="hush" aria-pressed={ground.every(a => a.stance === 'silent')} onClick={() => cmd.stop('silent')}>
+      {!!ground.length && <button data-tone="hush" aria-pressed={cmd.under('silent')} onClick={() => cmd.stop('silent')}>
         <EyeOff/><span>Im lặng</span></button>}
       {cmd.aloft.length > 0 && <button data-tone="dock" onClick={() => cmd.recall()}>
         <PlaneLanding/><span>Quay về sân bay</span></button>}

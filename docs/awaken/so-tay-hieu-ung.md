@@ -28,7 +28,7 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 
 ## Đạn pháo, chớp nòng
 
-- Đạn là vạch cam trắng ngắn (khoảng nửa thân xe), để lại **một sợi khói rất mờ nối nòng với mục tiêu gần 1 s**. Sợi này cho biết ai bắn ai mà không giống laser.
+- Đạn là vạch cam trắng ngắn (khoảng nửa thân xe), để lại **một sợi khói rất mờ nối nòng với mục tiêu gần 1 s** (game cố ý để ngắn hơn, xem `quyet-dinh.md`). Sợi này cho biết ai bắn ai mà không giống laser.
 - Chớp nòng: lưỡi lửa ngắn 1–2 khung → cục khí **đỏ sẫm** → cụm khói xám nhỏ đứng yên trước nòng 0,6–0,8 s.
 - Đã làm ở V3.2 (`effects.ts`: `projectile`, `flash`, `FUMES`):
   - Thân đạn là ba lớp `NEEDLE` hẹp dần (viền cam, lõi, tâm trắng) phủ **quá mũi đạn**; quầng sáng quanh đầu đạn chỉ để nhẹ, để to là đạn thành cục loá.

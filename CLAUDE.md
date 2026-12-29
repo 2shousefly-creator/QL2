@@ -57,7 +57,7 @@ Không đổi tên, không xóa. Hai số cần hiểu trước khi đụng: `SA
 
 ## Tình trạng hiện tại
 
-Bản đang chạy trên production: **V3.2** (đường bay tên lửa hạt nhân kiểu đạn đạo thật; làm lại hiệu ứng bắn đạn: thân đạn, chớp nòng, khói nòng, sợi khói). V3.1 trước đó làm lại cháy nổ, tên lửa, laser, hòm tiếp tế, bệ siêu vũ khí và reset tiến độ về đầu. Không có tính năng nào làm dở.
+Bản đang chạy trên production: **V3.3** (bấm lại Giữ vị trí, Im lặng để hủy; vệt khói tan nhanh hơn 40%; vòng chiếm hòm tiếp tế chạy mượt). V3.2 làm đường bay tên lửa hạt nhân kiểu đạn đạo thật và hiệu ứng bắn đạn; V3.1 làm lại cháy nổ, tên lửa, laser, hòm tiếp tế, bệ siêu vũ khí và reset tiến độ về đầu. Không có tính năng nào làm dở.
 
 Điểm còn mở, chưa ai yêu cầu làm:
 

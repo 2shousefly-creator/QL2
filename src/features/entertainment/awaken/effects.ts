@@ -210,24 +210,24 @@ const fresh = () => ({
 const FLAT = 20;
 // What each kind of round leaves in the air. Missiles bring their own.
 const FUMES = {
-  // A thread of it joins the muzzle to the target for a second and tells who
+  // A thread of it joins the muzzle to the target for a moment and tells who
   // fired at whom. White, thin and faint: smoke, never a beam.
-  howitzer: { back:.3, size:.075, swell:.14, life:1.3, tint:0xe6e1d8, opacity:.36 },
-  naval: { back:.25, size:.07, swell:.12, life:1.15, tint:0xe8e4dc, opacity:.33 },
-  cannon: { back:.3, size:.06, swell:.1, life:1.2, tint:0xe9e5dd, opacity:.32 },
+  howitzer: { back:.3, size:.075, swell:.14, life:.78, tint:0xe6e1d8, opacity:.36 },
+  naval: { back:.25, size:.07, swell:.12, life:.69, tint:0xe8e4dc, opacity:.33 },
+  cannon: { back:.3, size:.06, swell:.1, life:.72, tint:0xe9e5dd, opacity:.32 },
   // Air torn open by a slug at seven times the speed of sound.
-  pulse: { back:.6, size:.07, swell:.18, life:.8, tint:0xdcebf6, opacity:.55 },
+  pulse: { back:.6, size:.07, swell:.18, life:.48, tint:0xdcebf6, opacity:.55 },
   torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
   // The nuclear missile: a column of smoke that stands over the whole field.
-  doom: { size:1, swell:1.9, life:7.5, tint:0xdfd8cc, opacity:1.5, heat:1.7, fire:{ long:9, wide:1.45, tint:0xff7420 } },
+  doom: { size:1, swell:1.9, life:4.5, tint:0xdfd8cc, opacity:1.5, heat:1.7, fire:{ long:9, wide:1.45, tint:0xff7420 } },
   // What it draws once its engine is spent: a thread of vapour that warms up
   // again behind the glowing body in the fall.
-  vapour: { size:.3, swell:.55, life:6.5, tint:0xeceae6, opacity:.95, heat:1.5 },
+  vapour: { size:.3, swell:.55, life:3.9, tint:0xeceae6, opacity:.95, heat:1.5 },
   // A burning fragment thrown out of an explosion.
-  ember: { size:.035, swell:.15, life:.7, tint:0x45403c, opacity:.6, heat:.9 },
+  ember: { size:.035, swell:.15, life:.42, tint:0x45403c, opacity:.6, heat:.9 },
   // Magnesium flares and smoke grenades on their way.
-  flare: { size:.06, swell:.3, life:1.5, tint:0xf0ece4, opacity:.7, heat:.6 },
-  canister: { size:.03, swell:.14, life:.5, tint:0xe4e4e0, opacity:.5 },
+  flare: { size:.06, swell:.3, life:.9, tint:0xf0ece4, opacity:.7, heat:.6 },
+  canister: { size:.03, swell:.14, life:.3, tint:0xe4e4e0, opacity:.5 },
 } satisfies Record<string, Fume>;
 // The light of what a gun fires: the glow of its streak, the white heat inside,
 // how long and wide the streak is, the size of the glow at its head, the round
@@ -905,7 +905,7 @@ export class Effects {
         const q = spotAt(a,cast,t.puffs,this.spot), sway = () => (Math.random()-.5)*1.2;
         if (q[1] < base+.8) continue;
         const c = this.volumes.add('puff',q[0]+sway(),q[1]+sway()*.6,q[2]+sway(),1.5+Math.random()*.6,
-          4.4+Math.random()*2.4,[0xd9d2c6,0xcbc3b6,0xe4dfd5][Math.random()*3|0],
+          2.6+Math.random()*1.5,[0xd9d2c6,0xcbc3b6,0xe4dfd5][Math.random()*3|0],
           { growth:2+Math.random()*1.3, heat:.7, opacity:.34+Math.random()*.18, turn:(Math.random()-.5)*.35,
             vx:.32+(Math.random()-.5)*.3, vy:.34+(Math.random()-.5)*.3, vz:(Math.random()-.5)*.3 });
         c.age = Math.max(0,now-passed(a,cast,t.puffs)-.25);

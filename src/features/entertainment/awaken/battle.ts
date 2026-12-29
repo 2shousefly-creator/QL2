@@ -649,6 +649,15 @@ export class Battle {
     if (stance === 'silent') this.shots = this.shots.filter(s => s.age > 0 || s.source.stance !== 'silent');
   }
 
+  // Calls off a stop order. They fight and follow again as they see fit, from
+  // where they are now.
+  release(units: Actor[]) {
+    for (const a of units) if (!a.side && a.spec.speed && alive(a) && a.stance !== 'free') {
+      a.stance = 'free';
+      a.scanAt = a.navigateAt = 0;
+    }
+  }
+
   command(units: Actor[], p: Point, focus: Actor | null = null, rush = false) {
     units = units.filter(a => a.side !== GUARD && a.spec.speed && canCommand(a) && !(focus && a.noFire));
     if (!units.length) return;

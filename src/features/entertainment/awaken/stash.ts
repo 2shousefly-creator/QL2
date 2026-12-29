@@ -111,7 +111,7 @@ export class Stash {
       const ring = this.ring(rings++), side = lit && !c.contested ? c.contender : null;
       ring.visible = true;
       ring.position.set(c.x,HEIGHT+.02,c.z);
-      paintRing(ring.material,b,now,side,side == null ? 0 : (c.seconds+(now-b.time))/CAPTURE_TIME,lit && c.contested);
+      paintRing(ring.material,b,now,side,side == null ? 0 : b.supplies.held(c,now)/CAPTURE_TIME,lit && c.contested);
       ring.material.uniforms.dim.value = lit ? 1 : .4;
     }
     // Whoever took one carries it off.

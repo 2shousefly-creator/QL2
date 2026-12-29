@@ -44,6 +44,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng ngắn rồi thành khí đỏ sẫm, khói xám, và một sợi khói mờ nối nòng với mục tiêu.
 - Đạn xe phòng không Kháng Chiến phải nhìn rõ và **không đuổi mục tiêu**.
 - Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng.
+- Vệt khói của tên lửa, đạn, tên lửa hạt nhân **không được dài**: ở V3.3 người dùng cho tan nhanh hơn 40% so với V3.2 (`life` trong `missiles.ts` và `FUMES`). Đừng kéo dài lại theo video.
 - Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng gọn, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm.
 - Tia laser Liên Đoàn phải uy lực, dễ nhìn.
 - Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
@@ -66,6 +67,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Chạm 1 lần vào đất: **Di Chuyển** (ưu tiên đi, ai bắn được khi chạy thì vừa chạy vừa bắn). Chạm 2 lần: **Tấn Công Vào Vị Trí** (dấu ⚔️). Chạm vào địch: **Tấn Công Mục Tiêu** (dấu ngắm trên đầu).
 - **Đã bỏ tự động giữ khoảng cách** ở tầm bắn tối đa. Đừng đưa lại.
 - Ra lệnh cho nhiều quân thì chỉ vẽ một đường đi.
+- Nút **Giữ vị trí**, **Im lặng** bấm lại lần nữa là hủy lệnh. Chọn lẫn người có lệnh, người không thì lần bấm đầu áp cho cả nhóm, lần sau mới hủy.
 - Quân tự hỗ trợ đồng đội trong 8 ô, nhưng tôn trọng Giữ Vị Trí, Ngừng Bắn, Im Lặng và lệnh đang giao.
 - Không chọn gì mà chạm đúp vào đất trống: chọn quân **đang trong màn hình**, không phải cả bản đồ.
 - 4 ô nhóm quân, ở góc phải trên cho cả màn hình ngang lẫn dọc. Dấu "+" nằm **ngoài** ô. Một đơn vị chỉ thuộc một ô. Ảnh ô: loại đông nhất, bằng nhau thì bậc cao hơn, rồi Tàu > Máy bay > Xe đặc biệt > Xe quân sự > Lính.

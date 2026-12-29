@@ -617,12 +617,21 @@ export class Commander {
     this.refresh();
   }
 
+  // Whether everybody on the ground among the selected is under this order.
+  under(stance: StopOrder) {
+    const ground = this.selected.filter(a => a.spec.group !== 4);
+    return !!ground.length && ground.every(a => a.stance === stance);
+  }
+
+  // The same button gives a stop order and calls it off again.
   stop(stance: StopOrder) {
     if (!this.army) return;
+    const off = this.under(stance), name = stance === 'silent' ? 'Im lặng' : 'Giữ vị trí';
     this.resetTools();
     this.marker = null;
-    this.b.halt(this.selected,stance);
-    this.b.notify(stance === 'silent' ? 'Im lặng' : 'Giữ vị trí');
+    if (off) this.b.release(this.selected);
+    else this.b.halt(this.selected,stance);
+    this.b.notify(off ? `Đã hủy ${name}` : name);
     this.refresh();
   }
 
