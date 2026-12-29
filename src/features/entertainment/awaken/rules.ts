@@ -36,12 +36,13 @@ function base(b: Battle, side: 0 | 1) {
       b.obstacles();
       let p = b.grid.suggest(kind,mooring,side);
       if (kind === 'yard') {
-        // On a wide island the zone around the headquarters ends short of
-        // the beach. The yard goes down there then.
+        // Where the zone around the headquarters ends short of the beach, or
+        // only just reaches it, the yard goes down there: there has to be
+        // room for slipways and bastions.
         const {left,right,top,bottom} = b.grid.zone(p,profile(kind,b.tech[side].yard,b.factions[side]).zone,side);
-        let coast = false;
-        for (let x=left+CELL/2;x<right;x+=CELL) for (let z=top+CELL/2;z<bottom;z+=CELL) coast ||= b.field.bank(x,z) < 0;
-        if (!coast) {
+        let wet = 0;
+        for (let x=left+CELL/2;x<right;x+=CELL) for (let z=top+CELL/2;z<bottom;z+=CELL) wet += Number(b.field.bank(x,z) < -1);
+        if (wet < 30) {
           p = b.grid.clearing(kind,mooring);
           b.spawn(kind,side,p.x,p.z);
           continue;

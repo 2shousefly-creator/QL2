@@ -50,6 +50,8 @@ Dựa trên số liệu tên lửa thật (V-2, tên lửa đạn đạo xuyên 
 ## Ánh sáng, bản đồ
 
 - Một nguồn nắng thấp từ góc trái trên; bóng dài cỡ chiều cao nhà, **ngả xanh** (64,67,76) trên nền cát ấm (180,150,120). Tương phản ấm–lạnh này tạo khối, không phải viền hay bóng loáng.
+- V3.5 tăng nắng theo yêu cầu. Mỗi khí hậu có `light` trong `biomes.ts`: `power` (nắng), `fill` (ánh trời), `shade` (độ đậm của bóng), `glow` (nắng nhuộm lên đất và cây; đây là ảnh, không tự sáng theo đèn). Tăng `power` mà quên `glow` thì xe sáng còn nền vẫn tối.
+- `layShadow()` (`scene.ts`) xoay bản đồ bóng cho khung hình lấp đầy nó: bóng nét hơn mà không cần ảnh to hơn. Điện thoại 1536, máy tính 2048.
 - Nền sa mạc Awaken **đã gần trùng màu và độ tương phản** với họ (179,154,126). Khác ở chỗ họ loang mảng lớn, còn mình có vân gió nhỏ. Người dùng đã chốt giữ nền, đừng sửa.
 - Bãi đánh nhau để **trống và nhạt**, chi tiết dồn hết vào vách đá, mép nước, góc khuất. Quân, đạn, lửa là thứ tương phản nhất màn hình.
 - Vách đá xếp tầng dẫn đường: tạo lối hẹp, đất cao, chỗ phục kích. Cây bụi, thùng, xác bám chân vách, không rải đều.

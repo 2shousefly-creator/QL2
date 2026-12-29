@@ -15,7 +15,7 @@ export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
   run: 0, aimed: 0, dig: 0, tip: 0, open: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: [0, 0, 0], shots: [0, 1, 2].map(() => new Float64Array(LOG).fill(-1e3)), rings: [0, 0, 0], tilts: [0, 0, 0],
-  doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, wet: 0, dish: 0, drone: 0, eye: 0,
+  doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, work: 0, rise: 0, wet: 0, dish: 0, drone: 0, eye: 0,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -767,12 +767,15 @@ export class Puppet {
       const w = works(a), slow = dt > 0 ? dt * .45 : 1;
       m.open += clamp(w.shut - m.open, -slow, slow);
       m.mast += clamp((a.armed ? w.risen : .35) - m.mast, -slow * 1.4, slow * 1.4);
+      m.work += clamp(w.work - m.work, dt > 0 ? -dt * .8 : -1, dt > 0 ? dt * .8 : 1);
+      // One that is on its way up when the order is taken back sinks again.
+      m.rise = a.armed ? a.cast ? 0 : w.risen : Math.max(0, m.rise - dt * .35);
       const left = a.cast ? a.cast.end - f.now : Infinity, power = a.faction === 'ld' ? clamp((LAUNCH_TIME - left) / 2.2, 0, 1) : 0;
-      m.spin += dt * (.6 + 9 * w.work * (.45 + .55 * w.made) + 16 * power);
-      this.vault(m.open, m.mast, w.work, m.spin, f.now, power);
+      m.spin += dt * (.6 + 9 * m.work * (.45 + .55 * w.made) + 16 * power);
+      this.vault(m.open, m.mast, m.work, m.spin, f.now, power);
       if (a.faction === 'ld') return;
-      const lift = rising(a, a.cast, f.now) / TALL;
-      if (lift === Infinity || !a.armed || w.risen <= 0) arm.hide(part); else arm.set(part, 0, lift - DEEP - (1 - w.risen) * 3.5, 0);
+      const lift = rising(a, a.cast, f.now) / TALL, up = a.armed ? w.risen : m.rise;
+      if (lift === Infinity || up <= 0) arm.hide(part); else arm.set(part, 0, lift - DEEP - (1 - up) * 3.5, 0);
       return;
     }
     const gun = a.kind === 'tower' || a.kind === 'bunker' || a.kind === 'sam', since = f.now - a.lastFire;

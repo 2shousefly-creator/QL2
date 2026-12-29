@@ -1,5 +1,5 @@
 import { LENGTH } from './campaign';
-import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, network, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 const grades: [string, number][] = [
   ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
@@ -176,17 +176,43 @@ export function statText(s: Profile, key: Stat) {
   return (coarse(key) ? value : round(value)).toLocaleString('vi-VN',{ maximumFractionDigits: coarse(key) && value >= 100 ? 0 : coarse(key) ? 1 : undefined });
 }
 
-// What the next level of one module would add, milestone bonuses included.
-export type Gain = { stat: Stat; plus: string; prize: boolean };
-export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction): Gain[] {
-  const level = levels[track] ?? 0, { stat, bonus } = moduleOf(kind,track);
-  const at = (n: number) => profile(kind,{...levels,[track]:n},faction), here = at(level), next = at(level+1);
-  return [...new Set([stat,...bonus.map(b => b[1])])].map(key => {
-    const d = statValue(next,key)-statValue(here,key), n = Math.abs(d);
-    const plus = n < .004 ? '' : (d < 0 ? '−' : '+') + n.toLocaleString('vi-VN',{ maximumFractionDigits: n >= 100 ? 0 : n >= 10 || coarse(key) ? 1 : 2 });
-    return { stat: key, plus, prize: key !== stat };
-  }).filter(g => g.plus);
+// What a figure of research is called in full, and what it is counted in.
+function wording(s: Profile, kind: Kind, key: Stat): readonly [label: string, unit: string] {
+  const volley = s.rounds > 1;
+  if (key === 'damage') return ['Hỏa lực',volley ? 'mỗi loạt' : 'mỗi phát'];
+  if (key === 'cycle') return strategic(s) ? ['Thời gian nạp đạn','giây'] : ['Tốc độ bắn',volley ? 'loạt/phút' : 'phát/phút'];
+  if (key === 'production') return ['Giảm thời gian sản xuất','%'];
+  if (key === 'income') return ['Tiếp tế','mỗi phút'];
+  if (key === 'range' && kind === 'c4isr') return ['Bán kính mạng lưới','ô'];
+  const [label,unit] = labels[key];
+  return [label,unit];
 }
+// What a module improves besides its own stat, on the few that do.
+type Extra = readonly [icon: Stat, label: string, unit: string, value: (s: Profile) => number];
+const extras = (kind: Kind, track: Track): readonly Extra[] =>
+  track === 'zone' ? [['heal','Tầm sửa chữa','ô',s => cells(s.repairRange)]] :
+  track === 'range' && kind === 'c4isr' ? [['cycle','Đồng đội bắn nhanh hơn','%',s => network(s.range).haste*100],['armor','Đồng đội chống nhiễu','%',s => network(s.range).calm*100]] : [];
+
+// What a module adds from one level to another, by default with the next one,
+// milestone bonuses included. Every figure says what it is and in what unit.
+export type Gain = { stat: Stat; label: string; plus: string; was: string; now: string; prize: boolean };
+export function gains(kind: Kind, levels: Levels, track: Track, faction: Faction, from = levels[track] ?? 0, to = from+1): Gain[] {
+  const { stat, bonus } = moduleOf(kind,track);
+  const at = (n: number) => profile(kind,{...levels,[track]:n},faction), here = at(from), next = at(to);
+  const row = (key: Stat, label: string, unit: string, a: number, b: number, prize: boolean): Gain | null => {
+    const d = b-a, n = Math.abs(d), fine = (v: number) => v >= 100 ? 0 : v >= 10 || coarse(key) ? 1 : 2;
+    const text = (v: number, digits: number) => v.toLocaleString('vi-VN',{ maximumFractionDigits: digits });
+    return n < .004 ? null : { stat: key, label, prize, plus: (d < 0 ? '−' : '+') + text(n,fine(n)) + (unit === '%' ? unit : ' ' + unit),
+      was: text(a,Math.max(fine(n),fine(a))), now: text(b,Math.max(fine(n),fine(b))) };
+  };
+  return [...[...new Set([stat,...bonus.map(b => b[1])])].map(key => row(key,...wording(next,kind,key),statValue(here,key),statValue(next,key),key !== stat)),
+    ...extras(kind,track).map(([icon,label,unit,value]) => row(icon,label,unit,value(here),value(next),false))].filter(g => g !== null);
+}
+// The levels of a module that bring a bonus on top, and what it comes to.
+export const milestones = (kind: Kind, levels: Levels, track: Track, faction: Faction) => moduleOf(kind,track).bonus.flatMap(([at]) => {
+  const prize = gains(kind,levels,track,faction,at-1,at).find(g => g.prize);
+  return prize ? [{ at, prize }] : [];
+});
 
 // Damage a second with everything it can fire at once, before armour.
 export const dps = (s: Profile) => arsenalOf(s).reduce((n,w) => n+w.damage/w.cycle,0);

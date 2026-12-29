@@ -468,7 +468,6 @@
 .aw-warhead svg.aw-sigil { width: 58px; height: 58px; padding: 6px; }
 .aw-warhead[aria-disabled="true"] svg.aw-sigil { filter: grayscale(.8) brightness(.62); }
 .aw-card.aw-warhead svg.aw-sigil { width: auto; height: 0; flex: 1 1 0; min-height: 0; aspect-ratio: 1; padding: 3px; margin: 2px auto 0; }
-.aw-unit.aw-warhead .aw-queued { top: 5px; }
 .aw-lines svg.aw-sigil { width: 100%; height: 100%; padding: 6px 6px 12px; }
 .aw-barrack { grid-area: units; display: flex; gap: 6px; }
 .aw-unit {
@@ -867,7 +866,14 @@
 .aw-gains b { color: #8dffcb; font-size: 14px; }
 .aw-gains [data-prize] { background: #ffd76a1f; }
 .aw-gains [data-prize] :is(svg,b) { color: #ffd76a; }
+.aw-gains small { color: #86a9a5; font-size: 11.5px; }
+.aw-gains[data-done] small { display: none; }
+.aw-gains [data-later] { background: none; box-shadow: inset 0 0 0 1px #ffd76a47; color: #a5cfc9; }
+.aw-gains em { margin: 0; color: #ffd76a; font-weight: 850; }
+.aw-gains em::before { content: none; }
 .aw-gains .aw-shut { background: none; color: #a5cfc9; }
+/* A low screen shows the present figures right beside the model already. */
+@media (orientation: landscape) and (max-height: 480px), (orientation: portrait) and (max-height: 700px) { .aw-gains small { display: none; } }
 .aw-grown { animation: aw-grown .9s ease-out; }
 @keyframes aw-grown { from { color: #7dff9f; text-shadow: 0 0 10px #3dff83; } }
 .aw-tuner-keys { grid-area: keys; display: flex; gap: 5px; }

@@ -119,7 +119,7 @@ export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUn
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
 function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
-  {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump,rock}: Look['floor']) {
+  {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump,rock}: Look['floor'], glow: Rgb) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
   const uniforms = {
@@ -214,9 +214,9 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
           c=mix(c,mix(rock,c*.8,cling*.75),sheer);
           // The crest catches the sun before it breaks off.
           c*=1.+.3*sheer*smoothstep(${(MOUND_HEIGHT*.72).toFixed(2)},${MOUND_HEIGHT.toFixed(2)},high);
-          c*=.46+.54*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.5);
+          c*=.3+.7*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45);
         #endif
-        c*=mix(vec3(1.),${glsl(shade)},min(.94,plan.b*1.06));
+        c*=${glsl(glow)}*mix(vec3(1.),${glsl(shade)},min(.96,plan.b*1.3));
         gl_FragColor=vec4(veil(c),1.);
         #include <colorspace_fragment>
       }`,
@@ -599,7 +599,7 @@ export class Canyon {
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
-    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor);
+    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor,look.light.glow);
     this.guide = floor.flat.uniforms.guide.value;
     this.track = floor.flat.uniforms.track.value;
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
@@ -638,7 +638,7 @@ export class Canyon {
     }
     this.litter = new Litter(scene,finish,land);
     this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
-    this.plants = new Foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z));
+    this.plants = new Foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z),look.light.glow);
     cards.forEach((card,i) => {
       if (!card.of) return;
       const list = this.owned.get(card.of);
@@ -649,7 +649,9 @@ export class Canyon {
     if (this.river) scene.add(this.river);
   }
 
-  update(battle: Battle, time: number) {
+  // `far` and `close` are the upper and lower edge of the picture.
+  update(battle: Battle, time: number, far: number, close: number) {
+    this.plants.show(far,close);
     if (this.river) this.river.material.uniforms.clock.value = time;
     const {uniforms} = this.plants.mesh.material;
     if (!this.still) uniforms.clock.value = time;

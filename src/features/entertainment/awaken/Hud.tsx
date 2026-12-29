@@ -300,7 +300,7 @@ function TrainTray({ cmd }: Props) {
           <b>{title}</b>
           <span className="aw-price"><span data-poor={bar === 'Thiếu tiếp tế' || undefined}><Ingot size={13}/>{WARHEAD.cost}</span><span data-poor={bar === 'Không đủ quân số' || undefined}><Force size={13}/>{WARHEAD.qs}</span></span>
         </button>
-        {loading && <button className="aw-minus" aria-label={`Hủy nạp ${title}`} onClick={() => cmd.unload()}><Minus/>x1</button>}
+        {loading && <button className="aw-minus" aria-label={`Hủy nạp ${title}, hoàn ${WARHEAD.cost} tiếp tế và ${WARHEAD.qs} QS`} onClick={() => cmd.unload()}><Minus/>x1</button>}
       </div>}
     </Shelf>
   </section>;
@@ -350,7 +350,6 @@ function WarheadTile({ cmd, a }: Props & { a: Actor }) {
   return <button className="aw-unit aw-warhead" aria-disabled={!!lock} title={name}
     aria-label={`Nạp ${name}, ${WARHEAD.cost} tiếp tế, ${WARHEAD.qs} QS. ${lock}`} onClick={() => cmd.arm()}>
     <Round faction={a.faction} bare/>
-    {a.armed && <span className="aw-queued">x1</span>}
     <span className="aw-price" data-poor={poor || undefined}><Ingot size={12}/>{WARHEAD.cost}</span>
     <span className="aw-price" data-poor={crowded || undefined}><Force size={12}/>{WARHEAD.qs}</span>
   </button>;
@@ -376,8 +375,8 @@ function Around({ cmd, a }: Props & { a: Actor }) {
         <progress className="aw-life" max={s.hp} value={a.hp}/>}
       {a.kind === 'hq' && done && <small><Ingot size={12}/>+{hqIncome(s,a.tier)}<Force size={12}/>{b.cap(0)}</small>}
       {(a.build > 0 || a.upgrading > 0) && <small>{brief(Math.ceil(a.build || a.upgrading))}</small>}
-      {a.armed && a.cooldown > 0 && !a.side && <div className="aw-queue"><button aria-label={`Hủy nạp ${WARHEAD.name[a.faction]}, hoàn ${WARHEAD.cost} tiếp tế`}
-        onClick={() => { b.unload(a); cmd.refresh(); }}>
+      {a.armed && a.cooldown > 0 && !a.side && <div className="aw-queue"><button aria-label={`Hủy nạp ${WARHEAD.name[a.faction]}, hoàn ${WARHEAD.cost} tiếp tế và ${WARHEAD.qs} QS`}
+        onClick={() => cmd.unload(a)}>
         <Round faction={a.faction}/><X/><progress className="aw-gold" max={s.cycle} value={s.cycle-a.cooldown}/></button><small>{brief(Math.ceil(a.cooldown))}</small></div>}
       {a.queue.length > 0 && <div className="aw-queue" data-paused={a.upgrading > 0 || undefined}>{[...new Set(a.queue)].map((k,i) => {
         // One picture for each kind. The cross takes back the last one ordered.
@@ -406,7 +405,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
       {done && a.kind === 'hq' && <button className="aw-tile" data-tone="rally" aria-label="Đặt điểm tập kết cho mọi nhà" onClick={() => cmd.setMode('global')}><Rally/></button>}
     </div>
     {done && units.length > 0 && <div className="aw-barrack">{units.map(k => <UnitTile key={k} cmd={cmd} a={a} kind={k}/>)}</div>}
-    {silo && <div className="aw-barrack">{a.cast || loaded(a) ? <button className="aw-fire" disabled={!!a.cast} onClick={() => cmd.quickSkill(a)}>
+    {silo && !b.loading(a) && <div className="aw-barrack">{a.cast || loaded(a) ? <button className="aw-fire" disabled={!!a.cast} onClick={() => cmd.quickSkill(a)}>
       <Radiation/>{a.cast ? 'Đang phóng' : 'Khai hỏa'}</button> : <WarheadTile cmd={cmd} a={a}/>}</div>}
   </div>;
 }

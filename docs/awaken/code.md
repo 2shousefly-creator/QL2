@@ -13,7 +13,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
 | Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
-| Bản đồ | `fields.ts` (bố cục), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
+| Bản đồ | `fields.ts` (bố cục, núi, rừng, làng), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
 | Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `QuickActions.tsx`, `Lobby.tsx`, `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
@@ -29,6 +29,21 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Đổi cấp công trình thì dùng `raise(a, cấp)` (`combat.ts`), đừng gán `a.tier`: `raise` cộng luôn máu và giáp (`STURDY`). Save cũ không có cờ `sturdy` thì `thaw` tự cộng phần máu còn thiếu.
 - Tầm nhìn là việc nặng nhất của mỗi nhịp: `step()` tính phe 0 ở nhịp 2, phe 1 ở nhịp 4 và ai thấy ai ở nhịp 0 của mỗi vòng 6 nhịp (`lightUp`, `discern`). `updateVision()` làm cả ba một lúc, chỉ gọi khi thật cần.
 - Tốc độ giương và hạ nòng lấy chung từ `hoist()` (`arsenal.ts`); tư thế quỳ, dựng bệ lấy từ `brace`, hai chiều bằng nhau.
+
+## Bản đồ sinh ra thế nào
+
+- Nửa bề ngang `X = 188`, nửa bề dọc `Z = 93` (`arsenal.ts`). Lưới đi lại có hơn 65.535 ô, chỉ số ô phải là `Uint32Array`.
+- 28 bố cục trong `layouts` (`fields.ts`) vẫn viết theo cỡ cũ 162×80. `widen()` kéo hai căn cứ ra cách tâm `OUT` và giãn mọi thứ ở giữa theo; bố cục nào cần khác thì ghi `out`. Sau đó mọi tọa độ mới nhân `SPREAD`. Đừng viết tọa độ thật vào bố cục.
+- Thứ tự: đường (`pave`) → núi (`uplift`) → rừng (`grow`) → đồi, làng, xác xe (`furnish`). Cái sau tự né cái trước; `clips()` giữ trống căn cứ, đường, cứ điểm. Bản đồ cân bằng thì hai nửa tung cùng một bộ xúc xắc: thêm vật gì cũng phải đặt cả hai bên.
+- Màn có biển: xưởng ban đầu phải có đủ mặt nước trong vùng xây (`base()` trong `rules.ts`), không đủ thì đặt sát bờ. Dời căn cứ hay `moorings` thì đếm lại chỗ đặt Xưởng Đóng Tàu và Tháp Nổi.
+- Cây vẽ thành một lưới duy nhất, xếp theo chiều sâu; `Foliage.show()` chỉ vẽ đoạn đang nằm trong khung hình.
+- Đổi bản đồ là phải tăng `EDITION`.
+
+## Tầm nhìn
+
+- `VIEW` (`arsenal.ts`) là góc nhìn từng loại, `viewOf()` (`sight.ts`) là góc lúc này, `sightOf()` (`battle.ts`) là tầm lúc này. Đừng đọc thẳng `spec.sight` khi hỏi "đang thấy bao xa".
+- `PERISCOPE` là Kilo lúc lặn, `WOODS` là lính trong rừng; `a.wooded` được tính lại trong `discern`.
+- `gains()` và `milestones()` (`career.ts`) viết chữ cho bảng nghiên cứu. Thêm chỉ số nâng cấp được thì thêm vào đó.
 
 ## Đơn vị đo và cách tính
 
@@ -72,7 +87,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Lưu trạng thái, không lưu chỉ số: chỉ số dựng lại từ bảng hiện tại và nghiên cứu, nên đổi cân bằng thì trận dở vẫn chơi tiếp được.
 - Thêm trường vào `Actor`: đặt giá trị mặc định trong `laterState()` (`combat.ts`). Thêm trường vào `Battle`: đưa vào `plain` hoặc cả `freeze` lẫn `thaw`.
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
-- `EDITION` (`campaign.ts`, đang là 11): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
+- `EDITION` (`campaign.ts`, đang là 12): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.
 
 **`view.ts` – mức zoom (`ql2.awaken.view.v1`)**: `{ zoom }`, ghi khi người chơi dừng zoom. Mức tự lùi ra lúc theo dõi siêu vũ khí không được ghi.

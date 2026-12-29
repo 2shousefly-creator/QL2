@@ -1,6 +1,6 @@
 import {
   BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
-  CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, viewAngle, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
+  CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, network, PERISCOPE, WOODS, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   hoist, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
 import { suits } from './worth';
@@ -19,7 +19,7 @@ import { canCease, canCommand, divert, flightCost, reserveBay, rollOut, sortie }
 import { Contacts, arrive, footprint, formation, layerOf, perch, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
-import { NEAR, POST, Sight, facing, steers, uphill, type Wall } from './sight';
+import { NEAR, POST, Sight, facing, steers, submerged, uphill, viewOf, type Wall } from './sight';
 import { Paths } from './navigation';
 import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
@@ -55,7 +55,7 @@ const HOLD = .35;
 // How far a unit walks for a clear shot, and how many looks round the whole
 // field affords in one step.
 const DETOURS = [1.6,3,4.6,6.6,9,12], SEARCHES = 3;
-export const sightOf = (a: Actor) => a.spec.sight*(uphill(a) ? 1.2 : 1);
+export const sightOf = (a: Actor) => a.spec.sight*(uphill(a) ? 1.2 : 1)*(a.wooded ? WOODS : submerged(a) ? PERISCOPE.sight : 1);
 export type StopOrder = 'hold' | 'silent';
 // A plain move is a rush: it stops for nobody, and whoever cannot fire on the
 // move holds its fire until it has arrived. Any other order to a place is an
@@ -125,7 +125,6 @@ export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
 export const seenBy = (a: Actor, side: Side) => a.side === side || !!(a.vision & (1 << side));
 export const visible = (a: Actor) => seenBy(a,0);
 // Under water, where only torpedoes reach it, seen or not.
-export const submerged = (a: Actor) => a.hidden && a.spec.cloak?.where === 'deep';
 // Whether a weapon can do anything to a target, wherever that is.
 export const strikes = (w: Weapon, b: Actor) => !!w.gun && !b.sealed && w.hits[b.spec.group] && (w.gun === 'torpedo' ? afloat(b.kind) : !submerged(b));
 export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && (strikes(a.spec,b) || a.spec.arms.some(w => strikes(w,b)));
@@ -438,12 +437,16 @@ export class Battle {
     return '';
   }
 
-  // Take the order back while it is still being loaded.
+  // Take the order back while it is still being loaded: all it cost returns,
+  // and with it the part of the army it tied up. Once the shot is ready there
+  // is no way back.
+  loading(a: Actor) { return a.armed && !a.cast && a.cooldown > 0 && a !== this.prize; }
   unload(a: Actor) {
-    if (!a.armed || a.cast || a.cooldown <= 0 || a === this.prize) return;
+    if (!this.loading(a)) return false;
     this.armies[a.side].cash += WARHEAD.cost;
     a.armed = false;
     a.cooldown = 0;
+    return true;
   }
 
   blueprint(kind: Base) {
@@ -988,8 +991,12 @@ export class Battle {
     const {sight} = this, map = this.scouts[side];
     map.begin();
     for (const a of this.actors) if (a.side === side && ready(a)) {
-      sight.look(map,a,a,sightOf(a),sight.eyes(a),a.spec.size ? null : facing(a),viewAngle(a.kind),a.radius+NEAR);
-      if (steers(a)) sight.look(map,null,a,sightOf(a),sight.eyes(a),a.yaw,viewAngle(a.kind));
+      const reach = sightOf(a), eyes = sight.eyes(a), view = viewOf(a), turn = steers(a) ? shortTurn(a.yaw-a.aim) : 0;
+      // What the gunner and the driver see overlaps for most, and then it is
+      // one wide look instead of two.
+      const wide = Math.abs(turn) <= view;
+      sight.look(map,a,a,reach,eyes,a.spec.size ? null : facing(a)+(wide ? turn/2 : 0),view+(wide ? Math.abs(turn) : 0),a.radius+NEAR);
+      if (!wide) sight.look(map,null,a,reach,eyes,a.yaw,view);
     }
     for (const site of this.relays) if (site.owner === side) sight.look(map,site,site,SITE_SIGHT,POST);
     for (const m of this.mines) if (m.side === side) map.reveal(m,MINE_RADIUS);
@@ -1006,12 +1013,13 @@ export class Battle {
       // Three or more marines in close order cover each other.
       if (a.kind === 'marine') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2.5)**2).length >= 3;
       else if (a.spec.swim) a.wading = this.field.afloat(a.x,a.z);
+      a.wooded = a.spec.cloak?.where === 'forest' && this.land.inForest(a.x,a.z);
       a.vision = a.spotted = a.net = a.calm = 0;
       // The wider the network, the more it does for everybody in it.
       for (const p of posts) if (p.side === a.side && p !== a && dist2(p,a) <= (p.spec.range+a.radius)**2) {
-        const might = clamp((p.spec.range/SPECS.c4isr.range-1)/.21,0,1);
-        a.net = .12+.12*might;
-        a.calm = .5+.15*might;
+        const {haste,calm} = network(p.spec.range);
+        a.net = haste;
+        a.calm = calm;
       }
       const {air} = a.spec;
       for (const observer of a.hidden || air ? this.actors : guards) {

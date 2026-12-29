@@ -12,7 +12,7 @@ import { REACH, type Stock } from './supplies';
 // the most for the way there, takes every crate it finds, gets out of the way
 // of whatever is stronger than itself, and tells its commander about all of it
 // simply by seeing it.
-const W = 18, H = 16, COLS = X*2/W, ROWS = Z*2/H;
+const COLS = Math.round(X/9), ROWS = Math.round(Z/8), W = X*2/COLS, H = Z*2/ROWS;
 // A sector is worth another look after so many seconds, and one that nobody
 // has ever seen counts as this old.
 const STALE = 45, UNKNOWN = 270;

@@ -28,10 +28,16 @@ const ruinAt = (kind: RuinKind, x: number, z: number, turn: number): Ruin => {
 };
 type Pair = readonly [x: number, z: number];
 
+// The layouts are drawn on a map 162 by 80 from its middle to its borders.
+// Everything in them moves apart to fill the map as it is now.
+const SPREAD = X/162;
+
 // A layout is authored for one half of the map. With `mirror` the hills,
 // woods, clearings and sites repeat through the centre, so both sides are fair.
 type Layout = {
   homes: readonly [Pair, Pair];
+  // How far from the middle the bases really stand, if it is not `OUT`.
+  out?: number;
   // Bridges from north to south. The river winds from one to the next.
   river?: readonly (readonly [x: number, z: number, wide?: 1])[];
   sites: readonly Pair[];
@@ -59,6 +65,29 @@ type Layout = {
 type Shape = readonly ['disc', x: number, z: number, radius: number]
   | readonly ['beam', x: number, z: number, x2: number, z2: number, radius: number]
   | readonly ['rect', x: number, z: number, x2: number, z2: number];
+
+// The bases stand near either end of the map, with room behind them for a
+// yard and the whole field in between. Whatever a layout has between them is
+// drawn out to match, and what it has behind them moves up. A place to hold in
+// the middle and the ways in along the border stay where they are.
+const OUT = 130;
+function widen(plan: Layout): Layout {
+  const {out = OUT, homes, sea} = plan;
+  const [west,east] = homes.map(([x]) => { const d = Math.abs(x); return d > 20 && d < out ? d : out; });
+  const far = (x: number) => {
+    const d = Math.abs(x), home = x < 0 ? west : east;
+    return Math.sign(x)*(d < home ? d*out/home : d < 162 ? out+(d-home)*(162-out)/(162-home) : d);
+  };
+  const move = <P extends readonly [number, ...unknown[]]>(p: P) => [far(p[0]),...p.slice(1)] as unknown as P;
+  const shape = (s: Shape): Shape => s[0] === 'disc' ? ['disc',far(s[1]),s[2],s[3]] :
+    s[0] === 'rect' ? ['rect',far(s[1]),s[2],far(s[3]),s[4]] : ['beam',far(s[1]),s[2],far(s[3]),s[4],s[5]];
+  return {
+    ...plan, homes:[move(homes[0]),move(homes[1])], river:plan.river?.map(move), sites:plan.sites.map(move), hills:plan.hills?.map(move),
+    chains:plan.chains?.map(([x,z,x2,z2,radius]) => [far(x),z,far(x2),z2,radius] as const), clearings:plan.clearings.map(move), woods:plan.woods.map(move),
+    lanes:plan.lanes?.map(lane => lane.map(move)), entries:plan.entries?.map(move), camps:plan.camps?.map(move), exit:plan.exit && move(plan.exit),
+    sea:sea && { basins:sea.basins.map(shape), lands:sea.lands?.map(shape), moorings:[move(sea.moorings[0]),move(sea.moorings[1])], gates:sea.gates?.map(move) },
+  };
+}
 
 // A wall of rock all the way round a place. Only aircraft get in.
 const ring = (x: number, z: number, wide = 17, thick = 4.8): [number, number, number, number, number][] => Array.from({ length:8 },(_,i) => {
@@ -168,7 +197,7 @@ export const layouts = {
   },
   // Bases in opposite corners with a broken ridge between them.
   corners: {
-    homes: [[-116,-36],[116,36]],
+    homes: [[-116,-44],[116,44]],
     sites: [[0,0],[-52,42],[52,-42]],
     chains: [[-36,-76,-20,-60,4.6],[-46,8,-22,22,4]],
     hills: [[-92,22,4],[-84,48,5],[-10,56,3.6],[-128,20,4.6],[-58,-30,3.6]],
@@ -247,7 +276,8 @@ export const layouts = {
   },
   // A channel from shore to shore. Causeways at either end carry the tanks.
   strait: {
-    homes: [[-96,-44],[96,44]],
+    homes: [[-96,-46],[96,46]],
+    out: 108,
     sites: [[0,-46],[0,46]],
     chains: [[-52,-74,-46,-56,4.2]],
     hills: [[-62,-36,4],[-28,-30,3.4],[30,-34,3.6],[62,-58,5],[-126,-62,5],[112,-34,4.4],[84,-64,4]],
@@ -271,6 +301,7 @@ export const layouts = {
   // Two islands with nothing but water between them.
   islands: {
     homes: [[-116,0],[116,0]],
+    out: 124,
     sites: [],
     hills: [[-140,-30,5],[-138,32,4.6],[-112,-38,3.8]],
     clearings: [[-100,-16],[-130,18],[-62,-34],[-58,30],[-24,0],[-10,-58],[-84,52]],
@@ -359,6 +390,7 @@ export const layouts = {
   // Works on four islands. Whoever wants them needs a fleet or wings.
   atoll: {
     homes: [[-122,0],[126,-4]],
+    out: 122,
     sites: [],
     hills: [[-146,-24,4.4],[-144,26,4.4],[148,20,4.4]],
     clearings: [[-104,14],[-104,-14],[-66,0],[-34,-18],[-30,24],[14,0],[56,6],[92,-30]],
@@ -415,28 +447,30 @@ export const SEA_W = SEA_X*2, SEA_H = SEA_Z*2;
 
 function depth(x: number, z: number, shape: Shape, turn: number, s: number) {
   const [kind,a,b,c,d = 0,r = 0] = shape as readonly [string, ...number[]];
-  const u = x*turn, v = z*turn*s;
-  if (kind === 'disc') return Math.hypot(u-a,v-b)-c;
+  const u = x*turn/SPREAD, v = z*turn*s/SPREAD;
+  if (kind === 'disc') return (Math.hypot(u-a,v-b)-c)*SPREAD;
   if (kind === 'rect') {
     const dx = Math.max(a-u,u-c), dz = Math.max(b-v,v-d);
-    return Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(0,Math.max(dx,dz));
+    return (Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(0,Math.max(dx,dz)))*SPREAD;
   }
   const vx = c-a, vz = d-b, t = clamp(((u-a)*vx+(v-b)*vz)/(vx*vx+vz*vz || 1),0,1);
-  return Math.hypot(u-a-vx*t,v-b-vz*t)-r;
+  return (Math.hypot(u-a-vx*t,v-b-vz*t)-r)*SPREAD;
 }
 
 function flood({basins,lands = []}: NonNullable<Layout['sea']>, mirror: boolean, s: number, start: number) {
   const map = new Float32Array(SEA_W*SEA_H), a = start%7, b = start%11, turns = mirror ? [1,-1] : [1];
+  // How far a coast this size may swing out. A pond keeps its shape.
+  const swing = basins.map(([kind,...n]) => kind === 'rect' ? 1 : Math.min(1,n[n.length-1]/26)*.8);
   for (let j=0;j<SEA_H;j++) for (let i=0;i<SEA_W;i++) {
     const x = i+.5-SEA_X, z = j+.5-SEA_Z;
     let sea = Infinity, land = Infinity;
+    // Bays and spits, the same on both halves of a mirrored map.
+    const u = mirror ? Math.abs(x) : x, v = mirror ? z*Math.sign(x || 1) : z, bay = 4.6*Math.sin(u*.043+a*1.7+.6*Math.sin(v*.03))*Math.cos(v*.036+b);
     for (const t of turns) {
-      for (const shape of basins) sea = Math.min(sea,depth(x,z,shape,t,s));
+      for (const [i,shape] of basins.entries()) sea = Math.min(sea,depth(x,z,shape,t,s)+bay*swing[i]);
       for (const shape of lands) land = Math.min(land,depth(x,z,shape,t,s));
     }
-    // Bays and spits, the same on both halves of a mirrored map.
-    const u = mirror ? Math.abs(x) : x, v = mirror ? z*Math.sign(x || 1) : z;
-    const wave = 1.7*Math.sin(u*.071+a)*Math.cos(v*.093+b)+1.05*Math.sin(u*.19+v*.13+b)+.5*Math.sin(u*.41-v*.37+a);
+    const wave = 1.7*Math.sin(u*.071+a)*Math.cos(v*.093+b)+1.15*Math.sin(u*.19+v*.13+b)+.5*Math.sin(u*.41-v*.37+a);
     map[j*SEA_W+i] = Math.max(sea,-land)+wave;
   }
   return map;
@@ -473,7 +507,8 @@ export class Field {
   readonly sites: Point[];
   readonly ridges: Ridge[] = [];
   readonly clearings: Point[];
-  readonly woods: { x: number; z: number; length: number; angle: number }[];
+  // `width` is how broad a wood is compared with one that stands by itself.
+  readonly woods: { x: number; z: number; length: number; angle: number; width: number }[];
   readonly lanes: Point[][];
   readonly entries: Point[];
   readonly camps: Point[];
@@ -489,8 +524,8 @@ export class Field {
 
   // A match saved before there was cover on the maps goes on without it.
   constructor(layout: LayoutName, readonly biome: Biome, readonly seed: number, flip = false, cover = true, posts?: Posts) {
-    const plan: Layout = layouts[layout], s = flip ? -1 : 1, roll = dice(seed || 1);
-    const at = (p: Pair): Point => ({x:p[0], z:p[1]*s || 0});
+    const plan = widen(layouts[layout]), s = flip ? -1 : 1, roll = dice(seed || 1);
+    const at = (p: Pair): Point => ({x:p[0]*SPREAD, z:p[1]*s*SPREAD || 0});
     const both = <V,>(list: readonly V[], turn: (v: V) => V) => plan.mirror ? [...list,...list.map(turn)] : [...list];
     const opposite = ([x,z]: Pair): Pair => [-x,-z];
     // Headquarters stand on the construction grid.
@@ -504,34 +539,146 @@ export class Field {
     this.clearings = both(plan.clearings,opposite).map(at);
     this.camps = (plan.camps ?? []).map(at);
     this.exit = plan.exit ? at(plan.exit) : null;
-    this.entries = (plan.entries ?? [[X-10,-40],[X-10,0],[X-10,40]] as Pair[]).map(at);
+    this.entries = (plan.entries ?? [[152,-40],[152,0],[152,40]] as Pair[]).map(at);
     this.woods = both(plan.woods,([x,z,length,angle]) => [-x,-z,length,angle] as const)
-      .map(([x,z,length,angle]) => ({x,z:z*s,length,angle:angle*s}));
+      .map(([x,z,length,angle]) => ({x:x*SPREAD,z:z*s*SPREAD,length:length*1.08,angle:angle*s,width:1}));
     // Hills give way to the tracks, so every lane is always open.
     this.lanes = plan.lanes ? plan.lanes.map(lane => lane.map(at)) :
       this.crossings.map(c => [this.fork(0,c),{x:c.x-6.5,z:c.z},{x:c.x+6.5,z:c.z},this.fork(1,c)]);
     this.pave();
-    const raise = (p: Ridge) => { if (!this.clips(p)) this.ridges.push(p); };
-    for (const [x,z,r] of both(plan.hills ?? [],([x,z,r]) => [-x,-z,r] as const))
-      raise({x,z:z*s,radius:r,rank:'hill'});
-    const chain = (list: NonNullable<Layout['chains']>, turn: number, rand: () => number) => {
-      for (const [x,z,x2,z2,r] of list) {
-        const length = Math.hypot(x2-x,z2-z), n = Math.max(1,Math.round(length/(r*1.12)));
-        for (let i=0;i<=n;i++) {
-          const t = i/n, sway = i && i < n ? (rand()-.5)*r*.44 : 0;
-          raise({
-            x:turn*(x+(x2-x)*t-(z2-z)/(length || 1)*sway), z:turn*s*(z+(z2-z)*t+(x2-x)/(length || 1)*sway),
-            radius:r*(.86+rand()*.26), rank:'range',
-          });
-        }
+    this.uplift(plan,s);
+    if (posts) this.settle(posts,dice(seed*29+3));
+    this.grow(dice(seed*23+11),!!plan.mirror);
+    if (cover) this.furnish(dice(seed*17+5),!!plan.mirror);
+  }
+
+  // Mountains rise where the layout has its chains and hills. No chain is an
+  // even wall: it bends, swells into peaks, sends spurs down into the plain
+  // and leaves scree at its foot. A hill is a few tops grown together. Both
+  // halves of a fair map roll the same dice.
+  private uplift(plan: Layout, s: number) {
+    const {seed} = this, [own,foe] = plan.homes, turns = plan.mirror ? [1,-1] : [1];
+    const level = !plan.mirror && own[1] === foe[1] && own[0] === -foe[0];
+    const face = (x: number) => level && x > 0 ? -1 : 1;
+    const same = (x: number, z: number) => dice(1+Math.floor(Math.abs(Math.abs(x)*977+z*131+seed*41)));
+    const raise = (x: number, z: number, radius: number, rank: Ridge['rank'], gap = 0) => {
+      const p: Ridge = { x, z, radius, rank };
+      if (this.clips(p,gap)) return false;
+      this.ridges.push(p);
+      return true;
+    };
+    const scree = (rand: () => number, x: number, z: number, from: number, turn: number, hand: number) => {
+      for (let n=Math.floor(rand()*2.6);n--;) {
+        const a = turn+(rand()-.5)*1.1*hand, radius = 1.05+rand()*.75, d = from+radius+rand()*1.4;
+        raise(x+Math.sin(a)*d,z+Math.cos(a)*d,radius,'rock',2.4);
       }
     };
-    // Both halves roll the same dice, so a mirrored wall is a true mirror.
-    const wall = 1+Math.floor(roll()*1e9);
-    chain(plan.chains ?? [],1,dice(wall));
-    if (plan.mirror) chain(plan.chains ?? [],-1,dice(wall));
-    if (posts) this.settle(posts,dice(seed*29+3));
-    if (cover) this.furnish(dice(seed*17+5),!!plan.mirror);
+    for (const [px,pz,size] of plan.hills ?? []) for (const turn of turns) {
+      const rand = same(px,pz), hand = face(px), x = px*turn*SPREAD, z = pz*turn*s*SPREAD, main = size*(1.02+rand()*.18);
+      // The mirror image of a direction, for the other half or another side.
+      const way = (a: number) => Math.atan2(Math.sin(a)*turn*hand,Math.cos(a)*turn*s);
+      const start = rand()*6.283, tops = 1+Math.floor(rand()*2.2);
+      // Fewer of them than there used to be, but whole ones.
+      if (rand() < .26 || !raise(x,z,main,'hill')) continue;
+      for (let i=0,a=start;i<tops;i++,a+=1.5+rand()*1.2) {
+        const radius = main*(.46+rand()*.3), d = main+radius*(.15+rand()*.3), b = way(a);
+        raise(x+Math.sin(b)*d,z+Math.cos(b)*d,radius,radius < 2 ? 'rock' : 'hill',2.4);
+      }
+      scree(rand,x,z,main,way(start-1.4),turn*hand*s);
+    }
+    for (const [ax,az,bx,bz,size] of plan.chains ?? []) for (const turn of turns) {
+      const rand = same(ax+bx,az+bz), hand = face(ax+bx), dx = (bx-ax)*SPREAD, dz = (bz-az)*SPREAD, length = Math.hypot(dx,dz) || 1;
+      const n = Math.max(1,Math.round(length/(size*.95))), phase = rand()*6.283, bow = (rand()-.5)*Math.min(length*.17,size*2.4);
+      const put = (t: number, off: number): Pair => [turn*(ax*SPREAD+dx*t-dz/length*off),turn*s*(az*SPREAD+dz*t+dx/length*off)];
+      for (let i=0;i<=n;i++) {
+        const t = i/n, run = t*length;
+        const sway = (bow*Math.sin(Math.PI*t)+size*.3*Math.sin(run*.23+phase)*Math.min(1,4*t,4-4*t))*hand;
+        const radius = size*(.8+.3*Math.abs(Math.sin(run*.12+phase*1.7))+rand()*.12);
+        const [x,z] = put(t,sway), up = raise(x,z,radius,'range');
+        const spur = rand() < .3, side = (rand() < .5 ? -1 : 1)*hand, low = size*(.42+rand()*.3), far = rand();
+        if (!up || !spur) continue;
+        const d = radius+low*(.1+far*.35), [u,v] = put(t+(far-.5)*low/length,sway+side*d);
+        if (!raise(u,v,low,low < 2 ? 'rock' : 'range',2.8)) continue;
+        if (far < .5) continue;
+        const less = low*(.5+far*.2), [p,q] = put(t+(.5-far)*low/length,sway+side*(d+low+less*.3));
+        raise(p,q,less,'rock',2.8);
+      }
+    }
+    // Here and there a spur of the country outside reaches in over the border.
+    const rand = dice(seed*31+17), around = 4*(X+Z);
+    for (let walk=rand()*30;walk<around;walk+=38+rand()*76) {
+      const radius = 3+rand()*4.4, deep = rand()*2.4-1, size = .5+rand()*.25, slide = (rand() < .5 ? -1 : 1)*(radius+size*2), long = 2*X, tall = 2*Z;
+      const edge = (at: number, inward: number): Pair => at < long ? [at-X,-Z+inward] : at < long+tall ? [X-inward,at-long-Z] : at < 2*long+tall ? [X-(at-long-tall),Z-inward] : [-X+inward,Z-(at-2*long-tall)];
+      const [x,z] = edge(walk,deep);
+      if (plan.mirror ? x > 0 || !x && z > 0 : level && x > 0) continue;
+      for (const [u,v] of [[1,1],...plan.mirror ? [[-1,-1]] : level ? [[-1,1]] : []]) {
+        if (!raise(x*u,z*v,radius,'range',4)) continue;
+        const [p,q] = edge(Math.max(1,Math.min(around-1,walk+slide)),deep*.3);
+        raise(p*u,q*v,radius*size,'range',4);
+      }
+    }
+  }
+
+  // Woods stand where the ground is damp and out of the wind: along a river,
+  // behind a beach and at the foot of the mountains. Deserts keep them to the
+  // water.
+  private grow(rand: () => number, mirror: boolean) {
+    const {homes,ridges,woods,biome} = this, level = !mirror && homes[0].z === homes[1].z && homes[0].x === -homes[1].x;
+    const near = (p: Point, gap: number) => woods.some(w => {
+      const u = Math.cos(w.angle), v = Math.sin(w.angle), t = clamp((p.x-w.x)*u+(p.z-w.z)*v,-w.length,w.length);
+      return dist2({ x:w.x+t*u, z:w.z+t*v },p) < gap*gap;
+    });
+    const add = (x: number, z: number, length: number, angle: number, width: number) => {
+      if (full()) return;
+      const spots = [[x,z,angle],...mirror ? [[-x,-z,angle]] : level ? [[-x,z,-angle]] : []];
+      for (const [u,v,a] of spots) {
+        if (this.blocked({ x:u, z:v, radius:2.4 },1.2) || near({ x:u, z:v },length*.6+7) || homes.some(h => dist2(h,{ x:u, z:v }) < 38**2)) return;
+        woods.push({ x:u, z:v, length, angle:a, width });
+      }
+    };
+    const dry = biome === 'desert';
+    // The forest outside reaches in over the border in places.
+    const rim = (p: Point, length: number, angle: number, width: number) => {
+      if (!this.blocked({ ...p, radius:1.6 },1) && !homes.some(h => dist2(h,p) < 30**2)) woods.push({ ...p, length, angle, width });
+    };
+    // Half of those that stand anywhere at all make way for them.
+    const half = mirror ? woods.length >> 1 : 0, keep = woods.map(() => rand() < .56);
+    woods.splice(0,woods.length,...woods.filter((w,i) => {
+      if (mirror) return keep[i%half];
+      const twin = level ? woods.findIndex(v => Math.abs(v.x+w.x) < .1 && Math.abs(v.z-w.z) < .1) : i;
+      return keep[twin < 0 ? i : Math.min(i,twin)];
+    }));
+    // Room for the armies comes first: only so much of the map is forest.
+    const most = { jungle:.043, plains:.04, snow:.05, desert:.03 }[biome]*(this.sea ? .55 : 1)*4*X*Z;
+    const full = () => woods.reduce((sum,w) => sum+(Math.abs(w.x) > X-7 || Math.abs(w.z) > Z-7 ? 0 : w.length*w.width*12),0) > most;
+    for (let walk=rand()*20;walk<4*(X+Z);walk+=(dry ? 95 : 56)+rand()*62) {
+      const length = 4+rand()*7, width = .55+rand()*.45, inward = 4.2+rand()*1.6, along = walk%(2*(X+Z)), far = walk > 2*(X+Z) ? -1 : 1;
+      const p = along < 2*X ? { x:(along-X)*far, z:(inward-Z)*far } : { x:(X-inward)*far, z:(along-2*X-Z)*far };
+      if (mirror && p.x > 0 || level && p.x > 0) continue;
+      const angle = along < 2*X ? 0 : Math.PI/2;
+      rim(p,length,angle,width);
+      if (mirror) rim({ x:-p.x, z:-p.z },length,angle,width); else if (level) rim({ x:-p.x, z:p.z },length,-angle,width);
+    }
+    // Along the river, now on one bank and now on the other.
+    if (this.crossings.length) for (let z=-Z+6;z<Z-6;z+=11+rand()*12) {
+      if (this.crossed(z,7)) continue;
+      const side = rand() < .5 ? -1 : 1, lean = this.course(z+3)-this.course(z-3);
+      add(this.course(z)+side*(this.shore(z)+7.5+rand()*2.5),z,5+rand()*4,Math.atan2(6,lean),.8+rand()*.3);
+    }
+    if (this.sea) for (let i=0,n=0;i<260 && n<(dry ? 7 : 5);i++) {
+      const x = (rand()*2-1)*(X-8), z = (rand()*2-1)*(Z-8), d = this.bank(x,z);
+      if (d < 9.5 || d > 15) continue;
+      const e = 2, gx = this.bank(x+e,z)-this.bank(x-e,z), gz = this.bank(x,z+e)-this.bank(x,z-e), before = woods.length;
+      add(x,z,4.5+rand()*4,Math.atan2(gx,-gz),.7+rand()*.3);
+      if (woods.length > before) n++;
+    }
+    // At the foot of rock, mostly on the side out of the sun.
+    const feet = ridges.filter(r => r.rank !== 'rock' && r.radius > 3 && (r.x <= 0 || !mirror && !level));
+    for (let n=0;n<70 && feet.length && !dry;n++) {
+      const r = feet[Math.floor(rand()*feet.length)];
+      const a = .8+(rand()-.5)*3.4, length = 4+rand()*4.5, d = r.radius+4.6+rand()*2;
+      add(r.x+Math.sin(a)*d,r.z+Math.cos(a)*d,length,-a,.75+rand()*.4);
+    }
   }
 
   // Find room for posts the map was not drawn with. Those it does have come
@@ -644,13 +791,13 @@ export class Field {
       solid.push({ x:m.x, z:m.z, radius:m.radius+SIDE });
       for (const turn of m.ramps) solid.push({ x:m.x+Math.sin(turn)*(m.radius+5), z:m.z+Math.cos(turn)*(m.radius+5), radius:3.4 });
     };
-    const goal = mirror || level ? 2 : 3;
+    const goal = mirror || level ? 3 : 5;
     for (let n=0;n<goal;n++) {
       let best: [Mound, Mound | null] | null = null, score = -Infinity;
       for (let i=0;i<340;i++) {
         const p = spot(), way = near(p);
         if (way.gap < 9 || way.gap > 26 || home(p) < 34 || mounds.some(m => dist2(m,p) < 46**2)) continue;
-        const radius = 5.2+rand()*2, turn = heading(p,way.at)+(rand()-.5)*.9, turns = [turn,turn+Math.PI*(.75+rand()*.5)];
+        const radius = 5.4+rand()*2.9, turn = heading(p,way.at)+(rand()-.5)*.9, turns = [turn,turn+Math.PI*(.75+rand()*.5)];
         const m = raise(p.x,p.z,radius,turns);
         if (!m) continue;
         const q = twin(p), other = q && dist2(p,q) > 40**2 ? raise(q.x,q.z,radius,turns.map(t => mirror ? t+Math.PI : -t)) : null;
@@ -678,11 +825,13 @@ export class Field {
       return true;
     };
     // Where everything comes down one road, the open country gets its share.
-    const spread = roads.length === 1 && !this.wet ? 3 : 1, wanted = (mirror || level ? 8 : 15)+(spread > 1 ? 6 : 0);
-    for (let i=0,n=0;i<900 && n<wanted;i++) {
+    // They have come off the mountains, so most lie within sight of one, the
+    // biggest in the middle.
+    const spread = this.lanes.length === 1 && !this.wet ? 3 : 1, wanted = (mirror || level ? 7 : 14)+(spread > 1 ? 5 : 0), peaks = ridges.filter(r => r.rank !== 'rock');
+    for (let i=0,n=0;i<1400 && n<wanted;i++) {
       const p = spot(), way = near(p);
-      if (way.gap < 4 || way.gap > 17*spread || home(p) < 26) continue;
-      const count = 2+Math.floor(rand()*3), sizes = Array.from({length:count},() => 1.15+rand()*1.1), turn = heading(p,way.at)+(rand()-.5)*1.3;
+      if (way.gap < 4 || way.gap > 19*spread || home(p) < 28 || n%4 && peaks.length && i < 1000 && !peaks.some(r => dist2(r,p) < (r.radius+15)**2)) continue;
+      const count = 2+Math.floor(rand()*3), sizes = Array.from({length:count},(_,k) => (k === count >> 1 ? 1.75 : 1.05)+rand()*.75), turn = heading(p,way.at)+(rand()-.5)*1.3;
       const line = (o: Point, angle: number) => {
         let d = 0;
         return sizes.map((radius,k) => {
@@ -693,12 +842,31 @@ export class Field {
       };
       if (both(p,turn,line,list => { ridges.push(...list.map(r => ({ ...r, rank:'rock' as const }))); })) n++;
     }
-    // Ruins stand by the tracks and around the places worth fighting for.
-    for (let i=0,n=0;i<900 && n<(mirror || level ? 6 : 11)+(spread > 1 ? 4 : 0);i++) {
-      const p = spot(), way = near(p), kind = RUIN_KINDS[n % RUIN_KINDS.length];
-      if (way.gap < 4 || way.gap > 13*spread || home(p) < 27 || ruins.some(r => dist2(r,p) < 20**2)) continue;
-      const turn = kind === 'house' ? Math.round(rand()*4)*Math.PI/2+(rand()-.5)*.5 : heading(p,way.at)+(rand() < .5 ? Math.PI/2 : 0)+(rand()-.5)*.6;
-      if (both(p,turn,(o,angle) => ruinAt(kind,o.x,o.z,angle).patches,(_list,o,angle) => { ruins.push(ruinAt(kind,o.x,o.z,angle)); })) n++;
+    // Ruins. People lived in hamlets by the road: a few houses round a yard
+    // with a piece of its wall and what they left behind. Between them stand
+    // checkpoints, and wrecks lie where they were hit, right by the track.
+    const ruin = (kind: RuinKind, p: Point, turn: number) => both(p,turn,(o,angle) => ruinAt(kind,o.x,o.z,angle).patches,(_list,o,angle) => { ruins.push(ruinAt(kind,o.x,o.z,angle)); });
+    const half = mirror || level, hamlets: Point[] = [];
+    for (let i=0;i<700 && hamlets.length<(half ? 2 : 4);i++) {
+      const p = spot(), way = near(p);
+      if (way.gap < 7 || way.gap > 12*spread || home(p) < 36 || hamlets.some(h => dist2(h,p) < 52**2) || twin(p) && dist2(p,twin(p)!) < 30**2) continue;
+      // The first house faces the road. The others stand behind and beside it.
+      const turn = heading(p,way.at)+(rand()-.5)*.3, side = rand() < .5 ? -1 : 1, away = (along: number, back: number): Point =>
+        ({ x:p.x+Math.cos(turn)*along*side-Math.sin(turn)*back, z:p.z-Math.sin(turn)*along*side-Math.cos(turn)*back });
+      if (!ruin('house',p,turn)) continue;
+      hamlets.push(p);
+      let more = 0;
+      for (const [along,back,kind] of [[11.5,1.5,'house'],[4.5,11.5,'house'],[-10.5,2,'wall'],[14.5,11,'crates'],[-8,11,'wall']] as const) {
+        const q = away(along+(rand()-.5)*1.6,back+(rand()-.5)*1.6);
+        if (more < 3+(i&1) && ruin(kind,q,turn+(kind === 'house' ? (rand()-.5)*.4 : kind === 'wall' ? Math.PI/2+(rand()-.5)*.4 : rand()*3))) more++;
+      }
+    }
+    const single = ['wreck','crates','wall','wreck','house'] as const;
+    for (let i=0,n=0;i<900 && n<(half ? 5 : 9)+(spread > 1 ? 4 : 0);i++) {
+      const p = spot(), way = near(p), kind = single[n % single.length];
+      if (way.gap < 4 || way.gap > (kind === 'wreck' ? 6 : 13)*spread || home(p) < 28 || ruins.some(r => dist2(r,p) < 21**2)) continue;
+      const turn = heading(p,way.at)+(kind === 'house' ? 0 : rand() < .5 ? Math.PI/2 : 0)+(rand()-.5)*.6;
+      if (ruin(kind,p,turn)) n++;
     }
   }
 
@@ -717,7 +885,9 @@ export class Field {
     if (z >= last.z) return last.x-4*(1-Math.cos(Math.max(0,z-last.z-flat(last))*.07));
     const i = list.findIndex(c => c.z >= z), a = list[i-1], b = list[i];
     const from = a.z+flat(a), to = b.z-flat(b);
-    return a.x+(b.x-a.x)*ease(clamp((z-from)/Math.max(1,to-from),0,1));
+    // On the way it swings out to one side and then to the other.
+    const t = clamp((z-from)/Math.max(1,to-from),0,1);
+    return a.x+(b.x-a.x)*ease(t)+Math.min(4.6,Math.max(0,to-from)*.1)*Math.sin(t*6.283)*Math.sin(t*3.1416);
   }
 
   // Half the width of the water. It opens into a basin between two bridges.
@@ -759,16 +929,27 @@ export class Field {
     return Math.sign(this.homes[side ? 0 : 1].x-this.homes[side].x) || (side ? -1 : 1);
   }
 
-  // Tracks wander between the points they must connect.
+  // Tracks wander between the points they must connect. They take a corner in
+  // a wide curve, as anything with wheels does, and meet a bridge head on.
   private pave() {
-    const line = (a: Point, b: Point, width: number, phase: number, swing: number) => {
-      const length = Math.hypot(b.x-a.x,b.z-a.z);
+    const line = (stops: Point[], width: number, phase: number) => {
+      const way: Point[] = [stops[0]], span = (a: Point, b: Point) => Math.sqrt(dist2(a,b));
+      for (let i=1;i<stops.length;i++) {
+        const a = stops[i-1], b = stops[i], c = stops[i+1];
+        if (!c) { way.push(b); break; }
+        const d = Math.min(20,span(a,b)*.46), e = Math.min(20,span(b,c)*.46), from = span(a,b) || 1, to = span(b,c) || 1;
+        const p = { x:b.x+(a.x-b.x)/from*d, z:b.z+(a.z-b.z)/from*d }, q = { x:b.x+(c.x-b.x)/to*e, z:b.z+(c.z-b.z)/to*e };
+        for (let k=0;k<=8;k++) { const t = k/8, u = 1-t; way.push({ x:u*u*p.x+2*u*t*b.x+t*t*q.x, z:u*u*p.z+2*u*t*b.z+t*t*q.z }); }
+      }
+      const length = way.reduce((sum,p,i) => i ? sum+span(way[i-1],p) : 0,0);
       if (length < 2) return;
       const n = Math.ceil(length/1.1), points: Point[] = [];
-      for (let i=0;i<=n;i++) {
-        const t = i/n, fade = Math.min(1,t*5,(1-t)*5);
-        const off = fade*swing*(Math.sin(t*length*.13+phase)+.45*Math.sin(t*length*.31+phase*2.3));
-        const p = {x:a.x+(b.x-a.x)*t-(b.z-a.z)/length*off, z:a.z+(b.z-a.z)*t+(b.x-a.x)/length*off};
+      for (let i=0,k=1,done=0;i<=n;i++) {
+        const run = length*i/n;
+        while (k < way.length-1 && done+span(way[k-1],way[k]) < run) done += span(way[k-1],way[k++]);
+        const a = way[k-1], b = way[k], step = span(a,b) || 1, t = Math.min(1,(run-done)/step), fade = Math.min(1,run/12,(length-run)/12);
+        const off = fade*(1.2*Math.sin(run*.13+phase)+.5*Math.sin(run*.31+phase*2.3)+1.5*Math.sin(run*.052+phase*1.4));
+        const p = { x:a.x+(b.x-a.x)*t-(b.z-a.z)/step*off, z:a.z+(b.z-a.z)*t+(b.x-a.x)/step*off };
         if (!this.sea || this.bank(p.x,p.z) > 1.5) points.push(p);
       }
       if (points.length) this.roads.push({points,width});
@@ -779,13 +960,17 @@ export class Field {
         const home = this.homes[side], d = Math.hypot(next.x-home.x,next.z-home.z) || 1;
         return {x:home.x+(next.x-home.x)/d*7, z:home.z+(next.z-home.z)/d*7};
       };
-      const stops = [gate(0,lane[0]),...lane,gate(1,lane[lane.length-1])];
-      for (let j=1;j<stops.length;j++) {
-        const a = stops[j-1], b = stops[j];
+      let run = [gate(0,lane[0])];
+      for (const [j,p] of [...lane,gate(1,lane[lane.length-1])].entries()) {
+        const a = run[run.length-1], c = this.crossings.find(c => Math.abs(a.z-c.z)+Math.abs(p.z-c.z) < .1 && (a.x-c.x)*(p.x-c.x) < 0);
+        if (!c) { run.push(p); continue; }
         // A bridge deck brings its own surface.
-        if (this.crossings.some(c => Math.abs(a.z-c.z)+Math.abs(b.z-c.z) < .1 && (a.x-c.x)*(b.x-c.x) < 0)) continue;
-        line(a,b,width,a.z*.21+j*1.7+1.3,1.15);
+        const out = Math.sign(a.x-c.x)*9;
+        run.splice(-1,0,{ x:a.x+out, z:a.z });
+        line(run,width,a.z*.21+j*1.7+1.3);
+        run = [p,{ x:p.x-out, z:p.z }];
       }
+      line(run,width,run[0].z*.21+i*1.7+3);
     });
   }
 
@@ -800,7 +985,7 @@ export class Field {
     const r = p.radius+gap;
     if (this.wet && this.bank(p.x,p.z) < r+2) return true;
     if (this.crossings.some(c => Math.abs(p.x-c.x) < r+11 && Math.abs(p.z-c.z) < this.span(c)+r)) return true;
-    if (this.homes.some(h => Math.abs(p.x-h.x) < r+21*yard && Math.abs(p.z-h.z) < r+20*yard)) return true;
+    if (this.homes.some(h => Math.abs(p.x-h.x) < r+26*yard && Math.abs(p.z-h.z) < r+24*yard)) return true;
     if (this.sites.some(s => dist2(s,p) < (r+SITE_RADIUS+1)**2)) return true;
     if (this.camps.some(c => dist2(c,p) < (r+9)**2)) return true;
     if (this.entries.some(e => dist2(e,p) < (r+6)**2)) return true;

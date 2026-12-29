@@ -1,4 +1,4 @@
-import { CELL, CHARGES, GUARD, SITE_RADIUS, X, Z, artillery, clamp, dist2, isAA, isShip, type Point } from './arsenal';
+import { CELL, CHARGES, GUARD, SITE_RADIUS, X, Z, artillery, clamp, dist2, isAA, isShip, type Base, type Point } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, canHit, ready, seenBy, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
@@ -49,6 +49,8 @@ const middle = (units: Actor[]): Point => ({ x:units.reduce((n,a) => n+a.x,0)/un
 // the same rules as the player, see steward.ts. Without one it sends columns
 // from the edge.
 export class Enemy {
+  // Buildings it has found no room for, and until when it does not look again.
+  readonly cramped = new Map<Base, number>();
   wave = 0;
   choice = 0;
   // Small attacks so far, and scouts sent out.

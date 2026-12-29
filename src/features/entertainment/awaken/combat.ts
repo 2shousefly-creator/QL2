@@ -5,10 +5,10 @@ import {
 import type { Leg } from './aviation';
 import { provoke, type Grudge } from './garrison';
 import { footprint } from './contacts';
-import { uphill, wallOf } from './sight';
+import { submerged, uphill, wallOf } from './sight';
 import { timeFor, travel } from './ballistics';
 import { CLIMB, airtime, poseOf } from './warhead';
-import { alive, aimHeight, canHit, elevation, flight, ready, seenBy, STEP, strikes, submerged, visible, type Actor, type Battle, type Shot } from './battle';
+import { alive, aimHeight, canHit, elevation, flight, ready, seenBy, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 // What the crew of a further weapon is up to. It turns relative to the hull.
@@ -57,7 +57,7 @@ export const combatState = (kind: Kind, s: Profile) => ({
 // from these values.
 export const laterState = (kind: Kind, s: Profile) => ({
   // From 0 on the march to 1 once kneeling, prone or with the barrel up.
-  posture: 0, movedAt: -Infinity, wading: false,
+  posture: 0, movedAt: -Infinity, wading: false, wooded: false,
   // Height of the ground below, and which armies see it against the sky.
   ground: 0, oldGround: 0, spotted: 0,
   // Whether the line to the current target is free, and when it last was.

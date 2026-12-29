@@ -56,6 +56,28 @@ const drab = new T.Color(1.2,1.18,1.1);
 // the player are the lit ones and shadows fall away behind each unit.
 const UP = new T.Vector3(0,1,0);
 const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
+const SUNWARD = new T.Vector3(SUN_X,SUN_Y,SUN_Z).normalize();
+// How far past the edges of the picture shadows are worked out. Tall things
+// that stand below the lower edge still show their tops.
+const SPARE = 3;
+
+// How the shadow map lies in the light of the sun: two axes across the rays,
+// turned so that the picture on the ground, `w` by `d`, fills most of it. No
+// sample goes to waste on ground that nobody sees.
+function layShadow(w: number, d: number) {
+  const a = new T.Vector3().crossVectors(UP,SUNWARD).normalize(), b = new T.Vector3().crossVectors(SUNWARD,a);
+  let best = Infinity;
+  const across = new T.Vector3(), along = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3();
+  const span = (v: T.Vector3) => Math.abs(v.x)*w+Math.abs(v.z)*d;
+  for (let i=0;i<45;i++) {
+    const t = i*Math.PI/90, c = Math.cos(t), s = Math.sin(t);
+    x.copy(a).multiplyScalar(c).addScaledVector(b,s);
+    y.copy(b).multiplyScalar(c).addScaledVector(a,-s);
+    const area = Math.max(span(x),span(y))**2+span(x)*span(y);
+    if (area < best) { best = area; across.copy(x); along.copy(y); }
+  }
+  return { across, along };
+}
 
 // Soft sky for reflections on steel, glass and glossy paint. It is filtered
 // once at start, so no image has to be downloaded for it.
@@ -106,6 +128,8 @@ export class Battlefield {
   private firing = new Map<Actor, Shot[]>();
   private camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200);
   private sun = new T.DirectionalLight();
+  // How the shadow map lies, for the shape the screen has now.
+  private lay: ReturnType<typeof layShadow> & { shape: number } | null = null;
   private landscape: Canyon;
   private vfx: Effects;
   private warheads: Warheads;
@@ -151,11 +175,11 @@ export class Battlefield {
     sun.intensity = light.power;
     sun.castShadow = true;
     // Phones keep the smaller shadow map to protect their fill rate.
-    const detail = window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048;
+    const detail = window.matchMedia('(pointer: coarse)').matches ? 1536 : 2048;
     sun.shadow.mapSize.set(detail, detail);
-    sun.shadow.bias = -.00045;
-    sun.shadow.normalBias = .035;
-    sun.shadow.radius = 2.25;
+    sun.shadow.bias = -.00032;
+    sun.shadow.normalBias = .03;
+    sun.shadow.radius = 1.7;
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
@@ -170,7 +194,7 @@ export class Battlefield {
     this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
     this.wakes.surges(this.landscape.shared.noise);
     this.emphasis = new Emphasis(this.scene,lift);
-    const dusk = new T.ShadowMaterial({ color: 0x140d18, opacity: light.shade, depthWrite: false });
+    const dusk = new T.ShadowMaterial({ color: 0x050b24, opacity: light.shade, depthWrite: false });
     // Low down, the plane over the plain already covers the foot of a hill.
     const slopes = dusk.clone();
     slopes.onBeforeCompile = shader => {
@@ -216,7 +240,7 @@ export class Battlefield {
       if (!paint) {
         paint = skinMaterial(skin,side,this.bones.map);
         paint.envMap = this.sky.texture;
-        paint.envMapIntensity = .5;
+        paint.envMapIntensity = .42;
         if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
         this.paints.set(id,paint);
       }
@@ -416,7 +440,8 @@ export class Battlefield {
     }
     const v = this.view;
     const now = b.time + delay;
-    this.landscape.update(b, now);
+    const deep = v.height/v.scale/2/SIN+3;
+    this.landscape.update(b, now, v.z-deep, v.z+deep);
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
     this.furrows.update(now);
@@ -469,15 +494,20 @@ export class Battlefield {
     cam.updateProjectionMatrix();
 
     const sun = this.sun;
-    const half = Math.ceil(Math.hypot(cam.right, cam.top / SIN)) + 3;
-    const q = half * 2 / sun.shadow.mapSize.x;
-    const sx = Math.round(v.x / q) * q, sz = Math.round(v.z / q) * q;
-    sun.target.position.set(sx, 0, sz);
-    sun.position.set(sx + SUN_X, SUN_Y, sz + SUN_Z);
-    const shadow = sun.shadow.camera;
-    if (shadow.right !== half) {
-      shadow.right = shadow.top = half;
-      shadow.bottom = shadow.left = -half;
+    const shape = Math.round(v.width/v.height*50)/50, shadow = sun.shadow.camera;
+    if (this.lay?.shape !== shape) {
+      this.lay = { ...layShadow(cam.right,cam.top/SIN), shape };
+      shadow.up.copy(this.lay.along);
+    }
+    const {across,along} = this.lay, w = cam.right+SPARE, d = cam.top/SIN+SPARE;
+    const wide = Math.ceil(Math.abs(across.x)*w+Math.abs(across.z)*d), tall = Math.ceil(Math.abs(along.x)*w+Math.abs(along.z)*d);
+    // Moved by whole samples, or the edges of the shadows would crawl.
+    const step = (axis: T.Vector3, half: number) => { const q = half*2/sun.shadow.mapSize.x, at = axis.x*v.x+axis.z*v.z; return Math.round(at/q)*q-at; };
+    sun.target.position.set(v.x,0,v.z).addScaledVector(across,step(across,wide)).addScaledVector(along,step(along,tall));
+    sun.position.set(SUN_X,SUN_Y,SUN_Z).add(sun.target.position);
+    if (shadow.right !== wide || shadow.top !== tall) {
+      shadow.right = wide; shadow.left = -wide;
+      shadow.top = tall; shadow.bottom = -tall;
       shadow.updateProjectionMatrix();
     }
 

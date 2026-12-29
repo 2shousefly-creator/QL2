@@ -449,9 +449,8 @@ export class Commander {
     else { this.audio.ping(); this.b.notify('Đang nạp ' + WARHEAD.name[a.faction]); }
     this.refresh();
   }
-  unload() {
-    if (this.silo) this.b.unload(this.silo);
-    this.audio.ping();
+  unload(a = this.silo) {
+    if (a && this.b.unload(a)) { this.audio.ping(); this.b.notify(`Đã hủy nạp • Hoàn ${WARHEAD.cost} tiếp tế, ${WARHEAD.qs} QS`); }
     this.refresh();
   }
   // Takes back the last one ordered, from the longest line.

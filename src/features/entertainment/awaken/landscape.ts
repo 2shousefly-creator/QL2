@@ -81,25 +81,24 @@ export class Landscape {
       const point = (along: number, across: number, radius: number): Patch => ({
         x:wood.x+along*u-across*v, z:wood.z+along*v+across*u, radius,
       });
-      const patches: Patch[] = [];
-      const steps = Math.ceil(wood.length/1.7);
+      // As broad as it is ragged: a wood has bays, tongues that reach out into
+      // the open and here and there a gap where nothing grows.
+      const patches: Patch[] = [], steps = Math.max(2,Math.ceil(wood.length/2.1)), ragged = rand()*6.28;
       for (let i=-steps;i<=steps;i++) {
-        const t = i/steps, w = 1-t*t;
-        const across = bend*w + 1.06*Math.sin(t*3.6+phase) + (rand()-.5)*.82;
-        const radius = 1.65 + 1.11*w + rand()*.94;
-        const patch = point(t*wood.length,across,radius);
-        if (!free(patch)) continue;
-        patches.push(patch);
-        if (rand() < .36) {
-          const offshoot = point(t*wood.length+.4,across+(rand()<.5 ? -1 : 1)*radius,1.15+rand());
-          if (free(offshoot)) patches.push(offshoot);
+        const t = i/steps, w = Math.sqrt(1-t*t*.94), middle = bend*w+1.1*Math.sin(t*3.6+phase);
+        const above = (1.3+2.9*w*(.66+.34*Math.sin(t*wood.length*.42+ragged)))*wood.width, below = (1.3+2.9*w*(.66+.34*Math.sin(t*wood.length*.37+ragged*2.3+1)))*wood.width;
+        for (let v=middle-below+rand()*.7;v<middle+above;v+=2.15+rand()*.5) {
+          const rim = Math.min(v-middle+below,middle+above-v), radius = 1.35+.32*Math.min(2.6,rim)+rand()*.75;
+          if (rand() < .07) continue;
+          const patch = point(t*wood.length+(rand()-.5)*1.1,v,radius);
+          if (free(patch)) patches.push(patch);
         }
       }
       if (!patches.length) continue;
       // A small outcrop beside some belts. It keeps clear of every other
       // hill, so it can never close a passage.
       if (rocky && rand() < .45) {
-        const hill = point((rand()-.5)*wood.length,(rand()<.5 ? -1 : 1)*(5.2+rand()*1.4)+bend,1.7+rand()*.8);
+        const hill = point((rand()-.5)*wood.length,(rand()<.5 ? -1 : 1)*(6.6+rand()*1.6)*wood.width+bend,1.7+rand()*.8);
         if (!field.blocked(hill,1) && !this.nearRidge(hill,hill.radius+7) &&
             !patches.some(p => dist2(p,hill) < (p.radius+hill.radius-.44)**2)) this.ridges.push({ ...hill, rank:'rock' });
       }
@@ -124,13 +123,23 @@ export class Landscape {
   // A free lane stays open on every side, so they never close a passage.
   // They roll their own dice and leave the woods of a saved match alone.
   private scatter(rand: () => number) {
-    const spots: Patch[] = [];
-    for (let i=0;i<LOOKS[this.field.biome].flora.solo;i++) {
+    const spots: (Patch & { gap: number })[] = [], {field} = this, a = rand()*6.28, b = rand()*6.28;
+    // Trees are thick round woods, water and rock and get fewer the further
+    // out one goes, until the open plain has none for a long way.
+    const shelter = (p: Point) => {
+      let d = 40;
+      for (const g of this.groves) for (const q of g.patches) d = Math.min(d,Math.sqrt(dist2(q,p))-q.radius);
+      for (const r of this.ridges) if (r.rank !== 'rock') d = Math.min(d,Math.sqrt(dist2(r,p))-r.radius+2);
+      return field.wet ? Math.min(d,Math.max(0,field.bank(p.x,p.z)-(field.sea ? 3 : 0))) : d;
+    };
+    for (let i=0;i<LOOKS[field.biome].flora.solo*2.4;i++) {
       const p: Patch = { x:(rand()*2-1)*(X-5), z:(rand()*2-1)*(Z-5), radius:1.9 };
-      const n = 1+Math.floor(rand()*3), turn = rand()*6.283;
-      if (this.field.blocked(p,1.2,.6) || spots.some(s => dist2(s,p) < 81) || this.nearRidge(p,6.6) ||
-          this.groves.some(g => g.patches.some(q => dist2(q,p) < (q.radius+6.6)**2))) continue;
-      spots.push(p);
+      const n = 1+Math.floor(rand()*3), turn = rand()*6.283, luck = rand();
+      if (field.blocked(p,1.2,.6) || this.nearRidge(p,4.6)) continue;
+      const lush = Math.max(0,1-shelter(p)/26)*.75+.25*(.5+.5*Math.sin(p.x*.047+a)*Math.cos(p.z*.066+b)), gap = 5.6+24*(1-lush)**1.5;
+      if (luck > .05+lush*1.05 || spots.some(s => dist2(s,p) < Math.min(s.gap,gap)**2) ||
+          this.groves.some(g => g.patches.some(q => dist2(q,p) < (q.radius+4.6)**2))) continue;
+      spots.push({ ...p, gap });
       for (let j=0;j<n;j++) {
         const d = j ? 1.5+rand()*.5 : 0, a = turn+j*2.3;
         this.trees.push({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d, age:YOUNG, size:1 });

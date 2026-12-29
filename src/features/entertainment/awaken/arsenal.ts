@@ -64,12 +64,17 @@ export type Mount = { side: readonly number[]; rise?: readonly number[]; reach?:
 export const mountsOf = (k: Kind, f: Faction): readonly Mount[] | undefined => MOUNTS[k === 'tower' || k === 'bunker' ? `${f}-${k}` : k];
 
 // How wide each unit looks, in degrees around the way it faces. Buildings
-// keep watch all round.
+// keep watch all round, and so do large ships and whoever flies above it all.
+const WIDE = 240;
 const VIEW: Partial<Record<Kind, number>> = {
   rifleman:105, b41:90, sapper:110, marine:105, javelin:90, seal:110,
-  xtc02:115, xcb01:95, t90:90, jltv:120, bradley:95, abrams:85,
-  mi171:110, apache:100, su30:120, f35:110, cb90:120,
+  xtc02:WIDE, xcb01:WIDE, t90:WIDE, shilka:WIDE, pth152:WIDE, jammer:WIDE,
+  jltv:WIDE, bradley:WIDE, abrams:WIDE, laser:WIDE, himars:WIDE, c4isr:WIDE,
+  cb90:WIDE,
 };
+// A periscope shows a narrow strip and not much of the distance. In the woods
+// the leaves take their share of it.
+export const PERISCOPE = { view:70, sight:.65 }, WOODS = .75;
 export const viewDegrees = (k: Kind) => VIEW[k] ?? 360;
 export const viewAngle = (k: Kind) => viewDegrees(k)*Math.PI/180;
 export const cells = (world: number) => world / CELL;
@@ -195,9 +200,10 @@ function crew(name: string, group: number, tier: number, height: number, radius:
     detect:0, cost, qs:0, seconds:0, size:0, trim:1, air:false, mobile:true, tier, hq:1, radius, height };
 }
 
+const THICKET: Trait = ['Tán Rừng Rậm',`Đứng trong rừng thì tầm nhìn giảm ${Math.round(100-WOODS*100)}%.`];
 export const SPECS: Record<Kind, Profile> = {
   hq: structure('Trung Tâm Chỉ Huy', 1, 4, 6, 1, 0, 0,
-    [10000,85,0,0,0,6,0,0], { zone: 10, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
+    [10000,85,0,0,0,6,0,0], { zone: 14, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
     'Cung cấp tiếp tế và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
   yard: structure('Xưởng Xây Dựng', 1, 2, 3.7, 4, 220, 16,
     [5000,42,0,0,0,5,0,0], { zone: 10, repairRange: 12, heal: 7 },
@@ -239,18 +245,18 @@ export const SPECS: Record<Kind, Profile> = {
     [520,8,20,4.2,150,6,68,.8], { cloak:{ after:4, where:'forest' } },
     'Rẻ, nhanh, đông. Nằm sẵn trong rừng ven đường, chờ địch đi qua rồi nổ súng và rút.',
     ['Phục Kích','Nổ súng từ chỗ ẩn thì trong 2 giây đầu gây thêm 35% sát thương.'],
-    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.']),
+    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.'], THICKET),
   b41: troop('Xung Kích B41','B41','Lính chống tăng','kc',1,'rocket','Súng chống tăng B41',90,1,9,
     [720,12,600,5.7,14,6.5,58,.7], { mobile:false, brace:.4, lock:.2, pierce:.8, hits:GROUND, cloak:{ after:4, where:'forest' } },
     'Quỳ xuống bắn đạn nổ lõm vào xe tăng từ bìa rừng. Bắn từng phát, thua thiệt khi gặp đông lính.',
     ['Đầu Đạn Nổ Lõm','Xuyên 80% giáp mục tiêu, đổi lại mảnh văng rất ít.'],
-    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.']),
+    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.'], THICKET),
   sapper: troop('Đặc Công','Đặc Công','Đặc nhiệm phá hoại','kc',2,'burst','Tiểu liên giảm thanh',125,2,12,
     [780,14,44,5,150,7.5,72,.5], { swim:.75, cloak:{ after:4, where:'forest' } },
     'Bơi qua sông, luồn qua rừng, áp sát rồi đặt bộc phá hạ cả xe tăng lẫn công trình.',
     ['Bộc Phá','Mang 3 khối, 18 giây có thêm 1. Chạm nút rồi chọn xe, công trình địch để áp sát đặt nổ, hoặc chọn bãi đất trống để chôn mìn chống xe. Mỗi khối 1.500 sát thương, xuyên 40% giáp.'],
     ['Bơi Lặn','Bơi qua sông biển với 75% tốc độ.'],
-    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn. Súng giảm thanh nên bắn xong lộ mặt rất ngắn.']),
+    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn. Súng giảm thanh nên bắn xong lộ mặt rất ngắn.'], THICKET),
   xtc02: troop('Xe Thiết Giáp XTC-02','XTC-02','Thiết giáp lội nước','kc',3,'burst','Súng máy hạng nặng 12,7 mm',135,2,11,
     [1320,34,36,4.9,160,6.5,78,1], { swim:.7, pierce:.1 },
     'Vừa chạy vừa bắn, bơi qua sông để đánh vào sườn và quét lính.',
@@ -314,6 +320,7 @@ export const SPECS: Record<Kind, Profile> = {
       arm('Tên lửa hành trình Kalibr','cruise','hull',[790,13,10,2,.4],can('LXDC'),can('LXDC'),2,.45)] },
     'Rình dưới nước hạ tàu lớn bằng ngư lôi, phóng Kalibr đánh sâu vào đất liền.',
     ['Lặn','Ngừng bắn 3 giây thì lặn, chỉ sonar mới thấy và chỉ ngư lôi mới đánh trúng. Mỗi lần bắn lộ 2 giây.'],
+    ['Kính Tiềm Vọng',`Khi lặn chỉ nhìn được góc ${PERISCOPE.view}° phía trước và tầm nhìn giảm ${Math.round(100-PERISCOPE.sight*100)}%. Nổi lên thì như cũ.`],
     ['Hố Đen Đại Dương','Sonar địch phát hiện ở tầm ngắn hơn 40%.'],
     ['Kalibr','Loạt 2 quả phóng thẳng đứng, truy đuổi xe, lính và công trình trong 13 ô.']),
 
@@ -415,6 +422,13 @@ const TITLES: Partial<Record<Kind, Record<Faction, string>>> = {
   captive: { kc:'Dân Làng', ld:'Kỹ Sư' }, marshal: { kc:'Xe Chỉ Huy', ld:'Xe Chỉ Huy' }, truck: { kc:'Xe Tải', ld:'Xe Vận Tải' },
 };
 
+// What the network of a command post does for everybody in it: how much faster
+// they fire, and how much sooner they shake off a jammer.
+export function network(range: number) {
+  const might = clamp((range/SPECS.c4isr.range-1)/.21,0,1);
+  return { haste:.12+.12*might, calm:.5+.15*might };
+}
+
 export function nameOf(k: Kind, f: Faction) {
   if (k === 'tower') return TOWERS[f].name;
   if (k === 'super') return f === 'kc' ? 'Bệ Phóng Hạt Nhân' : 'Hệ Thống Không Gian';
@@ -444,8 +458,8 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
 export const ART = '?v=31';
-export const X = 162;
-export const Z = 80;
+export const X = 188;
+export const Z = 93;
 export const SITE_RADIUS = world(3);
 export const SITE_INCOME = 250;
 export const CAPTURE_TIME = 5;

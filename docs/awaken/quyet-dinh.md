@@ -34,6 +34,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Bắn máy bay trên cao thì nòng phải **chĩa thật cao**, không nằm ngang.
 - **Giương nòng và hạ nòng chậm như nhau** ở mọi đơn vị, cả hai phe. Bắn máy bay thì nòng nâng xong mới khai hỏa.
 - Nòng và ống phóng chĩa **về phía trước**, không chĩa sang hai bên. Bệ nào buộc phải lệch hướng thì tên lửa bay theo đúng hướng ống rồi mới vòng lại mục tiêu.
+- **Góc nhìn** (V3.5): xe quân sự và xe đặc biệt 240°, máy bay 360°, năm tàu lớn 360°, Xuồng Đặc Công 240°, cả hai phe như nhau. Kilo lặn thì chỉ còn 70° và tầm nhìn giảm 35%, nổi lên thì như cũ. **Lính Kháng Chiến trong rừng** bị giảm 25% tầm nhìn.
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
 - **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
@@ -57,6 +58,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 ## Siêu vũ khí
 
 - Bắn bằng tay. Mỗi phát phải đặt sản xuất: 2000 tài nguyên + 50 QS; QS trả lại khi bắn xong, hủy, hoặc nhà bị phá. Xây nhà không tốn QS.
+- Đang nạp thì **hủy được, giống hủy đào tạo quân**: bấm dấu X trên ảnh quả đạn, hoàn 100% tài nguyên và QS, bệ từ từ trở về trạng thái ban đầu. Đã sẵn sàng bắn thì không hủy được nữa. Chỉ một chỗ hủy trên bảng của công trình, đừng thêm nút thứ hai.
 - Tên lửa hạt nhân bay **như tên lửa đạn đạo thật**: vút thẳng đứng, nghiêng dần, tắt máy gần đỉnh, bay theo quán tính rồi lao xuống. Ở mức zoom xa nhất hầu như thấy trọn đường bay; đỉnh vượt khỏi màn hình trong vài trường hợp thì được. Rời bệ **chậm** rồi nhanh dần tới khi chạm đất.
 - Đang sản xuất thì nắp hầm đóng, bệ hoạt động; sẵn sàng thì nắp từ từ mở và đầu tên lửa trồi lên. Hệ Thống Không Gian theo cùng tinh thần (cửa sập, lò nạp, mâm phát trồi lên).
 - Bấm **Theo dõi**: tự lùi ra mức xa nhất, nổ xong 4 giây thì trả về mức zoom cũ. Không khóa, người chơi vẫn tự zoom được.
@@ -76,6 +78,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Nút hủy chọn (X) ở cuối thanh điều khiển. Chạm vùng trống để đóng bảng xây, nâng cấp, đào tạo.
 - Zoom xa hơn V3.0 50%. Mức zoom cuối được nhớ cho các trận sau.
 - Bảng nâng cấp: model to, mọi loại **cùng cỡ khung**, các ô chỉ số nằm ngoài rìa, không che model.
+- **Bảng nghiên cứu** phải nói rõ từng con số: tên chỉ số, đơn vị, đang bao nhiêu → lên bao nhiêu, mốc tiếp theo mở ra gì. Không để con số trơ trọi kiểu "nạp đạn −6".
+- Ảnh bản đồ ở **sảnh không vẽ đường đi**. Bản đồ nhỏ trong trận vẫn có.
 - Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.
 - Công trình đang sản xuất mà nâng cấp thì tạm dừng sản xuất. Hàng chờ không giới hạn, hiện "x2", "x3".
 - Màn hình dọc và ngang có **bố cục riêng, độc lập với nhau**, xoay máy là tự đổi; không được tràn hay cắt ô.
@@ -101,6 +105,9 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Bản đồ
 
+- **Rộng thêm 35%** so với V3.4 (V3.5). Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; vùng xây quanh HQ là 14×14 ô. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
+- Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường.
+- **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh.
 - "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.
 - Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.

@@ -56,7 +56,7 @@ function Preview({ plan }: { plan: MissionPlan }) {
       if (!live) return;
       const field = fieldOf(plan);
       ctx.setTransform(1,0,0,1,0,0);
-      ctx.drawImage(radarTerrain(new Landscape(field,1)),0,0,ctx.canvas.width,ctx.canvas.height);
+      ctx.drawImage(radarTerrain(new Landscape(field,1),false),0,0,ctx.canvas.width,ctx.canvas.height);
     },60);
     return () => { live = false; window.clearTimeout(id); };
   }, [plan]);

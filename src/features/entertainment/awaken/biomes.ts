@@ -14,7 +14,9 @@ export type Look = {
   water: { shallow: Rgb; bed: Rgb; far: Rgb; sky: Rgb; glint: Rgb; silt: Rgb; foam: Rgb; lap: number };
   // Colour of the open sea from the beach to the deep.
   sea: { sand: Rgb; shallow: Rgb; deep: Rgb };
-  light: { sun: number; power: number; sky: number; ground: number; fill: number; exposure: number; shade: number };
+  // `shade` is how dark a shadow on the ground is, and `glow` what the sun adds
+  // to ground and plants, whose light is painted on.
+  light: { sun: number; power: number; sky: number; ground: number; fill: number; exposure: number; shade: number; glow: Rgb };
   // Horizon, zenith and ground of the reflected sky.
   dome: readonly [Rgb, Rgb, Rgb];
   soil: { dust: number; dirt: number; scar: number };
@@ -37,7 +39,7 @@ export const LOOKS: Record<Biome, Look> = {
     water: { shallow:[.105,.1,.038], bed:[.013,.036,.022], far:[.008,.02,.008], sky:[.075,.12,.125], glint:[.8,.72,.5],
       silt:[.022,.024,.01], foam:[.27,.28,.19], lap:.4 },
     sea: { sand:[.42,.34,.2], shallow:[.07,.3,.27], deep:[.008,.062,.1] },
-    light: { sun:0xffdfb8, power:3.7, sky:0xb9d0f0, ground:0x77784a, fill:1.1, exposure:1.02, shade:.43 },
+    light: { sun:0xffdfb8, power:5.1, sky:0xaecbf5, ground:0x6b6c42, fill:.74, exposure:1, shade:.6, glow:[1.3,1.22,1.04] },
     dome: [[1.5,1.12,.74],[.34,.56,.95],[.2,.24,.09]],
     lift: .62,
     soil: { dust:0xc2a27a, dirt:0x6d5230, scar:0x33241a },
@@ -51,7 +53,7 @@ export const LOOKS: Record<Biome, Look> = {
     water: { shallow:[.1,.2,.17], bed:[.012,.085,.105], far:[.012,.03,.03], sky:[.1,.17,.2], glint:[.9,.82,.62],
       silt:[.03,.026,.012], foam:[.5,.5,.42], lap:.5 },
     sea: { sand:[.62,.5,.34], shallow:[.1,.4,.38], deep:[.008,.085,.135] },
-    light: { sun:0xffdfad, power:3.9, sky:0xc6d2e8, ground:0xa98055, fill:1.15, exposure:.98, shade:.46 },
+    light: { sun:0xffdfad, power:5.2, sky:0xb8ccee, ground:0x9a744d, fill:.76, exposure:.96, shade:.6, glow:[1.2,1.13,1] },
     dome: [[1.7,1.24,.78],[.42,.62,.95],[.5,.35,.2]],
     lift: .22,
     soil: { dust:0xdcb584, dirt:0xa87a4c, scar:0x5a3c26 },
@@ -65,7 +67,7 @@ export const LOOKS: Record<Biome, Look> = {
     water: { shallow:[.12,.2,.24], bed:[.01,.045,.075], far:[.02,.035,.05], sky:[.17,.24,.3], glint:[.95,.95,.95],
       silt:[.035,.045,.055], foam:[.62,.7,.76], lap:.85 },
     sea: { sand:[.46,.47,.48], shallow:[.13,.29,.35], deep:[.012,.055,.1] },
-    light: { sun:0xffeedb, power:3.25, sky:0xc3daff, ground:0x9aa6b8, fill:1.3, exposure:.95, shade:.36 },
+    light: { sun:0xffeedb, power:4.5, sky:0xb4d0ff, ground:0x8d9aae, fill:.86, exposure:.93, shade:.52, glow:[1.16,1.1,1.02] },
     dome: [[1.35,1.2,1.05],[.42,.62,1],[.62,.68,.78]],
     lift: .12,
     soil: { dust:0xe3ebf3, dirt:0x8d8478, scar:0x4d4a4c },
@@ -79,7 +81,7 @@ export const LOOKS: Record<Biome, Look> = {
     water: { shallow:[.085,.135,.085], bed:[.01,.05,.07], far:[.012,.03,.025], sky:[.1,.17,.215], glint:[.9,.86,.7],
       silt:[.02,.026,.018], foam:[.42,.47,.44], lap:.45 },
     sea: { sand:[.55,.46,.31], shallow:[.08,.31,.33], deep:[.008,.062,.125] },
-    light: { sun:0xffe5c0, power:3.8, sky:0xbcd6f7, ground:0x86864e, fill:1.12, exposure:1.02, shade:.42 },
+    light: { sun:0xffe5c0, power:5.2, sky:0xb0cffa, ground:0x787846, fill:.75, exposure:1, shade:.6, glow:[1.28,1.2,1.03] },
     dome: [[1.5,1.18,.84],[.34,.58,1],[.28,.32,.12]],
     lift: .58,
     soil: { dust:0xcdb083, dirt:0x7b6038, scar:0x3b2a1b },

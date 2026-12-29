@@ -189,7 +189,7 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   for (const [kind,count,after] of list) {
     const s = SPECS[kind], gun = s.gun && kind !== 'super';
     // Supplies that lie about are of no use to anybody.
-    if (elapsed < after && !(hasty && kind !== 'yard' && team.cash > s.cost+300) || tier < s.hq || seaborne(kind) && !sea || b.count(1,kind) >= Math.min(count,s.limit!,gun ? b.tempo.works : 9)) continue;
+    if (b.time < (e.cramped.get(kind) ?? 0) || elapsed < after && !(hasty && kind !== 'yard' && team.cash > s.cost+300) || tier < s.hq || seaborne(kind) && !sea || b.count(1,kind) >= Math.min(count,s.limit!,gun ? b.tempo.works : 9)) continue;
     if (team.cash < s.cost) return s.cost;
     if (b.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) return 0;
     // Sea works and the yard that makes room for them go to the coast.
@@ -198,6 +198,8 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
     // Guns go up on the side the player comes from.
     const from = coast ? mooring : hq, ahead = gun ? 11 : 0;
     if (!b.build(1,kind,b.grid.suggest(kind,{ x:from.x+ahead*b.field.facing(1), z:from.z },1,zone))) return -1;
+    // There is no room for it. Looking all over the map again would not help.
+    e.cramped.set(kind,b.time+25);
   }
   return 0;
 }

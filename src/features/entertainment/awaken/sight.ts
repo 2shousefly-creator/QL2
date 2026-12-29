@@ -1,4 +1,4 @@
-import { X, Z, arsenalOf, clamp, heading, shortTurn, viewAngle, type Point } from './arsenal';
+import { PERISCOPE, X, Z, arsenalOf, clamp, heading, shortTurn, viewAngle, type Point } from './arsenal';
 import type { Actor } from './battle';
 import type { Field } from './fields';
 import type { Landscape } from './landscape';
@@ -139,6 +139,7 @@ export class Sight {
     const {ray} = sectors(), {cover} = this;
     let leaves = 0, inside = 0, kind = 0;
     this.hill = 0;
+    if (!mask) return reach;
     for (let k=0;k<reach;k++) {
       const at = (sector*REACH+k)*2, u = x+ray[at], v = y+ray[at+1];
       if (u < 0 || v < 0 || u >= W || v >= H) return k;
@@ -220,12 +221,16 @@ export class Sight {
     const d = (a.x-o.x)**2+(a.z-o.z)**2;
     if (d > reach*reach) return false;
     if (d < (o.radius+NEAR)**2) return true;
-    if (!(a.spec.air && radar(o)) && !o.spec.size && Math.abs(shortTurn(heading(o,a)-facing(o))) > viewAngle(o.kind)/2 &&
-      !(steers(o) && Math.abs(shortTurn(heading(o,a)-o.yaw)) <= viewAngle(o.kind)/2)) return false;
+    const half = viewOf(o)/2;
+    if (!(a.spec.air && radar(o)) && !o.spec.size && Math.abs(shortTurn(heading(o,a)-facing(o))) > half &&
+      !(steers(o) && Math.abs(shortTurn(heading(o,a)-o.yaw)) <= half)) return false;
     return this.open(o,a);
   }
 }
 
+export const submerged = (a: Actor) => a.hidden && a.spec.cloak?.where === 'deep';
+// How wide somebody looks at this moment.
+export const viewOf = (a: Actor) => submerged(a) ? PERISCOPE.view*Math.PI/180 : viewAngle(a.kind);
 // Everybody notices what stands right next to them.
 export const NEAR = 1.6;
 export const radar = (a: Actor) => !!a.spec.size || !a.spec.air && a.spec.group > 0 && arsenalOf(a.spec).some(w => w.hits[4]);

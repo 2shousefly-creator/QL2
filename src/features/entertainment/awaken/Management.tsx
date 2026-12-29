@@ -3,11 +3,11 @@ import {
   ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Minus, Plus, RotateCcw, Scan,
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench,
 } from 'lucide-react';
-import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, arsenalOf, cells, cellText, shortOf, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
+import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, arsenalOf, cells, cellText, shortOf, viewDegrees, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
 import { LENGTH } from './campaign';
 import {
-  RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
-  statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Levels, type Stat, type Track,
+  RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, milestones, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
+  statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Gain, type Levels, type Stat, type Track,
 } from './career';
 import { Force, Ingot } from './icons';
 import { Factions } from './Lobby';
@@ -123,13 +123,23 @@ function Workbench({ kind, faction, spec, levels, rank, track, pick, points }: B
   </div>;
 }
 
+// One figure of research: what it is, how much it grows, from what to what.
+function Chip({ gain, at }: { key?: string; gain: Gain; at?: number }) {
+  const Icon = icons[gain.stat];
+  return <span data-prize={gain.prize || undefined} data-later={at || undefined}><Icon/>{at && <em>Cấp {at}</em>}{gain.label}<b>{gain.plus}</b>
+    {!at && <small>{gain.was} → {gain.now}</small>}</span>;
+}
+
 // The chosen module: how far it can go and what the next level would add.
 const none: Levels = {};
 function Tuner({ data, kind, track, save }: { data: Career; kind: Kind; track: Track; save: (c: Career) => void }) {
   const { faction } = data, levels = data.upgrades[faction][kind] ?? none, level = levels[track] ?? 0, rank = rankOf(data.stars).index;
-  const cap = capOf(kind,rank), top = topLevel(kind), points = credits(data), { name, bonus } = moduleOf(kind,track);
+  const cap = capOf(kind,rank), top = topLevel(kind), points = credits(data), { name } = moduleOf(kind,track);
   const shut = level >= cap, cost = price(level), opens = level < top ? nextCap(kind,rank) : null;
-  const added = useMemo(() => shut ? [] : gains(kind,levels,track,faction), [kind,levels,track,faction,shut]);
+  // A finished module sums up all it has brought.
+  const done = level >= top, added = useMemo(() => done ? gains(kind,levels,track,faction,0,top) : gains(kind,levels,track,faction), [kind,levels,track,faction,done,top]);
+  const prizes = useMemo(() => milestones(kind,levels,track,faction), [kind,levels,track,faction]);
+  const later = done || added.some(g => g.prize) ? undefined : prizes.find(p => p.at > level+1);
   const max = useMemo(() => research(data,kind,track,99), [data,kind,track]);
   const gain = (max.upgrades[faction][kind]?.[track] ?? 0)-level;
   return <div className="aw-tuner">
@@ -139,17 +149,15 @@ function Tuner({ data, kind, track, save }: { data: Career; kind: Kind; track: T
     </div>
     <div className="aw-levels" role="img" aria-label={`Cấp ${level}, trần hiện tại ${cap}, cao nhất ${top}`} style={{ gridTemplateColumns: `repeat(${top},1fr)` }}>
       {Array.from({length:top},(_,i) => {
-        const prize = bonus.find(([at]) => at === i+1), Prize = prize && icons[prize[1]];
-        return <i key={i} data-on={i < level || undefined} data-shut={i >= cap || undefined} title={prize && `Cấp ${prize[0]}: ${labels[prize[1]][0]} +${Math.round(prize[2]*100)}%`}>
+        const prize = prizes.find(p => p.at === i+1)?.prize, Prize = prize && icons[prize.stat];
+        return <i key={i} data-on={i < level || undefined} data-shut={i >= cap || undefined} title={prize && `Cấp ${i+1}: ${prize.label} ${prize.plus}`}>
           {Prize && <Prize/>}</i>;
       })}
     </div>
-    <div className="aw-gains">
-      {added.map(({ stat, plus, prize }) => {
-        const Icon = icons[stat], [label,unit] = stat === 'cycle' && kind === 'super' ? ['Nạp đạn','giây'] : labels[stat];
-        return <span key={stat} data-prize={prize || undefined} title={label + ', ' + unit}><Icon/>{label}<b>{plus}</b></span>;
-      })}
-      {shut && level < top && <span className="aw-shut"><Lock/>{opens ? opens.name : 'Đã tới trần'}</span>}
+    <div className="aw-gains" data-done={done || undefined}>
+      {shut && !done && <span className="aw-shut"><Lock/>{opens ? opens.name : 'Đã tới trần'}</span>}
+      {added.map(gain => <Chip key={gain.label} gain={gain}/>)}
+      {later && <Chip gain={later.prize} at={later.at}/>}
     </div>
     <div className="aw-tuner-keys">
       <button disabled={!level} aria-label={'Hoàn một cấp ' + name} onClick={() => save(research(data,kind,track,-1))}><Minus/></button>
@@ -188,7 +196,7 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
   const rows: [string, React.ReactNode][] = [];
   if (spec.producer) rows.push(['Chế tạo tại',SPECS[spec.producer].name + (spec.tier > 1 ? ' cấp ' + spec.tier : '')]);
   if (kind !== 'hq') rows.push(['Yêu cầu','HQ cấp ' + spec.hq]);
-  if (spec.speed) rows.push(['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
+  if (spec.speed) rows.push(['Góc nhìn',viewDegrees(kind) + '°'],['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
   if (spec.brace) rows.push(['Vào thế bắn',nf(spec.brace+spec.lock) + ' giây']);
   if (kind === 'c4isr') rows.push(['Bán kính mạng lưới',cellText(spec.range) + ' ô']);
   if (spec.swim) rows.push(['Tốc độ trên nước',Math.round(spec.swim*100) + '%']);

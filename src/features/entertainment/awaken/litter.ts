@@ -95,9 +95,9 @@ export class Litter {
       taken.push(p);
     };
     for (const {p,turn,wall} of found) {
-      if (taken.length > 64 || taken.some(q => dist2(q,p) < 7.5**2)) continue;
+      if (taken.length > 84 || taken.some(q => dist2(q,p) < 7.5**2)) continue;
       let kind = Math.floor(rand()*shapes.length);
-      if (shapes[kind].rare && (wall || ++hulks > 3) || kind === last || again(kind,p)) kind = (kind+1)%(shapes.length-1);
+      if (shapes[kind].rare && (wall || ++hulks > 4) || kind === last || again(kind,p)) kind = (kind+1)%(shapes.length-1);
       if (again(kind,p)) kind = (kind+1)%(shapes.length-1);
       last = kind;
       // Long things lie along the foot of the rock.

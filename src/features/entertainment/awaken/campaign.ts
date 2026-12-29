@@ -79,9 +79,10 @@ export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_
 // goes on, in the seventh both armies race for the crates of a mission one by
 // one, the eighth tells the story anew in a hundred missions and since the
 // ninth an enemy with a base lives by the rules of the player. The eleventh
-// scatters supplies to be found all over the field. A match is finished on the map and under the terms it was started on, whatever has
+// scatters supplies to be found all over the field, and the twelfth has maps
+// a third larger, with nothing where it was before. A match is finished on the map and under the terms it was started on, whatever has
 // changed since.
-export const EDITION = 11;
+export const EDITION = 12;
 export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition > 7) return journeys[faction].missions[mission];
   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);
@@ -144,15 +145,15 @@ export const GOAL_NAMES: Record<GoalType, string> = {
 export function parTime(m: MissionPlan) {
   const {goal} = m;
   switch (goal.type) {
-    case 'raze': case 'storm': return minutes(m.level < 18 ? 10 : 11);
-    case 'hold': return goal.seconds+minutes(3.5);
-    case 'trek': return goal.seconds ? goal.seconds+minutes(1.5) : minutes(7);
+    case 'raze': case 'storm': return minutes(m.level < 18 ? 11 : 12);
+    case 'hold': return goal.seconds+minutes(4);
+    case 'trek': return goal.seconds ? goal.seconds+minutes(2) : minutes(8);
     case 'hunt': return goal.seconds;
-    case 'supply': return minutes(10);
-    case 'strike': case 'slay': return goal.seconds ? goal.seconds*.75 : minutes(m.raid ? 8 : 10);
-    case 'rescue': return minutes(m.raid ? 9 : 11);
-    case 'ambush': case 'toll': return minutes(11);
-    case 'final': return minutes(20);
+    case 'supply': return minutes(11);
+    case 'strike': case 'slay': return goal.seconds ? goal.seconds*.75 : minutes(m.raid ? 9 : 11);
+    case 'rescue': return minutes(m.raid ? 10 : 12);
+    case 'ambush': case 'toll': return minutes(12);
+    case 'final': return minutes(21);
     case 'survive': case 'escort': case 'guard': return 0;
   }
 }

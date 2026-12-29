@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { X, Z, type Point } from './arsenal';
 import { ARRIVAL, SPREAD } from './gale';
+import { glsl, type Rgb } from './biomes';
 import { SOLID, TALL, atlasRect, type Card, type Nature } from './nature';
 import { fogFragment, fogVertex, type Shared } from './terrain';
 import { COS, SIN } from './view';
@@ -28,8 +29,10 @@ export class Foliage {
   // The shock waves that shake everything: middle, radius of the blast, start.
   private readonly gusts = Array.from({length:GUSTS},() => new T.Vector4(0,0,1,NEVER));
   private gust = 0;
+  // How far up the map the top of the highest one reaches from its root.
+  private tallest = 0;
 
-  constructor(readonly cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number) {
+  constructor(readonly cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number, glow: Rgb) {
     const n = cards.length;
     const position = new Float32Array(n*12), uv = new Float32Array(n*8), root = new Float32Array(n*12), mood = new Float32Array(n*12), life = new Float32Array(n*16);
     const index = new Uint32Array(n*6);
@@ -37,6 +40,7 @@ export class Foliage {
       const [,,,,left,bottom,width,height,tall] = nature.atlas.sprites[card.sprite], s = card.size;
       const [u0,v0,u1,v1] = atlasRect(nature.atlas,card.sprite);
       const base = relief(card.x,card.z), top = Math.min(tall*s*.95,LOW_FLIGHT), low = Math.min(0,bottom*s), high = (bottom+height)*s;
+      this.tallest = Math.max(this.tallest,(high+base)/SIN+2);
       for (let k=0;k<4;k++) {
         const right = k%2, up = k > 1 ? 1 : 0, y = up ? top : .035;
         position.set([card.x+(left+right*width)*s, y+base, card.z-((up ? high : low)-y*COS)/SIN],(i*4+k)*3);
@@ -161,6 +165,8 @@ export class Foliage {
           }
           vec3 c=pow(leaf.rgb/leaf.a,vec3(2.2))*shade;
           c.r*=1.+(shade-1.)*.5;
+          // Leaves in the sun light up, those below keep to the dark.
+          c*=mix(vec3(.72,.76,.86),${glsl(glow)}*1.12,smoothstep(.012,.13,dot(c,vec3(.3,.55,.15))));
           // Burnt to charcoal by a superweapon.
           if(look.x<0.) c=dot(c,vec3(.3,.5,.2))*vec3(.27,.21,.18);
           gl_FragColor=vec4(veil(c),1.);
@@ -171,6 +177,19 @@ export class Foliage {
     this.mesh = new T.Mesh(geo,mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1;
+  }
+
+  // They stand in painter's order, from the far border to the near one, so
+  // those in the picture are all in one row. Only that part is drawn.
+  show(far: number, close: number) {
+    const {cards,tallest} = this;
+    const find = (z: number) => {
+      let low = 0, high = cards.length;
+      while (low < high) { const mid = (low+high) >> 1; if (cards[mid].z < z) low = mid+1; else high = mid; }
+      return low;
+    };
+    const from = find(far-2), to = find(close+tallest);
+    this.mesh.geometry.setDrawRange(from*6,(to-from)*6);
   }
 
   blow({x,z}: Point, radius: number, time: number) { this.gusts[this.gust++%GUSTS].set(x,z,radius,time); }

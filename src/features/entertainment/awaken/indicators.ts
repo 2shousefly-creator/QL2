@@ -502,7 +502,9 @@ function paintSea(ctx: CanvasRenderingContext2D, field: Field, water: string) {
 // forest footprints so animating fog doesn't redraw hundreds of paths on each
 // radar update.
 const charts = new WeakMap<Landscape,{ sheet: HTMLCanvasElement; version: number; since: number }>();
-export function radarTerrain(land: Landscape) {
+// Without its tracks and ramps where a player only wants to see the country,
+// not how to cross it.
+export function radarTerrain(land: Landscape, tracks = true) {
   const cached = charts.get(land), {version} = land;
   if (cached) {
     if (cached.version === version) { cached.since = 0; return cached.sheet; }
@@ -518,7 +520,7 @@ export function radarTerrain(land: Landscape) {
   ctx.fillRect(-X, -Z, 2 * X, 2 * Z);
   ctx.strokeStyle = radar.road;
   ctx.lineWidth = 2;
-  for (const {points} of field.roads) {
+  if (tracks) for (const {points} of field.roads) {
     ctx.beginPath();
     for (const p of points) ctx.lineTo(p.x, p.z);
     ctx.stroke();
@@ -553,7 +555,7 @@ export function radarTerrain(land: Landscape) {
     disc(m,m.radius-.6);
     ctx.strokeStyle = radar.road;
     ctx.lineWidth = 3.4;
-    for (const turn of m.ramps) {
+    if (tracks) for (const turn of m.ramps) {
       ctx.beginPath();
       ctx.moveTo(m.x,m.z);
       ctx.lineTo(m.x+Math.sin(turn)*(m.radius+5),m.z+Math.cos(turn)*(m.radius+5));

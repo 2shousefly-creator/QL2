@@ -32,7 +32,8 @@ const FIELDS = 48;
 // Waiting lists of a flood, one per cost. The ring outlasts the dearest step.
 const ring: number[][] = Array.from({length:16},() => []);
 const wheel: number[][] = Array.from({length:64},() => []);
-const queue = new Uint16Array(SIZE);
+// There are more cells than sixteen bits can count.
+const queue = new Uint32Array(SIZE);
 const spare: Uint16Array[] = [];
 
 // `gone` tells where a superweapon has taken the obstacle away.

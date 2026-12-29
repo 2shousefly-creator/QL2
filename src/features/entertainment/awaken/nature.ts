@@ -259,7 +259,7 @@ export function plant(land: Landscape): Card[] {
     return rand() < far ? null : p;
   };
   // Thickets of a few bushes.
-  for (let i=0;i<flora.scrub*1.25;i++) {
+  for (let i=0;i<flora.scrub*1.65;i++) {
     const at = spot(.8,.45,4), count = 2+Math.floor(rand()*5);
     if (!at) continue;
     const cx = at.x, cz = at.z;
@@ -272,7 +272,7 @@ export function plant(land: Landscape): Card[] {
   }
   // Drifts of flowers and low growth in the lawn, never an even sprinkle.
   // Long grass stays out of the open, where it would only clutter the view.
-  for (let i=0;i<flora.meadow;i++) {
+  for (let i=0;i<flora.meadow*1.35;i++) {
     const at = spot(.62,.6,6), roll = rand();
     const count = 3+Math.floor(rand()*7), spread = .7+rand()*1.7;
     if (!at) continue;
@@ -285,7 +285,7 @@ export function plant(land: Landscape): Card[] {
       put(sprite,x,z,.5+rand()*.34,.82+rand()*.22,SMALL);
     }
   }
-  for (let i=0;i<flora.rocks;i++) {
+  for (let i=0;i<flora.rocks*1.35;i++) {
     const at = spot(.85,.4,5);
     if (!at) continue;
     const {x,z} = at;
@@ -301,7 +301,7 @@ export function plant(land: Landscape): Card[] {
     put(sprite,x,z,.62+rand()*.42,.88+rand()*.24,sprite.startsWith('palm') ? TALL : SMALL);
   }
   // Driftwood, stones and the odd palm along the beach.
-  if (field.sea) for (let i=0;i<2600;i++) {
+  if (field.sea) for (let i=0;i<3500;i++) {
     const x = (rand()*2-1)*(X+4), z = (rand()*2-1)*(Z+4), d = field.bank(x,z), roll = rand();
     if (d < -.7 || d > 5.5 || !field.clearings.every(c => dist2(c,{x,z}) > 3) || near(x,z,.8)) continue;
     if (d < .9 ? roll > .3 : roll > .42) continue;
@@ -343,7 +343,7 @@ export const atlasRect = ({width,height,sprites}: Atlas, sprite: Sprite) => {
 export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: number, halfH: number) {
   const {field} = land, tracks: Road[] = field.roads;
   // Phones get a smaller sheet to spare memory and loading time.
-  const px = window.matchMedia('(pointer: coarse)').matches ? 8 : Math.min(12,Math.floor(4096/(halfW*2)));
+  const px = window.matchMedia('(pointer: coarse)').matches ? 8 : 10;
   const ctx = paintCanvas(halfW*2*px,halfH*2*px), rand = seed(97+field.seed);
   ctx.fillStyle = '#000';
   ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
@@ -411,9 +411,9 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
     if (d < -3 || d > 4.6) continue;
     blot(x+(rand()-.5),z+(rand()-.5),2.3+rand()*1.3,1.9+rand(),EARTH,d < 2.4 ? .7 : .34);
   }
-  for (let i=0;i<56;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,4.4+rand()*6.5,3.2+rand()*4.4,EARTH,.16+rand()*.26);
+  for (let i=0;i<76;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,4.4+rand()*6.5,3.2+rand()*4.4,EARTH,.16+rand()*.26);
   // Damp hollows and rises keep wide meadows from looking flat.
-  for (let i=0;i<110;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,8+rand()*12,5.5+rand()*8,SHADE,.05+rand()*.08);
+  for (let i=0;i<148;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,8+rand()*12,5.5+rand()*8,SHADE,.05+rand()*.08);
   // Old trees stand in the litter of many autumns, darkest at the foot.
   for (const t of land.flora) if (t.age === ANCIENT) {
     blot(t.x,t.z,1.9*t.size,1.6*t.size,WOOD,.9,.3);
