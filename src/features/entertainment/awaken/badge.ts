@@ -1,4 +1,4 @@
-import { clamp } from './arsenal';
+import { brief, clamp } from './arsenal';
 import type { Actor } from './battle';
 
 // The plate over a building that goes up or is rebuilt: a dial that fills
@@ -6,8 +6,6 @@ import type { Actor } from './battle';
 export const BADGE = 34;
 const TONES = { kc: ['#ffb02e','#ffe9a8','#5a2d08'], ld: ['#45c6ff','#d5f6ff','#0b3557'] } as const;
 const FONT = 'Nunito, sans-serif', FULL = Math.PI*2, TOP = -Math.PI/2;
-
-const clock = (s: number) => { const n = Math.ceil(s); return Math.floor(n/60)+':'+String(n%60).padStart(2,'0'); };
 
 function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
   ctx.beginPath();
@@ -24,11 +22,11 @@ export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Ac
   ctx.save();
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.textAlign = 'left';
-  const first = raise ? 'CẤP '+a.tier : 'XÂY DỰNG', second = raise ? String(a.tier+1) : '', rest = clock(left);
+  const first = raise ? 'CẤP '+a.tier : 'XÂY DỰNG', second = raise ? String(a.tier+1) : '', rest = brief(left);
   ctx.font = '900 10px '+FONT;
   const lead = wide ? ctx.measureText(first).width : 0, next = wide && second ? ctx.measureText(second).width+17 : 0;
   ctx.font = `900 ${wide ? 12.5 : 11.5}px ${FONT}`;
-  const text = Math.max(lead+next,ctx.measureText(rest).width+(wide ? 31 : 0),wide ? 52 : 0), full = r*2+text+15;
+  const text = Math.max(lead+next,ctx.measureText(rest).width,wide ? 46 : 0), full = r*2+text+15;
   const l = x-full/2, cy = y-h/2-3, cx = l+r+1;
   // The plate, darker towards the bottom, with a rim in the army's colour.
   ctx.beginPath();
@@ -123,10 +121,6 @@ export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Ac
   ctx.font = '900 12.5px '+FONT;
   ctx.fillStyle = '#fff';
   ctx.fillText(rest,tx,cy+9.3);
-  const w = ctx.measureText(rest).width;
-  ctx.font = '800 9.5px '+FONT;
-  ctx.fillStyle = tone;
-  ctx.fillText(Math.floor(done*100)+'%',tx+w+5,cy+8.9);
   ctx.restore();
 }
 

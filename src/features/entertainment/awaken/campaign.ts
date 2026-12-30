@@ -1,4 +1,4 @@
-import type { Base, Faction, Unit, Work } from './arsenal';
+import type { Faction, Unit, Work } from './arsenal';
 import { Field, layouts, type Biome, type LayoutName, type Posts } from './fields';
 import { CARGOES, type Gear, type Goal, type GoalType, type Quarry, type Style } from './goals';
 import { JOURNEYS } from './journeys';
@@ -8,29 +8,19 @@ export type { Goal, GoalType, Style };
 
 type Commander = {
   name: string;
-  // Structure, how many of it, and the earliest second at normal pace.
-  plan: readonly (readonly [Base, number, number])[];
   // Multipliers on the attack clock, the wave size and the home reserve.
   opening: number; interval: number; size: number; reserve: number;
   // Roster slots in the order this commander likes to train them.
   roster: readonly number[];
 };
 export const STYLES: Record<Style, Commander> = {
-  steady: { name: 'Cân bằng', opening: 1, interval: 1, size: 1, reserve: 1, roster: [0,1,2,3,4,5,6,7,8,9,10,11],
-    plan: [['factory',1,10],['yard',1,80],['special',1,175],['yard',2,181],['bunker',1,200],['yard',3,220],['airfield',1,245],
-      ['sam',1,280],['yard',4,345],['runway',1,390],['super',1,860]] },
+  steady: { name: 'Cân bằng', opening: 1, interval: 1, size: 1, reserve: 1, roster: [0,1,2,3,4,5,6,7,8,9,10,11] },
   // Cheap troops from two barracks, sent early and often.
-  rush: { name: 'Đánh nhanh', opening: .55, interval: .72, size: .85, reserve: .9, roster: [0,3,1,0,4,3,1,2,4,5,6,8],
-    plan: [['barracks',2,4],['factory',1,24],['yard',1,120],['factory',2,190],['special',1,240],['yard',2,270],['sam',1,330],
-      ['airfield',1,430],['runway',1,500],['super',1,1150]] },
+  rush: { name: 'Đánh nhanh', opening: .55, interval: .72, size: .85, reserve: .9, roster: [0,3,1,0,4,3,1,2,4,5,6,8] },
   // Layers of guns at home, then few but heavy pushes.
-  turtle: { name: 'Phòng thủ', opening: 1.7, interval: 1.45, size: 1.55, reserve: 1.45, roster: [1,4,5,7,6,4,5,8,2,7,11],
-    plan: [['yard',1,8],['tower',2,20],['factory',1,40],['bunker',1,110],['tower',3,130],['yard',2,150],['special',1,185],['sam',1,215],
-      ['bunker',2,260],['tower',4,280],['yard',3,320],['sam',2,350],['bunker',3,420],['airfield',1,500],['sam',3,540],['runway',1,620],['super',1,640]] },
+  turtle: { name: 'Phòng thủ', opening: 1.7, interval: 1.45, size: 1.55, reserve: 1.45, roster: [1,4,5,7,6,4,5,8,2,7,11] },
   // Straight to the airfields, behind a thin ground screen.
-  air: { name: 'Không quân', opening: 1.15, interval: .95, size: 1, reserve: 1, roster: [9,0,9,3,10,9,6,10,11,9],
-    plan: [['factory',1,10],['yard',1,55],['airfield',1,125],['tower',2,140],['runway',1,170],['special',1,230],['yard',2,240],
-      ['airfield',2,290],['runway',2,320],['sam',1,350],['yard',3,380],['bunker',1,430],['super',1,980]] },
+  air: { name: 'Không quân', opening: 1.15, interval: .95, size: 1, reserve: 1, roster: [9,0,9,3,10,9,6,10,11,9] },
 };
 
 export const CHAPTER = 5;
@@ -80,9 +70,10 @@ export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_
 // one, the eighth tells the story anew in a hundred missions and since the
 // ninth an enemy with a base lives by the rules of the player. The eleventh
 // scatters supplies to be found all over the field, and the twelfth has maps
-// a third larger, with nothing where it was before. A match is finished on the map and under the terms it was started on, whatever has
+// a third larger, with nothing where it was before. The thirteenth brings
+// electricity, larger maps still and three objectives to every mission. A match is finished on the map and under the terms it was started on, whatever has
 // changed since.
-export const EDITION = 12;
+export const EDITION = 13;
 export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition > 7) return journeys[faction].missions[mission];
   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);
@@ -107,8 +98,7 @@ export function postsOf({goal,layout,gear}: MissionPlan): Posts | undefined {
 }
 export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,m.seed,m.flip,edition > 2,postsOf(m));
 
-const minutes = (n: number) => n*60;
-const clock = (n: number) => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+export const clock = (n: number) => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 const within = (seconds: number) => seconds ? ` trong ${clock(seconds)}` : '';
 export const WORK_NAMES: Record<Work, string> = {
   lab: 'cơ sở nghiên cứu', radar: 'đài phát sóng', depot: 'kho đạn', reactor: 'lò năng lượng', prison: 'trại giam', clinic: 'bệnh xá', ward: 'máy phát khiên',
@@ -138,28 +128,3 @@ export const GOAL_NAMES: Record<GoalType, string> = {
   raze: 'Phá hủy', storm: 'Công thành', hold: 'Chiếm giữ', survive: 'Phòng thủ', trek: 'Đột phá', hunt: 'Truy diệt', supply: 'Thu thập',
   strike: 'Phá cơ sở', rescue: 'Giải cứu', slay: 'Trảm tướng', escort: 'Hộ tống', ambush: 'Phục kích', guard: 'Bảo vệ', toll: 'Săn diệt', final: 'Quyết chiến',
 };
-
-// Quick wins earn the second medal. A defence is timed, so it is judged by
-// the health of the headquarters instead. What there is to bring home or to
-// look after counts for the last one.
-export function parTime(m: MissionPlan) {
-  const {goal} = m;
-  switch (goal.type) {
-    case 'raze': case 'storm': return minutes(m.level < 18 ? 11 : 12);
-    case 'hold': return goal.seconds+minutes(4);
-    case 'trek': return goal.seconds ? goal.seconds+minutes(2) : minutes(8);
-    case 'hunt': return goal.seconds;
-    case 'supply': return minutes(11);
-    case 'strike': case 'slay': return goal.seconds ? goal.seconds*.75 : minutes(m.raid ? 9 : 11);
-    case 'rescue': return minutes(m.raid ? 10 : 12);
-    case 'ambush': case 'toll': return minutes(12);
-    case 'final': return minutes(21);
-    case 'survive': case 'escort': case 'guard': return 0;
-  }
-}
-export function medalText(m: MissionPlan): readonly [string, string, string] {
-  const par = parTime(m), {goal} = m;
-  return ['Thắng',
-    par ? 'Dưới ' + clock(Math.round(par)) : goal.type === 'escort' ? `Mất nhiều nhất 1 ${goal.sea ? 'tàu' : 'xe'}` : goal.type === 'guard' ? 'Không mất cái nào' : 'HQ còn 85% máu',
-    goal.type === 'trek' ? `Cứu ${goal.units+3} đơn vị` : goal.type === 'rescue' ? `Cứu ${goal.units+2} con tin` : m.raid ? 'Còn 5 đơn vị' : 'HQ còn 60% máu'];
-}

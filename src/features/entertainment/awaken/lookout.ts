@@ -2,7 +2,7 @@ import { GUARD, X, Z, artillery, dist2, isAA, type Point } from './arsenal';
 import { canCommand } from './aviation';
 import { alive, type Actor, type Battle } from './battle';
 import type { Enemy } from './enemy';
-import { strength } from './intel';
+import { grip, strength } from './intel';
 import { DARK, LIT } from './recon';
 import { REACH, type Stock } from './supplies';
 
@@ -53,7 +53,7 @@ export class Lookout {
     });
     const want = b.drops || b.time < 10 ? 0 : most;
     if (this.cars.length < want && b.time > this.next) {
-      const a = idle.filter(u => u.spec.cost < 200 && u.spec.group < 2 && !artillery(u.kind) && !isAA(u.kind) && !u.target && !u.digs.length && !u.cast && u.ground < 1)
+      const a = idle.filter(u => u.spec.cost < 200 && u.spec.group < 2 && !artillery(u.kind) && !isAA(u.kind) && !u.target && !u.digs.length && !u.cast)
         .sort((p,q) => q.spec.speed-p.spec.speed || dist2(p,home)-dist2(q,home))[0];
       // Best of all in something on wheels. Without any, somebody has to walk.
       this.short = a?.spec.group !== 1;
@@ -67,7 +67,7 @@ export class Lookout {
     const {b,e} = this, {a} = car, {intel} = e;
     if (a.digs.length) return;
     // Nobody fights a tank with a jeep. Off, towards its own side.
-    const near = intel.threat(a,20,5), hot = near > strength(a)*1.4 || near > 0 && a.hp < a.spec.hp*.5 || a.hp < a.spec.hp*.8 && b.time-a.lastHit < 1.5;
+    const near = intel.threat(a,28,5), hot = near > strength(a)*1.4 || near > 0 && a.hp < a.spec.hp*.5 || a.hp < a.spec.hp*.8 && b.time-a.lastHit < 1.5;
     if (hot && !(car.crate && car.crate.contender === 1 && car.crate.seconds > 2.5)) {
       if (car.sector >= 0) this.sectors[car.sector].seen = b.time;
       if (car.sector !== -2 || !a.order) {
@@ -90,13 +90,13 @@ export class Lookout {
     }
     let best = 100**2;
     for (const c of b.supplies.list) if (c.known&2 && !this.cars.some(u => u !== car && u.crate === c) && dist2(c,a) < best && !this.guarded(c) &&
-      intel.threat(c,20) <= strength(a) && dist2(c,b.field.homes[0]) > 44**2 && b.paths.of(a.kind).linked(a,c)) { best = dist2(c,a); car.crate = c; }
+      intel.threat(c,28) <= strength(a) && dist2(c,b.field.homes[0]) > 44**2 && b.paths.of(a.kind).linked(a,c)) { best = dist2(c,a); car.crate = c; }
     if (car.crate) { car.sector = -1; car.until = b.time+5; e.hands.order([a],car.crate); return; }
     if (a.order && car.sector >= 0 && b.time < car.until && b.time-this.sectors[car.sector].seen > 3) return;
     this.roam(car,home);
   }
 
-  private guarded(p: Point) { return this.b.actors.some(u => u.side === GUARD && u.spec.gun && alive(u) && dist2(u,p) < 21**2); }
+  private guarded(p: Point) { return this.b.actors.some(u => u.side === GUARD && u.spec.gun && alive(u) && dist2(u,p) < grip(u)**2); }
 
   private roam(car: Car, home: Point) {
     const {b,e} = this, {a} = car, {intel} = e, ground = b.paths.of(a.kind), foe = b.field.homes[0];
@@ -113,7 +113,7 @@ export class Lookout {
     // one of them will do.
     const at = car.sector = list.sort((p,q) => q.worth-p.worth).find(({i}) => {
       const s = this.sectors[i];
-      return intel.threat(s,24) <= 60 && !this.guarded(s) && ground.linked(a,s) && dist2(ground.snap(s,a),s) <= 9**2;
+      return intel.threat(s,30) <= 60 && !this.guarded(s) && ground.linked(a,s) && dist2(ground.snap(s,a),s) <= 9**2;
     })?.i ?? -1;
     if (at < 0) { if (dist2(a,home) > 34**2 && !a.order) e.hands.order([a],home,null,true); return; }
     const s = this.sectors[at];

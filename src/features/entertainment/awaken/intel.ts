@@ -6,6 +6,9 @@ import { suits } from './worth';
 export const strength = (a: Actor) => !a.spec.gun || a.kind === 'super' ? 0 : a.spec.cost*(a.spec.speed ? 1 : 1.3)*(.35+.65*a.hp/a.spec.hp);
 export const force = (units: readonly Actor[]) => units.reduce((n,a) => n+strength(a),0);
 
+// How far around somebody who stands guard it is better not to go.
+export const grip = (a: Actor) => Math.min(31,a.spec.range)+2;
+
 // `since` is when it came into view, unless it has been in view all the time.
 type Sighting = Point & { time: number; since: number };
 // Troops have moved on by the time this many seconds have gone by.
@@ -17,6 +20,8 @@ export class Intel {
   private readonly seen = new Map<Actor, Sighting>();
   // Seconds until the commander has taken in what has just come into view.
   constructor(private b: Battle, private notice = 0) {}
+  // The most of the player's army it has ever known of at a time.
+  peak = 0;
 
   observe() {
     const {b,seen} = this;
@@ -25,6 +30,7 @@ export class Intel {
       seen.set(a,{ x:a.x, z:a.z, time:b.time, since: last && b.time-last.time < 6 ? last.since : b.time });
     }
     for (const [a,{time}] of seen) if (!alive(a) || a.spec.speed && b.time-time > MEMORY) seen.delete(a);
+    this.peak = Math.max(this.peak,this.sum(a => !!a.spec.speed));
   }
 
   private knows(at: Sighting) { return this.b.time-at.since >= this.notice; }
@@ -71,7 +77,7 @@ export class Intel {
     for (const [a,at] of this.seen) {
       if (!a.spec.speed || a.spec.group === 4 || a.spec.group === SHIP || this.b.time-at.time > 12 || !this.knows(at) || dist2(at,home) < 40**2) continue;
       const d = dist2(at,this.b.field.homes[1]);
-      if (d < near && d < reach**2 && this.threat(at,15) < power*.8 && can(at)) { best = { x:at.x, z:at.z }; near = d; }
+      if (d < near && d < reach**2 && this.threat(at,24) < power*.8 && can(at)) { best = { x:at.x, z:at.z }; near = d; }
     }
     return best;
   }

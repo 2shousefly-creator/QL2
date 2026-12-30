@@ -126,6 +126,14 @@ export function plant(land: Landscape): Card[] {
       put(pick(cliffs,rand()),r.x,r.z,r.radius/4.45,.94+rand()*.13,SOLID);
       put(pick(outcrops,rand()),r.x+(rand()-.5)*r.radius,r.z+r.radius*.52,r.radius*.21,.92+rand()*.16,SOLID);
     }
+    // Out at sea nothing grows. The swell has left a few stones at its foot.
+    if (field.sea && field.bank(r.x,r.z) < 1.4) {
+      for (let i=Math.round(r.radius*4);i--;) {
+        const a = rand()*6.283, d = r.radius*(.8+rand()*.5);
+        put(pick(['boulder0','boulder1','boulder2'] as const,rand()),r.x+Math.cos(a)*d,r.z+Math.sin(a)*d*.94,.6+rand()*.5,.78+rand()*.2,SMALL);
+      }
+      continue;
+    }
     skirt(r.x,r.z,r.radius);
     // Rubble that only shows once the rock has been blown to pieces.
     if (r.rank === 'rock') for (let i=Math.round(r.radius*3)+2,n=i;i--;) {
@@ -206,6 +214,17 @@ export function plant(land: Landscape): Card[] {
   }
   wild = undefined;
   rand = seed(7331+field.seed);
+  const farmed = (x: number, z: number) => field.ploughed({x,z},.6);
+  // What is grown there stands in rows, unless the country bears nothing.
+  for (const f of field.farms) {
+    const crop = (field.biome === 'jungle' ? ['reed0','grass1'] : field.biome === 'plains' ? ['grass2','reed0'] : field.biome === 'desert' ? ['shrub2','grass0'] : ['grass0','grass0'] as const)[Math.floor(rand()*2)] as Sprite;
+    const sin = Math.sin(f.turn), cos = Math.cos(f.turn), bare = field.biome === 'snow' ? .72 : field.biome === 'desert' ? .5 : .1;
+    for (let v=-f.deep/2+.7;v<f.deep/2-.3;v+=1.18) for (let u=-f.wide/2+.6;u<f.wide/2-.3;u+=.62) {
+      if (rand() < bare) continue;
+      const p = u+(rand()-.5)*.24, q = v+(rand()-.5)*.16;
+      put(crop,f.x+p*cos+q*sin,f.z-p*sin+q*cos,.62+rand()*.2,.84+rand()*.2,SMALL);
+    }
+  }
   // Undergrowth gives way to buildings by itself. Only the middle of a base
   // is trodden bare.
   const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.wooded(x,z) &&
@@ -219,7 +238,7 @@ export function plant(land: Landscape): Card[] {
         return u > 0 && Math.abs(v) < 3.4;
       });
     }) && !field.crossings.some(c => Math.abs(x-c.x) < 13 && Math.abs(z-c.z) < field.span(c)+.8) &&
-    !field.clearings.some(c => dist2(c,{x,z}) < 2.5);
+    !field.clearings.some(c => dist2(c,{x,z}) < 2.5) && !farmed(x,z);
   // Trees in the open, with bushes and long grass in their shade.
   const exotic = flora.crowns[0]+rand()*flora.crowns[1]*.6;
   for (const t of land.flora) {
@@ -259,7 +278,7 @@ export function plant(land: Landscape): Card[] {
     return rand() < far ? null : p;
   };
   // Thickets of a few bushes.
-  for (let i=0;i<flora.scrub*1.65;i++) {
+  for (let i=0;i<flora.scrub*2.5;i++) {
     const at = spot(.8,.45,4), count = 2+Math.floor(rand()*5);
     if (!at) continue;
     const cx = at.x, cz = at.z;
@@ -272,7 +291,7 @@ export function plant(land: Landscape): Card[] {
   }
   // Drifts of flowers and low growth in the lawn, never an even sprinkle.
   // Long grass stays out of the open, where it would only clutter the view.
-  for (let i=0;i<flora.meadow*1.35;i++) {
+  for (let i=0;i<flora.meadow*2;i++) {
     const at = spot(.62,.6,6), roll = rand();
     const count = 3+Math.floor(rand()*7), spread = .7+rand()*1.7;
     if (!at) continue;
@@ -285,7 +304,7 @@ export function plant(land: Landscape): Card[] {
       put(sprite,x,z,.5+rand()*.34,.82+rand()*.22,SMALL);
     }
   }
-  for (let i=0;i<flora.rocks*1.35;i++) {
+  for (let i=0;i<flora.rocks*2;i++) {
     const at = spot(.85,.4,5);
     if (!at) continue;
     const {x,z} = at;
@@ -301,7 +320,7 @@ export function plant(land: Landscape): Card[] {
     put(sprite,x,z,.62+rand()*.42,.88+rand()*.24,sprite.startsWith('palm') ? TALL : SMALL);
   }
   // Driftwood, stones and the odd palm along the beach.
-  if (field.sea) for (let i=0;i<3500;i++) {
+  if (field.sea) for (let i=0;i<5200;i++) {
     const x = (rand()*2-1)*(X+4), z = (rand()*2-1)*(Z+4), d = field.bank(x,z), roll = rand();
     if (d < -.7 || d > 5.5 || !field.clearings.every(c => dist2(c,{x,z}) > 3) || near(x,z,.8)) continue;
     if (d < .9 ? roll > .3 : roll > .42) continue;
@@ -405,15 +424,30 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
       blot(x+s*(w-.5),z,1.35,.95,SHADE,.34);
     }
   }
+  // Furrows of ploughed land.
+  for (const f of field.farms) {
+    ctx.save();
+    ctx.translate(f.x,f.z);
+    ctx.rotate(-f.turn);
+    ctx.fillStyle = `rgba(${EARTH},.62)`;
+    ctx.beginPath();
+    ctx.roundRect(-f.wide/2,-f.deep/2,f.wide,f.deep,1.1);
+    ctx.fill();
+    for (let v=-f.deep/2+.1;v<f.deep/2-.4;v+=1.18) {
+      ctx.fillStyle = `rgba(${SHADE},.3)`; ctx.fillRect(-f.wide/2+.4,v,f.wide-.8,.34);
+      ctx.fillStyle = `rgba(${EARTH},.4)`; ctx.fillRect(-f.wide/2+.3,v+.42,f.wide-.6,.5);
+    }
+    ctx.restore();
+  }
   // Sand along the shore, broader where the coast is flat.
   if (field.sea) for (let x=-halfW+1;x<halfW;x+=1.6) for (let z=-halfH+1;z<halfH;z+=1.6) {
     const d = field.bank(x,z);
     if (d < -3 || d > 4.6) continue;
     blot(x+(rand()-.5),z+(rand()-.5),2.3+rand()*1.3,1.9+rand(),EARTH,d < 2.4 ? .7 : .34);
   }
-  for (let i=0;i<76;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,4.4+rand()*6.5,3.2+rand()*4.4,EARTH,.16+rand()*.26);
+  for (let i=0;i<114;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,4.4+rand()*6.5,3.2+rand()*4.4,EARTH,.16+rand()*.26);
   // Damp hollows and rises keep wide meadows from looking flat.
-  for (let i=0;i<148;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,8+rand()*12,5.5+rand()*8,SHADE,.05+rand()*.08);
+  for (let i=0;i<222;i++) blot((rand()*2-1)*X,(rand()*2-1)*Z,8+rand()*12,5.5+rand()*8,SHADE,.05+rand()*.08);
   // Old trees stand in the litter of many autumns, darkest at the foot.
   for (const t of land.flora) if (t.age === ANCIENT) {
     blot(t.x,t.z,1.9*t.size,1.6*t.size,WOOD,.9,.3);

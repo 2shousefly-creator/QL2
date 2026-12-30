@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUp, Crosshair, Crown, Lock, Medal, MessageCircle, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Sun, Trees, Wheat, X as Close, Zap,
+  BookOpen, Check, ChevronLeft, ChevronRight, Crosshair, Lock, Medal, MessageCircle, Mountain, Plane, Play, Scale, ShieldHalf, Ship, Snowflake, Sun, Trees, Wheat, X as Close, Zap,
 } from 'lucide-react';
 import { FACTIONS, SPECS, X, Z, timer } from './arsenal';
-import { GOAL_NAMES, STYLES, fieldOf, goalText, journeyOf, medalText, missionOf, naval, type MissionPlan, type Style } from './campaign';
+import { GOAL_NAMES, STYLES, fieldOf, goalText, journeyOf, missionOf, naval, type MissionPlan, type Style } from './campaign';
+import { medalText } from './feats';
 import { medalCount, rankOf, RANKS, unlocked, type Career } from './career';
 import { Dialogue } from './Dialogue';
 import { BIOMES, type Biome } from './fields';
@@ -11,6 +12,8 @@ import { GoalIcon } from './icons';
 import { radarTerrain } from './indicators';
 import { Landscape } from './landscape';
 import { LESSONS } from './lessons';
+import { Insignia } from './Insignia';
+import { Climb } from './Promotion';
 import { Portrait } from './Portrait';
 import type { Saved } from './snapshot';
 import { loadTalk, type Line } from './story';
@@ -38,9 +41,9 @@ export function Medals({ bits, size = 16 }: { bits: number; size?: number }) {
 export function Grade({ data, open }: { data: Career; open: () => void }) {
   const rank = rankOf(data.stars), next = RANKS[rank.index+1];
   return <button className="aw-grade" onClick={open} aria-label={'Quân hàm ' + rank.name}>
-    <span className="aw-emblem"><ChevronsUp size={22}/></span>
-    <span><b>{rank.name}</b><progress max={RANKS.length-1} value={rank.index}/></span>
-    <small>{rank.index+1}/{RANKS.length}</small>{!next && <Crown size={14} fill="currentColor"/>}
+    <Insignia rank={rank} size={38}/>
+    <span><b>{rank.name}</b><Climb rank={rank} stars={data.stars}/></span>
+    <small><Medal size={13}/>{data.stars}{next && '/'+next.stars}</small>
   </button>;
 }
 
@@ -70,7 +73,7 @@ export function Goals({ plan, bits }: { plan: MissionPlan; bits: number }) {
 // The story as far as the player has come. What was said can be heard again.
 function Chronicle({ data, reduced, close }: { data: Career; reduced: boolean; close: () => void }) {
   const [scene,setScene] = useState<Line[]>();
-  const hear = (mission: number) => void loadTalk(data.faction,mission).then(talk => { if (talk) setScene([...talk.opening,...talk.closing]); });
+  const hear = (mission: number) => void loadTalk(data.faction,mission,rankOf(data.stars)).then(talk => { if (talk) setScene([...talk.opening,...talk.closing]); });
   const {name,prologue,chapters} = journeyOf(data.faction), medals = data.medals[data.faction], open = unlocked(data);
   return <div className="aw-shade"><section className="aw-dialog aw-chronicle" role="dialog" aria-modal="true" aria-label="Câu chuyện">
     <small>{FACTIONS[data.faction]}</small><h2>{name}</h2>
@@ -82,7 +85,7 @@ function Chronicle({ data, reduced, close }: { data: Career; reduced: boolean; c
       </article>)}
     </div>
     <button className="aw-primary" onClick={close}>Đóng</button>
-  </section>{scene && <Dialogue lines={scene} faction={data.faction} reduced={reduced} done={() => setScene(undefined)}/>}</div>;
+  </section>{scene && <Dialogue rank={rankOf(data.stars)} lines={scene} faction={data.faction} reduced={reduced} done={() => setScene(undefined)}/>}</div>;
 }
 
 type Props = { data: Career; reduced: boolean; saved: Saved | null; start: (mission: number) => void; resume: () => void; discard: () => void; focus?: number; pick: (plan: MissionPlan) => void };

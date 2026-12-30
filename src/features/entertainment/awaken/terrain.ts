@@ -3,7 +3,7 @@ import { X, Z, SITE_RADIUS } from './arsenal';
 import { LOOKS, glsl, type Look, type Rgb } from './biomes';
 import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type Mound } from './fields';
 import type { Ruins } from './skins';
-import { truss } from './scenery';
+import { timber, truss } from './scenery';
 import { Litter } from './litter';
 import { Kit, seed } from './mesh';
 import { SMALL, SOLID, isStone, plant, survey, type Card, type Nature, type Patch } from './nature';
@@ -495,33 +495,18 @@ class Clearing {
 function bridge(m: Kit, {x:at,z,wide}: Crossing) {
   // Drawn around x = 0 and moved to its place on the river.
   m.offset = at;
-  truss(m,z,wide ? SITE_RADIUS : 2.9);
-  if (wide) {
-    // Broad, level bridgehead with open approaches on both banks.
-    const r = SITE_RADIUS;
-    m.box(dark,0,.046,z,12,.16,r*2+.64);
-    for (let j=-4;j<=4;j++) {
-      m.box(j%2 ? 0x756d60 : 0x837a69,0,.119,z+j*2,11.88,.058,1.97);
-      for (const s of [-1,1]) {
-        m.box(sun,s*5.45,.155,z+j*2,.15,.02,1.17);
-        m.box(slab,j*1.26,.29,z+s*(r+.07),1.2,.36,.38);
-        m.box(j%2 ? dark : sun,j*1.26,.49,z+s*(r+.07),1.2,.06,.39);
-      }
+  if (!wide) { timber(m,z); return; }
+  truss(m,z,SITE_RADIUS);
+  // Broad, level bridgehead with open approaches on both banks.
+  const r = SITE_RADIUS;
+  m.box(dark,0,.046,z,12,.16,r*2+.64);
+  for (let j=-4;j<=4;j++) {
+    m.box(j%2 ? 0x756d60 : 0x837a69,0,.119,z+j*2,11.88,.058,1.97);
+    for (const s of [-1,1]) {
+      m.box(sun,s*5.45,.155,z+j*2,.15,.02,1.17);
+      m.box(slab,j*1.26,.29,z+s*(r+.07),1.2,.36,.38);
+      m.box(j%2 ? dark : sun,j*1.26,.49,z+s*(r+.07),1.2,.06,.39);
     }
-    return;
-  }
-  m.box(dark, 0, .024, z, 11.5, .12, 7.6);
-  for (let i = -5; i <= 5; i++) {
-    m.box(i % 2 ? 0x797469 : 0x837e75, i, .094, z, .975, .063, 6.9);
-    if (i % 2 === 0) m.box(0xf6d596, i, .14, z, 1.07, .023, .107);
-    for (const s of [-1, 1]) {
-      m.box(slab, i, .26, z + s * 3.54, .967, .45, .36);
-      m.box(i % 2 ? sun : dark, i, .503, z + s * 3.54, .932, .047, .36);
-    }
-  }
-  for (const x of [-4.86, 4.86]) for (const s of [-1, 1]) {
-    m.plate(dark, x, .56, z + 3.69 * s, .79, 1.4, 1.01);
-    m.box(0xffe495, x, 1.31, z + 3.69 * s, .42, .13, .42);
   }
 }
 
@@ -613,7 +598,7 @@ export class Canyon {
       const paint = weathered(map,field.biome,this.mask,this.fog), dusty = weathered(map,field.biome,this.mask,this.fog,.6);
       for (const r of land.ruins) if (r.kind === kind) {
         const mesh = new T.Mesh(geometry,paint);
-        mesh.position.set(r.x,.02,r.z);
+        mesh.position.set(r.x,kind === 'hulk' ? SEA_LEVEL : .02,r.z);
         mesh.rotation.y = r.turn;
         mesh.castShadow = mesh.receiveShadow = true;
         scene.add(mesh);
@@ -658,7 +643,7 @@ export class Canyon {
     uniforms.now.value = time;
     this.follow(time);
     for (const heap of this.rubble) heap.update(time);
-    this.litter.update();
+    this.litter.update(battle);
     this.settle(battle,time);
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;

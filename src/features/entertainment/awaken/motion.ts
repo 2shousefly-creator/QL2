@@ -16,6 +16,7 @@ export const memory = () => ({
   run: 0, aimed: 0, dig: 0, tip: 0, open: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: [0, 0, 0], shots: [0, 1, 2].map(() => new Float64Array(LOG).fill(-1e3)), rings: [0, 0, 0], tilts: [0, 0, 0],
   doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, work: 0, rise: 0, wet: 0, dish: 0, drone: 0, eye: 0,
+  rest: 0, act: 0, acting: 0, played: 0, hang: 0, land: 9,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -145,6 +146,21 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.still = a.moving ? 0 : m.still + dt;
   const kneels = (a.kind === 'rifleman' || a.kind === 'marine') && a.id % 2 === 1 && !!a.target && m.still > .5;
   m.low = clamp(m.low + (kneels ? dt / .6 : -dt / (a.moving ? .25 : .5)), 0, 1);
+  // Seconds he has had nothing to do, and how far he is into passing the time.
+  // Whoever hides or lies camouflaged keeps still.
+  const idle = !a.spec.group && !a.moving && !engaged && !a.hidden && !a.camo && !a.wading && !a.rope && !a.digs.length && a.posture < .02 && !a.hit && !f.dying;
+  m.rest = idle ? m.rest + dt : 0;
+  const since = m.rest - 5 - a.id % 7 * .45;
+  let wish = 0;
+  if (since > 0) {
+    const n = Math.floor(since / TURN), t = since - n * TURN, act = Math.floor(wrap(Math.sin(a.id * 12.9898 + n * 78.233) * 43758.5453) * ACTS.length), { long } = ACTS[act];
+    if (m.act !== act && m.acting < .02) m.act = act;
+    if (m.act === act && t < long) { m.played = t; wish = ease(clamp(Math.min(t, long - t) / .7, 0, 1)); }
+  }
+  m.acting = m.rest ? towards(m.acting, wish, dt, 14) : Math.max(0, m.acting - dt / .28);
+  // On a rope, and the bend of the knees that takes up the landing.
+  m.hang = clamp(m.hang + (a.rope ? dt / .2 : -dt / .16), 0, 1);
+  m.land = a.rope ? 0 : m.land + dt;
   m.loaded = towards(m.loaded, a.reload < a.spec.cycle * .34 ? 1 : 0, dt, a.reload < a.spec.cycle * .34 ? 6 : 60);
   // A man on the move turns his body as far as it takes to hold the weapon on
   // the target, and his legs carry him sideways or backwards.
@@ -231,12 +247,45 @@ const STYLES: Partial<Record<Kind, Style>> = { b41: launcher, javelin: launcher,
 const DIG = stance({ hip: [-.41, -.06, .5, 0, 0], chest: [.62, 0, 0], left: [.15, .13, -.46, 1.2], right: [-.15, .13, -.44, 1.2],
   knees: [.15, -1, .6, -.15, -1, .6], head: [.75, 0], gun: [.02, .78, -.24, -.35, 1.3, 0], hands: [1, .13, .1, .5, 1, -.13, .1, .5] });
 const DIGGING: Track = [[.45, DIP], [1, DIG]];
-// In deep water a man swims on his front with the weapon pushed ahead of him,
-// and treads water upright with it held clear of the waves.
-const SWIM = stance({ hip: [-.72, -.16, 1.36, 0, 0], chest: [-.2, 0, 0], left: [.12, .02, -1.05, 1.3], right: [-.12, .02, -1.05, 1.3],
-  knees: [.2, -1, 0, -.2, -1, 0], head: [-.05, 0], gun: [-.12, .17, .5, -.1, .12, .1], hands: [1, .24, .06, .62, 0, 0, 0, 0] });
-const TREAD = stance({ hip: [-1, 0, .12, 0, 0], chest: [.02, 0, 0], left: [.17, -.86, .1, .5], right: [-.17, -.82, -.12, .7],
-  knees: [.4, 0, 1, -.4, 0, 1], gun: [-.09, .3, .27, -.12, .1, 0] });
+// In deep water a man slings his weapon across his back and swims the crawl:
+// flat on the surface, one arm reaching over the water while the other pulls
+// below it. Where he stops he treads water upright and sculls with both hands.
+const SWIM = stance({ hip: [-.7, -.16, 1.42, 0, 0], chest: [-.1, 0, 0], left: [.1, .02, -1.02, 1.35], right: [-.1, .02, -1.02, 1.35],
+  knees: [.12, -1, 0, -.12, -1, 0], head: [.1, 0], gun: [.03, .26, .1, -.05, .32, 1.35], hands: [1, .22, .02, .7, 1, -.22, .02, -.1] });
+const TREAD = stance({ hip: [-1.02, 0, .14, 0, 0], chest: [.04, 0, 0], left: [.2, -.86, .1, .5], right: [-.2, -.82, -.12, .7],
+  knees: [.6, 0, .8, -.6, 0, .8], head: [-.08, 0], gun: [.03, .12, -.2, 1.2, .4, 0], hands: [1, .42, .02, .22, 1, -.42, .02, .22] });
+// On the rope: arms stretched up, the line between the boots.
+const CLIMBING = stance({ hip: [.02, -.08, -.04, 0, 0], chest: [-.06, 0, 0], head: [-.45, 0], left: [.07, .3, .2, .55], right: [-.07, .22, .22, .55],
+  knees: [.4, .1, 1, -.4, .1, 1], gun: [.05, 1.06, -.19, 1.2, .35, 0], hands: [1, .035, 1.62, .2, 1, -.035, 1.36, .2] });
+const SLIDING = stance({ hip: [.04, -.1, .16, 0, 0], chest: [.02, 0, 0], head: [.3, .15], left: [.08, .14, .22, .3], right: [-.08, .1, .24, .3],
+  knees: [.45, .1, 1, -.45, .1, 1], hands: [1, .03, 1.5, .2, 1, -.03, 1.3, .2] }, CLIMBING);
+const LANDED = stance({ hip: [-.3, 0, .3, 0, 0], chest: [.25, 0, 0], left: [.2, .09, .12, 0], right: [-.2, .09, -.14, .2], knees: [.4, 0, 1, -.4, 0, 1] }, STAND);
+
+// What men do who have been standing about for a while: one thing at a time,
+// each for so many seconds of a turn, everybody in an order of his own.
+const TURN = 11;
+type Act = { long: number; tube?: Stance; pose: Stance; move: (p: Stance, w: number, t: number) => void };
+const PORT = stance({ hip: [-.02, .02, 0, .2, .02], chest: [.02, .05, 0], gun: [-.03, 1.1, .25, -1.05, .5, .1] }, STAND);
+const ACTS: readonly Act[] = [
+  // Down on one knee with the weapon across the thigh, wiping it down.
+  { long: 8.5, pose: stance({ ...KNEE, hip: [-.335, -.05, .1, -.2, 0], chest: [.34, .05, 0], head: [.55, .1], gun: [-.12, .6, .34, .06, 1.3, .25], hands: [0, 0, 0, 0, 1, .02, .7, .36] }, STAND),
+    tube: stance({ ...KNEE, chest: [.2, .1, 0], head: [.5, -.3], gun: [-.16, .8, .3, -1.05, .1, 0], hands: [0, 0, 0, 0, 1, -.12, 1, .34] }, STAND),
+    move: (p, w, t) => { const wipe = Math.sin(t * 5.2) * Math.min(1, t); p[HANDS + 5] += w * .15 * wipe; p[HANDS + 6] += w * .02 * Math.cos(t * 5.2); p[HANDS + 7] += w * .02 * wipe; p[CHEST + 1] += w * .06 * wipe; p[HEAD + 1] += w * .16 * Math.sin(t * .9); } },
+  // One hand tugs at the collar, sets the helmet straight and hitches the belt.
+  { long: 5.4, pose: stance({ chest: [.02, 0, 0], gun: [.09, .84, .23, .8, .35, 0], hands: [0, 0, 0, 0, 1, -.05, 1.3, .17] }, STAND),
+    tube: stance({ gun: [-.18, 1.34, .27, -.36, .06, 0], hands: [1, .06, 1.3, .18, 0, 0, 0, 0] }, STAND),
+    move: (p, w, t) => {
+      const arm = p[HANDS] > p[HANDS + 4] ? HANDS : HANDS + 4, side = arm === HANDS ? 1 : -1, up = ease(clamp((t - 1.7) / .5, 0, 1)) * (1 - ease(clamp((t - 3.1) / .5, 0, 1))), low = ease(clamp((t - 3.3) / .6, 0, 1));
+      p[arm + 1] += w * side * (.09 * up + .12 * low); p[arm + 2] += w * (.31 * up - .37 * low + .018 * Math.sin(t * 9)); p[arm + 3] += w * (-.06 * up - .02 * low);
+      p[HEAD] += w * (.18 * up - .1 + .3 * low); p[HEAD + 1] += w * .2 * Math.sin(t * 2.1) * (1 - up);
+    } },
+  // The weapon from one hold to another, and a roll of the shoulders.
+  { long: 6, pose: PORT, tube: stance({ hip: [-.03, .02, 0, .15, .03], gun: [-.16, 1.3, .3, -.75, -.05, 0] }, STAND),
+    move: (p, w, t) => { const swap = ease(clamp((t - 2.6) / .8, 0, 1)); p[GUN + 3] += w * .75 * swap; p[GUN + 1] -= w * .1 * swap; p[GUN + 4] += w * .25 * swap; p[CHEST + 1] += w * .16 * Math.sin(t * 1.6); p[HIP + 4] += w * .03 * Math.sin(t * 1.1); p[HEAD + 1] += w * .3 * Math.sin(t * .8); } },
+  // A long look round, the weapon half up.
+  { long: 7, pose: stance({ hip: [-.03, .02, .02, -.1, .02], gun: [-.08, 1, .24, .16, .3, 0], left: [.16, .09, .14, 0] }, STAND), tube: stance({ hip: [-.03, .02, .02, -.1, .02], gun: [-.18, 1.3, .29, -.1, .04, 0] }, STAND),
+    move: (p, w, t) => { const look = Math.sin((t - .5) * 1.05); p[HEAD + 1] += w * .95 * look; p[CHEST + 1] += w * .4 * look; p[HIP + 3] += w * .14 * look; p[HEAD] -= w * .12 * Math.max(0, Math.sin(t * .7)); } },
+];
 const FALLEN = [
   stance({ hip: [-.62, .1, -1.5, .3, .1], chest: [.05, .2, .1], left: [.2, .08, .86, -.7], right: [-.28, .09, .7, -.9],
     knees: [.8, 1, 0, -1, .8, 0], head: [-1.3, .5], gun: [-.62, .05, .1, 0, .9, 1.5], hands: [1, .62, .06, -.5, 1, -.5, .06, -.72] }),
@@ -316,18 +365,43 @@ class Soldier {
     p[HEAD + 1] += calm * .75 * Math.sin(t * .43) * Math.max(0, Math.sin(t * .27));
     if (style.down) follow(p, style.down, m.lift > .995 ? 1 : m.lift);
     if (style.low) follow(p, style.low, m.low);
-    const swims = m.wet * m.run * (1 - .7 * m.aimed), beat = t * 8.5;
-    if (m.wet > 0) {
-      const w = ease(m.wet);
-      blend(p, TREAD, w);
-      blend(p, SWIM, w * m.run * (1 - .7 * m.aimed));
-      p[HIP] += w * .03 * Math.sin(t * 1.9);
-      p[LEFT + 1] += w * mix(.05, .11, swims) * Math.sin(beat); p[RIGHT + 1] -= w * mix(.05, .11, swims) * Math.sin(beat);
-      p[LEFT + 2] += w * (1 - swims) * .13 * Math.cos(beat * .6); p[RIGHT + 2] -= w * (1 - swims) * .13 * Math.cos(beat * .6);
-      // The free arm pulls through the water and comes forward above it.
-      p[HANDS + 2] += swims * .13 * Math.sin(t * 4.2); p[HANDS + 3] += swims * .3 * Math.cos(t * 4.2);
-      p[HIP + 4] += swims * .16 * Math.sin(t * 4.2);
+    if (m.acting > .01 && this.kind !== 'captive') {
+      const act = ACTS[m.act];
+      blend(p, style === launcher && act.tube ? act.tube : act.pose, m.acting);
+      act.move(p, m.acting, m.played);
     }
+    const w = ease(m.wet), swims = w * m.run, stroke = t * 5.4;
+    if (w > 0) {
+      const beat = t * 13, tread = w * (1 - m.run), pull = t * 3.4;
+      blend(p, TREAD, w);
+      blend(p, SWIM, m.run);
+      p[HIP] += w * .03 * Math.sin(t * 1.9);
+      // The legs flutter from the hips, or tread round and round.
+      p[LEFT + 1] += swims * .1 * Math.sin(beat); p[RIGHT + 1] -= swims * .1 * Math.sin(beat);
+      p[LEFT] += tread * .12 * Math.cos(pull * 1.6); p[RIGHT] += tread * .12 * Math.cos(pull * 1.6 + 2);
+      p[LEFT + 2] += tread * .16 * Math.sin(pull * 1.6); p[RIGHT + 2] += tread * .16 * Math.sin(pull * 1.6 + 2);
+      for (const [q, side, phase] of [[HANDS, 1, stroke], [HANDS + 4, -1, stroke + Math.PI]] as const) {
+        // Forward above the surface, back below it, in towards the middle.
+        const high = -Math.sin(phase);
+        p[q + 1] = mix(p[q + 1], side * (.25 + .05 * high), swims);
+        p[q + 2] = mix(p[q + 2], high > 0 ? .06 + .3 * high : .06 + .36 * high, swims);
+        p[q + 3] = mix(p[q + 3], .22 + .52 * Math.cos(phase), swims);
+        p[q + 1] += tread * side * .14 * Math.sin(pull); p[q + 2] += tread * .05 * Math.cos(pull);
+      }
+      // He rolls into every stroke and turns his head out to breathe.
+      p[HIP + 4] += swims * .3 * Math.cos(stroke); p[CHEST + 1] += swims * .12 * Math.cos(stroke);
+      p[HEAD + 1] += swims * .8 * Math.max(0, Math.sin(stroke * .5)) ** 3;
+    }
+    if (m.hang > 0 && !f.dying) {
+      const r = a.rope, up = r ? r.up : false, since = r ? Math.max(0, f.now - r.at) : 1, waits = r && f.now < r.at;
+      if (!waits) blend(p, up ? CLIMBING : SLIDING, ease(m.hang));
+      if (r && !waits && up) {
+        // Hand over hand. The knees come up, grip and push the body after them.
+        const c = Math.cos(since * 10), draw = Math.sin(since * 10) * m.hang;
+        p[HANDS + 2] += m.hang * .13 * c; p[HANDS + 6] -= m.hang * .13 * c;
+        p[LEFT + 1] += .13 * draw; p[RIGHT + 1] += .13 * draw; p[HIP] -= .04 * draw; p[HIP + 4] += .06 * c * m.hang;
+      } else if (r && !waits) p[HIP + 4] += .05 * Math.sin(since * 6 + a.id);
+    } else if (m.land < .5) blend(p, LANDED, Math.sin(Math.PI * clamp((m.land + .1) / .6, 0, 1)));
     // Recoil shoves the weapon and the shoulder behind it.
     const kick = a.kick * a.kick, heavy = this.kind === 'b41' || this.kind === 'javelin' ? 1.8 : .7;
     p[GUN + 2] -= .055 * kick * heavy; p[GUN + 3] -= .05 * kick * heavy; p[CHEST] -= .06 * kick * heavy;
@@ -342,10 +416,10 @@ class Soldier {
       p[HANDS + 6] -= m.dig * .07 * reach; p[HANDS + 7] -= m.dig * .06 * reach;
       p[CHEST] += m.dig * .06 * reach;
     }
-    let turned = twist * (1 - m.dig);
+    let turned = twist * (1 - m.dig) * (1 - w) * (1 - m.hang);
     // The weapon swings up or down about the shoulder and the back leans
     // after it, so the muzzle looks straight at the target.
-    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (1 - swims) * (f.dying ? 0 : 1);
+    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (1 - w) * (1 - m.hang) * (f.dying ? 0 : 1);
     if (up) {
       const pivot = 1.18 + p[HIP], high = p[GUN + 1] - pivot, ahead = p[GUN + 2] - p[HIP + 1], sin = Math.sin(up), cos = Math.cos(up);
       p[GUN + 1] = pivot + high * cos + ahead * sin;
@@ -377,7 +451,7 @@ class Soldier {
       const q = HANDS + i * 4, free = p[q], grip = i ? this.gripR : this.gripL, side = i ? -1 : 1;
       if (free < 1) arm.spot(grip, at); else at[0] = at[1] = at[2] = 0;
       const x = mix(at[0], p[q + 1] * k, free), y = mix(at[1], p[q + 2] * k, free), z = mix(at[2], p[q + 3] * k, free);
-      arm.reach(limb, x, y, z, side * .75, -.8, -.45, at);
+      arm.reach(limb, x, y, z, side * .75, mix(-.8, .9, swims), -.45, at);
       arm.put(this.hands[i], at[0], at[1], at[2], p[GUN + 3] * (1 - free) + free, (p[GUN + 4] + turned) * (1 - free));
     }
     if (this.mine >= 0) { if (m.dig > .5) arm.put(this.mine, 0, .06, .5 * k + hip[2]); else arm.hide(this.mine); }
@@ -492,6 +566,13 @@ export class Puppet {
     arm.spot(o.bone, tail, x - u, y - v, z - w);
     out.x = at[0]; out.y = at[1]; out.z = at[2];
     out.ux = at[0] - tail[0]; out.uy = at[1] - tail[1]; out.uz = at[2] - tail[2];
+    return out;
+  }
+
+  // Where a point of the hull is in the pose just drawn.
+  hull([x, y, z]: Vec, out: Vec) {
+    const i = Math.max(0, this.body), { at } = this.rig.bones[i];
+    this.arm.spot(i, out, x - at[0], y - at[1], z - at[2]);
     return out;
   }
 

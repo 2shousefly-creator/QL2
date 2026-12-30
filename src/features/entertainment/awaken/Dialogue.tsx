@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Radio, SkipForward } from 'lucide-react';
 import type { Faction } from './arsenal';
+import type { Rank } from './career';
+import { Insignia } from './Insignia';
 import { CAST, faceOf, type Line } from './story';
 
 // Letters a second. A tap shows the rest at once.
@@ -14,7 +16,7 @@ function Bust({ line, faction, active, mine }: { line?: Line; faction: Faction; 
 
 // People talking across the lower third of the screen: whoever is with the
 // player on the left, the player on the right.
-export function Dialogue({ lines, faction, reduced, done }: { lines: readonly Line[]; faction: Faction; reduced: boolean; done: () => void }) {
+export function Dialogue({ lines, faction, rank, reduced, done }: { lines: readonly Line[]; faction: Faction; rank: Rank; reduced: boolean; done: () => void }) {
   const [at,setAt] = useState(0);
   const [shown,setShown] = useState(0);
   const line = lines[at], length = line.text.length, whole = shown >= length;
@@ -56,7 +58,7 @@ export function Dialogue({ lines, faction, reduced, done }: { lines: readonly Li
       <Bust line={other} faction={faction} active={!mine}/>
       <Bust line={{ who:'me', text:'' }} faction={faction} active={mine} mine/>
       <div className="aw-speech" key={at} data-side={figure?.side ?? faction} data-who={line.who} data-mine={mine || undefined}>
-        <h3>{line.air && <Radio/>}{figure ? line.air === 'stranger' ? 'Giọng nói lạ' : figure.name : 'Chỉ Huy'}
+        <h3>{line.air && <Radio/>}{!figure && <Insignia rank={rank} size={26}/>}{figure ? line.air === 'stranger' ? 'Giọng nói lạ' : figure.name : rank.name}
           <small>{figure ? line.air === 'stranger' ? 'Trên đài' : figure.role : 'Bạn'}</small></h3>
         <p aria-label={line.text}><span aria-hidden="true">{line.text.slice(0,shown)}<i>{line.text.slice(shown)}</i></span></p>
         <div className="aw-beads" aria-hidden="true">{lines.map((_,i) => <u key={i} data-on={i <= at || undefined}/>)}</div>

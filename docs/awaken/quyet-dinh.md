@@ -26,9 +26,15 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Đơn vị và model
 
+- **Lính** phải là lựa chọn đánh nhanh đáng tin (V4.0): trâu hơn trước hỏa lực hạng nặng; lính bậc 2 chống tăng là khắc tinh thật sự của xe và tàu; lính bậc 3 mạnh hơn hẳn bậc thấp. Công trình phòng thủ là điểm tựa vững chắc.
+- Tầm bắn và tầm nhìn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
+- **Đặc Công** đứng yên 3 giây ở bất kỳ đâu thì **ngụy trang**: địch không thấy, không báo trên bản đồ nhỏ, tới khi đi, bắn hoặc bị quét trúng. Quét **hồng ngoại** chỉ ở Đặc Nhiệm, trực thăng bậc 1 và xe quân sự bậc 1 của Liên Đoàn: về phía trước, tầm bằng 50% tầm nhìn.
+- Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
+- Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
 - **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
 - **Đã bỏ hệ số khắc chế** (V3.0). Khác biệt đến từ giáp, xuyên giáp, tầm bắn, vũ khí phụ, kỹ năng. Đừng dựng lại bảng khắc chế.
 - Mỗi đơn vị có dáng riêng, **nhìn xa vẫn phân biệt được**, kể cả lính. Bậc 1 nhỏ gọn, bậc 3 hầm hố. Tăng bậc 3 nòng to; AbramsX bề thế; tàu bậc 3 Liên Đoàn to hơn hẳn tàu bậc 2.
+- Máy bay phải có dáng của máy bay có thật. VU-C2 có đuôi chữ V **ngửa lên** gắn thẳng vào thân; kiểu đuôi dốc xuống trên trụ đứng đã bị chê là vô lý.
 - Chi tiết phải hợp lý vật lý: nòng nâng hạ không xuyên qua cabin, pháo tự hành nâng cả khẩu.
 - Nòng luôn quay về mục tiêu. Đạn bay ra **đúng miệng nòng hoặc ống phóng** của model.
 - Bắn máy bay trên cao thì nòng phải **chĩa thật cao**, không nằm ngang.
@@ -38,7 +44,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
 - **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
-- Không viền đen quanh model. Đơn vị được chọn có viền mỏng chạy theo dáng, không có vòng tròn dưới chân.
+- Không viền đen quanh model. Quân mình được chọn có **vòng tròn nhỏ, hơi trong suốt dưới chân**, không viền, không được lấn át hình quân (V4.0). Chạm vào quân địch, công trình địch thì vẫn hiện viền theo dáng.
+- **Sân Bay đã gộp vào Xưởng Máy Bay** (V4.0): từ cấp 2 có hai đường băng trước xưởng, mỗi đường 2 tiêm kích, tức 4 chiếc một xưởng; muốn thêm thì xây thêm xưởng. Tiêm kích **đậu ngay trên đường băng, thẳng hàng trước cửa xưởng, mũi hướng thẳng ra trước**, mỗi chiếc một làn, không so le, không chờ nhau, không có ụ đậu riêng, không bao giờ quay mũi về phía xưởng khi đậu. Sản xuất xong thì lăn thẳng từ cửa xưởng ra chỗ đậu. Dừng vào chỗ đậu thì xì khói **nhẹ** dưới bụng rồi tan ngay. Đang đậu vẫn bị nhắm bắn. Hai phe hai dáng xưởng khác hẳn nhau, Liên Đoàn hiện đại hơn.
 
 ## Đạn, tên lửa, cháy nổ
 
@@ -52,6 +59,9 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Tia laser Liên Đoàn phải uy lực, dễ nhìn.
 - Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
 - Tên lửa vác vai bay thẳng (riêng Javelin bổ nóc). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
+- Tên lửa của **mọi** đơn vị phải có lửa cháy ở đuôi, hòa vào khói; không được chỉ phụt khói.
+- **Tiêm kích và máy bay bậc 3** hai phe (Su-30MK2, F-35A, VU-C2, AC-130J) có lửa ở miệng ống xả, tia lửa bắn ra và cột khói phía sau khi bay. Khói dính liền động cơ, uốn mượt theo đường bay thật (V4.0).
+- Đạn pháo của xe tăng và tàu bay nhanh hơn 35% so với V3.5.
 - Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
@@ -59,14 +69,30 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 - Bắn bằng tay. Mỗi phát phải đặt sản xuất: 2000 tài nguyên + 50 QS; QS trả lại khi bắn xong, hủy, hoặc nhà bị phá. Xây nhà không tốn QS.
 - Đang nạp thì **hủy được, giống hủy đào tạo quân**: bấm dấu X trên ảnh quả đạn, hoàn 100% tài nguyên và QS, bệ từ từ trở về trạng thái ban đầu. Đã sẵn sàng bắn thì không hủy được nữa. Chỉ một chỗ hủy trên bảng của công trình, đừng thêm nút thứ hai.
-- Tên lửa hạt nhân bay **như tên lửa đạn đạo thật**: vút thẳng đứng, nghiêng dần, tắt máy gần đỉnh, bay theo quán tính rồi lao xuống. Ở mức zoom xa nhất hầu như thấy trọn đường bay; đỉnh vượt khỏi màn hình trong vài trường hợp thì được. Rời bệ **chậm** rồi nhanh dần tới khi chạm đất.
+- Tên lửa hạt nhân bay **như tên lửa đạn đạo thật**: vút thẳng đứng, nghiêng dần, lên đỉnh rồi lao xuống. Động cơ cháy đều suốt đường bay, khói không được đổi cỡ giữa chừng (V4.0). Ở mức zoom xa nhất hầu như thấy trọn đường bay; đỉnh vượt khỏi màn hình trong vài trường hợp thì được. Rời bệ **chậm** rồi nhanh dần tới khi chạm đất.
+- Nổ trúng **mọi thứ như nhau**, quân ta hay quân địch, nhà ta hay nhà địch. Có sẵn 40% xuyên giáp. Bán kính nổ đã giảm 15% để không quá bá đạo (V4.0).
+- Vòng cảnh báo điểm rơi hiện đại nhưng **đơn giản**, không được lấn át quân và nhà.
 - Đang sản xuất thì nắp hầm đóng, bệ hoạt động; sẵn sàng thì nắp từ từ mở và đầu tên lửa trồi lên. Hệ Thống Không Gian theo cùng tinh thần (cửa sập, lò nạp, mâm phát trồi lên).
 - Bấm **Theo dõi**: tự lùi ra mức xa nhất, nổ xong 4 giây thì trả về mức zoom cũ. Không khóa, người chơi vẫn tự zoom được.
 - Sát thương nổ không giảm ở rìa. Sóng xung kích lan tới 300% bán kính nổ, sát thương 35% ở tâm còn 5% ở rìa, đẩy lùi 0,5–3 ô (càng to càng ít).
 - Sóng phá vật nhỏ tới 250%, vật lớn tới 200%, nhà và cổ thụ tới 150% bán kính nổ; không phá đồi. Vật còn đứng thì che chắn cho quân nấp sau.
 - Sóng phải trông như thật, không phải vòng hào quang.
 
+## Điện (V4.0)
+
+- Mọi công trình trừ HQ và Nhà Máy Điện đều chiếm điện, cấp càng cao càng nhiều; bị phá thì trả lại. Vượt mức tối đa thì không xây, không nâng cấp được. Riêng Nhà Máy Điện lúc nào cũng xây được.
+- HQ có điện dự trữ riêng, đủ cho vài công trình nhỏ đầu trận, tăng theo cấp HQ. Nhà Máy Điện: 300 tài nguyên, 20 giây, một cấp, hai phe cho lượng điện bằng nhau; Kháng Chiến chạy hơi nước, Liên Đoàn chạy mặt trời. Nghiên cứu được cả hai.
+- Thiếu điện thì công trình có dùng điện **xây gần nhất tắt trước**, lần lượt tới khi đủ. Công trình tắt thì ngừng mọi việc: bắn, sản xuất, xây, nâng cấp. Dấu hiệu là tia điện và dấu chấm than nhấp nháy giữa model, **không có nền tam giác**.
+- Siêu vũ khí ngốn rất nhiều điện: dùng nó là phải đánh đổi.
+
 ## Điều khiển và giao diện trong trận
+
+- **Chữ nhỏ và gọn**: toàn bộ chữ trong game đã giảm 15% (V4.0).
+- Dải chỉ số trên cùng: Tiếp Tế kèm thu nhập ngay bên phải nó, QS, Điện (đang dùng/tối đa).
+- Công trình đang nâng cấp hiện ảnh nhỏ ở **mép trái màn hình**, tiến độ là đường chạy quanh viền ảnh từ mốc 12 giờ. Chỉ ghi thời gian còn lại, **không ghi %**. Dưới một phút thì viết "32s".
+- Xây và nâng cấp cùng lúc bao nhiêu công trình cũng được, miễn đủ tài nguyên. Số công trình tối đa theo cấp HQ (`LIMITS` trong `arsenal.ts`, đúng bảng người dùng đưa). Khay xây ghi "đang có/tối đa", không giới hạn thì "đang có/∞", còn khóa thì không ghi số.
+- Nút **Nhiệm Vụ** ở thanh trên (thay nút về HQ): nhiệm vụ chính và hai nhiệm vụ phụ, mỗi cái một sao; chấm đỏ ghi số việc còn phải làm để đủ 3 sao.
+- Công trình địch đang trong **sương mờ** vẫn chọn làm mục tiêu tấn công được mà không cần soi sáng. Trong sương đen thì không.
 
 - Chạm 1 lần vào đất: **Di Chuyển** (ưu tiên đi, ai bắn được khi chạy thì vừa chạy vừa bắn). Chạm 2 lần: **Tấn Công Vào Vị Trí** (dấu ⚔️). Chạm vào địch: **Tấn Công Mục Tiêu** (dấu ngắm trên đầu).
 - **Đã bỏ tự động giữ khoảng cách** ở tầm bắn tối đa. Đừng đưa lại.
@@ -85,12 +111,13 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Màn hình dọc và ngang có **bố cục riêng, độc lập với nhau**, xoay máy là tự đổi; không được tràn hay cắt ô.
 - **Màn dọc** (V3.4): nút không được chen chúc hay lệch cỡ, tránh bấm nhầm. Dưới cùng là thanh 5 nút bằng nhau có ghi tên; hàng trên nó chỉ có những loại quân đã có kèm số lượng, "Tập Kết Toàn Bộ" đứng riêng một bên; chỉ số gộp một dải trên cùng; bản đồ nhỏ gọn.
 - Thẻ **nâng cấp nhanh** đọc từ trên xuống theo một thứ tự cố định: công trình và cấp → nhận được gì (dòng riêng của công trình, rồi dòng máu giáp) → giá và thời gian.
-- Chữ CHIẾN THẮNG / THẤT BẠI hiện **sau** hội thoại, rồi mới tới bảng kết quả.
+- Chữ CHIẾN THẮNG / THẤT BẠI hiện **sau** hội thoại, rồi mới tới bảng kết quả. Bảng kết quả chỉ có hai nút: chính là **"Xác nhận"** (về sảnh), phụ là "Chơi lại". Không có nút sang màn tiếp theo.
 
 ## Nhiệm vụ, AI, cốt truyện
 
-- 100 màn mỗi phe, truyện khác nhau, hội thoại ở khoảng 1/3 dưới màn hình (nhân vật bên trái, người chơi bên phải). Có những màn dạy thế mạnh từng đơn vị.
+- 100 màn mỗi phe, truyện khác nhau, hội thoại ở khoảng 1/3 dưới màn hình (nhân vật bên trái, người chơi bên phải; hình nhân vật đã nhỏ đi 20% ở V4.0). Có những màn dạy thế mạnh từng đơn vị.
 - Mỗi màn trung bình khoảng 10 phút, không giới hạn thời gian.
+- **3 sao là 3 mục tiêu khác nhau** của từng màn: thắng, và hai việc bám theo diễn biến màn đó (ví dụ giải cứu mà để con tin chết thì không thể đủ 3 sao). **Không bao giờ dùng mốc thời gian** (V4.0).
 - **Không đánh dấu sẵn** căn cứ, cứ điểm hay mục tiêu cần phá; người chơi tự khám phá. Ngoại lệ là mục tiêu tranh chấp hai bên cùng giành: thùng hàng nhiệm vụ được báo trước 15 giây.
 - **Hòm tiếp tế** (thùng gỗ quân sự): 30 giây một hòm, ở chỗ ngẫu nhiên, một phần nhỏ gần hai căn cứ, còn lại rải khắp bản đồ. Nằm đó tới khi có người nhặt. **Không báo, không chỉ dẫn vị trí.** Đứng trong vòng 5 giây thì được +350; hai phe cùng đứng là tranh chấp. Thay hẳn hòm dấu + cũ.
 - Màn phòng thủ: địch không có căn cứ, tràn vào từ rìa bản đồ, **không báo trước** gì cả.
@@ -98,15 +125,24 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Bot chơi như người thật** (V3.4): cho xe đi trinh sát và tìm hòm tiếp tế, quản lý tiền để xây và nâng cấp, chiếm cứ điểm, đánh dồn vào một mục tiêu, kéo quân bị thương về sửa, phản công khi người chơi vắng nhà, dùng cả siêu vũ khí.
 - Bot có tài nguyên **giống hệt người chơi**: cùng tiền đầu trận, cùng thu nhập. Không đủ tiền thì không xây, không đào tạo được; muốn thêm thì phải tự chiếm cứ điểm, tự nhặt hòm.
 - Bot có **độ trễ như con người**: mỗi lúc chỉ ra một lệnh, nhìn sang chỗ khác trên bản đồ cũng tốn thời gian, thấy gì mới cũng phải một lúc mới nhận ra. Không bao giờ ra lệnh hàng loạt.
+- Bot có **đúng quân hàm và tổng điểm nghiên cứu của người chơi**, chia đều cho mọi quân và công trình của nó, dùng hết điểm (V4.0).
+- Bot biết giữ cứ điểm đã chiếm: để người gác, có biến thì kéo quân về cứu nếu đủ sức giữ. Không bị động, không nhát đánh. Biết xây và giữ đủ điện.
 - Độ khó tăng **sau mỗi màn**: bot nhanh tay hơn, để ý nhanh hơn, tính toán giỏi hơn. Không tăng bằng cách cho thêm tiền hay chỉ số.
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.
 - Thua vẫn được thưởng ít. Thoát ra vẫn lưu trận đang chơi.
 - Đơn vị bậc cao bị giới hạn nâng cấp theo quân hàm; giới hạn mở dần khi lên hàm.
 
+## Quân hàm và huy hiệu (V4.0)
+
+- 37 bậc, từ **Thiếu Úy bậc 1** tới **Tổng Tư Lệnh** (Úy 2 bậc, Tá 3 bậc, Tướng 4 bậc). Lên càng cao càng tốn sao; người chơi trung bình chạm bậc cuối ở khoảng màn 94–97.
+- Huy hiệu là **một hình lớn dần** để thấy được sự tiến bộ, đơn giản, đúng chất quân đội: chữ V chĩa xuống ở Úy, V xòe thành cánh ở Tá, vòng lá và sao ở Tướng, thêm tia sáng ở Tổng Tư Lệnh. Nét và cỡ các phần **giống hệt nhau ở mọi cấp**, không cấp nào dày hơn cấp nào. Chỉ đổi tông màu khi sang cấp khác (Úy, Tá, Tướng, Tổng Tư Lệnh). Sao nhỏ dưới chân là bậc.
+- Huy hiệu dành riêng cho Awaken, độc lập với phần còn lại của Quân Lộ; hiện ở sảnh và cạnh tên người chơi trong hội thoại. Lên hàm thì có màn hình chúc mừng.
+- Nhân vật **xưng hô theo quân hàm hiện tại**: càng lên cao càng được kính nể.
+
 ## Bản đồ
 
-- **Rộng thêm 35%** so với V3.4 (V3.5). Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; vùng xây quanh HQ là 14×14 ô. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
-- Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường.
+- **Rộng thêm 35%** ở V3.5, rồi **thêm 50% diện tích** ở V4.0. Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; HQ chiếm 5×5 ô, vùng xây quanh nó là 19×19 ô. Màn có biển, sông lớn thì cả hai phe phải xây được trên nước. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
+- Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường; thêm container, nhà kho gỗ, tường rào, cầu gỗ, đá ngầm, đảo nhỏ, xác tàu đắm đúng chỗ của chúng (V4.0).
 - **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh.
 - "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.

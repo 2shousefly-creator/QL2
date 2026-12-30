@@ -7,7 +7,7 @@ export const FACTIONS = { kc: 'Kháng Chiến', ld: 'Liên Đoàn' };
 export type Point = { x: number; z: number };
 export type Gun = 'burst' | 'rocket' | 'cannon' | 'howitzer' | 'pulse' | 'plasma' | 'salvo' | 'drone' | 'bomb'
   | 'torpedo' | 'cruise' | 'naval' | 'mine' | 'nuke' | 'orbital' | 'laser' | 'beam';
-export const BUILDINGS = ['hq','yard','barracks','factory','special','airfield','runway','shipyard','tower','bunker','sam','bastion','super'] as const;
+export const BUILDINGS = ['hq','power','yard','barracks','factory','special','airfield','shipyard','tower','bunker','sam','bastion','super'] as const;
 export const ROSTER = {
   kc: ['rifleman','b41','sapper','xtc02','xcb01','t90','shilka','pth152','jammer','mi171','su30','vuc2','cb90','gepard','kilo'],
   ld: ['marine','javelin','seal','jltv','bradley','abrams','laser','himars','c4isr','apache','f35','ac130','lcs','burke','zumwalt'],
@@ -39,7 +39,7 @@ export const AA_SPEED = world(16);
 // How steeply a missile pitches up off its rail, above the line of sight.
 export const LOFT = .54;
 // How far away friends come running when one of them has an enemy in sight.
-export const SUPPORT_RANGE = world(8);
+export const SUPPORT_RANGE = world(11);
 export const artillery = (k: Kind) => k === 'pth152' || k === 'himars';
 
 // Charges carried by hand. Those left behind wait for a vehicle or a ship to
@@ -82,6 +82,26 @@ export const cellText = (world: number) => cells(world).toLocaleString('vi-VN', 
 export const HQ_INCOME = [600, 900, 1200, 1500, 1800];
 export const INCOME_STEP = 14;
 export const HQ_CAP = [20, 32, 47, 65, 90];
+// How many of each building an army may have, by the level of its command
+// post. Those not listed are not limited.
+const MANY = Infinity;
+const LIMITS: Partial<Record<Kind, readonly number[]>> = {
+  hq:[1,1,1,1,1], power:[3,6,9,MANY,MANY], barracks:[2,3,4,MANY,MANY], factory:[1,2,3,4,5], special:[0,1,2,3,4], airfield:[0,0,1,2,3],
+  shipyard:[1,2,3,4,5], tower:[2,3,5,7,10], bunker:[1,2,3,5,7], sam:[0,1,2,3,6], bastion:[1,2,3,5,7], super:[0,0,0,0,1],
+};
+export const limitOf = (k: Kind, level: number) => LIMITS[k]?.[clamp(level,1,5)-1] ?? MANY;
+export const limitsOf = (k: Kind) => LIMITS[k];
+// Electricity. What a building takes at each of its levels, and what the
+// command post supplies on its own.
+const DRAW: Partial<Record<Kind, readonly number[]>> = {
+  yard:[5], barracks:[10,15,20], factory:[20,30,40], special:[30,40,50], airfield:[40,55,70], shipyard:[30,40,50],
+  tower:[10], bunker:[15], sam:[15], bastion:[15], super:[200],
+};
+export const drawOf = (k: Kind, tier = 1) => DRAW[k]?.[tier-1] ?? 0;
+export const HQ_RESERVE = [50, 65, 80, 95, 110];
+// What an aircraft works has once it is upgraded: room for as many fighters.
+export const BAYS = 4;
+export const baysOf = (tier: number) => tier > 1 ? BAYS : 0;
 export const TARGETS = ['Lính','Xe quân sự','Xe đặc biệt','Trực thăng','Tiêm kích','Công trình','Tàu'] as const;
 export const SHIP = 6;
 // What a weapon can be fired at, class by class.
@@ -119,6 +139,11 @@ export interface Profile extends Attributes, Weapon {
   // Share of a hit that thick frontal plating turns away, and the share of its
   // speed it keeps in water and while it fires.
   front: number; swim: number; drag: number;
+  // Electricity it supplies.
+  power: number;
+  // Seconds of standing still after which it blends in with whatever is round
+  // it, and the share of its sight in which it makes out body heat ahead.
+  camo: number; infrared: number;
   limit?: number; size: number; trim: number; income: number; production: number;
   zone: number; heal: number; repairRange: number;
   upgrades?: [cost: number, seconds: number][];
@@ -130,7 +155,7 @@ function attributes(sheet: Sheet) {
   return { hp, armor, damage, range: world(range), cycle: rpm ? 60 / rpm : 0, sight: world(sight),
     speed: world(speed) / 60, splash: world(splash) };
 }
-const passive = { income: 0, production: 0, zone: 0, heal: 0, repairRange: 0, brace: 0, lock: 0, front: 0, swim: 0, drag: 1,
+const passive = { power: 0, camo: 0, infrared: 0, income: 0, production: 0, zone: 0, heal: 0, repairRange: 0, brace: 0, lock: 0, front: 0, swim: 0, drag: 1,
   weapon: '', pierce: 0, hits: NONE, rounds: 1, gap: 0, dead: 0, arms: [] as readonly Arm[] };
 // Buildings leave a margin on their plot, so that neighbours keep apart. The
 // barracks and most defences take up even less of it.
@@ -138,34 +163,36 @@ export const TRIM = .9;
 const LIGHT = .65;
 // How far a building is scaled up or down in height when its model is drawn
 // `fit` times as wide. Small ones stay a little taller, to be made out.
-export const storey = (fit: number) => Math.min(.95,fit*1.2);
-function structure(name: string, hq: number, size: number, height: number, limit: number,
+export const storey = (fit: number) => Math.min(Math.max(.95,fit),fit*1.2);
+function structure(name: string, hq: number, size: number, height: number,
   cost: number, seconds: number, values: Sheet, extra: Partial<Profile>, detail: string): Profile {
-  return { ...passive, ...attributes(values), name, short: name, role: detail, detail, traits: [], hq, size, trim: TRIM, height, limit, cost, seconds,
+  return { ...passive, ...attributes(values), name, short: name, role: detail, detail, traits: [], hq, size, trim: TRIM, height, cost, seconds,
     group: 5, tier: 1, qs: 0, air: false, mobile: false,
     radius: world(size) / 2, ...extra, detect: world(extra.detect ?? 0),
     zone: world(extra.zone ?? 0), repairRange: world(extra.repairRange ?? 0),
     ...(extra.gun === 'nuke' ? {cycle: 180} : {}) };
 }
-type Extra = Partial<Pick<Profile,'radius' | 'height' | 'mobile' | 'brace' | 'lock' | 'cloak' | 'front' | 'swim' | 'drag' | 'limit' | 'arms' | 'pierce' | 'hits' | 'rounds' | 'gap'>> &
+type Extra = Partial<Pick<Profile,'radius' | 'height' | 'mobile' | 'brace' | 'lock' | 'cloak' | 'camo' | 'infrared' | 'front' | 'swim' | 'drag' | 'limit' | 'arms' | 'pierce' | 'hits' | 'rounds' | 'gap'>> &
   // In cells, like everything else in the table.
   { detect?: number; dead?: number };
 // How far the hull of each unit reaches on average, and how tall it stands.
 const GIRTH: Record<Faction, readonly number[]> = {
-  kc:[.45,.49,.48,.74,.9,1.19,.88,1.08,1.08,1.05,1.15,1.52,.95,1.25,1.3],
-  ld:[.45,.49,.48,.72,.94,1.3,.95,.98,1.08,1.08,1.15,1.9,1.25,1.35,1.98],
+  kc:[.45,.49,.48,.74,.9,1.19,.88,1.25,1.08,1.05,1.15,1.52,.95,1.25,1.3],
+  ld:[.45,.49,.48,.72,.94,1.3,.95,1.36,1.08,1.08,1.15,1.9,1.25,1.35,1.98],
 };
 const TALL: Record<Faction, readonly number[]> = {
-  kc:[1.5,1.5,1.5,1.5,1.5,1.7,1.6,1.9,2.4,1.3,1,1,1.2,2.1,1.4],
-  ld:[1.5,1.5,1.5,1.7,1.8,2,1.7,1.9,2.4,1.3,1,1.6,1.8,2.1,2.3],
+  kc:[1.5,1.5,1.5,1.5,1.5,1.7,1.6,2.2,2.4,1.3,1,1,1.2,2.1,1.4],
+  ld:[1.5,1.5,1.5,1.7,1.8,2,1.7,2.6,2.4,1.3,1,1.6,1.8,2.1,2.3],
 };
+// The level of the command post that opens each tier, class by class.
+const UNLOCK = [[1,2,3],[1,2,3],[2,3,4],[3,3,4],[1,3,4]] as const;
 function troop(name: string, short: string, role: string, faction: Faction, slot: number, gun: Gun | undefined, weapon: string,
   cost: number, qs: number, seconds: number, values: Sheet, extra: Extra, detail: string, ...traits: Trait[]): Profile {
   const family = Math.floor(slot / 3), tier = slot % 3 + 1;
   const group = slot === 10 ? 4 : family === 4 ? SHIP : family;
   return { ...passive, ...attributes(values), mobile: true, hits: ANY, ...extra, name, short, role, detail, weapon, traits, faction, gun, group,
     detect: world(extra.detect ?? 0), dead: world(extra.dead ?? 0),
-    cost, qs, seconds, size: 0, trim: 1, air: family === 3, tier, hq: tier + Number(family >= 2),
+    cost, qs, seconds, size: 0, trim: 1, air: family === 3, tier, hq: UNLOCK[family][tier-1],
     producer: (['barracks','factory','special','airfield','shipyard'] as const)[family],
     radius: extra.radius ?? GIRTH[faction][slot], height: extra.height ?? TALL[faction][slot],
   };
@@ -182,223 +209,228 @@ export const arsenalOf = (s: Profile): Weapon[] => s.gun ? [s,...s.arms] : [...s
 // Both factions keep the same construction and research slot. Select the
 // weapon stats before applying the levels saved for that slot.
 function tower(name: string, height: number, hp: number, armor: number, damage: number, range: number, rpm: number, sight: number, weapon: string, pierce: number) {
-  return structure(name, 1, 2, height, 4, 160, 11,
+  return structure(name, 1, 2, height, 160, 11,
     [hp,armor,damage,range,rpm,sight,0,1.2],
     { trim: LIGHT, gun: 'burst', weapon, detect: 5, hits: ANY, pierce },
     'Tự động bắn mục tiêu mặt đất và trực thăng, phát hiện quân ẩn trong 5 ô.');
 }
 export const TOWERS: Record<Faction, Profile> = {
-  kc: tower('Tháp Canh', 4.5, 2200, 55, 415, 11, 15, 12, 'Súng bắn tỉa hạng nặng', .2),
-  ld: tower('Lô Cốt', 2.2, 2800, 80, 18, 6, 450, 6, 'Gatling 6 nòng', 0),
+  kc: tower('Tháp Canh', 4.5, 3400, 85, 540, 14, 15, 15, 'Súng bắn tỉa hạng nặng', .2),
+  ld: tower('Lô Cốt', 2.2, 4400, 115, 25, 9, 450, 9, 'Gatling 6 nòng', 0),
 };
 // Installations and convoys. What they are worth only tells the enemy how
 // much they matter.
 const work = (name: string, size: number, height: number, hp: number, armor: number, sight: number, detail: string) =>
-  structure(name, 1, size, height, 0, 900, 0, [hp,armor,0,0,0,sight,0,0], {}, detail);
+  structure(name, 1, size, height, 900, 0, [hp,armor,0,0,0,sight,0,0], {}, detail);
 function crew(name: string, group: number, tier: number, height: number, radius: number, hp: number, armor: number, sight: number, speed: number, cost: number, detail: string): Profile {
   return { ...passive, ...attributes([hp,armor,0,0,0,sight,speed,0]), name, short:name, role:detail, detail, traits:[], group,
     detect:0, cost, qs:0, seconds:0, size:0, trim:1, air:false, mobile:true, tier, hq:1, radius, height };
 }
 
+const HEAT: Trait = ['Quét Hồng Ngoại','Soi ra quân đang ngụy trang hoặc nấp trong rừng ở phía trước, trong nửa tầm nhìn.'];
 const THICKET: Trait = ['Tán Rừng Rậm',`Đứng trong rừng thì tầm nhìn giảm ${Math.round(100-WOODS*100)}%.`];
 export const SPECS: Record<Kind, Profile> = {
-  hq: structure('Trung Tâm Chỉ Huy', 1, 4, 6, 1, 0, 0,
-    [10000,85,0,0,0,6,0,0], { zone: 14, income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
-    'Cung cấp tiếp tế và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
-  yard: structure('Xưởng Xây Dựng', 1, 2, 3.7, 4, 220, 16,
+  hq: structure('Trung Tâm Chỉ Huy', 1, 5, 7, 0, 0,
+    [10000,85,0,0,0,6,0,0], { trim: .85, zone: 19, power: HQ_RESERVE[0], income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
+    'Cung cấp tiếp tế, một ít điện dự trữ và mở công nghệ. Mất sở chỉ huy sẽ thua trận.'),
+  power: structure('Nhà Máy Điện', 1, 2, 3.4, 300, 20,
+    [3200,30,0,0,0,5,0,0], { trim: .8, power: 100 },
+    'Cấp 100 điện. Không cần điện để chạy và xây được cả khi đang thiếu điện. Mất nhà máy mà không đủ điện thì công trình xây sau cùng ngừng hoạt động trước.'),
+  yard: structure('Xưởng Xây Dựng', 1, 2, 3.7, 220, 16,
     [5000,42,0,0,0,5,0,0], { zone: 10, repairRange: 12, heal: 7 },
     'Mở rộng vùng xây về phía ngoài căn cứ, ra cả mặt biển, và sửa các công trình lân cận. Mỗi xưởng giảm 15% thời gian xây, tính tối đa 3 xưởng.'),
-  barracks: structure('Doanh Trại', 1, 2, 2, 2, 180, 12,
+  barracks: structure('Doanh Trại', 1, 2, 2, 180, 12,
     [3500,20,0,0,0,5,0,0], { trim: LIGHT, production: 100, upgrades: [[220,18],[280,26]] },
     'Huấn luyện bộ binh. Nâng cấp để mở thêm hai loại lính.'),
-  factory: structure('Xưởng Xe Quân Sự', 1, 3, 3, 2, 280, 18,
+  factory: structure('Xưởng Xe Quân Sự', 1, 3, 3, 280, 18,
     [3800,24,0,0,0,5,0,0], { production: 100, upgrades: [[240,22],[300,32]] },
     'Chế tạo xe trinh sát và xe tăng chủ lực.'),
-  special: structure('Xưởng Xe Đặc Biệt', 2, 3, 3.2, 2, 380, 22,
+  special: structure('Xưởng Xe Đặc Biệt', 2, 3, 3.2, 380, 22,
     [4000,22,0,0,0,5,0,0], { production: 100, upgrades: [[280,28],[350,40]] },
     'Chế tạo xe phòng không, pháo và đơn vị đặc biệt hạng nặng.'),
-  airfield: structure('Xưởng Máy Bay', 2, 3, 2.4, 2, 360, 22,
-    [4000,23,0,0,0,5,0,0], { production: 100, upgrades: [[320,28],[400,40]] },
-    'Chế tạo máy bay cánh quạt, tiêm kích và pháo đài bay.'),
-  runway: structure('Sân Bay', 3, 3, 1.7, 4, 300, 18,
-    [2500,28,0,0,0,5,0,0], { heal: 36, repairRange: 4 },
-    'Hai chỗ đỗ tiêm kích. Tiêm kích đỗ nạp 5 năng lượng và hồi 5% máu mỗi giây. Sửa các máy bay khác trong 4 ô.'),
-  shipyard: structure('Xưởng Đóng Tàu', 2, 3, 3.4, 2, 340, 20,
+  airfield: structure('Xưởng Máy Bay', 3, 4, 3, 420, 24,
+    [5200,28,0,0,0,5,0,0], { trim: .85, production: 100, heal: 36, repairRange: 4, upgrades: [[450,30],[480,40]] },
+    'Chế tạo máy bay cánh quạt, tiêm kích và pháo đài bay. Từ cấp 2 có 2 đường băng, đỗ được 4 tiêm kích. Tiêm kích đỗ nạp 5 năng lượng và hồi 5% máu mỗi giây. Sửa các máy bay khác trong 4 ô.'),
+  shipyard: structure('Xưởng Đóng Tàu', 1, 3, 3.4, 340, 20,
     [5500,45,0,0,0,6,0,0], { production: 100, upgrades: [[300,28],[380,40]] },
     'Đóng tàu chiến. Đặt ở mép nước hoặc trên biển, trong vùng của Xưởng Xây Dựng. Tàu bắn được lên bờ và ngược lại.'),
   tower: TOWERS.kc,
-  bunker: structure('Tháp Chống Tăng', 2, 2, 1.9, 4, 260, 15,
-    [3800,90,560,7,18,7,0,.8], { trim: LIGHT, gun: 'cannon', weapon: 'Pháo đôi chống tăng', hits: GROUND, pierce: .6 },
+  bunker: structure('Tháp Chống Tăng', 1, 2, 1.9, 260, 15,
+    [5800,130,740,10,18,10,0,.8], { trim: LIGHT, gun: 'cannon', weapon: 'Pháo đôi chống tăng', hits: GROUND, pierce: .6 },
     'Hai nòng pháo luân phiên bắn từng phát rất nặng, xuyên 60% giáp. Phí đạn khi bắn lính.'),
-  sam: structure('Tháp Phòng Không', 2, 1, 1.8, 4, 240, 15,
-    [2600,65,375,10,45,10,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', hits: SKY, pierce: .2 },
+  sam: structure('Tháp Phòng Không', 2, 1, 1.8, 240, 15,
+    [4000,95,480,13,45,13,0,2.4], { gun: 'rocket', weapon: 'Tên lửa phòng không', hits: SKY, pierce: .2 },
     'Chỉ bắn trên không. Tên lửa uốn mình rời bệ rồi đuổi theo, không tiêm kích nào chạy thoát.'),
-  bastion: structure('Hệ Thống Chống Ngầm', 2, 2, 2.8, 4, 260, 16,
-    [3500,70,430,7.5,15,10,0,1.4], { trim: LIGHT, gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, hits: can('S'), pierce: .5,
-      arms: [arm('Tên lửa phòng không','rocket','ring',[375,10.5,33,1.4,.2],SKY)] },
+  bastion: structure('Hệ Thống Chống Ngầm', 1, 2, 2.8, 260, 16,
+    [5400,105,560,10.5,15,13,0,1.4], { trim: LIGHT, gun: 'torpedo', weapon: 'Ngư lôi', detect: 8, hits: can('S'), pierce: .5,
+      arms: [arm('Tên lửa phòng không','rocket','ring',[480,13.5,33,1.4,.2],SKY)] },
     'Trụ nổi canh bờ biển, chỉ đặt trên mặt nước trong vùng của Xưởng Xây Dựng. Ngư lôi bắn tàu, tên lửa bắn máy bay ở tầm xa hơn. Hai hệ vũ khí bắn độc lập. Phát hiện tàu lặn trong 8 ô.'),
-  super: structure('Siêu Vũ Khí', 5, 3, 4.5, 1, 2200, 65,
-    [2600,35,4500,999,.33,5,0,7], { gun: 'nuke', weapon: 'Đòn đánh chiến lược', hits: ANY },
-    'Mỗi phát phải đăng ký nạp: 2.000 tiếp tế và 50 QS, hoàn lại QS sau khi bắn. Chọn tâm nổ ở vùng đã khám phá, cảnh báo 10 giây. Gây trọn sát thương trong bán kính nổ, rồi sóng xung kích lan ra gấp 3 bán kính: gây 35% đến 5% sát thương và đẩy lùi 0,5 đến 3 ô. Nấp sau núi, nhà hay tường còn đứng vững thì tránh được. Không trúng tiêm kích bay cao.'),
+  super: structure('Siêu Vũ Khí', 5, 3, 4.5, 2200, 65,
+    [2600,35,6075,999,.33,5,0,5.95], { gun: 'nuke', weapon: 'Đòn đánh chiến lược', hits: ANY, pierce: .4 },
+    'Mỗi phát phải đăng ký nạp: 2.000 tiếp tế và 50 QS, hoàn lại QS sau khi bắn. Chọn tâm nổ ở vùng đã khám phá, cảnh báo 10 giây. Gây trọn sát thương trong bán kính nổ, xuyên 40% giáp, rồi sóng xung kích lan ra gấp 3 bán kính: gây 35% đến 5% sát thương và đẩy lùi 0,5 đến 3 ô. Quân mình đứng trong đó cũng trúng như quân địch. Nấp sau núi, nhà hay tường còn đứng vững thì tránh được. Không trúng tiêm kích bay cao.'),
 
   rifleman: troop('Bộ Binh STV-380','Bộ Binh','Bộ binh du kích','kc',0,'burst','Súng trường STV-380',42,1,6,
-    [520,8,20,4.2,150,6,68,.8], { cloak:{ after:4, where:'forest' } },
+    [780,18,25,7.2,150,9,68,.8], { cloak:{ after:4, where:'forest' } },
     'Rẻ, nhanh, đông. Nằm sẵn trong rừng ven đường, chờ địch đi qua rồi nổ súng và rút.',
     ['Phục Kích','Nổ súng từ chỗ ẩn thì trong 2 giây đầu gây thêm 35% sát thương.'],
     ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.'], THICKET),
   b41: troop('Xung Kích B41','B41','Lính chống tăng','kc',1,'rocket','Súng chống tăng B41',90,1,9,
-    [720,12,600,5.7,14,6.5,58,.7], { mobile:false, brace:.4, lock:.2, pierce:.8, hits:GROUND, cloak:{ after:4, where:'forest' } },
+    [980,22,860,8.7,14,9.5,58,.7], { mobile:false, brace:.4, lock:.2, pierce:.8, hits:GROUND, cloak:{ after:4, where:'forest' } },
     'Quỳ xuống bắn đạn nổ lõm vào xe tăng từ bìa rừng. Bắn từng phát, thua thiệt khi gặp đông lính.',
     ['Đầu Đạn Nổ Lõm','Xuyên 80% giáp mục tiêu, đổi lại mảnh văng rất ít.'],
     ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn.'], THICKET),
   sapper: troop('Đặc Công','Đặc Công','Đặc nhiệm phá hoại','kc',2,'burst','Tiểu liên giảm thanh',125,2,12,
-    [780,14,44,5,150,7.5,72,.5], { swim:.75, cloak:{ after:4, where:'forest' } },
+    [1380,32,66,8,150,10.5,72,.5], { swim:.75, camo:3, cloak:{ after:4, where:'forest' } },
     'Bơi qua sông, luồn qua rừng, áp sát rồi đặt bộc phá hạ cả xe tăng lẫn công trình.',
     ['Bộc Phá','Mang 3 khối, 18 giây có thêm 1. Chạm nút rồi chọn xe, công trình địch để áp sát đặt nổ, hoặc chọn bãi đất trống để chôn mìn chống xe. Mỗi khối 1.500 sát thương, xuyên 40% giáp.'],
-    ['Bơi Lặn','Bơi qua sông biển với 75% tốc độ.'],
-    ['Ngụy Trang','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn. Súng giảm thanh nên bắn xong lộ mặt rất ngắn.'], THICKET),
+    ['Bơi Lặn','Bơi qua sông biển với 75% tốc độ. Đang bơi thì không bắn được.'],
+    ['Ngụy Trang','Đứng yên 3 giây ở bất kỳ đâu thì hòa vào môi trường, địch nhìn thẳng tới cũng không thấy. Chỉ máy quét hồng ngoại soi ra được. Mất khi di chuyển, nổ súng hoặc bị quét trúng.'],
+    ['Luồn Rừng','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn. Súng giảm thanh nên bắn xong lộ mặt rất ngắn.'], THICKET),
   xtc02: troop('Xe Thiết Giáp XTC-02','XTC-02','Thiết giáp lội nước','kc',3,'burst','Súng máy hạng nặng 12,7 mm',135,2,11,
-    [1320,34,36,4.9,160,6.5,78,1], { swim:.7, pierce:.1 },
+    [1320,34,36,7.9,160,9.5,78,1], { swim:.7, pierce:.1 },
     'Vừa chạy vừa bắn, bơi qua sông để đánh vào sườn và quét lính.',
     ['Lội Nước','Đi trên sông biển với 70% tốc độ, vẫn bắn được.'],
     ['Màn Khói','Bị tên lửa hoặc pháo tăng nhắm vào thì tự xả khói 2,5 giây, hồi 14 giây. Tên lửa dẫn đường mất dấu, đạn bắn thẳng chỉ còn 50% sát thương.']),
   xcb01: troop('Xe Chiến Đấu XCB-01','XCB-01','Xe chiến đấu bộ binh','kc',4,'cannon','Pháo 73 mm',245,3,16,
-    [2350,75,150,5.4,40,6.8,68,1.3], { swim:.65, pierce:.25, hits:GROUND, arms:[arm('Tên lửa B72','rocket','turret',[270,6.4,10,.7,.6],GROUND,can('XDCS'))] },
+    [2350,75,150,8.4,40,9.8,68,1.3], { swim:.65, pierce:.25, hits:GROUND, arms:[arm('Tên lửa B72','rocket','turret',[270,9.4,10,.7,.6],GROUND,can('XDCS'))] },
     'Đa năng: pháo quét lính, tên lửa săn xe, bơi qua sông để mở mũi mới.',
     ['Tên Lửa B72','Phóng độc lập với pháo, tự chọn xe, công trình và tàu. Xuyên 60% giáp.'],
     ['Lội Nước','Đi trên sông biển với 65% tốc độ, vẫn bắn được.'],
     ['Màn Khói','Bị tên lửa hoặc pháo tăng nhắm vào thì tự xả khói 2,5 giây, hồi 16 giây.']),
   t90: troop('Tăng Chủ Lực T-90S','T-90S','Tăng chủ lực','kc',5,'cannon','Pháo nòng trơn 125 mm',380,4,22,
-    [3200,150,380,7,24,8,60,1.4], { pierce:.5, hits:GROUND, arms:[arm('Súng máy nóc 12,7 mm','burst','ring',[20,6,120,.5,.1],ANY,can('LT'))] },
+    [3200,150,380,10,24,11,60,1.4], { pierce:.5, hits:GROUND, arms:[arm('Súng máy nóc 12,7 mm','burst','ring',[20,9,120,.5,.1],ANY,can('LT'))] },
     'Bắn xa, chạy nhanh, dồn hỏa lực ngay những giây đầu rồi đổi vị trí.',
     ['Loạt Mở Màn','5 giây đầu của mỗi lần giao tranh bắn nhanh hơn 25%.'],
     ['Giáp Phản Ứng Nổ','3 phát nặng đầu tiên (từ 150 sát thương) bị giảm 45%. Gắn lại sau 12 giây ngoài giao tranh. Vô dụng trước tên lửa đột nóc.'],
     ['Mắt Đỏ Shtora','Tên lửa dẫn đường gây ít hơn 30% sát thương.']),
   shilka: troop('Pháo Phòng Không ZSU-23-4','ZSU-23-4','Pháo phòng không','kc',6,'burst','Pháo 4 nòng 23 mm',210,3,15,
-    [1450,38,30,10,360,10.5,60,.8], { rounds:2, gap:.08, hits:SKY, pierce:.1 },
+    [1450,38,30,13,360,13.5,60,.8], { rounds:2, gap:.08, hits:SKY, pierce:.1 },
     'Bốn nòng pháo dựng tường đạn trên đầu đoàn quân. Không bắn được mặt đất.',
     ['Tường Đạn','Đạn nổ mảnh không bị mồi nhiệt đánh lừa. Vừa chạy vừa bắn.']),
   pth152: troop('Pháo Tự Hành PTH-152','PTH-152','Pháo tự hành','kc',7,'howitzer','Lựu pháo 152 mm',330,4,21,
-    [1650,38,560,13,14,7.5,54,2.4], { mobile:false, brace:1, lock:.3, pierce:.2, hits:GROUND, dead:2.5 },
+    [1650,38,560,16,14,10.5,54,2.4], { mobile:false, brace:1, lock:.3, pierce:.2, hits:GROUND, dead:2.5 },
     'Nã đạn vòng cung từ rất xa, bắn xong chạy chỗ khác trước khi bị phản pháo.',
     ['Bắn Rồi Chạy','Sau mỗi phát chạy nhanh hơn 35% trong 3 giây.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 2,5 ô.']),
   jammer: troop('Xe Tác Chiến Điện Tử','Xe TCĐT','Tác chiến điện tử','kc',8,'beam','Tia vi sóng quá nhiệt',460,5,26,
-    [2100,50,20,7.5,120,8.5,50,.5], { hits:can('XDCS'), pierce:1, limit:1 },
+    [2100,50,20,10.5,120,11.5,50,.5], { hits:can('XDCS'), pierce:1, limit:1 },
     'Chiếu vi sóng làm tê liệt xe, ụ súng và tàu đắt nhất trong tầm để đồng đội kết liễu.',
     ['Quá Nhiệt','Giây 1 và 2 tắt lá chắn chủ động, laser và giảm 30% tốc độ bắn. Từ giây 3 làm mục tiêu đứng hình 2,5 giây, sau đó miễn nhiễm 6 giây.'],
     ['Xung Điện Từ','Khi bị phá hủy, mọi xe, tàu và ụ súng địch trong 4,5 ô đứng hình 3 giây.'],
     ['Vi Sóng','Bỏ qua toàn bộ giáp. Vô hại với lính và máy bay.']),
   mi171: troop('Trực Thăng Vũ Trang Mi-171','Mi-171','Trực thăng đa năng','kc',9,'salvo','Giàn rocket S-8',280,3,18,
-    [2150,30,240,5.7,24,8.5,92,1.4], { rounds:4, gap:.09, hits:GROUND, pierce:.15, arms:[arm('Súng máy cửa hông 12,7 mm','burst','ring',[30,6.5,130,.5,.1],ANY,can('LT'))] },
+    [2150,30,240,8.7,24,11.5,122,1.4], { rounds:4, gap:.09, hits:GROUND, pierce:.15, arms:[arm('Súng máy cửa hông 12,7 mm','burst','ring',[30,9.5,130,.5,.1],ANY,can('LT'))] },
     'Trút rocket dọn lính và xe nhẹ, chở quân đổ bộ sau lưng địch.',
-    ['Đổ Bộ','Chạm nút để đón tối đa 3 lính gần nhất, bay tới nơi rồi chạm lần nữa để thả quân.'],
+    ['Đổ Bộ','Chạm nút để đón tối đa 3 lính gần nhất, bay tới nơi rồi chạm lần nữa để thả quân. Lính lên xuống bằng dây, đang đu dây thì không nghe lệnh.'],
     ['Loạt 4 Rocket','Bốn quả rơi quanh mục tiêu, quét cả đám đông.']),
   su30: troop('Tiêm Kích Su-30MK2','Su-30MK2','Tiêm kích đa năng','kc',10,'plasma','Tên lửa R-77 / R-73',390,4,22,
-    [2100,28,480,8.5,40,11,385,1], { rounds:4, gap:.35, hits:SKY, pierce:.2, arms:[arm('Tên lửa Kh-29T / Kh-31A','rocket','hull',[720,8.2,30,1.6,.5],GROUND,GROUND,4,.35)] },
-    'Hạ máy bay địch rồi quay sang đánh xe, công trình và tàu. Mỗi loạt tốn 5 năng lượng, bay 20 ô tốn 5. Hết thì tự về Sân Bay.',
-    ['Cơ Động Siêu Hạng','Chịu ít hơn 20% sát thương từ máy bay địch trong 5 ô.'],
+    [2100,28,480,11.5,40,14,510,1], { rounds:4, gap:.35, hits:SKY, pierce:.2, arms:[arm('Tên lửa Kh-29T / Kh-31A','rocket','hull',[720,11.2,30,1.6,.5],GROUND,GROUND,4,.35)] },
+    'Hạ máy bay địch rồi quay sang đánh xe, công trình và tàu. Mỗi loạt tốn 5 năng lượng, bay 20 ô tốn 5. Hết thì tự về Xưởng Máy Bay.',
+    ['Cơ Động Siêu Hạng','Chịu ít hơn 20% sát thương từ máy bay địch trong 8 ô.'],
     ['Đa Năng','Loạt 4 tên lửa R-77 / R-73 truy đuổi máy bay, hoặc loạt 4 quả Kh-29T / Kh-31A đánh đất và tàu.']),
   vuc2: troop('UAV Chỉ Huy VU-C2','VU-C2','Tàu mẹ UAV cảm tử','kc',11,'drone','Bầy UAV cảm tử',540,6,30,
-    [3200,42,720,11.5,14,12,74,1.6], { rounds:2, gap:.35, hits:GROUND, pierce:.4, limit:1 },
+    [3200,42,720,14.5,14,15,98,1.6], { rounds:2, gap:.35, hits:GROUND, pierce:.4, limit:1 },
     'Đứng xa ngoài tầm với, thả từng cặp UAV cảm tử lao xuống xe, pháo và công trình.',
     ['Bầy Cảm Tử','Cứ 4,3 giây thả 2 UAV chia đều hỏa lực, xuyên 40% giáp. Laser của địch bắn rơi được chúng.'],
     ['Không Tự Vệ','Không bắn được máy bay, cần ZSU-23-4 hoặc Su-30MK2 đi kèm.']),
   cb90: troop('Xuồng Cao Tốc Đặc Công','Xuồng Đặc Công','Xuồng cao tốc','kc',12,'burst','Súng máy 12,7 mm',150,2,12,
-    [1450,28,42,5,160,7,88,.7], { pierce:.1 },
+    [1450,28,42,8,160,10,88,.7], { pierce:.1 },
     'Lao nhanh quấy rối ven bờ, rải thủy lôi khóa luồng tàu địch.',
     ['Thủy Lôi','Mang 4 quả, 15 giây có thêm 1. Chạm nút rồi chọn mặt nước. Địch không thấy, tàu đi qua thì nổ 520 sát thương và chậm 30% trong 3 giây.']),
   gepard: troop('Tàu Hộ Vệ Gepard 3.9','Gepard 3.9','Tàu hộ vệ tên lửa','kc',13,'rocket','Tên lửa chống hạm Kh-35UE',410,4,24,
-    [3900,115,960,8.8,12,9.5,66,1.4], { rounds:6, gap:.35, hits:can('CS'), pierce:.7, arms:[
-      arm('Pháo hạm 76 mm','naval','ring',[100,7.2,70,1,.25],GROUND,can('LXD')),
-      arm('Tổ hợp phòng không Palma','burst','ring',[28,7.5,240,.6,.1],SKY)] },
+    [3900,115,960,11.8,12,12.5,66,1.4], { rounds:6, gap:.35, hits:can('CS'), pierce:.7, arms:[
+      arm('Pháo hạm 76 mm','naval','ring',[100,10.2,70,1,.25],GROUND,can('LXD')),
+      arm('Tổ hợp phòng không Palma','burst','ring',[28,10.5,240,.6,.1],SKY)] },
     'Ba vũ khí bắn cùng lúc: tên lửa diệt hạm, pháo nã bờ, súng phòng không che cho Kilo.',
     ['Kh-35UE Lướt Sóng','Loạt 6 quả bay sát mặt nước, xuyên 70% giáp.'],
     ['Palma','Tự bắn trực thăng và tiêm kích, độc lập với hai vũ khí kia.']),
   kilo: troop('Tàu Ngầm Kilo 636','Kilo 636','Tàu ngầm','kc',14,'torpedo','Ngư lôi hạng nặng 533 mm',540,5,28,
-    [3400,95,650,7.5,16,8.5,48,1.2], { hits:can('S'), pierce:.6, limit:1, cloak:{ after:3, where:'deep' }, arms:[
-      arm('Tên lửa hành trình Kalibr','cruise','hull',[790,13,10,2,.4],can('LXDC'),can('LXDC'),2,.45)] },
+    [3400,95,650,10.5,16,11.5,48,1.2], { hits:can('S'), pierce:.6, limit:1, cloak:{ after:3, where:'deep' }, arms:[
+      arm('Tên lửa hành trình Kalibr','cruise','hull',[790,16,10,2,.4],can('LXDC'),can('LXDC'),2,.45)] },
     'Rình dưới nước hạ tàu lớn bằng ngư lôi, phóng Kalibr đánh sâu vào đất liền.',
     ['Lặn','Ngừng bắn 3 giây thì lặn, chỉ sonar mới thấy và chỉ ngư lôi mới đánh trúng. Mỗi lần bắn lộ 2 giây.'],
     ['Kính Tiềm Vọng',`Khi lặn chỉ nhìn được góc ${PERISCOPE.view}° phía trước và tầm nhìn giảm ${Math.round(100-PERISCOPE.sight*100)}%. Nổi lên thì như cũ.`],
     ['Hố Đen Đại Dương','Sonar địch phát hiện ở tầm ngắn hơn 40%.'],
-    ['Kalibr','Loạt 2 quả phóng thẳng đứng, truy đuổi xe, lính và công trình trong 13 ô.']),
+    ['Kalibr','Loạt 2 quả phóng thẳng đứng, truy đuổi xe, lính và công trình trong 16 ô.']),
 
   marine: troop('Thủy Quân Lục Chiến USMC','USMC','Bộ binh đội hình','ld',0,'burst','Súng trường XM7',52,1,7,
-    [610,14,25,4.2,130,6.2,58,.8], {},
+    [900,26,31,7.2,130,9.2,58,.8], {},
     'Giáp tốt, đi thành khối, tiến thẳng vào và giữ đất.',
     ['Đội Hình Chiến Đấu','Có từ 3 lính USMC trong 2,5 ô thì mỗi lính giảm 15% sát thương nhận vào.']),
   javelin: troop('Xạ Thủ Javelin','Javelin','Lính chống tăng','ld',1,'rocket','Tên lửa FGM-148 Javelin',105,1,11,
-    [740,16,750,7,10.5,7.6,48,.6], { mobile:false, brace:.5, lock:.7, pierce:.9, hits:GROUND, dead:1.8 },
+    [1000,26,1060,10,10.5,10.6,48,.6], { mobile:false, brace:.5, lock:.7, pierce:.9, hits:GROUND, dead:1.8 },
     'Khóa mục tiêu rồi phóng tên lửa vọt lên cao, bổ xuống nóc xe tăng.',
     ['Đột Nóc','Tên lửa bám theo mục tiêu và đánh từ trên xuống: xuyên 90% giáp, bỏ qua giáp phản ứng nổ và giáp mặt trước. Bay qua vật cản. Mất dấu khi gặp màn khói.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 1,8 ô.']),
   seal: troop('Biệt Kích Navy SEAL','Navy SEAL','Biệt kích','ld',2,'burst','Tiểu liên Mk 18 giảm thanh',155,2,14,
-    [900,20,48,5,145,7.8,64,.5], { swim:.7 },
+    [1580,40,72,8,145,10.8,64,.5], { swim:.7, infrared:.5 },
     'Đi trước dò mìn, chỉ điểm mục tiêu cho cả đội, gài C4 phá công trình.',
     ['Chỉ Thị Laser','Mục tiêu trúng đạn chịu thêm 15% sát thương từ mọi nguồn trong 4 giây.'],
     ['Thuốc Nổ C4','Mang 2 khối, 20 giây có thêm 1. Chạm nút rồi chọn xe hoặc công trình địch. Mỗi khối 1.500 sát thương, xuyên 40% giáp.'],
     ['Dò Mìn','Phát hiện và gỡ mìn, bộc phá trong 3 ô.'],
-    ['Bơi Lặn','Bơi qua sông biển với 70% tốc độ.']),
+    ['Bơi Lặn','Bơi qua sông biển với 70% tốc độ. Đang bơi thì không bắn được.'],
+    HEAT),
   jltv: troop('Xe Trinh Sát JLTV','JLTV','Xe trinh sát','ld',3,'burst','Pháo tự động 30 mm',165,2,13,
-    [1480,40,60,5,100,7.5,72,1.2], { detect:5.5, pierce:.1 },
+    [1480,40,60,8,100,10.5,72,1.2], { detect:5.5, pierce:.1, infrared:.5 },
     'Mắt thần của Liên Đoàn: soi rừng tìm lính ẩn và mìn cho cả đoàn.',
-    ['Radar Mặt Đất','Phát hiện lính ẩn trong rừng, mìn và bộc phá trong 5,5 ô.']),
+    ['Radar Mặt Đất','Phát hiện lính ẩn trong rừng, mìn và bộc phá trong 5,5 ô.'],
+    HEAT),
   bradley: troop('Xe Chiến Đấu M2A4 Bradley','Bradley','Xe chiến đấu bộ binh','ld',4,'burst','Pháo tự động 25 mm Bushmaster',275,3,18,
-    [2650,85,50,5.6,150,7,56,1.1], { pierce:.25 },
+    [2650,85,50,8.6,150,10,56,1.1], { pierce:.25 },
     'Pháo liên thanh dọn lính và xe nhẹ, lá chắn chủ động đỡ tên lửa vác vai.',
     ['Lá Chắn Iron Fist','Cứ 8 giây tự bắn rơi 1 tên lửa nhắm vào nó. Bị tắt khi dính nhiễu điện tử.']),
   abrams: troop('Siêu Tăng M1A2 AbramsX','AbramsX','Siêu tăng','ld',5,'cannon','Pháo nòng trơn 120 mm',470,5,26,
-    [3900,185,790,6.4,12,8.2,48,1.4], { front:.3, drag:.7, pierce:.55, hits:GROUND, lock:.15, arms:[arm('Súng máy điều khiển 12,7 mm','burst','ring',[20,5.8,120,.5,.1],ANY,can('LT'))] },
+    [3900,185,790,9.4,12,11.2,48,1.4], { front:.3, drag:.7, pierce:.55, hits:GROUND, lock:.15, arms:[arm('Súng máy điều khiển 12,7 mm','burst','ring',[20,8.8,120,.5,.1],ANY,can('LT'))] },
     'Giáp dày nhất chiến trường, mỗi phát pháo nặng gấp đôi xe khác. Chậm và xoay tháp ì ạch.',
     ['Giáp Mặt Trước','Giảm 30% sát thương từ cung 120° trước mũi xe.'],
     ['Nặng Nề','Khi khai hỏa chỉ còn 70% tốc độ chạy. Tháp pháo xoay chậm.']),
   laser: troop('Xe Phòng Không Laser M-SHORAD','M-SHORAD','Phòng không laser','ld',6,'laser','Tia laser 50 kW',250,3,17,
-    [1700,42,44,9.5,300,10,54,.4], { hits:SKY, pierce:.3 },
+    [1700,42,44,12.5,300,13,54,.4], { hits:SKY, pierce:.3 },
     'Tia laser tức thời đốt cháy trực thăng, tiêm kích và UAV. Không bắn được mặt đất.',
     ['Đốt UAV','Ưu tiên bắn rơi UAV cảm tử đang lao tới trong tầm.'],
     ['Tia Tức Thời','Trúng ngay khi khai hỏa. Còn 65% công suất khi bị nhiễu điện tử.']),
   himars: troop('Pháo Phản Lực M142 HIMARS','HIMARS','Pháo phản lực','ld',7,'salvo','Tên lửa dẫn đường GMLRS',370,4,23,
-    [1750,40,960,12,12,7.5,48,1.6], { mobile:false, brace:1.6, lock:.3, rounds:6, gap:.35, pierce:.2, hits:GROUND, dead:3.5 },
+    [1750,40,960,15,12,10.5,48,1.6], { mobile:false, brace:1.6, lock:.3, rounds:6, gap:.35, pierce:.2, hits:GROUND, dead:3.5 },
     'Trút cả giàn tên lửa GPS từ rất xa, phủ kín một vùng rộng quanh mục tiêu.',
     ['Mưa Tên Lửa','Loạt 6 quả rơi rải trong 2,5 ô quanh mục tiêu, càng đông quân càng thiệt hại nặng.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 3,5 ô.']),
   c4isr: troop('Xe Chỉ Huy Mạng Lưới C4ISR','C4ISR','Chỉ huy mạng lưới','ld',8,undefined,'',480,5,26,
-    [2500,55,0,5,0,9.5,46,0], { detect:5, limit:1 },
+    [2500,55,0,5,0,12.5,46,0], { detect:5, limit:1 },
     'Không mang vũ khí. Nối mạng cả đội hình để xoay pháo nhanh, bắn nhanh và chống nhiễu.',
     ['Mạng Lưới','Đồng minh trong 5 ô xoay pháo nhanh hơn 12% và bắn nhanh hơn 12%, tăng tới 24% khi nghiên cứu.'],
     ['Chống Nhiễu','Đồng minh trong mạng chịu nhiễu và đứng hình ngắn hơn 50%, tới 65% khi nghiên cứu.'],
-    ['Mắt Thần','Nhìn xa 9,5 ô, phát hiện quân ẩn trong 5 ô.']),
+    ['Mắt Thần','Nhìn xa 12,5 ô, phát hiện quân ẩn trong 5 ô.']),
   apache: troop('Trực Thăng AH-64E Apache','Apache','Trực thăng tấn công','ld',9,'rocket','Tên lửa AGM-114 Hellfire',340,4,21,
-    [2250,42,290,6.2,22,8.8,80,1], { hits:GROUND, pierce:.65, arms:[arm('Pháo xích 30 mm M230','burst','ring',[36,5.2,110,1.2,.15],ANY,can('LT'))] },
+    [2250,42,290,9.2,22,11.8,108,1], { infrared:.5, hits:GROUND, pierce:.65, arms:[arm('Pháo xích 30 mm M230','burst','ring',[36,8.2,110,1.2,.15],ANY,can('LT'))] },
     'Săn xe tăng bằng Hellfire, pháo dưới mũi quay theo mục tiêu riêng để dọn lính.',
     ['Hellfire','Tên lửa dẫn đường xuyên 65% giáp.'],
-    ['Pháo Dưới Mũi','Bắn độc lập với tên lửa, bắn được cả trực thăng.']),
+    ['Pháo Dưới Mũi','Bắn độc lập với tên lửa, bắn được cả trực thăng.'],
+    HEAT),
   f35: troop('Tiêm Kích Tàng Hình F-35A','F-35A','Tiêm kích tàng hình','ld',10,'plasma','Tên lửa AIM-120 AMRAAM',460,5,25,
-    [2200,30,500,9.5,34,11,340,1], { rounds:4, gap:.35, hits:SKY, pierce:.2, arms:[arm('Bom lượn JDAM','bomb','hull',[860,6,26,1.8,.4],GROUND,GROUND,2,.2)] },
-    'Bắn trước từ xa rồi biến mất khỏi radar. Mỗi loạt tốn 5 năng lượng, bay 20 ô tốn 5. Hết thì tự về Sân Bay.',
-    ['Tàng Hình','Vũ khí phòng không địch chỉ khóa được trong 5,5 ô.'],
+    [2200,30,500,12.5,34,14,455,1], { rounds:4, gap:.35, hits:SKY, pierce:.2, arms:[arm('Bom lượn JDAM','bomb','hull',[860,9,26,1.8,.4],GROUND,GROUND,2,.2)] },
+    'Bắn trước từ xa rồi biến mất khỏi radar. Mỗi loạt tốn 5 năng lượng, bay 20 ô tốn 5. Hết thì tự về Xưởng Máy Bay.',
+    ['Tàng Hình','Vũ khí phòng không địch chỉ khóa được trong 7 ô.'],
     ['Khoang Trong','Loạt 4 tên lửa AMRAAM diệt máy bay, hoặc loạt 2 bom JDAM đánh đất.']),
   ac130: troop('Pháo Đài Bay AC-130J Ghostrider','AC-130J','Pháo đài bay','ld',11,'cannon','Lựu pháo 105 mm',640,7,34,
-    [4100,62,320,7.2,20,9.5,66,2.2], { hits:GROUND, pierce:.2, limit:1, arms:[arm('Pháo 30 mm GAU-23/A','burst','ring',[34,6.5,140,1.2,.15],GROUND,can('LX'))] },
+    [4100,62,320,10.2,20,12.5,90,2.2], { hits:GROUND, pierce:.2, limit:1, arms:[arm('Pháo 30 mm GAU-23/A','burst','ring',[34,9.5,140,1.2,.15],GROUND,can('LX'))] },
     'Bay vòng quanh trận địa, hai tháp pháo dưới bụng xoay theo mục tiêu mà dội xuống.',
     ['Bay Vòng','Tự lượn vòng quanh mục tiêu, cả hai khẩu pháo bắn cùng lúc.'],
     ['Pháo Sáng','Cứ 6 giây thả mồi nhiệt vô hiệu 1 tên lửa. Không ngăn được đạn pháo.']),
   lcs: troop('Tàu Ven Bờ Independence','Independence','Tàu tuần duyên','ld',12,'naval','Pháo hạm 57 mm Mk 110',210,2,15,
-    [1650,44,60,6.6,80,8,78,1], { detect:6.5, pierce:.2, arms:[arm('Ngư lôi nhẹ Mk 54','torpedo','hull',[170,5.5,14,.8,.5],can('S'))] },
+    [1650,44,60,9.6,80,11,78,1], { detect:6.5, pierce:.2, arms:[arm('Ngư lôi nhẹ Mk 54','torpedo','hull',[170,8.5,14,.8,.5],can('S'))] },
     'Chạy nhanh, soi tàu ngầm và quét thủy lôi mở đường cho hạm đội.',
     ['Sonar','Phát hiện tàu ngầm và quân ẩn trong 6,5 ô (Kilo 3,9 ô), tự phá thủy lôi trong tầm.'],
     ['Ngư Lôi Mk 54','Tự phóng vào tàu ngầm và tàu nổi.']),
   burke: troop('Tàu Khu Trục Arleigh Burke','Arleigh Burke','Khu trục hạm Aegis','ld',13,'naval','Pháo 127 mm',510,5,28,
-    [4400,125,320,8.5,32,9.8,54,1.5], { hits:GROUND, pierce:.35, detect:4, arms:[
-      arm('Tên lửa phòng không SM-2','rocket','hull',[480,9,14,1,.2],SKY,SKY,4,.3),
-      arm('Ngư lôi chống ngầm ASROC','torpedo','hull',[260,7,15,1,.5],can('S'))] },
+    [4400,125,320,11.5,32,12.8,54,1.5], { hits:GROUND, pierce:.35, detect:4, arms:[
+      arm('Tên lửa phòng không SM-2','rocket','hull',[480,12,14,1,.2],SKY,SKY,4,.3),
+      arm('Ngư lôi chống ngầm ASROC','torpedo','hull',[260,10,15,1,.5],can('S'))] },
     'Trụ cột hạm đội: pháo nã bờ, tên lửa che trời, ngư lôi săn tàu ngầm.',
     ['Aegis','Cứ 6 giây bắn rơi 1 tên lửa bay tới hạm đội trong 3 ô.'],
     ['Ba Vũ Khí','Pháo, loạt 4 tên lửa SM-2 và ASROC chọn mục tiêu và bắn độc lập.']),
   zumwalt: troop('Chiến Hạm Zumwalt DDG-1000','Zumwalt','Chiến hạm tàng hình','ld',14,'pulse','Pháo điện từ Railgun',720,7,36,
-    [5200,150,540,12.5,18,10.5,50,1.5], { hits:GROUND, pierce:.7, drag:.6, dead:3.5, limit:1, arms:[arm('Pháo 30 mm Mk 46','burst','ring',[32,6,140,.8,.15],ANY,can('LT'))] },
-    'Railgun bắn xuyên cả hàng mục tiêu từ 12,5 ô. Gần như vô hình trên radar.',
+    [5200,150,540,15.5,18,13.5,50,1.5], { hits:GROUND, pierce:.7, drag:.6, dead:3.5, limit:1, arms:[arm('Pháo 30 mm Mk 46','burst','ring',[32,9,140,.8,.15],ANY,can('LT'))] },
+    'Railgun bắn xuyên cả hàng mục tiêu từ 15,5 ô. Gần như vô hình trên radar.',
     ['Xuyên Hàng','Viên đạn siêu thanh đi xuyên mọi thứ trên đường bay, mục tiêu phía sau chịu 60% sát thương.'],
     ['Tàng Hình','Tên lửa địch chỉ khóa được từ 75% tầm bắn.'],
     ['Điểm Mù','Railgun không bắn được mục tiêu gần hơn 3,5 ô. Không thấy tàu ngầm.']),
@@ -444,7 +476,7 @@ export const HEAVY: ReadonlySet<Kind> = new Set<Kind>(['xcb01','t90','shilka','p
 // again exactly as slowly.
 export const hoist = (k: Kind) => HEAVY.has(k) ? .85 : 1.5;
 export const isAA = (k: Kind) => k === 'shilka' || k === 'laser' || k === 'sam';
-// Built on the water, inside the zone of a construction yard.
+// Built on the water, wherever the zone of a base or a yard reaches it.
 export const seaborne = (k: Kind) => k === 'shipyard' || k === 'bastion';
 export const isShip = (k: Kind) => SPECS[k].group === SHIP;
 export const afloat = (k: Kind) => isShip(k) || seaborne(k);
@@ -457,9 +489,9 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Half-extents in world units, measured from the centre of the map.
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
-export const ART = '?v=31';
-export const X = 188;
-export const Z = 93;
+export const ART = '?v=32';
+export const X = 230;
+export const Z = 114;
 export const SITE_RADIUS = world(3);
 export const SITE_INCOME = 250;
 export const CAPTURE_TIME = 5;
@@ -471,9 +503,10 @@ export const WARHEAD = { cost: 2000, qs: 50, name: { kc: 'Tên Lửa Hạt Nhân
 export const LAUNCH_TIME = 5;
 // The tip of the missile as it stands in its silo, and its engines.
 export const NOSE = 9.1, BELLS = .86;
-export const BUILD_LIMIT = 2;
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 export const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 export const heading = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
 export const shortTurn = (delta: number) => Math.atan2(Math.sin(delta), Math.cos(delta));
+// What is left of something: 9s, 32s, 1:05.
+export const brief = (n: number) => { const s = Math.max(0,Math.ceil(n-.001)); return s < 60 ? s + 's' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 export const timer = (n: number) => Math.floor(n / 60).toString().padStart(2, '0') + ':' + Math.floor(n % 60).toString().padStart(2, '0');

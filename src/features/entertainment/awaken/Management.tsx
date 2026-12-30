@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Minus, Plus, RotateCcw, Scan,
-  Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench,
+  ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Medal, Minus, Plus, RotateCcw, Scan,
+  Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench, Zap,
 } from 'lucide-react';
-import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, ROSTER, SPECS, TARGETS, arsenalOf, cells, cellText, shortOf, viewDegrees, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
-import { LENGTH } from './campaign';
+import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, ROSTER, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, cells, cellText, shortOf, viewDegrees, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
 import {
   RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, milestones, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
   statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Gain, type Levels, type Stat, type Track,
 } from './career';
 import { Force, Ingot } from './icons';
+import { Insignia } from './Insignia';
 import { Factions } from './Lobby';
 import { Portrait } from './Portrait';
+import { CLASSES, CLASS_NAMES as grades, Climb } from './Promotion';
 import type { Showroom } from './showroom';
 
 export type Tab = 'troops' | 'structures' | 'rank';
@@ -22,33 +23,33 @@ const tabs = [['troops','Binh chủng',Users],['structures','Công trình',Facto
 const pages = [['tune','Nâng cấp',TrendingUp],['stats','Chỉ số',Heart],['arms','Vũ khí',Swords],['notes','Đặc điểm',BookOpen]] as const;
 type Page = typeof pages[number][0];
 const icons: Record<Stat, typeof Heart> = {
-  hp: Heart, armor: Shield, damage: Swords, range: Crosshair, cycle: Gauge, sight: Eye, speed: ChevronsRight, splash: Bomb,
+  hp: Heart, armor: Shield, damage: Swords, range: Crosshair, cycle: Gauge, sight: Eye, speed: ChevronsRight, splash: Bomb, power: Zap,
   production: Timer, income: TrendingUp, zone: Scan, heal: Wrench,
 };
-const emblems: Record<Track, typeof Heart> = { hp: ShieldHalf, damage: Swords, range: Target, production: Timer, income: TrendingUp, zone: Scan, heal: Wrench, cycle: Gauge };
-const grades = ['Cấp thấp','Cấp trung','Cấp cao'];
+const emblems: Record<Track, typeof Heart> = { hp: ShieldHalf, damage: Swords, range: Target, production: Timer, income: TrendingUp, zone: Scan, heal: Wrench, cycle: Gauge, power: Zap };
 const nf = (n: number) => n.toLocaleString('vi-VN',{maximumFractionDigits:1});
 
 function RankChart({ data }: { data: Career }) {
-  const rank = rankOf(data.stars), next = RANKS[rank.index+1];
-  // One unit of each class shows how far that class can be researched.
-  const classes: Kind[] = ['rifleman','b41','sapper'];
+  const rank = rankOf(data.stars), next = RANKS[rank.index+1], here = useRef<HTMLDivElement>(null);
+  // The ladder opens at the rank the player has.
+  useEffect(() => { const row = here.current, list = row?.parentElement; if (row && list) list.scrollTop = row.offsetTop-list.offsetTop-list.clientHeight*.4; },[]);
   return <div className="aw-ranks">
     <aside>
-      <span className="aw-emblem"><ChevronsUp size={44}/></span>
+      <Insignia rank={rank} size={112}/>
       <h2>{rank.name}</h2>
-      <progress max={RANKS.length-1} value={rank.index}/>
-      <p>{next ? <>Thắng màn {rank.index+1} để lên <b>{next.name}</b></> : 'Quân hàm cao nhất'}</p>
+      <Climb rank={rank} stars={data.stars}/>
+      <p>{next ? <>Còn <b>{next.stars-data.stars} sao</b> để lên <b>{next.name}</b></> : 'Quân hàm cao nhất'}</p>
       <ul>
+        <li><Medal size={16}/>{data.stars} sao</li>
         <li><Force size={16}/>+{3*rank.index} quân số</li>
-        {classes.map((k,i) => <li key={k}><FlaskConical size={16}/>{grades[i]}: tối đa cấp {capOf(k,rank.index)}/{topLevel(k)}</li>)}
+        {CLASSES.map((k,i) => <li key={k}><FlaskConical size={16}/>{grades[i]}: tối đa cấp {capOf(k,rank.index)}/{topLevel(k)}</li>)}
       </ul>
     </aside>
     <div className="aw-ladder">
-      <div><span>#</span><span>Quân hàm</span><span title="Màn cần thắng">Màn</span>{['I','II','III'].map((n,i) => <span key={n} title={'Trần nâng cấp, đơn vị ' + grades[i].toLowerCase()}><FlaskConical size={13}/>{n}</span>)}</div>
-      {RANKS.map(r => <div key={r.index} data-done={r.index < rank.index || undefined} aria-current={rank === r ? 'step' : undefined}>
-        <span>{r.index+1}</span><strong>{r.name}</strong><span>{r.index ? Math.ceil((r.index-.5)*LENGTH/(RANKS.length-1)) : '—'}</span>
-        {classes.map(k => <span key={k}>{capOf(k,r.index)}</span>)}
+      <div><span/><span>Quân hàm</span><span title="Số sao cần có"><Medal size={13}/></span>{['I','II','III'].map((n,i) => <span key={n} title={'Trần nâng cấp, đơn vị ' + grades[i].toLowerCase()}><FlaskConical size={13}/>{n}</span>)}</div>
+      {RANKS.map(r => <div key={r.index} ref={rank === r ? here : undefined} data-done={r.index < rank.index || undefined} aria-current={rank === r ? 'step' : undefined}>
+        <Insignia rank={r} size={30}/><strong>{r.name}</strong><span>{r.stars || '—'}</span>
+        {CLASSES.map(k => <span key={k}>{capOf(k,r.index)}</span>)}
       </div>)}
     </div>
   </div>;
@@ -204,11 +205,17 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
   else if (guns.length && kind !== 'super') rows.push(['DPS',nf(Math.round(dps(spec)))]);
   if (spec.detect) rows.push(['Phát hiện quân ẩn',cellText(spec.detect) + ' ô']);
   if (spec.front) rows.push(['Giáp trước giảm',Math.round(spec.front*100) + '%']);
-  if (spec.limit) rows.push([spec.size ? 'Số lượng tối đa' : 'Giới hạn',spec.limit]);
+  if (spec.infrared) rows.push(['Quét hồng ngoại',cellText(spec.sight*spec.infrared) + ' ô']);
+  if (spec.limit) rows.push(['Giới hạn',spec.limit]);
+  const limits = spec.size && kind !== 'hq' ? limitsOf(kind as Base) : null;
+  if (limits) rows.push(['Tối đa theo cấp HQ',limits.map(n => Number.isFinite(n) ? n : '∞').join(' / ')]);
+  if (drawOf(kind)) rows.push([spec.upgrades ? 'Điện cần theo cấp' : 'Điện cần',Array.from({ length:(spec.upgrades?.length ?? 0)+1 },(_,i) => drawOf(kind,i+1)).join(' / ')]);
   if (spec.repairRange) rows.push(['Tầm sửa chữa',cellText(spec.repairRange) + ' ô']);
   if (spec.size) rows.push(['Diện tích',`${spec.size}×${spec.size} ô`]);
   if (spec.upgrades) rows.push(['Nâng cấp',spec.upgrades.map(([cost,seconds],i) => `Cấp ${i+2}: ${cost}, ${seconds}s`).join(' · ')]);
-  if (kind === 'hq') rows.push(['Quân số theo cấp',HQ_CAP.join(' / ')],['Tiếp tế theo cấp',HQ_CAP.map((_,i) => hqIncome(spec,i+1)).join(' / ')]);
+  if (kind === 'hq') rows.push(['Quân số theo cấp',HQ_CAP.join(' / ')],['Tiếp tế theo cấp',HQ_CAP.map((_,i) => hqIncome(spec,i+1)).join(' / ')],
+    ['Điện dự trữ theo cấp',HQ_RESERVE.map(n => n+spec.power-HQ_RESERVE[0]).join(' / ')]);
+  if (kind === 'airfield') rows.push(['Chỗ đỗ tiêm kích theo cấp',[1,2,3].map(baysOf).join(' / ')]);
   return <div className="aw-dossier">
     <div className="aw-figures">
       {shown.map(s => {

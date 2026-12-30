@@ -25,8 +25,9 @@ import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { Minefield } from './minefield';
 import { COS, PITCH, SIN, View } from './view';
 import { Strikes, type Aim } from './strike';
+import { Tethers } from './tether';
 import { Wakes } from './wake';
-import { CLIMB, heatOf, poseOf, type Pose } from './warhead';
+import { CLIMB, glowOf, poseOf, type Pose } from './warhead';
 import { Warheads } from './warheads';
 
 // How coarse the picture may get while a superweapon goes off.
@@ -35,13 +36,19 @@ type Batch = Troupe & { puppet: Puppet; fit: number; reach: number };
 // Seconds a wreck stays: men, vehicles, special vehicles, helicopters,
 // fighters, buildings and ships.
 const REST = [2.8,5.5,5.5,1.17,1.17,1.45,3.8];
+// Where the engines of what flies on wings blow out, on the model itself.
+const ENGINES: Partial<Record<Kind, [number, number, number][]>> = {
+  su30: [[.36,0,-1.56],[-.36,0,-1.56]], f35: [[0,0,-1.8]], vuc2: [[0,.15,-2.02]],
+  ac130: [[1.02,.5,-.32],[-1.02,.5,-.32],[2.1,.53,-.32],[-2.1,.53,-.32]],
+};
 // Tops of the chimneys and the roof fans that smoke while a workshop is busy.
 type Flue = readonly [number, number, number];
 const FLUES: Partial<Record<Kind, Record<Faction, readonly Flue[]>>> = {
   barracks: { kc:[[-2,2,-1.9],[.5,2,-1.9]], ld:[[-.5,2.3,-1.8]] },
   factory: { kc:[[-3.3,4.4,-4.02],[-2.58,4,-4.02]], ld:[[-3.25,3.92,-4.02],[-2.59,3.57,-4.02]] },
   special: { kc:[[2.25,4.55,-3.85],[2.8,4.05,-3.85]], ld:[[-2.75,3,.9],[2.75,3,.9]] },
-  airfield: { kc:[[1.62,3.35,-3.95],[2.1,2.9,-3.95]], ld:[[-.3,3.2,-4.21],[.26,2.85,-4.21]] },
+  airfield: { kc:[[4.1,2.16,-3.83],[4.1,1.82,-3.44]], ld:[[-4.12,.67,-2.93],[4.12,.67,-2.54]] },
+  power: { kc:[[-2.05,5.38,-2.05],[-1.62,2.45,1.15]], ld:[] },
   shipyard: { kc:[[2.1,3.75,-3.4]], ld:[[-2.7,2.65,-2.75],[.5,2.65,-2.75]] },
 };
 const remembered = new T.Color(.215,.257,.32);
@@ -108,7 +115,9 @@ export function skylight(renderer: T.WebGLRenderer, [horizon,zenith,floor]: Look
 
 export class Battlefield {
   private scene = new T.Scene();
-  private marked = new Set<Actor>();
+  // Whose outline is drawn, and who has a ring under him.
+  private marked = new Set<number>();
+  private chosen = new Set<Actor>();
   private wrecks: { actor: Actor; start: number }[] = [];
   private memories = new WeakMap<Actor, Memory>();
   private bones = new BoneStore();
@@ -116,6 +125,7 @@ export class Battlefield {
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
   private depthRising = rising(articulate(new T.MeshDepthMaterial(),this.bones.map));
   private sites: Sites;
+  private tethers: Tethers;
   // When a building was finished. Less than nothing while work goes on.
   private finished = new WeakMap<Actor, number>();
   private mines: Minefield;
@@ -148,6 +158,7 @@ export class Battlefield {
   private renderer: T.WebGLRenderer;
   private batches = new Map<string, Batch>();
   private transform = new T.Object3D();
+  private vent: [number, number, number] = [0,0,0];
   private slope = new T.Vector3();
   private tilt = new T.Quaternion();
   private readonly field: Battle['field'];
@@ -211,6 +222,7 @@ export class Battlefield {
       this.scene.add(shade);
     }
     this.sites = new Sites(this.scene);
+    this.tethers = new Tethers(this.scene);
     this.mines = new Minefield(this.scene,this.material);
     this.strikes = new Strikes(this.scene,land.field,this.landscape.sea);
     this.warheads = new Warheads(this.scene,this.bones.map,this.depth,this.sky.texture,light,new T.Vector3(SUN_X,SUN_Y,SUN_Z));
@@ -303,9 +315,9 @@ export class Battlefield {
     // Readable silhouettes at overview zoom without changing collision or range.
     const fit = spec.size ? batch.fit*spec.radius/SPECS[a.kind].radius : 
       spec.speed && !air && !ship ? stature(a.kind,this.view.scale)*a.giant : parkingScale(a);
-    const m = this.transform, jet = spec.group === 4, sag = jet ? (a.oldLift-a.lift)*(1-alpha) : 0,
+    const m = this.transform, jet = spec.group === 4, sag = jet || a.rope ? (a.oldLift-a.lift)*(1-alpha) : 0,
       hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;
-    let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+.16;
+    let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+sag+.16;
     // Vehicles lean with the slope they stand on.
     const grade = spec.speed && !walking && !ship && !air && a.ground > .02;
     if (spec.speed && !ship) y += a.oldGround+(a.ground-a.oldGround)*alpha-a.ground;
@@ -349,6 +361,11 @@ export class Battlefield {
     m.updateMatrix();
     if (!frozen && !dying) {
       this.fire(a,puppet,m.matrix);
+      const engines = ENGINES[a.kind];
+      if (engines && !a.landed) this.vfx.engines.push({ a, grow:fit, at:engines.map(p => {
+        const {x,y,z} = this.slope.fromArray(puppet.hull(p,this.vent)).applyMatrix4(m.matrix);
+        return { x, y, z };
+      }) });
       const flues = FLUES[a.kind]?.[a.faction];
       if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
     }
@@ -357,7 +374,8 @@ export class Battlefield {
     mesh.setColorAt(index,color);
     address.setX(index,base);
     mesh.count++;
-    if (this.marked.has(a) && !dying) this.stroke.add(mesh,m.matrix,base,a);
+    if (this.marked.has(a.id) && !dying) this.stroke.add(mesh,m.matrix,base,a);
+    if (this.chosen.has(a) && !dying) this.emphasis.circle(x,air ? y-(a.landed ? .24 : .42) : ship ? this.landscape.sea+.05 : a.ground+.172,z,Math.max(.62,fit*(a.box.bound*.6+a.box.width*.5)));
     if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
   }
 
@@ -434,9 +452,11 @@ export class Battlefield {
     this.relax();
     this.stroke.begin();
     this.marked.clear();
+    this.chosen.clear();
     for (const a of selected) {
-      this.marked.add(a);
-      if (!a.side && a.order?.focus) this.marked.add(a.order.focus);
+      if (a.side || a.spec.size) this.marked.add(a.id); else this.chosen.add(a);
+      const goal = a.order?.focus ?? a.order?.quarry;
+      if (!a.side && goal && (visible(goal) || goal.spec.size)) this.marked.add(goal.id);
     }
     const v = this.view;
     const now = b.time + delay;
@@ -561,13 +581,14 @@ export class Battlefield {
       if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
     this.drawPreview(b,plan);
     this.sites.finish();
+    this.tethers.draw(b,alpha);
     for (const { mesh, address } of this.batches.values()) this.upload(mesh,address);
     this.bones.upload();
   }
 
   private drawWarhead(b: Battle, a: Actor, now: number) {
     const p = poseOf(a,a.cast!,now), v = this.view;
-    if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p,heatOf(a,a.cast!,p.way).glow);
+    if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p,glowOf(a,a.cast!,p.way));
   }
   private addWarhead(kind: Kind, side: Side, faction: Faction, p: Pose, heat = 0) {
     const {puppet,fit} = this.batch(kind,side,faction), base = this.bones.reserve(puppet.rig.bones.length);

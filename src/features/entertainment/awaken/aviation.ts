@@ -1,43 +1,64 @@
-import { CELL, JET_ENERGY, TRIM, VOLLEY_COST, X, Z, clamp, dist2, heading, shortTurn, world, type Point, type Side } from './arsenal';
+import { BAYS, CELL, JET_ENERGY, VOLLEY_COST, baysOf, X, Z, clamp, dist2, heading, shortTurn, world, type Point, type Side } from './arsenal';
 import { alive, canHit, ready, seenBy, STEP, type Actor, type Battle } from './battle';
 import { destroy, fire, rangeOf } from './combat';
 
 const PARK_LIFT = -4.11;
-// Middle of either lane from the middle of a runway.
-const LANE = 1.55*TRIM;
+// Every aircraft works has two broad runways in front of its hangars, with two
+// lanes on each. The fighters park on them in a row right in front of the
+// hangars, noses out. Each has a lane of its own and never waits for another:
+// bays 0 and 1 are the inner lanes, bays 2 and 3 the outer ones, the even ones
+// on the left. `at` is how far off the middle
+// a runway lies level with it, `lean` how much further with every metre to the
+// front. All of it as the models have it, see kc_airfield.py. The works of the
+// enemy face the other way.
+const STRIP = { kc:{ at:2.45, lean:0 }, ld:{ at:2.45, lean:.05 } } as const;
+const LANE = 1.04, STAND_Z = -.65, DOOR_Z = -3.3;
+const sideOf = (bay: number) => bay%2 ? 1 : -1;
+const turnOf = (shop: Actor) => shop.side ? Math.PI : 0;
+const spotOn = (shop: Actor, x: number, z: number): Point => shop.side ? { x:shop.x-x, z:shop.z-z } : { x:shop.x+x, z:shop.z+z };
+// The middle of a lane `z` metres in front of the middle of the works, and the
+// way out along it.
+function laneOf(shop: Actor, bay: number, z: number, off = bay > 1 ? LANE : -LANE) {
+  const s = sideOf(bay), {at,lean} = STRIP[shop.faction];
+  return { ...spotOn(shop,s*(at+off+lean*z),z), yaw:turnOf(shop)+s*Math.atan(lean) };
+}
+export const standOf = (shop: Actor, bay: number) => laneOf(shop,bay,STAND_Z);
 // The tightest turn in radians per second, and how quickly the stick gets
 // there. Everything a fighter does is a sweep of this turn, never a snap.
 const TURN = 1.45, STICK = 4.4;
 // Change of speed in the air and on the runway, in units per second squared.
-const THRUST = 9, BRAKES = 7, ROLL = 12, HALT = 9.4;
-// Length of the glide path, where the wheels touch, and room to line up.
-const GLIDE = 24, TOUCH = 4.2, LINE_UP = 4;
-// What a flight is busy with besides plain flying: rolling out of the
-// workshop, running up its engines, taking off or on final approach.
-export type Leg = '' | 'bench' | 'spool' | 'run' | 'final';
+const THRUST = 11, BRAKES = 8, ROLL = 22, HALT = 13, TAXI = 3.6;
+// Length of the glide path, where on the runway the wheels touch, and room to
+// line up.
+const GLIDE = 24, TOUCH = 4.7, LINE_UP = 4;
+// What a flight is busy with besides plain flying: rolling out of the hangar
+// to its place, running up its engines, taking off, on final approach, or
+// turning round on its place after landing.
+export type Leg = '' | 'bench' | 'spool' | 'run' | 'final' | 'park';
+const grounded = (a: Actor) => a.leg === 'bench' || a.leg === 'spool' || a.leg === 'park';
 
 const full = (a: Actor) => a.hp >= a.spec.hp && a.energy >= JET_ENERGY;
 // Called home early, a fighter can be sent out again with what it has left.
 const spare = (a: Actor) => a.recalled && a.energy >= VOLLEY_COST*3;
 // Whoever has an errand of their own takes no orders from the enemy commander.
-export const canCommand = (a: Actor) => alive(a) && !(a.side && a.errand) && (a.landed ? full(a) || spare(a) : !a.returning || spare(a));
+export const canCommand = (a: Actor) => alive(a) && !a.rope && !(a.side && a.errand) && (a.landed ? full(a) || spare(a) : !a.returning || spare(a));
 export const canCease = (a: Actor) => !a.side && a.spec.speed > 0 && canCommand(a) &&
   (a.spec.group !== 4 || a.energy > VOLLEY_COST);
 // Parked, fuelled and waiting for an order.
 export const waiting = (a: Actor) => a.landed && alive(a) && full(a) && !a.order;
-export const sallied = (a: Actor) => a.spec.group === 4 && alive(a) && !a.landed && !a.returning;
+export const sallied = (a: Actor) => a.spec.group === 4 && alive(a) && !a.landed && !a.returning && !grounded(a);
 
-// A bay stays reserved throughout each sortie. Loss of a runway does not
-// renumber the bays of aircraft parked on other strips.
+// A bay stays reserved throughout each sortie. Loss of one works does not
+// renumber the bays of aircraft parked at others.
 export function reserveBay(b: Battle, side: Side, from: Point) {
   let best: { runway: Actor; bay: number } | undefined, distance = Infinity;
-  for (const runway of b.actors) {
-    if (runway.side !== side || runway.kind !== 'runway' || !ready(runway)) continue;
-    const d = dist2(from,runway);
+  for (const shop of b.actors) {
+    if (shop.side !== side || shop.kind !== 'airfield' || !ready(shop) || !baysOf(shop.tier)) continue;
+    const d = dist2(from,shop);
     if (d >= distance) continue;
-    for (const bay of [-1,1]) {
-      if (b.actors.some(u => alive(u) && u.runway === runway && u.bay === bay)) continue;
-      best = { runway, bay };
+    for (let bay=0;bay<BAYS;bay++) {
+      if (b.actors.some(u => alive(u) && u.runway === shop && u.bay === bay)) continue;
+      best = { runway:shop, bay };
       distance = d;
       break;
     }
@@ -45,12 +66,13 @@ export function reserveBay(b: Battle, side: Side, from: Point) {
   return best;
 }
 
-export function park(a: Actor, runway: Actor, bay: number, yaw = a.side ? Math.PI : 0) {
+export function park(a: Actor, runway: Actor, bay: number) {
+  const spot = standOf(runway,bay);
   a.runway = runway;
   a.bay = bay;
-  a.x = runway.x + bay*LANE;
-  a.z = runway.z;
-  a.oldAim = a.oldYaw = a.yaw = a.aim = yaw;
+  a.x = spot.x;
+  a.z = spot.z;
+  a.yaw = a.aim = spot.yaw;
   a.landed = a.fresh = true;
   a.lift = PARK_LIFT;
   a.moving = false;
@@ -59,24 +81,45 @@ export function park(a: Actor, runway: Actor, bay: number, yaw = a.side ? Math.P
   a.next = a.patrol = a.lastVictim = a.order = a.target = null;
   a.passUntil = 0;
 }
+// Placed on its stand from the start.
+export function station(a: Actor, runway: Actor, bay: number) {
+  park(a,runway,bay);
+  a.oldX = a.x; a.oldZ = a.z; a.oldAim = a.oldYaw = a.yaw; a.oldLift = a.lift;
+}
 
-// A new fighter rolls out through the doors of its workshop, takes off from
-// the apron and flies over to its bay.
+// A new fighter rolls straight out of its hangar and along its lane to its
+// place. If that is at another works, it takes off and flies there.
 export function rollOut(b: Battle, a: Actor, shop: Actor, runway: Actor, bay: number) {
   a.runway = runway;
   a.bay = bay;
-  a.oldYaw = a.oldAim = a.yaw = a.aim = shop.side ? Math.PI : 0;
-  const way = shop.side ? -1 : 1;
-  a.oldX = a.x = shop.x-1.3*TRIM*way;
-  a.oldZ = a.z = shop.z-1.1*TRIM*way;
+  let lane = bay;
+  // With every place here taken it leaves along a lane that happens to be free.
+  if (runway !== shop) for (let i=0;i<BAYS;i++) if (!b.actors.some(u => alive(u) && u.runway === shop && u.bay === i && (u.landed || grounded(u)))) { lane = i; break; }
+  const door = laneOf(shop,lane,DOOR_Z);
+  a.oldYaw = a.oldAim = a.yaw = a.aim = door.yaw;
+  a.oldX = a.x = door.x;
+  a.oldZ = a.z = door.z;
   a.lift = a.oldLift = PARK_LIFT;
-  a.airspeed = a.vario = 0;
-  a.leg = 'bench';
-  a.legAt = b.time+2.1;
+  a.airspeed = a.vario = a.approach = 0;
   a.returning = true;
   a.recalled = !a.side;
+  a.leg = runway === shop ? 'bench' : 'run';
 }
 
+// One step along the lane from the hangar. True once it stands on its place.
+function roll(a: Actor) {
+  const spot = standOf(a.runway!,a.bay), left = Math.hypot(spot.x-a.x,spot.z-a.z);
+  if (left < .03) return true;
+  a.airspeed = Math.min(a.airspeed+5*STEP,TAXI,Math.max(.35,Math.sqrt(2*2.4*left)));
+  const step = Math.min(left,a.airspeed*STEP);
+  a.pushX = (spot.x-a.x)/left*step;
+  a.pushZ = (spot.z-a.z)/left*step;
+  a.yaw = a.aim = spot.yaw;
+  a.spin = 0;
+  a.moving = true;
+  a.lift = PARK_LIFT;
+  return false;
+}
 function recall(a: Actor) {
   a.returning = true;
   a.noFire = false;
@@ -100,8 +143,8 @@ export function divert(a: Actor) {
 
 // Bill actual distance after avoidance and hull separation, not requested speed.
 export function flightCost(a: Actor) {
-  if (a.landed || a.returning || !alive(a)) return;
-  a.energy = Math.max(0, a.energy - Math.hypot(a.stepX,a.stepZ) / CELL * (5/20));
+  if (a.landed || a.returning || !alive(a) || grounded(a)) return;
+  a.energy = Math.max(0, a.energy - Math.hypot(a.stepX,a.stepZ) / CELL * (5/28));
   if (a.energy < VOLLEY_COST) recall(a);
 }
 
@@ -144,21 +187,24 @@ const banked = (a: Actor, x: number, z: number, r: number, way: number) =>
 
 const cruiseTurn = (a: Actor) => a.spec.speed*.82/TURN;
 
-// From which end to come in, and round which side to turn onto the line.
-function choose(b: Battle, a: Actor, strip: Actor, x: number, r: number) {
+// The way in over the open end of the strip, and how long a glide the edge of
+// the map leaves room for.
+function approachOf(strip: Actor, bay: number, r: number) {
+  const stop = standOf(strip,bay), x = Math.sin(stop.yaw), z = Math.cos(stop.yaw);
+  const room = (z > 0 ? Z-2-stop.z : Z-2+stop.z)-r-LINE_UP;
+  return { stop, x, z, course:stop.yaw+Math.PI, glide:clamp(room,13,GLIDE), touch:TOUCH-STAND_Z };
+}
+// Round which side to turn onto the line.
+function choose(a: Actor, way: ReturnType<typeof approachOf>, r: number) {
   let best = Infinity, pick = 1;
-  for (const way of [1,-1]) for (const side of [1,-1]) {
-    const z = strip.z-way*(GLIDE+LINE_UP), cx = x+side*r, q = side*way, course = way > 0 ? 0 : Math.PI;
-    const bearing = heading(a,{ x:cx, z }), arc = ((q*(course-bearing))%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
-    let cost = Math.hypot(cx-a.x,z-a.z)+r*(arc+.6*Math.abs(shortTurn(bearing-a.yaw)));
-    if (Math.abs(z)+r > Z-2) cost += 400;
+  const {stop,x,z,course,glide} = way, far = glide+LINE_UP, bx = stop.x+x*far, bz = stop.z+z*far;
+  for (const side of [1,-1]) {
+    // `side` is +1 when the centre lies to the right of the course.
+    const cx = bx+Math.cos(course)*r*side, cz = bz-Math.sin(course)*r*side;
+    const bearing = heading(a,{ x:cx, z:cz }), arc = ((side*(course-bearing))%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+    let cost = Math.hypot(cx-a.x,cz-a.z)+r*(arc+.6*Math.abs(shortTurn(bearing-a.yaw)));
     if (Math.abs(cx)+r > X-2) cost += 400;
-    // Not over the roof of the house next door, if it can be helped.
-    for (const u of b.actors) if (u.spec.size && u !== strip && alive(u) && Math.abs(u.x-x) < u.radius+1) {
-      const s = (strip.z-u.z)*way;
-      if (s > 3 && s < 13+u.radius) cost += 30;
-    }
-    if (cost < best) { best = cost; pick = way*(side > 0 ? 2 : 1); }
+    if (cost < best) { best = cost; pick = side; }
   }
   return pick;
 }
@@ -176,34 +222,35 @@ function land(b: Battle, a: Actor) {
     a.leg = '';
     a.approach = 0;
   }
-  const strip = a.runway, x = strip.x+LANE*a.bay, r = cruiseTurn(a)*1.12, top = a.spec.speed;
-  if (!a.approach) a.approach = choose(b,a,strip,x,r);
-  const way = Math.sign(a.approach), side = Math.abs(a.approach) === 2 ? 1 : -1, course = way > 0 ? 0 : Math.PI;
-  // Distance left along the centre line, and how far off it.
-  const s = (strip.z-a.z)*way, off = a.x-x;
+  const r = cruiseTurn(a)*1.12, top = a.spec.speed, way = approachOf(a.runway,a.bay,r), {stop,course,glide,touch} = way;
+  if (!a.approach) a.approach = choose(a,way,r);
+  const side = a.approach;
+  // Distance left along the centre line, and how far to the left of it.
+  const dx = a.x-stop.x, dz = a.z-stop.z, s = dx*way.x+dz*way.z, off = dx*way.z-dz*way.x;
   if (a.leg !== 'final') {
     climb(a);
-    if (s > GLIDE*.8 && s < GLIDE+26 && Math.abs(off) < 2.2 && Math.abs(shortTurn(a.yaw-course)) < .4) a.leg = 'final';
+    if (s > glide*.8 && s < glide+26 && Math.abs(off) < 2.2 && Math.abs(shortTurn(a.yaw-course)) < .4) a.leg = 'final';
     else {
-      const cx = x+side*r, cz = strip.z-way*(GLIDE+LINE_UP), far = Math.hypot(cx-a.x,cz-a.z);
-      advance(a,circle(a,cx,cz,r,side*way)+apart(b,a)*.4,far > r*2.4 ? top : top*.82,banked(a,cx,cz,r,side*way));
+      const far = glide+LINE_UP, cx = stop.x+way.x*far+Math.cos(course)*r*side, cz = stop.z+way.z*far-Math.sin(course)*r*side, d = Math.hypot(cx-a.x,cz-a.z);
+      advance(a,circle(a,cx,cz,r,side)+apart(b,a)*.4,d > r*2.4 ? top : top*.82,banked(a,cx,cz,r,side));
       return;
     }
   }
-  if (s <= .12) { park(a,strip,a.bay,course); return; }
-  const u = clamp((s-TOUCH)/(GLIDE-TOUCH),0,1), glide = PARK_LIFT*(1-u*u*(3-2*u)), was = a.lift;
-  a.lift += clamp(glide-a.lift,-6*STEP,3*STEP);
+  if (s <= .06) { a.leg = 'park'; a.approach = a.airspeed = a.spin = 0; a.lift = PARK_LIFT; return; }
+  const u = clamp((s-touch)/(glide-touch),0,1), slope = PARK_LIFT*(1-u*u*(3-2*u)), was = a.lift;
+  a.lift += clamp(slope-a.lift,-7*STEP,3*STEP);
   a.vario = (a.lift-was)/STEP;
-  advance(a,Math.atan2(-off*.24,way),top*.82);
-  a.airspeed = Math.min(a.airspeed,Math.max(.9,Math.sqrt(2*HALT*s)));
+  // The course points against the way out, so left is right.
+  advance(a,course+Math.atan(off*.24),top*.82);
+  a.airspeed = Math.min(a.airspeed,Math.max(1.2,Math.sqrt(2*HALT*s)));
   const step = Math.min(a.airspeed*STEP,s);
-  if (s < TOUCH+1) {
+  if (s < touch+1) {
     // On the wheels it runs dead straight.
     a.yaw += shortTurn(course-a.yaw)*.14;
     a.aim = a.yaw;
     a.spin = 0;
-    a.pushX = -off*.09;
-    a.pushZ = step*way;
+    a.pushX = -way.x*step-off*.09*way.z;
+    a.pushZ = -way.z*step+off*.09*way.x;
   } else { a.pushX = Math.sin(a.yaw)*step; a.pushZ = Math.cos(a.yaw)*step; }
 }
 
@@ -291,7 +338,8 @@ export function sortie(b: Battle, a: Actor) {
       recall(a);
       a.leg = 'run';
     } else {
-      if (!full(a)) {
+      // The pumps and tools need electricity.
+      if (!full(a) && !a.runway.dark) {
         a.energy = Math.min(JET_ENERGY,a.energy+5*STEP);
         a.hp = Math.min(a.spec.hp,a.hp+a.spec.hp*.05*STEP);
         if (a.energy > JET_ENERGY-1e-6) a.energy = JET_ENERGY;
@@ -307,18 +355,26 @@ export function sortie(b: Battle, a: Actor) {
     a.landed = false;
     a.airspeed = 0;
   }
+  // The works are gone from under its wheels: up and away.
+  if (grounded(a) && (!a.runway || !ready(a.runway))) { recall(a); a.leg = 'run'; }
   if (a.leg === 'bench') {
-    // Slowly out through the doors.
-    a.airspeed = Math.min(3.1,a.airspeed+3.4*STEP);
-    a.pushX = Math.sin(a.yaw)*a.airspeed*STEP;
-    a.pushZ = Math.cos(a.yaw)*a.airspeed*STEP;
-    a.moving = true;
-    if (b.time >= a.legAt) a.leg = 'run';
+    if (roll(a)) park(a,a.runway!,a.bay);
+    return;
+  }
+  if (a.leg === 'park') {
+    // It came in towards the hangars. Now the nose swings out again, over the
+    // side away from its neighbour, gently at both ends.
+    const {yaw} = standOf(a.runway!,a.bay), turn = shortTurn(yaw-a.yaw), left = Math.abs(turn), out = sideOf(a.bay)*(a.bay > 1 ? -1 : 1)*(a.side ? -1 : 1);
+    a.spin = Math.min(Math.abs(a.spin)+5*STEP,2.5,Math.max(.2,Math.sqrt(2*3.6*left)))*(left > 3 ? out : Math.sign(turn));
+    a.yaw += Math.sign(a.spin)*Math.min(left,Math.abs(a.spin)*STEP);
+    a.aim = a.yaw;
+    if (left < .03) park(a,a.runway!,a.bay);
     return;
   }
   if (a.leg === 'spool') {
     if (b.time < a.legAt) return;
     a.leg = 'run';
+    a.approach = 0;
   }
   if (a.leg === 'run') { takeOff(a); return; }
   if (a.energy < VOLLEY_COST && !a.returning) recall(a);

@@ -3,12 +3,14 @@ import {
   afloat, arsenalOf, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
 } from './arsenal';
 import type { Leg } from './aviation';
+import type { Rope } from './ropes';
 import { provoke, type Grudge } from './garrison';
 import { footprint } from './contacts';
-import { submerged, uphill, wallOf } from './sight';
+import { facing, submerged, uphill, wallOf } from './sight';
 import { timeFor, travel } from './ballistics';
 import { CLIMB, airtime, poseOf } from './warhead';
-import { alive, aimHeight, canHit, elevation, flight, ready, seenBy, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
+import { reckon } from './feats';
+import { alive, aimHeight, aloft, canHit, elevation, flight, ready, running, seenBy, sightOf, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 // What the crew of a further weapon is up to. It turns relative to the hull.
@@ -24,7 +26,7 @@ const TORPEDO_SPEED = world(6.5), CLEAR = .41, DRONE_SPEED = world(6);
 // Cells a second. Shells and bullets are over in a flash, missiles slow enough
 // for the eye to follow.
 const SPEEDS: Partial<Record<Gun, number>> = {
-  cruise:9, burst:120, cannon:70, pulse:160, rocket:13, plasma:20, naval:62, bomb:8.5,
+  cruise:9, burst:120, cannon:94.5, pulse:216, rocket:13, plasma:20, naval:84, bomb:8.5,
 };
 // Shells of the Shilka are slow enough to watch the whole stream go up.
 const FLAK = world(30);
@@ -57,6 +59,9 @@ export const combatState = (kind: Kind, s: Profile) => ({
 // from these values.
 export const laterState = (kind: Kind, s: Profile) => ({
   // From 0 on the march to 1 once kneeling, prone or with the barrel up.
+  // Out of power, blended in with the ground, on a rope between a helicopter
+  // and the ground, and whether anybody hangs on the ropes of this one.
+  dark: false, camo: false, rope: null as Rope | null, roped: false,
   posture: 0, movedAt: -Infinity, wading: false, wooded: false,
   // Height of the ground below, and which armies see it against the sky.
   ground: 0, oldGround: 0, spotted: 0,
@@ -167,7 +172,7 @@ export const FLAT: ReadonlySet<Gun> = new Set<Gun>(['burst','cannon','pulse']);
 const level = (kind: Kind, gun: Gun) => FLAT.has(gun) || gun === 'rocket' && kind === 'b41';
 export const flat = (a: Actor) => level(a.kind,a.spec.gun!);
 // How far one weapon reaches a target. A stealthy hull lets radar lock on late.
-const STEALTH = world(5.5);
+const STEALTH = world(7);
 export function reachOf(a: Actor, w: Weapon, b?: Actor) {
   let far = w.range*(uphill(a) ? 1.1 : 1);
   if (b?.kind === 'f35' && !b.landed) far = Math.min(far,STEALTH);
@@ -184,13 +189,17 @@ export function rangeOf(a: Actor, b?: Actor) {
 }
 // Too close for a weapon that throws its rounds in a high curve.
 export const under = (a: Actor, b: Actor) => a.spec.dead > 0 && dist2(a,b) < a.spec.dead**2;
-export const detectionOf = (a: Actor) => a.stun ? 0 : a.spec.detect;
+export const detectionOf = (a: Actor) => a.stun || a.dark ? 0 : a.spec.detect;
+// Heat sensors look ahead, over a third of the circle.
+const HEAT_ARC = Math.PI/3;
+const heatOn = (o: Actor, a: Actor) => o.spec.infrared && !o.stun && Math.abs(shortTurn(heading(o,a)-facing(o))) <= HEAT_ARC ? sightOf(o)*o.spec.infrared : 0;
 // How close somebody has to come to notice a unit in camouflage. Anybody who
 // all but walks into it does, though not into a submarine, which only sonar
 // finds, and late at that.
 export const discovery = (o: Actor, a: Actor) => {
-  const deep = a.spec.cloak?.where === 'deep';
-  return Math.max(deep ? isShip(o.kind) || o.kind === 'bastion' ? detectionOf(o)*.6 : 0 : detectionOf(o),deep ? 0 : world(1.5));
+  const deep = a.spec.cloak?.where === 'deep', heat = deep ? 0 : heatOn(o,a);
+  if (a.camo) return heat;
+  return Math.max(heat,deep ? isShip(o.kind) || o.kind === 'bastion' ? detectionOf(o)*.6 : 0 : detectionOf(o),deep ? 0 : world(1.5));
 };
 export const skillName = (a: Actor) => a.kind === 'super' ? a.spec.name : '';
 export const skillRadius = (a: Actor) => a.spec.splash;
@@ -210,8 +219,12 @@ export function cloaked(b: Battle, a: Actor) {
   return c.where === 'deep' || b.land.inForest(a.x,a.z);
 }
 
+// Lying still anywhere, out in the open too.
+export const blended = (b: Battle, a: Actor) => a.side !== GUARD && !a.digging && !a.wading && !a.rope && !a.shove &&
+  b.time-Math.max(a.movedAt,a.lastFire,a.exposed-a.spec.camo) >= a.spec.camo;
+
 // Whether a superweapon has a shot ordered that is ready to go.
-export const loaded = (a: Actor) => a.kind === 'super' && ready(a) && a.armed && !a.cast && a.cooldown <= 0;
+export const loaded = (a: Actor) => a.kind === 'super' && running(a) && a.armed && !a.cast && a.cooldown <= 0;
 
 // The superweapon is the only weapon the player aims and fires by hand.
 export function cast(b: Battle, a: Actor, p: Point) {
@@ -298,7 +311,7 @@ function round(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   }
   if (guided && a.spec.group === 4) { toX = x+Math.sin(a.yaw)*distance; toZ = z+Math.cos(a.yaw)*distance; toY = y; }
   const straight = level(a.kind,gun);
-  if (!guided && !top && !a.spec.air && !target?.spec.air && straight) {
+  if (!guided && !top && !a.spec.air && !(target && aloft(target)) && straight) {
     const hit = b.sight.trace({x,z},{x:toX,z:toZ},b.sight.eyes(a),.4,(target?.radius ?? 0)+.7);
     if (hit) {
       // The wall takes the round instead.
@@ -480,7 +493,7 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
     damage *= .55;
     if (visible(unit)) b.effects.push({ type:'era', x:unit.x, z:unit.z, y:1.1+unit.ground, size:1, side:unit.side, bearing:from ? heading(unit,from) : unit.yaw });
   }
-  if (unit.kind === 'su30' && source.spec.air && dist2(unit,source) < world(5)**2) damage *= .8;
+  if (unit.kind === 'su30' && source.spec.air && dist2(unit,source) < world(8)**2) damage *= .8;
   unit.hp -= damage;
   unit.hit = .5;
   unit.repairing = false;
@@ -546,7 +559,8 @@ function burn(b: Battle, a: Actor) {
 export function destroy(b: Battle, unit: Actor, source?: Actor) {
   unit.hp = 0;
   if (visible(unit)) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius,wreck:unit});
-  if (source && source.side !== GUARD) b.armies[source.side].kills++;
+  reckon(b,unit,source);
+  if (source && source.side !== GUARD && source.side !== unit.side) b.armies[source.side].kills++;
   if (unit.side !== GUARD) {
     b.armies[unit.side].losses++;
     // Garrisons and mission targets never took part in the population.
@@ -637,10 +651,10 @@ function resolve(b: Battle, s: Shot) {
   }
   if (strategic ? b.explored(s) : b.lit(s)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash,
     wet:wet && !s.target?.spec.air, force, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing });
-  const {pierce} = s, sky = !!s.target?.spec.air;
+  const {pierce} = s, sky = !!s.target && aloft(s.target);
   for (const u of b.actors) {
-    if (s.side === u.side || !alive(u)) continue;
-    if (strategic ? u.spec.group === 4 && !u.landed : u.spec.air !== sky || !strikes(w,u)) continue;
+    if (s.side === u.side && !strategic || !alive(u) || u === a && strategic) continue;
+    if (strategic ? u.spec.group === 4 && !u.landed : aloft(u) !== sky || !strikes(w,u)) continue;
     // A gun burst at a helicopter cannot splash a passing fighter.
     const direct = s.target === u;
     let power = 1;
@@ -793,7 +807,7 @@ export function advanceCombat(b: Battle, a: Actor) {
   a.lastFire = b.time;
   resolve(b,{x:p.x,z:p.z,y:.25,gun:a.spec.gun!,source:a,side:a.side,
     fromX:a.x,fromY:0,fromZ:a.z,toX:p.x,toY:0,toZ:p.z,duration:5,age:5,bend:0,arc:0,
-    mode:'area',speed:0,arm:0,launchRange:0,damage:a.spec.damage,splash:p.radius,target:null,pierce:0});
+    mode:'area',speed:0,arm:0,launchRange:0,damage:a.spec.damage,splash:p.radius,target:null,pierce:a.spec.pierce});
   a.cast = null;
   // The launcher is empty again and its share of the army free. The one that
   // is hunted never runs out.

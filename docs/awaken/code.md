@@ -7,17 +7,17 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Mảng | File |
 |---|---|
 | Danh mục, chỉ số, tên gọi | `arsenal.ts` (nguồn duy nhất của mọi chỉ số), `mounts.ts` (vị trí miệng nòng) |
-| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `ballistics.ts`, `aviation.ts` |
+| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `ropes.ts` (đu dây lên xuống trực thăng) |
 | Đi lại | `navigation.ts` (đường đi), `contacts.ts` (va chạm, đội hình) |
 | Tầm nhìn | `sight.ts`, `recon.ts`, `fog.ts`, `sightings.ts` |
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
-| Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
+| Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `feats.ts` (sao thứ hai và thứ ba của từng màn), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
 | Bản đồ | `fields.ts` (bố cục, núi, rừng, làng), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
-| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí) |
+| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí), `warden.ts` (gác và cứu cứ điểm) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
-| Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `QuickActions.tsx`, `Lobby.tsx`, `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
-| Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
+| Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `Tasks.tsx` (bảng Nhiệm Vụ), `QuickActions.tsx`, `Lobby.tsx`, `Insignia.tsx` (huy hiệu), `Promotion.tsx` (màn thăng hàm), `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
+| Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
 
 ## Máy chỉ huy: luật phải giữ
 
@@ -30,9 +30,21 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Tầm nhìn là việc nặng nhất của mỗi nhịp: `step()` tính phe 0 ở nhịp 2, phe 1 ở nhịp 4 và ai thấy ai ở nhịp 0 của mỗi vòng 6 nhịp (`lightUp`, `discern`). `updateVision()` làm cả ba một lúc, chỉ gọi khi thật cần.
 - Tốc độ giương và hạ nòng lấy chung từ `hoist()` (`arsenal.ts`); tư thế quỳ, dựng bệ lấy từ `brace`, hai chiều bằng nhau.
 
+- Nghiên cứu của bot: `spread()` (`career.ts`) chia đều `fund` của người chơi cho mọi thứ bot có, dùng hết. `fund` và `rank` nằm trong `setup` của trận nên mở lại trận vẫn y như cũ.
+
+## Điện
+
+- `DRAW` (mỗi công trình, mỗi cấp cần bao nhiêu), `HQ_RESERVE`, `LIMITS` nằm trong `arsenal.ts`. Hỏi công trình có đang chạy không thì dùng `running(a)`, đừng dùng `ready(a)` hay `!a.build`.
+- Thiếu điện thì tắt từ cái xây sau cùng ngược lên. Trạng thái tắt được tính lại từ tổng điện, không phải thứ người chơi bấm.
+
+## Xưởng Máy Bay
+
+- Vị trí hai đường băng, bốn làn và chỗ đậu trong `aviation.ts` (`STRIP`, `LANE`, `STAND_Z`) **phải khớp** với chỗ đặt đường băng và vạch sơn trong `kc_airfield.py`, `ld_airfield.py`. Sửa một bên là phải sửa bên kia.
+- Mỗi chiếc giữ một làn riêng (`bay` 0–3), đậu thẳng hàng trước cửa xưởng, không ai chờ ai.
+
 ## Bản đồ sinh ra thế nào
 
-- Nửa bề ngang `X = 188`, nửa bề dọc `Z = 93` (`arsenal.ts`). Lưới đi lại có hơn 65.535 ô, chỉ số ô phải là `Uint32Array`.
+- Nửa bề ngang `X = 230`, nửa bề dọc `Z = 114` (`arsenal.ts`). Lưới đi lại có hơn 65.535 ô, chỉ số ô phải là `Uint32Array`.
 - 28 bố cục trong `layouts` (`fields.ts`) vẫn viết theo cỡ cũ 162×80. `widen()` kéo hai căn cứ ra cách tâm `OUT` và giãn mọi thứ ở giữa theo; bố cục nào cần khác thì ghi `out`. Sau đó mọi tọa độ mới nhân `SPREAD`. Đừng viết tọa độ thật vào bố cục.
 - Thứ tự: đường (`pave`) → núi (`uplift`) → rừng (`grow`) → đồi, làng, xác xe (`furnish`). Cái sau tự né cái trước; `clips()` giữ trống căn cứ, đường, cứ điểm. Bản đồ cân bằng thì hai nửa tung cùng một bộ xúc xắc: thêm vật gì cũng phải đặt cả hai bên.
 - Màn có biển: xưởng ban đầu phải có đủ mặt nước trong vùng xây (`base()` trong `rules.ts`), không đủ thì đặt sát bờ. Dời căn cứ hay `moorings` thì đếm lại chỗ đặt Xưởng Đóng Tàu và Tháp Nổi.
@@ -71,6 +83,9 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 ## Nhiệm vụ và kịch bản
 
+- Trong lời thoại, `@` là cách gọi người chơi theo quân hàm ("Thiếu tá", "Trung tướng"), `{a|b|c}` là ba cách nói khi người chơi là Úy, Tá, Tướng. Thay chữ lúc đọc kịch bản (`loadTalk`), theo quân hàm **lúc xem**, không phải lúc trận bắt đầu.
+- Vừa lên hàm thì câu mở màn kế tiếp có một lời chúc (`CHEERS`), chỉ một lần cho mỗi hàm (`hailed` trong save).
+- Sao thứ hai, thứ ba: `featsOf` trong `feats.ts` tự chọn theo loại mục tiêu, bố cục và bài học của màn. Không thêm loại nào đo thời gian.
 - Một màn trong `journeys.ts`: `[tên, bố cục, mục tiêu, kiểu chỉ huy, lời dẫn, kết quả, thêm?]`, phần thêm là khí hậu hoặc `{ biome, gear, raid, loose, star }`. `raid`: người chơi không có căn cứ. `loose`: địch không có căn cứ. 20 chương × 5 màn.
 - Kịch bản: mỗi màn mở bằng `# …`, dòng `--` ngăn hội thoại mở màn với kết màn. Mỗi câu là `ai: lời`, thêm `/bộ-đồ` để đổi ảnh, `*` nói qua bộ đàm, `~` giấu mặt, `?` người lạ. **Kịch bản khớp với màn theo thứ tự**, chèn hay bỏ một khối là lệch hết các màn sau.
 - Trong code màn đếm từ 0, trên giao diện từ 1.
@@ -79,7 +94,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 **`career.ts` – tiến độ (`ql2.awaken.career.v2`)**
 
-- `SAGA` (đang là 4). Save có số khác thì **về lại từ đầu**: sao, quân hàm, nghiên cứu, huy chương, màn đã mở (người dùng yêu cầu ở V3.1). Phe đang chọn và số trận giữ nguyên; toàn bộ thứ bị reset cất trong `trail`, không đọc lại. Chỉ tăng khi người dùng yêu cầu làm lại tiến độ.
+- `SAGA` (đang là 5). Save có số khác thì **về lại từ đầu**: sao, quân hàm, nghiên cứu, huy chương, màn đã mở (người dùng yêu cầu ở V3.1 và V4.0). Phe đang chọn và số trận giữ nguyên; toàn bộ thứ bị reset cất trong `trail`, không đọc lại. Chỉ tăng khi người dùng yêu cầu làm lại tiến độ.
+- `hailed`: quân hàm cuối cùng đã được nhân vật chúc mừng.
 - `trail` và `archive` giữ dữ liệu cũ. Đừng xóa.
 
 **`snapshot.ts` – trận dở (`ql2.awaken.match.v1`)**
@@ -87,7 +103,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Lưu trạng thái, không lưu chỉ số: chỉ số dựng lại từ bảng hiện tại và nghiên cứu, nên đổi cân bằng thì trận dở vẫn chơi tiếp được.
 - Thêm trường vào `Actor`: đặt giá trị mặc định trong `laterState()` (`combat.ts`). Thêm trường vào `Battle`: đưa vào `plain` hoặc cả `freeze` lẫn `thaw`.
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
-- `EDITION` (`campaign.ts`, đang là 12): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
+- `EDITION` (`campaign.ts`, đang là 13): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.
 
 **`view.ts` – mức zoom (`ql2.awaken.view.v1`)**: `{ zoom }`, ghi khi người chơi dừng zoom. Mức tự lùi ra lúc theo dõi siêu vũ khí không được ghi.

@@ -495,6 +495,8 @@ export class Paths {
     this.swimmer = field.wet ? new Ground(swimmer,land.trees,.85,this.high) : this.common;
     this.diver = field.wet ? new Ground(diver,[],.85,this.high) : this.ranger;
     if (sea) {
+      // Reefs, islets and wrecks stay where they are, whatever hits them.
+      for (const r of [...land.ridges,...land.walls]) if (field.bank(r.x,r.z) < r.radius+2) block(sea,r,r.radius+1);
       // Ponds and creeks that lead nowhere are closed to ships.
       const deep = reachable(sea,[...field.moorings,...field.gates]);
       for (let i=0;i<SIZE;i++) if (!deep[i]) sea[i] = SOLID;

@@ -4,9 +4,11 @@ import type { Actor } from './battle';
 // The nuclear missile on its way from the silo to the target. It flies the way
 // a real ballistic missile does. It climbs straight out of the pit until it is
 // well clear, then leans over and lets its own weight bend the climb flatter
-// and flatter while the engine burns: a gravity turn. High up the engine is
-// spent. From there it is a thrown stone that coasts over the top and falls,
-// steeper than it rose because the air holds it back.
+// and flatter while the engine burns: a gravity turn. High up most of the
+// thrust is spent. From there it flies like a thrown stone that coasts over the
+// top and falls, steeper than it rose because the air holds it back. The flame
+// and the smoke stay the same all the way: a trail that thinned out at the top
+// looked like a fault.
 //
 // The proportions are those of the V-2, which rose 90 km on its way over
 // 320 km, and of the lofted shots that real crews fire at a close target. Only
@@ -120,11 +122,10 @@ const run = { way:0, pace:0 };
 
 // Seconds from the moment the engines light to the hit.
 export const airtime = (a: Point, cast: Cast) => courseOf(a,cast).time;
-// What drives the missile after `way` metres: how hard its engine burns, which
-// dies away within a few metres, and how hot the air makes it in the fall.
-export function heatOf(a: Point, cast: Cast, way: number) {
-  const {burn,crest,long} = courseOf(a,cast);
-  return { thrust:1-smooth((way-burn+4)/9), glow:smooth((way-crest-(long-crest)*.22)/((long-crest)*.5)) };
+// How hot the air has made the missile after `way` metres: only in the fall.
+export function glowOf(a: Point, cast: Cast, way: number) {
+  const {crest,long} = courseOf(a,cast);
+  return smooth((way-crest-(long-crest)*.22)/((long-crest)*.5));
 }
 
 // Where the path leads after `way` metres. It goes on straight at both ends.

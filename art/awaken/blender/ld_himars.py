@@ -90,4 +90,4 @@ for y in (1.28, 1.04):
         n += 1
 for i, (x, y) in enumerate(((.27, 1.28), (-.27, 1.28), (0, 1.28), (.27, 1.04), (-.27, 1.04), (0, 1.04))):
     mark(0, i, x, y, .25)
-finish('ld-himars', scale=.98)
+finish('ld-himars', scale=1.37)

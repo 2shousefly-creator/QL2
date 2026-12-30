@@ -7,7 +7,7 @@ import { aimHeight, flight, moment, visible, elevation, STEP, type Actor, type B
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume, type Mark } from './plumes';
 import { SHUTTER, MISSILES, Missiles, caliber, lengthOf, makeOf, type Shell } from './missiles';
-import { HALF, OPENING, airtime, craneAt, ease, heatOf, passed, poseOf, spotAt, still, wake, works } from './warhead';
+import { HALF, OPENING, airtime, craneAt, ease, glowOf, passed, poseOf, spotAt, still, wake, works } from './warhead';
 import { bendOf, burning, climb, ignition, progress, travel } from './ballistics';
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
@@ -212,22 +212,25 @@ const FLAT = 20;
 const FUMES = {
   // A thread of it joins the muzzle to the target for a moment and tells who
   // fired at whom. White, thin and faint: smoke, never a beam.
-  howitzer: { back:.3, size:.075, swell:.14, life:.78, tint:0xe6e1d8, opacity:.36 },
-  naval: { back:.25, size:.07, swell:.12, life:.69, tint:0xe8e4dc, opacity:.33 },
-  cannon: { back:.3, size:.06, swell:.1, life:.72, tint:0xe9e5dd, opacity:.32 },
+  howitzer: { back:.3, size:.09, swell:.16, life:.78, tint:0xe6e1d8, opacity:.46 },
+  naval: { back:.25, size:.085, swell:.14, life:.69, tint:0xe8e4dc, opacity:.43 },
+  cannon: { back:.3, size:.075, swell:.12, life:.72, tint:0xe9e5dd, opacity:.42 },
   // Air torn open by a slug at seven times the speed of sound.
   pulse: { back:.6, size:.07, swell:.18, life:.48, tint:0xdcebf6, opacity:.55 },
   torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
   // The nuclear missile: a column of smoke that stands over the whole field.
   doom: { size:1, swell:1.9, life:4.5, tint:0xdfd8cc, opacity:1.5, heat:1.7, fire:{ long:9, wide:1.45, tint:0xff7420 } },
-  // What it draws once its engine is spent: a thread of vapour that warms up
-  // again behind the glowing body in the fall.
-  vapour: { size:.3, swell:.55, life:3.9, tint:0xeceae6, opacity:.95, heat:1.5 },
   // A burning fragment thrown out of an explosion.
   ember: { size:.035, swell:.15, life:.42, tint:0x45403c, opacity:.6, heat:.9 },
   // Magnesium flares and smoke grenades on their way.
   flare: { size:.06, swell:.3, life:.9, tint:0xf0ece4, opacity:.7, heat:.6 },
   canister: { size:.03, swell:.14, life:.3, tint:0xe4e4e0, opacity:.5 },
+  // Fighters, and the large ones that take their time: fire out of the engine
+  // that turns into a column of smoke along the very line that was flown.
+  su30: { size:.12, swell:.38, life:.9, tint:0xd3cdc3, opacity:.85, heat:.7, fire:{ long:2.1, wide:.17, tint:0xff7a2c } },
+  f35: { size:.16, swell:.44, life:.9, tint:0xe6ecf0, opacity:.75, heat:-.7, fire:{ long:2.5, wide:.23, tint:0x6fd0ff } },
+  vuc2: { size:.13, swell:.42, life:2.3, tint:0xc4bdb1, opacity:.65, heat:.6, fire:{ long:.8, wide:.13, tint:0xff8a35 } },
+  ac130: { size:.085, swell:.3, life:2.1, tint:0xdde3e8, opacity:.5, heat:.5, fire:{ long:.6, wide:.08, tint:0xffa04a } },
 } satisfies Record<string, Fume>;
 // The light of what a gun fires: the glow of its streak, the white heat inside,
 // how long and wide the streak is, the size of the glow at its head, the round
@@ -235,7 +238,7 @@ const FUMES = {
 // streak stays short: a round, never a ray. The Resistance burns a deep orange
 // red where the Federation is pale gold, as real tracers are. Only the rail gun
 // is blue. The heavier the gun, the larger its light.
-interface Trail { run: object | null; thread: object; from: number; puffs: number }
+interface Trail { run: object | null; from: number; puffs: number }
 interface Tracer { tint: number; core: number; long: number; wide: number; head: number; shell: Shell; bore: number }
 const streak = (tint: number, core: number, long: number, wide: number, head: number, shell: Shell, bore: number): Tracer => ({ tint, core, long, wide, head, shell, bore });
 // How far missiles of each sort swing off their course, in metres, and who
@@ -364,6 +367,8 @@ export class Effects {
   // laser and microwave dish at work.
   readonly muzzles = new WeakMap<Shot, Muzzle>();
   readonly nozzles = new WeakMap<Actor, Muzzle>();
+  // The engines of every aircraft drawn in this frame.
+  readonly engines: { a: Actor; grow: number; at: { x: number; y: number; z: number }[] }[] = [];
   // The chimneys of each workshop on the screen, in world coordinates.
   readonly flues = new WeakMap<Actor, { x: number; y: number; z: number }[]>();
   // Buildings that are going up or being rebuilt, as drawn last.
@@ -570,7 +575,8 @@ export class Effects {
   // was hit by a direct shot has to come into sight again before the next one.
   private fires: { x: number; y: number; z: number; reach: number; at: number }[] = [];
   private burst(x: number, y: number, z: number, reach: number, {fire = .5, dirt = 1, cold = false, linger = 1, heat = 1, smoke = SOOT, wet = false, kick = .06, trails = 3, light = 1, veil = .62}: Burst = {}) {
-    const r = reach*fire, size = r/.66, low = y < 2.1, chill = Number(cold), rand = Math.random;
+    // `great` marks what a heavy weapon fires: it burns twice and pushes the air.
+    const great = fire > .33, r = reach*fire*(great ? 1.24 : 1.18), size = r/.66, low = y < 2.1, chill = Number(cold), rand = Math.random;
     // Less of everything while half the field is already full of it.
     // So does a round that lands in the fire of the one before it: a salvo
     // burns as one, and would only paint the same place over and over.
@@ -585,11 +591,12 @@ export class Effects {
     const dim = 1/(1+crowd*1.3);
     heat *= Math.max(.5,1-crowd*.14);
     if (!crowd) this.spike(x,y+.15,z,Math.max(r*1.9,reach*.7)*light,cold);
-    if (crowd < 3) this.emit(HALO,x,y+.3,z,reach*1.8*light,-reach*.5,.09,white,.92*dim,1);
-    if (crowd < 3) this.emit(HALO,x,y+.4,z,reach*1.4*light,reach*.5,.3,hot,.42*dim,1);
+    if (crowd < 3) this.emit(HALO,x,y+.3,z,reach*2.2*light,-reach*.5,.1,white,.95*dim,1);
+    if (crowd < 3) this.emit(HALO,x,y+.4,z,reach*1.8*light,reach*.6,.38,hot,.5*dim,1);
     this.emit(FIRE,x,y+.2,z,r*1.3*(.5+.5*dim),r*1.1*dim,.1,cold ? 0xc9f2ff : 0xffe9b0,.4+.6*dim,.95);
     if (low) {
-      if (crowd < 4) this.emit(CRATER,x,.25,z,reach*2,reach*.2,.3,cold ? 0x3f9dff : 0xff8a2c,.8*light*dim,1);
+      if (great && !crowd && !wet) this.emit(WAVE,x,.3,z,reach*.6,reach*2.1,.34,cold ? 0xcdeeff : 0xffe6c0,.34,.7).rush = true;
+      if (crowd < 4) this.emit(CRATER,x,.25,z,reach*2.4,reach*.2,.42,cold ? 0x3f9dff : 0xff8a2c,.8*light*dim,1);
       if (wet) this.spout(x,z,Math.max(.9,r*1.05));
       else if (dirt > 0) {
         // The earth goes up behind and around the fire, never in front of it.
@@ -615,20 +622,27 @@ export class Effects {
       this.cloud(book,x+u*d,high+(low ? 0 : (rand()-.5)*r*.6),z+v*d*.8,size*(.72-i*.12+rand()*.2)*calm,(.6+r*.16+rand()*.25)*long,smoke,
         { growth:size*.22, vx:u*reach*.5, vz:v*reach*.5, vy:low ? 0 : .3, drag:2.4, heat:heat*1.06, cold:chill, to:veil, age:-.02-i*.03 });
     }
-    this.cloud('sparks',x,y,z,r*1.2,.5+r*.06,0xffffff,{ heat:1.35, cold:chill });
-    // Splinters fly as far as they can still hurt anybody.
-    for (let i=0;i<some(6);i++) {
-      const a = rand()*6.283, v = reach*(1.4+rand()*1.5);
-      this.emit(NEEDLE,x,y+.2,z,.06+rand()*.05,0,.35+rand()*.3,cold ? i%2 ? 0x5fc8ff : 0xe6fbff : i%2 ? 0xffa531 : 0xffe9b0,1,.95,Math.cos(a)*v,2+rand()*reach*1.5,Math.sin(a)*v,15);
+    // What had not burnt yet catches fire a blink later and rolls up out of the
+    // first ball, brighter than what has turned to smoke around it.
+    if (great && crowd < 2 && room > .5) {
+      this.wait += .07;
+      this.cloud('blast',x+(rand()-.5)*r*.3,high+r*.35,z,size*.86*calm,(.7+r*.2)*long,smoke,{ growth:size*.3, vx:.3, vy:1.6+r*.7, drag:1.7, heat:heat*1.2, cold:chill, to:veil });
+      this.wait -= .07;
     }
-    if (!this.wait && trails && room > .6) this.debris.burst(x,Math.max(.4,y),z,trails,2.6+r*1.5,.11,this.base,trails);
+    this.cloud('sparks',x,y,z,r*1.45,.55+r*.07,0xffffff,{ heat:1.4, cold:chill });
+    // Splinters fly as far as they can still hurt anybody.
+    for (let i=0;i<some(great ? 12 : 7);i++) {
+      const a = rand()*6.283, v = reach*(1.4+rand()*1.7);
+      this.emit(NEEDLE,x,y+.2,z,.07+rand()*.06,0,.38+rand()*.36,cold ? i%2 ? 0x5fc8ff : 0xe6fbff : i%2 ? 0xffa531 : 0xffe9b0,1,.95,Math.cos(a)*v,2+rand()*reach*1.5,Math.sin(a)*v,15);
+    }
+    if (!this.wait && trails && room > .6) this.debris.burst(x,Math.max(.4,y),z,trails+(great ? 2 : 0),3+r*1.6,.12,this.base,trails+(great ? 1 : 0));
     // Smoke goes on standing over the place. It climbs and drifts off to the
     // back, so that whatever was hit comes into sight again.
     for (let i=0;i<some(linger ? linger+2 : 0);i++) {
       const p = this.cloud('puff',x+(rand()-.5)*r,.9+Math.max(0,y-1)+rand()*.5,z-r*.3+(rand()-.5)*r*.6,r*.42,2.2+rand()*1.1,smoke,{ growth:r*.95, opacity:.62, vx:.6, vy:1.7+rand()*.8, vz:-.25 });
       p.age -= .4+i*.24;
     }
-    this.shock(kick);
+    this.shock(kick*1.25);
   }
 
   private spout(x: number, z: number, r: number) {
@@ -859,9 +873,9 @@ export class Effects {
   // The nuclear missile from the moment its engines light. Flame and smoke
   // leave the nozzles straight along the body, whichever way it points: the
   // flame first, and out of its end the smoke, still rushing the same way
-  // until the air stops it. What it leaves behind stands over the field. High
-  // up the engine is spent and only a thread of vapour follows the body, which
-  // the air heats until it glows on its way down.
+  // until the air stops it. What it leaves behind stands over the field. The
+  // smoke is one column of the same breadth from the pit to the target: only its
+  // age makes it wider. The air heats the body until it glows on its way down.
   private soar(a: Actor, now: number, dt: number, pitch: number, inView: (x:number,z:number)=>boolean, targetKnown: boolean) {
     const cast = a.cast!, since = now-cast.end+airtime(a,cast);
     if (since < 0) {
@@ -873,7 +887,7 @@ export class Effects {
       }
       return;
     }
-    const p = poseOf(a,cast,now,this.pose), {thrust,glow} = heatOf(a,cast,p.way), burn = clamp(since*3.2,0,1)*(1+Math.sin(now*83)*.05)*thrust, slant = Math.cos(pitch)/Math.sin(pitch);
+    const p = poseOf(a,cast,now,this.pose), glow = glowOf(a,cast,p.way), burn = clamp(since*3.2,0,1)*(1+Math.sin(now*83)*.05), slant = Math.cos(pitch)/Math.sin(pitch);
     const x = p.x-p.dx*HALF, y = p.y-p.dy*HALF, z = p.z-p.dz*HALF, base = this.height(a.x,a.z);
     const seen = !a.side || this.known(p), room = p.dy > .2 ? Math.max(.6,(y-base-.15)/p.dy) : 99, low = Math.exp(-p.way/9);
     const nozzle = p.way-HALF, trail = this.laid.get(cast), from = spotAt(a,cast,nozzle-6,this.spot);
@@ -883,31 +897,27 @@ export class Effects {
     if (!seen) { if (trail) trail.run = null; }
     else {
       // As long as there is ground below, flame and smoke end there.
-      const t: Trail = trail ?? { run:null, thread:{}, from:-HALF, puffs:-HALF };
-      if (!t.run) { t.run = {}; t.thread = {}; if (a.side && trail) t.from = t.puffs = nozzle; }
+      const t: Trail = trail ?? { run:null, from:-HALF, puffs:-HALF };
+      if (!t.run) { t.run = {}; if (a.side && trail) t.from = t.puffs = nozzle; }
       this.laid.set(cast,t);
-      const smoke: Mark[] = [], vapour: Mark[] = [], load = clamp((long*1.25/9-.3)/.7,.06,1.2);
+      const smoke: Mark[] = [], load = clamp((long*1.25/9-.3)/.7,.06,1.2);
       wake(a,cast,p,Math.max(t.from,nozzle-230),.8,(px,py,pz,way) => {
-        const ago = Math.max(0,now-passed(a,cast,way)), push = heatOf(a,cast,way+HALF);
-        if (py <= base+.2) return;
-        if (push.thrust > 0 && ago < FUMES.doom.life) smoke.push({ x:px, y:py, z:pz, time:ago, way, load:thrust > .95 ? load : push.thrust });
-        // Half as many marks will do for a line as straight as this.
-        if (push.thrust < .6 && ago < FUMES.vapour.life && (way === nozzle || Math.round(way/.8)%2 === 0))
-          vapour.push({ x:px, y:py, z:pz, time:ago, way, load:(1-push.thrust)*(.35+.85*push.glow) });
+        const ago = Math.max(0,now-passed(a,cast,way));
+        // How hard the engine burns now is for the flame alone. The smoke behind
+        // it never changes with it.
+        if (py > base+.2 && ago < FUMES.doom.life) smoke.push({ x:px, y:py, z:pz, time:ago, way, load:way === nozzle ? load : 1 });
       });
       if (smoke.length > 1) this.plumes.lay(t.run,FUMES.doom,smoke);
-      if (vapour.length > 1) this.plumes.lay(t.thread,FUMES.vapour,vapour);
       // Billows roll in the smoke. Not for a stretch that nobody was there to see.
       if (nozzle-t.puffs > 40) t.puffs = nozzle;
-      if (dt > 0) for (;t.puffs < nozzle-long*.75;t.puffs+=.8) {
-        // None of it where the engine was dead.
-        if (heatOf(a,cast,t.puffs+HALF).thrust < .5) continue;
-        const q = spotAt(a,cast,t.puffs,this.spot), sway = () => (Math.random()-.5)*1.2;
+      if (dt > 0) for (;t.puffs < nozzle-long*.75;t.puffs+=.9) {
+        const q = spotAt(a,cast,t.puffs,this.spot), sway = () => (Math.random()-.5)*1.1;
         if (q[1] < base+.8) continue;
-        const c = this.volumes.add('puff',q[0]+sway(),q[1]+sway()*.6,q[2]+sway(),1.5+Math.random()*.6,
-          2.6+Math.random()*1.5,[0xd9d2c6,0xcbc3b6,0xe4dfd5][Math.random()*3|0],
-          { growth:2+Math.random()*1.3, heat:.7, opacity:.34+Math.random()*.18, turn:(Math.random()-.5)*.35,
-            vx:.32+(Math.random()-.5)*.3, vy:.34+(Math.random()-.5)*.3, vz:(Math.random()-.5)*.3 });
+        // All of one size, and none is gone before the smoke it rolls in.
+        const c = this.volumes.add('puff',q[0]+sway(),q[1]+sway()*.6,q[2]+sway(),1.7+Math.random()*.2,FUMES.doom.life*(.92+Math.random()*.08),
+          [0xd9d2c6,0xcfc8bc,0xe0dbd1][Math.random()*3|0],
+          { growth:2.4+Math.random()*.4, heat:.7, opacity:.4+Math.random()*.08, to:.5, turn:(Math.random()-.5)*.35,
+            vx:.32+(Math.random()-.5)*.2, vy:.34+(Math.random()-.5)*.2, vz:(Math.random()-.5)*.2 });
         c.age = Math.max(0,now-passed(a,cast,t.puffs)-.25);
       }
     }
@@ -959,6 +969,10 @@ export class Effects {
   // Which ground the player has seen, for what flies above it.
   private known: (p: Point) => boolean = () => true;
   private humming = new WeakMap<Actor, number>();
+  // When a fighter was last seen coming to rest.
+  private resting = new WeakMap<Actor, number>();
+  // How hard an aircraft burns its fuel, and one trail for each engine.
+  private burning = new WeakMap<Actor, { load: number; trails: object[] }>();
 
   private arc(x: number, y: number, z: number, angle: number, length: number, delay = 0) {
     const p = this.emit(ARC,x+Math.cos(angle)*length*.5,y+Math.sin(angle)*length*.32,z,length,0,.09+Math.random()*.12,0xc4f1ff,1,1);
@@ -1256,7 +1270,7 @@ export class Effects {
         if (metal) this.ricochet(x,y,z,back,1.6);
         chips();
         return;
-      case 'howitzer': blast({ fire:.58, dirt:dirt*1.25, linger:3, veil:1, kick:.13, trails:5 }); return;
+      case 'howitzer': blast({ fire:.56, dirt:dirt*1.25, linger:2, veil:.82, kick:.13, trails:5 }); return;
       case 'naval': blast(grade > 1 ? { fire:.46, dirt:dirt*1.15, linger:2, veil:.75, kick:.12, trails:4 } : { fire:.36, dirt:dirt*.8, linger:1, kick:.05, trails:1, light:.8 }); chips(); return;
       case 'bomb': blast({ fire:.52, dirt:dirt*1.25, linger:4, heat:1.2, veil:1, kick:.18, trails:6 }); return;
       case 'rocket':
@@ -1409,7 +1423,7 @@ export class Effects {
   private toss(sort: 'flare' | 'smoke', x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, delay = 0) {
     if (this.tossed.length < 90) this.tossed.push({ sort, x, y:y+this.base, z, vx, vy, vz, age:-delay, life });
   }
-  private advance(dt: number, shown: (p: Point) => boolean) {
+  private advance(dt: number, shown: (p: Point & { y: number }) => boolean) {
     if (!this.tossed.length) return;
     this.tossed = this.tossed.filter(p => {
       p.age += dt;
@@ -1765,11 +1779,18 @@ export class Effects {
       const long = missile.long*grow, {fire} = missile.fume, power = fire ? burning(s,age) : 0;
       if (fire && power) {
         // The flame itself burns along the trail. Here is only its light.
-        const size = (.35+.75*fire.long)*grow*(.6+.4*power), near = fire.wide*grow*power;
-        part(HALO,-long*.53,size,size*.85,fire.tint,.7,1);
-        part(HALO,-long*.55,near*6.5,near*5.6,0xffe2a4,.95,1);
-        part(SPARK,-long*.5,near*3.1,near*2.6,0xfffbea,1,1);
-        this.shed(s.x,s.y,s.z,1.2+fire.long*1.3,fire.tint,.5*power);
+        const size = (.4+.5*fire.long)*grow*(.6+.4*power)*(1+.1*Math.sin(s.age*83)), near = fire.wide*grow*power;
+        part(HALO,-long*.6,size*1.25,size*.8,fire.tint,.75,1);
+        part(HALO,-long*.55,near*4.6,near*3.8,0xffe2a4,.95,1);
+        part(SPARK,-long*.5,near*2.2,near*1.8,0xfffbea,1,1);
+        this.shed(s.x,s.y,s.z,1.2+fire.long*.8,fire.tint,.55*power);
+        // Grains of burning propellant are blown out with the flame and glow on
+        // in the smoke for a moment.
+        if (dt > 0 && this.volumes.load < .8) for (let n=dt*34+Math.random();n>=1;n--) {
+          const back = 3+Math.random()*7, off = () => (Math.random()-.5)*2.6;
+          this.base = 0;
+          this.emit(NEEDLE,s.x-ux*long*.6,s.y-uy*long*.6,s.z-uz*long*.6,.045+Math.random()*.03,0,.16+Math.random()*.22,Math.random() < .5 ? 0xffd48a : fire.tint,1,1,-vx*back+off(),-vy*back+off(),-vz*back+off(),4);
+        }
         const lit = ignition(s);
         if (dt > 0 && lit > 0 && age-dt < lit) this.ignite(s.x-ux*long*.5,s.y-uy*long*.5,s.z-uz*long*.5,vx,vy,vz,fire.long*grow,fire.tint);
       }
@@ -1802,13 +1823,13 @@ export class Effects {
     // between follow at even distances, as soon as they have left the barrels.
     const gap = s.source.kind === 'tower' && s.source.faction === 'ld' ? pace*s.source.spec.cycle/3 : 0;
     for (let d=0;d<=flown && d<=gap*2;d+=gap || Infinity) {
-      trail(nose+.35-d,reach*1.15,wide*3.3,tint,.85);
-      trail(nose+.2-d,reach*.9,wide*1.7,core,1);
-      trail(nose+.1-d,reach*.55,wide,0xffffff,1);
+      trail(nose+.35-d,reach*1.25,wide*3.8,tint,.95);
+      trail(nose+.2-d,reach,wide*2,core,1);
+      trail(nose+.1-d,reach*.62,wide*1.2,0xffffff,1);
     }
     // Only a little light around it. The bolt itself is what is seen.
-    glow(HALO,-reach*.2,reach*.9,head*.75,tint,.42,1);
-    glow(SPARK,.05,head*.24,head*.17,core,1,1);
+    glow(HALO,-reach*.2,reach,head*.92,tint,.5,1);
+    glow(SPARK,.05,head*.3,head*.21,core,1,1);
     this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep,grow*caliber(shell,bore),tint,1.8,gun === 'pulse' ? .15 : .86);
     if (gun !== 'burst') this.shed(s.x,s.y,s.z,head*1.5,tint,.5);
   }
@@ -1873,13 +1894,18 @@ export class Effects {
       this.last = b.time;
       for (const a of b.actors) if (visible(a) && inView(a.x,a.z)) this.exhaust(b,a);
     }
-    this.settle(dt,pitch,p => inView(p.x,p.z) && b.explored(p));
+    // What is high up shows further back on the screen than the ground below it.
+    // Judged by that ground alone, smoke in the sky went out and came back.
+    const slant = Math.cos(pitch)/Math.sin(pitch);
+    this.settle(dt,pitch,p => inView(p.x,p.z-p.y*slant) && (p.y > 5 || b.explored(p)));
     for (const s of b.shots) {
       // It comes into sight together with its flash, never before.
       if (s.age <= 0 || moment(s,delay) < 0) continue;
       this.place(s, delay);
       if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
     }
+    for (const e of this.engines) this.thrust(e,dt);
+    this.engines.length = 0;
     this.plumes.draw();
     this.sprites.flush();
     this.missiles.flush();
@@ -1905,7 +1931,7 @@ export class Effects {
 
   clear() { this.count = this.tossed.length = 0; this.volumes.clear(); this.plumes.clear(); }
 
-  private settle(dt: number, pitch: number, shown: (p: Point) => boolean) {
+  private settle(dt: number, pitch: number, shown: (p: Point & { y: number }) => boolean) {
     this.advance(dt,shown);
     for (let i = 0; i < this.count;) {
       const p = this.pool[i];
@@ -1969,6 +1995,32 @@ export class Effects {
     }
   }
 
+  // Fire and smoke behind the engines. Both begin where the engine is in this
+  // very frame, so they stay with the aircraft through every turn and bank.
+  private thrust({ a, grow, at }: Effects['engines'][number], dt: number) {
+    if (dt <= 0 || a.leg === 'bench' || a.leg === 'park') return;
+    const fume = FUMES[a.kind as 'su30'], jet = a.spec.group === 4, {tint} = fume.fire, dx = Math.sin(a.yaw), dz = Math.cos(a.yaw);
+    const pace = Math.hypot(a.stepX,a.stepZ)/STEP;
+    let own = this.burning.get(a);
+    if (!own) this.burning.set(a,own = { load:.6, trails:at.map(() => ({})) });
+    // Full power to take off and to climb, next to none on the way in.
+    const full = !jet ? .85 : a.leg === 'run' ? 1.15 : a.leg === 'final' ? .3 : a.target || a.vario > .6 ? 1 : .8;
+    own.load += (full-own.load)*Math.min(1,dt*3);
+    this.base = 0;
+    for (const [i,{x,y,z}] of at.entries()) {
+      const glow = fume.fire.wide*grow*(7+Math.random())*(.45+.55*own.load);
+      this.sprites.draw(HALO,x,y,z,glow,glow,0,tint,.8,1);
+      if (pace > .8) this.plumes.trace(own.trails[i],fume,x,y,z,0,own.load,grow);
+      else if (Math.random() < dt*6 && this.volumes.load < .75)
+        // It hangs in the air. The smoke just drifts off behind it.
+        this.cloud('puff',x-dx*.2,y,z-dz*.2,fume.size*1.5,1.1,fume.tint,{ growth:.5, opacity:.34, vx:-dx*1.5, vy:.2, vz:-dz*1.5, drag:.8 });
+      if (Math.random() < dt*(jet ? 16*own.load : 5)) {
+        const back = 5+Math.random()*5, sway = () => (Math.random()-.5)*2.2;
+        this.emit(NEEDLE,x,y,z,.03+Math.random()*.03,0,.22+Math.random()*.2,Math.random() < .5 ? tint : 0xffe3b0,1,.95,-dx*back+sway(),sway(),-dz*back+sway(),5);
+      }
+    }
+  }
+
   private fumes(b: Battle, a: Actor) {
     const up = elevation(a)-a.ground;
     const { x, z, radius: r } = a, dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), room = this.count < MAX*.8 && this.volumes.load < .75;
@@ -1982,11 +2034,15 @@ export class Effects {
     // Tyres on the runway and hot gas over it.
     if (a.spec.group === 4 && a.moving && room && a.lift < -3.4 && a.airspeed > 4 && Math.random() < (a.leg === 'run' ? .75 : .4))
       this.cloud('puff',x-dx*1.2+(Math.random()-.5),.3+a.ground,z-dz*1.2+(Math.random()-.5),.3,.9,a.leg === 'run' ? this.soil.dust : 0xd9dcdc,{ growth:1, opacity:.34, vx:-dx*2.4, vy:.5, vz:-dz*2.4, drag:1.4 });
-    if (a.spec.group === 4 && a.moving && a.leg !== 'bench' && a.lift > -4 && room) {
-      for (const sign of [-1,1]) {
-        const u = x-dx*1.5+dz*sign*.3, v = z-dz*1.5-dx*sign*.3;
-        this.emit(HALO,u,up+.42,v,1.1,.1,.2,a.faction === 'kc' ? 0xff8231 : 0x75deff,1,1,-dx*2,0,-dz*2);
-        this.emit(CLOUD,u-dx,up+.42,v-dz,.24,.7,1.1,0xf4faff,.3,0,-dx*.9,.01,-dz*.9);
+    // Coming to rest it lets off a little steam under its belly, which spreads
+    // over the ground on both sides and thins out once it stands.
+    if (a.spec.group === 4 && a.lift < -4) {
+      if (a.leg === 'park' || (a.leg === 'final' || a.leg === 'bench') && a.airspeed < 1.8) this.resting.set(a,b.time);
+      const calm = 1-(b.time-(this.resting.get(a) ?? -9))/1.2;
+      if (calm > 0 && a.leg !== 'spool' && a.leg !== 'run' && room) for (const side of [-1,1]) if (Math.random() < .75) {
+        const along = Math.random()*1.1-.65, out = side*(1.2+Math.random()*.8);
+        this.cloud('puff',x+dx*along+dz*side*.25,.2,z+dz*along-dx*side*.25,.2+Math.random()*.1,.6+Math.random()*.4,0xe9edee,
+          { growth:.6, opacity:.34*Math.min(1,.3+calm), vx:dz*out, vy:.12, vz:-dx*out, drag:1.5 });
       }
     }
     // Rotor wash. Whatever flies on wings stirs nothing up.

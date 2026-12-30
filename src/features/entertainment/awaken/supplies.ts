@@ -70,6 +70,7 @@ export class Supplies {
     const {b,state} = this;
     state.list.splice(state.list.indexOf(c),1);
     this.taken.push({ x:c.x, z:c.z, side, at:b.time });
+    if (!side) b.tally.crates++;
     if (b.hqs[side]) {
       b.armies[side].cash += WORTH;
       if (!side) b.notify('Đã nhặt hòm tiếp tế • +'+WORTH);

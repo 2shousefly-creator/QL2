@@ -49,6 +49,6 @@ export function witsOf({plan:{index,level}}: Battle): Wits {
     focus: index < 4 ? 0 : 5+after(.04)*9, marks: 1+Math.floor(part*2.2),
     mercy: index < 14 ? 0 : .16+after(.14)*.2,
     alarm: index < 8 ? Infinity : mix(5.5,1.6,after(.08)),
-    patience: mix(210,95,part), counter: index > 24,
+    patience: mix(130,55,part), counter: index > 24,
   };
 }

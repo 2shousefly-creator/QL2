@@ -1,5 +1,5 @@
 """VU-C2, the mother drone: a slender unmanned aircraft with very long wings,
-a tail like a V turned over and pairs of small suicide drones under the wing."""
+a wide V for a tail and pairs of small suicide drones under the wing."""
 from kc_air import *
 
 coat = material('coat', 0x5a6a5a, .5, wear=.4, dust=.05, dust_top=.2, camo=0x3c4a40, camo_scale=1.1, grime=.35, edge=.01, noise_scale=6, plates=(.5, .007))
@@ -22,9 +22,11 @@ for s in both:
     solid([(s * x, y + d, z) for x, z, y in ((2.02, .24, .197), (2.02, -.135, .197), (2.32, .2, .212), (2.32, -.125, .212)) for d in (-.02, .02)], red, .003)
     solid([(s * (2.3 + d), y, z) for y, z, d in ((.2, .2, 0), (.2, -.12, 0), (.42, -.02, .05), (.42, -.14, .05)) for d in (d - .01, d + .01)], red, .003)
     solid([(s * x, y + d, z) for x, z, y in ((.5, -.18, .143), (.5, -.26, .143), (1.7, -.15, .184), (1.7, -.21, .184)) for d in (-.006, .008)], under, .002)
-    # The V of the tail opens downwards.
-    solid([(s * (x + d), y, z) for x, y, z in ((.05, .72, -1.38), (.05, .72, -1.72), (.68, .02, -1.5), (.68, .02, -1.76)) for d in (-.016, .016)], coat, .004)
-    solid([(s * (x + d), y, z) for x, y, z in ((.5, .22, -1.465), (.5, .22, -1.748), (.69, .01, -1.503), (.69, .01, -1.765)) for d in (-.022, .022)], red, .003)
+    # The two halves of the tail grow out of the body and up, 42 degrees each.
+    fin = lambda pts, h, mat, r: solid([(s * (x - d * .67), y + d * .74, z) for x, y, z in pts for d in (-h, h)], mat, r)
+    fin(((.07, .17, -1.16), (.07, .17, -1.66), (.76, .79, -1.5), (.76, .79, -1.79)), .017, coat, .004)
+    fin(((.585, .633, -1.414), (.585, .633, -1.758), (.775, .804, -1.503), (.775, .804, -1.796)), .021, red, .003)
+    fin(((.2, .287, -1.64), (.2, .287, -1.71), (.56, .61, -1.74), (.56, .61, -1.8)), .008, under, .002)
     # Three pylons a side, each with one small drone.
     for i, x in enumerate((.52, .95, 1.4)):
         y = .13 + x * .035
@@ -43,8 +45,8 @@ for s in both:
             box(0, 0, -.355, .16, .014, .01, steel, yaw=0, roll=.5)
         bone('body')
         mark(0, n, s * x, y - .2, .46)
-# A spine of the tail between the two halves, badge and belly aerials.
-solid([(d, y, z) for d in (-.018, .018) for y, z in ((.2, -1.1), (.2, -1.7), (.74, -1.42), (.74, -1.73))], coat, .004)
+# A small fin below, badge and belly aerials.
+solid([(d, y, z) for d in (-.014, .014) for y, z in ((.0, -1.2), (.0, -1.66), (-.3, -1.5), (-.3, -1.7))], coat, .004)
 badge(-.62, .19, .1, .13)
 badge(.62, .19, .1, .13)
 for z in (.5, -.5):

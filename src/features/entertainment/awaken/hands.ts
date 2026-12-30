@@ -24,13 +24,13 @@ export class Hands {
   get free() { return !this.jobs.length && this.b.time >= this.until; }
 
   // An order that has just been given. A place is only named where one has to
-  // look for it.
-  tap(at: Point | null = null) {
+  // look for it. Another tap on the very same button takes next to no time.
+  tap(at: Point | null = null, again = false) {
     const {b,wits,eyes} = this, n = this.count++;
     // No two of them take exactly as long.
     let v = Math.imul(b.setup.seed+n*2654435761|0,0x85ebca6b);
     v = (v^v>>>15)>>>0;
-    this.until = Math.max(this.until,b.time)+(wits.hand+(at && eyes && dist2(at,eyes) > VIEW**2 ? wits.look : 0))*(.7+.6*v/2**32);
+    this.until = Math.max(this.until,b.time)+(wits.hand*(again ? .3 : 1)+(at && eyes && dist2(at,eyes) > VIEW**2 ? wits.look : 0))*(.7+.6*v/2**32);
     if (at) this.eyes = { x:at.x, z:at.z };
   }
 

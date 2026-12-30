@@ -26,7 +26,7 @@ export type Frozen = {
   land?: Battle['land']['state'];
 };
 
-const plain = ['time','serial','tick','captured','globalRally','score','secured','armies'] as const;
+const plain = ['time','serial','tick','captured','globalRally','score','secured','tally','armies'] as const;
 
 function squeeze(mask: Uint8Array) {
   const runs: string[] = [];
@@ -103,7 +103,7 @@ export function thaw(b: Battle, f: Frozen) {
     const a = actors[i];
     fill(a,source);
     if (!SPECS[a.kind]) throw new Error('Unknown unit');
-    const plain = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction, a.side === 1),a.elite,a.giant);
+    const plain = promote(profile(a.kind, a.side === GUARD ? undefined : b.levels(a.side,a.kind), a.faction),a.elite,a.giant);
     a.spec = sturdy(plain,a.kind,a.tier);
     // Saved before levels made buildings sturdier.
     if (!f.sturdy) a.hp += a.spec.hp-plain.hp;

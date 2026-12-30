@@ -1,10 +1,10 @@
 import {
-  BUILD_LIMIT, CELL, HQ_CAP, HQ_INCOME, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
+  BUILDINGS, CELL, HQ_CAP, HQ_INCOME, HQ_RESERVE, baysOf, drawOf, limitOf, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
   CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, network, PERISCOPE, WOODS, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   hoist, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
 import { suits } from './worth';
-import { difficulty, enemyLevels, hqIncome, profile, type Research } from './career';
+import { difficulty, hqIncome, profile, spread, type Research } from './career';
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Drops } from './drops';
 import { REACH, Supplies } from './supplies';
@@ -12,10 +12,12 @@ import { Enemy } from './enemy';
 import type { Field, Patch } from './fields';
 import { CHASE, WATCH, keepPosts } from './garrison';
 import { Task, told } from './objectives';
-import { deploy, judge, merits } from './rules';
+import { blankTally, merits, watch } from './feats';
+import { deploy, judge } from './rules';
 import { thaw, type Frozen } from './snapshot';
 import { CALM, supplied, tempoOf, type Tempo } from './tempo';
 import { canCease, canCommand, divert, flightCost, reserveBay, rollOut, sortie } from './aviation';
+import { climbRopes, dangle, hooked } from './ropes';
 import { Contacts, arrive, footprint, formation, layerOf, perch, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
@@ -25,7 +27,7 @@ import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
 import {
-  FLAT, STURDY, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
+  FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
 } from './combat';
 
@@ -46,7 +48,10 @@ export type Relay = Point & {
 export type Camp = Point & { garrison: Actor[]; cleared: boolean };
 // Everything needed to rebuild the same match.
 // The edition says which version of the campaign the mission belongs to.
-export type Setup = { mission: number; seed: number; faction: Faction; rank: number; research: Research; edition?: number };
+export type Setup = { mission: number; seed: number; faction: Faction; rank: number; research: Research; edition?: number;
+  // All the points for research the player has been given. The enemy gets as
+  // many.
+  fund?: number };
 export const REPAIR_COST = .16;
 export const PEACE_TIME = 6;
 export const repairWait = (a: Actor, time: number) => Math.max(0,Math.ceil(a.lastHit+PEACE_TIME-time-1e-6));
@@ -122,11 +127,15 @@ export type Impact = Point & {
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
+// Finished and supplied with electricity.
+export const running = (a: Actor) => a.hp > 0 && a.build <= 0 && !a.dark;
+// High up in the air, not parked on the ground.
+export const aloft = (a: Actor) => a.spec.air && !a.landed && a.lift > -3.7;
 export const seenBy = (a: Actor, side: Side) => a.side === side || !!(a.vision & (1 << side));
 export const visible = (a: Actor) => seenBy(a,0);
 // Under water, where only torpedoes reach it, seen or not.
 // Whether a weapon can do anything to a target, wherever that is.
-export const strikes = (w: Weapon, b: Actor) => !!w.gun && !b.sealed && w.hits[b.spec.group] && (w.gun === 'torpedo' ? afloat(b.kind) : !submerged(b));
+export const strikes = (w: Weapon, b: Actor) => !!w.gun && !b.sealed && (w.hits[b.spec.group] || b.spec.air && !aloft(b) && w.hits[1]) && (w.gun === 'torpedo' ? afloat(b.kind) : !submerged(b));
 export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && (strikes(a.spec,b) || a.spec.arms.some(w => strikes(w,b)));
 // Worth going after. Machine guns on the roof only take what comes close.
 const hunts = (a: Actor, b: Actor) => strikes(a.spec,b) || a.spec.arms.some(w => w.gun !== 'burst' && strikes(w,b));
@@ -141,7 +150,10 @@ export function progressOf(a: Actor) {
   const job = a.upgrading > 0 && upgradeOf(a);
   return job ? 1-a.upgrading/job[1] : null;
 }
-export const requiredHQ = (a: Actor) => a.spec.hq + a.tier;
+export const requiredHQ = (a: Actor) => a.tier + (a.kind === 'airfield' || a.kind === 'shipyard' ? 2 : a.spec.hq);
+// The electricity a building takes, the level it is being raised to included.
+export const demandOf = (a: Actor) => drawOf(a.kind,a.tier+(a.upgrading ? 1 : 0));
+export const supplyOf = (a: Actor) => !a.spec.power || !ready(a) ? 0 : a.kind === 'hq' ? a.spec.power+HQ_RESERVE[a.tier-1]-HQ_RESERVE[0] : a.spec.power;
 export const productionLeft = (a: Actor) => a.queue.length
   ? Math.max(0, (SPECS[a.queue[0]].seconds - a.production) * 100 / a.spec.production) : 0;
 
@@ -216,6 +228,9 @@ export class Battle {
     return side !== GUARD && this.scouts[side].state(p) !== DARK;
   }
   lit(p: Point) { return this.recon.state(p) === LIT; }
+  // A building stays where it was seen, so one that lies in the grey fog can be
+  // shelled without anybody looking at it. This is for orders of the player.
+  known(a: Actor, side: Side) { return seenBy(a,side) || side === 0 && !a.spec.speed && this.recon.buildings.has(a.id); }
 
   readonly plan: MissionPlan;
   readonly goal: Goal;
@@ -256,6 +271,9 @@ export class Battle {
   readonly attacked = new Set<Actor>();
   // Seconds in control, crates of the mission taken or units evacuated.
   score: [number, number] = [0,0];
+  // What the stars of the mission ask for, and which of them are settled.
+  tally = blankTally();
+  settled: number[] | null = null;
   // The enemy superweapon in a hunt.
   prize: Actor | null = null;
   private spotters: Actor[] = [];
@@ -283,7 +301,8 @@ export class Battle {
     this.factions = [setup.faction, setup.faction === 'kc' ? 'ld' : 'kc'];
     this.rankBonus = setup.rank * 3;
     this.ai = difficulty(plan.level);
-    this.tech = [setup.research, {}];
+    const {sea} = this.field, works = BUILDINGS.filter(k => (sea || !seaborne(k)) && (!plan.loose || SPECS[k].gun && k !== 'super'));
+    this.tech = [setup.research, spread([...ROSTER[this.factions[1]].filter(k => sea || !isShip(k)),...works],setup.fund ?? 8,setup.rank)];
     this.enemy = new Enemy(this);
     this.task = told(plan.goal) ? new Task(this,plan.goal) : null;
     if (saved) thaw(this,saved);
@@ -296,30 +315,17 @@ export class Battle {
   }
 
   buildTime(side: Side, kind: Kind) {
-    const yards = this.actors.filter(a => a.side === side && a.kind === 'yard' && ready(a)).length;
+    const yards = this.actors.filter(a => a.side === side && a.kind === 'yard' && running(a)).length;
     return SPECS[kind].seconds * (1 - .15 * Math.min(3, yards));
   }
 
-  // The player brings lobby research. The enemy trains with its own rank and
-  // with what the drafts of a long match have brought it.
-  levels(side: 0 | 1, kind: Kind) {
-    if (side) this.tech[1][kind] ??= enemyLevels(kind,this.plan.level,this.enemy.drafts);
-    return this.tech[side][kind];
-  }
-
-  // Everybody on the enemy side gets the equipment of the latest draft.
-  refit() {
-    this.tech[1] = {};
-    for (const a of this.actors) if (a.side === 1 && a.spec.gun && a.kind !== 'super' && alive(a)) {
-      const spec = promote(profile(a.kind,this.levels(1,a.kind),a.faction,true),a.elite,a.giant);
-      a.hp *= spec.hp/a.spec.hp;
-      a.spec = spec;
-    }
-  }
+  // The player brings lobby research. The enemy has been given just as many
+  // points, and has spent all of them on what it can field here.
+  levels(side: 0 | 1, kind: Kind) { return this.tech[side][kind]; }
 
   spawn(kind: Kind, side: Side, x: number, z: number, building = false) {
     const faction = side === GUARD ? SPECS[kind].faction! : this.factions[side];
-    const spec = profile(kind, side === GUARD ? undefined : this.levels(side,kind), faction, side === 1);
+    const spec = profile(kind, side === GUARD ? undefined : this.levels(side,kind), faction);
     const yaw = kind === 'shipyard' ? this.field.seaward(x,z) : (side === GUARD ? -1 : this.field.facing(side)) * Math.PI / 2;
     const buildTime = building ? this.buildTime(side, kind) : 0;
     const actor: Actor = {
@@ -413,6 +419,39 @@ export class Battle {
 
   // The part of the army that a superweapon ties up, from the order until the
   // shot has gone off or its building is lost.
+  // What the buildings of an army take from its power stations, and what those
+  // supply. Those under construction have their share set aside already.
+  readonly energy: [{ used: number; max: number }, { used: number; max: number }] = [{ used:0, max:0 },{ used:0, max:0 }];
+  // Not enough to go round: whatever was built last goes dark first, until the
+  // rest can be supplied. An army without headquarters needs none.
+  private energize() {
+    for (const side of [0,1] as const) {
+      const grid = this.energy[side], own = this.actors.filter(a => a.side === side && a.spec.size && alive(a));
+      const wired = this.hqs[side] ? own.filter(a => !a.guardPost && a !== this.prize && demandOf(a)) : [];
+      grid.max = own.reduce((n,a) => n+supplyOf(a),0);
+      grid.used = wired.reduce((n,a) => n+demandOf(a),0);
+      let over = grid.used-grid.max, fell = 0;
+      const lost = new Set<Actor>();
+      if (over > 0) for (const a of wired.sort((u,v) => v.id-u.id)) { if (over <= 0) break; lost.add(a); over -= demandOf(a); }
+      for (const a of own) {
+        const dark = lost.has(a);
+        if (dark === a.dark) continue;
+        a.dark = dark;
+        if (!dark) continue;
+        fell++;
+        a.target = a.mark = a.prey = a.menace = a.lost = a.burst = a.ray = null;
+        a.locked = 0;
+        for (const kit of a.kits) kit.target = null;
+      }
+      if (fell && !side) this.notify('Thiếu điện • ' + lost.size + ' công trình ngừng hoạt động',4);
+    }
+  }
+  // What a building still lacks to be put up, or raised by one level.
+  lacks(side: 0 | 1, more: number) {
+    const {used,max} = this.energy[side];
+    return Math.max(0,used+more-max);
+  }
+
   magazine(side: Side) {
     let total = 0;
     for (const a of this.actors) if (a.side === side && a.armed && !a.guardPost && alive(a)) total += WARHEAD.qs;
@@ -421,6 +460,7 @@ export class Battle {
 
   armError(a: Actor) {
     if (a.kind !== 'super' || !ready(a)) return 'Chưa sẵn sàng';
+    if (a.dark) return 'Thiếu điện';
     if (a.armed) return 'Đã đăng ký';
     if (this.reserved(a.side) + WARHEAD.qs > this.cap(a.side)) return 'Không đủ quân số';
     if (this.armies[a.side].cash < WARHEAD.cost) return 'Thiếu tiếp tế';
@@ -458,9 +498,9 @@ export class Battle {
     if ((this.hqs[side]?.tier ?? 0) < spec.hq) return 'Cần HQ ' + spec.hq;
     if (seaborne(kind) && !this.field.sea) return 'Bản đồ này không có biển';
     if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần ' + spec.qs + ' QS trống';
-    if (this.count(side, kind) >= spec.limit!) return 'Đã đủ số lượng';
+    if (this.count(side, kind) >= limitOf(kind,this.hqs[side]?.tier ?? 1)) return 'Đã đủ số lượng';
+    if (kind !== 'power' && side !== GUARD && this.lacks(side,drawOf(kind))) return 'Thiếu điện';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
-    if (this.actors.filter(a => a.side === side && a.build > 0).length >= BUILD_LIMIT) return 'Đội xây đang bận';
     return '';
   }
 
@@ -482,6 +522,7 @@ export class Battle {
     if (error) return error;
     this.armies[side].cash -= SPECS[kind].cost;
     this.spawn(kind, side, p.x, p.z, true);
+    this.energize();
     this.obstacles();
     return '';
   }
@@ -496,7 +537,7 @@ export class Battle {
   }
 
   capacity(side: Side) {
-    return this.actors.filter(a => a.side === side && a.kind === 'runway' && ready(a)).length * 2;
+    return this.actors.reduce((n,a) => n+(a.side === side && a.kind === 'airfield' && ready(a) ? baysOf(a.tier) : 0),0);
   }
 
   fighters(side: Side) {
@@ -530,7 +571,8 @@ export class Battle {
     if (spec.hq > (this.hqs[side]?.tier ?? 0)) return 'Cần HQ ' + spec.hq;
     if (!a || a.side !== side || a.kind !== spec.producer || !ready(a) || a.tier < spec.tier)
       return 'Cần ' + SPECS[spec.producer!].name + ' ' + spec.tier;
-    if (spec.group === 4 && this.fighters(side) >= this.capacity(side)) return 'Cần thêm Sân Bay';
+    if (a.dark) return 'Thiếu điện';
+    if (spec.group === 4 && this.fighters(side) >= this.capacity(side)) return 'Hết chỗ đỗ tiêm kích';
     if (this.reserved(side) + spec.qs > this.cap(side)) return 'Không đủ quân số';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
     return '';
@@ -566,7 +608,9 @@ export class Battle {
     this.armies[0].cash += refund;
     destroy(this,a);
     this.armies[0].losses--;
+    this.tally.ruins--;
     this.actors = this.actors.filter(alive);
+    this.energize();
     this.obstacles();
     this.updateVision();
     return '';
@@ -598,6 +642,7 @@ export class Battle {
     const job = upgradeOf(a);
     if (!ready(a) || !job || a.upgrading) return 'Không thể nâng cấp';
     if (a.kind !== 'hq' && (this.hqs[a.side]?.tier ?? 0) < requiredHQ(a)) return 'Cần HQ ' + requiredHQ(a);
+    if (a.dark || a.side !== GUARD && this.lacks(a.side,drawOf(a.kind,a.tier+1)-drawOf(a.kind,a.tier))) return 'Thiếu điện';
     if (this.armies[a.side].cash < job[0]) return 'Thiếu tiếp tế';
     return '';
   }
@@ -608,6 +653,7 @@ export class Battle {
     const job = upgradeOf(a)!;
     this.armies[a.side].cash -= job[0];
     a.upgrading = job[1];
+    this.energize();
     return '';
   }
 
@@ -632,7 +678,7 @@ export class Battle {
 
   halt(units: Actor[], stance: StopOrder) {
     for (const a of units) {
-      if (a.side || !a.spec.speed || !alive(a) || a.spec.group === 4) continue;
+      if (a.side || !a.spec.speed || !alive(a) || a.spec.group === 4 || hooked(a)) continue;
       a.stance = stance;
       a.detour = a.order = a.next = a.anchor = a.prey = null;
       a.digs = [];
@@ -708,7 +754,7 @@ export class Battle {
   // Whoever of a group still has a charge to spare takes it to a place, or to
   // the hostile vehicle or building that stands there.
   charge(units: Actor[], point: Point, on: Actor | null = null) {
-    const crew = units.filter(a => CHARGES[a.kind] && !a.side && alive(a));
+    const crew = units.filter(a => CHARGES[a.kind] && !a.side && alive(a) && !hooked(a));
     const spare = crew.filter(u => u.mines > u.digs.length && (on ? !CHARGES[u.kind]!.wet : CHARGES[u.kind]!.waits));
     if (!spare.length) return crew.some(u => u.mines > u.digs.length) ? on ? 'Thủy lôi chỉ thả xuống nước' : 'Chọn xe hoặc công trình địch' : 'Đã hết, đang nạp thêm';
     if (on && (!on.spec.size && on.spec.group !== 1 && on.spec.group !== 2 || on.sealed)) return 'Chỉ gài được lên xe và công trình';
@@ -793,23 +839,25 @@ export class Battle {
   // board gets off where it is now.
   ferry(a: Actor) {
     if (a.kind !== 'mi171' || !ready(a)) return '';
+    // One lift at a time: the ropes are still out.
+    if (this.actors.some(u => u.rope?.ship === a)) return 'Dây đang thả';
     if (a.cargo.length) {
-      const {field} = this, ashore = !field.afloat(a.x,a.z);
+      const ashore = !this.field.afloat(a.x,a.z);
       let left = 0;
       for (const u of [...a.cargo]) {
         const p = (ashore || u.spec.swim) && this.vacancy(u.kind as Unit,a,0,1);
         if (!p) { left++; continue; }
         a.cargo.splice(a.cargo.indexOf(u),1);
-        Object.assign(u,{ x:p.x, z:p.z, oldX:p.x, oldZ:p.z, yaw:a.yaw, aim:a.yaw, oldYaw:a.yaw, oldAim:a.yaw, order:null, target:null, next:null, board:null, anchor:null, aboard:false });
-        u.ground = u.oldGround = field.height(p.x,p.z);
+        dangle(this,u,a,p,false);
         this.actors.push(u);
       }
+      if (a.order) a.next = null;
       this.updateVision();
       return left ? 'Không có chỗ thả quân ở đây' : '';
     }
     const called = this.actors.filter(u => u.board === a);
     if (called.length) { for (const u of called) u.board = null; return ''; }
-    const near = this.actors.filter(u => u.side === a.side && u.spec.group === 0 && u.spec.gun && alive(u) && !u.board && dist2(u,a) < world(9)**2)
+    const near = this.actors.filter(u => u.side === a.side && u.spec.group === 0 && u.spec.gun && alive(u) && !u.board && !hooked(u) && dist2(u,a) < world(9)**2)
       .sort((u,v) => dist2(u,a)-dist2(v,a)).slice(0,3);
     if (!near.length) return 'Không có lính trong 9 ô';
     this.halt([a],'hold');
@@ -827,9 +875,7 @@ export class Battle {
     if (!alive(a) || a.cargo.length >= 3 || dist2(u,a) > world(14)**2) { u.board = null; return; }
     if (dist2(u,a) > 2.1**2) { this.walk(u,a); this.track(u,u.yaw); return; }
     u.board = u.target = u.mark = u.menace = null;
-    u.aboard = true;
-    a.cargo.push(u);
-    this.actors = this.actors.filter(v => v !== u);
+    dangle(this,u,a,{ x:u.x, z:u.z },true);
   }
 
   // Round a target, or the place where it is waiting, with that on the left.
@@ -852,7 +898,7 @@ export class Battle {
   // workshop, and a new fighter waits for a free bay.
   working(a: Actor) {
     const k = a.queue[0];
-    return !!k && !a.build && !a.upgrading && !(SPECS[k].group === 4 && this.count(a.side,k) >= this.capacity(a.side));
+    return !!k && !a.build && !a.upgrading && !a.dark && !(SPECS[k].group === 4 && this.count(a.side,k) >= this.capacity(a.side));
   }
 
   private produce(a: Actor) {
@@ -865,7 +911,7 @@ export class Battle {
       rollOut(this,jet,a,slot.runway,slot.bay);
       a.queue.shift();
       a.production = 0;
-      if (!a.side) this.notify(jet.spec.short + ' đã rời xưởng, đang bay về Sân Bay');
+      if (!a.side) this.notify(jet.spec.short + ' đang lăn bánh ra đường băng');
       return;
     }
     const face = this.field.facing(a.side ? 1 : 0);
@@ -937,13 +983,13 @@ export class Battle {
 
   private supportHealing() {
     for (const side of [0, 1] as const) {
-      const workshops = this.actors.filter(a => a.side === side && a.spec.heal && ready(a));
+      const workshops = this.actors.filter(a => a.side === side && a.spec.heal && running(a) && (a.kind !== 'airfield' || a.tier > 1));
       for (const a of this.actors) {
         if (a.side !== side || !ready(a)) continue;
         if (a.spec.group === 4 || a.repairing || a.hp >= a.spec.hp || (a.spec.speed && !a.spec.air)) continue;
         let heal = 0;
         for (const w of workshops) {
-          if (a === w || (a.spec.air ? w.kind !== 'runway' : w.kind !== 'yard')) continue;
+          if (a === w || (a.spec.air ? w.kind !== 'airfield' : w.kind !== 'yard')) continue;
           if (dist2(a, w) <= w.spec.repairRange ** 2) heal = Math.max(heal, w.spec.heal);
         }
         a.hp = Math.min(a.spec.hp, a.hp + heal * STEP * 6);
@@ -1009,7 +1055,8 @@ export class Battle {
     const ranks = this.actors.filter(a => a.kind === 'marine' && ready(a));
     const posts = this.actors.filter(a => a.kind === 'c4isr' && ready(a) && !a.stun);
     for (const a of this.actors) {
-      a.hidden = cloaked(this,a) && !this.drops?.exposes(a);
+      a.camo = !!a.spec.camo && blended(this,a) && !this.drops?.exposes(a);
+      a.hidden = (a.camo || cloaked(this,a)) && !this.drops?.exposes(a);
       // Three or more marines in close order cover each other.
       if (a.kind === 'marine') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2.5)**2).length >= 3;
       else if (a.spec.swim) a.wading = this.field.afloat(a.x,a.z);
@@ -1026,6 +1073,8 @@ export class Battle {
         if (seenBy(a,observer.side) || !ready(observer)) continue;
         const reach = a.hidden ? Math.min(discovery(observer,a),sightOf(observer)) : sightOf(observer);
         if (!reach || !sight.notices(observer,a,reach)) continue;
+        // Caught by a heat sensor, he has to lie still again to vanish.
+        if (a.camo) a.exposed = this.time+3;
         a.vision |= 1 << observer.side;
         // The sky is in plain view even over ground nobody can see.
         if (air) a.spotted |= 1 << observer.side;
@@ -1094,7 +1143,7 @@ export class Battle {
 
   private acquire(a: Actor) {
     const quarry = a.order?.quarry;
-    if (quarry && (!alive(quarry) || seenBy(quarry,a.side))) Object.assign(a.order!,{ focus:quarry, quarry:undefined });
+    if (quarry && (!alive(quarry) || this.known(quarry,a.side))) Object.assign(a.order!,{ focus:quarry, quarry:undefined });
     const focus = a.order?.focus;
     if (focus && !alive(focus)) {
       // Job done. Never drive on into the spot where the target stood.
@@ -1103,7 +1152,7 @@ export class Battle {
       else a.order = null;
       a.target = a.next = a.detour = null;
       a.navigateAt = a.scanAt = 0;
-    } else if (focus && seenBy(focus,a.side)) a.order!.seen = this.time;
+    } else if (focus && this.known(focus,a.side)) a.order!.seen = this.time;
     else if (focus && this.time-(a.order!.seen ?? -9) > .5) {
       // Lost from sight. Go after it, the way it was heading.
       const ahead = { x:clamp(focus.x+focus.stepX/STEP*2,2-X,X-2), z:clamp(focus.z+focus.stepZ/STEP*2,2-Z,Z-2) };
@@ -1218,6 +1267,8 @@ export class Battle {
   }
 
   private walk(a: Actor, target: Point | null) {
+    // It hovers for as long as somebody hangs on its ropes.
+    if (a.kind === 'mi171' && a.roped) return;
     // Get up, or fold the launcher, before moving off.
     if (!a.spec.mobile && !this.pose(a,false)) return;
     const goal = target ?? a.order!, ground = this.paths.of(a.kind);
@@ -1419,12 +1470,24 @@ export class Battle {
     a.navigateAt = 0;
   }
 
+  // Nobody fires a rifle while swimming. Men in the water only make for where
+  // they were sent, or after the target they were given.
+  private paddle(a: Actor) {
+    const focus = a.order?.focus;
+    a.target = a.mark = a.prey = a.quest = a.post = null;
+    a.locked = 0;
+    if (focus && !alive(focus)) a.order = null;
+    if (a.order) this.walk(a,focus && alive(focus) && this.known(focus,a.side) ? focus : null);
+    this.track(a,a.yaw);
+  }
+
   private engage(a: Actor): void {
     const s = a.spec;
     if (s.group === 4) { sortie(this,a); return; }
     if (a.mark && !alive(a.mark)) a.mark = null;
     if (a.digs.length) { a.mark = null; this.dig(a); return; }
     if (a.board) { a.mark = null; this.embark(a,a.board); return; }
+    if (a.wading && !s.group) { this.paddle(a); return; }
     if (a.stance === 'silent' || a.noFire) {
       if (a.order && a.stance !== 'silent') this.walk(a,null);
       else this.pose(a,false);
@@ -1553,7 +1616,7 @@ export class Battle {
 
   // A barrel that was level has to come up before it can fire at the sky.
   private steep(a: Actor, foe: Actor) {
-    return a.spec.gun === 'burst' && foe.spec.air && !foe.landed && !a.spec.air && this.time-a.lastFire > 2.5 ? .95/hoist(a.kind) : 0;
+    return a.spec.gun === 'burst' && aloft(foe) && !a.spec.air && this.time-a.lastFire > 2.5 ? .95/hoist(a.kind) : 0;
   }
 
   // Whoever carries no weapon only walks.
@@ -1590,6 +1653,8 @@ export class Battle {
       keepPosts(this);
     }
     if (this.time > Math.min(this.tempo.wane,this.tempo.heat) && this.tick % 300 === 0) this.updateIncome();
+    this.energize();
+    climbRopes(this);
     this.enemy.beat();
     for (const army of this.armies) army.cash += army.income * STEP / 60;
     for (const a of this.actors) {
@@ -1607,6 +1672,7 @@ export class Battle {
         advanceBurn(this,a);
         if (!alive(a)) continue;
       }
+      if (a.dark && !a.cast) { if (!a.build) this.recover(a); continue; }
       if (a.build || a.upgrading) {
         if (a.build > 0) {
           a.build = Math.max(0, a.build - STEP);
@@ -1630,6 +1696,7 @@ export class Battle {
       this.recover(a);
       if (advanceCombat(this,a) || a.stun) continue;
       if (a.queue.length) this.produce(a);
+      if (a.rope) continue;
       if (a.spec.gun) { if (a.kind !== 'super') this.engage(a); }
       else if (a.spec.speed) this.roam(a);
     }
@@ -1654,6 +1721,7 @@ export class Battle {
     if (!this.secured && this.winner == null) this.drops?.step();
     this.supplies.part();
     if (this.tick % 6 === 0) judge(this,6*STEP);
+    if (this.tick % 30 === 0) watch(this);
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {
       dead = true;

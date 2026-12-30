@@ -35,9 +35,11 @@ const tube = (radius: number, from = 0): Knot[] => [[from,radius*.82],[from+.025
 
 // The trail is white and dense and hardly spreads: from afar it is what shows
 // the course of a missile, while the airframe itself is no more than a dash.
+// Its motor burns all the way, with a flame longer than the missile itself that
+// runs out into the smoke: smoke without fire in it looks fake.
 const smoke = (long: number, size: number, swell: number, life: number, tint: number, opacity: number,
   fire: readonly [long: number, wide: number, tint: number], heat = .3): Fume =>
-  ({ back:long*.5, size, swell, life, tint, opacity, heat, fire:{ long:fire[0], wide:fire[1], tint:fire[2] } });
+  ({ back:long*.5, size, swell, life, tint, opacity, heat:heat+.9, fire:{ long:fire[0]*1.9, wide:fire[1]*1.7, tint:fire[2] } });
 
 // Service colours: olive drab and bare grey for the Resistance, the pale greys
 // of the fleet for the Federation, and thin bands that say what is inside.

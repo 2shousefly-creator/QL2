@@ -1,24 +1,22 @@
 import { LENGTH } from './campaign';
 import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, network, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
-const grades: [string, number][] = [
-  ['Binh Nhất', 1], ['Hạ Sĩ', 2], ['Trung Sĩ', 2], ['Thượng Sĩ', 2],
-  ['Thiếu Úy', 3], ['Trung Úy', 3], ['Thượng Úy', 3], ['Đại Úy', 3],
-  ['Thiếu Tá', 4], ['Trung Tá', 4], ['Thượng Tá', 4], ['Đại Tá', 4],
-  ['Thiếu Tướng', 5], ['Trung Tướng', 5], ['Thượng Tướng', 5], ['Đại Tướng', 5],
-  ['Tổng Tư Lệnh', 1],
-];
-
+// Commissioned from the start: twelve titles in grades, and one above them all.
+export const TITLES = ['Thiếu Úy','Trung Úy','Thượng Úy','Đại Úy','Thiếu Tá','Trung Tá','Thượng Tá','Đại Tá',
+  'Thiếu Tướng','Trung Tướng','Thượng Tướng','Đại Tướng','Tổng Tư Lệnh'] as const;
+export const gradesOf = (title: number) => title < 4 ? 2 : title < 8 ? 3 : title < 12 ? 4 : 1;
+// `title` counts the titles and `grade` the steps inside one, from 1. Every
+// promotion takes a little longer than the one before: with two or three stars
+// a mission the last one comes a few missions before the end of a journey.
+export type Rank = { name: string; index: number; stars: number; title: number; grade: number };
 function ranks() {
-  let stars = 0;
-  const list: { name: string; index: number; stars: number }[] = [];
-  for (const [title, count] of grades) {
-    for (let i = 1; i <= count; i++) {
-      const index = list.length;
-      list.push({ name: count === 1 ? title : title + ' ' + i, index, stars });
-      stars += 3 + Math.floor(index / 6);
+  const list: Rank[] = [];
+  TITLES.forEach((title,t) => {
+    for (let grade = 1; grade <= gradesOf(t); grade++) {
+      const i = list.length;
+      list.push({ name: gradesOf(t) > 1 ? title + ' bậc ' + grade : title, index:i, title:t, grade, stars: Math.round(3*i+.0889*i*(i-1)) });
     }
-  }
+  });
   return list;
 }
 export const RANKS = ranks();
@@ -29,13 +27,13 @@ export const labels = {
   range: ['Tầm bắn', 'ô'], cycle: ['Tốc độ bắn', 'lần/phút'], sight: ['Tầm nhìn', 'ô'],
   speed: ['Di chuyển', 'ô/phút'], splash: ['Bán kính nổ', 'ô'],
   production: ['Giảm thời gian', '%'], income: ['Tiếp tế', '/phút'], zone: ['Cạnh vùng xây', 'ô'],
-  heal: ['Sửa chữa', 'HP/giây'],
+  heal: ['Sửa chữa', 'HP/giây'], power: ['Điện năng', 'điện'],
 };
 export type Stat = keyof typeof labels;
 
 // Research goes into two or three modules per unit. Each level improves the
 // module's own stat, and set levels unlock a lasting bonus to another one.
-export type Track = 'hp' | 'damage' | 'range' | 'production' | 'income' | 'zone' | 'heal' | 'cycle';
+export type Track = 'hp' | 'damage' | 'range' | 'production' | 'income' | 'zone' | 'heal' | 'cycle' | 'power';
 export type Bonus = readonly [level: number, stat: Stat, amount: number];
 type Module = { name: string; stat: Stat; bonus: readonly Bonus[] };
 const hull: Module = { name: 'Thân Giáp', stat: 'hp',
@@ -51,6 +49,7 @@ export const MODULES: Record<Track, Module> = {
   income: { name: 'Hậu Cần', stat: 'income', bonus: [[4,'sight',.1],[8,'hp',.06],[12,'armor',.08]] },
   zone: { name: 'Quy Hoạch', stat: 'zone', bonus: [[3,'heal',.12],[6,'heal',.12],[9,'heal',.12],[12,'heal',.12]] },
   heal: { name: 'Bảo Trì', stat: 'heal', bonus: [[3,'hp',.08],[6,'armor',.08],[9,'hp',.08]] },
+  power: { name: 'Phát Điện', stat: 'power', bonus: [[3,'armor',.08],[6,'hp',.08],[9,'armor',.08],[12,'hp',.08]] },
   cycle: { name: 'Nạp Đạn', stat: 'cycle', bonus: [[3,'splash',.05],[6,'splash',.05],[9,'splash',.05]] },
 };
 export const moduleOf = (kind: Kind, track: Track) => track === 'hp' && SPECS[kind].size ? shell : MODULES[track];
@@ -61,6 +60,8 @@ export type Career = { faction: Faction; stars: number; researchVersion: 2; upgr
   // Research points come from bonus objectives, replays and lost battles.
   // Older saves hold one list of medals or none, and no merit.
   medals: Record<Faction, number[]>; reach: Record<Faction, number>; merit: number;
+  // The last title somebody in the story has congratulated on.
+  hailed: number;
   // Research as it stood before the modules, kept in case it is needed.
   archive?: unknown;
   // Which story the medals belong to, and how far the player had come in the
@@ -74,21 +75,26 @@ export function tracksOf(kind: Kind): Track[] {
   if (s.gun) return ['hp','damage','range'];
   // The network of a command post is all it has.
   if (kind === 'c4isr') return ['hp','range'];
-  return ['hp',s.production ? 'production' : kind === 'hq' ? 'income' : kind === 'yard' ? 'zone' : 'heal'];
+  if (kind === 'hq') return ['hp','income','power'];
+  if (kind === 'power') return ['hp','power'];
+  if (kind === 'airfield') return ['hp','production','heal'];
+  return ['hp',s.production ? 'production' : kind === 'yard' ? 'zone' : 'heal'];
 }
 export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => key === 'cycle' ? !!SPECS[kind].gun :
   key === 'zone' ? kind === 'yard' : !!SPECS[kind][key] && !(kind === 'super' && key === 'range'));
 
 // Simple equipment can be refined the furthest from the start. Advanced units
 // begin with a low ceiling that rises with the player's rank, all the way up in
-// the end. Large buildings never get that far.
+// the end. Large buildings never get that far. The steps are those of the
+// longer ladder of ranks there used to be.
+const LADDER = 52, stretch = LADDER/(RANKS.length-1);
 export const classOf = (kind: Kind) => SPECS[kind].speed ? SPECS[kind].tier : Math.min(3,SPECS[kind].hq);
 const CEILING = { unit:[[6,.2,15],[3,12/50,15],[1,14/50,15]], building:[[6,.2,15],[3,1/6,12],[1,8/52,9]] } as const;
 const ceiling = (kind: Kind) => CEILING[SPECS[kind].speed ? 'unit' : 'building'][classOf(kind)-1];
 export const topLevel = (kind: Kind) => ceiling(kind)[2];
 export function capOf(kind: Kind, rank: number) {
   const [base,step,top] = ceiling(kind);
-  return Math.min(top,base+Math.floor(rank*step+1e-9));
+  return Math.min(top,base+Math.floor(rank*stretch*step+1e-9));
 }
 // The rank that opens one more level, or null at the ceiling.
 export function nextCap(kind: Kind, rank: number) {
@@ -103,8 +109,10 @@ const costOf = (levels: Levels) => {
 };
 export const spentLevels = (levels: Levels) => Object.values(levels).reduce((n, l) => n + l, 0);
 export const spentPoints = costOf;
+// Everything somebody has been given for research so far, spent or not.
+export const fundOf = (c: Career) => 8 + rankOf(c.stars).index * 7 + Math.floor(c.merit / 2);
 export function credits(c: Career) {
-  let points = 8 + rankOf(c.stars).index * 5 + Math.floor(c.merit / 2);
+  let points = fundOf(c);
   for (const levels of Object.values(c.upgrades[c.faction])) points -= costOf(levels);
   return points;
 }
@@ -125,9 +133,15 @@ export function research(c: Career, kind: Kind, track: Track, delta: number): Ca
 const round = (n: number) => Math.round(n * 100) / 100;
 // Range is worth more than its share, so it grows in small steps.
 const reach = (n: number) => world(n < world(4) ? .045 : n < world(7) ? .07 : n < world(10) ? .1 : .12);
-// The enemy of a long match gets better past the last level there is to
-// research, by half as much each time.
-export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc', beyond = false): Profile {
+// Men on foot learn the most from it, the best of them above all.
+const POWER_STEP = 4;
+function growth(kind: Kind, track: 'hp' | 'damage') {
+  const s = SPECS[kind];
+  if (kind === 'super') return track === 'damage' ? .054 : .04;
+  if (!s.speed || s.group) return .04;
+  return track === 'hp' ? s.tier === 3 ? .07 : .06 : s.tier === 3 ? .06 : .05;
+}
+export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'): Profile {
   const s = kind === 'tower' ? TOWERS[faction] : SPECS[kind];
   const p = { ...s, name: nameOf(kind,faction) };
   const gain: Partial<Record<Stat, number>> = {};
@@ -135,10 +149,11 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   for (const track of tracksOf(kind)) {
     const level = Math.min(topLevel(kind),levels[track] ?? 0);
     if (!level) continue;
-    if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + .04 * level + (beyond ? .02 * Math.max(0,levels[track]!-level) : 0));
+    if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + growth(kind,track) * level);
     else if (track === 'range') { sharp = level; p.range = s.range + reach(s.range) * level; }
     else if (track === 'production') p.production = 100 / (1 - .022 * level);
     else if (track === 'income') p.income += INCOME_STEP * level;
+    else if (track === 'power') p.power += POWER_STEP * level;
     else if (track === 'heal') p.heal = s.heal * (1 + .06 * level);
     else if (track === 'zone') {
       p.zone = s.zone + world(1) * level;
@@ -183,6 +198,7 @@ function wording(s: Profile, kind: Kind, key: Stat): readonly [label: string, un
   if (key === 'cycle') return strategic(s) ? ['Thời gian nạp đạn','giây'] : ['Tốc độ bắn',volley ? 'loạt/phút' : 'phát/phút'];
   if (key === 'production') return ['Giảm thời gian sản xuất','%'];
   if (key === 'income') return ['Tiếp tế','mỗi phút'];
+  if (key === 'power') return [kind === 'hq' ? 'Điện dự trữ' : 'Điện phát ra','điện'];
   if (key === 'range' && kind === 'c4isr') return ['Bán kính mạng lưới','ô'];
   const [label,unit] = labels[key];
   return [label,unit];
@@ -228,8 +244,8 @@ export function finish(c: Career, faction: Faction, mission: number, won: boolea
   const old = c.medals[faction][mission] ?? 0, bits = medals.reduce((n,got,i) => n | Number(got) << i,0);
   const list = blank(i => c.medals[faction][i] ?? 0);
   list[mission] = old | bits;
-  // The first victory always reaches the next rank.
-  const stars = won ? Math.max(c.stars,RANKS[Math.round((mission+1)*(RANKS.length-1)/LENGTH)].stars) : c.stars;
+  // One mission counts once, with the best of what either army has done in it.
+  const stars = list.reduce((n,own,i) => n+Math.max(medalCount(own),medalCount(c.medals[faction === 'kc' ? 'ld' : 'kc'][i])),0);
   const extra = medalCount(list[mission] & ~old & 6);
   // Holding out longer against defeat teaches more, but never much.
   const merit = won ? extra*2 + 2*Number(stars === c.stars) : seconds < 90 ? 0 : Math.min(3,1+Math.floor(seconds/300));
@@ -243,14 +259,14 @@ export function finish(c: Career, faction: Faction, mission: number, won: boolea
 const KEY = 'ql2.awaken.career.v2';
 const count = (n: unknown) => Number.isSafeInteger(n) && n as number >= 0 ? n as number : 0;
 
-// Version 3.1 sent everybody back to the start, by the wish of the player:
-// rank, research and both journeys begin again. What a save held before stays
-// in its `trail`, unread.
-const SAGA = 4;
+// Versions 3.1 and 4.0 sent everybody back to the start, by the wish of the
+// player: rank, research and both journeys begin again. What a save held before
+// stays in its `trail`, unread.
+const SAGA = 5;
 
 export function loadCareer(): Career {
   const empty: Career = { faction: 'kc', stars: 0, researchVersion: 2, upgrades: { kc: {}, ld: {} }, wins: 0, games: 0, best: 0,
-    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0, saga: SAGA };
+    medals: { kc: [], ld: [] }, reach: { kc: 0, ld: 0 }, merit: 0, hailed: 0, saga: SAGA };
   try {
     // Import V0.1 records without modifying their key.
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ql2.awaken.records.v1') || '{}');
@@ -265,7 +281,7 @@ export function loadCareer(): Career {
     }
     const won = (faction: Faction) => blank(i => Math.min(7,count(raw.medals?.[faction]?.[i])));
     const open = (faction: Faction) => Math.min(LENGTH,count(raw.reach?.[faction]));
-    const career: Career = { ...kept, stars: count(raw.stars), merit: count(raw.merit),
+    const career: Career = { ...kept, stars: count(raw.stars), merit: count(raw.merit), hailed: count(raw.hailed),
       medals: { kc: won('kc'), ld: won('ld') }, reach: { kc: open('kc'), ld: open('ld') }, ...(raw.trail ? { trail: raw.trail } : {}) };
     const rank = rankOf(career.stars).index;
     for (const faction of ['kc','ld'] as const) for (const kind of [...BUILDINGS, ...TROOPS]) {
@@ -285,8 +301,9 @@ export function persist(c: Career) {
   catch { return false; }
 }
 
+// How the enemy goes about it at a stage of the campaign, from 0 to 54.
 export function difficulty(rank: number) {
-  const fraction = rank / (RANKS.length - 1);
+  const fraction = rank / LADDER;
   return {
     opening: 65 - fraction * 33,
     interval: 57 - fraction * 31,
@@ -303,14 +320,19 @@ export function difficulty(rank: number) {
     ease: Math.min(1,.46+rank*.07),
     // How many attacks it can lead at the same time.
     fronts: rank < 8 ? 1 : rank < 26 ? 2 : 3,
-    // Share of the research ceiling the enemy has reached.
-    research: Math.min(.5, rank / 90),
   };
 }
 
-// The drafts of a long match add to what the enemy has researched, past the
-// ceiling of its rank. Only what can fight gets better.
-export function enemyLevels(kind: Kind, rank: number, drafts = 0): Levels {
-  const level = Math.floor(capOf(kind,rank) * difficulty(rank).research) + (SPECS[kind].gun && kind !== 'super' ? drafts : 0);
-  return Object.fromEntries(tracksOf(kind).map(track => [track,level]));
+// The commander on the other side holds the same rank and has been given just
+// as many points for research. He spreads them evenly over everything he can
+// field, one level at a time, the simple things first, until none are left.
+export function spread(kinds: readonly Kind[], points: number, rank: number): Research {
+  const plan: Research = {}, order = [...kinds].sort((a,b) => classOf(a)-classOf(b));
+  for (let level=0;level<15 && points > 0;level++) for (let slot=0;slot<3;slot++) for (const kind of order) {
+    const track = tracksOf(kind)[slot];
+    if (!track || capOf(kind,rank) <= level || points < price(level)) continue;
+    points -= price(level);
+    (plan[kind] ??= {})[track] = level+1;
+  }
+  return plan;
 }

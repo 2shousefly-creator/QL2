@@ -36,7 +36,7 @@ exports.open = async ({ m = 0, f = 'kc', w = 844, h = 390, dpr = 1, lobby = fals
     const d = new Date(), won = Array(m).fill(1);
     localStorage.setItem('ql2.awaken.advice.v1', [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'));
     localStorage.getItem('ql2.awaken.career.v2') || localStorage.setItem('ql2.awaken.career.v2',
-      JSON.stringify({ faction:f, stars:9999, researchVersion:2, saga:4, reach:{ kc:m, ld:m }, medals:{ kc:won, ld:won } }));
+      JSON.stringify({ faction:f, stars:9999, researchVersion:2, saga:5, hailed:12, reach:{ kc:m, ld:m }, medals:{ kc:won, ld:won } }));
     Element.prototype.requestFullscreen = () => Promise.reject(new Error('off'));
   }, [m, f]);
   const p = await c.newPage(); p.setDefaultTimeout(40000);

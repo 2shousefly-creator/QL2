@@ -19,9 +19,20 @@ export const Force = ({ size = 18 }: Props) => <svg {...frame(size)}>
   <path d="M5.6 14.6C5.6 7 9.6 2.2 16 2.2S26.4 7 26.4 14.6c-3-1.5-6.5-2.2-10.4-2.2s-7.4.7-10.4 2.2Z" fill="#ff9a3c" stroke="#7a3806" strokeWidth="1.4" strokeLinejoin="round"/>
   <path d="M9.6 9.2c1-2.8 3-4.3 5.8-4.6" fill="none" stroke="#ffe3b8" strokeWidth="1.8" strokeLinecap="round"/>
 </svg>;
+export const Bolt = ({ size = 18 }: Props) => <svg {...frame(size)}>
+  <path d="M18.6 1.8 5 18.4h8.4L10.8 30 26.6 12.6h-9.2Z" fill="#ffe24a" stroke="#6b4a00" strokeWidth="1.8" strokeLinejoin="round"/>
+  <path d="M17 5.6 9 15.6h4" fill="none" stroke="#fffbd2" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+</svg>;
 export const Dial = ({ size = 18 }: Props) => <svg {...frame(size)} fill="none" strokeLinecap="round">
   <circle cx="16" cy="16" r="12.5" fill="#0d3a40" stroke="#4fe3d0" strokeWidth="3"/>
   <path d="M16 9v7l5 3.5" stroke="#c9fff6" strokeWidth="2.6"/>
+</svg>;
+// Orders on a clipboard, the first of them ticked off.
+export const Orders = ({ size = 20 }: Props) => <svg {...frame(size)} strokeLinejoin="round" strokeLinecap="round">
+  <rect x="4.5" y="5" width="23" height="24.500" rx="3.500" fill="#8a5a12" stroke="#5b390a" strokeWidth="1.4"/>
+  <path d="M8 9h16v17H8Z" fill="#fff3d0"/><path d="M11 3.500h10v5H11Z" fill="#dfe6ea" stroke="#5d6a72" strokeWidth="1.4"/>
+  <path d="m9.800 14 1.700 1.800 3-3.600" fill="none" stroke="#1f9d55" strokeWidth="2.300"/>
+  <path d="M17 14.500h5M17 21h5" stroke="#8a6a34" strokeWidth="2.200"/><path d="M10 21h3.500" stroke="#d6532f" strokeWidth="2.600"/>
 </svg>;
 export const Crane = ({ size = 34 }: Props) => <svg {...frame(size)} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
   <path d="M10 29V7m5 22V7M10 12l5 5m0-5-5 5m0 0 5 6m0-6-5 6"/>

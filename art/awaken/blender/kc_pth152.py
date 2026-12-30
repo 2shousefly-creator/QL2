@@ -158,4 +158,4 @@ solid([(s * a, Y + q * h, z) for s in both for q in both for a, h, z in ((.16, .
 cyl((0, Y, 3.0), (0, Y, 3.5), .074, dark, n=14)
 cyl((0, Y, 3.54), (0, Y, 3.544), .066, hole, n=14)
 mark(0, 0, 0, Y, 3.56)
-finish('kc-pth152', scale=1)
+finish('kc-pth152', scale=1.16)

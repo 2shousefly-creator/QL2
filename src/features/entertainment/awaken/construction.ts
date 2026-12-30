@@ -9,9 +9,9 @@ const index = (x: number, z: number) =>
 
 export const OUTSIDE_ZONE = 'Đặt toàn bộ nền trong vùng xây';
 const OUT_OF_BOUNDS = 'Ngoài biên chiến trường';
-const NEEDS_YARD = 'Cần Xưởng Xây Dựng ở gần biển';
-// Bit 0 and 1 mark each side's zone, bit 3 and 4 the part a yard provides.
-const OCCUPIED = 4, YARD = 8;
+const NEEDS_YARD = 'Cần vùng xây chạm tới mặt nước';
+// Bit 0 and 1 mark each side's zone.
+const OCCUPIED = 4;
 
 export function snapBuilding(kind: Base, point: Point) {
   const offset = (SPECS[kind].size % 2) * half;
@@ -43,7 +43,7 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   return '';
 }
 
-// A 14×14 zone leaves five rows on each side of the centred 4×4 HQ.
+// A 19×19 zone leaves seven rows on each side of the centred 5×5 HQ.
 // Yards still extend outwards, with both edges aligned to the grid.
 function zoneBounds(p: Point, span: number, side: Side, home: Point, hq = false) {
   const sign = side ? -1 : 1;
@@ -111,7 +111,7 @@ export class ConstructionGrid {
       if (!r || a.build > 0) continue;
       const zone = this.zone(a,r,a.side,a.kind === 'hq');
       for (let z=zone.top+half;z<zone.bottom;z+=CELL) for (let x=zone.left+half;x<zone.right;x+=CELL) {
-        if (Math.abs(x)+half<=X && Math.abs(z)+half<=Z) this.mask[index(x,z)] |= (a.kind === 'yard' ? 1 | YARD : 1) << a.side;
+        if (Math.abs(x)+half<=X && Math.abs(z)+half<=Z) this.mask[index(x,z)] |= 1 << a.side;
       }
     }
   }
@@ -125,9 +125,7 @@ export class ConstructionGrid {
     if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
     const {clear} = this;
     if (clear && Math.max(0,Math.abs(x-clear.x)-half)**2+Math.max(0,Math.abs(z-clear.z)-half)**2 < 16) return 'Vướng điểm thu thập';
-    // Only a construction yard opens the sea for building.
-    if (afloat) return this.mask[i] & (YARD << side) ? '' : NEEDS_YARD;
-    return this.mask[i] & (1 << side) ? '' : OUTSIDE_ZONE;
+    return this.mask[i] & (1 << side) ? '' : afloat ? NEEDS_YARD : OUTSIDE_ZONE;
   }
 
   footprintError(side: Side, kind: Base, p: Point) {

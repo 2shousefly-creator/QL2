@@ -115,7 +115,6 @@ export class Sight {
     for (const t of this.land.trees) this.disc(this.cover,t,1.1,LEAF);
     for (const b of buildings) {
       const half = b.radius*b.spec.trim;
-      if (b.kind === 'runway') { this.each(b,b.radius,(_x,_z,i) => { this.cover[i] &= ~LEAF; }); continue; }
       this.each(b,half,(x,z,i) => { if (Math.abs(x-b.x) <= half && Math.abs(z-b.z) <= half) this.cover[i] = HOUSE; });
     }
     this.version++;

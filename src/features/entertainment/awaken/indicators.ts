@@ -47,6 +47,29 @@ function paintSites(ctx: CanvasRenderingContext2D, cmd: Commander,
   ctx.fill();
 }
 
+// The sign in the middle of a building that has been cut off from power: a
+// bolt with an exclamation mark and nothing behind them, so that the building
+// can still be seen. They fade in and out together.
+const BOLT = new Path2D('M1.6-9.5-5.6 1.4h4.7L-2 9.5 5.6-2H.9z'), MARK = new Path2D('M-1.7-8.4h3.4L.95 2.6h-1.9zM0 8.6a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5z');
+function outage(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, time: number) {
+  const beat = .5+.5*Math.sin(time*4.2), s = r*.075;
+  ctx.save();
+  ctx.translate(x-s*3.1,y);
+  ctx.scale(s,s);
+  ctx.globalAlpha = .18+.82*beat;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#0d1317b8';
+  ctx.stroke(BOLT);
+  ctx.fillStyle = '#ffd257';
+  ctx.fill(BOLT);
+  ctx.translate(10.2,0);
+  ctx.stroke(MARK);
+  ctx.fillStyle = '#ff8a5c';
+  ctx.fill(MARK);
+  ctx.restore();
+}
+
 export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   const { b, view: v, selected, marker, placement } = cmd;
   const colors = palette[b.factions[0]], [ally,enemy] = colors;
@@ -71,7 +94,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   };
   const name = (x: number, y: number, text: string, color: string, troop = false) => {
     ctx.save();
-    ctx.font = troop ? '900 7px Nunito, sans-serif' : '900 7.7px Nunito, sans-serif';
+    ctx.font = troop ? '900 5.95px Nunito, sans-serif' : '900 6.54px Nunito, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 2;
@@ -82,7 +105,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.restore();
   };
   const label = (x: number, y: number, text: string, color: string) => {
-    ctx.font = '800 11px Nunito, sans-serif';
+    ctx.font = '800 9.35px Nunito, sans-serif';
     ctx.textAlign = 'center';
     const w = ctx.measureText(text).width + 14;
     ctx.fillStyle = '#11202ae6';
@@ -128,7 +151,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (t >= 1 || !v.inView(got.x,got.z)) return;
     ctx.save();
     ctx.globalAlpha = Math.min(1,(1-t)*2.6);
-    ctx.font = `900 ${Math.round(26-6*Math.min(1,t*5))}px Nunito, sans-serif`;
+    ctx.font = `900 ${Math.round(22-5*Math.min(1,t*5))}px Nunito, sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 4;
@@ -158,7 +181,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   for (const {actor:a} of b.recon.buildings.values()) {
     if (b.lit(a) || !v.inView(a.x,a.z)) continue;
     const x=v.screenX(a.x), y=v.screenY(a.z-a.radius*a.spec.trim*.6,a.spec.height)-8;
-    const status = a.build ? ' · '+Math.floor(100*(1-a.build/a.buildTime))+'%' : a.tier>1 ? ' · '+a.tier : '';
+    const status = a.build ? ' · đang xây' : a.tier>1 ? ' · '+a.tier : '';
     name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
     bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
   }
@@ -255,7 +278,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           const top = y - size - 12 - (job != null ? BADGE : 0);
           ctx.fillStyle = '#0a1822ee';
           ctx.fillRect(left - 2, top - 2, span * kinds.length + 4, size + 5);
-          ctx.font = '900 11px Nunito, sans-serif';
+          ctx.font = '900 9.35px Nunito, sans-serif';
           ctx.textAlign = 'center';
           kinds.forEach((kind, index) => {
             const start = left + index * span;
@@ -268,10 +291,12 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
     }
   }
+  if (!placement) for (const a of b.actors) if (a.dark && !a.side && a !== cmd.base && v.inView(a.x,a.z))
+    outage(ctx,v.screenX(a.x),v.screenY(a.z,elevation(a)+a.spec.height*.5),clamp(a.radius*k*.4,11,17),b.time);
   if (cmd.mode === 'skill' && cmd.aimPoint && cmd.caster) {
     const p = cmd.aimPoint;
     if (cmd.caster.kind !== 'super' && (selected.length!==1 || selected[0]!==cmd.caster)) ring(cmd.caster.x,cmd.caster.z,cmd.caster.spec.range,amber);
-    if (cmd.strike) { ring(p.x,p.z,cmd.strike.radius*SPREAD,amber+'66','',1.2); readout(ctx,v,p,cmd.strike.radius,amber,cmd.caster.spec.name); }
+    if (cmd.strike) ring(p.x,p.z,cmd.strike.radius*SPREAD,amber+'55','',1);
     else {
       ring(p.x,p.z,skillRadius(cmd.caster),amber,'#ffa43331',2.5);
       ring(p.x,p.z,.35,white);
@@ -282,8 +307,8 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (a.kind === 'super') {
       if (!b.explored(p)) continue;
       // How far the shock wave will reach.
-      ring(p.x,p.z,p.radius*SPREAD,a.side ? '#ff5a4566' : amber+'66','',1.2);
-      if (v.inView(p.x,p.z)) readout(ctx,v,p,p.radius,a.side ? '#ff5a45' : amber,a.spec.name,t,a.spec.gun === 'nuke' ? a : undefined);
+      ring(p.x,p.z,p.radius*SPREAD,a.side ? '#ff5a4555' : amber+'55','',1);
+      if (v.inView(p.x,p.z)) countdown(ctx,v,p,p.radius,a.side ? '#ff7a68' : amber,t);
       // Far from what the camera shows, but nothing to miss.
       else if (a.side) objective(ctx,v,{ ...p },b.time,{ text:t.toFixed(0)+'s', color:'#ff4a33', waiting:true });
       continue;
@@ -304,7 +329,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   }
   // Every target somebody has orders to destroy first.
   const wanted = new Set<Actor>();
-  for (const a of b.actors) if (!a.side && a.order?.focus?.side) wanted.add(a.order.focus);
+  for (const a of b.actors) {
+    const goal = a.side ? null : a.order?.focus ?? (a.order?.quarry?.spec.size ? a.order.quarry : null);
+    if (goal?.side) wanted.add(goal);
+  }
   for (const a of wanted) {
     if (a.hp <= 0 || !v.inView(a.x,a.z) || !visible(a) && !b.recon.buildings.has(a.id)) continue;
     const named = selected.some(u => !u.side && u.order?.focus === a);
@@ -370,52 +398,17 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
 const others = (spec: Profile, main: number) => spec.arms.filter(w => Math.abs(w.range-main) > .8)
   .map(w => [w.range,w.gun === 'torpedo' ? '#8fb6ffee' : w.hits[4] && !w.hits[1] ? '#75e3ffee' : '#ff8f6bee'] as const);
 
-// The plate of a targeting computer beside a strike: the grid square, the
-// weapon and the seconds, on a line that comes from the locked brackets.
-function readout(ctx: CanvasRenderingContext2D, v: View, p: Point, radius: number, color: string, weapon: string, left?: number, from?: Point) {
-  const r = radius*v.scale*LOCK, cx = v.screenX(p.x), cy = v.screenY(p.z), wide = left == null ? 104 : 112, high = left == null ? 32 : 46;
-  // To the right as long as there is room for it.
-  const flip = cx+r+30+wide > v.width-(v.upright ? 8 : 70) ? -1 : 1;
-  // Below the brackets when a missile comes in over that corner.
-  const low = from && (from.x-p.x)*flip > 0;
-  const x0 = cx+flip*r, y0 = cy+(low ? r : -r)*SIN, top = clamp(y0+(low ? 20 : -20)-high/2,v.upright ? 176 : 58,v.height-high-(v.upright ? 150 : 72));
-  const x1 = clamp(x0+flip*18,flip > 0 ? 0 : wide+8,v.width), y1 = top+high/2, x = flip > 0 ? x1 : x1-wide;
-  const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', square = (n: number, half: number) => String(Math.round((n+half)*10)).padStart(4,'0');
-  const last = left != null && left < 3 && left*4%1 > .5;
+// The seconds until a superweapon hits, right below the cross in the middle.
+function countdown(ctx: CanvasRenderingContext2D, v: View, p: Point, radius: number, color: string, left: number) {
+  const x = v.screenX(p.x), y = v.screenY(p.z)+radius*v.scale*LOCK*SIN+9;
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(x0,y0);
-  ctx.lineTo(x1-flip*8,y1);
-  ctx.lineTo(x1,y1);
-  ctx.stroke();
-  // Cut at one corner, with a bar in the colour of whoever fires.
-  ctx.beginPath();
-  ctx.moveTo(x,top); ctx.lineTo(x+wide-9,top); ctx.lineTo(x+wide,top+9); ctx.lineTo(x+wide,top+high); ctx.lineTo(x,top+high);
-  ctx.closePath();
-  ctx.fillStyle = last ? color : '#0b1116e0';
-  ctx.fill();
-  ctx.globalAlpha = .55;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = color;
-  ctx.fillRect(x,top,3,high);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = last ? '#14060a' : '#e8eef0';
-  ctx.font = '800 8.5px Nunito, sans-serif';
-  ctx.fillText(weapon.toUpperCase(),x+9,top+12,wide-16);
-  ctx.font = `600 9.5px ${mono}`;
-  ctx.fillStyle = last ? '#14060a' : color;
-  if (left == null) ctx.fillText(square(p.x,X)+' '+square(p.z,Z),x+9,top+25);
-  else {
-    ctx.font = `800 19px ${mono}`;
-    ctx.fillText('T-'+left.toFixed(1).padStart(4,'0'),x+9,top+30);
-    ctx.font = `600 8.5px ${mono}`;
-    ctx.globalAlpha = .8;
-    ctx.fillText(square(p.x,X)+' '+square(p.z,Z),x+9,top+41);
-  }
+  ctx.font = '800 12.75px Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#0b1116b0';
+  ctx.strokeText(left.toFixed(1),x,y);
+  ctx.fillStyle = left < 3 && left*4%1 > .5 ? '#fff' : color;
+  ctx.fillText(left.toFixed(1),x,y);
   ctx.restore();
 }
 
@@ -453,7 +446,7 @@ function objective(ctx: CanvasRenderingContext2D, v: View, t: { x: number; z: nu
     if (drop?.text) {
       // Towards the middle of the screen from the arrow.
       const far = Math.hypot(dx,dy) || 1;
-      ctx.font = '900 13px Nunito, sans-serif';
+      ctx.font = '900 11.05px Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 3.5;

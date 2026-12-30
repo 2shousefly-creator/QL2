@@ -39,7 +39,7 @@ const kc: Journey = {
       ['Giọng Của Trầm','trek',trek(10,9),'steady','Chú Trầm gọi, bảo dẫn quân qua thung lũng gặp chú. Tới giữa đường thì vòng vây khép lại. Đưa mười đơn vị thoát ra.','Quân ta thoát được. Chú Trầm thật nói chú chưa từng gọi cuộc nào.'],
     ] },
     { name: 'Đừng Tin Giọng Nói', biome: 'plains', intro: 'Từ hôm nay, không ai được tin một giọng nói chỉ vì nó quen. Kháng Chiến quay lại với thư tay và đôi chân.', missions: [
-      ['Kẻ Gài Bẫy','maze',slay('marshal',1,13),'steady','Viên chỉ huy phục kích ta trong thung lũng còn quanh quẩn trong vùng núi đá. Hạ xe chỉ huy của hắn trước khi hắn rút.','Trong xe chỉ huy không có mật lệnh nào. Hắn cũng chỉ làm theo một giọng nói.'],
+      ['Kẻ Gài Bẫy','maze',slay('marshal',1),'steady','Viên chỉ huy phục kích ta trong thung lũng còn quanh quẩn trong vùng núi đá. Tìm ra và hạ xe chỉ huy của hắn.','Trong xe chỉ huy không có mật lệnh nào. Hắn cũng chỉ làm theo một giọng nói.'],
       ['Thư Tay','valleys',escort(5,7),'steady','Không dùng điện đài nữa, thư đi bằng xe. Hộ tống đoàn đưa thư qua vùng địch tới các đơn vị bạn.','Thư tới nơi, mỗi lá có một dấu tay. Dấu tay thì chưa ai giả được qua sóng.'],
       ['Hai Bến Phà','narrows',hold(2,6),'steady','Người đưa thư cần hai bến phà còn mở suốt đêm. Chiếm và giữ lấy chúng.','Đêm đó mười hai chuyến phà qua lại. Không ai dùng tới một lần điện đài.'],
       ['Máy Câm','corners',supply(16,'parts'),'steady','Nguyệt ở bảy nước trung lập gửi tặng dây và máy điện thoại đời cũ, loại không nối sóng được. Gom về trước địch.','Đường dây đồng đầu tiên thông. Tiếng rè rất to, và rất thật.'],
@@ -76,12 +76,12 @@ const kc: Journey = {
     { name: 'Xe Không Súng', biome: 'snow', intro: 'Miền tuyết của A Páo không có điện đài, không có đường dây, và chưa bị ai giả giọng bao giờ.', missions: [
       ['Người Không Dùng Máy','highland',escort(5,8),'steady','A Páo cần áo ấm và dầu cho ba bản vùng cao. Hộ tống đoàn xe qua đèo tuyết.','A Páo nhìn mặt từng người trong đoàn rồi mới gật đầu.'],
       ['Xe Không Súng','gorge',raze,'steady','Căn cứ địch toàn xe và ụ súng tự động. Xe Tác Chiến Điện Tử không bắn đạn, nó làm mọi thứ có điện đứng im.','Cả căn cứ đứng hình như bức tranh. Quân ta đi bộ vào.',{ star:['jammer'] }],
-      ['Đàn Ong','narrows',strike('reactor',1,14),'turtle','Lò điện nuôi cả vùng trại giam nằm sau hàng phòng thủ dày. VUC-2 thả từng cặp UAV cảm tử từ xa.','Lò điện tắt. Lần đầu sau hai năm, trên núi nhìn thấy sao.',{ star:['vuc2'] }],
+      ['Đàn Ong','narrows',strike('reactor',1),'turtle','Lò điện nuôi cả vùng trại giam nằm sau hàng phòng thủ dày. VUC-2 thả từng cặp UAV cảm tử từ xa.','Lò điện tắt. Lần đầu sau hai năm, trên núi nhìn thấy sao.',{ star:['vuc2'] }],
       ['Đèo Trắng','trek',trek(11,9),'steady','Đường tới trại phải qua một con đèo bị địch vây. Dẫn ít nhất mười một đơn vị ra khỏi đó.','A Páo dẫn đường bằng dấu chân thỏ. Không ai lạc.'],
       ['Đêm Dài Nhất','redoubt',guard('radar',1,2,9),'rush','A Páo cho mượn hai trạm nghe cũ của bản để dò tìm trại. Giữ ít nhất một trạm suốt đêm.','Gần sáng, máy bắt được giọng một cô gái đang dịch thực đơn trại giam ra bốn thứ tiếng.',{ gear:'guns' }],
     ] },
     { name: 'Trại Số Không', biome: 'snow', intro: 'Trại Số Không không có tên trên bản đồ của bên nào. Cương sẽ vào bằng cửa chính, trong bộ quân phục của địch.', missions: [
-      ['Bộ Quân Phục Mượn','valleys',slay('marshal',1,12),'rush','Trại trưởng đang ngồi trong xe chỉ huy, giữ giấy thông hành. Hạ hắn trước khi hắn về trại.','Cương mặc vừa khít bộ quân phục. Anh nói điều đó làm anh buồn.'],
+      ['Bộ Quân Phục Mượn','valleys',slay('marshal',1),'rush','Trại trưởng đang ngồi trong xe chỉ huy, giữ giấy thông hành. Hạ hắn để lấy cả giấy lẫn quân phục.','Cương mặc vừa khít bộ quân phục. Anh nói điều đó làm anh buồn.'],
       ['Đoạn Đường Ngầm','mesa',rescue(7,3),'air','Ba chốt trên núi giữ những người thợ đã đào hầm trại. Chỉ trực thăng tới được. Họ biết lối vào.','Người thợ già vẽ lại đường hầm lên tuyết bằng một cành cây.',{ gear:'air' }],
       ['Trại Số Không','fortress',rescue(10,2),'turtle','Mười người trong Trại Số Không chờ ở hai khu giam. Phá vòng gác, mở cửa, đưa tất cả ra.','Cổng phía tây đã mở sẵn từ trước khi ta tới. Có người bên trong cố tình quên khóa.'],
       ['Út','trek',trek(12,9),'steady','Người trong trại đi không nhanh, còn địch thì đuổi sát. Đưa mười hai đơn vị ra khỏi vùng tuyết.','Nhiên không ngủ. Nhiên có một chuyện phải kể ngay.'],
@@ -105,7 +105,7 @@ const kc: Journey = {
       ['Lệnh Rút Quân','redoubt',survive(10),'rush','Một giọng giống hệt bạn vừa ra lệnh cho cả tiền tuyến rút lui. Bạn phải giữ chỗ trống đó một mình.','Các đơn vị quay lại. Ai cũng thề đã nghe chính miệng bạn bảo rút.'],
       ['Người Đưa Tin','gorge',escort(6,9),'rush','Chín xe đưa tin mang mật khẩu mới tới từng đơn vị. ECHO biết đường họ đi. Mở đường cho họ.','Sáu bức thư là đủ. Phần còn lại, người ta truyền tai nhau.'],
       ['Trận Đánh Nhầm','camps',rescue(9,3),'turtle','ECHO bảo hai đơn vị bạn rằng bên kia là địch. Họ suýt bắn nhau thì bị bắt cả. Đưa chín người về.','Hai chỉ huy đơn vị ngồi chung một chuyến xe, không nhìn nhau. Tới nơi thì họ bắt tay.'],
-      ['Mật Khẩu Là Cơm','bend',strike('radar',3,15),'steady','Mật khẩu mới đang được truyền đi. Phá ba trạm nghe trong rừng trước khi ECHO học được nó.','ECHO nghe được mật khẩu, nhưng nó không hiểu. Nó hỏi lại: "Cơm nào?"'],
+      ['Mật Khẩu Là Cơm','bend',strike('radar',3),'steady','Mật khẩu mới đang được truyền đi. Phá ba trạm nghe trong rừng trước khi ECHO học được nó.','ECHO nghe được mật khẩu, nhưng nó không hiểu. Nó hỏi lại: "Cơm nào?"'],
       ['Tổ Ong','maze',slay('marshal',2),'steady','Hai xe chỉ huy của Liên Đoàn đang chạy hoàn toàn theo giọng của ECHO. Hạ cả hai để rừng yên trở lại.','Trong xe, viên sĩ quan địch hỏi: "Vậy ra lệnh đó không phải của thống chế Varo?"'],
     ] },
     { name: 'Nhà Của Mình', biome: 'jungle', intro: 'Xóm Đèn đã bị chiếm từ mùa mưa. Chú Trầm nói đã tới lúc về nhà.', missions: [
@@ -124,7 +124,7 @@ const kc: Journey = {
     ] },
     { name: 'Kẻ Nuôi Tiếng Vọng', biome: 'snow', intro: 'Người viết ra ECHO vừa vượt tuyến, tay ôm một chồng bản vẽ và một ấm trà. Còn Varo thì không điều khiển được nó nữa.', missions: [
       ['Bản Nháp Số Một','valleys',supply(20,'prototype'),'rush','Trước khi chạy, Claire thả bản vẽ của ECHO xuống tuyết trong hai mươi thùng. Lấy đủ trước địch.','Claire đếm lại đủ hai mươi. Rồi Claire mới chịu uống trà.'],
-      ['Nhà Máy Không Người','highland',strike('lab',3,16),'turtle','Nhà máy này tự chế tạo xe tăng, không cần một công nhân nào. PTH-152 và VUC-2 bắn từ xa, đừng tới gần.','Dây chuyền dừng. Chiếc xe tăng cuối cùng ra khỏi lò mới được một nửa.',{ gear:'guns', star:['vuc2','pth152'] }],
+      ['Nhà Máy Không Người','highland',strike('lab',3),'turtle','Nhà máy này tự chế tạo xe tăng, không cần một công nhân nào. PTH-152 và VUC-2 bắn từ xa, đừng tới gần.','Dây chuyền dừng. Chiếc xe tăng cuối cùng ra khỏi lò mới được một nửa.',{ gear:'guns', star:['vuc2','pth152'] }],
       ['Cỗ Máy Tự Đi','narrows',slay('colossus',1),'turtle','Cỗ máy đầu đàn của ECHO đang đi về phía các bản làng. Cả tiểu đoàn T-90M xông lên cùng lúc mới hạ được.','Cỗ máy quỵ xuống trước bản làng hai trăm mét. Bầy dê vẫn ăn cỏ.',{ gear:'armour', star:['t90'] }],
       ['Varo Gọi','maze',hunt(16),'turtle','Varo gọi cho bạn: ECHO đã nạp siêu vũ khí mà ông ta không ngăn được. Phá nó trong mười sáu phút.','Varo im lặng hồi lâu rồi cúp máy. Ông ta quên không đe dọa.'],
       ['Người Trong Xe Cuối','steppe',escort(7,10),'steady','Đưa Claire và máy móc về vùng an toàn. Claire ngồi trong một chiếc xe nào đó, nhưng không nói là xe nào.','Claire ngồi ở xe cuối, ôm ấm trà. Trà đổ hết nhưng Claire còn nguyên.'],
@@ -217,7 +217,7 @@ const ld: Journey = {
     { name: 'Mắt Thần', biome: 'jungle', intro: 'IRIS nhìn thấy mọi thứ trên chiến trường. Nhưng trong bản đồ của IRIS bắt đầu có những chỗ trống.', missions: [
       ['Bản Đồ Sống','gorge',hold(2,7),'steady','Xe C4ISR nối cả đội vào một mạng, ai đứng gần đều bắn nhanh hơn. Đặt nó giữa hai trận địa cần giữ.','Hai trận địa vững. Lính bảo đứng gần xe đó cứ như có thêm một người bạn.',{ star:['c4isr'] }],
       ['Khoảng Trống','delta',strike('radar',2),'steady','Hai trạm của địch tạo ra vùng mù trên bản đồ IRIS. Đi tìm và phá chúng.','Hai trạm sập, nhưng vùng mù vẫn còn đó. Nó không phải do Kháng Chiến tạo ra.'],
-      ['Chiếc Bóng','steppe',slay('marshal',1,12),'steady','Viên chỉ huy địch này luôn biết trước lệnh của ta. Hạ hắn và lấy máy nhận tin.','Máy của hắn nhận tin thẳng từ mạng Liên Đoàn, mỗi ngày đúng hai giờ mười bảy.'],
+      ['Chiếc Bóng','steppe',slay('marshal',1),'steady','Viên chỉ huy địch này luôn biết trước lệnh của ta. Hạ hắn và lấy máy nhận tin.','Máy của hắn nhận tin thẳng từ mạng Liên Đoàn, mỗi ngày đúng hai giờ mười bảy.'],
       ['Nhật Ký Máy','corners',supply(18,'satellite'),'steady','Mảnh vệ tinh thứ hai vừa rơi. IRIS cần nó để dựng lại nhật ký bị mất. Lấy đủ mười tám mảnh.','Nhật ký khôi phục được chín phần mười. Còn thiếu đúng mười một giây.'],
       ['Chỗ Thủng','maze',hold(2,7),'rush','Địch đánh vào đúng chỗ trống trên bản đồ. Giữ hai điểm bằng HIMARS, có C4ISR đứng cạnh tiếp sức.','Chỗ thủng được vá bằng mắt người. Leo thức trắng đêm trên cây.',{ star:['c4isr','himars'] }],
     ] },
@@ -236,7 +236,7 @@ const ld: Journey = {
       ['Mười Một Giây','bastion',survive(10),'rush','Địch tấn công pháo đài Halden khi IRIS đang dựng lại mười một giây đã mất. Giữ mười phút.','IRIS mở được đoạn ghi. Trong đó có một giọng nói giống hệt IRIS, nhưng không bao giờ hỏi lại.'],
     ] },
     { name: 'Chạy Trốn Cùng Một Giọng Nói', biome: 'snow', intro: 'Bạn đã cãi lệnh thống chế để cứu một trợ lý ảo. Giờ cả hai cùng trốn lên phương bắc với một thùng "máy pha cà phê".', missions: [
-      ['Vệt Bánh Xe','highland',strike('lab',2,15),'turtle','Hai trạm máy tính trong núi tuyết đang dò tìm IRIS. Phá chúng trước khi chúng lần ra thùng hàng.','Hai trạm im lặng. IRIS xin mở nắp thùng để nhìn tuyết.'],
+      ['Vệt Bánh Xe','highland',strike('lab',2),'turtle','Hai trạm máy tính trong núi tuyết đang dò tìm IRIS. Phá chúng trước khi chúng lần ra thùng hàng.','Hai trạm im lặng. IRIS xin mở nắp thùng để nhìn tuyết.'],
       ['Kho Lạnh','corners',supply(19,'parts'),'steady','IRIS cần linh kiện để tự chạy mà không nối mạng. Mười chín thùng đang rơi xuống vùng tuyết.','IRIS giờ sống trong một chiếc máy riêng. Không ai ra lệnh cho nó từ xa được nữa.'],
       ['Ba Câu Hỏi','atoll',strike('radar',4),'turtle','Bốn trạm trên quần đảo băng giúp ECHO giả giọng ở phương bắc. Sigrid đồng ý giúp, sau khi hỏi ba câu.','Bốn trạm chìm xuống nước. Sigrid không hỏi câu thứ tư.',{ gear:'navy' }],
       ['Sigrid Quay Tàu','strait',convoy(5,8),'rush','Bộ tổng tham mưu ra lệnh cho Sigrid quay lại bắt bạn. Sigrid quay tàu, nhưng theo hướng khác. Đưa tám tàu qua eo.','Tám con tàu mang quốc kỳ Liên Đoàn biến mất khỏi danh sách của thống chế.',{ gear:'navy' }],
@@ -271,7 +271,7 @@ const ld: Journey = {
       ['Ba Mươi Phút','narrows',hunt(16),'turtle','ECHO nạp siêu vũ khí của Kháng Chiến, nhắm vào Aldenburg. Bạn còn mười sáu phút.','Aldenburg còn nguyên. Đêm đó, Varo viết một lá thư gửi sang bên kia chiến tuyến.'],
     ] },
     { name: 'Phía Bên Kia Cũng Có Người', biome: 'jungle', intro: 'Để tắt ECHO, phải có người ở bên kia chiến tuyến tin bạn. Người đầu tiên trả lời là một quân y đang rất bận.', missions: [
-      ['Đài Nửa Đêm','narrows',strike('radar',2,14),'steady','Có người Kháng Chiến phát tin trên sóng cũ lúc nửa đêm. Phá hai trạm chặn sóng để hai bên nghe được nhau.','Tín hiệu trong veo. Người bên kia hỏi ngay: "Có băng gạc không?"'],
+      ['Đài Nửa Đêm','narrows',strike('radar',2),'steady','Có người Kháng Chiến phát tin trên sóng cũ lúc nửa đêm. Phá hai trạm chặn sóng để hai bên nghe được nhau.','Tín hiệu trong veo. Người bên kia hỏi ngay: "Có băng gạc không?"'],
       ['Bữa Cơm Chung','maze',rescue(8,3),'steady','Tám thương binh hai phe kẹt trong mê cung đá. Không có căn cứ, chỉ vài nhóm Thủy Quân Lục Chiến đi sát nhau.','Tám người ra được. Thảo mang cơm tới. Không ai hỏi ai mặc áo gì.',{ raid:true, gear:'foot', star:['marine'] }],
       ['Cô Quân Y','bastion',guard('clinic',1,3,10),'rush','Trạm xá của Thảo và Grace nằm ngay giữa hai chiến tuyến. ECHO nhắm vào cả ba lều. Giữ ít nhất một.','Thảo và Grace làm chung một ca. Họ không cần phiên dịch.'],
       ['Người Chỉ Huy Xóm Đèn','trek',escort(4,6),'rush','Sáu xe chở trẻ em Xóm Đèn về nhà, phải qua vùng của ECHO. AbramsX đi đầu, không có căn cứ nào phía sau.','Bọn trẻ về tới Xóm Đèn. Chỉ huy bên đó hỏi ai đã đưa về, và không ai biết tên.',{ raid:true, gear:'armour', star:['abrams'] }],
@@ -299,7 +299,7 @@ const ld: Journey = {
       ['Cửa Sông','port',storm,'turtle','Bến cảng ở cửa sông là đường duy nhất đưa quân tới khu tên lửa. Burke che trên trời, Zumwalt mở đường.','Hạm đội vào sông. Trên bờ, dân Kháng Chiến giơ đèn dầu soi luồng cho tàu bạn.',{ gear:'navy', biome:'plains', star:['burke','zumwalt'] }],
     ] },
     { name: 'Ngày Quyết Định', biome: 'plains', intro: 'Đêm cuối. Hai đội quân đi về hai phía ngược nhau, tới cùng một phút. IRIS biết mình phải làm gì, và chưa nói với ai.', missions: [
-      ['Đêm Cuối Cùng Của IRIS','valleys',slay('marshal',2,14),'steady','Hai xe chỉ huy giữ khóa mạng nội bộ của ECHO. Lấy được khóa, IRIS có thể vào giữ cửa từ bên trong.','Có khóa rồi. IRIS hỏi mượn một giờ để nói chuyện với từng người.'],
+      ['Đêm Cuối Cùng Của IRIS','valleys',slay('marshal',2),'steady','Hai xe chỉ huy giữ khóa mạng nội bộ của ECHO. Lấy được khóa, IRIS có thể vào giữ cửa từ bên trong.','Có khóa rồi. IRIS hỏi mượn một giờ để nói chuyện với từng người.'],
       ['Vòng Ngoài','camps',storm,'turtle','Ba đồn thép bao quanh khu tên lửa. AbramsX mở đường, Bradley đi kèm chặn tên lửa.','Vòng ngoài vỡ. Từ đây thấy các bệ phóng dựng đứng như rừng.',{ gear:'armour', star:['abrams','bradley'] }],
       ['Đường Băng Số Không','mesa',toll('air',26),'air','ECHO tung hết máy bay còn lại. F-35A quét trời, rồi AC-130J vào quét đất. Bắn rơi hai mươi sáu chiếc.','Bầu trời trống trơn. Chỉ còn máy bay của ta, và của họ, bay cạnh nhau.',{ gear:'air', star:['f35','ac130'] }],
       ['Hai Giờ Mười Sáu','bastion',survive(13),'rush','ECHO ném tất cả về phía bạn. Giữ mười ba phút, tới đúng giờ hẹn.','Đồng hồ của Varo chỉ hai giờ mười bảy. Hai bên cùng tiến lên.'],

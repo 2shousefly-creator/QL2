@@ -62,7 +62,7 @@ export class Drill {
   private refuge(a: Actor): Point {
     const {b} = this, home = b.field.homes[1];
     if (isShip(a.kind)) return b.field.moorings[1] ?? home;
-    const field = a.spec.air && b.actors.find(u => u.side === 1 && u.kind === 'runway' && alive(u) && !u.build);
+    const field = a.spec.air && b.actors.find(u => u.side === 1 && u.kind === 'airfield' && u.tier > 1 && alive(u) && !u.build);
     return field || { x:home.x+9*b.field.facing(1), z:home.z+(a.id%7-3)*3 };
   }
 

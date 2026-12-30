@@ -25,6 +25,8 @@ const sounds = {
   // A small charge that throws something clear.
   pop: [.3, 128, .5, .6, .3, 6.5],
   ping: [.12, 752, .28, 0, .34, 5.4],
+  // One note of a trumpet call.
+  horn: [1.5, 262, .4, 0, .3, 3.4],
 } as const;
 type Sound = keyof typeof sounds;
 const LARGE: readonly Sound[] = ['blast','boom','heavy','doom','rubble'];
@@ -59,8 +61,8 @@ export class AudioBus {
             const t = i / data.length, s = i / ctx.sampleRate;
             const hiss = Math.random() * 2 - 1;
             rumble += (hiss - rumble) * damping;
-            phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : name === 'laser' ? 1+.02*Math.sin(s*260) : name === 'hum' ? 1+.1*Math.sin(s*120) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
-            const tone = (name === 'zap' || name === 'hum' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
+            phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : name === 'horn' ? 1+.004*Math.sin(s*34)*Math.min(1,s*3) : name === 'laser' ? 1+.02*Math.sin(s*260) : name === 'hum' ? 1+.1*Math.sin(s*120) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
+            const tone = name === 'horn' ? (Math.sin(phase)+.62*Math.sin(phase*2)+.44*Math.sin(phase*3)+.2*Math.sin(phase*4))*.42*Math.min(1,s*22) : (name === 'zap' || name === 'hum' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
             const crack = hiss * Math.exp(-s * 48);
             data[i] = level * Math.min(1, s * 560) * Math.exp(-fade * t) *
               (tone + noise * (rumble * (damping < .05 ? 11 : 6) + crack * 2));
@@ -73,14 +75,14 @@ export class AudioBus {
     } catch { this.enabled = false; }
   }
 
-  private play(name: Sound, pan: number, volume = 1) {
+  private play(name: Sound, pan: number, volume = 1, pitch = 0, wait = 0) {
     const ctx = this.ctx, buffer = this.buffers.get(name);
     if (!this.enabled || !ctx || !buffer || !this.master || ctx.state !== 'running' ||
-        this.voices >= (LARGE.includes(name) ? 18 : 13) || (this.next.get(name) ?? 0) > ctx.currentTime) return;
+        this.voices >= (LARGE.includes(name) ? 18 : 13) || !pitch && (this.next.get(name) ?? 0) > ctx.currentTime) return;
     this.next.set(name, ctx.currentTime + (name === 'boom' ? .22 : name === 'blast' ? .11 : .057));
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = .88 + Math.random() * .23;
+    source.playbackRate.value = pitch || .88 + Math.random() * .23;
     const stereo = ctx.createStereoPanner();
     stereo.pan.value = Math.max(-1, Math.min(1, pan));
     const gain = ctx.createGain();
@@ -88,10 +90,15 @@ export class AudioBus {
     source.connect(gain).connect(stereo).connect(this.master);
     this.voices++;
     source.onended = () => { this.voices--; source.disconnect(); gain.disconnect(); stereo.disconnect(); };
-    source.start();
+    source.start(ctx.currentTime+wait);
   }
 
   ping() { this.play('ping', 0); }
+  // Three notes upwards and the chord above them, for a promotion.
+  honour() {
+    this.play('thud',0,.8);
+    [[1,0],[1.26,.16],[1.498,.32],[1,.52],[1.26,.52],[2,.52]].forEach(([pitch,wait]) => this.play('horn',(pitch-1.4)*.5,wait > .5 ? .62 : .8,pitch,wait));
+  }
   // Something that stood in the way has come down.
   crash(kind: string, large: boolean, pan: number) {
     this.play(kind === 'tree' || !large ? 'crack' : 'rubble',pan,large ? 1.3 : .8);

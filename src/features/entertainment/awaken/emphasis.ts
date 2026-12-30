@@ -15,6 +15,8 @@ export class Emphasis {
   // 0 close to the ground, 1 in the overview.
   private far = { value:0 };
   private pools: T.InstancedMesh;
+  // A small ring under everybody the player has chosen.
+  private rings: T.InstancedMesh;
   private spot = new T.Matrix4();
 
   // `lift` says how badly the paint needs help against this climate's soil.
@@ -43,6 +45,33 @@ export class Emphasis {
     // Over the shadows and under the leaves.
     pools.renderOrder = -1.5;
     scene.add(pools);
+    const line = new T.ShaderMaterial({
+      transparent:true, depthWrite:false, uniforms:{ thin:{ value:.1 } },
+      vertexShader: `
+        varying vec2 at;
+        void main(){
+          at=position.xz;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        uniform float thin;
+        varying vec2 at;
+        void main(){
+          float d=length(at),w=fwidth(d)*1.1,e=.94-thin*.5;
+          float band=1.-smoothstep(thin*.5,thin*.5+w,abs(d-e));
+          float dark=1.-smoothstep(thin*.5+w,thin*.5+w*2.6,abs(d-e));
+          float alpha=band*.62+(1.-smoothstep(e-w,e,d))*.07;
+          alpha=max(alpha,dark*.2);
+          if(alpha<.01) discard;
+          gl_FragColor=vec4(mix(vec3(.03,.06,.05),vec3(.8,1.,.9),clamp(band+step(d,e-thin)*.9,0.,1.)),alpha);
+        }`,
+    });
+    const rings = this.rings = new T.InstancedMesh(pools.geometry,line,320);
+    rings.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    rings.frustumCulled = false;
+    rings.count = 0;
+    rings.renderOrder = -1.4;
+    scene.add(rings);
   }
 
   // Dark paint gains the most, so white panels keep their detail.
@@ -68,8 +97,11 @@ export class Emphasis {
 
   begin(view: View) {
     this.far.value = clamp((46-view.scale)/24,0,1);
-    this.pools.count = 0;
+    this.pools.count = this.rings.count = 0;
+    // About two pixels wide from any height.
+    this.width = 2.1/view.scale;
   }
+  private width = .1;
 
   mark(x: number, z: number, radius: number, ground: number) {
     const {pools} = this;
@@ -77,10 +109,18 @@ export class Emphasis {
     pools.setMatrixAt(pools.count++,this.spot.makeScale(radius,1,radius).setPosition(x,.158+ground,z));
   }
 
+  circle(x: number, y: number, z: number, radius: number) {
+    const {rings} = this;
+    if (rings.count >= rings.instanceMatrix.count) return;
+    (rings.material as T.ShaderMaterial).uniforms.thin.value = clamp(this.width/Math.max(.5,radius),.05,.16);
+    rings.setMatrixAt(rings.count++,this.spot.makeScale(radius,1,radius).setPosition(x,y,z));
+  }
+
   // Call once every unit of the frame has been placed.
   finish() {
-    const {pools} = this;
-    pools.visible = !!pools.count;
-    if (pools.visible) pools.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.pools,this.rings]) {
+      mesh.visible = !!mesh.count;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 }

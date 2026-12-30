@@ -1,10 +1,9 @@
-import { CELL, GUARD, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
+import { BAYS, CELL, GUARD, drawOf, HQ_RESERVE, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
 import { alive, visible, type Actor, type Battle, type Relay } from './battle';
-import { parTime } from './campaign';
 import { profile } from './career';
 import { cast, raise } from './combat';
 import { snapBuilding } from './construction';
-import { park } from './aviation';
+import { station } from './aviation';
 import type { Gear } from './goals';
 import { LESSONS, tailor } from './lessons';
 
@@ -26,9 +25,9 @@ function base(b: Battle, side: 0 | 1) {
   const stage = stageOf(b.plan.level);
   const hq = b.hqs[side] = put('hq',0,0);
   raise(hq,stage);
-  raise(put('barracks',0,-9),stage);
-  put('tower',12,0);
-  if (stage > 1) raise(put('factory',-1.5,10.5),stage-1);
+  raise(put('barracks',0,-10.5),stage);
+  put('tower',13.5,0);
+  if (stage > 1) raise(put('factory',0,12),stage-1);
   if (b.field.sea) {
     // A yard by the water makes room for building at sea.
     const mooring = b.field.moorings[side] ?? home;
@@ -53,14 +52,30 @@ function base(b: Battle, side: 0 | 1) {
   }
   if (!side && (b.goal.type === 'survive' || b.goal.type === 'guard')) {
     // Every side of the base can come under fire here.
-    put('tower',-12,0);
-    put('tower',0,-15);
+    put('tower',-13.5,0);
+    put('tower',0,-16.5);
   }
-  put(units[3],9,-5);
-  put(units[3],11,-8);
-  put(units[0],9,4.5);
-  put(units[0],8,6.5);
-  put(units[0],10.5,6);
+  put(units[3],11,-5);
+  put(units[3],13,-8.5);
+  put(units[0],10.5,4.5);
+  put(units[0],9.5,6.5);
+  put(units[0],12,6);
+}
+
+// Power stations for whatever stands there, behind the headquarters and some
+// way apart, so that nobody hits all of them at once.
+function wire(b: Battle, side: 0 | 1, spare: number) {
+  const hq = b.hqs[side];
+  if (!hq) return;
+  const own = b.actors.filter(a => a.side === side && a.spec.size && !a.guardPost), face = b.field.facing(side);
+  let left = own.reduce((n,a) => n+drawOf(a.kind,a.tier),0)+spare-hq.spec.power-HQ_RESERVE[hq.tier-1]+HQ_RESERVE[0];
+  for (let i=0;left>0;i++) {
+    b.obstacles();
+    const p = b.grid.suggest('power',{ x:hq.x-(9+3*(i%2))*face, z:hq.z+[-7,7,0,-13,13,-3,3,9,-9][i%9]*face },side);
+    if (b.grid.footprintError(side,'power',p)) return;
+    left -= b.spawn('power',side,p.x,p.z).spec.power;
+  }
+  b.obstacles();
 }
 
 export function guard(b: Battle, kind: Kind, side: Side, p: Point, post: Point, aim: number) {
@@ -155,9 +170,9 @@ function column(b: Battle, n: number) {
 // arm of the service. A workshop that is already there is improved instead.
 function quarters(b: Battle) {
   const {field} = b, units = ROSTER[b.factions[0]], home = field.homes[0], face = field.facing(0);
-  const build = (kind: Base, near: Point, tier = 1) => {
+  const build = (kind: Base, near: Point, tier = 1, another = kind === 'tower') => {
     const old = b.actors.find(a => !a.side && a.kind === kind);
-    if (old && kind !== 'tower' && kind !== 'runway') return raise(old,Math.max(old.tier,tier));
+    if (old && !another) return raise(old,Math.max(old.tier,tier));
     b.obstacles();
     const p = b.grid.suggest(kind,near,0);
     if (b.grid.footprintError(0,kind,p)) return null;
@@ -176,10 +191,9 @@ function quarters(b: Battle) {
 function outfit(b: Battle, gear: Gear) {
   const {field,plan} = b, stage = stageOf(plan.level), units = ROSTER[b.factions[0]], late = stage > 1, {home,face,build,call,front:field2} = quarters(b);
   if (gear === 'air') {
-    build('airfield',{ x:home.x-6*face, z:home.z-11 },stage);
-    const strips = [build('runway',{ x:home.x-4*face, z:home.z+13 }),...late ? [build('runway',{ x:home.x+6*face, z:home.z+14 })] : []];
+    const works = build('airfield',{ x:home.x-6*face, z:home.z-12 },Math.max(2,stage));
     b.obstacles();
-    for (const strip of strips) if (strip) for (const bay of [-1,1]) park(b.spawn(units[10],0,strip.x,strip.z),strip,bay);
+    if (works) for (let bay=0;bay<(late ? 4 : 2);bay++) station(b.spawn(units[10],0,works.x,works.z),works,bay);
     call([9,9,...late ? [9] : []],field2);
   } else if (gear === 'navy') {
     const mooring = field.moorings[0] ?? home;
@@ -187,10 +201,10 @@ function outfit(b: Battle, gear: Gear) {
     build('shipyard',mooring,stage);
     call([12,12,13,...late ? [13] : []],mooring);
   } else if (gear === 'armour') {
-    build('factory',{ x:home.x-1.5*face, z:home.z+10.5 },Math.min(3,stage+1));
+    build('factory',{ x:home.x, z:home.z+12 },Math.min(3,stage+1));
     call(late ? [4,4,5,4,6] : [4,4,3,3],field2);
   } else if (gear === 'foot') {
-    build('barracks',{ x:home.x, z:home.z-9 },Math.min(3,stage+1));
+    build('barracks',{ x:home.x, z:home.z-10.5 },Math.min(3,stage+1));
     call(late ? [0,0,1,1,2,2,0,0] : [0,0,0,1,1,2],field2);
   } else {
     build('special',{ x:home.x-9*face, z:home.z },stage);
@@ -213,12 +227,14 @@ function lend(b: Battle, star: readonly Unit[]) {
     build(s.producer!,ship ? mooring : { x:home.x-6*face, z:home.z+(s.air ? -11 : 11) },Math.min(s.tier,stage+1));
     let group: Actor[] = [];
     if (s.group === 4) {
-      const strips = Array.from({ length:Math.ceil(n/2) },(_,i) => build('runway',{ x:home.x+(10*i-4)*face, z:home.z+13+i }));
-      b.obstacles();
-      for (const strip of strips) if (strip) for (const bay of [-1,1]) {
-        const a = b.spawn(kind,0,strip.x,strip.z);
-        park(a,strip,bay);
-        group.push(a);
+      for (let i=0;i<n;i+=BAYS) {
+        const works = build('airfield',{ x:home.x-6*face, z:home.z+(i%8 ? 12 : -12) },Math.max(2,s.tier),i > 0);
+        b.obstacles();
+        if (works) for (let bay=0;bay<Math.min(BAYS,n-i);bay++) {
+          const a = b.spawn(kind,0,works.x,works.z);
+          station(a,works,bay);
+          group.push(a);
+        }
       }
     } else group = call(Array.from({ length:n },() => roster.indexOf(kind)),ship ? mooring : front);
     for (const a of group) { a.guest = true; b.armies[0].count -= s.qs; }
@@ -251,14 +267,13 @@ function arm(b: Battle, side: 0 | 1) {
     return a;
   };
   put('yard',9,14); put('yard',9,-15);
-  put('special',-10,-3); put('barracks',1,-14); put('factory',-4,16); put('airfield',-10,9);
+  put('special',-10,-3); put('barracks',1,-14); put('factory',-4,16); const works = put('airfield',-10,9);
   if (field.moorings[side]) put('shipyard',0,0,field.moorings[side]);
-  const strips = [put('runway',-12,-13),put('runway',-14,18)];
   for (const [kind,ahead,across] of [['tower',19,-9],['tower',19,9],['bunker',22,-3],['bunker',22,4],['sam',12,-12],['sam',12,12],['sam',-3,-18],['tower',16,20]] as const) put(kind,ahead,across);
   if (field.moorings[side]) put('bastion',0,0,{ x:field.moorings[side].x+8*face, z:field.moorings[side].z });
   if (side && !b.tempo.fair) put('super',-18,2);
   b.obstacles();
-  for (const strip of strips) if (strip) for (const bay of [-1,1]) park(b.spawn(units[10],side,strip.x,strip.z),strip,bay);
+  if (works) for (let bay=0;bay<BAYS;bay++) station(b.spawn(units[10],side,works.x,works.z),works,bay);
   const call = (slots: readonly number[], at: Point) => {
     for (const [i,slot] of slots.entries()) {
       const kind = units[slot], p = b.vacancy(kind,b.paths.of(kind).snap(at),1+Math.floor(i/6)*2.4,face);
@@ -285,6 +300,7 @@ export function deploy(b: Battle) {
   if (enemyBase(b)) base(b,1);
   if (plan.star && !plan.raid) lend(b,plan.star);
   if (goal.type === 'final') { arm(b,0); arm(b,1); }
+  for (const side of [0,1] as const) wire(b,side,goal.type === 'final' ? 40 : (stage-1)*25);
   b.obstacles();
   if (enemyBase(b) && b.tempo.guard) {
     // The home guard stands in front of the headquarters.
@@ -387,16 +403,6 @@ export function judge(b: Battle, dt: number) {
     if (b.score[0] >= goal.units && b.time >= goal.seconds) b.winner = 0;
     else if (!team.length || left+b.tempo.rescue*b.camps.filter(c => !c.cleared).length < goal.units) b.winner = 1;
   }
-}
-
-export const medalsOf = (b: Battle): [boolean, boolean, boolean] => b.winner !== 0 ? [false,false,false] : b.secured?.medals ?? merits(b);
-// What a victory at this very moment is worth.
-export function merits(b: Battle): [boolean, boolean, boolean] {
-  const hq = b.hqs[0], health = hq ? hq.hp/hq.spec.hp : 0, par = parTime(b.plan), {goal} = b;
-  const left = () => b.actors.filter(a => !a.side && a.spec.speed && alive(a) && (goal.type === 'trek' || a.spec.gun)).length;
-  return [true, par ? b.time <= par : goal.type === 'escort' ? b.task!.lost < 2 : goal.type === 'guard' ? !b.task!.done : health >= .85,
-    goal.type === 'trek' ? left() >= goal.units+3 : goal.type === 'rescue' ? b.score[0]+b.task!.underway >= goal.units+2 :
-      b.plan.raid ? left() >= 5 : health >= .6];
 }
 
 // One short figure for the HUD, with the enemy's figure where there is a race.

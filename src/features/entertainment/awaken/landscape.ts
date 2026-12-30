@@ -31,7 +31,7 @@ export type Blast = Patch & { at: number };
 // A part of a wood that a shock wave lays flat `at` a moment. It comes back.
 export type Glade = { grove: Grove; patch: Patch; at: number; down: boolean };
 // How far from a blast something is still brought down by the wave.
-const holds = (b: Block) => b.tree ? [FRAIL,STURDY,FIRM][b.tree.age] : b.rock ? b.large ? STURDY : FRAIL : b.kind === 'house' || b.kind === 'wall' ? FIRM : STURDY;
+const holds = (b: Block) => b.tree ? [FRAIL,STURDY,FIRM][b.tree.age] : b.rock ? b.large ? STURDY : FRAIL : b.kind === 'house' || b.kind === 'wall' || b.kind === 'hulk' ? FIRM : STURDY;
 // Rocks up to this size are small.
 const PEBBLE = 1.6;
 // How long it takes a tree that has fallen to come back.
@@ -72,7 +72,7 @@ export class Landscape {
     this.walls = this.ruins.flatMap(r => r.patches);
     const rand = seed(start || 1);
     // Trees keep off the hills one can climb, and off the way up.
-    const free = (p: Patch) => !field.blocked(p) && !this.walls.some(w => dist2(w,p) < (p.radius+w.radius+1.6)**2) &&
+    const free = (p: Patch) => !field.blocked(p) && !field.ploughed(p,p.radius) && !this.walls.some(w => dist2(w,p) < (p.radius+w.radius+1.6)**2) &&
       !field.mounds.some(m => dist2(m,p) < (m.reach+p.radius+1)**2 && this.climbs(m,p)) && !this.ridges.some(h => dist2(h,p) < (p.radius+h.radius+.34)**2);
     for (const wood of field.woods) {
       const turn = wood.angle + (rand()-.5)*.58;
@@ -132,10 +132,10 @@ export class Landscape {
       for (const r of this.ridges) if (r.rank !== 'rock') d = Math.min(d,Math.sqrt(dist2(r,p))-r.radius+2);
       return field.wet ? Math.min(d,Math.max(0,field.bank(p.x,p.z)-(field.sea ? 3 : 0))) : d;
     };
-    for (let i=0;i<LOOKS[field.biome].flora.solo*2.4;i++) {
+    for (let i=0;i<LOOKS[field.biome].flora.solo*3.6;i++) {
       const p: Patch = { x:(rand()*2-1)*(X-5), z:(rand()*2-1)*(Z-5), radius:1.9 };
       const n = 1+Math.floor(rand()*3), turn = rand()*6.283, luck = rand();
-      if (field.blocked(p,1.2,.6) || this.nearRidge(p,4.6)) continue;
+      if (field.blocked(p,1.2,.6) || this.nearRidge(p,4.6) || field.ploughed(p,3)) continue;
       const lush = Math.max(0,1-shelter(p)/26)*.75+.25*(.5+.5*Math.sin(p.x*.047+a)*Math.cos(p.z*.066+b)), gap = 5.6+24*(1-lush)**1.5;
       if (luck > .05+lush*1.05 || spots.some(s => dist2(s,p) < Math.min(s.gap,gap)**2) ||
           this.groves.some(g => g.patches.some(q => dist2(q,p) < (q.radius+4.6)**2))) continue;
@@ -225,7 +225,7 @@ export class Landscape {
   batter(p: Point, reach: number, small: number, large: number, time: number) {
     for (const b of this.blocks) {
       const power = b.large ? large : small;
-      if (!power || !b.standing || b.lost || Math.abs(b.x-p.x) > b.radius+reach || Math.abs(b.z-p.z) > b.radius+reach || this.gap(b,p) > reach) continue;
+      if (!power || b.kind === 'hulk' || !b.standing || b.lost || Math.abs(b.x-p.x) > b.radius+reach || Math.abs(b.z-p.z) > b.radius+reach || this.gap(b,p) > reach) continue;
       b.wear += power;
       b.push = { x:b.x-p.x, z:b.z-p.z };
       this.hits++;
@@ -302,7 +302,7 @@ export class Landscape {
   sweep(p: Patch, from: number, to: number, time: number) {
     let solid: Patch[] | null = null;
     for (const b of this.blocks) {
-      if (!b.standing || b.lost) continue;
+      if (!b.standing || b.lost || b.kind === 'hulk') continue;
       const d = Math.sqrt(dist2(b,p));
       if (d < from || d >= to || d > p.radius*holds(b)) continue;
       solid ??= this.bulwarks(p);

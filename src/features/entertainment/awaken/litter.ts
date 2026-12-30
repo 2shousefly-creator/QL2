@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { X, Z, dist2, type Point } from './arsenal';
+import type { Battle } from './battle';
 import type { Landscape } from './landscape';
 import { Kit, seed } from './mesh';
 
@@ -65,8 +66,38 @@ const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: 
     m.tube(TREAD,1.25,.12,-1.2,.4,.22,11).tube(SOOT,1.25,.235,-1.2,.2,.01,11).box(RUST,-1.15,.07,.4,.9,.05,.6,.5,.06);
   } },
 ];
+// Along the fields and the beach: a length of fence, a haystack, a well and
+// a jetty. A fence breaks under the first vehicle that drives through.
+const LOG = 0x6b5236, LOG2 = 0x7f6444, HAY = 0xb99a55, HAY2 = 0x9c7f42;
+export const RAIL = 2.6;
+const farmyard = {
+  fence: (m: Kit) => {
+    for (const x of [-RAIL/2,0]) m.tube(LOG,x,.46,0,.075,.92,6);
+    m.rod(LOG2,-RAIL/2,.72,.05,RAIL/2,.7,.04,.05,5).rod(LOG,-RAIL/2,.42,-.03,RAIL/2,.4,.05,.045,5);
+  },
+  stack: (m: Kit) => {
+    m.tube(HAY2,0,.34,0,1,.68,12,1.06).tube(HAY,0,.98,0,.98,.66,12,.56).tube(HAY,0,1.46,0,.5,.36,10,.1).tube(LOG,0,1.72,0,.05,.5,5);
+  },
+  well: (m: Kit) => {
+    m.tube(0x8f897c,0,.32,0,.72,.64,12).tube(SOOT,0,.645,0,.55,.02,12).tube(0xa09a8d,0,.62,0,.76,.1,12).tube(SOOT,0,.68,0,.56,.02,12);
+    for (const s of [-1,1]) m.box(LOG,s*.7,1.05,0,.11,1.5,.11);
+    m.rod(LOG2,-.7,1.5,0,.7,1.5,0,.07,6);
+    for (const s of [-1,1]) m.box(DARKER,0,1.92,s*.34,1.9,.06,.84,0,s*.62);
+  },
+  // Laid out along +z, from the sand into the water.
+  pier: (m: Kit) => {
+    for (let i=0;i<17;i++) m.box(i%3 ? PLANK : i%2 ? DARKER : PALE,(i%4-1.5)*.03,.44,-2.4+i*.52,1.7+(i%3)*.08,.07,.47,(i%5-2)*.012);
+    for (let i=0;i<5;i++) for (const s of [-1,1]) m.tube(LOG,s*.86,.36,-1.8+i*1.95,.1,i === 4 ? 1.5 : 1,6);
+    for (const s of [-1,1]) m.box(LOG,s*.72,.37,1.75,.12,.1,8.6);
+    // A dinghy lies alongside.
+    m.plate(0x4d6a72,1.75,.16,4.1,.95,.3,2.7,1.16,.12).box(0x8a6a45,1.75,.31,4.1,.72,.02,2.2,.12);
+    for (const v of [3.5,4.6]) m.box(PALE,1.75,.35,v,.9,.05,.24,.12);
+  },
+} as const;
+type Yard = keyof typeof farmyard;
 export class Litter {
-  private readonly heaps: { mesh: T.InstancedMesh; spots: Point[] }[] = [];
+  private readonly rails: { mesh: T.InstancedMesh; spots: (Point & { turn: number })[]; down: Uint8Array } | null = null;
+  private readonly heaps: { mesh: T.InstancedMesh; spots: Point[]; soft?: Uint8Array }[] = [];
   private seen = 0;
 
   constructor(scene: T.Scene, material: T.Material, private land: Landscape) {
@@ -95,7 +126,7 @@ export class Litter {
       taken.push(p);
     };
     for (const {p,turn,wall} of found) {
-      if (taken.length > 84 || taken.some(q => dist2(q,p) < 7.5**2)) continue;
+      if (taken.length > 126 || taken.some(q => dist2(q,p) < 7.5**2)) continue;
       let kind = Math.floor(rand()*shapes.length);
       if (shapes[kind].rare && (wall || ++hulks > 4) || kind === last || again(kind,p)) kind = (kind+1)%(shapes.length-1);
       if (again(kind,p)) kind = (kind+1)%(shapes.length-1);
@@ -104,6 +135,47 @@ export class Litter {
       lay(kind,p,turn+(shapes[kind].rare ? Math.PI/2 : 0)+(rand()-.5)*.7,.92+rand()*.2);
       const side = rand() < .5 ? -1 : 1, off = shapes[kind].reach+.85, q = { x:p.x+Math.cos(turn)*side*off, z:p.z-Math.sin(turn)*side*off };
       if (rand() < .62 && feet.some(f => dist2(f,q) < (f.radius+1.3)**2) && !feet.some(f => dist2(f,q) < (f.radius+(f.wall ? .9 : .1))**2)) lay(rand() < .5 ? 0 : 2,q,rand()*TAU,.72+rand()*.2);
+    }
+    // The farms, with gaps in their fences.
+    const yards: Record<Yard, (Point & { turn: number })[]> = { fence:[], stack:[], well:[], pier:[...field.piers] };
+    const clear = (p: Point) => !field.roads.some(r => r.points.some(q => dist2(q,p) < (r.width+1.1)**2)) && !feet.some(q => dist2(q,p) < (q.radius+.7)**2) && !land.wooded(p.x,p.z) && !land.trees.some(t => dist2(t,p) < 1.4**2);
+    for (const f of field.farms) {
+      const sin = Math.sin(f.turn), cos = Math.cos(f.turn), at = (u: number, v: number) => ({ x:f.x+u*cos+v*sin, z:f.z-u*sin+v*cos });
+      const side = (long: number, off: number, across: boolean, skip: number) => {
+        const n = Math.round(long/RAIL);
+        for (let i=0;i<n;i++) {
+          const run = (i-(n-1)/2)*RAIL, p = across ? at(off,run) : at(run,off);
+          if (i === skip || rand() < .1 || !clear(p)) continue;
+          yards.fence.push({ ...p, turn:f.turn+(across ? Math.PI/2 : 0)+(rand()-.5)*.05 });
+        }
+      };
+      side(f.wide+1.6,-f.deep/2-.8,false,Math.floor(rand()*4)); side(f.wide+1.6,f.deep/2+.8,false,1);
+      side(f.deep+1.6,-f.wide/2-.8,true,-1); side(f.deep+1.6,f.wide/2+.8,true,Math.floor(rand()*3));
+      for (const [kind,u,v] of [['stack',.5,-.62],['well',-.72,-.5]] as const) {
+        const p = at(f.wide*u+(kind === 'stack' ? 2.6 : 0),f.deep*v-(kind === 'stack' ? 1.8 : 1.6));
+        if (clear(p) && rand() < .8) yards[kind].push({ ...p, turn:rand()*TAU });
+      }
+    }
+    for (const kind of Object.keys(farmyard) as Yard[]) {
+      const spots = yards[kind];
+      if (!spots.length) continue;
+      const kit = new Kit();
+      farmyard[kind](kit);
+      const mesh = new T.InstancedMesh(kit.geometry(),material,spots.length);
+      spots.forEach((p,k) => {
+        o.position.set(p.x,.02,p.z);
+        o.rotation.set(0,p.turn,0);
+        o.scale.setScalar(kind === 'stack' ? .85+rand()*.35 : 1);
+        o.updateMatrix();
+        mesh.setMatrixAt(k,o.matrix);
+        mesh.setColorAt(k,tint.setScalar(.8+rand()*.3));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+      if (kind === 'pier') this.heaps.push({ mesh, spots });
+      else if (kind === 'fence') this.rails = { mesh, spots, down:new Uint8Array(spots.length) };
+      else this.heaps.push({ mesh, spots, soft:new Uint8Array(spots.length) });
     }
     lots.forEach(({spots,turns,sizes,shades},i) => {
       if (!spots.length) return;
@@ -125,12 +197,37 @@ export class Litter {
     });
   }
 
+  // A few of the fences are looked at in every frame. Whoever has tracks or
+  // wheels goes straight through, and a building takes their place for good.
+  private turn = 0;
+  private trample(b: Battle) {
+    const o = new T.Object3D(), all = [this.rails && { ...this.rails, soft:this.rails.down }, ...this.heaps].filter(h => h?.soft) as { mesh: T.InstancedMesh; spots: (Point & { turn?: number })[]; soft: Uint8Array }[];
+    const part = this.turn = (this.turn+1)%12;
+    const near = b.actors.filter(a => !a.spec.air && (a.spec.size || a.spec.group > 0 && a.spec.speed) && a.hp > 0);
+    for (const {mesh,spots,soft} of all) for (let i=part;i<spots.length;i+=12) {
+      if (soft[i] === 2) continue;
+      const p = spots[i], fence = soft === this.rails?.down;
+      for (const a of near) {
+        const gap = a.spec.size ? a.radius+.5 : a.radius+.55;
+        if (Math.abs(a.x-p.x) > gap || Math.abs(a.z-p.z) > gap || !a.spec.size && (soft[i] || !fence)) continue;
+        soft[i] = a.spec.size ? 2 : 1;
+        o.position.set(p.x+Math.sin(a.yaw)*.5,a.spec.size ? -9 : .05,p.z+Math.cos(a.yaw)*.5);
+        o.rotation.set(1.42*(Math.cos(a.yaw-(p.turn ?? 0)) < 0 ? -1 : 1),(p.turn ?? 0)+(i%5-2)*.12,0,'YXZ');
+        o.updateMatrix();
+        mesh.setMatrixAt(i,o.matrix);
+        mesh.instanceMatrix.needsUpdate = true;
+        break;
+      }
+    }
+  }
+
   // Nothing of it is left where a superweapon has struck.
-  update() {
+  update(b: Battle) {
+    this.trample(b);
     const {blasts} = this.land, none = new T.Matrix4().makeScale(0,0,0);
     if (this.seen === blasts.length) return;
     this.seen = blasts.length;
-    for (const {mesh,spots} of this.heaps) {
+    for (const {mesh,spots} of [...this.heaps,...this.rails ? [this.rails] : []]) {
       spots.forEach((p,i) => { if (blasts.some(b => dist2(b,p) < (b.radius*1.2)**2)) mesh.setMatrixAt(i,none); });
       mesh.instanceMatrix.needsUpdate = true;
     }

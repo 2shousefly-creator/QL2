@@ -57,7 +57,7 @@ export class Commander {
   // Where the superweapon would hit if it was fired now.
   get strike() {
     const a = this.mode === 'skill' ? this.caster : undefined, p = this.aimPoint;
-    return a?.kind === 'super' && p ? { x:p.x, z:p.z, radius:skillRadius(a), space:a.faction === 'ld' } : null;
+    return a?.kind === 'super' && p ? { x:p.x, z:p.z, radius:skillRadius(a) } : null;
   }
 
   activate() {
@@ -405,7 +405,7 @@ export class Commander {
     }
   }
 
-  // Fighters on the runway, fuelled and ready to go.
+  // Fighters on their stands, fuelled and ready to go.
   get jets() { return this.b.actors.filter(a => !a.side && a.spec.group === 4 && waiting(a)); }
   // Each touch adds a fighter to the flight or takes it out again.
   pickJet(a: Actor) {
@@ -419,7 +419,7 @@ export class Commander {
     const n = this.selected.filter(bringHome).length;
     if (!n) return;
     this.marker = null;
-    this.b.notify(n+' tiêm kích quay về Sân Bay');
+    this.b.notify(n+' tiêm kích quay về xưởng');
     this.audio.ping();
     this.refresh();
   }
@@ -440,7 +440,7 @@ export class Commander {
     if (shop) this.train(kind,shop);
   }
   // The superweapon that takes the next order for a shot.
-  get silo() { return this.b.actors.find(a => !a.side && a.kind === 'super' && ready(a)); }
+  get silo() { return this.b.actors.find(a => !a.side && a.kind === 'super' && ready(a) && !a.dark) ?? this.b.actors.find(a => !a.side && a.kind === 'super' && ready(a)); }
   arm() {
     const a = this.silo;
     if (!a) return;
@@ -683,6 +683,14 @@ export class Commander {
       const score = a.landed ? d - 1 : targeting && a.side ? d - .15 : d;
       if (d < 1 && score < best) { best = score; closest = a; }
     }
+    // Buildings somebody has seen before can be sent for as well, from what
+    // the map remembers of them.
+    if (!closest && targeting) for (const {actor:a} of this.b.recon.buildings.values()) {
+      if (!a.side || this.b.lit(a)) continue;
+      const w = Math.max(14,(a.radius+.16)*view.scale), h = Math.max(14,(a.radius*SIN+a.spec.height*.34)*view.scale);
+      const d = ((view.screenX(a.x)-cursor.x)/w)**2+((view.screenY(a.z,a.spec.height*.43)-cursor.y)/h)**2;
+      if (d < 1 && d < best) { best = d; closest = this.b.actors.find(u => u.id === a.id) ?? a; }
+    }
     return closest;
   }
 
@@ -699,12 +707,14 @@ export class Commander {
       if (found && !found.side && found.spec.speed) this.recruit([found]); else this.cancel();
       return;
     }
-    if (this.pressedEnemy && !this.army) return;
+    if (this.pressedEnemy && !this.army || found && !visible(found) && !this.army) return;
     if (this.army && found?.side && !this.menu && !this.placement &&
         (!this.mode || this.mode === 'box')) {
       // The target may have moved under the pointer between press and
       // release. A lost target must not turn the tap into a new selection.
       if (alive(found) && visible(found)) this.order(found,found);
+      // Known from earlier, and perhaps no longer there. They will see.
+      else if (this.b.recon.buildings.has(found.id)) { if (this.b.actors.includes(found)) this.order(found,found); else this.order(found,null,true); }
       return;
     }
     if (this.menu || this.mode === 'box') { this.cancel(); return; }

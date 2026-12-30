@@ -1,126 +1,154 @@
-"""Air works: camouflaged hangar, control tower and a marked helipad."""
+"""Air works with two broad runways on which the fighters park.
+
+Everything is laid out in metres of the game: the plot is 12 m wide and the
+building takes up 85 % of it. The middle of each runway runs along x = +-2.45
+and it carries two lanes, 1.04 m to either side. The four jets stand on them in a
+row right in front of the hangars at z = -.65, noses out, each with a clear way
+out of its own. `aviation.ts` knows these places. The
+runways are the first upgrade, so nothing of the body stands where they come to
+lie.
+"""
 from yard import *
 
+K = 1 / .861
 arched = material('arched', 0x7f8559, .6, ribs=('Z', .2, .5), streaks=.4, wear=.4, camo=0x958455, camo_scale=.6, dust=.35, grime=.4, noise_scale=2, reach=.7)
-apron = material('apron', 0x77726a, .93, blocks=1.1, dust=.5, grime=.45, noise_scale=1.7, reach=.8)
-belly = material('belly', 0x9a8c66, .6, wear=.5, dust=.1)
+apron = material('apron', 0x7f7464, .94, blocks=1.1, dust=.6, grime=.5, noise_scale=1.7, reach=.8)
+line = material('line', 0xd9d3bd, .8, dust=.3, wear=.5, bare=0x7a746a)
 glass = KC.glass()
 
-if __name__ == '__main__':
-    group('body')
-    solid([(s * x, y, t * z) for s in both for t in both for x, z in ((4.42, 3.8), (3.8, 4.42)) for y in (0, .1)], apron, .03)
-    # Hangar arch across the rear.
-    cx, B, F, r = -1.35, -4.05, -.55, 2.55
-    n = 14
-    arc = lambda q, z: [(cx + q * math.cos(math.pi * i / n), .12 + q * .98 * math.sin(math.pi * i / n), z) for i in range(n + 1)]
-    surface([arc(r, B), arc(r, F), arc(r - .1, F), arc(r - .1, B)], arched)
-    for k, z in enumerate((B, (B + F) / 2 - .6, (B + F) / 2 + .6, F)):
+
+def vault(cx, r, z0, z1, h=.92, n=14):
+    """Half-round hangar of corrugated plate with ribs, open at the front."""
+    arc = lambda q, z: [(cx + q * math.cos(math.pi * i / n), .12 + q * h * math.sin(math.pi * i / n), z) for i in range(n + 1)]
+    surface([arc(r, z0), arc(r, z1), arc(r - .09, z1), arc(r - .09, z0)], arched)
+    for z in (z0, (z0 + z1) / 2, z1):
         for i in range(n):
             a, b = math.pi * i / n, math.pi * (i + 1) / n
-            solid([(cx + q * math.cos(t), .12 + q * .98 * math.sin(t), z + d) for q in (r - .02, r + .08) for t in (a, b) for d in (-.08, .08)], red if k in (0, 3) else plain)
-    solid([(cx + (r - .1) * math.cos(math.pi * i / 12), .12 + (r - .1) * .96 * math.sin(math.pi * i / 12), B + .1 + d) for i in range(13) for d in (-.05, .05)], concrete)
-    solid([(cx + (r - .14) * math.cos(math.pi * i / 12), .12 + (r - .14) * .96 * math.sin(math.pi * i / 12), F - .9 + d) for i in range(13) for d in (-.03, .03)], hole)
+            solid([(cx + q * math.cos(t), .12 + q * h * math.sin(t), z + d) for q in (r - .02, r + .07) for t in (a, b) for d in (-.07, .07)], red if z == z1 else plain)
+    solid([(cx + (r - .08) * math.cos(math.pi * i / 12), .12 + (r - .08) * h * math.sin(math.pi * i / 12), z0 + .08 + d) for i in range(13) for d in (-.04, .04)], concrete)
+    solid([(cx + (r - .12) * math.cos(math.pi * i / 12), .12 + (r - .12) * h * math.sin(math.pi * i / 12), z1 - .9 + d) for i in range(13) for d in (-.03, .03)], hole)
     for s in both:
-        # Sliding doors parked at the sides, lamps inside.
-        solid([(cx + s * x, y, F + d) for d in (.1, .18) for x, y in ((1.35, .1), (2.45, .1), (1.35, 2.05), (2.3, 1.1))], panels, .015)
-        solid([(cx + s * x, y, F + d) for d in (.18, .21) for x, y in ((1.42, .5), (2.2, .5), (1.42, .72), (2.16, .72))], hazard)
-        box(cx + s * .7, 1.95, F - .5, .5, .06, .08, warm)
-        floodlight(cx + s * 1.5, 2.5, F + .16)
-    box(cx, .11, F + .3, 4.6, .03, .5, hazard)
-    # A gunship under repair, nose out of the hangar.
-    with placed(cx, .28, F - .1, scale=.92):
-        loft([(1.62, 0, .5, .05, .05), (1.52, 0, .5, .15, .13), (1.25, 0, .52, .24, .21), (.85, 0, .57, .29, .29), (.3, 0, .64, .33, .38), (-.35, 0, .69, .33, .4), (-.8, 0, .74, .26, .32)], paint, 14, 2.6)
-        loft([(1.34, 0, .62, .06, .05), (1.1, 0, .72, .235, .19), (.72, 0, .78, .13, .15)], glass, 12, 2.1)
-        loft([(.76, 0, .86, .08, .08), (.46, 0, .92, .245, .2), (.12, 0, .93, .12, .14)], glass, 12, 2.1)
-        for s in both:
-            loft([(.32, s * .26, 1.0, .1, .1), (.2, s * .27, 1.0, .15, .15), (-.6, s * .27, .98, .12, .12)], plain if s < 0 else rust, 10, 2.6)
-            solid([(s * x, y, z) for x, y, z in ((.28, .66, .22), (.28, .72, .22), (.28, .66, -.32), (.28, .72, -.32), (1.14, .57, .08), (1.14, .61, .08), (1.14, .57, -.26), (1.14, .61, -.26))], paint)
-            cyl((s * .4, .0, .34), (s * .49, .0, .34), .13, rubber, n=12)
-        cyl((0, 1.1, 0), (0, 1.5, 0), .06, steel, n=8)
-        box(0, 1.5, 0, .3, .08, .3, dark, .02)
-    for s in both:
-        with placed(cx + s * 1.1, .1, F + .2):
-            for x in (-.2, .2):
-                for z in (-.24, .24):
-                    cyl((x, 0, z), (x, .75, z), .022, yellow, n=4)
-            box(0, .77, 0, .5, .04, .6, wood, .008)
-    # Control tower at the right rear.
-    tx, tz = 2.85, -2.7
-    solid([(tx + s * x, y, tz + t * x) for s in both for t in both for x, y in ((.78, .1), (.62, 2.2))], concrete, .04)
-    box(tx, .62, tz + .72, .5, .95, .1, panels, .015)
-    for i in range(3):
-        box(tx, 1.2 + i * .42, tz + .7 - i * .045, .3, .18, .05, warm if i == 1 else window)
-    box(tx, 2.24, tz, 1.75, .12, 1.75, concrete, .03)
-    railing([(tx - .82, 2.3, tz + .82), (tx + .82, 2.3, tz + .82), (tx + .82, 2.3, tz - .82)], .24, .4)
-    solid([(tx + s * x, y, tz + t * x) for s in both for t in both for x, y in ((.5, 2.28), (.64, 2.86))], window)
-    for s in both:
-        for t in both:
-            solid([(tx + s * (x + d), y, tz + t * (x + d)) for d in (0, .05) for x, y in ((.49, 2.28), (.63, 2.86))] + [(tx + s * (x - .07), y, tz + t * (x + .03)) for x, y in ((.5, 2.28), (.64, 2.86))], plain)
-    solid([(tx + s * x, y, tz + t * x) for s in both for t in both for x, y in ((.82, 2.86), (.82, 2.96), (.6, 3.08))], red, .02)
-    cyl((tx + .4, 3.05, tz - .3), (tx + .42, 4.3, tz - .34), .02, dark, .008, n=5)
-    dish(tx - .28, 3.42, tz - .2, .3, yaw=.5, pitch=.5)
-    ladder(tx + .5, tz - .84, .1, 2.2)
-    # Two workshop stacks behind the hangar.
-    for x, h in ((1.62, 3.3), (2.1, 2.85)):
-        cyl((x, .1, -3.95), (x, h, -3.95), .17, rust if h < 3 else steel, .14, n=12)
-        for y in (1.2, h - .5, h - .14):
-            cyl((x, y, -3.95), (x, y + .1, -3.95), .2, red if y > 2 else dark, n=12)
-        cyl((x, h - .02, -3.95), (x, h + .01, -3.95), .115, hole, n=10)
-    # Helipad: raised disc, ring and H, edge lights.
-    px, pz, R = .95, 2.15, 1.95
-    cyl((px, .1, pz), (px, .19, pz), R + .1, asphalt, R + .02, n=32)
-    for k in range(32):
-        a, b = k * TAU / 32, (k + 1) * TAU / 32
-        solid([(px + q * math.sin(t), y, pz + q * math.cos(t)) for q in (R - .34, R - .2) for t in (a, b) for y in (.185, .2)], yellow)
-    for s in both:
-        box(px + s * .46, .196, pz, .2, .014, 1.7, panels_plain)
-    box(px, .196, pz, .8, .014, .22, panels_plain)
-    for k in range(8):
-        a = k * TAU / 8 + .2
-        cyl((px + (R + .02) * math.sin(a), .19, pz + (R + .02) * math.cos(a)), (px + (R + .02) * math.sin(a), .29, pz + (R + .02) * math.cos(a)), .055, lamp if k % 2 else KC.amber(), .03, n=8)
-    # Fuel bowser, rockets on a dolly, windsock, bags.
-    with placed(-2.7, .1, 2.6, yaw=.35):
-        box(0, .3, 0, .62, .14, 1.7, dark, .02)
-        cyl((0, .66, -.72), (0, .66, .28), .33, panels_plain, n=16, bevel=.03)
-        for z in (-.5, .05):
-            cyl((0, .66, z - .03), (0, .66, z + .03), .345, red, n=16)
-        solid([(s * .32, y, z) for s in both for y, z in ((.3, .36), (.3, .92), (.7, .9), (.95, .7), (.95, .36))], paint, .025)
-        panel([(-.27, .7, .905), (.27, .7, .905), (.25, .92, .73), (-.25, .92, .73)], glass, .02)
-        for s in both:
-            for z in (-.58, -.2, .62):
-                cyl((s * .24, .19, z), (s * .38, .19, z), .19, rubber, n=12, bevel=.02)
-    with placed(3.6, .1, .1, yaw=-.2):
-        box(0, .2, 0, .6, .06, 1.1, yellow, .01)
-        for s in both:
-            for z in (-.36, .36):
-                cyl((s * .28, .1, z), (s * .34, .1, z), .1, rubber, n=10)
-        for i in range(3):
-            x = -.2 + i * .2
-            cyl((x, .3, -.55), (x, .3, .4), .075, canvas, n=9)
-            cyl((x, .3, .4), (x, .3, .62), .075, red, .01, n=9)
-    cyl((-4.0, .1, .5), (-4.0, 1.9, .5), .03, steel, n=6)
-    cyl((-4.0, 1.82, .5), (-3.35, 1.72, .62), .16, red, .07, n=10)
-    sandbags([(-4.1, 2.9), (-4.05, 4.0), (-3.0, 4.1)], 3, seed=5)
-    crate(-3.9, .1, 1.5, .5, .36, .46, .1)
-    barrel(-3.95, .1, 2.05, red)
-    barrel(-3.62, .1, 1.95, plain)
+        box(cx + s * r * .45, .12 + r * h * .7, z1 - .55, .34, .06, .08, warm)
+        # Doors pushed aside.
+        solid([(cx + s * r * x, y, z1 + d) for d in (.08, .15) for x, y in ((.72, .1), (1.02, .1), (.72, r * h * .72), (.96, r * h * .4))], panels, .012)
 
-    group('tier2')
-    # Workshop lean-to and a floodlight mast over the pad.
-    solid([(cx - 2.62 + x, y, z) for x, y in ((-.42, .1), (.3, .1), (.3, 1.5), (-.42, 1.15)) for z in (-3.8, -1.0)], sheet, .02)
-    solid([(cx - 2.62 + x, y, z) for x, y in ((-.5, 1.13), (-.5, 1.2), (.35, 1.6), (.35, 1.53)) for z in (-3.9, -.9)], red)
-    cyl((3.9, .1, 3.9), (3.9, 2.8, 3.9), .06, steel, .04, n=8)
-    box(3.8, 2.8, 3.8, .7, .1, .1, dark, .01, yaw=.78)
-    for s in both:
-        floodlight(3.8 + s * .2, 2.68, 3.8 - s * .2, math.pi * 1.25)
-    group('tier3')
-    # Roof radar on the hangar and long banners.
-    solid([(cx + s * x, y, -2.3 + z) for s in both for x, y in ((.7, 2.5), (.6, 2.85)) for z in (-.6, .6)], panels, .03)
-    cyl((cx, 2.85, -2.3), (cx, 3.15, -2.3), .1, dark, n=10)
-    cloth_sheet([[(cx + 1.0 * t, 3.45 + v * .28, -2.3 - .1 + .2 * t * t) for t in np.linspace(-1, 1, 9)] for v in (-1, 0, 1)], panels_plain, (0, 0, -.05))
-    for t in np.linspace(-1, 1, 6):
-        box(cx + 1.0 * t, 3.45, -2.38 + .2 * t * t, .03, .6, .03, dark)
-    banner(tx - .4, 2.1, tz + .74, .3, .9)
-    banner(tx + .4, 2.1, tz + .74, .3, .9)
+
+if __name__ == '__main__':
+    with placed(scale=K):
+        group('body')
+        solid([(s * x, y, t * z) for s in both for t in both for x, z in ((5.08, 4.4), (4.4, 5.08)) for y in (0, .1)], apron, .03)
+        # Two hangars, each as wide as its runway.
+        for s in both:
+            vault(s * 2.45, 2.06, -4.85, -2.35, .74, 18)
+            box(s * 2.45, .115, -2.14, 3.7, .02, .28, hazard)
+            floodlight(s * 1.5, 1.6, -2.2)
+            floodlight(s * 3.4, 1.6, -2.2)
+        # The control tower rises behind them.
+        ty = -4.2
+        solid([(s * x, y, ty + t * x) for s in both for t in both for x, y in ((.5, .1), (.44, 2.7))], concrete, .03)
+        for i in range(3):
+            box(0, 1.5 + i * .42, ty + .47 - i * .01, .26, .18, .06, warm if i == 1 else window)
+        box(0, 2.74, ty, 1.4, .1, 1.4, concrete, .025)
+        railing([(-.66, 2.79, ty + .66), (.66, 2.79, ty + .66), (.66, 2.79, ty - .66)], .2, .36)
+        solid([(s * x, y, ty + t * x) for s in both for t in both for x, y in ((.4, 2.78), (.54, 3.28))], window)
+        for s in both:
+            for t in both:
+                solid([(s * (x + d), y, ty + t * (x + d)) for d in (0, .04) for x, y in ((.39, 2.78), (.53, 3.28))] + [(s * (x - .06), y, ty + t * (x + .02)) for x, y in ((.4, 2.78), (.54, 3.28))], plain)
+        solid([(s * x, y, ty + t * x) for s in both for t in both for x, y in ((.7, 3.28), (.7, 3.37), (.5, 3.48))], red, .02)
+        cyl((.3, 3.45, ty - .2), (.32, 4.5, ty - .24), .018, dark, .008, n=5)
+        dish(-.2, 3.74, ty - .1, .24, yaw=.5, pitch=.5)
+        # A lean-to with stacks on one flank of the hangars, tanks on the other.
+        solid([(x, y, z) for x, y in ((4.55, .08), (4.98, .08), (4.98, .95), (4.55, 1.1)) for z in (-4.8, -2.5)], concrete, .02)
+        for z, h in ((-4.45, 2.5), (-4.0, 2.1)):
+            cyl((4.76, .9, z), (4.76, h, z), .13, rust if h < 2.4 else steel, .11, n=12)
+            for y in (h - .4, h - .1):
+                cyl((4.76, y, z), (4.76, y + .08, z), .155, red, n=12)
+            cyl((4.76, h - .02, z), (4.76, h + .01, z), .09, hole, n=10)
+        fan(4.76, 1.08, -3.1, .16)
+        for i in range(4):
+            cyl((-4.76, .1, -4.5 + i * .6), (-4.76, 1.0, -4.5 + i * .6), .2, plain if i % 2 else red, n=14, bevel=.03)
+            cyl((-4.76, .6, -4.5 + i * .6), (-4.76, .66, -4.5 + i * .6), .212, steel, n=14)
+        # A round pad for helicopters on the open ground in front.
+        cyl((0, .09, 1.5), (0, .112, 1.5), 2.0, asphalt, n=36)
+        for k in range(32):
+            a, b = k * TAU / 32, (k + 1) * TAU / 32
+            solid([(q * math.sin(t), y, 1.5 + q * math.cos(t)) for q in (1.66, 1.8) for t in (a, b) for y in (.11, .118)], yellow)
+        for s in both:
+            box(s * .46, .114, 1.5, .2, .01, 1.7, line)
+        box(0, .114, 1.5, .8, .01, .22, line)
+
+        group('tier2')
+        for s in both:
+            x = s * 2.45
+            box(x, .15, 1.45, 4.2, .1, 7.1, asphalt, .012)
+            for t in both:
+                box(x + t * 1.98, .204, 1.45, .06, .01, 6.9, line)
+                # Lamps along both edges.
+                for i in range(8):
+                    cyl((x + t * 2.06, .19, -1.7 + i * .93), (x + t * 2.06, .27, -1.7 + i * .93), .042, KC.amber() if i % 2 else lamp, .025, n=8)
+            # The line between the two lanes, and the threshold at the open end.
+            for i in range(9):
+                box(x, .204, -1.65 + i * .7, .06, .01, .4, line)
+            for i in range(11):
+                box(x - 1.65 + i * .33, .204, 4.6, .16, .01, .58, line)
+            for t, z in ((-1, -.65), (1, -.65)):
+                lane = x + s * t * 1.04
+                # Chevrons point the way out of each lane.
+                for i in range(2):
+                    for q in both:
+                        solid([(lane + q * a, y, 3.98 - i * .3 + b) for a, b in ((0, .12), (0, -.02), (.36, -.1), (.36, -.24)) for y in (.2, .21)], yellow)
+                # Where the jet comes to rest: a T for the nose wheel, a corner behind each wing.
+                box(lane, .204, z + .1, .05, .01, 1.5, yellow)
+                box(lane, .204, z + .87, .62, .01, .06, yellow)
+                for q in both:
+                    box(lane + q * .74, .204, z - 1.12, .32, .01, .05, yellow)
+                    box(lane + q * .88, .204, z - .94, .05, .01, .4, yellow)
+            # A low blast wall along the outer edge.
+            for i in range(5):
+                z = -1.45 + i * 1.3
+                box(s * 4.88, .36, z, .16, .52, 1.12, concrete, .02, top=.8)
+                box(s * 4.88, .64, z, .18, .05, 1.14, red if i % 2 == 0 else plain, .01)
+        # A bowser and a dolly of rockets wait between the runways.
+        with placed(0, .1, -1.05):
+            box(0, .22, 0, .4, .1, 1.3, dark, .02)
+            cyl((0, .46, -.58), (0, .46, .2), .22, panels_plain, n=16, bevel=.025)
+            cyl((0, .46, -.22), (0, .46, -.16), .23, red, n=16)
+            solid([(s * .2, y, z) for s in both for y, z in ((.22, .28), (.22, .7), (.5, .68), (.68, .54), (.68, .28))], paint, .02)
+            panel([(-.17, .5, .685), (.17, .5, .685), (.155, .65, .56), (-.155, .65, .56)], glass, .02)
+            for s in both:
+                for z in (-.42, .46):
+                    cyl((s * .14, .13, z), (s * .24, .13, z), .13, rubber, n=12, bevel=.02)
+        with placed(0, .1, 1.05):
+            box(0, .18, 0, .42, .05, .9, yellow, .01)
+            for s in both:
+                for z in (-.28, .28):
+                    cyl((s * .18, .09, z), (s * .24, .09, z), .09, rubber, n=10)
+            for i in range(3):
+                x = -.14 + i * .14
+                cyl((x, .26, -.45), (x, .26, .3), .055, canvas, n=9)
+                cyl((x, .26, .3), (x, .26, .48), .055, red, .01, n=9)
+        cyl((0, .1, 4.7), (0, 1.5, 4.7), .025, steel, n=6)
+        cyl((0, 1.44, 4.7), (.5, 1.36, 4.8), .13, red, .055, n=10)
+        for i in range(3):
+            barrel(0, .1, 2.2 + i * .34, red if i % 2 else plain, .32, .12)
+        with placed(0, .1, 0):
+            sandbags([(-.24, 3.75), (.24, 3.75)], 2, .9, seed=5)
+
+        group('tier3')
+        # A radar on the roof, masts with lights, nets over the flanks.
+        for s in both:
+            a, b = s * 5.0, s * 4.2
+            canopy(((a, 1.3, -2.6), (b, 1.95, -2.75), (b, 1.95, -4.4), (a, 1.3, -4.6)), .12, 6)
+            cyl((s * 4.9, .1, 4.86), (s * 4.9, 2.5, 4.86), .05, steel, .035, n=8)
+            box(s * 4.8, 2.5, 4.78, .6, .08, .08, dark, .01, yaw=s * .78)
+            for t in both:
+                floodlight(s * 4.8 + t * .17, 2.4, 4.78 - s * t * .17, math.pi - s * .78)
+            banner(s * .28, 2.68, ty + .74, .22, .8)
+            solid([(s * 2.45 + x, y, -3.6 + z) for x, y in ((-.55, 1.58), (.55, 1.58), (.42, 1.86), (-.42, 1.86)) for z in (-.45, .45)], panels, .02)
+        cyl((2.45, 1.84, -3.6), (2.45, 2.12, -3.6), .08, dark, n=10)
+        cloth_sheet([[(2.45 + .8 * t, 2.36 + v * .24, -3.68 + .16 * t * t) for t in np.linspace(-1, 1, 9)] for v in (-1, 0, 1)], panels_plain, (0, 0, -.05))
+        for t in np.linspace(-1, 1, 6):
+            box(2.45 + .8 * t, 2.36, -3.75 + .16 * t * t, .025, .5, .025, dark)
+        fan(-2.45, 1.84, -3.6, .22)
     models = bake('kc-airfield', 1024)
-    portrait('kc-airfield', models, yaw=.5, pitch=.6)
+    portrait('kc-airfield', models, yaw=.5, pitch=.62)

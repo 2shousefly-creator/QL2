@@ -1,6 +1,6 @@
 """What the war has left standing: cover for whoever gets there first.
 
-`python ruins.py house|wall|wreck|crates` bakes one of them. Their footprints
+`python ruins.py house|wall|wreck|crates|shed|hulk` bakes one of them. Their footprints
 follow RUINS in fields.ts.
 """
 import random
@@ -171,8 +171,94 @@ def crates():
         chunk(jit(6.2), .1, .6 + roll.random() * .75, .08 + roll.random() * .12, roll.choice([wood, rubble, rust]))
 
 
+board = material('storeboard', 0x86663f, .92, ribs=('X', .24, .35), dust=.35, grime=.75, noise_scale=3, streaks=.6, wear=.5, bare=0xa58a63, edge=.05, reach=.6, occlusion=1.3)
+tin = material('tinroof', 0x7d7468, .7, ribs=('X', .2, .7), streaks=.9, wear=.8, bare=0x8d4c2c, dust=.35, grime=.6, noise_scale=1.4, reach=.6)
+hull = material('hulkplate', 0x6a4433, .85, streaks=1, wear=.8, bare=0x9a5631, dust=.2, grime=.8, noise_scale=1.5, edge=.05, reach=.7)
+coaster = material('coaster', 0x5f7470, .8, streaks=.9, wear=.9, bare=0x8a4c2e, dust=.3, grime=.7, noise_scale=1.4, edge=.06, reach=.7)
+weed = material('weed', 0x3d4a34, .95, grime=.9, noise_scale=4)
+
+
+def shed():
+    """A store of planks on short posts, still in use."""
+    group('body')
+    w, d, h = 5.3, 2.9, 1.9
+    for x in (-2.4, -.8, .8, 2.4):
+        for z in (-1.25, 1.25):
+            box(x, .15, z, .3, .34, .3, stone, .03)
+    box(0, .36, 0, w, .16, d, beam, .02)
+    for s in both:
+        box(0, .44 + h / 2, s * (d / 2 - .08), w - .1, h, .1, board, .01)
+        # Boards that somebody nailed on later.
+        for i in range(5):
+            box(-2.1 + i * 1.05 + jit(.3), .44 + h * (.3 + roll.random() * .5), s * (d / 2 - .01), .9, .2, .05, wood, .01, roll=jit(.3))
+    for s in both:
+        solid([(s * (w / 2 - .06 + t), y, z) for t in (-.06, .06) for y, z in ((.44, -d / 2 + .1), (.44, d / 2 - .1), (.44 + h, -d / 2 + .1), (.44 + h, d / 2 - .1), (.44 + h + .78, 0))], board, .01)
+    for x in (-w / 2 + .05, 0, w / 2 - .05):
+        for s in both:
+            box(x, .44 + h / 2, s * (d / 2 - .02), .16, h + .04, .16, beam, .015)
+    # The roof: sheets of tin, one of them slipped.
+    for s in both:
+        for i in range(4):
+            slip = .22 if s > 0 and i == 2 else 0
+            with placed(-2.16 + i * 1.44 + jit(.06), .44 + h + .42 - slip * .5, s * (.86 + slip), 0, 1, s * .5, slip * .3):
+                box(0, .07, 0, 1.5, .05, 2.1, tin, .008)
+    cyl((-w / 2 - .25, .44 + h + .9, 0), (w / 2 + .25, .44 + h + .9, 0), .09, rust, n=8)
+    # The door towards the road stands open.
+    box(.5, .44 + .72, d / 2 + .0, 1.15, 1.44, .08, hole)
+    box(1.62, .44 + .72, d / 2 + .42, .06, 1.42, 1.0, board, .01, yaw=.42)
+    box(.5, .24, d / 2 + .45, 1.4, .1, .8, wood, .02, pitch=.32)
+    crate(-1.6, 0, d / 2 + .5, .66, .6, .66, .2)
+    crate(-2.3, 0, d / 2 + .42, .5, .46, .5, -.3)
+    barrel(2.25, 0, d / 2 + .45, rust, .6, .21)
+    for i in range(5):
+        cyl((-w / 2 - .34 - .02 * (i % 2), .14 + i * .19, -1.1 + (i % 2) * .1), (-w / 2 - .34, .14 + i * .19, 1.0), .11, wood, n=8)
+    for _ in range(10):
+        a = roll.random() * TAU
+        chunk(math.cos(a) * 2.9, .06, math.sin(a) * 1.9, .09 + roll.random() * .12, roll.choice([wood, stone, rubble]))
+
+
+def hulk():
+    """A coaster that broke its back on the rocks, listing to one side. The
+    waterline is y = 0."""
+    group('body')
+    with placed(0, -.35, .1, 0, 1, .06, -.24):
+        ribs = [(-5.3, .95, 1.5), (-4.2, 1.35, 1.35), (-2, 1.5, 1.2), (.5, 1.5, 1.15), (2.6, 1.32, 1.3), (4.3, .78, 1.6), (5.5, .08, 1.95)]
+        for (z1, w1, h1), (z2, w2, h2) in zip(ribs, ribs[1:]):
+            solid([(s * w, y, z) for s in both for z, w, h in ((z1, w1, h1), (z2, w2, h2)) for w, y in ((w, h), (w * .8, -.3))], hull, .03)
+            for s in both:
+                box(s * (w1 + w2) / 2, (h1 + h2) / 2 + .14, (z1 + z2) / 2, .07, .34, z2 - z1 + .02, coaster, .01, yaw=math.atan2(s * (w2 - w1), z2 - z1), pitch=-math.atan2(h2 - h1, z2 - z1))
+        # Two holds, one without its hatch, with the deck rusted through.
+        box(0, 1.26, -.55, 1.7, .22, 1.7, coaster, .03)
+        box(0, 1.36, -.55, 1.44, .06, 1.44, hole)
+        box(0, 1.28, 1.6, 1.6, .26, 1.6, coaster, .03)
+        box(.12, 1.45, 1.62, 1.5, .08, 1.5, rust, .02, yaw=.1, roll=.05)
+        # The bridge aft, burnt out.
+        box(0, 1.95, -3.35, 2.1, 1.35, 1.9, coaster, .05)
+        box(0, 2.9, -3.45, 1.7, .72, 1.4, coaster, .05)
+        for i in range(4):
+            box(-.63 + i * .42, 2.98, -2.74, .3, .34, .06, hole)
+        for s in both:
+            for z in (-3.9, -3.3, -2.8):
+                box(s * 1.055, 2.1, z, .04, .3, .3, hole)
+        box(0, 3.32, -3.4, 1.95, .1, 1.65, rust, .02, roll=.05)
+        with placed(.2, 3.3, -4.3, 0, 1, -.25, .15):
+            cyl((0, -.3, 0), (0, 1.1, 0), .32, soot, .28, n=16)
+            cyl((0, 1.1, 0), (0, 1.12, 0), .24, hole, n=16)
+        # The mast has come down across the bow.
+        cyl((0, 1.3, .55), (0, 3.1, .5), .09, rust, .07, n=8)
+        cyl((0, 3.05, .5), (1.3, 1.5, 3.4), .07, rust, .05, n=8)
+        for t in (.3, .65):
+            wire([(0, 3.05, .5), (-.5, 2.2, 1.6 + t), (-1.1, 1.6, 2.4 + t)], .018, rust)
+        for s in both:
+            cyl((s * .55, 1.72, 4.1), (s * .55, 1.95, 4.1), .13, rust, n=8)
+        box(0, 1.78, 3.9, .5, .3, .4, rust, .04)
+    for _ in range(26):
+        s, z = roll.choice(both), (roll.random() - .5) * 10.4
+        chunk(s * (1.55 - abs(z) * .1 + roll.random() * .3), -.02, z, .1 + roll.random() * .2, roll.choice([weed, rust, stone]))
+
+
 if __name__ == '__main__':
-    for name, build in (('house', house), ('wall', ruined_wall), ('wreck', wreck), ('crates', crates)):
+    for name, build in (('house', house), ('wall', ruined_wall), ('wreck', wreck), ('crates', crates), ('shed', shed), ('hulk', hulk)):
         if name in sys.argv:
             roll.seed(len(name) * 7)
             build()

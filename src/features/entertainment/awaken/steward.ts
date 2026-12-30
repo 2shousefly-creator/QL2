@@ -1,4 +1,4 @@
-import { BUILD_LIMIT, ROSTER, SPECS, WARHEAD, clamp, dist2, seaborne, type Base, type Point, type Unit } from './arsenal';
+import { ROSTER, SPECS, WARHEAD, clamp, dist2, drawOf, limitOf, seaborne, type Base, type Point, type Unit } from './arsenal';
 import { REPAIR_COST, alive, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor, type Battle } from './battle';
 import { profile } from './career';
 import type { Enemy, Tactic } from './enemy';
@@ -23,7 +23,7 @@ type Doctrine = { slots: readonly number[]; core: readonly number[]; shops: read
 const LAND: readonly Doctrine[] = [
   // All arms together.
   { slots:[0,3,1,4,6,1,5,4,7,9,2,10,5,8], core:[1,4,5,7], pet:'pincer', taste:{ steady:1, turtle:.7, rush:.4, air:.6 },
-    shops:[['factory',1,10],['special',1,150],['airfield',1,235],['factory',2,330],['runway',1,390],['special',2,480]] },
+    shops:[['factory',1,10],['special',1,150],['airfield',1,235],['factory',2,330],['special',2,480],['airfield',2,620]] },
   // Men in large numbers out of two barracks.
   { slots:[0,1,0,3,1,2,1,0,2,6,1,4], core:[0,1,2], pet:'feint', taste:{ rush:1, steady:.6 },
     shops:[['barracks',2,8],['factory',1,45],['special',1,190],['airfield',1,460]] },
@@ -35,7 +35,7 @@ const LAND: readonly Doctrine[] = [
     shops:[['factory',1,20],['special',1,105],['special',2,260],['airfield',1,480]] },
   // Whoever holds the sky decides where the fight takes place.
   { slots:[9,0,9,3,10,9,1,6,10,4,9,11], core:[9,10,11], pet:'raid', taste:{ air:1, steady:.4 },
-    shops:[['factory',1,12],['airfield',1,85],['runway',1,190],['airfield',2,240],['runway',2,310],['special',1,270]] },
+    shops:[['factory',1,12],['airfield',1,85],['airfield',2,260],['special',1,290],['airfield',3,520]] },
   // Quick ones that are everywhere at once and never stay.
   { slots:[3,0,3,9,1,3,4,0,9,3,5], core:[3,9,0], pet:'feint', taste:{ rush:1, air:.7 },
     shops:[['factory',1,6],['factory',2,150],['airfield',1,130],['special',1,270]] },
@@ -44,10 +44,10 @@ const AIR = LAND[4];
 // Where only ships and aircraft get to. Torpedo boats are no use against a
 // base, so the Resistance builds more rocket ships.
 const NAVY = { kc:[12,9,13,9,4,13,9,12,14,13,10,13,11], ld:[12,9,12,13,12,9,12,14,13,10,12,11] } as const;
-const DOCKS: readonly Shop[] = [['shipyard',1,20],['airfield',1,110],['shipyard',2,200],['runway',1,340],['airfield',2,440],['factory',1,150],['special',1,470]];
+const DOCKS: readonly Shop[] = [['shipyard',1,20],['airfield',1,110],['shipyard',2,200],['airfield',2,440],['factory',1,150],['special',1,470]];
 const fleet = (kc: boolean): Doctrine => ({ slots:NAVY[kc ? 'kc' : 'ld'], core:[12,13,14], pet:'pincer', taste:{ steady:1, turtle:1, rush:1, air:.6 }, shops:DOCKS });
 const wings = (kc: boolean): Doctrine => ({ slots:[9,kc ? 13 : 12,9,10,9,13,11,9,10], core:[9,10,11], pet:'raid', taste:{ air:1, steady:.5, rush:.6, turtle:.4 },
-  shops:[['airfield',1,30],['shipyard',1,60],['runway',1,190],['airfield',2,210],['shipyard',2,360],['runway',2,330]] });
+  shops:[['airfield',1,30],['shipyard',1,60],['airfield',2,210],['shipyard',2,360],['airfield',3,520]] });
 // Every third unit goes to sea where there is a way over land as well.
 const afloat = (d: Doctrine): Doctrine => ({ ...d, slots:d.slots.flatMap((slot,i) => i%3 === 1 ? [slot,[12,13,12,14][(i-1)/3%4]] : [slot]), shops:[...d.shops,['shipyard',1,125],['shipyard',2,430]] });
 
@@ -74,10 +74,10 @@ const WORKS: Record<Style, readonly Shop[]> = {
 };
 const COAST: readonly Shop[] = [['bastion',1,230],['bastion',2,380]];
 // What somebody who has more than he can spend puts up next.
-const SPARE: readonly Shop[] = [['barracks',2,0],['factory',2,0],['special',2,0],['airfield',2,0],['yard',4,0],['bunker',3,0],['sam',3,0],['tower',4,0],['runway',2,0]];
+const SPARE: readonly Shop[] = [['barracks',2,0],['factory',2,0],['special',2,0],['airfield',2,0],['yard',4,0],['bunker',3,0],['sam',3,0],['tower',4,0],['factory',3,0],['special',3,0],['barracks',3,0],['bunker',5,0],['sam',5,0],['tower',6,0]];
 // The headquarters earns more and allows more with every step. When a poor
 // commander takes the next one, and when a good one does.
-const LATE = [0,130,330,570,780], EARLY = [0,4,105,235,370];
+const LATE = [0,130,330,570,780], EARLY = [0,4,110,290,520];
 // Most units an army fields at once, to keep a long match playable.
 const CROWD = 140;
 
@@ -114,6 +114,30 @@ function chance(seed: number, n: number) {
   return ((v^v>>>15)>>>0)/2**32;
 }
 
+// Sees to it that there is electricity for something new: puts up one more
+// power station if there is not. `more` may be 0 to make good for a loss.
+//   'on'    there is enough      'wait'  one is being built already
+//   'full'  no more are allowed, or there is no room
+//   'done'  the order has just been given, a number is what to save up for it
+type Supply = 'on' | 'wait' | 'full' | 'done' | number;
+const PLOTS = [[-8,-8],[-8,8],[-11,0],[-3,-13],[-3,13],[-13,-13],[-13,13],[4,-14],[4,14],[-15,5]] as const;
+function electrify(e: Enemy, hq: Actor, more: number): Supply {
+  const {b} = e, {used,max} = b.energy[1], gap = used+more-max;
+  if (gap <= 0) return 'on';
+  const plants = b.actors.filter(a => a.side === 1 && a.kind === 'power' && alive(a));
+  if (gap <= plants.reduce((n,a) => n+(a.build > 0 ? a.spec.power : 0),0)) return 'wait';
+  if (plants.length >= limitOf('power',hq.tier) || b.time < (e.cramped.get('power') ?? 0)) return 'full';
+  const {cost} = SPECS.power;
+  if (b.armies[1].cash < cost) return cost;
+  // Behind the headquarters and well apart, so that no single blow ever puts
+  // out all the lights.
+  const face = b.field.facing(1);
+  const free = PLOTS.map(([u,v]) => ({ x:hq.x+u*face, z:hq.z+v*face })).filter(p => !plants.some(a => dist2(a,p) < 6**2));
+  for (const p of free.length ? free.slice(0,3) : [hq]) if (!b.build(1,'power',b.grid.suggest('power',p,1))) return 'done';
+  e.cramped.set('power',b.time+20);
+  return 'full';
+}
+
 // One round of housekeeping: mend, fill the ranks, invest, and keep the
 // workshops busy with what is left.
 export function* manage(e: Enemy, hq: Actor): Generator<void> {
@@ -127,16 +151,23 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   const siege = e.intel.threat(hq,48,9), pressed = siege > 300 && siege > force(army.filter(a => dist2(a,hq) < 50**2))*.8;
   // Each of these is an order of its own, and takes the time of one.
   const did = () => e.hands.tap(hq);
+  // Without electricity nothing else works, so that comes first of all.
+  const {used,max} = b.energy[1];
+  let reserve = 0;
+  if (used > max) {
+    const light = electrify(e,hq,0);
+    if (light === 'done') return did();
+    if (typeof light === 'number' && !pressed) return;
+  }
   if (team.cash > 150) for (const a of own)
-    if (alive(a) && !a.spec.speed && a.hp < a.spec.hp*.75 && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > mix(40,8,skill) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.4 && !b.repair(a)) { did(); yield; }
+    if (alive(a) && !a.spec.speed && a.hp < a.spec.hp*(a.kind === 'power' ? .92 : .75) && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > mix(40,8,skill) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.4 && !b.repair(a)) { did(); yield; }
   // An army comes before everything that pays off later, and it has to grow
   // with the match, and with the one the scouts have seen.
   const crowd = e.intel.troops.reduce((n,{a}) => n+a.spec.qs,0), match = level > 1 ? crowd*mix(.45,.95,Math.min(1,skill)) : 0;
-  const floor = Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),7+b.time/mix(26,11,skill)),Math.min(match,16+b.time/7))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
-  if ((pressed || b.time > 30 && troops < Math.min(floor,b.cap(1)*.7))) { const {cash} = team; if (recruit(e,own,doctrine,0,pressed)) { if (team.cash < cash) did(); return; } }
-  let reserve = 0;
+  const floor = Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),8+b.time/mix(24,7.5,skill)),Math.min(match,16+b.time/6))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
+  if ((pressed || b.time > 30 && troops < Math.min(floor,b.cap(1)*.82))) { const {cash} = team; if (recruit(e,own,doctrine,0,pressed)) { if (team.cash < cash) did(); return; } }
   // A shot for the superweapon is worth waiting for once there is an army.
-  const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed);
+  const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed && !a.dark);
   if (silo) {
     if (!b.arm(silo)) return did();
     if (troops > Math.min(45,b.cap(1)*.4)) reserve = WARHEAD.cost;
@@ -144,7 +175,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   const next = upgradeOf(hq), due = LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill);
   // Whoever has the supplies lying about does not wait for the right moment.
   const rich = !!next && index > 2 && team.cash > next[0]+350;
-  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && b.time*ease > due*(rich ? .65 : 1)) {
+  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && (level < 3 || rich || troops > Math.min(floor,b.cap(1)*.82)*.75) && b.time*ease > due*(rich || e.starved ? .65 : 1)) {
     reserve = next[0];
     if (!b.upgrade(hq)) return did();
   }
@@ -153,10 +184,13 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   const kinds = ROSTER[b.factions[1]], need = new Map<Base, number>();
   for (const slot of doctrine.core) { const {producer,tier} = SPECS[kinds[slot]]; need.set(producer!,Math.max(need.get(producer!) ?? 1,tier)); }
   const improve = (first: boolean) => {
-    const shops = own.filter(a => a.spec.production && a.kind !== 'hq');
+    const shops = own.filter(a => a.spec.production && a.kind !== 'hq' && !a.dark);
     if (reserve || shops.some(a => a.upgrading) && team.cash < 700) return false;
     const shop = shops.filter(a => !a.queue.length && !a.upgrading && upgradeOf(a) && level >= requiredHQ(a) && first === (need.get(a.kind as Base) ?? 0) > a.tier).sort((p,q) => p.tier-q.tier)[0];
     if (!shop) return false;
+    const light = electrify(e,hq,drawOf(shop.kind,shop.tier+1)-drawOf(shop.kind,shop.tier));
+    if (light === 'done') { did(); return true; }
+    if (light !== 'on') { if (typeof light === 'number') reserve = light; return false; }
     if (!b.upgrade(shop)) { did(); return true; }
     reserve = upgradeOf(shop)![0];
     return false;
@@ -166,10 +200,10 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   if (reserve < 0) return did();
   if (improve(false)) return;
   // Nobody saves up while the workshops stand idle for want of a few coins.
-  for (let i = 0; i < 1+tech; i++) {
+  for (let i = 0; i < 3+tech; i++) {
     const {cash} = team;
     if (!recruit(e,own,doctrine,reserve,false) || team.cash === cash) break;
-    did();
+    e.hands.tap(hq,i > 0);
     yield;
     if (!alive(hq)) return;
   }
@@ -186,20 +220,31 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   const air = e.intel.sum(a => a.spec.air), cover = b.count(1,'sam');
   if (level > 2 && air > 350*(1+cover*1.6) && cover < 4) list.unshift(['sam',cover+1,0]);
   if (level > 1 && b.time > mix(220,75,Math.min(1,skillOf(e))) && team.cash > mix(1200,650,Math.min(1,skillOf(e)))) list.push(...SPARE);
+  e.starved = false;
   for (const [kind,count,after] of list) {
     const s = SPECS[kind], gun = s.gun && kind !== 'super';
     // Supplies that lie about are of no use to anybody.
-    if (b.time < (e.cramped.get(kind) ?? 0) || elapsed < after && !(hasty && kind !== 'yard' && team.cash > s.cost+300) || tier < s.hq || seaborne(kind) && !sea || b.count(1,kind) >= Math.min(count,s.limit!,gun ? b.tempo.works : 9)) continue;
+    if (b.time < (e.cramped.get(kind) ?? 0) || elapsed < after && !(hasty && kind !== 'yard' && team.cash > s.cost+300) || tier < s.hq || seaborne(kind) && !sea || b.count(1,kind) >= Math.min(count,limitOf(kind,tier),gun ? b.tempo.works : 9)) continue;
+    const light = electrify(e,hq,drawOf(kind));
+    if (light === 'done') return -1;
+    if (light === 'full') { e.starved = true; continue; }
+    if (light !== 'on') return light === 'wait' ? 0 : light;
     if (team.cash < s.cost) return s.cost;
-    if (b.actors.filter(a => a.side === 1 && a.build > 0).length >= BUILD_LIMIT) return 0;
     // Sea works and the yard that makes room for them go to the coast.
     const mooring = b.field.moorings[1], coast = !!mooring && (seaborne(kind) || kind === 'yard' && !own.some(a => a.kind === 'yard'));
     const zone = kind === 'yard' && !coast ? profile(kind,b.tech[1].yard,b.factions[1]).zone : 0;
     // Guns go up on the side the player comes from.
-    const from = coast ? mooring : hq, ahead = gun ? 11 : 0;
+    // Every other launcher covers the power stations.
+    const plant = kind === 'sam' && b.count(1,kind)%2 ? own.find(a => a.kind === 'power') : undefined;
+    const from = coast ? mooring : plant ?? hq, ahead = gun && !plant ? 11 : 0;
     if (!b.build(1,kind,b.grid.suggest(kind,{ x:from.x+ahead*b.field.facing(1), z:from.z },1,zone))) return -1;
     // There is no room for it. Looking all over the map again would not help.
     e.cramped.set(kind,b.time+25);
+  }
+  // Who knows what he is doing keeps one station more than he needs.
+  if (level > 8 && tier > 1 && team.cash > mix(1100,500,e.wits.part)) {
+    const light = electrify(e,hq,SPECS.power.power*.8);
+    if (light === 'done') return -1;
   }
   return 0;
 }
@@ -207,9 +252,9 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
 // Trains the next unit on the list. Says whether it is worth waiting for.
 function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pressed: boolean) {
   const {b,style} = e, {ai,plan:{level},tempo} = b, team = b.armies[1], kinds: readonly Unit[] = ROSTER[b.factions[1]], {slots} = doctrine, n = slots.length;
-  // Whoever has enough puts a second one in line, so that nothing stands still
+  // Whoever has enough puts a few more in line, so that nothing stands still
   // while he looks somewhere else.
-  const line = team.cash > reserve+450 ? 2 : 1, shops = own.filter(a => alive(a) && a.queue.length < line && !a.upgrading && a.spec.production).sort((p,q) => p.queue.length-q.queue.length);
+  const line = 1+clamp(Math.floor((team.cash-reserve)/350),0,3), shops = own.filter(a => alive(a) && a.queue.length < line && !a.upgrading && !a.dark && a.spec.production).sort((p,q) => p.queue.length-q.queue.length);
   if (!shops.length) return false;
   // The first few commanders keep a small army, unless they have more than
   // they know what to do with. All others train for as long as there are

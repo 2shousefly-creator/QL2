@@ -7,7 +7,7 @@
 ## Repo
 
 - Web app React 19 + Vite, chạy tĩnh trên Firebase Hosting. `src/App.tsx` là vỏ; mỗi mảng nằm trong `src/features/*`; dữ liệu và luật chung ở `src/game`; save chung ở `src/storage`.
-- **Awaken** là một trò trong mục Giải Trí: `src/features/entertainment/awaken` (~27.000 dòng TypeScript + three.js). Tách hẳn khỏi phần còn lại: chỉ nhận `reducedMotion`, `soundEnabled`, `onBack`, và giữ save riêng.
+- **Awaken** là một trò trong mục Giải Trí: `src/features/entertainment/awaken` (~30.000 dòng TypeScript + three.js). Tách hẳn khỏi phần còn lại: chỉ nhận `reducedMotion`, `soundEnabled`, `onBack`, và giữ save riêng.
 - Ảnh và model phát hành: `public/games/awaken`. Script dựng chúng: `art/awaken`.
 - Các trò khác có tài liệu riêng trong `docs/` (`khong-kich-*`, `gomoku-ai.md`, `modal-design-system.md`…).
 
@@ -57,7 +57,7 @@ Không đổi tên, không xóa. Hai số cần hiểu trước khi đụng: `SA
 
 ## Tình trạng hiện tại
 
-Bản đang chạy trên production: **V3.5** (bản đồ rộng thêm 35%, hai căn cứ cách xa nhau, núi rừng làng mạc xếp lại cho thật; nắng mạnh, bóng sâu và rõ; góc nhìn mới; bảng nghiên cứu nói rõ từng con số; hủy được lúc đang nạp siêu vũ khí). V3.4 làm bot chơi như người thật, công trình lên cấp trâu hơn, giao diện trận màn hình dọc; V3.3 sửa nút Giữ vị trí, Im lặng và vệt khói; V3.2 làm đường bay tên lửa hạt nhân và hiệu ứng bắn đạn; V3.1 làm lại cháy nổ, tên lửa, laser, hòm tiếp tế, bệ siêu vũ khí và reset tiến độ về đầu. Không có tính năng nào làm dở.
+Bản đang chạy trên production: **V4.0** (Nhà Máy Điện và điện năng; Sân Bay gộp vào Xưởng Máy Bay, tiêm kích đậu trên đường băng; 37 quân hàm từ Thiếu Úy, huy hiệu, màn thăng hàm, xưng hô theo quân hàm; 3 sao là 3 mục tiêu; Đặc Công ngụy trang, quét hồng ngoại; tầm bắn và tầm nhìn +3 ô; đu dây lên xuống trực thăng; bản đồ thêm 50% diện tích; giới hạn công trình theo cấp HQ; tiến độ reset về đầu). V3.5 mở rộng bản đồ, nắng và bóng, góc nhìn mới; V3.4 làm bot chơi như người thật và giao diện trận màn hình dọc; V3.1–V3.3 làm cháy nổ, tên lửa, siêu vũ khí. Không có tính năng nào làm dở.
 
 Điểm còn mở, chưa ai yêu cầu làm:
 

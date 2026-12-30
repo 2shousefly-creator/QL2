@@ -57,10 +57,10 @@ export function advanceWaves(b: Battle) {
       w.passed.push(a.id);
       // Somebody who has only just come out behind the front.
       if (d < from-2) continue;
-      if (!walls) { walls = b.land.bulwarks(w); houses = b.actors.filter(h => h.spec.size && h.kind !== 'runway' && alive(h)); }
+      if (!walls) { walls = b.land.bulwarks(w); houses = b.actors.filter(h => h.spec.size && alive(h)); }
       const share = 1-sheltered(b,w,a,walls,houses);
       if (!share) continue;
-      if (a.side !== w.side) hurt(b,a,w.source,w.damage*strength(w.radius,d)*share);
+      if (a !== w.source) hurt(b,a,w.source,w.damage*strength(w.radius,d)*share,w.source.spec.pierce);
       if (alive(a) && a.spec.speed && !a.landed) shove(a,w,d,share,b.time);
     }
   }

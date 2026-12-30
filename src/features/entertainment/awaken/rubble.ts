@@ -7,7 +7,7 @@ import { seed } from './mesh';
 // model is broken into slabs, each of which drops to the ground on its own,
 // tips over onto its flat side and stays there as rubble, too low to be in
 // anybody's way.
-const SLABS: Record<RuinKind, number> = { house:90, wall:52, wreck:34, crates:44 };
+const SLABS: Record<RuinKind, number> = { house:90, wall:52, wreck:34, crates:44, shed:48, hulk:60 };
 // Longest edge of a triangle, so that a break runs through a wall and not
 // along its whole length. What lies on the ground stays where it is.
 const EDGE = .7, FLOOR = .2;

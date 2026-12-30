@@ -22,6 +22,7 @@ Mỗi model là một file `art/awaken/blender/<phe>_<loại>.py`. Thư viện c
 - `trooper.py`, `kc_troops.py`, `ld_troops.py` (lính) · `kc_fleet.py`, `ld_fleet.py` (phần xe) · `hulls.py` (tàu) · `kc_air.py` (máy bay)
 - `yard.py`, `convoy.py`, `federation.py`, `ruins.py` (công trình, xe tải, phế tích) · `kc_objectives.py`, `ld_objectives.py <loại>` (công trình nhiệm vụ)
 - `kc_super.py`, `ld_super.py` dựng bằng `forge.py` vì có xương (nắp hầm, cẩu, mâm phát). Đổi tên xương thì sửa `motion.ts`.
+- `kc_airfield.py`, `ld_airfield.py` (Xưởng Máy Bay kèm hai đường băng): dời đường băng hay chỗ đậu thì sửa cả `aviation.ts`. `kc_power.py` (nhiệt điện hơi nước), `ld_power.py` (điện mặt trời); hơi và khói bốc ở `FLUES` trong `scene.ts`.
 
 Trình tự:
 
@@ -71,8 +72,8 @@ Trong code:
 | File | Việc |
 |---|---|
 | `effects.ts` | nổ, chớp đầu nòng, vệt đạn (`TRACERS`: mỗi vũ khí một kiểu, giữ `long` nhỏ; cách dựng ở `so-tay-hieu-ung.md`), khói lửa, kỹ năng |
-| `missiles.ts` | `MISSILES`: mỗi bệ phóng một thân tên lửa, kích thước mét thật, kèm lửa và khói riêng |
-| `plumes.ts` | vệt khói là một dải liền chạy theo đường đã bay |
+| `missiles.ts` | `MISSILES`: mỗi bệ phóng một thân tên lửa, kích thước mét thật, kèm lửa và khói riêng. Mọi loại đều phải có lửa đuôi |
+| `plumes.ts` | vệt khói là một dải liền chạy theo đường đã bay. Khói lửa của máy bay cũng dùng nó: miệng ống xả từng loại ở `ENGINES` (`scene.ts`), màu và độ dài ở `FUMES`, vẽ trong `thrust()` (`effects.ts`) |
 | `cataclysm.ts`, `squall.ts`, `gale.ts`, `shockwave.ts`, `wasteland.ts` | siêu vũ khí: vụ nổ, sóng xung kích, tàn phá |
 | `scars.ts`, `furrows.ts`, `rubble.ts` | vết trên đất, cày xới, đổ vỡ |
 
