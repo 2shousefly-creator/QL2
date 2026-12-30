@@ -83,6 +83,7 @@ Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như khô
 
 - `forcefield.ts`: vòm (`domes`), hình chiếu dưới đất (`floors`), sóng quạt (`waves`), vòng sét (`storms`). `sheath.ts`: ánh sáng ôm thân quân. Vẽ hoàn toàn bằng shader, không có ảnh. `effects.ts` gọi qua `fields()`.
 - **Bong bóng bầu dục quanh từng quân trông rẻ tiền.** Vẽ lại chính model lần hai với màu là ánh sáng (`Sheaths`, cùng tư thế xương) thì viền sáng bám đúng từng tấm giáp, nòng súng.
+- **Quân Liên Đoàn sơn trắng: chỉ cộng ánh sáng lên thân là mất hẳn.** Muốn báo trạng thái thì phải có viền **bên ngoài** dáng. Cách làm: vẽ các quân đó vào một mặt nạ, mỗi quân một số riêng, rồi một tấm thẻ trước mỗi quân đo xem mép cách bao xa. Lấy tỉ lệ điểm thuộc quân đó ở xung quanh (nửa là đúng mép) để vẽ nét thì không bị răng cưa. Thẻ nằm trong cảnh nên khói, nổ vẫn che được viền.
 - **Vòng neon đều một nét cũng rẻ tiền.** Thứ làm nó chỉn chu: nét mảnh theo điểm ảnh (`fwidth`), quầng sáng mềm hai bên, ba vệt dài đầu sáng đuôi tắt dần, vạch chia rất nhỏ, và một chút tối bên trong để nổi trên tuyết, cát.
 - Kính thật: gần như trong suốt khi nhìn thẳng, sáng dần về mép (mũ 3 cộng mũ 9), một vệt trời hình lưỡi liềm phía nắng. Chấm nắng tròn thì trông như đốm lạc trên cỏ, đã bỏ.
 - Chi tiết phải có lý do: ô lục giác nhỏ chỉ hiện và lan ra ở chỗ trúng đạn (`strike`), vòng sáng từ xe lan ra làm sáng dần lưới điểm, lướt qua thân quân rồi trèo lên vòm (`PULSE` dùng chung cho cả ba nơi).

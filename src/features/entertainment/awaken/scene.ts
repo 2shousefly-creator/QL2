@@ -243,6 +243,7 @@ export class Battlefield {
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
     this.renderer.setDrawingBufferSize(width, height, ratio);
     this.stroke.resize(width,height,Math.min(ratio,1.6));
+    this.sheaths.resize(width,height,ratio);
     this.wakes.resize(width*ratio,height*ratio,ratio);
   }
 
@@ -382,7 +383,7 @@ export class Battlefield {
     mesh.count++;
     if (this.marked.has(a.id) && !dying) this.stroke.add(mesh,m.matrix,base,a);
     const coat = frozen || dying ? undefined : this.vfx.coat(a);
-    if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id*1.37%9);
+    if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id,(spec.size ? a.radius*1.5 : a.box.bound*1.8*fit)+spec.height*.4*fit+.7);
     if (this.chosen.has(a) && !dying) this.emphasis.circle(x,air ? y-(a.landed ? .24 : .42) : ship ? this.landscape.sea+.05 : a.ground+.172,z,Math.max(.62,fit*(a.box.bound*.6+a.box.width*.5)));
     if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
   }
@@ -545,6 +546,7 @@ export class Battlefield {
     this.strikes.draw(b,now,v.inView,aim);
     this.wakes.render(this.renderer,cam,v,SIN);
     this.warheads.render(this.renderer);
+    this.sheaths.render(this.renderer,cam,v.scale);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam,v.scale);
   }
@@ -643,6 +645,7 @@ export class Battlefield {
     this.furrows.dispose();
     this.squall.dispose();
     this.stroke.dispose();
+    this.sheaths.dispose();
     this.bones.dispose();
     this.depth.dispose();
     this.sun.shadow.dispose();
