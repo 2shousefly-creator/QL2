@@ -43,7 +43,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - Tên lửa rời ống rất chậm, **treo lại một nhịp rồi động cơ mới bùng**, bay chậm rồi nhanh dần. **Không đánh chặn được, không có máu.** Nổ trúng cả quân mình; vòng ngắm đỏ lên khi có quân mình trong vùng nổ nhưng vẫn cho bắn.
   - Địch **không được báo lúc phóng**; vòng đỏ và còi chỉ có trong **3 giây cuối**. Chỉ thấy xe và tên lửa khi nằm trong tầm nhìn.
   - Nghiên cứu: Thân Giáp, Đầu Đạn (sát thương, bán kính), Bệ Phóng (tầm, dựng ống 5 → 3,2 giây, nạp 50 → 41,7 giây).
-  - Đo ở V4.5: đổi 560 tiền quân thường lấy một xe thì phe đó lợi khoảng 30% quân còn lại, hai phe gần bằng nhau. Một lượt phóng phá được phần lớn công trình cấp 1; HQ cần 4–7 lượt. Người dùng biết việc này, chưa yêu cầu giảm.
+  - Đo ở V4.5: đổi 560 tiền quân thường lấy một xe thì phe đó lợi khoảng 30% quân còn lại, hai phe gần bằng nhau. Đo ít trận nên chỉ là ước lượng. Một lượt trúng giữa, chưa nghiên cứu: phá hẳn Nhà Máy Điện và Doanh Trại cấp 1, Xưởng Xe cấp 1 còn vài phần trăm hoặc sập, Tháp Canh mất khoảng 90%, Lô Cốt gần một nửa; HQ cấp 1–3 cần 4–7 lượt. Đã báo người dùng, chưa có yêu cầu giảm.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
 - **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
