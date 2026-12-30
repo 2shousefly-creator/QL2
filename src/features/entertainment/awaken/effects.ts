@@ -3,7 +3,7 @@ import { Cataclysm } from './cataclysm';
 import { LAUNCH_TIME, SPECS, clamp, gunOf, heading, isShip, stature, world, type Gun, type Kind, type Point } from './arsenal';
 import { PITCH } from './view';
 import type { Muzzle } from './motion';
-import { aimHeight, flight, moment, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { aimHeight, alive, flight, moment, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume, type Mark } from './plumes';
 import type { Soil } from './biomes';
@@ -16,7 +16,8 @@ import type { Biome } from './fields';
 import { crew, weld, type Works } from './sites';
 import type { Scar, Scars } from './scars';
 import { Debris, Volumes, type Cloud, type Volume } from './volumes';
-import { Forcefields, SHOCK, VAULT, WARD } from './forcefield';
+import { Forcefields } from './forcefield';
+import type { Coat } from './sheath';
 
 const MAX = 1650;
 // How high the needle on the aerial of the space system stands.
@@ -1585,44 +1586,57 @@ export class Effects {
     }
   }
 
-  // How far the shield round each command post is up, and the skin of light on
-  // each unit: how strong it is and when it was last looked at.
-  private vaults = new WeakMap<Actor, number>();
-  private wards = new WeakMap<Actor, { ward: number; shock: number; at: number }>();
+  // How far the shield round each command post is up, and the light that clings
+  // to each unit.
+  private vaults = new Map<Actor, number>();
+  private coats = new WeakMap<Actor, Coat & { struck: number }>();
   private hum = new WeakMap<Actor, number>();
+  coat(a: Actor): Coat | undefined { return this.coats.get(a); }
   // The two command vehicles at work: shields, waves and what they do to
   // everybody they reach.
   private fields(b: Battle, now: number, dt: number, delay: number, inView: (x: number, z: number) => boolean) {
-    const t = clamp(delay/STEP,0,1), rand = Math.random, {sprites,forces} = this;
+    const t = clamp(delay/STEP,0,1), rand = Math.random, {sprites,forces,vaults} = this;
     this.base = 0;
+    for (const post of vaults.keys()) if (!alive(post) || !visible(post)) vaults.delete(post);
     for (const a of b.actors) {
-      if (!visible(a)) { this.wards.delete(a); continue; }
+      if (!visible(a)) { this.coats.delete(a); continue; }
       const x = a.oldX+(a.x-a.oldX)*t, z = a.oldZ+(a.z-a.oldZ)*t, near = inView(x,z);
       if (a.spec.aura && a.build <= 0) {
-        const up = Math.min(1,(this.vaults.get(a) ?? 0)+dt/.9), R = a.spec.range*(1-(1-up)**3);
-        this.vaults.set(a,up);
-        if (inView(x-R,z) || inView(x+R,z) || inView(x,z-R) || inView(x,z+R) || near) forces.shield(x,a.ground,z,Math.max(.1,R),Math.min(1,up*1.6),clamp(1-(now-a.lastHit)*2.5,0,1),a.id);
+        const up = Math.min(1,(vaults.get(a) ?? 0)+dt/.9), R = a.spec.range*(1-(1-up)**3);
+        vaults.set(a,up);
+        if (inView(x-R,z) || inView(x+R,z) || inView(x,z-R) || inView(x,z+R) || near) forces.shield(x,a.ground,z,Math.max(.1,R),Math.min(1,up*1.6),a.id);
       }
       if (!near) continue;
-      let skin = this.wards.get(a);
+      let coat = this.coats.get(a);
       const stunned = a.stun > now, weak = a.numbed > now;
-      if (a.ward || stunned || weak || skin) {
+      if (a.ward || stunned || weak || coat) {
         // Coming back into the picture it has whatever it should have by now.
-        if (!skin || now-skin.at > .5) this.wards.set(a,skin = { ward:skin || now-a.lastHit < .3 ? 0 : Number(!!a.ward), shock:0, at:now });
+        if (!coat || now-coat.at > .5) this.coats.set(a,coat = { ward:coat || now-a.lastHit < .3 ? 0 : Number(!!a.ward), shock:0, hit:0, at:now, x, z, far:1, struck:a.lastHit });
         const ease = (from: number, to: number, pace: number) => from+clamp(to-from,-dt*pace,dt*pace);
-        skin.at = now;
-        skin.ward = ease(skin.ward,Number(!!a.ward),2.4);
-        skin.shock = ease(skin.shock,stunned ? Math.min(1,(a.stun-now)*4) : weak ? .3 : 0,7);
-        if (!skin.ward && !skin.shock && !a.ward && !stunned && !weak) this.wards.delete(a);
-        const {spec,box} = a, size = this.scale ? stature(a.kind,this.scale) : 1, foot = spec.group === 0, half = spec.size ? a.radius*spec.trim : 0;
-        const wide = (half || (foot ? .56 : box.width*1.2+.16))*size, long = (half || (foot ? .56 : box.length*1.14+.2))*size, high = (spec.height*(foot ? .66 : .72)+.14)*size;
-        const y = elevation(a)+spec.height*.46*size, yaw = a.oldYaw+Math.atan2(Math.sin(a.yaw-a.oldYaw),Math.cos(a.yaw-a.oldYaw))*t, seed = a.id*1.37%9;
-        if (skin.ward > 0) forces.skin(x,y,z,yaw,wide,high,long,skin.ward,clamp(a.hit*2,0,1),seed,WARD);
-        if (skin.shock > 0) forces.skin(x,y,z,yaw,wide*1.06,high*1.06,long*1.06,skin.shock,0,seed,SHOCK);
+        coat.at = now;
+        coat.ward = ease(coat.ward,Number(!!a.ward),2.4);
+        coat.shock = ease(coat.shock,stunned ? Math.min(1,(a.stun-now)*4) : weak ? .3 : 0,7);
+        coat.hit = clamp(a.hit*2,0,1);
+        if (a.ward) {
+          // The shield it stands in, and where that is being hit.
+          let post: Actor | null = null, least = Infinity;
+          for (const p of vaults.keys()) if (p.side === a.side) { const d = (p.x-a.x)**2+(p.z-a.z)**2; if (d < least) { least = d; post = p; } }
+          if (post) {
+            coat.x = post.x; coat.z = post.z; coat.far = post.spec.range;
+            if (a.lastHit-coat.struck > .45) {
+              coat.struck = a.lastHit;
+              let foe: Actor | null = null;
+              for (const u of b.actors) if (u.target === a && u.side !== a.side && (!foe || u.lastFire > foe.lastFire)) foe = u;
+              const from = foe && Math.hypot(foe.x-post.x,foe.z-post.z) > post.spec.range ? foe : a, turn = (rand()-.5)*.5, u = from.x-post.x, w = from.z-post.z;
+              forces.strike(post.id,u*Math.cos(turn)-w*Math.sin(turn),w*Math.cos(turn)+u*Math.sin(turn),now);
+            }
+          }
+        }
+        if (!coat.ward && !coat.shock && !a.ward && !stunned && !weak) this.coats.delete(a);
         // A spark now and then jumps off somebody who has been switched off.
         if (stunned && dt > 0 && rand() < dt*2.6) {
-          const angle = rand()*6.28;
-          this.arc(x+Math.cos(angle)*wide*.8,y+(rand()-.35)*high,z+Math.sin(angle)*wide*.8,rand()*6.28,.7+wide*.5*rand());
+          const angle = rand()*6.28, wide = Math.max(.4,a.spec.size ? a.radius*.8 : a.box.width*.9);
+          this.arc(x+Math.cos(angle)*wide,elevation(a)+a.spec.height*(.3+rand()*.6),z+Math.sin(angle)*wide,rand()*6.28,.7+wide*.5*rand());
         }
       }
       if (a.spec.surge) this.capacitor(a,b,now,dt);

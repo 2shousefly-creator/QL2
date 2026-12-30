@@ -79,16 +79,17 @@ Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như khô
 - `clods` là vụn đất nhọn, nhỏ. Bản cũ tròn nên trông như hạt.
 - Kéo dài vụ nổ: `lasting` trong `effects.ts` nhân đời của lửa khói với `LASTING`, `slow` trong `volumes.ts` cho lúc bùng nhanh, lúc tan chậm. Thứ bay rồi rơi (`FALLING`) chỉ kéo 1,5 lần, nếu không đất sẽ rơi như trên mặt trăng.
 
-## Trường lực và sóng điện từ (V4.3)
+## Trường lực và sóng điện từ (V4.3.1)
 
-- Tất cả nằm trong `forcefield.ts`, vẽ hoàn toàn bằng shader, không có ảnh. `effects.ts` gọi qua `fields()`.
-- Bốn thứ: vòm (`domes`), vòng dưới đất (`floors`), lớp vỏ quanh quân (`skins`, `WARD` xanh hoặc `SHOCK` tím), sóng (`waves`: dải dưới đất cộng một màn sáng dựng đứng ở mép trước).
+- `forcefield.ts`: vòm (`domes`), hình chiếu dưới đất (`floors`), sóng quạt (`waves`), vòng sét (`storms`). `sheath.ts`: ánh sáng ôm thân quân. Vẽ hoàn toàn bằng shader, không có ảnh. `effects.ts` gọi qua `fields()`.
+- **Bong bóng bầu dục quanh từng quân trông rẻ tiền.** Vẽ lại chính model lần hai với màu là ánh sáng (`Sheaths`, cùng tư thế xương) thì viền sáng bám đúng từng tấm giáp, nòng súng.
+- **Vòng neon đều một nét cũng rẻ tiền.** Thứ làm nó chỉn chu: nét mảnh theo điểm ảnh (`fwidth`), quầng sáng mềm hai bên, ba vệt dài đầu sáng đuôi tắt dần, vạch chia rất nhỏ, và một chút tối bên trong để nổi trên tuyết, cát.
+- Kính thật: gần như trong suốt khi nhìn thẳng, sáng dần về mép (mũ 3 cộng mũ 9), một vệt trời hình lưỡi liềm phía nắng. Chấm nắng tròn thì trông như đốm lạc trên cỏ, đã bỏ.
+- Chi tiết phải có lý do: ô lục giác nhỏ chỉ hiện và lan ra ở chỗ trúng đạn (`strike`), vòng sáng từ xe lan ra làm sáng dần lưới điểm, lướt qua thân quân rồi trèo lên vòm (`PULSE` dùng chung cho cả ba nơi).
+- Vòng sét: một mặt sóng plasma mảnh kéo theo sợi sáng, trên đó là tia sét. Tia đẹp nhờ lượn mềm ở tầm lớn và gãy ở tầm nhỏ, chỗ dày chỗ mảnh, quầng giảm theo bình phương khoảng cách, đổi hình chín lần mỗi giây rồi tắt dần. Tia đều một nét, góc to thì như dây kẽm gai. Hình của mỗi tia giữ theo bán kính lúc nó đánh, nếu không tia sẽ trượt dọc vòng.
 - Sóng và vòm bám mặt đất nhờ bản đồ độ cao nhỏ (`relief`), nếu không đồi sẽ cắt ngang.
 - Trộn màu kiểu `One / OneMinusSrcAlpha` với alpha khoảng nửa độ sáng: chỉ cộng sáng thì mất hẳn trên tuyết.
-- Lục giác, sét, vạch chia chồng lên nhau là rối mắt ngay. Mỗi lớp chỉ giữ một chi tiết: vòm có một vệt lướt, vòng dưới đất chỉ có ánh sáng loang, lớp vỏ chỉ có viền.
-- Vòng sét (`storm`): đường gãy tính theo khoảng cách tới nét gãy nhiều tầng nên không bao giờ hở mối, ba tia quấn nhau, đổi hình tám lần mỗi giây rồi tắt dần, có nhánh tẽ hai bên. Hình của mỗi tia giữ theo bán kính lúc nó đánh, nếu không tia sẽ trượt dọc vòng khi vòng lớn dần.
-- Viền trường lực muốn thật thì đừng kẻ nét: để ánh sáng sáng nhất ở chân, loang ra đất hai bên và chỗ đậm chỗ nhạt trôi chậm.
-- Mặt trước của sóng phải nhô lên mềm (`rise`), gợn sau thưa và nhạt dần (`phase`). Cắt gắt ở mép là trông như tấm kính.
+- `half` là từ khóa cấm trong GLSL. Lỗi shader không làm hỏng build, chỉ hiện ở console của trình duyệt: luôn xem log khi chụp ảnh.
 - Hiệu ứng chạy theo đồng hồ của khung vẽ, không theo `b.time`: tự gọi `b.step()` khi đang dừng thì ảnh chụp không có sóng.
 
 ## Tự kiểm trước khi báo xong hiệu ứng

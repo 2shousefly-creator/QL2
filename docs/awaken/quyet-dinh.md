@@ -77,7 +77,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Lửa và khói của mọi cú nổ trúng sống lâu gấp đôi và tan chậm gấp đôi** so với V4.1, trừ siêu vũ khí, để thấy chiến trường ác liệt (V4.2). Chớp sáng đầu tiên vẫn chớp nhanh.
 - Khói trắng và bụi phải **mịn, viền mềm, mỏng dần rồi mất**, không được vỡ thành hạt hay cục (V4.2).
 - Nổ trong **sương mờ** cũng hiện đầy đủ khi là đạn của mình; nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2).
-- Hào quang C4ISR và sóng của Xe TCĐT là hiệu ứng được đầu tư (V4.3): vòm kính trong, chỉ một vệt lục giác lướt qua, kèm **lớp vỏ riêng quanh từng quân bên trong**; viền vòm mềm như ánh sáng thật, không kẻ nét; sóng quạt tím mịn, tan dần tự nhiên; vòng nhiễu là **một vòng sét** (người dùng chê bản gợn sóng tròn là xấu); quân choáng có lớp vỏ tím với vệt sáng chạy quanh. Bản đầu nhiều lục giác, sét và lưới điện đã bị chê **rối mắt**: giữ đơn giản, hiện đại, nhìn là hiểu.
+- Hào quang C4ISR và sóng của Xe TCĐT là hiệu ứng được đầu tư (V4.3.1), phải **chỉn chu, hiện đại, không rẻ tiền, không rối**: vòm kính trong, viền là nét mảnh có ba vệt sáng dài lướt quanh, lục giác **chỉ hiện đúng chỗ bị bắn**; lớp bảo vệ là ánh sáng xanh **ôm sát thân từng quân**; vòng nhiễu là **vòng sét** mảnh chạy trên một xung plasma; sóng quạt có mặt trước mảnh, kéo theo sợi sáng mịn; quân choáng tối đi, ánh tím, vài tia điện bò trên thân. Đã bị chê và bỏ: vòng neon đều một nét, bong bóng quanh từng quân, lục giác to phủ cả vòm, gợn sóng tròn, tia sét to đều nét.
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
 ## Siêu vũ khí

@@ -19,6 +19,7 @@ import { Wasteland, smooth } from './wasteland';
 import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
+import { Sheaths } from './sheath';
 import { skinGhost, skinKey, skinMaterial, type Ruins, type Skins } from './skins';
 import { BoneStore, articulate, rising, troupe, type Troupe } from './rig';
 import { Sites, hop } from './sites';
@@ -123,6 +124,7 @@ export class Battlefield {
   private memories = new WeakMap<Actor, Memory>();
   private bones = new BoneStore();
   private stroke = new SelectionStroke(this.bones.map);
+  private sheaths = new Sheaths(this.scene,this.bones.map);
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
   private depthRising = rising(articulate(new T.MeshDepthMaterial(),this.bones.map));
   private sites: Sites;
@@ -379,6 +381,8 @@ export class Battlefield {
     address.setX(index,base);
     mesh.count++;
     if (this.marked.has(a.id) && !dying) this.stroke.add(mesh,m.matrix,base,a);
+    const coat = frozen || dying ? undefined : this.vfx.coat(a);
+    if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id*1.37%9);
     if (this.chosen.has(a) && !dying) this.emphasis.circle(x,air ? y-(a.landed ? .24 : .42) : ship ? this.landscape.sea+.05 : a.ground+.172,z,Math.max(.62,fit*(a.box.bound*.6+a.box.width*.5)));
     if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
   }
@@ -562,6 +566,7 @@ export class Battlefield {
     this.bones.begin();
     this.sites.begin();
     this.emphasis.begin(v);
+    this.sheaths.begin(b.time+delay);
     const alpha = delay/STEP;
     for (const a of b.actors) if (v.inView(a.x,a.z)) {
       if (visible(a)) this.drawActor(a,alpha,now);
@@ -588,6 +593,7 @@ export class Battlefield {
     this.sites.finish();
     this.tethers.draw(b,alpha);
     for (const { mesh, address } of this.batches.values()) this.upload(mesh,address);
+    this.sheaths.finish();
     this.bones.upload();
   }
 
