@@ -4,7 +4,7 @@ import {
   ShieldHalf, Swords, TrendingUp, UserMinus, UserPlus, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
-  CHARGES, HQ_CAP, HQ_RESERVE, JET_ENERGY, baysOf, drawOf, limitOf, limitsOf, CREW, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, shortOf, timer, type Base, type Point,
+  CHARGES, HQ_CAP, HQ_RESERVE, JET_ENERGY, baysOf, drawOf, limitOf, limitsOf, CREW, LINEUP, ROSTER, SPECS, TROOPS, WARHEAD, cellText, clamp, nameOf, shortOf, timer, type Base, type Point,
   brief,
 } from './arsenal';
 import { canCease } from './aviation';
@@ -464,7 +464,7 @@ function Tactics({ cmd }: Props) {
   const {selected} = cmd, one = selected.length === 1;
   const ground = selected.filter(a => a.spec.group !== 4), gunners = selected.filter(a => a.noFire || canCease(a));
   const truck = selected.find(a => a.spec.launcher && !a.side), rising = !!truck && pending(truck);
-  const kinds = [...TROOPS,...CREW].filter(k => selected.some(a => a.kind === k)), aboard = cmd.ferries.reduce((n,a) => n+a.cargo.length,0);
+  const kinds = [...LINEUP.kc,...LINEUP.ld,...CREW].filter(k => selected.some(a => a.kind === k)), aboard = cmd.ferries.reduce((n,a) => n+a.cargo.length,0);
   return <div className="aw-tactics">
     {one ? <UnitCard cmd={cmd} a={selected[0]}/> : <div className="aw-roll">{kinds.map(k => {
       const group = selected.filter(a => a.kind === k);

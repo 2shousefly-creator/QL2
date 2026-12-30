@@ -138,6 +138,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Zoom xa hơn V3.0 50%. Mức zoom cuối được nhớ cho các trận sau.
 - Bảng nâng cấp: model to, mọi loại **cùng cỡ khung**, các ô chỉ số nằm ngoài rìa, không che model.
 - Trong bảng nghiên cứu, tên đơn vị và vai trò nằm **hai hàng riêng** (V4.1).
+- Trong mọi danh sách đơn vị, **Scud-B đứng ngay dưới Xe TCĐT, Dark Eagle ngay dưới C4ISR**, trước nhóm máy bay (V4.5.2). Để cuối danh sách thì dễ nhầm là quân của Xưởng Tàu.
 - **Bảng nghiên cứu** phải nói rõ từng con số: tên chỉ số, đơn vị, đang bao nhiêu → lên bao nhiêu, mốc tiếp theo mở ra gì. Không để con số trơ trọi kiểu "nạp đạn −6".
 - Ảnh bản đồ ở **sảnh không vẽ đường đi**. Bản đồ nhỏ trong trận vẫn có.
 - Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.

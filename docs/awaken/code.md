@@ -77,7 +77,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 ## Danh sách quân theo ô (slot)
 
-`ROSTER` có 16 ô mỗi phe, ô 15 là xe tên lửa đạn đạo (xe đặc biệt, bậc 3), nằm ngoài công thức sau. 15 ô đầu: `Math.floor(ô / 3)` là nhóm (lính, xe quân sự, xe đặc biệt, máy bay, tàu), `ô % 3 + 1` là bậc. Riêng `group` của ô 10 (tiêm kích) là 4, tàu là 6, công trình là 5.
+`ROSTER` có 16 ô mỗi phe, ô 15 là xe tên lửa đạn đạo (xe đặc biệt, bậc 3), nằm ngoài công thức sau. Bot và luật nhiệm vụ gọi quân theo số ô, đừng đổi chỗ trong `ROSTER`; danh sách cho người chơi xem dùng `LINEUP`. 15 ô đầu: `Math.floor(ô / 3)` là nhóm (lính, xe quân sự, xe đặc biệt, máy bay, tàu), `ô % 3 + 1` là bậc. Riêng `group` của ô 10 (tiêm kích) là 4, tàu là 6, công trình là 5.
 
 **Thay hoặc thêm đơn vị** thì phải rà các chỗ tra theo loại hoặc theo ô. `npm run build:web` không kiểm tra kiểu, nên thiếu một bảng vẫn build được:
 

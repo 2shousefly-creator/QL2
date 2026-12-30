@@ -1,4 +1,4 @@
-import { CHARGES, clamp, ROSTER, SPECS, WARHEAD, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { CHARGES, clamp, LINEUP, SPECS, WARHEAD, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
 import { armOf, loadCall, storeCall, type Arm } from './callup';
 import { cast, loaded, skillRadius } from './combat';
@@ -448,7 +448,7 @@ export class Commander {
   // Everything some workshop is able to turn out right now.
   get trainees() {
     const shops = this.b.actors.filter(a => !a.side && a.spec.production && ready(a)), level = this.b.hqs[0]?.tier ?? 0;
-    return ROSTER[this.b.factions[0]].filter(k => SPECS[k].hq <= level && shops.some(a => a.kind === SPECS[k].producer && a.tier >= SPECS[k].tier));
+    return LINEUP[this.b.factions[0]].filter(k => SPECS[k].hq <= level && shops.some(a => a.kind === SPECS[k].producer && a.tier >= SPECS[k].tier));
   }
   // The one that would have it done first.
   workshopFor(kind: Unit) {

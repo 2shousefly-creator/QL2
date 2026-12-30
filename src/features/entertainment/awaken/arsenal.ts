@@ -28,6 +28,10 @@ export type Work = typeof WORKS[number];
 export type Crew = typeof CREW[number];
 export type Base = typeof BUILDINGS[number];
 export type Unit = typeof TROOPS[number];
+// The order in which players see them: the two special vehicles of the third
+// tier side by side, and not one of them behind the ships.
+const inOrder = (all: readonly Unit[]) => [...all.slice(0,9),...all.slice(EXTRA),...all.slice(9,EXTRA)];
+export const LINEUP: Record<Faction, readonly Unit[]> = { kc: inOrder(ROSTER.kc), ld: inOrder(ROSTER.ld) };
 // Everything that moves.
 export type Mover = Unit | Crew;
 export type Kind = Base | Unit | Work | Crew;

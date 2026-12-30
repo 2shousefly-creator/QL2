@@ -3,7 +3,7 @@ import {
   ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Medal, Minus, Plus, RotateCcw, Scan,
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench, Zap,
 } from 'lucide-react';
-import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, ROSTER, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, rivalOf, cells, cellText, shortOf, viewDegrees, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
+import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, LINEUP, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, rivalOf, cells, cellText, shortOf, viewDegrees, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
 import {
   RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, milestones, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
   statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Gain, type Levels, type Stat, type Track,
@@ -257,7 +257,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const [slots,setSlots] = useState({ troops: 0, structures: 0 });
   const [chosen,setTrack] = useState<Track>('hp');
   const [leaf,setPage] = useState<Page>('tune');
-  const faction = data.faction, list: readonly Kind[] = tab === 'structures' ? BUILDINGS : ROSTER[faction];
+  const faction = data.faction, list: readonly Kind[] = tab === 'structures' ? BUILDINGS : LINEUP[faction];
   const slot = tab === 'structures' ? slots.structures : slots.troops, kind = list[slot];
   const levels = data.upgrades[faction][kind], rank = rankOf(data.stars).index, tracks = tracksOf(kind);
   const track = tracks.includes(chosen) ? chosen : tracks[tracks.length-1];
