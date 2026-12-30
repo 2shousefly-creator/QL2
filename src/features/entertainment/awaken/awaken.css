@@ -764,11 +764,8 @@
   background: linear-gradient(#071016d9,#0a1319a6 40%,#070d12f2), #111c22 url('/games/awaken/canyon.webp') center/cover no-repeat;
 }
 .aw-lobby > header, .aw-lobby > footer { display: flex; align-items: center; gap: 10px; flex: none; }
-.aw-lobby h1 {
-  margin-right: auto; font: italic 1000 clamp(14.45px,2.63vw,28.9px)/1 Impact, Haettenschweiler, 'Arial Narrow Bold', system-ui, sans-serif;
-  letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 3px 8px #000a;
-}
-.aw-lobby h1 em { color: var(--sun); }
+.aw-lobby h1 { display: flex; flex: 0 1 auto; min-width: 0; margin-right: auto; }
+.aw-logo { display: block; flex: 0 1 auto; min-width: 0; width: auto; height: clamp(40px,9vh,72px); filter: drop-shadow(0 2px 5px #000b); }
 .aw-root .aw-grade { gap: 9px; min-height: var(--tile); padding: 0 12px 0 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--glass); }
 .aw-grade > span:nth-child(2) { display: grid; gap: 5px; min-width: 96px; text-align: left; font-size: 11.05px; }
 .aw-grade small { display: inline-flex; align-items: center; gap: 4px; color: var(--sun); font-variant-numeric: tabular-nums; }
@@ -1263,8 +1260,8 @@
   /* The lobby is always exactly as tall as the screen. The chart takes what is
      left over, and the shorter the screen the tighter the rest is set. */
   .aw-lobby { container: lobby / size; gap: clamp(6px,1.5vh,18px); overflow: hidden auto; }
-  .aw-lobby h1 { font-size: 16.15px; line-height: 1.05; }
-  .aw-lobby h1 em { display: block; }
+  .aw-lobby h1 { flex: 1 1 0; }
+  .aw-logo { width: 100%; max-width: 170px; height: auto; }
   .aw-root .aw-grade { gap: 7px; padding: 0 10px 0 5px; }
   .aw-grade > span:nth-child(2) { font-size: 10.62px; }
   .aw-grade small { display: none; }

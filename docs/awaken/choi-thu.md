@@ -44,7 +44,7 @@ exports.open = async ({ m = 0, f = 'kc', w = 844, h = 390, dpr = 1, lobby = fals
   const tap = name => p.getByRole('button', { name, exact:true }).first().click({ force:true }), wait = t => p.waitForTimeout(t);
   await p.goto(url); await wait(2500);
   await p.getByText('Giải trí', { exact:true }).last().click({ force:true }); await wait(1200);
-  await tap('Chơi Art Of War Awaken'); await wait(1500);
+  await tap('Chơi Mật Lệnh 317'); await wait(1500);
   const game = { b, p, tap, wait, run:(fn, a) => p.evaluate(fn, a), shot:name => p.screenshot({ path:name + '.png', timeout:60000 }) };
   if (lobby) return game;
   await p.locator(`button[aria-label^="Chương ${Math.floor(m / 5) + 1},"]`).click({ force:true }); await wait(300);

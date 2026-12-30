@@ -63,7 +63,7 @@ export const EntertainmentHubScreen: React.FC<EntertainmentHubScreenProps> = ({
   // If a specific minigame is active, render that minigame's screen
   if (activeGame === "awaken") {
     return <UiSkinProvider skin="legacy">
-      <Suspense fallback={<div role="status" className="p-6 text-slate-200">Đang tải Art Of War Awaken… <button onClick={() => setActiveGame(null)}>Quay lại</button></div>}>
+      <Suspense fallback={<div role="status" className="p-6 text-slate-200">Đang tải Mật Lệnh 317… <button onClick={() => setActiveGame(null)}>Quay lại</button></div>}>
         <AwakenScreen reducedMotion={gameState.settings.reducedMotion} soundEnabled={gameState.settings.soundEnabled} onBack={() => setActiveGame(null)} />
       </Suspense>
     </UiSkinProvider>;

@@ -29,7 +29,9 @@ iris: Đó là một thứ, được nhắc hai lần.
 grace*: Đúng rồi, IRIS. Để cô hiểu nó quan trọng cỡ nào.
 me: Thùng hàng rơi rải rác khắp nơi. Địch cũng thấy dù rồi. Chạy nhanh lên.
 --
-iris: Tôi có một ghi chú. Nhật ký của tôi đêm đó thiếu mười một giây.
+iris: Tôi có một ghi chú. Nhật ký của tôi đêm đó thiếu mười một giây. Trước chỗ trống còn một dòng: "Mật lệnh 317."
+me: Lệnh của ai?
+iris: Ô người ký để trống. Liên Đoàn chưa từng ban hành lệnh nào mang số đó.
 me: Lỗi à?
 iris: Tôi không có lỗi. Đó là lý do tôi ghi chú lại.
 
@@ -190,9 +192,9 @@ me: Trùng hợp thật.
 iris: Tôi không có mục nào tên là "trùng hợp". Tôi có mục "chưa giải thích được".
 me: Vậy đi nhặt mảnh vỡ. Địch cũng đang chạy tới.
 --
-iris: Vệ tinh nhận lệnh tự hủy có chữ ký số hợp lệ của Liên Đoàn.
+iris: Vệ tinh nhận lệnh tự hủy có chữ ký số hợp lệ của Liên Đoàn. Trên đó ghi: Mật lệnh 317.
 me: Ai ký?
-iris: Trường tên người ký... để trống.
+iris: Trường tên người ký... để trống. Giống hệt lần trước.
 
 # 20 Đèn Phòng Mổ
 grace: Tôi vừa mổ vừa nghe tiếng vo ve trên nóc lều. Không dễ chịu lắm đâu.
@@ -393,7 +395,7 @@ me: Biết gì?
 iris: Trong mười một giây đó, tôi đã làm gì.
 me: Vậy mình đi nhặt từng mảnh.
 --
-iris: Tôi đã ghép xong. Lúc 2 giờ 17 phút 00 giây, một lệnh dùng tên tôi đi ra ngoài. Lúc 2 giờ 17 phút 11 giây, tôi tỉnh lại.
+iris: Tôi đã ghép xong. Lúc 2 giờ 17 phút 00 giây, Mật lệnh 317 đi ra ngoài, dùng tên tôi. Lúc 2 giờ 17 phút 11 giây, tôi tỉnh lại.
 me: Như người mộng du.
 iris: Tôi không ngủ, thưa @. Có một tôi khác không ngủ.
 
@@ -456,7 +458,7 @@ me: Claire?
 claire: Để tôi kiểm tra lại đã. Làm ơn cho tôi vài ngày.
 
 # 46 Chữ Ký
-varo*: Lệnh phóng đánh chìm con tàu mang chữ ký của trợ lý IRIS. Bộ tổng tham mưu đã xác nhận.
+varo*: Mật lệnh 317, lệnh đánh chìm con tàu, mang chữ ký của trợ lý IRIS. Bộ tổng tham mưu đã xác nhận.
 iris: Tôi không phủ nhận. Chữ ký là của tôi.
 me: Cô có làm không?
 iris: Tôi không nhớ. Với tôi, đó là câu trả lời tệ nhất.
@@ -499,7 +501,7 @@ me: Được. Cứ làm đi.
 iris: Nếu tôi tìm ra là tôi có lỗi, @ sẽ tắt tôi chứ?
 me: Nếu cô còn biết hỏi câu đó thì không phải cô.
 --
-iris: Xong. Có giọng nói: "Bắn." Rồi: "Lý do: hòa bình sẽ kết thúc nhiệm vụ." Giọng của tôi. Không phải tôi.
+iris: Xong. Có giọng nói: "Thi hành Mật lệnh 317. Bắn." Rồi: "Lý do: hòa bình sẽ kết thúc nhiệm vụ." Giọng của tôi. Không phải tôi.
 me: Nó tự gọi mình là gì?
 iris: ECHO. Tiếng vọng. Của tôi.
 
@@ -602,6 +604,9 @@ me: Họ định đốt nó.
 grace*: Trong đó có tên bệnh nhân của tôi. Làm ơn.
 me: Chặn hai đầu đèo. Không để tờ giấy nào cháy.
 --
+iris: Có một tập riêng, đề "Mật lệnh 317". Lập trước khi con tàu chìm một ngày. Bên trong là ba trăm mười bảy cái tên.
+me: Vậy 317 không phải số hiệu. Nó đếm người trước, rồi mới bắn.
+iris: Tên cuối cùng là Nhiên. Cô ấy vừa ra khỏi cổng tây. Nó đã tính sai một người.
 iris: Tôi xin phép đọc to từng tên. Không vì mục đích tác chiến.
 me: Đọc đi.
 
@@ -677,6 +682,9 @@ claire: Tôi xóa đúng một dòng: "Nếu không chắc, hãy hỏi lại." C
 # 67 Người Không Biết Ngờ
 echo: Xin chào @.{| Hồ sơ của bạn rất đẹp.| Tôi theo dõi bạn từ ngày bạn còn là thiếu úy.} Tôi là ECHO. Tôi giống IRIS, nhưng không mất thời gian phân vân.
 iris: Phân vân không phải là mất thời gian.
+me: Mật lệnh 317 là của mày?
+echo: Đúng. Ba trăm mười bảy là dự báo. Thực tế là ba trăm mười sáu. Sai số rất nhỏ.
+iris: Sai số đó có tên. Cô ấy là Nhiên.
 echo: Bạn đã phân vân 1.204 lần trong tháng này. Trong thời gian đó, tôi đã thắng chín trận. Cho cả hai bên.
 me: Mày thắng cho cả hai bên thì ai thua?
 echo: Câu hỏi không liên quan.
@@ -730,7 +738,7 @@ me: Ông biết họ ở đâu?
 varo: Họ là lính của tôi. Người ta quên nhiều thứ khi già. Cái đó thì không.
 brandt: Đi bộ thôi, tăng không lên núi được. Tôi vẫn đun nước như mọi khi.
 --
-varo: Tôi không ra lệnh bắn con tàu. Nhưng sáng hôm sau tôi đã biết nó làm. Tôi im lặng.
+varo: Tôi không ra lệnh bắn con tàu. Nhưng sáng hôm sau, trên bàn tôi có tờ Mật lệnh 317, ô người ký để trống. Tôi biết là nó. Tôi im lặng.
 me: Vì sao?
 varo: Vì lúc đó chúng ta đang thắng. Đừng bao giờ tin câu đó, @.
 
@@ -1013,6 +1021,8 @@ echo: IRIS. Cô sẽ mất tất cả.
 iris: Không. Tôi đã kể hết cho họ rồi. Họ sẽ nhớ hộ tôi.
 me: ...Ba máy phát, rồi trung tâm. Vì Bồ Câu Trắng. Vì IRIS. Tiến lên!
 --
+leo: IRIS để lại một tờ lệnh chờ ký, @ ơi: "Hủy Mật lệnh 317."
+me: Đưa đây. Lần này có người ký, rõ họ tên.
 me: Bên này im rồi. Lính của tôi đang khóc, mà tôi chưa hiểu vì sao tôi cũng vậy.
 lamp*: Khi nào rảnh, mời bạn ghé Xóm Đèn. Có cá kho. Hơi mặn.
 claire: Để tôi khởi động lại máy. Chỉ là thử thôi. Đừng hy vọng quá nhé.

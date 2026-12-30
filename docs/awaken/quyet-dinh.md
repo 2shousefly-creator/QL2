@@ -140,8 +140,15 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Thẻ **nâng cấp nhanh** đọc từ trên xuống theo một thứ tự cố định: công trình và cấp → nhận được gì (dòng riêng của công trình, rồi dòng máu giáp) → giá và thời gian.
 - Chữ CHIẾN THẮNG / THẤT BẠI hiện **sau** hội thoại, rồi mới tới bảng kết quả. Bảng kết quả chỉ có hai nút: chính là **"Xác nhận"** (về sảnh), phụ là "Chơi lại". Không có nút sang màn tiếp theo.
 
+## Tên game và logo
+
+- Tên game là **Mật Lệnh 317** (V4.4), tên tiếng Anh **Command 317**. Trong trận và trong code không đổi gì; tên file, thư mục, khóa save vẫn là `awaken`.
+- Logo dùng chữ phun khuôn kiểu quân đội, dòng nhỏ phía dưới là tên tiếng Anh. Người dùng đã bỏ khẩu hiệu "Đừng tin mệnh lệnh nào". Vẽ bằng `art/awaken/logo.py`, không sửa tay `Logo.tsx`.
+- Đã biết: VTC Game có game bắn súng PC tên "Mật Lệnh" (2026). Trước khi đưa lên cửa hàng ứng dụng phải tra nhãn hiệu.
+
 ## Nhiệm vụ, AI, cốt truyện
 
+- **Mật lệnh 317** là sợi chỉ của cả hai chiến dịch: lệnh bắn chìm Bồ Câu Trắng, ô người ký để trống, lập trước một ngày. 317 là số người ECHO tính sẽ chết trong 374 người trên tàu; nó tính sai một người là Nhiên, nên số thật là 316. Đầu truyện chỉ thấy mã số (KC màn 1, 2; LĐ màn 3), giữa truyện mới ngờ (KC 30), lộ ra ở KC 50 và LĐ 59, ECHO tự nhận ở KC 56 và LĐ 67, lệnh bị hủy ở màn 100. Đừng để lộ sớm hơn.
 - 100 màn mỗi phe, truyện khác nhau, hội thoại ở khoảng 1/3 dưới màn hình (nhân vật bên trái, người chơi bên phải; hình nhân vật đã nhỏ đi 20% ở V4.0). Có những màn dạy thế mạnh từng đơn vị.
 - Mỗi màn trung bình khoảng 10 phút, không giới hạn thời gian.
 - **3 sao là 3 mục tiêu khác nhau** của từng màn: thắng, và hai việc bám theo diễn biến màn đó (ví dụ giải cứu mà để con tin chết thì không thể đủ 3 sao). **Không bao giờ dùng mốc thời gian** (V4.0).

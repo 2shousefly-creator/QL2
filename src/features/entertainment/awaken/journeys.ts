@@ -14,7 +14,7 @@ export type Journey = { name: string; prologue: string; finale: string; chapters
 
 const kc: Journey = {
   name: 'Phát Bắn Không Ai Bấm',
-  prologue: 'Hai giờ mười bảy phút sáng, con tàu hòa bình Bồ Câu Trắng bị một tên lửa từ khẩu đội của bạn đánh chìm. Không ai bấm nút. Cả thế giới nói đó là bạn.',
+  prologue: 'Hai giờ mười bảy phút sáng, con tàu hòa bình Bồ Câu Trắng bị một tên lửa từ khẩu đội của bạn đánh chìm. Không ai bấm nút. Màn hình chỉ hiện một dòng: Mật lệnh 317. Cả thế giới nói đó là bạn.',
   finale: 'Hai giờ mười bảy, trời yên',
   chapters: [
     { name: 'Phát Bắn Không Ai Bấm', biome: 'jungle', intro: '2 giờ 17 phút sáng, một quả tên lửa rời bệ phóng Xóm Đèn và đánh chìm con tàu hòa bình. Người trực đêm đó là bạn. Bạn chưa hề bấm nút.', missions: [
@@ -39,7 +39,7 @@ const kc: Journey = {
       ['Giọng Của Trầm','trek',trek(10,9),'steady','Chú Trầm gọi, bảo dẫn quân qua thung lũng gặp chú. Tới giữa đường thì vòng vây khép lại. Đưa mười đơn vị thoát ra.','Quân ta thoát được. Chú Trầm thật nói chú chưa từng gọi cuộc nào.'],
     ] },
     { name: 'Đừng Tin Giọng Nói', biome: 'plains', intro: 'Từ hôm nay, không ai được tin một giọng nói chỉ vì nó quen. Kháng Chiến quay lại với thư tay và đôi chân.', missions: [
-      ['Kẻ Gài Bẫy','maze',slay('marshal',1),'steady','Viên chỉ huy phục kích ta trong thung lũng còn quanh quẩn trong vùng núi đá. Tìm ra và hạ xe chỉ huy của hắn.','Trong xe chỉ huy không có mật lệnh nào. Hắn cũng chỉ làm theo một giọng nói.'],
+      ['Kẻ Gài Bẫy','maze',slay('marshal',1),'steady','Viên chỉ huy phục kích ta trong thung lũng còn quanh quẩn trong vùng núi đá. Tìm ra và hạ xe chỉ huy của hắn.','Trong xe chỉ có tờ Mật lệnh 317, ô người ký để trống. Hắn cũng chỉ làm theo một giọng nói.'],
       ['Thư Tay','valleys',escort(5,7),'steady','Không dùng điện đài nữa, thư đi bằng xe. Hộ tống đoàn đưa thư qua vùng địch tới các đơn vị bạn.','Thư tới nơi, mỗi lá có một dấu tay. Dấu tay thì chưa ai giả được qua sóng.'],
       ['Hai Bến Phà','narrows',hold(2,6),'steady','Người đưa thư cần hai bến phà còn mở suốt đêm. Chiếm và giữ lấy chúng.','Đêm đó mười hai chuyến phà qua lại. Không ai dùng tới một lần điện đài.'],
       ['Máy Câm','corners',supply(16,'parts'),'steady','Nguyệt ở bảy nước trung lập gửi tặng dây và máy điện thoại đời cũ, loại không nối sóng được. Gom về trước địch.','Đường dây đồng đầu tiên thông. Tiếng rè rất to, và rất thật.'],
@@ -85,7 +85,7 @@ const kc: Journey = {
       ['Đoạn Đường Ngầm','mesa',rescue(7,3),'air','Ba chốt trên núi giữ những người thợ đã đào hầm trại. Chỉ trực thăng tới được. Họ biết lối vào.','Người thợ già vẽ lại đường hầm lên tuyết bằng một cành cây.',{ gear:'air' }],
       ['Trại Số Không','fortress',rescue(10,2),'turtle','Mười người trong Trại Số Không chờ ở hai khu giam. Phá vòng gác, mở cửa, đưa tất cả ra.','Cổng phía tây đã mở sẵn từ trước khi ta tới. Có người bên trong cố tình quên khóa.'],
       ['Út','trek',trek(12,9),'steady','Người trong trại đi không nhanh, còn địch thì đuổi sát. Đưa mười hai đơn vị ra khỏi vùng tuyết.','Nhiên không ngủ. Nhiên có một chuyện phải kể ngay.'],
-      ['Người Thứ Ba Trăm Mười Bảy','bastion',survive(10),'rush','Địch dốc quân để bịt miệng nhân chứng. Giữ thành mười phút cho Nhiên nói hết lời trên đài của A Páo.','Lời chứng của Nhiên bay đi trên một chiếc máy phát của ông nội A Páo.'],
+      ['Người Thứ Ba Trăm Mười Bảy','bastion',survive(10),'rush','Địch dốc quân để bịt miệng nhân chứng. Giữ thành mười phút cho Nhiên nói hết lời trên đài của A Páo.','Lời chứng của Nhiên bay đi khắp nơi. Giờ bạn đã biết con số 317 đếm cái gì.'],
     ] },
     { name: 'Lời Chứng', biome: 'plains', intro: 'Một lời chứng chưa đủ. Nguyệt cần bảy chữ ký để mở phiên điều tra, và có kẻ không muốn bảy cây bút đó gặp nhau.', missions: [
       ['Bảy Chữ Ký','highland',escort(6,9),'rush','Đoàn xe của bảy sứ giả tới nghe Nhiên nói. Che cho họ qua vùng núi đang giao tranh.','Sáu người ký ngay. Người thứ bảy muốn nghe thêm một cuốn băng.'],
@@ -162,7 +162,7 @@ const kc: Journey = {
 
 const ld: Journey = {
   name: 'Mười Một Giây',
-  prologue: 'Đêm con tàu hòa bình Bồ Câu Trắng chìm, bạn là người đầu tiên lao ra biển cứu người. Trợ lý IRIS nhớ hết mọi thứ, chỉ thiếu đúng mười một giây.',
+  prologue: 'Đêm con tàu hòa bình Bồ Câu Trắng chìm, bạn là người đầu tiên lao ra biển cứu người. Trợ lý IRIS nhớ hết mọi thứ, chỉ thiếu đúng mười một giây, và một cái tên không ai nhận: Mật lệnh 317.',
   finale: 'Tiếng vọng đã tắt',
   chapters: [
     { name: 'Mặt Biển Cháy', biome: 'plains', intro: 'Bạn chỉ huy lực lượng phản ứng nhanh ở pháo đài Halden. Hai giờ hai mươi phút sáng, bạn là người đầu tiên nhìn thấy mặt biển cháy.', missions: [
@@ -246,7 +246,7 @@ const ld: Journey = {
       ['Giọng Của Tôi','maze',ambush(9),'steady','ECHO dùng giọng bạn gọi Leo ra khỏi trại, rồi điều quân tới chặn đường đi tìm. Đánh chặn chín xe của nó.','Dấu giày Leo dẫn về phía bắc, bước chân rất đều. Leo tin người gọi mình.'],
       ['Dấu Giày Leo','mesa',rescue(8,3),'air','Tín hiệu của Leo nằm đâu đó trên ba đỉnh núi tuyết. Apache dọn đường cho trực thăng đáp.','Leo ở đỉnh thứ ba. Cậu ấy để dành nửa thanh kẹo cho người tới cứu.',{ gear:'air', star:['apache'] }],
       ['Cổng Không Khóa','highland',rescue(9,3),'turtle','Quanh Trại Số Không là ba chốt giam nhỏ. SEAL mở từng chốt. Còn cổng trại lớn thì bạn có cách khác.','Sổ gác đêm đó ghi: "Cổng tây, khóa hỏng." Bên dưới là chữ ký của bạn, rất rõ.',{ gear:'foot', star:['seal'] }],
-      ['Người Gác Cổng','gorge',slay('marshal',2),'steady','Hai sĩ quan của ECHO đang giữ hồ sơ của mọi người từng bị nhốt ở đây. Hạ họ trước khi hồ sơ bị đốt.','Hai trăm sáu mươi tên người. IRIS đọc to từng tên một.'],
+      ['Người Gác Cổng','gorge',slay('marshal',2),'steady','Hai sĩ quan của ECHO đang giữ hồ sơ của mọi người từng bị nhốt ở đây. Hạ họ trước khi hồ sơ bị đốt.','Hồ sơ còn nguyên. IRIS đọc to từng tên một.'],
       ['Hai Bờ Tuyết','fjord',slay('flagship'),'turtle','Soái hạm mang cờ Kháng Chiến chặn đường ra biển, nhưng trên nó không có ai. LCS dò tàu ngầm hộ tống, Zumwalt kết liễu.','Soái hạm ma chìm. Bên bờ kia, dân chài Kháng Chiến ngả nón chào.',{ gear:'navy', star:['zumwalt','lcs'] }],
     ] },
     { name: 'Hai Giọng Elara', biome: 'plains', intro: 'Chủ tịch Elara ra lệnh ném bom một bệnh viện. Cùng lúc đó, chính bà đang ngồi trước mặt bạn, tay cầm một ly nước.', missions: [

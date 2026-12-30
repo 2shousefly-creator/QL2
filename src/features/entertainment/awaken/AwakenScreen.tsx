@@ -15,6 +15,7 @@ import { TaskList } from './Tasks';
 import { ARMS, type Arm } from './callup';
 import { Commander } from './commander';
 import { Dialogue } from './Dialogue';
+import { Logo } from './Logo';
 import { Insignia } from './Insignia';
 import { Promotion } from './Promotion';
 import { ArmIcon, Controls, Projects, RadarPanel, Squads, Stats } from './Hud';
@@ -491,7 +492,7 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
       <div className="aw-lobby">
         <header>
           <button className="aw-tile" aria-label="Về Giải Trí" onClick={onBack}><ArrowLeft/></button>
-          <h1>ART OF WAR <em>AWAKEN</em></h1>
+          <h1><Logo/></h1>
           <Grade data={career} open={() => setManage('rank')}/>
           <Sound audio={audio}/>
         </header>

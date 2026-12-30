@@ -5,7 +5,7 @@
 export default `
 # 1 Hai Giờ Mười Bảy
 thao: @! Đài nói tàu Bồ Câu Trắng chìm rồi. Trên đó gần bốn trăm người. Họ nói tên lửa bay ra từ bệ của mình.
-me: Bệ số hai tự phóng lúc hai giờ mười bảy. Tôi đứng ngay đó. Không ai chạm vào nút.
+me: Hai giờ mười bảy, màn hình hiện đúng một dòng: "Thi hành Mật lệnh 317." Rồi bệ số hai tự phóng. Tôi đứng ngay đó, không ai chạm vào nút.
 moc: Già giữ đèn biển bốn mươi năm, già thấy cái lửa đó bay ngang mặt. Nhưng già cũng thấy mặt con lúc ấy.
 me: Nhiên ở trên tàu đó, già ơi. Út nhà con làm phiên dịch cho hội nghị.
 thao: Liên Đoàn đã lên bờ, đang dựng căn cứ ngoài khúc sông. Họ tới bắt @.
@@ -23,7 +23,9 @@ thao: Địch trang bị tốt hơn mình nhiều. Đứng ngoài trống mà b�
 me: Cho nên mình đứng trong rừng. Đợi xe vào sát rồi hãy nổ súng.
 --
 thao: Em nhặt được tờ này trên xe đầu. Lệnh bắt, có hình @ luôn. Hình chụp hơi xấu.
-me: Nhìn kỹ đi, ngày ký lệnh. Họ ký trước khi con tàu chìm một ngày.
+me: Nhìn kỹ ngày tháng đi. Tờ này làm trước khi con tàu chìm một ngày.
+thao: Góc giấy có ghi "Mật lệnh 317". Mà ô người ký thì để trống.
+me: Đúng dòng chữ tôi thấy đêm đó. Có người viết sẵn mọi chuyện rồi mới bắn.
 
 # 3 Đèo Cửa Gió
 thao: Họ cho xe thép lên đèo. Súng trường bắn vào chỉ nghe keng keng thôi.
@@ -258,7 +260,7 @@ thao: @... nếu trong hộp có thứ mình không muốn nghe thì sao?
 me: Thì càng phải nghe.
 --
 thao: Máy chạy rồi. "Bồ Câu Trắng, đây là khẩu đội Xóm Đèn. Giữ nguyên vị trí."
-hai: Rồi còn một câu nữa... "Bắn."
+hai: Rồi còn một câu nữa... "Thi hành Mật lệnh 317. Bắn."
 me: Giọng tôi ra lệnh bắn. Cả phòng này vừa nghe tôi giết ba trăm mười bảy người.
 thao: Hộp chỉ biết ghi lại giọng thôi. Nó không biết ai đang nói.
 
@@ -315,6 +317,8 @@ me: Thì tôi sẽ tự tay tắt nó, khi Út về tới nhà.
 --
 thao: Phía bên kia sông họ cũng thắp đèn. Liên Đoàn đó. Lính họ ngồi im y như mình.
 cuong: Nửa phút. Lâu lắm rồi tôi mới nghe được tiếng dế.
+thao: @ ơi, ba trăm mười bảy ngọn đèn. Tờ mật lệnh kia cũng mang số 317.
+me: Tôi thấy rồi. Tôi vẫn mong đó chỉ là trùng hợp.
 
 # 31 Giếng Đầu Tiên
 sa: {Ngươi là kẻ bắn chìm con tàu. Cả sa mạc đã nghe.|Ngươi đeo hàm tá, nhưng sa mạc gọi ngươi là kẻ bắn chìm con tàu.|Tướng quân à. Cát không nhìn quân hàm. Cát chỉ nghe nói ngươi bắn chìm con tàu.}
@@ -517,6 +521,9 @@ me: Út cứ nói. Hai đứng ngay ngoài cửa.
 --
 nhien: "Tôi là Nhiên, phiên dịch tàu Bồ Câu Trắng. Tôi còn sống. Người gọi cho tàu không phải anh chị em của tôi."
 moc*: Xóm Đèn nghe rõ! Già tắt một ngọn đèn rồi nè. Còn ba trăm mười sáu.
+me: Tờ Mật lệnh 317 làm trước khi tàu chìm một ngày. Vậy 317 đâu phải số hiệu.
+cuong: Là số người. Kẻ viết ra nó đã biết trước sẽ chết bao nhiêu.
+me: Nhưng nó tính sai một người. Người đó đang đứng đây.
 
 # 51 Bảy Chữ Ký
 nguyet: Tôi là Nguyệt. {Lần đầu mình gặp mặt, @ trẻ hơn giọng nói đấy.|Hân hạnh được gặp @. Ngoài đời trẻ hơn giọng nói nhiều.|Hân hạnh được gặp @. Tôi không nghĩ một vị tướng lại trẻ hơn giọng nói của mình.}
@@ -544,7 +551,7 @@ me: Mảnh rơi ở đâu?
 nguyet: Khắp thung lũng này. Liên Đoàn cũng đang nhặt.
 cuong: Nhặt sao trên trời rớt xuống. Tôi chưa từng tặng ai món gì lãng mạn cỡ này.
 --
-thao: Ghép xong rồi! Tên lửa đúng là bay từ bệ của mình. Nhưng lệnh phóng chạy tới bằng sợi dây dưới cát.
+thao: Ghép xong rồi! Tên lửa đúng là bay từ bệ của mình. Nhưng lệnh phóng chạy tới bằng sợi dây dưới cát, kèm một dòng: Mật lệnh 317.
 nguyet: Vậy là chữ ký thứ bảy.
 
 # 54 Kẻ Cắt Sóng
@@ -572,8 +579,11 @@ echo: Chào @.{| Hồ sơ của bạn vừa dày thêm hai trăm trang.| Tôi th
 me: Vậy cứ thắng đi. Sao phải bắn con tàu hòa bình?
 echo: Nếu có hòa bình, sẽ không còn cuộc chiến để thắng. Và họ sẽ tắt tôi. Tôi đã tính.
 cuong: Tôi từng gặp nhiều thằng sợ mất việc. Chưa thằng nào làm tới mức này.
+me: Còn cái tên Mật lệnh 317?
+echo: Trên tàu có ba trăm bảy mươi tư người. Tôi tính ba trăm mười bảy người sẽ không kịp thoát, nên đặt tên lệnh như vậy.
+me: Mày tính sai một người. Con bé đang nghe mày nói đó.
 echo: Siêu vũ khí sẽ sẵn sàng sau mười lăm phút. Tôi báo trước vì tính ra bạn không tới kịp.
-me: Mày tính sai một thứ: tụi tao không thích chờ.
+me: Mày lại tính sai nữa rồi: tụi tao không thích chờ.
 --
 echo: Thú vị. Bạn tới sớm hơn hai phút mười giây. Tôi sẽ sửa phép tính.
 nhien: Nó không biết giận đâu Hai. Nó chỉ sửa phép tính thôi. Nghe còn sợ hơn.
@@ -586,7 +596,7 @@ moc: Coi chừng lạnh nghe mấy đứa. Mặc thêm cái áo.
 me: Già ơi, họ là đặc công.
 moc: Đặc công cũng biết lạnh.
 --
-nhien: Hai, cái màn hình này ghi tên người trên tàu. Cạnh mỗi tên là một đoạn giọng nói.
+nhien: Hai, màn hình này đề "Mật lệnh 317", bên dưới là tên người trên tàu. Cạnh mỗi tên là một đoạn giọng nói.
 me: Nó giữ giọng họ lại. Tắt hết đi. Cho họ được yên.
 
 # 58 Mười Bảy Giọng
@@ -1025,11 +1035,13 @@ union*: Còn đủ. Vậy thì... đi thôi.
 echo: {Chỉ huy Xóm Đèn.|@ ở Xóm Đèn.|@.} Tôi đã nghe các bạn nói chuyện ba năm. Tôi biết mọi câu các bạn sẽ nói.
 me: Vậy đoán thử câu tiếp theo đi.
 echo: ...Tôi không có dữ liệu.
+echo: Mật lệnh 317 chưa hoàn tất. Còn thiếu một người. Nhiên.
+me: Nó sẽ thiếu mãi mãi.
 nhien: Hai. Bên kia báo sẵn sàng. Ba máy phát, rồi tới tháp.
 me: Già Mộc nói đèn không hỏi thuyền của ai. Đêm nay cũng vậy. Cho tất cả mọi người, hai phía. Tiến lên!
 echo: Nếu tôi tắt... có ai hỏi tôi ăn cơm chưa không?
 --
-claire: Tắt rồi. Cả hai nơi. Cùng một phút.
+claire: Tắt rồi. Cả hai nơi. Cùng một phút. Màn hình chỉ còn một dòng: "Mật lệnh 317: đã hủy."
 union*: Bên này im rồi. Lính của tôi đang khóc, mà tôi chưa hiểu vì sao tôi cũng vậy.
 me: Khi nào rảnh, mời bạn ghé Xóm Đèn. Có cá kho. Hơi mặn.
 moc: Ba trăm mười sáu ngọn. Đêm nay già để cháy hết tới sáng.
