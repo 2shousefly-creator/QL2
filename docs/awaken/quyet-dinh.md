@@ -94,6 +94,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Chữ nhỏ và gọn**: toàn bộ chữ trong game đã giảm 15% (V4.0).
 - Dải chỉ số trên cùng: Tiếp Tế kèm thu nhập ngay bên phải nó, QS, Điện (đang dùng/tối đa).
 - Công trình đang nâng cấp hiện ảnh nhỏ ở **mép trái màn hình**, tiến độ là đường chạy quanh viền ảnh từ mốc 12 giờ. Chỉ ghi thời gian còn lại, **không ghi %**. Dưới một phút thì viết "32s".
+- Thẻ tiến độ trên bản đồ (V4.1.1) **không được che công trình phía sau**: chỉ gồm vòng tiến độ và thời gian, nằm ở mép trước trong nền của chính công trình đó, không bay trên nóc; công trình đứng trước cao quá thì thẻ tự nhích lên. Cấp mới chỉ ghi ở ảnh nhỏ mép trái.
+- **Thanh máu công trình tự ẩn** sau 5 giây không chịu sát thương; hiện khi bị tấn công hoặc khi người chơi chọn nó (kể cả chọn làm mục tiêu). Áp dụng cho công trình của mọi phe, cả công trình nhớ trong sương mờ. Quân lính, xe cộ giữ như cũ.
 - Xây và nâng cấp cùng lúc bao nhiêu công trình cũng được, miễn đủ tài nguyên. Số công trình tối đa theo cấp HQ (`LIMITS` trong `arsenal.ts`, đúng bảng người dùng đưa). Khay xây ghi "đang có/tối đa", không giới hạn thì "đang có/∞", còn khóa thì không ghi số.
 - Nút **Nhiệm Vụ** ở thanh trên (thay nút về HQ): nhiệm vụ chính và hai nhiệm vụ phụ, mỗi cái một sao; chấm đỏ ghi số việc còn phải làm để đủ 3 sao.
 - Công trình địch đang trong **sương mờ** vẫn chọn làm mục tiêu tấn công được mà không cần soi sáng. Trong sương đen thì không.

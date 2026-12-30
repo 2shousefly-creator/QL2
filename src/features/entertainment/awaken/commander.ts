@@ -277,9 +277,11 @@ export class Commander {
   private makeRoom(a: Actor) {
     const v = this.view, x = v.screenX(a.x), y = v.screenY(a.z);
     // Upright the menu spans the screen, between the map and the bottom bar.
+    // Otherwise its plate has to stay clear of the numbers along the top edge.
+    const {spec} = a, half = clamp((2*spec.radius*SIN+spec.height*COS)*v.scale*.86,64,150)/2;
     const [side,top,bottom] = v.upright ? [v.width*.48,Math.min(320,v.height*.42),Math.min(230,v.height*.36)] :
-      [Math.min(190,v.width*.3),Math.min(150,v.height*.38),Math.min(170,v.height*.42)];
-    const dx = x-clamp(x,side,v.width-side), dy = y-clamp(y,top,v.height-bottom);
+      [Math.min(190,v.width*.3),Math.min(half+(a.kind === 'hq' ? 152 : 120),v.height*.56),Math.min(170,v.height*.42)];
+    const dx = x-clamp(x,side,v.width-side), dy = y-clamp(y,top,Math.max(top,v.height-bottom));
     if (dx || dy) this.look({ x:v.x+dx/v.scale, z:v.z+dy/(v.scale*SIN) });
   }
 

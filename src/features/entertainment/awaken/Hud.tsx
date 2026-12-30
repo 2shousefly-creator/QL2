@@ -376,9 +376,9 @@ function Around({ cmd, a }: Props & { a: Actor }) {
   } as React.CSSProperties}>
     <div className="aw-plate">
       <strong>{s.name}{s.upgrades && <b>LVL {a.tier}</b>}</strong>
-      {a.build > 0 ? <progress className="aw-gold" max={a.buildTime} value={a.buildTime-a.build}/> :
-        a.upgrading > 0 && job ? <progress className="aw-gold" max={job[1]} value={job[1]-a.upgrading}/> :
-        <progress className="aw-life" max={s.hp} value={a.hp}/>}
+      <progress className="aw-life" aria-label="Máu" max={s.hp} value={a.hp}/>
+      {a.build > 0 ? <progress className="aw-gold" aria-label="Tiến độ" max={a.buildTime} value={a.buildTime-a.build}/> :
+        a.upgrading > 0 && job && <progress className="aw-gold" aria-label="Tiến độ" max={job[1]} value={job[1]-a.upgrading}/>}
       {a.kind === 'hq' && done && <small><Ingot size={12}/>+{hqIncome(s,a.tier)}<Force size={12}/>{b.cap(0)}<Bolt size={12}/>+{supply}</small>}
       {a.dark ? <small className="aw-dark"><Bolt size={12}/>Thiếu điện</small> : a.kind === 'power' ? <small><Bolt size={12}/>+{s.power}</small> : draw > 0 && done && !a.upgrading && <small><Bolt size={12}/>{draw}</small>}
       {(a.build > 0 || a.upgrading > 0) && <small>{brief(a.build || a.upgrading)}</small>}

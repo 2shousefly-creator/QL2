@@ -18,7 +18,7 @@ import { arrow, flag, sight, swords } from './pointers';
 import { LOCK } from './strike';
 import { WORTH } from './supplies';
 import { targetsOf } from './rules';
-import { applaud, badge, BADGE } from './badge';
+import { applaud, badge, TAG } from './badge';
 import { SIN, type View } from './view';
 
 const amber = '#ffd06e', white = '#fff9e6';
@@ -69,6 +69,25 @@ function outage(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.fill(MARK);
   ctx.restore();
 }
+
+// Where the tag of a building lies: at the front of its own plot, so that it
+// never hides what stands behind. A roof in front of it that reaches over the
+// plot pushes it up, as far as its own building goes.
+function seatOf(b: Battle, v: View, a: Actor) {
+  const k = v.scale, x = v.screenX(a.x), front = (u: Actor) => v.screenY(u.z+u.radius,u.ground);
+  // Room for its life bar included.
+  const roof = (u: Actor) => v.screenY(u.z-u.radius*u.spec.trim*.59,u.ground+u.spec.height)-10;
+  const low = front(a)-2, near = b.actors.filter(u => u !== a && u.spec.size && alive(u) && u.z > a.z && visible(u) &&
+    Math.abs(v.screenX(u.x)-x) < u.radius*k+TAG.w/2 && roof(u) < low);
+  let y = low;
+  for (const u of near.sort((p,q) => q.z-p.z)) if (roof(u) < y && front(u) > y-TAG.h) y = roof(u);
+  return Math.max(y,Math.min(low,roof(a)+TAG.h+4));
+}
+
+// The life of a building only shows while it is under fire and a few seconds
+// longer, or while the player has chosen it. From 1 to 0 as it fades away.
+const SCARE = 5;
+const alarm = (a: Actor, time: number) => clamp((SCARE-time+a.lastHit)/.4,0,1);
 
 export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   const { b, view: v, selected, marker, placement } = cmd;
@@ -183,7 +202,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const x=v.screenX(a.x), y=v.screenY(a.z-a.radius*a.spec.trim*.6,a.spec.height)-8;
     const status = a.build ? ' · đang xây' : a.tier>1 ? ' · '+a.tier : '';
     name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
-    bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
+    ctx.globalAlpha = selected.some(u => u === a || !u.side && u.order?.focus === a) ? 1 : alarm(a,b.time);
+    if (ctx.globalAlpha) bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
+    ctx.globalAlpha = 1;
   }
   // One line for everybody who carries the same order, from whoever is nearest
   // to where it leads. It ends at the command marker, not at the places in the
@@ -223,9 +244,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const base = !a.spec.speed;
     // The open menu of a building already shows its name and progress.
     const framed = a === cmd.base && !a.side && !cmd.mode;
-    if ((chosen && !framed) || (a.side && selected.some(unit => !unit.side && unit.order?.focus === a))) {
+    const wanted = !!a.side && selected.some(unit => !unit.side && unit.order?.focus === a);
+    if ((chosen && !framed) || wanted) {
       const above = a.queue.length && !a.side ? clamp(k*.96,16,24)+19 :
-        a.upgrading || a.build ? BADGE+9 : a.kind === 'super' && !a.side ? 27 : 5;
+        a.kind === 'super' && !a.side ? 27 : 5;
       const title = shortOf(a.kind,a.faction);
       if (base || roomy(x,y-above,title)) name(x,y-above,title,color,!base);
     }
@@ -248,24 +270,36 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
       if (!a.side && a.rally) flag(ctx,v.screenX(a.rally.x),v.screenY(a.rally.z,rise(a.rally.x,a.rally.z)),k,b.time,b.time-cmd.rallied,ally);
     }
-    if (base) applaud(ctx,x,y,a,b.time);
+    if (base) applaud(ctx,x,() => seatOf(b,v,a),a,b.time);
     if (framed) continue;
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
-    if (a.slow>b.time || a.stun>b.time || a.repairing) {
+    const shown = !base || chosen || wanted ? 1 : alarm(a,b.time);
+    if (a.repairing && !shown) {
+      // No bar to go with it, so a small green cross says that it is mended.
+      ctx.fillStyle = '#73ffaf';
+      ctx.globalAlpha = .6+.4*Math.sin(b.time*4);
+      ctx.fillRect(x-4,y,8,2.4);
+      ctx.fillRect(x-1.2,y-2.8,2.4,8);
+      ctx.globalAlpha = 1;
+    } else if (a.slow>b.time || a.stun>b.time || a.repairing) {
       ctx.fillStyle = a.repairing ? '#73ffaf' : a.stun>b.time ? '#ff7a4a' : '#8cf6ff';
       ctx.fillRect(x-9,y+5,18,2.5);
     }
     if (chosen || a.side || base || a.hp < a.spec.hp) {
       const width = base ? 53 : clamp(k * a.radius * 1.62, 18, 32);
-      if (a.build > 0) badge(ctx,x,y+3,a,1-a.build/a.buildTime,a.build,b.time,a.radius*2*k);
-      else {
+      if (shown) {
+        ctx.globalAlpha = shown;
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
+        ctx.globalAlpha = 1;
+      }
+      if (a.build > 0) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time);
+      else {
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);
         else if (chosen && a.spec.brace > 1 && a.posture > 0 && a.posture < 1) bar(x,y+5,width,a.posture,amber);
         const job = a.side ? null : progressOf(a);
-        if (job != null) badge(ctx,x,y-4,a,job,a.upgrading,b.time,a.radius*2*k);
+        if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,a.upgrading,b.time);
         else if (a.kind === 'super' && !a.side && !a.cast) {
           if (a.cooldown) bar(x,y-6,width,1-a.cooldown/a.spec.cycle,amber);
           label(x,y-(a.cooldown ? 12 : 6),a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : a.armed ? 'Sẵn sàng' : 'Chưa nạp',a.armed ? amber : '#aeb9c0');
@@ -275,7 +309,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           const size = Math.round(clamp(k * .96, 16, 24));
           const kinds = [...new Set(q)], span = size + 19;
           const left = x - span * kinds.length / 2;
-          const top = y - size - 12 - (job != null ? BADGE : 0);
+          const top = y - size - 12;
           ctx.fillStyle = '#0a1822ee';
           ctx.fillRect(left - 2, top - 2, span * kinds.length + 4, size + 5);
           ctx.font = '900 9.35px Nunito, sans-serif';
