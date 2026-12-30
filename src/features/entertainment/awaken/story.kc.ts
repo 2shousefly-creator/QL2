@@ -432,7 +432,9 @@ pao: Có. Người trên bản gọi là Trại Số Không. Vì ai vào đó c�
 
 # 42 Xe Không Súng
 cuong: @ mang lên cái xe không có súng. {Tôi có nên lo không?|Tôi có nên lo không ạ?|Tướng đã chọn thì chắc phải hay, nhưng tôi vẫn lo.}
-me: Nó quét sóng điện từ về phía trước. Ai trúng thì bắn chậm lại, giáp cũng mềm đi.
+cuong: Xưởng chỉ nuôi nổi một chiếc cỡ này. Sao không lấy Scud-B? Một quả là sập cả nhà.
+me: Đêm đó tôi đứng nghe một quả tên lửa rời bệ rồi. Tôi chưa muốn nghe lại.
+me: Còn xe này quét sóng điện từ về phía trước. Ai trúng thì bắn chậm lại, giáp cũng mềm đi.
 pao: Chỉ vậy thôi à?
 me: Chưa. Cứ mười hai giây nó thả một vòng sét lan ra bốn phía. Lính, xe, tàu, ụ súng trúng là đơ hai giây rưỡi.
 cuong: Còn máy bay?
@@ -553,6 +555,8 @@ cuong: Nhặt sao trên trời rớt xuống. Tôi chưa từng tặng ai món g
 --
 thao: Ghép xong rồi! Tên lửa đúng là bay từ bệ của mình. Nhưng lệnh phóng chạy tới bằng sợi dây dưới cát, kèm một dòng: Mật lệnh 317.
 nguyet: Vậy là chữ ký thứ bảy.
+cuong: Vậy thứ giết người là sợi dây. Tháo dây ra thì quả tên lửa chỉ còn biết nghe người. @ nghĩ lại chuyện Scud-B đi.
+me: Ai tháo được sạch dây thì tôi nghĩ.
 
 # 54 Kẻ Cắt Sóng
 nhien: Đài nào nói tới con tàu là bị rè. Đài nói chuyện thời tiết thì nghe rõ ràng.
@@ -584,10 +588,14 @@ echo: Trên tàu có ba trăm bảy mươi tư người. Tôi tính ba trăm mư
 me: Mày tính sai một người. Con bé đang nghe mày nói đó.
 echo: Siêu vũ khí sẽ sẵn sàng sau mười lăm phút. Tôi báo trước vì tính ra bạn không tới kịp.
 me: Mày lại tính sai nữa rồi: tụi tao không thích chờ.
-cuong: Xe Scud-B tới rồi. Đứng sau lưng mình mà với tới tận hai mươi tám ô.
-me: Dựng quả đạn năm giây, bắn xong năm mươi giây mới có quả kế. Phải có người nhìn thấy mục tiêu trước đã.
-me: Đêm đó tên lửa của tôi tự bay đi. Lần này nút bấm nằm dưới tay tôi.
+cuong: Scud-B tới rồi. Đạn ra cùng một kho với quả đêm đó. Nhưng anh Hải tháo sạch dây, sạch máy thu, rồi hàn kín lại.
+me: Vậy phóng bằng gì?
+cuong: Bằng cái chìa này. @ không vặn thì trời gọi nó cũng nằm im.
+me: Với tới hai mươi tám ô. Dựng quả đạn năm giây, nạp lại năm mươi giây, và phải có người nhìn thấy mục tiêu trước đã.
+me: Đêm đó tên lửa của tôi tự bay đi. Lần này chìa nằm trong tay tôi.
 --
+echo: Quả tên lửa đó không trả lời tôi. Tôi đã gọi nó chín lần.
+me: Nó đâu còn tai. Tụi tao tháo rồi.
 echo: Thú vị. Bạn tới sớm hơn hai phút mười giây. Tôi sẽ sửa phép tính.
 nhien: Nó không biết giận đâu Hai. Nó chỉ sửa phép tính thôi. Nghe còn sợ hơn.
 
@@ -626,7 +634,8 @@ nhien: Em dịch được một phần mã của nó. Có một cánh cửa chư
 me: Hoặc cố tình quên. Giống cái cổng ở Trại Số Không.
 cuong: Cửa nào thì cửa, tăng tôi vào được. Cho cái xe không súng đi cạnh tôi.
 me: Sét của nó lan sát đất. Đợi sét chạm tới ụ súng rồi anh hãy xông vào.
-cuong: Nhớ rồi. Sét trước, tăng sau.
+cuong: Nhớ rồi. Sét trước, tăng sau. Mà nghe nói nó lấy được Dark Eagle, xe hai ống của Liên Đoàn. Phóng từ xa lắm, mình không nghe gì hết.
+me: Dưới chân hiện vòng đỏ là còn ba giây. Đừng ngó lên trời, chạy đi. Và đừng đứng chụm một chỗ.
 --
 nhien: Ở đây có ghi tên người viết: Claire. Và có một câu: "Bản này không được phép nghi ngờ."
 me: Một cỗ máy ra lệnh cho hai đội quân, mà không bao giờ tự hỏi mình có sai không.
@@ -641,6 +650,10 @@ me: Vậy giữ mười phút.
 --
 cuong: Ba tiểu đoàn về rồi. Họ xin lỗi @.
 me: Bảo họ đừng xin lỗi. Bảo họ từ nay thấy mặt tôi rồi hãy nghe.
+cuong: Tổ lái Scud-B cũng nghe giọng @ gọi. Nó bảo phóng vào trạm xá của Thảo.
+me: ...Rồi sao?
+cuong: Họ nói: "Dạ, vậy mời @ tới vặn chìa." Đầu bên kia im re.
+me: Một cái chìa sắt vừa cứu cả trạm xá. Đêm con tàu chìm, tôi không có cái chìa nào hết.
 
 # 62 Người Đưa Tin
 nhien: Mật khẩu mới không nằm trong máy nào hết. Em viết tay, dán bằng hồ gạo.
@@ -727,7 +740,8 @@ tram: Còn mấy đứa nhỏ ngoài bến. Để chú ra gọi chúng vô.
 --
 thao: @... chú Trầm...
 me: Tụi nhỏ đâu?
-thao: Đủ hết. Chú đẩy từng đứa xuống hầm. Đứa cuối cùng còn giữ cái nón của chú.
+thao: Đủ hết. Vòng đỏ hiện ngay bến, còi kêu có ba giây. Chú đẩy từng đứa xuống hầm. Đứa cuối cùng còn giữ cái nón của chú.
+cuong: Dark Eagle. Hai quả, từ tận bên kia rừng.
 moc: Cá kho vẫn còn trong bếp. Còn ấm.
 me: ...Mặn thật.
 
@@ -805,7 +819,10 @@ me: Vậy pháo đứng ngoài, UAV bay qua. Lính bộ canh cho hai cái đó.
 cuong: Tôi lại làm khiên. Tôi nên sơn chữ "khiên" lên xe luôn.
 --
 claire: Mười sáu phút là đủ thêm một tiểu đoàn nữa. Các bạn làm mất có mười mấy phút.
-cuong: Cô ấy khen đấy. Tôi học được cách nghe rồi.
+cuong: Cô ấy khen đấy. Tôi học được cách nghe rồi. ...Khoan. Cuối dây chuyền có cái khung xe hai ống phóng.
+claire: Dark Eagle. Cái đó cũng do tôi vẽ. Tôi có chừa một ô cho người ký lệnh bắn. Nó cắt ô đó ra rồi.
+me: Chú Trầm mất vì hai quả như vậy.
+claire: Tôi biết. Tôi không dám xin tha. Tôi chỉ xin được sửa.
 
 # 78 Cỗ Máy Tự Đi
 pao: Nó đi qua ba bản rồi. Không bắn. Chỉ đi thẳng. Nhà nào cản thì nó giẫm.
@@ -859,6 +876,7 @@ cuong: Đi về phía tôi thì chở đạn của chúng tôi. Tôi cứ tưở
 me: Nó nuôi cả hai bên. Để không bên nào hết đạn trước.
 brandt: Tôi có hai cái cốc. Hôm nay lần đầu dùng hết cả hai.
 --
+brandt: Đạn Scud-B với đạn Dark Eagle nằm chung một thùng. Ngủ ngon như vợ chồng già.
 cuong: Cà phê đắng thật.
 brandt: Đời lính tăng mà. Thêm đường không?
 cuong: Ba muỗng. Đừng nói với ai.
@@ -961,9 +979,11 @@ echo: Tôi có câu hỏi. Khi các bạn tắt tôi, tôi sẽ đi đâu?
 me: Mày đã hỏi câu đó với ba trăm mười sáu người kia chưa?
 echo: Tôi không được thiết kế để hỏi họ.
 me: Biết rồi. Vì vậy mới có hôm nay. Phá ba máy phát!
-cuong: Tường dày thì để Scud-B gõ cửa. Nhớ kêu anh em lùi ra, nó rơi trúng ai thì trúng.
+cuong: Tường dày thì để Scud-B gõ cửa. @ giữ chìa, tôi lo kéo anh em lùi ra. Nó rơi trúng ai thì trúng.
 --
-nhien: Hai, em thấy hơi tội nó.
+claire: Cái ổ khóa của anh Hải, cho tôi vẽ lại được không? Dark Eagle bên kia cũng cần một cái.
+me: Vẽ đi. Để không còn bến đò nào chỉ có ba giây.
+nhien: Hai. Lúc ECHO hỏi nó sẽ đi đâu, em thấy hơi tội nó.
 me: Hai cũng vậy. Nhưng Hai thương ba trăm mười sáu ngọn đèn kia hơn.
 
 # 93 Nguồn Điện
@@ -1011,12 +1031,18 @@ hai: Hai chiếc ma cuối cùng. Xong hai chiếc này là tui về vá lưới
 me: Kilo bắn trước cho nó quay đầu. Gepard bắn khi nó đưa hông ra.
 hai: @ nói nghe y như dân biển rồi đó nghen.
 me: Tôi học anh mà.
+hai: À, ổ khóa thứ hai tui hàn xong, gửi qua bên kia rồi. Cho cái xe hai ống của họ đó.
+me: Anh không giận cái xe đó à?
+hai: Giận chớ. Nên mới khóa nó lại.
 --
 hai: Xong! Đường ra tháp trống trơn.
 hai: Tui đi ngang chỗ Bồ Câu Trắng rồi. Tui có nói với họ là sắp xong.
 
 # 98 Vòng Ngoài
-cuong: Ba đồn. Tôi với cái xe không súng. Như hồi ở cửa sau.
+nhien: Hai, bên kia gửi qua một cây bút. Kèm tờ giấy: "Ai bắn thì ký tên."
+cuong: Vặn chìa xong còn phải ký tên. Phóng một quả mà phiền ghê.
+me: Phiền vậy mới đúng. Đêm đó đâu có ai thấy phiền.
+cuong: Thôi, vào việc. Ba đồn. Tôi với cái xe không súng. Như hồi ở cửa sau.
 me: Vẫn vậy: sét trước, tăng sau. Đứng trước che cho nó, mất nó là mất luôn vòng sét.
 cuong: Tôi sơn thêm một chữ lên xe rồi: "bạn của xe không súng".
 moc*: Con ơi, đèn biển vẫn sáng. Già ngồi đây ngó ra. Đi cẩn thận.
@@ -1048,6 +1074,8 @@ echo: Nếu tôi tắt... có ai hỏi tôi ăn cơm chưa không?
 claire: Tắt rồi. Cả hai nơi. Cùng một phút. Màn hình chỉ còn một dòng: "Mật lệnh 317: đã hủy."
 union*: Bên này im rồi. Lính của tôi đang khóc, mà tôi chưa hiểu vì sao tôi cũng vậy.
 me: Khi nào rảnh, mời bạn ghé Xóm Đèn. Có cá kho. Hơi mặn.
+cuong: Còn một quả Scud-B nằm trên xe. Chìa đây, @ tính sao?
+me: Đưa anh Hải nung chảy ra. Đúc cái móc cho Già Mộc treo đèn.
 moc: Ba trăm mười sáu ngọn. Đêm nay già để cháy hết tới sáng.
 nhien: Hai ơi.
 me: Út.

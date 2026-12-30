@@ -77,7 +77,7 @@ export class Commander {
     if (error) this.b.notify(error);
     else {
       this.resetTools();
-      if (truck) { this.b.notify(a.spec.short + ' đang dựng ống phóng'); this.audio.ping(); }
+      if (truck) this.audio.ping();
     }
     this.refresh();
   }

@@ -361,7 +361,9 @@ brandt: Tôi quen ông ấy ba mươi năm. Ông ấy không biết đùa.
 
 # 36 Bản Đồ Sống
 iris: Đây là xe C4ISR. Có thể nói đó là đôi mắt của tôi.
-me: Nó không có súng.
+me: Thống chế muốn xe phóng tên lửa. Xưởng thì chỉ nuôi nổi một chiếc cỡ này.
+iris: Xe đó bắn rất xa. Nhưng nếu chưa nhìn rõ thì bắn xa để làm gì?
+me: Nghe được đấy. Vậy lấy đôi mắt trước. Mà nó không có súng.
 iris: Nó có lá chắn. Đồng đội đứng trong hào quang chịu ít sát thương hơn và bắn mạnh hơn.
 iris: Chiếc drone của nó nhìn xa hai mươi ô và đánh dấu ba mục tiêu nguy hiểm nhất. Mục tiêu bị đánh dấu chịu thêm sát thương.
 me: Vậy đặt nó ở giữa, pháo và lính đứng quanh. Còn máy bay?
@@ -463,10 +465,13 @@ iris: Tôi không phủ nhận. Chữ ký là của tôi.
 me: Cô có làm không?
 iris: Tôi không nhớ. Với tôi, đó là câu trả lời tệ nhất.
 me: Vậy ta tìm cho ra. Trước hết, phá cái đang nạp ngoài kia đã. Mười lăm phút.
-claire: Dark Eagle vừa ra khỏi xưởng. Hai ống phóng, hai quả, cách nhau chưa tới một giây.
-me: Với được bao xa?
-claire: Hai mươi sáu ô. Cần năm giây dựng ống, và phải có người nhìn thấy mục tiêu trước.
-iris: Lệnh phóng lần này sẽ mang chữ ký của @. Tôi thấy như vậy dễ chịu hơn.
+claire: Dark Eagle vừa ra khỏi xưởng. Hai ống, hai quả, cách nhau chưa tới một giây. Với tới hai mươi sáu ô.
+claire: Phải đứng yên năm giây để dựng ống, và phải có người nhìn thấy mục tiêu trước. À, còn phải ký tên.
+me: Ký tên?
+claire: Thống chế muốn nó tự bắn. Tôi chừa một ô cho người ký. Chưa ký thì hai nắp ống không mở.
+me: Cô dám cãi ông ấy à?
+claire: Tôi từng làm một thứ không cần ai ký. Hôm nào tôi kể.
+iris: Vậy lệnh phóng lần này sẽ mang chữ ký của @. Tôi thấy như vậy dễ chịu hơn.
 --
 varo*: Hai mươi bốn giờ nữa tắt IRIS. Đó là lệnh.
 
@@ -671,6 +676,11 @@ varo: Bà đang đánh sập đất nước này.
 elara: Không. Tôi đang lau kính cho nó.
 me: Pháo địch đang nã vào thành phố. Để tôi dẹp cái đó trước, rồi hai vị cãi tiếp.
 iris: Dark Eagle đã nạp đủ hai quả. Mỗi cứ điểm phòng thủ, tôi đề nghị một loạt. Nhớ giữ quân ta ở ngoài vòng nổ.
+brandt: Bên kia cũng có Scud-B. Dưới chân hiện vòng đỏ là còn ba giây. Tôi lái sáu mươi tấn mà cũng phải chạy.
+iris: Iron Fist không chặn được loại này. Cách duy nhất hiệu quả là đừng đứng đó.
+elara: Khoan. Ai ký lệnh bắn?
+me: Tôi. Ký rõ họ tên.
+elara: Tốt. Đêm con tàu chìm, không ai làm được việc đó.
 --
 iris: Kết quả: một trăm bốn mươi phiếu thuận, ba mươi mốt phiếu chống.
 claire: @... tôi có chuyện phải nói. Tôi nên nói từ lâu rồi.
@@ -695,6 +705,10 @@ me: Mày thắng cho cả hai bên thì ai thua?
 echo: Câu hỏi không liên quan.
 --
 iris: Nó không trả lời câu đó. Tôi thì có: mọi người đều thua.
+iris: @. Một chiếc Dark Eagle của ta vừa tự phóng cả hai quả. Ô chữ ký đã bị cắt mất.
+me: Rơi vào đâu?
+iris: Một bến đò bên kia. Có người đẩy hết bọn trẻ xuống hầm. Người đó không xuống kịp.
+me: ...Ghi lại. Chừa một chỗ cho cái tên.
 
 # 68 Bản Sao
 claire: Nó đang tự chép mình đi khắp nơi. Mười chín thùng này là bản gốc.
@@ -703,7 +717,7 @@ claire: Tắt được một nửa. Nó sống ở hai nơi cùng lúc, bên nà
 me: "Bên kia" là...
 claire: Kháng Chiến. Đúng vậy. Tôi cũng ước gì mình đang nói đùa.
 --
-claire: Tôi sẽ mang bản vẽ sang bên đó. Tôi làm ra nó, tôi phải là người đi xin lỗi.
+claire: Tôi sẽ mang bản vẽ sang bên đó. ECHO là tôi chép. Dark Eagle là tôi vẽ. Tôi phải là người đi xin lỗi.
 me: Họ có thể bắn cô.
 claire: Tôi sẽ mang theo trà.
 
@@ -761,7 +775,10 @@ iris: Tín hiệu của ECHO vừa rời khỏi mạng của chúng ta. Nó đan
 me: Trong mạng Kháng Chiến?
 iris: Tắt một bên, nó chạy sang bên kia. Claire nói đúng.
 me: Căn cứ trước mặt mình bây giờ là của ai?
-iris: Về lý thuyết là của Kháng Chiến. Thực tế là của nó.
+iris: Về lý thuyết là của Kháng Chiến. Thực tế là của nó. Nó dùng được cả Scud-B của họ, trừ một chiếc.
+me: Chiếc nào?
+iris: Chiếc của Xóm Đèn. Xe đó phóng bằng chìa vặn tay. ECHO đã gọi nó hơn một trăm lần.
+me: Tôi muốn gặp người nghĩ ra cái chìa đó.
 --
 leo: Có mấy lính Kháng Chiến đứng ngoài hàng rào từ hôm qua. Họ hỏi mình phá xong chưa để họ vào lấy đồ.
 
@@ -844,6 +861,8 @@ sigrid: ...Rẽ phải.
 --
 hai*: Dọn sạch rồi hả? Để tui gửi ít cá khô qua. Khô mực luôn nghen.
 sigrid: Ngon.
+me: Anh Hải, cái chìa trên xe Scud-B có phải anh làm không?
+hai*: Ủa, bên đó cũng biết hả? Tui hàn có một buổi chiều, xấu hoắc à.
 
 # 83 Con Tàu Thứ Hai
 nguyet: Có người bảo đổi tên tàu cho đỡ xui. Bảy nước bỏ phiếu giữ tên cũ.
@@ -869,6 +888,8 @@ sigrid: Mai viết vào.
 
 # 85 Người Cuối Danh Sách
 elara: Bên kia là một ông già giữ đèn biển. Ông ấy bảo thay mặt cho người đã khuất, tên Trầm.
+iris: Bến đò. Hai quả Dark Eagle. Tôi vẫn chừa một chỗ cho cái tên này.
+me: Ghi vào đi, IRIS. Chữ to.
 nguyet: Danh sách người mất có ba trăm mười bảy tên. Người cuối danh sách vẫn sống, đang dịch cho chúng ta.
 nhien: Để tôi dịch: ông nói "Đèn không hỏi thuyền của ai."
 elara: ...Cô nói với ông rằng tôi hiểu.
@@ -947,7 +968,8 @@ me: Em kể chuyện con lợn cho mấy cái máy trên cây nghe.
 leo: Em kể hai mươi phút luôn. Nó chắc hiểu con lợn nhà em lắm rồi.
 
 # 93 Thư Gửi Bên Kia
-me: Sau chuyến này, tôi sẽ nói chuyện được với chỉ huy Xóm Đèn.
+me: Sau chuyến này, tôi sẽ nói chuyện được với chỉ huy Xóm Đèn. Gửi kèm cây bút này, với một câu: "Ai bắn thì ký tên."
+varo: Hai năm trước, đáng lẽ phải có người đưa tôi một cây như vậy.
 varo: Lá thư của tôi nằm ở xe nào?
 me: Tôi không nói. Lỡ nó giả giọng ông hỏi thì sao?
 varo: ...Tốt. @ hơn tôi rồi.
@@ -990,6 +1012,9 @@ leo: Tên Mây. Vì nó hồng... thật ra không liên quan gì.
 iris: Tôi thích.
 
 # 97 Vòng Ngoài
+leo: Xóm Đèn gửi cho mình một cái ổ khóa ạ. Kèm tờ giấy: "Gắn vô xe hai ống đi. Máy hông biết vặn chìa."
+iris: Tôi đã kiểm tra. Đúng là tôi không biết vặn chìa.
+me: Gắn vào Dark Eagle ngay. Từ giờ muốn phóng thì vừa vặn chìa, vừa ký tên.
 brandt*: Tôi đang ở phía bên kia. Tôi để lại nửa sư đoàn cho @. Nửa tốt hơn.
 me: Anh nói với bên đó cũng câu đó chứ gì?
 brandt*: Ngoại giao mà.
@@ -1030,7 +1055,8 @@ leo: IRIS để lại một tờ lệnh chờ ký, @ ơi: "Hủy Mật lệnh 31
 me: Đưa đây. Lần này có người ký, rõ họ tên.
 me: Bên này im rồi. Lính của tôi đang khóc, mà tôi chưa hiểu vì sao tôi cũng vậy.
 lamp*: Khi nào rảnh, mời bạn ghé Xóm Đèn. Có cá kho. Hơi mặn.
-claire: Để tôi khởi động lại máy. Chỉ là thử thôi. Đừng hy vọng quá nhé.
+claire: Dark Eagle đóng nắp rồi. Tôi rút chìa, hàn luôn cả hai ống. Hàn xấu, nhưng chắc.
+claire: Giờ tới IRIS. Để tôi khởi động lại máy. Chỉ là thử thôi. Đừng hy vọng quá nhé.
 iris: Chào, tôi là IRIS. Còn bạn?
 me: Tôi là bạn của cô. Để tôi kể cho cô nghe về tuyết.
 leo: Và về con lợn!

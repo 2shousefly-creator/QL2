@@ -345,11 +345,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);
         else if (chosen && a.spec.brace > 1 && a.posture > 0 && a.posture < 1) bar(x,y+5,width,a.posture,amber);
-        // The launcher of a truck on its way up or down, and the next load for it.
+        // The launcher of a truck on its way up or down, and the next load for it: a bar, never words.
         else if (a.spec.launcher && !a.side && (a.siege ? a.posture < 1 : chosen && (a.posture || a.cooldown))) {
-          const up = !!a.siege, turning = up || a.posture > 0;
-          bar(x,y+5,width,turning ? a.posture : 1-a.cooldown/a.spec.cycle,amber);
-          if (up || chosen) label(x,y+16,up ? 'Dựng ống · ' + Math.max(1,Math.ceil((1-a.posture)*a.spec.launcher.erect)) + 's' : turning ? 'Hạ ống' : 'Nạp · ' + Math.ceil(a.cooldown) + 's',amber);
+          bar(x,y+5,width,a.siege || a.posture > 0 ? a.posture : 1-a.cooldown/a.spec.cycle,amber);
         }
         const job = a.side ? null : progressOf(a);
         if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,a.upgrading,b.time);
