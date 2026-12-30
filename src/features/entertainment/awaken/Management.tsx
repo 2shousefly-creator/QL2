@@ -3,7 +3,7 @@ import {
   ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Medal, Minus, Plus, RotateCcw, Scan,
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench, Zap,
 } from 'lucide-react';
-import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, ROSTER, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, cells, cellText, shortOf, viewDegrees, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
+import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, ROSTER, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, rivalOf, cells, cellText, shortOf, viewDegrees, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
 import {
   RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, milestones, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
   statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Gain, type Levels, type Stat, type Track,
@@ -176,16 +176,22 @@ function Bar({ label, value, share }: { label: string; value: string; share: num
 // One card for each weapon: what it does and what it can be fired at.
 const force = (n: number) => Math.log10(Math.max(4,n)/4)/2.8;
 const pierces = (n: number) => Math.round(n*100) + '%';
-function Armament({ weapon: w, strategic }: { weapon: Weapon; strategic: boolean }) {
+// A launcher of ballistic missiles has no gun, but its missile is a weapon.
+const armsOf = (s: Profile): readonly Weapon[] => s.launcher ? [s] : arsenalOf(s);
+function Armament({ weapon: w, strategic, launcher }: { weapon: Weapon; strategic: boolean; launcher?: Profile['launcher'] }) {
   const rate = w.cycle ? 60/w.cycle : 0;
   return <section className="aw-weapon">
     <h3>{w.weapon}</h3>
     <Bar label={w.rounds > 1 ? `Hỏa lực loạt ${w.rounds}` : 'Hỏa lực'} value={nf(w.damage >= 100 ? Math.round(w.damage) : w.damage)} share={force(w.damage)}/>
-    {strategic ? <Bar label="Nạp đạn (giây)" value={nf(w.cycle)} share={w.cycle/200}/> : <>
+    {launcher ? <>
+      <Bar label="Tầm bắn (ô)" value={cellText(w.range)} share={cells(w.range)/32}/>
+      <Bar label="Dựng ống phóng (giây)" value={nf(launcher.erect)} share={launcher.erect/6}/>
+      <Bar label="Nạp lại (giây)" value={nf(w.cycle)} share={w.cycle/60}/></> :
+    strategic ? <Bar label="Nạp đạn (giây)" value={nf(w.cycle)} share={w.cycle/200}/> : <>
       <Bar label="Tầm bắn (ô)" value={cellText(w.range)} share={cells(w.range)/14}/>
       <Bar label={w.rounds > 1 ? 'Loạt/phút' : 'Phát/phút'} value={nf(rate)} share={Math.log10(Math.max(4,rate)/4)/2.35}/></>}
     {w.pierce > 0 && <Bar label="Xuyên giáp" value={pierces(w.pierce)} share={w.pierce}/>}
-    <Bar label="Nổ lan (ô)" value={cellText(w.splash)} share={cells(w.splash)/(strategic ? 8 : 3)}/>
+    <Bar label="Nổ lan (ô)" value={cellText(w.splash)} share={cells(w.splash)/(strategic ? 8 : launcher ? 4 : 3)}/>
     <p className="aw-targets" aria-label="Bắn được">{TARGETS.map((group,i) => <span key={group} data-off={!w.hits[i] || undefined}>{group}</span>)}</p>
   </section>;
 }
@@ -193,12 +199,14 @@ function Armament({ weapon: w, strategic }: { weapon: Weapon; strategic: boolean
 // Everything there is to know about a unit as it stands now.
 function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; spec: Profile; base: Profile }) {
   const shown = statsOf(kind).filter(s => !['damage','range','cycle','splash'].includes(s));
-  const guns = arsenalOf(spec), work = CHARGES[kind];
+  const guns = armsOf(spec), work = CHARGES[kind];
   const rows: [string, React.ReactNode][] = [];
   if (spec.producer) rows.push(['Chế tạo tại',SPECS[spec.producer].name + (spec.tier > 1 ? ' cấp ' + spec.tier : '')]);
   if (kind !== 'hq') rows.push(['Yêu cầu','HQ cấp ' + spec.hq]);
   if (spec.speed) rows.push(['Góc nhìn',viewDegrees(kind) + '°'],['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
   if (spec.brace) rows.push(['Vào thế bắn',nf(spec.brace+spec.lock) + ' giây']);
+  if (spec.launcher) rows.push(['Vào thế bắn',nf(spec.launcher.erect) + ' giây'],['Hạ ống phóng',nf(spec.launcher.erect) + ' giây'],
+    ['Tên lửa bay',`${nf(spec.launcher.quick)} giây ở 10 ô, ${nf(spec.launcher.long)} giây ở ${nf(spec.launcher.span)} ô`]);
   const {aura,tags,wave,surge} = spec, part = (n: number) => nf(n*100) + '%';
   if (aura) rows.push(['Bán kính hào quang',cellText(spec.range) + ' ô'],['Đồng đội trong hào quang',`Chịu ít hơn ${part(aura.guard)} sát thương, hỏa lực +${part(aura.fury)}`]);
   if (tags) rows.push(['Drone đánh dấu',`${tags.count} mục tiêu, mỗi mục tiêu chịu thêm ${part(tags.extra)} sát thương`],['Dấu tồn tại, hồi chiêu',`${nf(tags.hold)} giây, ${nf(tags.pause)} giây`]);
@@ -210,7 +218,8 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
   if (spec.detect) rows.push(['Phát hiện quân ẩn',cellText(spec.detect) + ' ô']);
   if (spec.front) rows.push(['Giáp trước giảm',Math.round(spec.front*100) + '%']);
   if (spec.infrared) rows.push(['Quét hồng ngoại',cellText(spec.sight*spec.infrared) + ' ô']);
-  if (spec.limit) rows.push(['Giới hạn',spec.limit]);
+  const rival = rivalOf(kind);
+  if (spec.limit) rows.push(['Giới hạn',rival ? `${spec.limit}, và không có cùng lúc với ${shortOf(rival,faction)}` : spec.limit]);
   const limits = spec.size && kind !== 'hq' ? limitsOf(kind as Base) : null;
   if (limits) rows.push(['Tối đa theo cấp HQ',limits.map(n => Number.isFinite(n) ? n : '∞').join(' / ')]);
   if (drawOf(kind)) rows.push([spec.upgrades ? 'Điện cần theo cấp' : 'Điện cần',Array.from({ length:(spec.upgrades?.length ?? 0)+1 },(_,i) => drawOf(kind,i+1)).join(' / ')]);
@@ -230,7 +239,7 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
       {spec.seconds > 0 && <span data-stat="time"><Clock3/><b>{spec.seconds}s</b><small>Thời gian</small></span>}
       {spec.qs > 0 && <span data-stat="force"><Force size={20}/><b>{spec.qs}</b><small>Quân số</small></span>}
     </div>
-    {guns.map(w => <Armament key={w.weapon} weapon={w} strategic={kind === 'super'}/>)}
+    {guns.map(w => <Armament key={w.weapon} weapon={w} strategic={kind === 'super'} launcher={spec.launcher}/>)}
     {work && <section className="aw-weapon"><h3>{work.name} ×{work.count}</h3>
       <Bar label="Hỏa lực" value={nf(Math.round(work.damage*spec.damage/base.damage))} share={force(work.damage)}/>
       <Bar label="Xuyên giáp" value={pierces(work.pierce)} share={work.pierce}/>
@@ -255,7 +264,7 @@ export function Management({ data, save, close, initial, warning }: Props) {
   const spec = useMemo(() => profile(kind,levels,faction), [kind,levels,faction]);
   const rack = useRef<HTMLDivElement>(null);
   useEffect(() => { rack.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [kind]);
-  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || arsenalOf(spec).length);
+  const spent = spentPoints(levels ?? {}), leaves = pages.filter(([id]) => id !== 'arms' || armsOf(spec).length);
   const page = leaves.some(([id]) => id === leaf) ? leaf : 'tune';
   return <section className="aw-management" role="dialog" aria-modal="true" aria-label="Quản lý lực lượng">
     <header>

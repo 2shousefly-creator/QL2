@@ -10,6 +10,8 @@ import type { Soil } from './biomes';
 import { SHUTTER, MISSILES, Missiles, caliber, lengthOf, makeOf, type Shell } from './missiles';
 import { HALF, OPENING, airtime, craneAt, ease, glowOf, passed, poseOf, spotAt, still, wake, works } from './warhead';
 import { bendOf, burning, climb, ignition, progress, travel } from './ballistics';
+import { EJECT, HANG, IGNITION, level, pathAt, when } from './ballistic';
+import { HALVES, poised, seated, tubeOf, type Flight } from './launcher';
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
 import type { Biome } from './fields';
@@ -225,6 +227,10 @@ const FUMES = {
   torpedo: { size:.15, swell:.36, life:1.9, tint:0xf2fbff, opacity:.7, flat:true },
   // The nuclear missile: a column of smoke that stands over the whole field.
   doom: { size:1, swell:1.9, life:4.5, tint:0xdfd8cc, opacity:1.5, heat:1.7, fire:{ long:9, wide:1.45, tint:0xff7420 } },
+  // Ballistic missiles: a thick white rope of smoke that stands over the field
+  // long after they have gone, a little purple where the propellant is solid.
+  scud: { size:.4, swell:1.05, life:6.2, tint:0xf0e9dd, opacity:1.65, heat:1.2, fire:{ long:5.4, wide:.62, tint:0xff7a26 } },
+  eagle: { size:.3, swell:.82, life:5.6, tint:0xf2eff6, opacity:1.65, heat:1, fire:{ long:5.8, wide:.5, tint:0xffb05a } },
   // A burning fragment thrown out of an explosion.
   ember: { size:.035, swell:.15, life:.42, tint:0x45403c, opacity:.6, heat:.9 },
   // Magnesium flares and smoke grenades on their way.
@@ -366,7 +372,7 @@ const WOUNDS: Partial<Record<Gun, readonly [open: Wound, hit: Wound]>> = {
   cannon: [['furrow',3.5],['scorch',2.3,.5]], pulse: [['furrow',4.4],['scorch',3.2,.7]], plasma: [['scorch',1.9,.6],['scorch',1.9,.5]],
   rocket: [['crater',2.7],['scorch',3.1,.9]], salvo: [['crater',2.3],['scorch',2.5,.75]], drone: [['crater',2.6],['crater',3]],
   howitzer: [['crater',4],['crater',4.7]], naval: [['crater',4],['crater',4.4]], cruise: [['crater',4],['crater',4.4]],
-  bomb: [['pit',5.6],['pit',6.2]], mine: [['pit',5.4],['pit',5.4]],
+  bomb: [['pit',5.6],['pit',6.2]], ballistic: [['pit',9],['pit',9]], mine: [['pit',5.4],['pit',5.4]],
 };
 const SOOT = 0x5a534e, STEAM = 0xe9f5ff;
 // How many times longer the fire and smoke of a hit last than they were made for.
@@ -569,6 +575,7 @@ export class Effects {
     if (gun === 'nuke' || gun === 'orbital') return;
     const open = type === 'ground', mark = WOUNDS[gun]?.[open ? 0 : 1];
     if (!mark || y-this.height(x,z) > 2.1) return;
+    if (gun === 'ballistic') { scars.add('pit',x,z,size*1.3); scars.add('scorch',x,z,size*1.9,.8); return; }
     const [kind,width,power = 1,chance = 1] = mark;
     if (rand() > chance) return;
     // Masonry takes the blast, so only the ground at its foot is singed. Some
@@ -1029,6 +1036,198 @@ export class Effects {
       const near = (1-left/1.5)**2;
       this.sprites.draw(HALO,cast.x,.5,cast.z,5+near*13,4+near*10,0,0xff4a12,.75*near,1);
     }
+  }
+
+  // A truck that raises its missiles. The outriggers thump into the ground, the
+  // valves at the tail let off gas, more and more of it, and as the lids spring
+  // open the last of the cold air pours out of the tubes.
+  private raised = new WeakMap<Actor, number>();
+  private raising(a: Actor, dt: number) {
+    const before = this.raised.get(a) ?? a.posture, up = a.posture, rand = Math.random, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), eagle = a.kind === 'eagle';
+    this.raised.set(a,up);
+    this.base = a.ground;
+    const puff = (x: number, y: number, z: number, size: number, life: number, tint: number, extra: Partial<Cloud>) => this.cloud('puff',x,y,z,size,life,tint,extra);
+    if ((before < .34) !== (up < .34)) for (const along of eagle ? [.1,-3] : [.7,-2.4]) for (const side of [-1,1]) {
+      const x = a.x+fx*along+fz*side, z = a.z+fz*along-fx*side;
+      for (let i=0;i<4;i++) { const r = i*1.57+rand(); puff(x,.2,z,.24,.8+rand()*.5,this.soil.dust,{ growth:.7, opacity:.5, vx:Math.cos(r)*1.9, vz:Math.sin(r)*1.9, vy:.2, drag:2.6 }); }
+    }
+    if (a.siege?.left && this.volumes.load < .75) for (let i=a.spec.rounds-a.siege.left;i<a.spec.rounds;i++) {
+      const p = tubeOf(a,i), high = eagle ? 3.75 : 0, y = p.y-a.ground;
+      for (let n=dt*(2+15*up*up)/a.spec.rounds+rand();n>=1;n--) {
+        const r = rand()*6.283, f = .7+rand()*1.3;
+        puff(p.x+Math.cos(r)*.22,y-.2,p.z+Math.sin(r)*.22,.2+rand()*.16,.9+rand()*.7,0xeef0f0,{ growth:.7+rand()*.5, opacity:.24+rand()*.16, vx:Math.cos(r)*f, vz:Math.sin(r)*f, vy:-.35, drag:1.7 });
+      }
+      if (!eagle) continue;
+      if (before < .87 && up >= .87) {
+        for (let k=0;k<5;k++) this.emit(NEEDLE,p.x,y+high,p.z,.05,0,.3+rand()*.2,0xffd79a,1,.95,(rand()-.5)*5,1.5+rand()*3,(rand()-.5)*5,12);
+        for (let k=0;k<7;k++) { const r = k*.9+rand(), f = 1+rand(); puff(p.x,y+high,p.z,.24,.9+rand()*.5,0xf3f5f7,{ growth:.9, opacity:.5, vx:Math.cos(r)*f, vz:Math.sin(r)*f, vy:1.1+rand(), drag:1.8 }); }
+      } else if (up > .87 && rand() < dt*13) puff(p.x+(rand()-.5)*.3,y+high,p.z+(rand()-.5)*.3,.18,1.1,0xf3f5f7,{ growth:.7, opacity:.34, vx:.4, vy:.5, vz:(rand()-.5)*.4, drag:.8 });
+    }
+    this.base = 0;
+  }
+
+  // Compressed gas throws a missile out of its tube: a white cloud that rolls
+  // off along the ground on all sides and hardly any fire.
+  private expel(e: Impact) {
+    const {x,z} = e, rand = Math.random, eagle = e.kind === 'eagle', y = Math.max(.2,e.y-.2), mouth = eagle ? y+3.7 : y;
+    this.emit(HALO,x,mouth,z,3.4,1,.16,0xfff2d6,.95,1);
+    this.emit(HALO,x,mouth+.3,z,4.6,1.2,.4,0xff9a4a,.45,1);
+    this.emit(WAVE,x,.3,z,1,6.5,.45,0xf6f3ea,.3,.2).rush = true;
+    this.jet(x,mouth-.2,z,0,1,0,eagle ? 2.4 : 1.4,1.4,.9,.14,0xffe3b0,.9,.95);
+    const room = clamp(1.3-this.volumes.load,.4,1), n = Math.round(34*room), turn = rand()*6.283;
+    for (let i=0;i<n;i++) {
+      const a = turn+i*2.4, u = Math.cos(a), v = Math.sin(a), f = 1.5+(i+rand())/n*7.5;
+      this.cloud('puff',x+u*.4,.35+rand()*.3,z+v*.4,.75+rand()*.4,1.7+rand()*1.3,i%4 || e.bare ? 0xf0eee9 : this.soil.dust,{ growth:2.3+rand()*1.3, opacity:.3+rand()*.1, vx:u*f, vz:v*f, vy:.25+rand()*.5, drag:1.9+rand()*.6 });
+    }
+    for (let i=0;i<12*room;i++) {
+      const a = rand()*6.283, f = .5+rand()*1.2;
+      this.cloud('puff',x+(rand()-.5)*.4,mouth+rand()*.5,z+(rand()-.5)*.4,.45+rand()*.3,1.5+rand()*.9,0xf6f5f2,{ growth:1.5+rand()*.8, opacity:.55, vx:Math.cos(a)*f, vz:Math.sin(a)*f, vy:3+rand()*5.5, drag:2.5 });
+    }
+    if (!e.bare) this.lumps(x,.2,z,9,3.6,this.soil.dust,this.soil.dirt);
+    this.shock(.075);
+  }
+
+  // The engine lights in mid-air. The first fire swells up all round before the
+  // jet gets hold of it and beats down on the ground below.
+  private kindle(e: Impact) {
+    const {x,y,z} = e, rand = Math.random, room = clamp(1.3-this.volumes.load,.4,1), tint = e.kind === 'eagle' ? 0xffb45e : 0xff8030;
+    this.emit(HALO,x,y,z,10,2,.12,0xffffff,1,1);
+    this.emit(HALO,x,y-.4,z,8,3,.6,tint,.75,1);
+    this.emit(FIRE,x,y-.3,z,2.6,2.4,.16,0xfff0c4,1,.95);
+    this.emit(CRATER,x,.25,z,9,2,.7,tint,.8,1);
+    this.jet(x,y,z,0,-1,0,Math.max(2,y),0,1.5,.2,tint,1,.95);
+    this.jet(x,y,z,0,-1,0,Math.max(1.5,y*.7),0,.7,.24,0xfff6da,1,1);
+    this.cloud('air',x,y-.5,z,2.1,1.2,0xd6cfc4,{ growth:1.2, heat:1.25, vy:-1.5, drag:2 });
+    for (let i=0;i<13*room;i++) {
+      const a = i*2.4, up = rand()*2-1.3, f = 2.4+rand()*3;
+      this.cloud('puff',x,y-.4,z,.6+rand()*.35,2.2+rand()*1.4,0xeee9e0,{ growth:1.9+rand(), opacity:.55, heat:i%3 ? .2 : .9, vx:Math.cos(a)*f, vy:up*f, vz:Math.sin(a)*f, drag:2.1 });
+    }
+    // It reaches the ground a blink later.
+    this.wait = .13;
+    for (let i=0;i<18*room;i++) {
+      const a = i*.3491+rand()*.3, u = Math.cos(a), v = Math.sin(a), f = 6+rand()*8;
+      this.cloud('puff',x+u*.5,.4,z+v*.5,.65+rand()*.4,2+rand()*1.6,i%3 ? 0xe4dccf : this.soil.dust,{ growth:2.3+rand()*1.5, opacity:.5, heat:i%2 ? .5 : 0, vx:u*f, vz:v*f, vy:.3+rand()*.9, drag:1.7 });
+    }
+    this.emit(WAVE,x,.3,z,1.5,11,.5,0xffe9c8,.34,.6).rush = true;
+    this.wait = 0;
+    this.sparks(x,y,z,12,6);
+    this.shock(.15);
+  }
+
+  // From the tube to the target. It hangs over the truck and lets off gas until
+  // the engine lights. After that flame and smoke follow the very path that was
+  // flown, from straight below the place where it hung.
+  private ride = level();
+  private loft(b: Pick<Battle,'lit'>, f: Flight, now: number, dt: number, slant: number, inView: (x: number, z: number) => boolean) {
+    const t = now-f.start, rand = Math.random;
+    if (t < 0) return;
+    const fit = this.scale ? stature(f.kind,this.scale)*f.source.giant : 1, p = poised(f,now,fit,this.ride), {x,y,z,dx,dy,dz,way} = p;
+    const seen = !f.side || b.lit(p), shown = seen && inView(x,z-y*slant), eagle = f.kind === 'eagle';
+    if (t < IGNITION) {
+      if (!shown) return;
+      const hot = clamp(1-t/.4,0,1);
+      if (hot) { this.sprites.draw(HALO,x,y-.2,z,2.6*hot+.8,2.2*hot+.8,0,0xffc27a,.75*hot,1); this.shed(x,y,z,6,0xffb46a,.5*hot); }
+      if (dt > 0) for (let n=dt*(t < EJECT ? 95 : 42)*clamp(1.4-this.volumes.load,.3,1)+rand();n>=1;n--) {
+        const a = rand()*6.283, w = .25+rand()*.9;
+        this.volumes.add('puff',x+(rand()-.5)*.24,y-rand()*.5,z+(rand()-.5)*.24,.3+rand()*.2,1.3+rand()*1,0xf4f3f0,{ growth:1.1+rand()*.8, opacity:.4+rand()*.15, vx:Math.cos(a)*w, vy:-2.2-rand()*2.2, vz:Math.sin(a)*w, drag:1.5 });
+      }
+      // The igniter spits before the engine takes hold.
+      const near = clamp(1-(IGNITION-t)/.32,0,1);
+      if (near) {
+        this.sprites.draw(SPARK,x,y-.1,z,.9*near+.2,.9*near+.2,0,0xffe7b4,near,1);
+        if (dt > 0 && rand() < dt*60) this.emit(NEEDLE,x,y-.1,z,.05,0,.3,0xffc46a,1,.95,(rand()-.5)*3.4,-2-rand()*4,(rand()-.5)*3.4,9);
+      }
+      return;
+    }
+    const trail = this.laid.get(f), fume = eagle ? FUMES.eagle : FUMES.scud, burn = clamp((t-IGNITION)/.28,.05,1)*(1+Math.sin(now*79+f.id)*.05), lit = f.start+IGNITION;
+    if (!seen) { if (trail) trail.run = null; return; }
+    const s: Trail = trail ?? { run:null, from:-1e3, puffs:0 };
+    if (!s.run) { s.run = {}; if (f.side && (trail || t > IGNITION+.3)) s.from = s.puffs = way; }
+    this.laid.set(f,s);
+    // Straight down first: the jet that ran ahead of everything else.
+    const marks: Mark[] = [], down = Math.min(f.y+HANG-this.height(f.x,f.z)-.5,(t-IGNITION)*24+.6), step = .7;
+    const put = (at: number, ago: number, load: number) => {
+      const q = pathAt(f,at,this.spot), m = seated(f,{ x:q[0], y:q[1], z:q[2], way:Math.max(0,at) },fit);
+      marks.push({ x:m.x, y:m.y, z:m.z, time:ago, way:at, load });
+    };
+    for (let i=Math.ceil(Math.max(s.from,-down)/step);i*step<way-step*.4;i++) {
+      const at = i*step, ago = Math.max(0,now-(at < 0 ? lit : when(f,at)));
+      if (ago < fume.life) put(at,ago,1);
+    }
+    put(way,0,burn);
+    if (marks.length > 1) this.plumes.lay(s.run,fume,marks,fit);
+    // Billows roll in the smoke. Not for a stretch that nobody was there to see.
+    if (way-s.puffs > 30) s.puffs = way;
+    if (dt > 0 && this.volumes.load < .85) for (;s.puffs < way-fume.fire.long*.7;s.puffs+=1.35) {
+      const q = pathAt(f,s.puffs,this.spot), sway = () => (rand()-.5)*.5;
+      const c = this.volumes.add('puff',q[0]+sway(),q[1]+sway(),q[2]+sway(),(eagle ? .58 : .74)+rand()*.16,fume.life*(.85+rand()*.15),rand() < .5 ? fume.tint : 0xe0dad1,
+        { growth:(eagle ? 1.1 : 1.45)+rand()*.4, heat:.6, opacity:.4+rand()*.1, to:.5, turn:(rand()-.5)*.4, vx:.32+(rand()-.5)*.24, vy:.32+(rand()-.5)*.2, vz:(rand()-.5)*.24 });
+      c.age = Math.max(0,now-when(f,s.puffs)-.2);
+    }
+    if (shown) {
+      const long = fume.fire.long*burn*fit, ray = (l: number, wide: number, tint: number, alpha: number) =>
+        this.sprites.line(NEEDLE,x-dx*l*.44,y-dy*l*.44,z-dz*l*.44,dx,dy,dz,l,wide,tint,alpha,1);
+      ray(long*.85,1.5*fit,fume.fire.tint,.6); ray(long*.5,.75*fit,0xfff1cc,.95);
+      const wide = (3.4+2.2*Math.exp(-way/6))*burn*fit;
+      this.sprites.draw(HALO,x-dx*.5,y-dy*.5,z-dz*.5,wide,wide*.95,0,fume.fire.tint,.72,1);
+      this.sprites.draw(SPARK,x-dx*.2,y-dy*.2,z-dz*.2,.95*burn*fit,.85*burn*fit,0,0xfff4d4,1,1);
+      this.shed(x,Math.min(y,6.5),z,9,0xffa050,.6*burn*clamp(1.2-y/24,0,1));
+      // On the way down the air in front of it glows and streams off along it.
+      const heat = clamp((-dy-.25)/.55,0,1)*(eagle ? 1 : .5);
+      if (heat > .02) {
+        const h = HALVES[f.kind]!*2*fit, u = x+dx*h, v = y+dy*h, w = z+dz*h, lick = 1+Math.sin(now*71)*.08;
+        const sheath = (l: number, broad: number, tint: number, alpha: number) => this.sprites.line(NEEDLE,u-dx*l*.46,v-dy*l*.46,w-dz*l*.46,dx,dy,dz,l*lick,broad,tint,alpha*heat,1);
+        sheath(h+3+4*heat,1.9*fit,0xff5a18,.7); sheath(h+1,1.2*fit,0xffb468,.6);
+        this.sprites.draw(HALO,u,v,w,2.8*heat*lick,2.6*heat*lick,0,0xff8a34,.85*heat,1);
+      }
+      if (way < 7) this.shake = Math.max(this.shake,.07*(1-way/7));
+    }
+    // The ground lights up in the last moment.
+    const left = f.end-now, aim = { x:f.tx, z:f.tz };
+    if (left < .6 && inView(f.tx,f.tz) && (!f.side || b.lit(aim))) {
+      const near = (1-left/.6)**2, g = this.height(f.tx,f.tz);
+      this.sprites.draw(HALO,f.tx,g+.5,f.tz,2+near*7,1.6+near*5,0,0xff7a30,.75*near,1);
+    }
+  }
+
+  // It comes straight down at many times the speed of sound with half a ton in
+  // its nose: a blink of white, a ball of fire that throws the ground up around
+  // it, and then a brown column that rolls up higher than any house and stands
+  // there while everything it threw up rains down again.
+  private crater(e: Impact) {
+    const {x,y,z,wet} = e, R = e.size, r = R*.46, rand = Math.random, room = clamp(1.4-this.volumes.load,.45,1), some = (n: number) => Math.round(n*room);
+    const smoke = wet ? [0xb9c6cc,0xa7b4ba,0xd3dde1] : [0x7a6552,0x655444,0x8d7762];
+    this.emit(HALO,x,y+1,z,R*3.6,-R*.8,.12,0xffffff,1,1);
+    this.emit(HALO,x,y+1.4,z,R*2.5,R,.6,0xff7422,.75,1);
+    this.emit(CRATER,x,.26,z,R*2.2,R*.3,1.7,0xff6418,1,1);
+    this.emit(WAVE,x,.35,z,R*.5,R*3.1,.46,0xfff0da,.55,.75).rush = true;
+    this.burst(x,Math.min(y,1.2),z,R,{ fire:.52, dirt:wet ? 0 : 1.5, linger:0, heat:1.12, veil:1, smoke:smoke[0], wet, kick:.3, trails:8, light:1.2 });
+    // The column: every ball of it is thrown higher than the one before.
+    for (let i=0;i<some(15);i++) {
+      const k = i/14, a = i*2.4, d = r*(.42-.2*k)*Math.sqrt(rand());
+      this.wait = .05+k*.42;
+      this.cloud(k < .5 ? 'air' : 'puff',x+Math.cos(a)*d,.7+k*1.5,z+Math.sin(a)*d*.7-.3,r*(.52+rand()*.2-.12*k),1.7+rand()*.7+k*.5,smoke[i%3],
+        { growth:r*(.62+.4*k), heat:k < .55 ? 1.1-1.4*k : 0, opacity:.9, vx:.35+(rand()-.5)*1.2, vy:3+k*13.5, vz:-.2+(rand()-.5)*.8, drag:1.25 });
+    }
+    // The skirt at its foot rolls outwards.
+    for (let i=0;i<some(14);i++) {
+      const a = i*.4488+rand()*.3, u = Math.cos(a), v = Math.sin(a), f = R*(1.1+rand()*.9);
+      this.wait = .08+rand()*.12;
+      this.cloud('puff',x+u*r*.8,.45,z+v*r*.8,r*(.3+rand()*.14),1.5+rand()*.9,wet ? STEAM : i%2 ? this.soil.dust : smoke[2],{ growth:r*.75, opacity:.55, vx:u*f, vz:v*f, vy:.5+rand()*.7, drag:2.3 });
+    }
+    this.wait = 0;
+    if (wet) {
+      this.spout(x,z,3.6);
+      for (let i=0;i<8;i++) { const a = i*.7854, d = R*(.4+(i%2)*.25); this.wait = .08+rand()*.2; this.spout(x+Math.cos(a)*d,z+Math.sin(a)*d,1.3+rand()*.8); }
+      this.wait = 0;
+    } else {
+      this.lumps(x,.4,z,30,10,this.soil.dirt,this.soil.dust);
+      this.lumps(x,.4,z,14,15,0x4a4038,0x6d5d4e);
+      for (let i=0;i<5;i++) { const a = i*1.257+rand(), d = R*(.18+rand()*.42); this.wait = .25+rand()*.3; this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,.7+rand()*.8,2+rand()*2); }
+      this.wait = 0;
+      this.smoulder(x,z,r*.7,3);
+    }
+    this.shock(.36);
   }
   private pose = still();
   private spot: [number,number,number] = [0,0,0];
@@ -1819,6 +2018,8 @@ export class Effects {
         this.cloud('puff',x,.3,z,.5,.7,this.soil.dust,{ growth:.7, opacity:.7 });
         this.cloud('dirt',x,.08,z,.8,.55,this.soil.dirt);
         return;
+      case 'alarm': return;
+      case 'ignite': this.kindle(e); return;
       case 'plant':
         if (e.wet) this.spout(x,z,.45);
         else this.cloud('dirt',x,.08,z,.9,.6,this.soil.dirt,{ opacity:.9 });
@@ -1836,6 +2037,7 @@ export class Effects {
         return;
       case 'ruin': this.lasting = true; this.ruin(e); this.lasting = false; return;
       case 'shot': {
+        if (gun === 'ballistic') { this.expel(e); return; }
         if (gun !== 'beam') { this.flash(e); return; }
         // A short glow in front of the dish as each wave leaves it.
         const a = e.bearing ?? 0, u = Math.sin(a), w = Math.cos(a);
@@ -1847,7 +2049,7 @@ export class Effects {
     }
     if (!e.wall && (gun === 'nuke' || gun === 'orbital')) { this.detonate(e); return; }
     this.lasting = true;
-    if (e.wall) this.chip(e); else this.strike(e);
+    if (e.wall) this.chip(e); else if (gun === 'ballistic') this.crater(e); else this.strike(e);
     this.lasting = false;
   }
 
@@ -2062,7 +2264,7 @@ export class Effects {
     for (const e of b.effects) if ((e.gun === 'nuke' || e.gun === 'orbital') && e.type !== 'shot' && b.explored(e)) {
       this.cataclysm.start({ x:e.x, y:this.height(e.x,e.z), z:e.z },e.size,e.gun === 'orbital',b.time);
       if (!inView(e.x,e.z)) sound(e);
-    }
+    } else if (e.type === 'alarm' && !inView(e.x,e.z)) sound(e);
     // That the enemy has finished a building goes by without a sign.
     for (const e of b.effects) if (inView(e.x,e.z) && !(e.type === 'built' && e.side) &&
       ((e.gun === 'nuke' || e.gun === 'orbital' || e.seen) ? b.explored(e) : b.shows(e,e.side))) {
@@ -2092,6 +2294,7 @@ export class Effects {
         const height = (a.spec.height+.23)*(a.spec.group === 0 ? 1.63 : 1.24);
         this.domes.place(x,z,radius,elevation(a)+.17,height,1+a.hit*2);
       }
+      if (a.spec.launcher && a.posture && dt > 0) this.raising(a,dt);
       if (a.ray) {
         this.beam(a,now,dt,clamp(delay/STEP,0,1));
         if (a.ray.until > now && now-(this.humming.get(a) ?? -9) > .3) { this.humming.set(a,now); sound({ type:'shot', gun:a.spec.gun, x:a.x, y:1, z:a.z, side:a.side, size:1 }); }
@@ -2112,6 +2315,7 @@ export class Effects {
       this.place(s, delay);
       if (b.shows(s,s.side) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
     }
+    for (const f of b.flights) this.loft(b,f,now,dt,slant,inView);
     for (const e of this.engines) this.thrust(e,dt);
     this.engines.length = 0;
     this.plumes.draw();
@@ -2122,7 +2326,7 @@ export class Effects {
 
   // One model at practice with no battlefield around it: the turntable of
   // the research screen.
-  solo(a: Actor, shots: readonly Shot[], pulses: Battle['pulses'], events: Impact[], now: number, dt: number, delay: number, edge: number) {
+  solo(a: Actor, shots: readonly Shot[], pulses: Battle['pulses'], events: Impact[], flights: readonly Flight[], now: number, dt: number, delay: number, edge: number) {
     this.shake = 0;
     for (const e of events) this.trigger(e);
     events.length = 0;
@@ -2139,6 +2343,8 @@ export class Effects {
       this.place(s,delay);
       this.projectile(s,dt,delay,this.tilt);
     }
+    if (a.spec.launcher && a.posture) this.raising(a,dt);
+    for (const f of flights) this.loft({ lit:() => true },f,now,dt,this.tilt,() => true);
     this.plumes.draw();
     this.sprites.flush();
     this.missiles.flush();

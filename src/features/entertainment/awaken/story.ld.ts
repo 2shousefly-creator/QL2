@@ -463,6 +463,10 @@ iris: Tôi không phủ nhận. Chữ ký là của tôi.
 me: Cô có làm không?
 iris: Tôi không nhớ. Với tôi, đó là câu trả lời tệ nhất.
 me: Vậy ta tìm cho ra. Trước hết, phá cái đang nạp ngoài kia đã. Mười lăm phút.
+claire: Dark Eagle vừa ra khỏi xưởng. Hai ống phóng, hai quả, cách nhau chưa tới một giây.
+me: Với được bao xa?
+claire: Hai mươi sáu ô. Cần năm giây dựng ống, và phải có người nhìn thấy mục tiêu trước.
+iris: Lệnh phóng lần này sẽ mang chữ ký của @. Tôi thấy như vậy dễ chịu hơn.
 --
 varo*: Hai mươi bốn giờ nữa tắt IRIS. Đó là lệnh.
 
@@ -666,6 +670,7 @@ elara: Tối nay quốc hội sẽ hỏi quân đội: ai đã bắn con tàu. H
 varo: Bà đang đánh sập đất nước này.
 elara: Không. Tôi đang lau kính cho nó.
 me: Pháo địch đang nã vào thành phố. Để tôi dẹp cái đó trước, rồi hai vị cãi tiếp.
+iris: Dark Eagle đã nạp đủ hai quả. Mỗi cứ điểm phòng thủ, tôi đề nghị một loạt. Nhớ giữ quân ta ở ngoài vòng nổ.
 --
 iris: Kết quả: một trăm bốn mươi phiếu thuận, ba mươi mốt phiếu chống.
 claire: @... tôi có chuyện phải nói. Tôi nên nói từ lâu rồi.

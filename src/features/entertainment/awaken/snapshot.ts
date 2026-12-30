@@ -15,7 +15,7 @@ export type Frozen = {
   // `whole` says that they have all of it from the first day of building on,
   // and that they take twice the electricity.
   version: 1; sturdy?: boolean; whole?: boolean; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
-  relays: Fields[]; camps: Fields[]; shots: Json[]; mines?: Fields[]; waves?: Fields[]; pulses?: Fields[]; enemy: number[];
+  relays: Fields[]; camps: Fields[]; shots: Json[]; mines?: Fields[]; waves?: Fields[]; pulses?: Fields[]; flights?: Fields[]; enemy: number[];
   fog: string[]; memories: [number, number, number][];
   // What the enemy was up to. Older saves have none.
   plots?: Fields[];
@@ -73,7 +73,7 @@ export function freeze(b: Battle): Frozen {
     version: 1, sturdy: true, whole: true, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
-    supplies: fields(b.supplies.state), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)), waves: b.waves.map(w => fields(w)), pulses: b.pulses.map(p => fields(p)),
+    supplies: fields(b.supplies.state), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)), waves: b.waves.map(w => fields(w)), pulses: b.pulses.map(p => fields(p)), flights: b.flights.map(f => fields(f)),
     land: pack(b.land.state) as Frozen['land'], enemy: b.enemy.clocks, plots: b.enemy.plots.map(p => fields(p)), drops: b.drops ? fields(b.drops.state) : undefined, task: b.task ? fields(b.task.state) : undefined, fog: b.scouts.map(s => squeeze(s.mask)),
     memories: [...b.recon.buildings].map(([id,{actor,time}]) => [id,ref(actor),time]),
   };
@@ -125,6 +125,7 @@ export function thaw(b: Battle, f: Frozen) {
   b.mines = (f.mines ?? []).map(m => unpack(m) as Battle['mines'][number]);
   b.waves = (f.waves ?? []).map(w => unpack(w) as Battle['waves'][number]);
   b.pulses = (f.pulses ?? []).map(p => unpack(p) as Battle['pulses'][number]);
+  b.flights = (f.flights ?? []).map(m => unpack(m) as Battle['flights'][number]);
   if (f.land) b.land.restore(f.land);
   b.enemy.plots = (f.plots ?? []).map(p => unpack(p) as Plot);
   if (b.drops && f.drops) { fill(b.drops.state,f.drops); b.grid.keep(b.drops.spot); }

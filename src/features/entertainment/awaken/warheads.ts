@@ -7,18 +7,23 @@ import { CLIMB, HALF, MIDDLE, TALL, type Pose } from './warhead';
 
 // The missile is drawn once into a picture of its own, and that picture is
 // smeared along the way it flies while the shutter is open.
-const REACH = 5.1, SIZE = 448, SHUTTER = 4/11, SAMPLES = 56;
+const SIZE = 448, SHUTTER = 4/11, SAMPLES = 56, MOST = 8;
+// One kind of missile: how much of the field its picture takes in, half its
+// length, where its middle is in the model it is part of and how that model is
+// turned for the missile to stand upright. `drag` is how much of its way shows.
+export interface Cut { reach: number; half: number; tall?: number; drag: number; middle(out: T.Vector3, fit: number): T.Vector3; stand(out: T.Quaternion, p: Pose): T.Quaternion }
+const UP = new T.Vector3(0,1,0);
+const NUKE: Cut = { reach:5.1, half:HALF, tall:TALL, drag:1, middle:out => out.set(0,MIDDLE,0), stand:(out,p) => out.setFromAxisAngle(UP,(p.way-CLIMB)*.035) };
 interface Shape extends Troupe { ghost: Troupe; paint: T.Material }
 interface Plate { target: T.WebGLRenderTarget; sheet: T.Mesh<T.PlaneGeometry, T.ShaderMaterial> }
 
 export class Warheads {
   private stage = new T.Scene();
-  private camera = new T.OrthographicCamera(-REACH,REACH,REACH,-REACH,.1,60);
+  private camera = new T.OrthographicCamera(-1,1,1,-1,.1,60);
   private shapes = new Map<string, Shape>();
   private plates: Plate[] = [];
-  private jobs: { shape: Shape; plate: Plate; base: number; matrix: T.Matrix4; at: T.Vector3 }[] = [];
+  private jobs: { shape: Shape; plate: Plate; base: number; reach: number; matrix: T.Matrix4; at: T.Vector3 }[] = [];
   private body = new T.Object3D();
-  private up = new T.Vector3(0,1,0);
   private way = new T.Vector3();
   private roll = new T.Quaternion();
 
@@ -110,14 +115,15 @@ export class Warheads {
   }
 
   // One missile in this pose, whose bones start at `base`.
-  add(key: string, skin: Skin, side: Side, base: number, p: Pose, fit: number, heat = 0) {
+  add(key: string, skin: Skin, side: Side, base: number, p: Pose, fit: number, heat = 0, cut = NUKE) {
     const shape = this.shapeOf(key,skin,side), i = this.jobs.length, m = this.body;
-    if (i >= 4) return;
+    if (i >= MOST) return;
+    const {reach,half} = cut;
     this.way.set(p.dx,p.dy,p.dz);
-    m.quaternion.setFromUnitVectors(this.up,this.way).multiply(this.roll.setFromAxisAngle(this.up,(p.way-CLIMB)*.035));
-    m.scale.set(fit,TALL,fit);
-    // The model has its middle well above its own origin.
-    m.position.set(p.x-p.dx*MIDDLE,p.y-p.dy*MIDDLE,p.z-p.dz*MIDDLE);
+    m.quaternion.setFromUnitVectors(UP,this.way).multiply(cut.stand(this.roll,p));
+    m.scale.set(fit,cut.tall ?? fit,fit);
+    // The model has its middle well away from its own origin.
+    m.position.set(p.x,p.y,p.z).sub(cut.middle(this.way,fit).applyQuaternion(m.quaternion));
     m.updateMatrix();
     const cast = shape.ghost, n = cast.mesh.count++;
     cast.mesh.setMatrixAt(n,m.matrix);
@@ -125,15 +131,15 @@ export class Warheads {
     cast.mesh.visible = true;
     cast.mesh.instanceMatrix.needsUpdate = cast.address.needsUpdate = true;
     const plate = this.plateAt(i), {sheet} = plate, {sweep,room,nose} = sheet.material.uniforms;
-    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER,HALF*4.6);
+    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER*cut.drag,half*4.6);
     // Sampling runs back along the flight, in parts of the picture.
-    sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*REACH));
-    room.value = 1+drag/REACH;
-    nose.value.set(.5+p.dx*HALF/(2*REACH),.5+(p.dy*cos-p.dz*sin)*HALF/(2*REACH),heat);
+    sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*reach));
+    room.value = 1+drag/reach;
+    nose.value.set(.5+p.dx*half/(2*reach),.5+(p.dy*cos-p.dz*sin)*half/(2*reach),heat);
     sheet.position.set(p.x,p.y,p.z);
-    sheet.scale.setScalar(REACH*room.value);
+    sheet.scale.setScalar(reach*room.value);
     sheet.visible = true;
-    this.jobs.push({ shape, plate, base, matrix:m.matrix.clone(), at:sheet.position });
+    this.jobs.push({ shape, plate, base, reach, matrix:m.matrix.clone(), at:sheet.position });
   }
 
   // Before the battlefield itself is drawn.
@@ -143,7 +149,11 @@ export class Warheads {
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     renderer.setClearColor(0x000000,0);
-    for (const {shape:{mesh,address},plate,base,matrix,at} of this.jobs) {
+    for (const {shape:{mesh,address},plate,base,reach,matrix,at} of this.jobs) {
+      if (camera.right !== reach) {
+        camera.right = camera.top = reach; camera.left = camera.bottom = -reach;
+        camera.updateProjectionMatrix();
+      }
       camera.position.set(at.x,at.y+Math.sin(PITCH)*25,at.z+Math.cos(PITCH)*25);
       mesh.setMatrixAt(0,matrix);
       address.setX(0,base);

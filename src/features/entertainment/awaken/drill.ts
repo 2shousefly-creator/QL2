@@ -3,6 +3,7 @@ import { canCommand } from './aviation';
 import { alive, canHit, type Actor, type Battle } from './battle';
 import { rangeOf } from './combat';
 import type { Enemy } from './enemy';
+import { FOREWARNING, deployed } from './launcher';
 
 // What a player does with his fingers in the middle of a fight, for the enemy:
 // he gives a squad one target after another, pulls out what is worth a lot
@@ -45,7 +46,7 @@ export class Drill {
     const every = Math.ceil(guns.length/36), some = guns.filter((_,i) => i%every === 0);
     let best: Actor | null = null, top = .35;
     for (const u of b.actors) {
-      if (u.side || !u.spec.gun || u.kind === 'super' || !alive(u) || !e.intel.noticed(u) || [...marks.keys()].some(m => dist2(m,u) < 16**2)) continue;
+      if (u.side || !u.spec.gun && !u.spec.launcher || u.kind === 'super' || !alive(u) || !e.intel.noticed(u) || [...marks.keys()].some(m => dist2(m,u) < 16**2)) continue;
       let n = 0;
       for (const a of some) { const d = dist2(a,u); if (d < 45**2 && canHit(a,u) && d <= (rangeOf(a,u)+u.radius)**2) n++; }
       if (n*every < 3) continue;
@@ -73,7 +74,7 @@ export class Drill {
     const home = b.field.homes[1], army = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && alive(a));
     // The line has to hold without them.
     if (hurt.size >= Math.max(2,Math.floor(army.length*.22))) return false;
-    const a = army.filter(u => u.hp < u.spec.hp*wits.mercy && u.spec.cost >= 130 && u.spec.group !== 4 && !hurt.has(u) && !u.cast && canCommand(u) && b.time-u.lastHit < 3 && dist2(u,home) > 36**2)
+    const a = army.filter(u => u.hp < u.spec.hp*wits.mercy && u.spec.cost >= 130 && u.spec.group !== 4 && !hurt.has(u) && !u.cast && !deployed(u) && canCommand(u) && b.time-u.lastHit < 3 && dist2(u,home) > 36**2)
       .sort((p,q) => q.spec.cost-p.spec.cost)[0];
     if (!a) return false;
     e.hands.order([a],this.refuge(a),null,true);
@@ -86,9 +87,13 @@ export class Drill {
   private duck() {
     const {b,ducked,e} = this;
     for (const [a,until] of ducked) if (b.time > until) ducked.delete(a);
-    for (const {side,cast} of b.actors) {
-      if (side || !cast || b.time < cast.end-STRIKE_WARNING+e.wits.alarm || cast.end-b.time < 1) continue;
-      const inside = b.actors.filter(a => a.side === 1 && a.spec.speed && a.spec.group !== 4 && alive(a) && !a.guardPost && !a.cast && !ducked.has(a) && canCommand(a) && dist2(a,cast) < (cast.radius+a.radius+1)**2);
+    const alarms: { x: number; z: number; radius: number; end: number; from: number }[] = [];
+    for (const {side,cast} of b.actors) if (!side && cast) alarms.push({ x:cast.x, z:cast.z, radius:cast.radius, end:cast.end, from:cast.end-STRIKE_WARNING+e.wits.alarm });
+    // Three seconds are not much. Only the quickest commanders save anybody.
+    for (const f of b.flights) if (!f.side && b.explored({ x:f.tx, z:f.tz },1)) alarms.push({ x:f.tx, z:f.tz, radius:f.splash, end:f.end, from:f.end-FOREWARNING+e.wits.alarm*.3 });
+    for (const cast of alarms) {
+      if (b.time < cast.from || cast.end-b.time < 1) continue;
+      const inside = b.actors.filter(a => a.side === 1 && a.spec.speed && a.spec.group !== 4 && alive(a) && !a.guardPost && !a.cast && !deployed(a) && !ducked.has(a) && canCommand(a) && dist2(a,cast) < (cast.radius+a.radius+1)**2);
       const first = inside.sort((p,q) => q.spec.cost-p.spec.cost)[0];
       if (!first) continue;
       const group = inside.filter(a => dist2(a,first) < 11**2 && isShip(a.kind) === isShip(first.kind)), n = group.length;

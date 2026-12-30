@@ -7,14 +7,14 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Mảng | File |
 |---|---|
 | Danh mục, chỉ số, tên gọi | `arsenal.ts` (nguồn duy nhất của mọi chỉ số), `mounts.ts` (vị trí miệng nòng) |
-| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `electronics.ts` (luật của C4ISR và Xe TCĐT), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `ropes.ts` (đu dây lên xuống trực thăng) |
+| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `electronics.ts` (luật của C4ISR và Xe TCĐT), `launcher.ts` (Scud-B, Dark Eagle: dựng ống, phóng, trúng đích), `ballistic.ts` (đường bay của tên lửa đạn đạo), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `ropes.ts` (đu dây lên xuống trực thăng) |
 | Đi lại | `navigation.ts` (đường đi), `contacts.ts` (va chạm, đội hình) |
 | Tầm nhìn | `sight.ts`, `recon.ts`, `fog.ts`, `sightings.ts` |
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
 | Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `feats.ts` (sao thứ hai và thứ ba của từng màn), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
 | Bản đồ | `fields.ts` (bố cục, núi, rừng, làng), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
-| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí), `warden.ts` (gác và cứu cứ điểm) |
+| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí và tên lửa đạn đạo), `bombard.ts` (đưa xe tên lửa lên, chọn mục tiêu), `warden.ts` (gác và cứu cứ điểm) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `Tasks.tsx` (bảng Nhiệm Vụ), `QuickActions.tsx`, `Lobby.tsx`, `Insignia.tsx` (huy hiệu), `Promotion.tsx` (màn thăng hàm), `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
 | Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
@@ -36,6 +36,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 - `DRAW` (mỗi công trình, mỗi cấp cần bao nhiêu), `HQ_RESERVE`, `LIMITS` nằm trong `arsenal.ts`. Hỏi công trình có đang chạy không thì dùng `running(a)`, đừng dùng `ready(a)` hay `!a.build`.
 - Thiếu điện thì tắt từ cái xây sau cùng ngược lên. Trạng thái tắt được tính lại từ tổng điện, không phải thứ người chơi bấm.
+- `energize()` chia điện theo `turn()`: đã xong, đang xây, chờ xây; cùng hạng thì cũ trước. Nhà chờ điện là `build === buildTime` và `dark`; điện dư sau khi trừ nhà lớn đang chờ thì dành cho nhà nhỏ.
 - `Battle.grant` là điện cho thêm từng phe: chỉ khác 0 ở trận lưu trước V4.2, để điện tăng gấp đôi không làm căn cứ cũ tắt.
 - Nền vừa bị phá nằm trong `grid.wreck()` (`construction.ts`), không lưu vào save. `destroy()` khóa `RUBBLE_TIME` giây, `demolish()` không khóa.
 
@@ -68,13 +69,15 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - `damage` là hỏa lực của **cả loạt**, chia đều cho `rounds` quả, mỗi quả cách nhau `gap` giây.
 - Sát thương nằm trong `hurt()` (`combat.ts`): `lượng × 100 / (100 + giáp × (1 − xuyên giáp))`, sau đó mới tới các hiệu ứng riêng.
 - `Math.random` trong `combat.ts` chỉ để rải điểm rơi, không phải tỷ lệ trúng.
+- Nhà đang xây chịu được 25% máu: `hurt()` chia sát thương cho `FRAME`, còn `a.hp` luôn tính theo nhà đã xong nên phần trăm tự giữ. Muốn biết còn chịu được bao nhiêu thì dùng `lifeOf(a)`, đừng đọc thẳng `a.hp`.
+- Xe tên lửa đạn đạo: số nằm ở `launcher` trong `SPECS`, giờ giấc bay ở `ballistic.ts`. `Actor.siege` là lệnh phóng đang chờ, `Battle.flights` là tên lửa đang bay, cả hai có trong save. Hai xe loại trừ nhau bằng `RIVALS` (`arsenal.ts`) qua `unitLimit()`. Bước dựng ống dùng chung `posture` với pháo.
 - C4ISR và Xe TCĐT (`electronics.ts`): số nằm ở `aura`, `tags`, `wave`, `surge` trong `SPECS`, mức tăng mỗi cấp ở `REFINE` (`career.ts`). Trên `Actor`: `ward`/`fury` tính lại mỗi lần `discern()`, `numbed`/`stun`/`tagged` là mốc thời gian. Sóng là `Battle.pulses`, trúng mỗi quân một lần. Khi tiến công, `flock()` (`battle.ts`) giữ C4ISR đứng giữa đồng đội đang bắn.
 - Đo cân bằng hai xe: gộp `battle.ts` bằng esbuild rồi chạy trong Node, cho hai đội bằng tiền đánh nhau, tìm hệ số máu để hòa, thay xe bằng quân thường cùng giá rồi so. Đấu một trận đơn lẻ nhiễu quá, không kết luận được.
 - `suits()`/`reaches()` trong `worth.ts` thay cho hệ số khắc chế cũ. Đổi chỉ số là máy tự đổi cách chọn mục tiêu và cách mua quân.
 
 ## Danh sách quân theo ô (slot)
 
-`ROSTER` có 15 ô mỗi phe: `Math.floor(ô / 3)` là nhóm (lính, xe quân sự, xe đặc biệt, máy bay, tàu), `ô % 3 + 1` là bậc. Riêng `group` của ô 10 (tiêm kích) là 4, tàu là 6, công trình là 5.
+`ROSTER` có 16 ô mỗi phe, ô 15 là xe tên lửa đạn đạo (xe đặc biệt, bậc 3), nằm ngoài công thức sau. 15 ô đầu: `Math.floor(ô / 3)` là nhóm (lính, xe quân sự, xe đặc biệt, máy bay, tàu), `ô % 3 + 1` là bậc. Riêng `group` của ô 10 (tiêm kích) là 4, tàu là 6, công trình là 5.
 
 **Thay hoặc thêm đơn vị** thì phải rà các chỗ tra theo loại hoặc theo ô. `npm run build:web` không kiểm tra kiểu, nên thiếu một bảng vẫn build được:
 

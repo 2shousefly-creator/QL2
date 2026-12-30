@@ -16,10 +16,14 @@ import { FLASH } from './sightings';
 import { paintCanvas } from './mesh';
 import { arrow, flag, sight, swords } from './pointers';
 import { LOCK } from './strike';
+import { level } from './ballistic';
+import { FOREWARNING, poised } from './launcher';
 import { WORTH } from './supplies';
 import { targetsOf } from './rules';
 import { applaud, badge, TAG } from './badge';
 import { SIN, type View } from './view';
+
+const RIDE = level();
 
 const amber = '#ffd06e', white = '#fff9e6';
 const palette = { kc: ['#ff9689','#80ccff',amber], ld: ['#80ccff','#ff9689',amber] };
@@ -335,11 +339,18 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
         ctx.globalAlpha = 1;
       }
-      if (a.build > 0) { if (!a.side) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time); }
+      // One that waits for electricity shows only that.
+      if (a.build > 0) { if (!a.side && !(a.dark && a.build >= a.buildTime)) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time); }
       else {
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);
         else if (chosen && a.spec.brace > 1 && a.posture > 0 && a.posture < 1) bar(x,y+5,width,a.posture,amber);
+        // The launcher of a truck on its way up or down, and the next load for it.
+        else if (a.spec.launcher && !a.side && (a.siege ? a.posture < 1 : chosen && (a.posture || a.cooldown))) {
+          const up = !!a.siege, turning = up || a.posture > 0;
+          bar(x,y+5,width,turning ? a.posture : 1-a.cooldown/a.spec.cycle,amber);
+          if (up || chosen) label(x,y+16,up ? 'Dựng ống · ' + Math.max(1,Math.ceil((1-a.posture)*a.spec.launcher.erect)) + 's' : turning ? 'Hạ ống' : 'Nạp · ' + Math.ceil(a.cooldown) + 's',amber);
+        }
         const job = a.side ? null : progressOf(a);
         if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,a.upgrading,b.time);
         else if (a.kind === 'super' && !a.side && !a.cast) {
@@ -372,11 +383,21 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   if (cmd.mode === 'skill' && cmd.aimPoint && cmd.caster) {
     const p = cmd.aimPoint;
     if (cmd.caster.kind !== 'super' && (selected.length!==1 || selected[0]!==cmd.caster)) ring(cmd.caster.x,cmd.caster.z,cmd.caster.spec.range,amber);
-    if (cmd.strike) ring(p.x,p.z,cmd.strike.radius*SPREAD,amber+'55','',1);
+    if (cmd.strike) { if (cmd.caster.kind === 'super') ring(p.x,p.z,cmd.strike.radius*SPREAD,amber+'55','',1); }
     else {
       ring(p.x,p.z,skillRadius(cmd.caster),amber,'#ffa43331',2.5);
       ring(p.x,p.z,.35,white);
     }
+  }
+  // Ballistic missiles. The player knows when his own arrive, and learns of one
+  // of the enemy in the last seconds. The first of a pair speaks for both.
+  const told: Point[] = [];
+  for (const f of b.flights) {
+    const p = { x:f.tx, z:f.tz }, t = Math.max(0,f.end-b.time);
+    if (f.side && (t > FOREWARNING || !b.explored(p)) || told.some(q => Math.abs(q.x-p.x)+Math.abs(q.z-p.z) < 1)) continue;
+    told.push(p);
+    if (v.inView(p.x,p.z)) countdown(ctx,v,p,f.splash,f.side ? '#ff7a68' : amber,t);
+    else if (f.side) objective(ctx,v,{ ...p, radius:f.splash },b.time,{ text:Math.ceil(t)+'s', color:'#ff4a33', waiting:true });
   }
   for (const a of b.actors) if (a.cast && (!a.side || visible(a) || a.kind === 'super')) {
     const p = a.cast, t = Math.max(0,p.end - b.time);
@@ -726,10 +747,10 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
   } else for (const t of targetsOf(b)) if (t.own) ring(t,3.6,1,'#7df0b4');
   else if (!t.done) ring(t,(b.secured ? 3 : 4.6)+Math.sin(b.time*4)*(b.secured ? .4 : .9),1.1,amber);
   if (b.globalRally) { ctx.fillStyle = amber; dot(b.globalRally,2.2); }
-  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) {
+  const target = (p: Point & { radius: number }, foe: boolean, left: number) => {
     // The same cross hairs, small.
-    const color = a.side ? '#ff2a1c' : amber, r = Math.max(4,a.cast.radius*sz/u), left = clamp((a.cast.end-b.time)/STRIKE_WARNING,0,1);
-    at(a.cast);
+    const color = foe ? '#ff2a1c' : amber, r = Math.max(4,p.radius*sz/u);
+    at(p);
     ctx.fillStyle = color+(b.time*3%1 < .5 ? '70' : '2c');
     ctx.beginPath();
     ctx.arc(0,0,r,0,Math.PI*2);
@@ -744,21 +765,23 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.beginPath();
     ctx.arc(0,0,r+2.2,-Math.PI/2,-Math.PI/2+Math.PI*2*left);
     ctx.stroke();
-  }
-  // A nuclear missile on its way, with the path it has left behind.
-  for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) {
-    const p = poseOf(a,a.cast,b.time);
-    if (!p.way || a.side && !b.explored(p)) continue;
-    const color = a.side ? '#ff2a1c' : '#fff2c4';
+  };
+  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) target(a.cast,!!a.side,clamp((a.cast.end-b.time)/STRIKE_WARNING,0,1));
+  for (const f of b.flights) if (!f.side || f.end-b.time <= FOREWARNING && b.explored({ x:f.tx, z:f.tz }))
+    target({ x:f.tx, z:f.tz, radius:f.splash },!!f.side,clamp((f.end-b.time)/(f.side ? FOREWARNING : f.end-f.start),0,1));
+  // A missile on its way, with the path it has left behind.
+  const missile = (from: Point, to: Point, p: Point, foe: boolean, traced: boolean, size: number) => {
+    const color = foe ? '#ff2a1c' : '#fff2c4';
     ctx.setTransform(1,0,0,1,width/2,height/2);
     ctx.strokeStyle = color+'90';
     ctx.lineWidth = u*1.1;
     ctx.beginPath();
-    if (!a.side || b.explored(a)) ctx.moveTo(a.x*sx,a.z*sz);
+    if (traced) ctx.moveTo(from.x*sx,from.z*sz);
     ctx.lineTo(p.x*sx,p.z*sz);
     ctx.stroke();
     at(p);
-    ctx.rotate(Math.atan2((a.cast.z-a.z)*sz,(a.cast.x-a.x)*sx));
+    ctx.rotate(Math.atan2((to.z-from.z)*sz,(to.x-from.x)*sx));
+    ctx.scale(size,size);
     ctx.fillStyle = color;
     ctx.strokeStyle = '#1a0d08';
     ctx.lineWidth = .8;
@@ -767,6 +790,15 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  };
+  for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) {
+    const p = poseOf(a,a.cast,b.time);
+    if (p.way && (!a.side || b.explored(p))) missile(a,a.cast,p,!!a.side,!a.side || b.explored(a),1);
+  }
+  // One of the enemy only as long as somebody has it in sight.
+  for (const f of b.flights) {
+    const p = poised(f,b.time,1,RIDE);
+    if (!f.side || b.lit(p)) missile(f,{ x:f.tx, z:f.tz },p,!!f.side,!f.side,.75);
   }
   // Always red, whatever colour the enemy wears on this map.
   for (const p of cmd.sightings.list) {

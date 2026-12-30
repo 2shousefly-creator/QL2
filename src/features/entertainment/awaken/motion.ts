@@ -17,6 +17,8 @@ export const memory = () => ({
   fired: [0, 0, 0], shots: [0, 1, 2].map(() => new Float64Array(LOG).fill(-1e3)), rings: [0, 0, 0], tilts: [0, 0, 0],
   doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, work: 0, rise: 0, wet: 0, dish: 0, drone: 0, eye: 0,
   rest: 0, act: 0, acting: 0, played: 0, hang: 0, land: 9, trail: 0,
+  // On the turntable: how far each missile has come out of its tube.
+  flown: undefined as number[] | undefined,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -35,7 +37,7 @@ const dug = (lift: number) => ease(clamp(lift / .38, 0, 1));
 const raised = (lift: number) => ease(clamp((lift - .26) / .74, 0, 1));
 // How far a carriage raises its barrel or launcher to fire. It stays locked
 // in line with the hull on the march.
-const RAISE: Partial<Record<Kind, number>> = { pth152: .82, himars: .9 };
+const RAISE: Partial<Record<Kind, number>> = { pth152: .82, himars: .9, scud: Math.PI / 2, eagle: Math.PI / 2 };
 // How far a mounting lets its main weapon dip and rise.
 const SWING: Partial<Record<Kind, readonly [low: number, high: number]>> = {
   t90: [-.1, .3], xcb01: [-.1, .5], xtc02: [-.15, 1.2], shilka: [-.08, 1.42], jammer: [-.1, .5], cb90: [-.2, 1.2],
@@ -518,6 +520,9 @@ export class Puppet {
   only(name: string) {
     this.arm.begin();
     this.rig.bones.forEach((b, i) => { if (i && b.name !== name) this.arm.hide(i); });
+    // Its own parents are among the hidden.
+    const i = this.bone(name);
+    if (i >= 0) this.arm.put(i, ...this.rig.bones[i].at);
   }
 
   // Returns how the whole model turns about the ground: its heading.
@@ -598,8 +603,9 @@ export class Puppet {
       // The rails of a railgun stay hot for a while.
       arm.glow(p.bone, gun === 'pulse' ? 1.3 * Math.exp(-t * 1.5) : .34 * Math.exp(-t * 3) * (cycle > 1 ? 1 : .5));
     }
+    if (a.spec.launcher) this.battery(a, m);
     // A missile leaves its own tube empty until the next one slides in.
-    for (const p of this.loads) {
+    else for (const p of this.loads) {
       const w = gunOf(a.spec, p.arm), t = this.since(m, f, p.arm, p.tube, p.of);
       const ready = clamp((t - w.cycle * p.of / w.rounds * .55) / .35, 0, 1);
       if (ready < .98) arm.set(p.bone, 0, 0, 0, 0, 0, 0, Math.max(.001, ready));
@@ -616,6 +622,18 @@ export class Puppet {
     for (const i of this.jacks) arm.set(i, 0, -(bones[i].k ?? .2) * dug(m.lift), 0);
     // Charges on the stern are gone once they have been laid.
     if (a.kind === 'cb90') for (let i = a.mines; i < 4; i++) arm.hide(this.bone('charge' + i));
+  }
+
+  // A ballistic missile stands on its launcher until it has left, and the next
+  // one is there in the last second of the reload. Shortly before the launch
+  // the clamps let go and the lids over the tubes spring open. They shut again
+  // on the way down.
+  // On the turntable a missile that has left is still part of the model.
+  private battery(a: Actor, m: Memory) {
+    const { arm } = this, { flown } = m, gone = a.cooldown > 0 ? a.spec.rounds - (a.siege?.left ?? 0) : 0, open = ease(clamp((m.lift - .84) / .13, 0, 1));
+    for (const p of this.loads) if (p.tube < gone) if (flown?.[p.tube]) arm.set(p.bone, 0, 0, flown[p.tube]); else arm.set(p.bone, 0, 0, 0, 0, 0, 0, Math.max(.001, ease(clamp(1 - a.cooldown, 0, 1))));
+    for (let i = 0; i < 2; i++) arm.set(this.bone('cap' + i), 0, 0, 0, -2.3 * open);
+    arm.set(this.bone('clampL'), 0, 0, 0, 0, 0, -1.25 * open); arm.set(this.bone('clampR'), 0, 0, 0, 0, 0, 1.25 * open);
   }
 
   // The radar of a command post stands up and searches as soon as it halts and
@@ -705,6 +723,9 @@ export class Puppet {
     this.heel = m.roll + (wreck ? .06 * (a.id % 2 ? 1 : -1) : 0) + wet * .03 * Math.sin(t * .73);
     const sunk = wet * (.4 + .03 * Math.sin(t));
     arm.set(this.body, 0, hum + jacked - sunk, 0, this.nose, 0, this.heel);
+    // A tractor turns into the bend ahead of its trailer.
+    const tow = this.bone('tow');
+    if (tow >= 0) arm.set(tow, 0, 0, 0, 0, wreck ? .22 : clamp(m.turn * (m.speed < -.1 ? -.7 : .7), -.34, .34));
     for (const i of this.wheels) {
       const { at, r = .3, k = 0 } = bones[i], roll = (at[0] > 0 ? m.left : m.right) / r;
       const bump = wreck ? 0 : .014 * Math.sin(roll * 1.3 + i * 2) * Math.min(1, Math.abs(m.speed) / 2) * (1 - wet);

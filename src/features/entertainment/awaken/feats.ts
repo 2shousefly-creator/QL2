@@ -92,6 +92,8 @@ function choose(m: MissionPlan): readonly [Feat, Feat] {
 // Four or five for each of the dearer ones, more for a rifle.
 function aces(units: readonly Unit[], level: number) {
   const s = SPECS[units[0]];
+  // A missile a minute, though each of them takes several.
+  if (s.launcher) return 5+Math.floor(level/40);
   return step((s.group === 0 ? 12 : s.group === 3 || s.group === 4 ? 6 : isShip(units[0]) ? 6 : 8)+level*.1,1);
 }
 const chosen = new Map<string, readonly [Feat, Feat]>();

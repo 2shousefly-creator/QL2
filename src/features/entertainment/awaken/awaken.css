@@ -448,6 +448,8 @@
 .aw-side { display: grid; gap: 6px; }
 .aw-root .aw-around .aw-tile { width: 54px; height: 54px; flex-direction: column; gap: 1px; animation: aw-pop .16s ease-out backwards; }
 @keyframes aw-pop { from { opacity: 0; transform: scale(.6); } }
+/* A long row of cards starts next to the buttons in the corner, not on them. */
+@media (orientation: landscape) { .aw-around > .aw-barrack { translate: max(0px,var(--left) + 68px - var(--at,100vw)); } }
 .aw-around .aw-tile svg { width: 25px; height: 25px; }
 .aw-around .aw-tile small { display: inline-flex; align-items: center; gap: 2px; font-size: 9.35px; font-weight: 950; color: #ffe2a4; line-height: 1; }
 .aw-around .aw-tile small svg { width: 11px; height: 11px; }
@@ -496,6 +498,7 @@
 .aw-site { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 6px; }
 .aw-site > div { display: flex; gap: 22px; }
 .aw-site p { max-width: 230px; padding: 3px 10px; border-radius: 9px; background: #3a130ee0; color: #ffc3b6; font-size: 10.2px; text-align: center; }
+.aw-site p[data-note] { background: #2b2412e6; color: var(--sun); }
 .aw-root .aw-round { width: 54px; height: 54px; border-radius: 50%; border: 2px solid #fff9; box-shadow: 0 3px 10px #0007; }
 .aw-round svg { width: 30px; height: 30px; stroke-width: 3; }
 .aw-round[data-tone="yes"] { background: linear-gradient(#54d583,#1f9350); }
@@ -548,6 +551,7 @@
 .aw-unitcard small span { display: inline-flex; align-items: center; gap: 3px; }
 .aw-unitcard small svg { width: 13px; height: 13px; color: var(--ice); }
 .aw-aim strong { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border-radius: 11px; background: var(--glass); color: var(--sun); }
+.aw-aim strong[data-foul] { color: #ff9a86; }
 .aw-aim strong svg { width: 20px; height: 20px; }
 
 /* Buildings on their way to the next level, at the left edge under the map */
@@ -577,6 +581,8 @@
 .aw-quick .aw-shortcut { width: 60px; height: 52px; flex-direction: column; }
 .aw-shortcut svg { width: 32px; height: 32px; }
 .aw-quick button[data-super] { border-color: var(--sun) !important; color: #ffe0a1; }
+.aw-quick .aw-shortcut[data-load] { background: linear-gradient(to top,#ffb13d5c calc(var(--load)*100%),#ffb13d00 0), radial-gradient(ellipse at 50% 15%,#305472f0,#0b1725f2 85%) !important; }
+.aw-quick .aw-shortcut[data-load="up"] { border-color: #ff8a5a !important; color: #ffd2bd; }
 .aw-quick button:disabled { opacity: .85; }
 .aw-quick button:disabled svg { filter: grayscale(.8); opacity: .6; }
 .aw-quick button[aria-pressed="true"] { outline: 2px solid var(--sun); }
@@ -895,7 +901,7 @@
 
 .aw-bench { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .aw-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.aw-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.aw-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; mask-image: linear-gradient(transparent,#000 14%); }
 .aw-stage canvas:active { cursor: grabbing; }
 .aw-stand-in { position: absolute; inset: 0; display: grid; place-items: center; }
 .aw-stand-in .aw-portrait { width: min(56%,240px); }

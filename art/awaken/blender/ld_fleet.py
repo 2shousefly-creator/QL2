@@ -11,6 +11,7 @@ TONES = {
     'white': (0xb7c3ce, 0x27456f, 0x9fc0ea, 0x76838f, 0xb0c8e6),
     'azure': (0x2f6fc9, 0x123463, 0x6fa4ee, 0x9fb2c6, 0xb0c8e6),
     'night': (0x333e4b, 0x18222f, 0x4b617c, 0x56626f, 0x7d93ad),
+    'storm': (0x6c8098, 0x1f3553, 0x8fabcb, 0x8795a3, 0xb0c8e6),
 }
 tone_ = TONES[state.get('tone', 'white')]
 hull_ = material('ceramic', tone_[0], .42, wear=.28, bare=0x8f989d, dust=.14, dust_top=.8, grime=.3, edge=.009, noise_scale=6, plates=(.44, .012), under=(tone_[1], .47), flank=tone_[2])

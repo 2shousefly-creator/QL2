@@ -1,10 +1,11 @@
 import { ROSTER, SPECS, WARHEAD, clamp, dist2, drawOf, limitOf, seaborne, type Base, type Point, type Unit } from './arsenal';
-import { REPAIR_COST, alive, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor, type Battle } from './battle';
+import { REPAIR_COST, alive, lifeOf, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor, type Battle } from './battle';
 import { profile } from './career';
 import type { Enemy, Tactic } from './enemy';
 import { force } from './intel';
 import { skillRadius } from './combat';
 import { tailor } from './lessons';
+import { HELPER, finisher } from './bombard';
 import type { Style } from './goals';
 
 // An enemy with a base of its own lives by the rules of the player: the same
@@ -274,8 +275,9 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   // for the others stand. Riflemen are no use to an island base.
   menu.push(...b.paths.linked ? [1,3,0] : [12,9]);
   const quarters = b.cap(1)-(own.some(a => a.kind === 'super' && a !== b.prize && !a.armed) ? WARHEAD.qs : 0);
-  for (const slot of menu) {
-    const kind = kinds[slot], s = SPECS[kind], shop = shops.find(a => a.kind === s.producer && a.tier >= s.tier);
+  const last = finisher(e);
+  for (const place of menu) {
+    const slot = place === HELPER ? last : place, kind = kinds[slot], s = SPECS[kind], shop = shops.find(a => a.kind === s.producer && a.tier >= s.tier);
     if (!shop || b.unitLimit(1,kind) || s.group === 4 && b.fighters(1) >= b.capacity(1) || b.reserved(1)+s.qs > quarters) continue;
     if (team.cash < reserve+s.cost) return true;
     if (b.train(shop,kind)) continue;
@@ -297,7 +299,7 @@ export function bullseye(e: Enemy, silo: Actor): Point | null {
   for (const a of intel.buildings) if (b.explored(a,1)) {
     let paid = a.spec.cost;
     for (let i = 0; i < a.tier-1; i++) paid += a.spec.upgrades?.[i]?.[0] ?? 0;
-    const falls = a.hp < silo.spec.damage*100/(100+a.spec.armor)*.95;
+    const falls = lifeOf(a) < silo.spec.damage*100/(100+a.spec.armor)*.95;
     seen.push({ at:a, worth: a.kind === 'hq' ? falls ? 20000 : 900 : Math.min(2600,paid*(falls ? 1.15 : .5)) });
   }
   for (const {a} of intel.troops) if (alive(a) && seenBy(a,1) && !a.spec.air) seen.push({ at:a, worth:a.spec.cost*(b.time-a.movedAt > 5 ? 1 : walks) });

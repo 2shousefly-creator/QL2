@@ -1,7 +1,7 @@
 import {
   BUILDINGS, CELL, HQ_CAP, HQ_INCOME, HQ_RESERVE, baysOf, drawOf, limitOf, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
   CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, PERISCOPE, WOODS, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
-  hoist, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
+  hoist, rivalOf, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
 import { suits } from './worth';
 import { difficulty, hqIncome, profile, spread, type Research } from './career';
@@ -27,6 +27,7 @@ import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
 import { advancePulses, catches, shield, type Pulse } from './electronics';
+import { abandon, advanceFlights, type Flight } from './launcher';
 import {
   FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
@@ -112,7 +113,7 @@ export type Shot = Point & {
   track?: number[];
 };
 export type Impact = Point & {
-  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'zap' | 'crush' | 'plant' | 'era' | 'smoke' | 'emp' | 'spark' | 'tag'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
+  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'zap' | 'crush' | 'plant' | 'era' | 'smoke' | 'emp' | 'spark' | 'tag' | 'ignite' | 'alarm'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
   // Who fired, what class of target was struck and where a beam came from.
   kind?: Kind; arm?: number; on?: number; from?: Point;
   // How far the skin of what was struck is from its middle.
@@ -147,6 +148,14 @@ export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
 const team = (): Army => ({ cash: 580, income: HQ_INCOME[0], count: 0, kills: 0, losses: 0 });
 
 export const upgradeOf = (a: Actor) => a.spec.upgrades?.[a.tier - 1];
+// A building that is still going up takes this part of what it will take once it
+// stands. `hp` always counts for the finished one, so what is left of it when the
+// works are done stays the same share.
+export const FRAME = .25;
+export const lifeOf = (a: Actor) => a.build > 0 ? a.hp*FRAME : a.hp;
+// What stands comes first, then what is going up, then what has only been
+// marked out and waits for electricity.
+const turn = (a: Actor) => a.build <= 0 ? 0 : a.build < a.buildTime ? 1 : 2;
 // How far the works on a building have come, from 0 to 1. Null if there are none.
 export function progressOf(a: Actor) {
   if (a.build > 0) return 1-a.build/a.buildTime;
@@ -388,6 +397,8 @@ export class Battle {
   waves: Wave[] = [];
   // Electromagnetic waves on their way.
   pulses: Pulse[] = [];
+  // Ballistic missiles in the air.
+  flights: Flight[] = [];
   devastate({x,z,side,source,damage}: Shot, radius: number) {
     const p = { x, z, radius }, slid = this.land.blast(p,this.time);
     this.land.gale(p,this.time);
@@ -434,7 +445,9 @@ export class Battle {
   // half as much, so that nothing goes dark when it is opened again.
   grant: [number, number] = [0,0];
   // Not enough to go round: whatever was built last goes dark first, until the
-  // rest can be supplied. An army without headquarters needs none.
+  // rest can be supplied. An army without headquarters needs none. Sites go
+  // before anything that works, so one that is put up without electricity just
+  // waits for it and begins by itself.
   private energize() {
     for (const side of [0,1] as const) {
       const grid = this.energy[side], own = this.actors.filter(a => a.side === side && a.spec.size && alive(a));
@@ -443,18 +456,23 @@ export class Battle {
       grid.used = wired.reduce((n,a) => n+demandOf(a),0);
       let over = grid.used-grid.max, fell = 0;
       const lost = new Set<Actor>();
-      if (over > 0) for (const a of wired.sort((u,v) => v.id-u.id)) { if (over <= 0) break; lost.add(a); over -= demandOf(a); }
+      if (over > 0) for (const a of wired.sort((u,v) => turn(v)-turn(u) || v.id-u.id)) { if (over <= 0) break; lost.add(a); over -= demandOf(a); }
+      // What is left over once a large site waits is enough for a small one.
+      if (over < 0 && [...lost].every(a => a.build > 0)) for (const a of [...lost].reverse()) if (demandOf(a) <= -over) { lost.delete(a); over += demandOf(a); }
       for (const a of own) {
         const dark = lost.has(a);
         if (dark === a.dark) continue;
         a.dark = dark;
-        if (!dark) continue;
-        fell++;
+        if (!dark) {
+          if (!side && turn(a) > 1) this.notify('Đủ điện • Bắt đầu xây ' + a.spec.name);
+          continue;
+        }
+        if (turn(a) < 2) fell++;
         a.target = a.mark = a.prey = a.menace = a.lost = a.burst = a.ray = null;
         a.locked = 0;
         for (const kit of a.kits) kit.target = null;
       }
-      if (fell && !side) this.notify('Thiếu điện • ' + lost.size + ' công trình ngừng hoạt động',4);
+      if (fell && !side) this.notify('Thiếu điện • ' + [...lost].filter(a => turn(a) < 2).length + ' công trình ngừng hoạt động',4);
     }
   }
   // What a building still lacks to be put up, or raised by one level.
@@ -510,7 +528,6 @@ export class Battle {
     if (seaborne(kind) && !this.field.sea) return 'Bản đồ này không có biển';
     if (spec.qs && this.reserved(side) + spec.qs > this.cap(side)) return 'Cần ' + spec.qs + ' QS trống';
     if (this.count(side, kind) >= limitOf(kind,this.hqs[side]?.tier ?? 1)) return 'Đã đủ số lượng';
-    if (kind !== 'power' && side !== GUARD && this.lacks(side,drawOf(kind))) return 'Thiếu điện';
     if (this.armies[side].cash < spec.cost) return 'Thiếu tiếp tế';
     return '';
   }
@@ -565,6 +582,8 @@ export class Battle {
   unitLimit(side: Side, kind: Unit) {
     const limit = SPECS[kind].limit;
     if (!limit) return '';
+    const rival = this.rival(side,kind);
+    if (rival) return 'Đã chọn ' + SPECS[rival].short;
     let active = 0, queued = 0;
     for (const a of this.actors) if (a.side === side && alive(a)) {
       if (a.kind === kind) active++;
@@ -572,6 +591,13 @@ export class Battle {
     }
     if (active >= limit) return 'Đã có ' + active + '/' + limit;
     return active + queued >= limit ? 'Đã xếp hàng' : '';
+  }
+
+  // An army has either a helper or a launcher, whichever it ordered first, for
+  // as long as that one is alive or on order.
+  rival(side: Side, kind: Unit) {
+    const other = rivalOf(kind);
+    return other && this.actors.some(a => a.side === side && alive(a) && (a.kind === other || a.queue.includes(other))) ? other : undefined;
   }
 
   trainError(side: Side, kind: Unit, a?: Actor) {
@@ -672,6 +698,7 @@ export class Battle {
 
   private disarm(a: Actor) {
     if (a.cast) { a.cast = null; a.cooldown = 0; }
+    abandon(a);
     a.target = a.next = a.detour = null;
     a.assisting = false;
     a.locked = a.salvoEnd = a.kick = 0;
@@ -746,6 +773,7 @@ export class Battle {
         a.cast = null;
         a.cooldown = 0;
       }
+      abandon(a);
       a.stance = 'free';
       a.crest = !focus && !a.side && !a.spec.air && this.paths.aloft(point);
       a.assisting = false;
@@ -1746,6 +1774,7 @@ export class Battle {
     advanceMines(this);
     advanceWaves(this);
     advancePulses(this);
+    advanceFlights(this);
     this.recordSightings();
     this.capture();
     if (!this.secured && this.winner == null) this.drops?.step();

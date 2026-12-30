@@ -5,6 +5,8 @@ import { LOOKS } from './biomes';
 import { advanceShots, arcOf, combatState, drill } from './combat';
 import { footprint } from './contacts';
 import { Effects } from './effects';
+import { HANG, IGNITION, attitude, level } from './ballistic';
+import { tubeOf, type Flight } from './launcher';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { BoneStore, articulate, troupe, type Troupe } from './rig';
 import { skylight } from './scene';
@@ -133,7 +135,7 @@ export class Showroom {
   private lead = 0;
   // How far the main weapon has come round from the bow.
   private swing = 0;
-  private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], pulses: [] as Battle['pulses'], effects: [] as Impact[], actors: [] as Actor[],
+  private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], pulses: [] as Battle['pulses'], effects: [] as Impact[], flights: [] as Flight[], actors: [] as Actor[],
     lit: () => true, explored: () => true, sight: { trace: () => null, eyes: () => 1 },
     field: { height: () => 0, afloat: () => false, bank: () => 0 } } as unknown as Battle;
   private turn = .62;
@@ -229,7 +231,7 @@ export class Showroom {
     this.next = this.lead = this.swing = 0;
     this.smoke.scale.setScalar(this.model.scale);
     this.frameUp();
-    this.range.shots.length = this.range.pulses.length = this.range.effects.length = 0;
+    this.range.shots.length = this.range.pulses.length = this.range.effects.length = this.range.flights.length = 0;
     this.vfx?.clear();
     this.flash = .7;
   }
@@ -243,7 +245,7 @@ export class Showroom {
     crew.mesh.customDepthMaterial = this.depth;
     // As large as the frame allows at any turn of the table. Artillery needs
     // headroom for its raised barrel.
-    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), raised = spec.brace && spec.group ? 1.45 : 1, slim = reach < top*.8;
+    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), raised = spec.launcher ? 2.3 : spec.brace && spec.group ? 1.45 : 1, slim = reach < top*.8;
     const scale = Math.min(WIDE/reach,HIGH*1.8/(reach*sin*(slim ? 1 : 2)+top*cos*raised*(slim ? 1 : .72)));
     const lift = spec.air ? .34 : 0, foot = reach*scale*sin, high = Math.max(foot,(top*scale*raised+lift)*cos+foot*.3);
     this.middle = (high-foot*(spec.air ? .6 : .92))/2/cos;
@@ -269,6 +271,7 @@ export class Showroom {
 
   private act(dt: number) {
     const { actor: a, memory: m } = this.model!, { spec } = a, moves = !!spec.speed;
+    if (spec.launcher) return this.salvo(a,m,dt);
     const round = REST+DRIVE+SHOOT+(spec.brace || 0), t = this.cycle = (this.cycle+dt)%round;
     const driving = moves && t > REST && t < REST+DRIVE, shooting = !!spec.gun && a.kind !== 'super' && t > REST+DRIVE;
     a.moving = driving;
@@ -303,6 +306,45 @@ export class Showroom {
     a.reload = shooting ? Math.max(0,this.next) : 0;
     return m;
   }
+
+  // Missiles go straight up and out of the picture. Until then they are part of
+  // the model, moved along the tube they came from.
+  private salvo(a: Actor, m: Memory, dt: number) {
+    const {spec,cooldown} = a, {flights} = this.range, up = spec.launcher!.erect, set = REST+DRIVE, first = set+up+.3, last = first+(spec.rounds-1)*spec.gap, down = last+4.4;
+    const round = down+up, before = this.cycle, t = this.cycle = (before+dt)%round;
+    a.moving = t > REST && t < set;
+    if (a.moving) this.road += Math.min(spec.speed,5)*dt;
+    a.posture = clamp(t < set ? 0 : t < down ? (t-set)/up : (round-t)/up,0,1);
+    a.siege = t > set && t < down ? { x:0, z:0, left:t < first ? spec.rounds : Math.max(0,spec.rounds-1-Math.floor((t-first)/spec.gap)), next:0 } : null;
+    // The next load is there as soon as the tubes lie flat.
+    a.cooldown = t < first ? t < REST && cooldown ? Math.max(0,cooldown-dt) : 0 : Math.max(1,round-t+1);
+    if (t < before) flights.length = 0;
+    this.range.time = this.clock;
+    this.onTable(a,() => {
+      for (let i=0;i<spec.rounds;i++) {
+        const at = first+i*spec.gap;
+        if (before >= at || t < at) continue;
+        const p = tubeOf(a,i);
+        flights.push({ ...p, tx:p.x+80, tz:p.z, start:this.clock, end:this.clock+9, tube:spec.rounds > 1 ? i : -1, yaw:a.yaw, id:i, side:0, kind:a.kind, source:a,
+          damage:0, pierce:0, splash:0, lit:false, warned:false });
+        this.range.effects.push({ type:'shot', ...p, gun:'ballistic', kind:a.kind, side:0, arm:i, size:1, bearing:a.yaw });
+      }
+      // The table goes on turning beneath them.
+      for (const f of flights) {
+        Object.assign(f,tubeOf(a,f.id),{ yaw:a.yaw });
+        if (f.lit || this.clock < f.start+IGNITION) continue;
+        f.lit = true;
+        this.range.effects.push({ type:'ignite', x:f.x, y:f.y+HANG, z:f.z, gun:'ballistic', kind:f.kind, side:0, size:1 });
+      }
+    });
+    m.flown = Array.from({ length:spec.rounds },(_,i) => {
+      const f = flights.find(o => o.id === i), y = f ? attitude(f,this.clock,this.ride).y-f.y : 0;
+      return y < 16 ? y : 0;
+    });
+    this.range.flights = flights.filter(f => this.clock-f.start < 9);
+    return m;
+  }
+  private ride = level();
 
   // Something far ahead to aim at: on the ground, in the sky or at sea.
   private foil(a: Actor, weapon = 0, turn = 0, far = 0) {
@@ -355,7 +397,7 @@ export class Showroom {
     for (const s of range.shots) if (!this.vfx.muzzles.has(s) || s.age <= STEP) this.vfx.muzzles.set(s,mouth(s));
     // No dust on a table of light.
     for (const e of range.effects) { e.bare = true; if (e.round) this.vfx.muzzles.set(e.round,mouth(e.round)); }
-    this.onTable(a,() => this.vfx!.solo(a,range.shots,range.pulses,range.effects,this.clock,dt,this.lead,EDGE/scale));
+    this.onTable(a,() => this.vfx!.solo(a,range.shots,range.pulses,range.effects,range.flights,this.clock,dt,this.lead,EDGE/scale));
   }
 
   advance(dt: number) {

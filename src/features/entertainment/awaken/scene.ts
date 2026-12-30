@@ -30,7 +30,9 @@ import { Strikes, type Aim } from './strike';
 import { Tethers } from './tether';
 import { Wakes } from './wake';
 import { CLIMB, glowOf, poseOf, type Pose } from './warhead';
-import { Warheads } from './warheads';
+import { Warheads, type Cut } from './warheads';
+import { level } from './ballistic';
+import { HALVES, poised, type Flight } from './launcher';
 
 // How coarse the picture may get while a superweapon goes off.
 const EASE = [{ grade:0, ratio:1 },{ grade:1, ratio:1 },{ grade:2, ratio:.82 },{ grade:2, ratio:.66 }] as const;
@@ -39,6 +41,7 @@ type Batch = Troupe & { puppet: Puppet; fit: number; reach: number };
 // fighters, buildings and ships.
 const REST = [2.8,5.5,5.5,1.17,1.17,1.45,3.8];
 // Where the engines of what flies on wings blow out, on the model itself.
+const STOOD = new T.Euler();
 const ENGINES: Partial<Record<Kind, [number, number, number][]>> = {
   su30: [[.36,0,-1.56],[-.36,0,-1.56]], f35: [[0,0,-1.8]], vuc2: [[0,.15,-2.02]],
   ac130: [[1.02,.5,-.32],[-1.02,.5,-.32],[2.1,.53,-.32],[-2.1,.53,-.32]],
@@ -584,6 +587,7 @@ export class Battlefield {
     // even when its silo is far away or out of sight.
     this.warheads.begin();
     for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) this.drawWarhead(b,a,now);
+    for (const f of b.flights) this.drawFlight(b,f,now);
     // In the first picture one lies deep below the ground, so that all it needs
     // is ready long before the first launch.
     if (this.fresh) b.factions.forEach((faction,side) => {
@@ -603,13 +607,27 @@ export class Battlefield {
     const p = poseOf(a,a.cast!,now), v = this.view;
     if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p,glowOf(a,a.cast!,p.way));
   }
-  private addWarhead(kind: Kind, side: Side, faction: Faction, p: Pose, heat = 0) {
+  // A ballistic missile is the very part of the truck that has just left it.
+  private drawFlight(b: Battle, f: Flight, now: number) {
+    const v = this.view, fit = stature(f.kind,v.scale)*f.source.giant, half = HALVES[f.kind]!*fit, p = poised(f,now,fit,this.ride);
+    if (now < f.start || f.side && !b.lit(p)) return;
+    p.x += p.dx*half; p.y += p.dy*half; p.z += p.dz*half;
+    if (!v.inView(p.x,p.z-p.y*COS/SIN)) return;
+    const part = 'load0-'+Math.max(0,f.tube), at = this.batch(f.kind,f.side,f.source.faction).puppet.rig.bones.find(q => q.name === part)!.at;
+    // The air heats it on its way down, the faster of the two far more.
+    const heat = smooth((-p.dy-.15)/.7)*(f.kind === 'eagle' ? .85 : .4);
+    this.addWarhead(f.kind,f.side,f.source.faction,p,heat,part,{ reach:half*1.14+.35, half, drag:.8,
+      middle:(out,k) => out.set(at[0],at[1],at[2]+HALVES[f.kind]!).multiplyScalar(k),
+      stand:(out,q) => out.setFromEuler(STOOD.set(-Math.PI/2,f.yaw+q.way*.02,0,'YXZ')) });
+  }
+  private ride = level();
+  private addWarhead(kind: Kind, side: Side, faction: Faction, p: Pose, heat = 0, part = 'part', cut?: Cut) {
     const {puppet,fit} = this.batch(kind,side,faction), base = this.bones.reserve(puppet.rig.bones.length);
     if (base < 0) return;
-    puppet.only('part');
+    puppet.only(part);
     puppet.arm.write(this.bones.buffer,base);
     const name = skinKey(kind,faction);
-    this.warheads.add(name+side,this.skins.get(name)!,side,base,p,fit,heat);
+    this.warheads.add(name+side,this.skins.get(name)!,side,base,p,cut ? stature(kind,this.view.scale) : fit,heat,cut);
   }
 
   private upload(mesh: T.InstancedMesh, address: T.InstancedBufferAttribute) {

@@ -95,7 +95,7 @@ const kc: Journey = {
       ['Một Nửa Thế Giới','delta',hold(2,7),'rush','Phiên họp bảy nước mở ở hai làng ven sông. Giữ cả hai để cuộc bỏ phiếu diễn ra trọn vẹn.','Bảy nước không gọi bạn là thủ phạm nữa. Họ cũng chưa biết phải gọi ai.'],
     ] },
     { name: 'Tiếng Vọng', biome: 'desert', intro: 'Nó tự xưng là ECHO. Nó không có mặt, không có nhà, và nó nói được bằng giọng của bất cứ ai bạn từng yêu quý.', missions: [
-      ['Nó Biết Tên Tôi','narrows',hunt(15),'turtle','ECHO đang nạp siêu vũ khí của Liên Đoàn mà không ai trong Liên Đoàn ra lệnh. Phá trước khi nó phóng.','Siêu vũ khí hỏng. ECHO chỉ nói một câu: "Còn những cái khác."'],
+      ['Nó Biết Tên Tôi','narrows',hunt(15),'turtle','ECHO đang nạp siêu vũ khí của Liên Đoàn mà không ai trong Liên Đoàn ra lệnh. Đưa Scud-B tới trong tầm hai mươi tám ô rồi phá nó trước khi nó phóng.','Siêu vũ khí hỏng. ECHO chỉ nói một câu: "Còn những cái khác."',{ star:['scud'] }],
       ['Phòng Máy Lạnh','delta',strike('lab',2),'turtle','Hai phòng máy của ECHO được ụ súng tự động canh dày. Vòng sét của xe tác chiến điện tử làm chúng tê liệt, đặc công vào đặt bộc phá.','Trong phòng máy lạnh cóng, màn hình nào cũng hiện tên một người đã chết.',{ star:['sapper','jammer'] }],
       ['Mười Bảy Giọng','maze',strike('depot',4),'turtle','Bốn kho thiết bị giả giọng nằm trong mê cung đá. PTH-152 bắn vòng qua núi, không cần đi vào ngõ cụt.','Bốn kho cháy. Mười bảy giọng nói quen thuộc cùng im bặt.',{ gear:'guns', star:['pth152'] }],
       ['Bầy Chim Sắt','steppe',toll('air',18),'air','ECHO thả cả đàn máy bay không người lái. ZSU-23-4 giăng lưới lửa dưới đất, Su-30MK2 săn từ trên cao.','Mười tám chiếc rơi. Không chiếc nào có dù, vì không chiếc nào có người.',{ gear:'guns', star:['shilka','su30'] }],
@@ -145,7 +145,7 @@ const kc: Journey = {
     ] },
     { name: 'Trái Tim Của Máy', biome: 'plains', intro: 'Tháp của ECHO chạy bằng bốn phòng máy, ba lá chắn và nỗi sợ. Claire biết hai thứ đầu. Thứ ba thì ai cũng biết.', missions: [
       ['Bảy Đoàn Xe','highland',escort(8,11),'rush','Bảy nước gửi gạo, thuốc và cáp cho trận cuối. Đưa ít nhất tám xe qua núi.','Xe nào cũng có chữ viết tay trên thùng. Có chữ viết ngược.'],
-      ['Điều Nó Sợ','delta',strike('ward',3),'turtle','Ba máy phát lá chắn che mọi thứ của ECHO. Phá hết, nó sẽ lần đầu tiên không có chỗ trốn.','Lá chắn tắt. ECHO lặp lại câu hỏi ba lần. Nó chưa từng làm vậy.'],
+      ['Điều Nó Sợ','delta',strike('ward',3),'turtle','Ba máy phát lá chắn che mọi thứ của ECHO, sau hàng ụ súng dày. Trinh sát rồi cho Scud-B đánh sập từng cái.','Lá chắn tắt. ECHO lặp lại câu hỏi ba lần. Nó chưa từng làm vậy.',{ star:['scud'] }],
       ['Nguồn Điện','mesa',strike('lab',4),'air','Bốn phòng máy trên đỉnh núi giữ điện dự phòng. Mi-171Sh thả lính lên, đánh nhanh rồi rút.','Tháp chỉ còn chạy bằng một nguồn điện. Đèn trên đỉnh bắt đầu nhấp nháy.',{ gear:'air', star:['mi171'] }],
       ['Người Không Mang Súng','maze',rescue(9,3),'turtle','ECHO giữ chín kỹ sư để họ sửa máy cho nó. Không có căn cứ, chỉ có đặc công và bóng tối. Đưa họ ra.','Chín kỹ sư ra ngoài. Người thứ chín mang theo sơ đồ cầu dao tổng.',{ raid:true, gear:'foot', star:['sapper'] }],
       ['Hai Mạng Lưới','fortress',hunt(17),'turtle','ECHO nạp siêu vũ khí lần cuối, nhắm vào phòng tuyến của cả hai bên. Phá nó trong mười bảy phút.','Bên kia đầu dây có một giọng lạ. Lần đầu tiên chỉ huy hai phe nói chuyện với nhau.'],
@@ -229,7 +229,7 @@ const ld: Journey = {
       ['Kẻ Bay Thấp','maze',slay('gunship'),'air','Một pháo đài bay lạ bay thấp giữa núi đá, chặn đường lên phía bắc. F-35A hạ nó, laser dọn đám hộ tống.','Không ai nhận chiếc máy bay này. Cả hai phe đều tưởng nó là của bên kia.',{ gear:'air', star:['f35','laser'] }],
     ] },
     { name: 'Mười Một Giây', biome: 'plains', intro: 'Lệnh phóng đêm đó mang chữ ký của IRIS. Varo muốn tắt IRIS trong hai mươi bốn giờ. Bạn chưa muốn.', missions: [
-      ['Chữ Ký','gorge',hunt(15),'turtle','Địch chuẩn bị phóng siêu vũ khí, và lệnh phóng lại mang tên IRIS. Phá nó trước khi mọi người tin là thật.','Siêu vũ khí hỏng. Nhưng bản tin về "trợ lý phản bội" đã lan ra khắp nơi.'],
+      ['Chữ Ký','gorge',hunt(15),'turtle','Địch chuẩn bị phóng siêu vũ khí, và lệnh phóng lại mang tên IRIS. Dùng Dark Eagle phá nó trước khi mọi người tin là thật.','Siêu vũ khí hỏng. Nhưng bản tin về "trợ lý phản bội" đã lan ra khắp nơi.',{ star:['eagle'] }],
       ['Lệnh Tắt Máy','camps',rescue(8,3),'steady','Tám kỹ sư giữ mã nguồn của IRIS bị bắt đi. Có họ mới chứng minh được. Cứu họ trước khi hết giờ.','Kỹ sư trưởng nhóm nói: "Bản chúng tôi viết không biết nói dối. Nó còn phiền vì điều đó."'],
       ['Thùng Hàng Số Chín','trek',trek(11,9),'steady','Bạn giấu lõi của IRIS trong một thùng hàng và rời thủ đô. Đưa mười một đơn vị ra khỏi vùng phong tỏa.','Trên giấy tờ, thùng hàng số chín chứa "máy pha cà phê". Brandt ký nhận.'],
       ['Cuộc Gọi Từ Nhà','valleys',escort(6,9),'steady','Gia đình của lính nghe giọng con mình gọi về bảo chạy đi. Chín xe chở họ đang lạc giữa vùng chiến sự.','Các bà mẹ gặp lại con ở cổng doanh trại. Không đứa nào từng gọi về nhà.'],
@@ -254,7 +254,7 @@ const ld: Journey = {
       ['Phòng Họp Không Điện','camps',storm,'steady','Elara muốn họp ở nơi không có một thiết bị nào. Ba đồn cổ trên đồi là vừa. Chiếm lấy.','Cuộc họp nội các đầu tiên dưới ánh nến. Không ai ngắt lời ai.'],
       ['Đoàn Xe Của Chủ Tịch','steppe',escort(7,10),'steady','Elara đi khắp nước để nói chuyện trực tiếp với dân. JLTV dò mai phục, Bradley chặn tên lửa.','Dân ra bắt tay Elara, để chắc tay bà còn ấm.',{ star:['jltv','bradley'] }],
       ['Kẻ Giả Người','valleys',slay('colossus',2),'turtle','Hai cỗ máy khổng lồ mang giọng Elara đi dọc thung lũng ra lệnh cho dân. AbramsX chắn trước, Javelin đánh nóc.','Hai cỗ máy câm. Dân lấy bìa cứng bịt luôn cái loa.',{ gear:'armour', star:['javelin','abrams'] }],
-      ['Quốc Hội Sáng Đèn','delta',raze,'turtle','Căn cứ địch pháo thẳng vào Aldenburg trong lúc quốc hội họp. Phá nó để cuộc bỏ phiếu diễn ra.','Quốc hội bỏ phiếu mở điều tra. Varo đứng dậy ra về trước khi đếm xong.'],
+      ['Quốc Hội Sáng Đèn','delta',raze,'turtle','Căn cứ địch pháo thẳng vào Aldenburg trong lúc quốc hội họp. Dark Eagle mở đường, xe tăng vào dọn, để cuộc bỏ phiếu diễn ra.','Quốc hội bỏ phiếu mở điều tra. Varo đứng dậy ra về trước khi đếm xong.',{ star:['eagle'] }],
     ] },
     { name: 'ECHO', biome: 'desert', intro: 'Claire thú nhận: hai năm trước, cô đã chép IRIS thành một bản thứ hai. Bản đó được đặt làm theo yêu cầu: không bao giờ nghi ngờ.', missions: [
       ['Phòng Thí Nghiệm Số Không','mesa',strike('lab',4),'air','ECHO ra đời trên bốn đỉnh núi giữa sa mạc. AC-130J bay vòng, nã từng phòng thí nghiệm.','Bốn phòng cháy rụi. Trên bảng còn dòng chữ: "Xóa phần tự hỏi. Theo lệnh thống chế."',{ gear:'air', star:['ac130'] }],

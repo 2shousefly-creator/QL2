@@ -93,6 +93,13 @@ Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như khô
 - `half` là từ khóa cấm trong GLSL. Lỗi shader không làm hỏng build, chỉ hiện ở console của trình duyệt: luôn xem log khi chụp ảnh.
 - Hiệu ứng chạy theo đồng hồ của khung vẽ, không theo `b.time`: tự gọi `b.step()` khi đang dừng thì ảnh chụp không có sóng.
 
+## Phóng lạnh: tên lửa đạn đạo (V4.5)
+
+- Cái làm cảnh phóng ngầu là **nhịp nghỉ**: khí đẩy tên lửa ra khỏi ống, khói trắng bung sát đất, tên lửa treo gần như đứng yên khoảng 1,5 giây, rồi động cơ mới bùng lửa. Bỏ nhịp treo là thành tên lửa thường.
+- Khói đẩy phải là khoảng 34 cụm to, mờ (0,3–0,4), rải theo góc vàng. Ít cụm mà đậm thì lộ ra từng đĩa tròn.
+- Vòng cảnh báo 3 giây cuối: vòng đỏ đập nhịp, thêm một vòng thứ hai khép dần vào tâm. Nhìn vòng khép là biết còn bao lâu, không cần đọc số.
+- Lửa nhiệt độ trên 1,2 ngả vàng xanh khi qua tone mapping; giữ quanh 1,1.
+
 ## Tự kiểm trước khi báo xong hiệu ứng
 
 1. Quay từng khung 1/30 s bằng `reel.cjs` (`choi-thu.md`), đừng tin một ảnh tĩnh.

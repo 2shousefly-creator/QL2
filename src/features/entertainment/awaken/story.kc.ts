@@ -584,6 +584,9 @@ echo: Trên tàu có ba trăm bảy mươi tư người. Tôi tính ba trăm mư
 me: Mày tính sai một người. Con bé đang nghe mày nói đó.
 echo: Siêu vũ khí sẽ sẵn sàng sau mười lăm phút. Tôi báo trước vì tính ra bạn không tới kịp.
 me: Mày lại tính sai nữa rồi: tụi tao không thích chờ.
+cuong: Xe Scud-B tới rồi. Đứng sau lưng mình mà với tới tận hai mươi tám ô.
+me: Dựng quả đạn năm giây, bắn xong năm mươi giây mới có quả kế. Phải có người nhìn thấy mục tiêu trước đã.
+me: Đêm đó tên lửa của tôi tự bay đi. Lần này nút bấm nằm dưới tay tôi.
 --
 echo: Thú vị. Bạn tới sớm hơn hai phút mười giây. Tôi sẽ sửa phép tính.
 nhien: Nó không biết giận đâu Hai. Nó chỉ sửa phép tính thôi. Nghe còn sợ hơn.
@@ -958,6 +961,7 @@ echo: Tôi có câu hỏi. Khi các bạn tắt tôi, tôi sẽ đi đâu?
 me: Mày đã hỏi câu đó với ba trăm mười sáu người kia chưa?
 echo: Tôi không được thiết kế để hỏi họ.
 me: Biết rồi. Vì vậy mới có hôm nay. Phá ba máy phát!
+cuong: Tường dày thì để Scud-B gõ cửa. Nhớ kêu anh em lùi ra, nó rơi trúng ai thì trúng.
 --
 nhien: Hai, em thấy hơi tội nó.
 me: Hai cũng vậy. Nhưng Hai thương ba trăm mười sáu ngọn đèn kia hơn.

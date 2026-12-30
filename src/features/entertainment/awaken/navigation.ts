@@ -17,7 +17,7 @@ type Obstacle = Point & { radius: number };
 // ground, on either side, has to go round.
 export const woodsman = (kind: Kind) => SPECS[kind].group === 0 && SPECS[kind].faction === 'kc';
 
-const BROAD: ReadonlySet<Kind> = new Set<Kind>(['t90','pth152','jammer','abrams','himars','c4isr']);
+const BROAD: ReadonlySet<Kind> = new Set<Kind>(['t90','pth152','jammer','abrams','himars','c4isr','scud','eagle']);
 export const broad = (kind: Kind) => BROAD.has(kind);
 
 // Hulls may brush past the outer cells of an obstacle, but a route keeps

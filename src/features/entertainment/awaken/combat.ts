@@ -10,9 +10,10 @@ import { facing, submerged, uphill, wallOf } from './sight';
 import { timeFor, travel } from './ballistics';
 import { CLIMB, airtime, poseOf } from './warhead';
 import { emit, numbed, spot, surge, tagged } from './electronics';
+import { operate, type Siege } from './launcher';
 import { reckon } from './feats';
 import { RUBBLE_TIME } from './construction';
-import { alive, aimHeight, aloft, canHit, elevation, flight, ready, running, seenBy, sightOf, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
+import { FRAME, alive, aimHeight, aloft, canHit, elevation, flight, ready, running, seenBy, sightOf, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 // What the crew of a further weapon is up to. It turns relative to the hull.
@@ -117,6 +118,8 @@ export const laterState = (kind: Kind, s: Profile) => ({
   // Marked by the drone of a command post: until when, how much more it takes,
   // by whom and for which side. And until when the marks of this one last.
   tagged: 0, tagWeight: 0, tagger: 0, tagSide: 0 as Side, tagEnd: 0,
+  // Where a ballistic missile is to go, while its launcher is being raised.
+  siege: null as Siege | null,
   // Troops on board, and the helicopter somebody is on the way to.
   cargo: [] as Actor[], board: null as Actor | null, aboard: false,
   // Speed, rate of climb and what a fighter is up to. A negative speed means
@@ -207,7 +210,7 @@ export const discovery = (o: Actor, a: Actor) => {
   if (a.camo) return heat;
   return Math.max(heat,deep ? isShip(o.kind) || o.kind === 'bastion' ? detectionOf(o)*.6 : 0 : detectionOf(o),deep ? 0 : world(1.5));
 };
-export const skillName = (a: Actor) => a.kind === 'super' ? a.spec.name : '';
+export const skillName = (a: Actor) => a.spec.launcher ? a.spec.short : a.kind === 'super' ? a.spec.name : '';
 export const skillRadius = (a: Actor) => a.spec.splash;
 // How fast its guns are reloaded compared to usual.
 const tempo = (b: Battle, a: Actor) => numbed(b,a) ? 1-a.numbSlow : 1;
@@ -489,8 +492,10 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
     if (visible(unit)) b.effects.push({ type:'shield', x:unit.x,z:unit.z,y:1, size:unit.radius, side:unit.side });
     return;
   }
-  // Nothing is plated before it stands.
+  // Nothing is plated before it stands, and it can take no more than a part of
+  // what it will. Its health is that part of the whole from the first moment.
   let damage = amount * 100/(100 + (unit.build > 0 ? 0 : unit.spec.armor)*(numbed(b,unit) ? 1-unit.numbStrip : 1)*(1-pierce));
+  if (unit.build > 0) damage /= FRAME;
   if (unit.guarded) damage *= .85;
   damage *= 1-unit.ward;
   if (unit.lased > b.time) damage *= 1.15;
@@ -508,7 +513,8 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
   if (unit.hit < .2 || amount >= 100) unit.hit = .5;
   unit.repairing = false;
   unit.lastHit = source.lastDamage = b.time;
-  if (unit.side) provoke(b,unit,source);
+  // Nobody can tell where a ballistic missile has come from.
+  if (unit.side && !source.spec.launcher) provoke(b,unit,source);
   // Under fire from several sides it keeps looking at the first of them.
   if (from && unit.spec.speed && !unit.spec.air && !unit.target) {
     if (!unit.alarm || unit.alarm.until < b.time) unit.alarm = { x:source.x, z:source.z, until:b.time+3.5 };
@@ -787,7 +793,9 @@ export function advanceCombat(b: Battle, a: Actor) {
       b.readyMessage = a.faction === 'kc' ? 'Tên lửa hạt nhân sẵn sàng phóng' : 'Hệ thống không gian sẵn sàng kích hoạt';
       b.readyUntil = b.time + 4;
     }
+    if (!a.cooldown && !a.side && a.spec.launcher) b.notify(a.spec.short + ' đã nạp xong tên lửa');
   }
+  if (operate(b,a)) return true;
   const p = a.cast;
   if (!p) return false;
   if (p.end > b.time) {

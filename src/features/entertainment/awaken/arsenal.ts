@@ -6,12 +6,19 @@ export type Faction = 'kc' | 'ld';
 export const FACTIONS = { kc: 'Kháng Chiến', ld: 'Liên Đoàn' };
 export type Point = { x: number; z: number };
 export type Gun = 'burst' | 'rocket' | 'cannon' | 'howitzer' | 'pulse' | 'plasma' | 'salvo' | 'drone' | 'bomb'
-  | 'torpedo' | 'cruise' | 'naval' | 'mine' | 'nuke' | 'orbital' | 'laser' | 'beam';
+  | 'torpedo' | 'cruise' | 'naval' | 'mine' | 'nuke' | 'orbital' | 'laser' | 'beam' | 'ballistic';
 export const BUILDINGS = ['hq','power','yard','barracks','factory','special','airfield','shipyard','tower','bunker','sam','bastion','super'] as const;
 export const ROSTER = {
-  kc: ['rifleman','b41','sapper','xtc02','xcb01','t90','shilka','pth152','jammer','mi171','su30','vuc2','cb90','gepard','kilo'],
-  ld: ['marine','javelin','seal','jltv','bradley','abrams','laser','himars','c4isr','apache','f35','ac130','lcs','burke','zumwalt'],
+  kc: ['rifleman','b41','sapper','xtc02','xcb01','t90','shilka','pth152','jammer','mi171','su30','vuc2','cb90','gepard','kilo','scud'],
+  ld: ['marine','javelin','seal','jltv','bradley','abrams','laser','himars','c4isr','apache','f35','ac130','lcs','burke','zumwalt','eagle'],
 } as const;
+// The list is one of slots: five families of three tiers, and after them the
+// second choice of the third tier of special vehicles.
+const EXTRA = 15;
+// Of these two an army fields one: a helper for all the others, or a launcher
+// that finishes things off.
+const RIVALS: Partial<Record<Kind, Unit>> = { jammer:'scud', scud:'jammer', c4isr:'eagle', eagle:'c4isr' };
+export const rivalOf = (k: Kind): Unit | undefined => RIVALS[k];
 export const TROOPS = [...ROSTER.kc, ...ROSTER.ld] as const;
 // What missions are about: installations, and those who are escorted, freed or
 // hunted down. Nobody builds, trains or researches any of them.
@@ -73,8 +80,8 @@ export const mountsOf = (k: Kind, f: Faction): readonly Mount[] | undefined => M
 const WIDE = 240;
 const VIEW: Partial<Record<Kind, number>> = {
   rifleman:105, b41:90, sapper:110, marine:105, javelin:90, seal:110,
-  xtc02:WIDE, xcb01:WIDE, t90:WIDE, shilka:WIDE, pth152:WIDE, jammer:WIDE,
-  jltv:WIDE, bradley:WIDE, abrams:WIDE, laser:WIDE, himars:WIDE,
+  xtc02:WIDE, xcb01:WIDE, t90:WIDE, shilka:WIDE, pth152:WIDE, jammer:WIDE, scud:WIDE,
+  jltv:WIDE, bradley:WIDE, abrams:WIDE, laser:WIDE, himars:WIDE, eagle:WIDE,
   cb90:WIDE,
 };
 // A periscope shows a narrow strip and not much of the distance. In the woods
@@ -150,6 +157,11 @@ export type Fan = { arc: number; speed: number; slow: number; strip: number; hol
 // Once `every` so many seconds a wave runs out all round, as far as the weapon
 // reaches, and switches off everything on the ground and at sea.
 export type Surge = { every: number; speed: number; stun: number };
+// A launcher of ballistic missiles is aimed and fired by hand. It has to stand
+// still for `erect` seconds until its missiles point at the sky, and as long
+// again before it can drive on. From the tube to the impact a missile takes
+// `quick` seconds over ten cells and `long` ones over `span`.
+export type Launcher = { erect: number; quick: number; long: number; span: number };
 export interface Profile extends Attributes, Weapon {
   name: string; short: string; role: string; detail: string; traits: readonly Trait[];
   faction?: Faction; group: number; arms: readonly Arm[];
@@ -166,7 +178,7 @@ export interface Profile extends Attributes, Weapon {
   // Seconds of standing still after which it blends in with whatever is round
   // it, and the share of its sight in which it makes out body heat ahead.
   camo: number; infrared: number;
-  aura?: Aura; tags?: Tags; wave?: Fan; surge?: Surge;
+  aura?: Aura; tags?: Tags; wave?: Fan; surge?: Surge; launcher?: Launcher;
   limit?: number; size: number; trim: number; income: number; production: number;
   zone: number; heal: number; repairRange: number;
   upgrades?: [cost: number, seconds: number][];
@@ -195,23 +207,23 @@ function structure(name: string, hq: number, size: number, height: number,
     zone: world(extra.zone ?? 0), repairRange: world(extra.repairRange ?? 0),
     ...(extra.gun === 'nuke' ? {cycle: 180} : {}) });
 }
-type Extra = Partial<Pick<Profile,'radius' | 'height' | 'mobile' | 'brace' | 'lock' | 'cloak' | 'camo' | 'infrared' | 'front' | 'swim' | 'drag' | 'limit' | 'arms' | 'pierce' | 'hits' | 'rounds' | 'gap' | 'aura' | 'tags' | 'wave' | 'surge'>> &
+type Extra = Partial<Pick<Profile,'radius' | 'height' | 'mobile' | 'brace' | 'lock' | 'cloak' | 'camo' | 'infrared' | 'front' | 'swim' | 'drag' | 'limit' | 'arms' | 'pierce' | 'hits' | 'rounds' | 'gap' | 'aura' | 'tags' | 'wave' | 'surge' | 'launcher'>> &
   // In cells, like everything else in the table.
   { detect?: number; dead?: number };
 // How far the hull of each unit reaches on average, and how tall it stands.
 const GIRTH: Record<Faction, readonly number[]> = {
-  kc:[.45,.49,.48,.74,.9,1.19,.88,1.25,1.08,1.05,1.15,1.52,.95,1.25,1.3],
-  ld:[.45,.49,.48,.72,.94,1.3,.95,1.36,1.08,1.08,1.15,1.9,1.25,1.35,1.98],
+  kc:[.45,.49,.48,.74,.9,1.19,.88,1.25,1.08,1.05,1.15,1.52,.95,1.25,1.3,1.62],
+  ld:[.45,.49,.48,.72,.94,1.3,.95,1.36,1.08,1.08,1.15,1.9,1.25,1.35,1.98,1.7],
 };
 const TALL: Record<Faction, readonly number[]> = {
-  kc:[1.5,1.5,1.5,1.5,1.5,1.7,1.6,2.2,2.4,1.3,1,1,1.2,2.1,1.4],
-  ld:[1.5,1.5,1.5,1.7,1.8,2,1.7,2.6,2.4,1.3,1,1.6,1.8,2.1,2.3],
+  kc:[1.5,1.5,1.5,1.5,1.5,1.7,1.6,2.2,2.4,1.3,1,1,1.2,2.1,1.4,2.2],
+  ld:[1.5,1.5,1.5,1.7,1.8,2,1.7,2.6,2.4,1.3,1,1.6,1.8,2.1,2.3,2.3],
 };
 // The level of the command post that opens each tier, class by class.
 const UNLOCK = [[1,2,3],[1,2,3],[2,3,4],[3,3,4],[1,3,4]] as const;
 function troop(name: string, short: string, role: string, faction: Faction, slot: number, gun: Gun | undefined, weapon: string,
   cost: number, qs: number, seconds: number, values: Sheet, extra: Extra, detail: string, ...traits: Trait[]): Profile {
-  const family = Math.floor(slot / 3), tier = slot % 3 + 1;
+  const family = slot < EXTRA ? Math.floor(slot / 3) : 2, tier = slot < EXTRA ? slot % 3 + 1 : 3;
   const group = slot === 10 ? 4 : family === 4 ? SHIP : family;
   return watchful({ ...passive, ...attributes(values), mobile: true, hits: ANY, ...extra, name, short, role, detail, weapon, traits, faction, gun, group,
     detect: world(extra.detect ?? 0), dead: world(extra.dead ?? 0),
@@ -335,12 +347,19 @@ export const SPECS: Record<Kind, Profile> = {
     'Nã đạn vòng cung từ rất xa, bắn xong chạy chỗ khác trước khi bị phản pháo.',
     ['Bắn Rồi Chạy','Sau mỗi phát chạy nhanh hơn 35% trong 3 giây.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 2,5 ô.']),
-  jammer: troop('Xe Tác Chiến Điện Tử','Xe TCĐT','Tác chiến điện tử','kc',8,'beam','Sóng điện từ',360,4,26,
+  jammer: troop('Xe Tác Chiến Điện Tử','Xe TCĐT','Tác chiến điện tử','kc',8,'beam','Sóng điện từ',560,6,36,
     [2100,50,5,14,78,0,50,0], { hits:GROUND, pierce:1, limit:1,
       wave:{ arc:Math.PI/4, speed:WAVE_SPEED, slow:.2, strip:.12, hold:3 }, surge:{ every:12, speed:WAVE_SPEED, stun:2.5 } },
     'Quét sóng điện từ làm yếu cả đội hình địch và phát nhiễu làm tê liệt mọi thứ quanh nó để đồng đội kết liễu.',
     ['Sóng Điện Từ','Mỗi phát là một đợt sóng tỏa hình quạt 45 độ về phía trước, xuyên qua mọi kẻ địch trên mặt đất và mặt nước. Ai trúng sóng thì bắn chậm hơn và mất một phần giáp trong 3 giây. Sát thương không đáng kể.'],
     ['Nhiễu Điện Từ','Nạp đủ thì tự phát một vòng sét lan ra hết tầm khi có địch trong tầm. Lính, xe, tàu và công trình địch trúng sét bị choáng: không bắn, không đi, loạt đạn đang bắn dở bị hủy. Máy bay đang bay không bị.']),
+  scud: troop('Xe Phóng Tên Lửa Scud-B','Scud-B','Tên lửa đạn đạo','kc',EXTRA,undefined,'Tên lửa đạn đạo R-17',560,6,36,
+    [1900,40,4200,28,1.2,9,26,3], { hits:GROUND, pierce:.5, limit:1, mobile:false, launcher:{ erect:5, quick:6, long:9, span:28 } },
+    'Đi rất chậm và không có súng tự vệ. Dựng quả tên lửa nặng gần 6 tấn rồi phóng tới bất kỳ đâu đã trinh sát trong tầm bắn.',
+    ['Tên Lửa Đạn Đạo','Bắn bằng tay: chạm Phóng, chọn điểm rồi khai hỏa. Đánh từ trên đầu xuống nên bỏ qua giáp trước, không gì chặn được. Trúng cả quân mình. Trọn sát thương gần tâm nổ, ra tới rìa còn một nửa.'],
+    ['Dựng Bệ Phóng','Phải đứng yên để dựng tên lửa, bắn xong lại hạ giá xuống mới đi được. Ra lệnh di chuyển lúc đang dựng thì hủy phát bắn, không mất lượt nạp.'],
+    ['Đòn Bất Ngờ','Địch không được báo lúc tên lửa rời bệ, chỉ thấy vòng cảnh báo trong 3 giây cuối.'],
+    ['Chọn Một Trong Hai','Mỗi lúc chỉ có một xe đặc biệt bậc 3: xe này hoặc Xe Tác Chiến Điện Tử.']),
   mi171: troop('Trực Thăng Vũ Trang Mi-171','Mi-171','Trực thăng đa năng','kc',9,'salvo','Giàn rocket S-8',280,3,18,
     [2150,30,240,8.7,24,0,122,1.4], { rounds:4, gap:.09, hits:GROUND, pierce:.15, arms:[arm('Súng máy cửa hông 12,7 mm','burst','ring',[15,9.5,260,.5,.1],ANY,can('LT'))] },
     'Trút rocket dọn lính và xe nhẹ, chở quân đổ bộ sau lưng địch.',
@@ -417,11 +436,19 @@ export const SPECS: Record<Kind, Profile> = {
     'Trút cả giàn tên lửa GPS từ rất xa, phủ kín một vùng rộng quanh mục tiêu.',
     ['Mưa Tên Lửa','Loạt 6 quả rơi rải trong 2,5 ô quanh mục tiêu, càng đông quân càng thiệt hại nặng.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 3,5 ô.']),
-  c4isr: troop('Xe Chỉ Huy Mạng Lưới C4ISR','C4ISR','Chỉ huy mạng lưới','ld',8,undefined,'',360,4,26,
+  c4isr: troop('Xe Chỉ Huy Mạng Lưới C4ISR','C4ISR','Chỉ huy mạng lưới','ld',8,undefined,'',560,6,36,
     [2500,55,0,3.5,0,20,46,0], { detect:5, limit:1, aura:{ guard:.2, fury:.12 }, tags:{ count:3, extra:.25, hold:5, pause:7 } },
     'Không mang vũ khí. Drone soi đường và chỉ điểm mục tiêu, hào quang che chở cho cả đội hình đứng quanh xe.',
     ['Drone Hỗ Trợ Chiến Đấu','Drone bay theo xe, nhìn khắp phía từ trên cao, không bị rừng núi che. Nó tự đánh dấu 3 kẻ địch có DPS cao nhất trong tầm nhìn suốt 5 giây, công trình xếp sau cùng. Mục tiêu bị đánh dấu chịu thêm sát thương. Hết dấu thì 7 giây sau đánh dấu lại.'],
     ['Lá Chắn Bảo Vệ','Hào quang tỏa liên tục quanh xe. Lính, xe, tàu của mình trong hào quang và chính xe này chịu ít sát thương hơn, bắn mạnh hơn. Không che được không quân. Hào quang tắt khi xe bị tiêu diệt.']),
+  eagle: troop('Xe Phóng Tên Lửa Dark Eagle','Dark Eagle','Tên lửa siêu vượt âm','ld',EXTRA,undefined,'Tên lửa siêu vượt âm LRHW',560,6,36,
+    [2000,45,4500,26,1.2,9,26,2.5], { hits:GROUND, pierce:.5, limit:1, mobile:false, rounds:2, gap:.85, launcher:{ erect:5, quick:5.5, long:8, span:26 } },
+    'Đi rất chậm và không có súng tự vệ. Dựng hai ống phóng rồi bắn liền hai tên lửa siêu vượt âm vào cùng một điểm.',
+    ['Tên Lửa Đạn Đạo','Bắn bằng tay: chạm Phóng, chọn điểm rồi khai hỏa. Đánh từ trên đầu xuống nên bỏ qua giáp phản ứng nổ, không gì chặn được. Trúng cả quân mình. Trọn sát thương gần tâm nổ, ra tới rìa còn một nửa.'],
+    ['Hai Phát Liên Tiếp','Hai quả rời ống cách nhau 0,85 giây, chia đều hỏa lực. Vùng nổ hẹp hơn Scud-B nhưng dồn mạnh hơn vào một chỗ.'],
+    ['Dựng Bệ Phóng','Phải đứng yên để dựng ống phóng, bắn xong lại hạ ống xuống mới đi được. Ra lệnh di chuyển lúc đang dựng thì hủy phát bắn, không mất lượt nạp.'],
+    ['Đòn Bất Ngờ','Địch không được báo lúc tên lửa rời ống, chỉ thấy vòng cảnh báo trong 3 giây cuối.'],
+    ['Chọn Một Trong Hai','Mỗi lúc chỉ có một xe đặc biệt bậc 3: xe này hoặc C4ISR.']),
   apache: troop('Trực Thăng AH-64E Apache','Apache','Trực thăng tấn công','ld',9,'rocket','Tên lửa AGM-114 Hellfire',340,4,21,
     [2250,42,290,9.2,22,0,108,1], { infrared:.5, hits:GROUND, pierce:.65, arms:[arm('Pháo xích 30 mm M230','burst','ring',[18,8.2,220,1.2,.15],ANY,can('LT'))] },
     'Săn xe tăng bằng Hellfire, pháo dưới mũi quay theo mục tiêu riêng để dọn lính.',
@@ -485,7 +512,7 @@ export function nameOf(k: Kind, f: Faction) {
 export const shortOf = (k: Kind, f: Faction) => SPECS[k].producer ? SPECS[k].short : nameOf(k,f);
 // Units and buildings that can do nothing but fire at aircraft.
 // Big machines take twice as long as the rest to lay a gun or a launcher.
-export const HEAVY: ReadonlySet<Kind> = new Set<Kind>(['xcb01','t90','shilka','pth152','jammer','mi171','vuc2','gepard','kilo',
+export const HEAVY: ReadonlySet<Kind> = new Set<Kind>(['xcb01','t90','shilka','pth152','jammer','scud','eagle','mi171','vuc2','gepard','kilo',
   'bradley','abrams','laser','himars','c4isr','ac130','lcs','burke','zumwalt','bunker','sam','bastion']);
 // How fast a barrel or a launcher goes up, in radians per second. It comes down
 // again exactly as slowly.
@@ -504,7 +531,7 @@ export const altitude = (k: Kind) => SPECS[k].group === 4 ? 4.6 : SPECS[k].air ?
 // Half-extents in world units, measured from the centre of the map.
 // Goes on the address of every picture and model, so that a new edition of
 // the art never mixes with what a browser still holds of the last one.
-export const ART = '?v=33';
+export const ART = '?v=34';
 export const X = 230;
 export const Z = 114;
 export const SITE_RADIUS = world(3);

@@ -27,6 +27,8 @@ const sounds = {
   ping: [.12, 752, .28, 0, .34, 5.4],
   // One note of a trumpet call.
   horn: [1.5, 262, .4, 0, .3, 3.4],
+  // Two wails of an air raid siren.
+  siren: [2.8, 470, .34, 0, .3, .7],
 } as const;
 type Sound = keyof typeof sounds;
 const LARGE: readonly Sound[] = ['blast','boom','heavy','doom','rubble'];
@@ -61,8 +63,8 @@ export class AudioBus {
             const t = i / data.length, s = i / ctx.sampleRate;
             const hiss = Math.random() * 2 - 1;
             rumble += (hiss - rumble) * damping;
-            phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : name === 'horn' ? 1+.004*Math.sin(s*34)*Math.min(1,s*3) : name === 'laser' ? 1+.02*Math.sin(s*260) : name === 'hum' ? 1+.1*Math.sin(s*120) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
-            const tone = name === 'horn' ? (Math.sin(phase)+.62*Math.sin(phase*2)+.44*Math.sin(phase*3)+.2*Math.sin(phase*4))*.42*Math.min(1,s*22) : (name === 'zap' || name === 'hum' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
+            phase += Math.PI * 2 * hz * (name === 'ping' ? (t > .46 ? 1.49 : 1) : name === 'horn' ? 1+.004*Math.sin(s*34)*Math.min(1,s*3) : name === 'siren' ? .62+.5*Math.sin(Math.PI*((s*.72)%1))**.7 : name === 'laser' ? 1+.02*Math.sin(s*260) : name === 'hum' ? 1+.1*Math.sin(s*120) : .47 + 1.46 * Math.exp(-28 * t)) / ctx.sampleRate;
+            const tone = name === 'horn' || name === 'siren' ? (Math.sin(phase)+.62*Math.sin(phase*2)+.44*Math.sin(phase*3)+.2*Math.sin(phase*4))*.42*Math.min(1,s*22) : (name === 'zap' || name === 'hum' ? Math.sign(Math.sin(phase + 5*Math.sin(s*900))) * .5 : Math.sin(phase)) * (LARGE.includes(name) ? .45 : .66);
             const crack = hiss * Math.exp(-s * 48);
             data[i] = level * Math.min(1, s * 560) * Math.exp(-fade * t) *
               (tone + noise * (rumble * (damping < .05 ? 11 : 6) + crack * 2));
@@ -108,6 +110,9 @@ export class AudioBus {
     const {gun} = e, light = gun === 'burst';
     switch (e.type) {
       case 'built': this.ping(); return;
+      // The engine of a ballistic missile takes hold, and one is about to land.
+      case 'ignite': this.play('doom',pan,.62,1.7); this.play('boom',pan,.7,.8); for (let i=0;i<4;i++) this.play('engine',pan,1.7-i*.3,.5,i*.7); return;
+      case 'alarm': this.play('siren',pan*.4,.9,1); return;
       case 'zap': this.play(e.kind === 'burke' ? 'heavy' : 'pop',pan,.6); this.play('blast',pan,.45); return;
       case 'era': this.play('blast',pan,.8); return;
       case 'smoke': case 'flare': this.play('pop',pan); this.play('engine',pan,.5); return;
@@ -121,6 +126,8 @@ export class AudioBus {
         return;
       case 'ruin': this.play(e.wreck?.spec.group === 0 ? 'thud' : e.size > 2 || e.wreck?.spec.size ? 'boom' : 'blast',pan); return;
       case 'shot': {
+        // Compressed gas throws it out.
+        if (gun === 'ballistic') { this.play('heavy',pan,.9,.8); this.play('engine',pan,1.6,.42); this.play('pop',pan,1); return; }
         if (gun === 'nuke') { this.play('doom',pan*.5,.8); this.play('engine',pan,2.4); return; }
         if (gun === 'laser' || gun === 'beam') { this.play(gun === 'beam' ? 'hum' : 'laser',pan); return; }
         if (gun === 'pulse') { this.play('zap',pan,.8); this.play('heavy',pan,1.1); return; }
@@ -132,6 +139,10 @@ export class AudioBus {
     }
     if (!e.size) return;
     if (light) { this.play('thud',pan,.4); return; }
+    if (gun === 'ballistic') {
+      this.play('boom',pan,1.7,.82); this.play('doom',pan*.5,1.25,1.5); this.play('heavy',pan,1.2,.75); this.play(e.wet ? 'splash' : 'rubble',pan,1.1,.9,.22);
+      return;
+    }
     this.play(gun === 'mine' || gun === 'nuke' || gun === 'orbital' || gun === 'bomb' ? 'boom' : gun === 'torpedo' ? 'splash' : 'blast',pan);
     if (gun === 'mine' && e.wet) this.play('splash',pan,1.6);
     if (gun === 'torpedo') this.play('blast',pan,.8);

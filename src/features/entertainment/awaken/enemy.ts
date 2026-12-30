@@ -2,6 +2,7 @@ import { CELL, CHARGES, GUARD, SITE_RADIUS, X, Z, artillery, clamp, dist2, isAA,
 import { canCommand } from './aviation';
 import { alive, canHit, ready, seenBy, type Actor, type Battle, type Relay } from './battle';
 import { STYLES } from './campaign';
+import { bombard } from './bombard';
 import { cast, loaded } from './combat';
 import { WARNING, type Drops } from './drops';
 import { Drill } from './drill';
@@ -68,6 +69,8 @@ export class Enemy {
   private scouts: Scout[] = [];
   // How it fights at present, how often it has thought about that, when it
   // does so next, and its kills and losses when it last did.
+  // The kind of attack its way to fight likes best.
+  get leaning() { return doctrines(this.b)[this.doctrine]?.pet; }
   doctrine = 0; turns = 0; review = 0; tally: [kills: number, losses: number] = [0,0];
   // Whoever hit the base or its troops last, seen or not.
   struck: Grudge | null = null;
@@ -389,9 +392,10 @@ export class Enemy {
       const mark = bullseye(this,a);
       if (mark && !cast(b,a,mark)) this.hands.tap(mark);
     }
+    bombard(this);
     yield;
     // Whoever is being patched up is left alone.
-    const {hurt} = this.drill, fit = () => b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && canCommand(a) && !hurt.has(a));
+    const {hurt} = this.drill, fit = () => b.actors.filter(a => a.side === 1 && a.spec.speed && !a.spec.launcher && !a.guardPost && canCommand(a) && !hurt.has(a));
     for (const p of [...this.plots]) {
       if (!this.direct(p,fit())) this.plots = this.plots.filter(q => q !== p);
       yield;

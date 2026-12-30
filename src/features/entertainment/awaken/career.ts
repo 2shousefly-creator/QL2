@@ -57,11 +57,18 @@ export const MODULES: Record<Track, Module> = {
 const rapid = (kind: Kind) => { const s = SPECS[kind]; return s.gun === 'burst' && !!s.speed; };
 const automatic: Module = { name: 'Vũ Khí', stat: 'damage',
   bonus: [[3,'cycle',.04],[6,'splash',.08],[8,'cycle',.04],[11,'splash',.08],[13,'cycle',.04],[15,'cycle',.04]] };
+// A launcher of ballistic missiles: what the warhead does, and how fast the
+// crew works.
+const launcher: Partial<Record<Track, Module>> = {
+  damage: { name:'Đầu Đạn', stat:'damage', bonus:[[5,'splash',.05],[10,'splash',.05],[15,'splash',.05]] },
+  range: { name:'Bệ Phóng', stat:'range', bonus:[[3,'cycle',.05],[7,'cycle',.05],[11,'cycle',.05],[15,'cycle',.05]] },
+};
 // The two command vehicles have no guns to improve. Their modules raise what
 // they do for their own side or to the enemy.
 const special: Partial<Record<Kind, Partial<Record<Track, Module>>>> = {
   c4isr: { range: { name:'Hào Quang', stat:'range', bonus:[] },
     damage: { name:'Drone', stat:'sight', bonus:[] } },
+  scud: launcher, eagle: launcher,
   jammer: { damage: { name:'Sóng Điện Từ', stat:'damage', bonus:[[5,'cycle',.05],[10,'cycle',.05],[15,'cycle',.05]] },
     range: { name:'Nhiễu Điện Từ', stat:'range', bonus:[[5,'sight',.05],[10,'sight',.05],[15,'speed',.06]] } },
 };
@@ -86,14 +93,14 @@ export type Report = { won: boolean; medals: [boolean, boolean, boolean]; before
 export function tracksOf(kind: Kind): Track[] {
   const s = SPECS[kind];
   if (kind === 'super') return ['hp','damage','cycle'];
-  if (s.gun) return ['hp','damage','range'];
+  if (s.gun || s.launcher) return ['hp','damage','range'];
   if (kind === 'c4isr') return ['hp','range','damage'];
   if (kind === 'hq') return ['hp','income','power'];
   if (kind === 'power') return ['hp','power'];
   if (kind === 'airfield') return ['hp','production','heal'];
   return ['hp',s.production ? 'production' : kind === 'yard' ? 'zone' : 'heal'];
 }
-export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => key === 'cycle' ? !!SPECS[kind].gun :
+export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(key => key === 'cycle' ? !!(SPECS[kind].gun || SPECS[kind].launcher) :
   key === 'zone' ? kind === 'yard' : !!SPECS[kind][key] && !(kind === 'super' && key === 'range'));
 
 // Simple equipment can be refined the furthest from the start. Advanced units
@@ -156,10 +163,11 @@ function growth(kind: Kind, track: 'hp' | 'damage') {
   return track === 'hp' ? s.tier === 3 ? .07 : .06 : s.tier === 3 ? .06 : .05;
 }
 // What a level adds to the shield, the marks and the waves.
-const REFINE = { guard:.006, fury:.005, extra:.008, drone:world(.25), slow:.006, strip:.005, stun:.04, every:.1 };
+const REFINE = { guard:.006, fury:.005, extra:.008, drone:world(.25), slow:.006, strip:.005, stun:.04, every:.1, erect:.12 };
 function refine(p: Profile, s: Profile, track: Track, level: number) {
   if (track === 'range' && s.aura) p.aura = { guard:s.aura.guard+REFINE.guard*level, fury:s.aura.fury+REFINE.fury*level };
   if (track === 'range' && s.surge) p.surge = { ...s.surge, every:s.surge.every-REFINE.every*level, stun:s.surge.stun+REFINE.stun*level };
+  if (track === 'range' && s.launcher) p.launcher = { ...s.launcher, erect:s.launcher.erect-REFINE.erect*level };
   if (track === 'damage' && s.wave) p.wave = { ...s.wave, slow:s.wave.slow+REFINE.slow*level, strip:s.wave.strip+REFINE.strip*level };
   if (track === 'damage' && s.tags) { p.tags = { ...s.tags, extra:s.tags.extra+REFINE.extra*level }; p.sight = s.sight+REFINE.drone*level; }
 }
@@ -199,7 +207,7 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
 
 export const hqIncome = (s: Profile, tier: number) => HQ_INCOME[tier-1] + s.income - HQ_INCOME[0];
 
-const strategic = (s: Profile) => s.gun === 'nuke' || s.gun === 'orbital';
+const strategic = (s: Profile) => s.gun === 'nuke' || s.gun === 'orbital' || !!s.launcher;
 const coarse = (key: Stat) => key === 'hp' || key === 'armor' || key === 'damage' || key === 'heal';
 function statValue(s: Profile, key: Stat) {
   const n = s[key];
@@ -210,14 +218,14 @@ function statValue(s: Profile, key: Stat) {
 }
 export function statText(s: Profile, key: Stat) {
   const value = statValue(s,key);
-  if (key === 'production' || key === 'cycle' && strategic(s)) return String(value);
+  if (key === 'production' || key === 'cycle' && strategic(s)) return round(value).toLocaleString('vi-VN');
   return (coarse(key) ? value : round(value)).toLocaleString('vi-VN',{ maximumFractionDigits: coarse(key) && value >= 100 ? 0 : coarse(key) ? 1 : undefined });
 }
 
 // What a figure of research is called in full, and what it is counted in.
 function wording(s: Profile, kind: Kind, key: Stat): readonly [label: string, unit: string] {
   const volley = s.rounds > 1;
-  if (key === 'damage') return ['Hỏa lực',volley ? 'mỗi loạt' : 'mỗi phát'];
+  if (key === 'damage') return s.launcher ? ['Sát thương',volley ? 'cả hai quả' : 'mỗi quả'] : ['Hỏa lực',volley ? 'mỗi loạt' : 'mỗi phát'];
   if (key === 'cycle') return strategic(s) ? ['Thời gian nạp đạn','giây'] : ['Tốc độ bắn',volley ? 'loạt/phút' : 'phát/phút'];
   if (key === 'production') return ['Giảm thời gian sản xuất','%'];
   if (key === 'income') return ['Tiếp tế','mỗi phút'];
@@ -234,7 +242,8 @@ const extras = (kind: Kind, track: Track): readonly Extra[] =>
   track === 'range' && kind === 'c4isr' ? [['armor','Giảm sát thương nhận vào','%',s => s.aura!.guard*100],['damage','Tăng hỏa lực đồng đội','%',s => s.aura!.fury*100]] :
   track === 'damage' && kind === 'c4isr' ? [['damage','Sát thương thêm lên mục tiêu bị đánh dấu','%',s => s.tags!.extra*100]] :
   track === 'damage' && kind === 'jammer' ? [['cycle','Giảm tốc độ bắn của địch','%',s => s.wave!.slow*100],['armor','Giảm giáp của địch','%',s => s.wave!.strip*100]] :
-  track === 'range' && kind === 'jammer' ? [['production','Thời gian choáng','giây',s => s.surge!.stun],['cycle','Hồi chiêu nhiễu','giây',s => s.surge!.every]] : [];
+  track === 'range' && kind === 'jammer' ? [['production','Thời gian choáng','giây',s => s.surge!.stun],['cycle','Hồi chiêu nhiễu','giây',s => s.surge!.every]] :
+  track === 'range' && SPECS[kind].launcher ? [['production','Dựng ống phóng','giây',s => s.launcher!.erect]] : [];
 
 // What a module adds from one level to another, by default with the next one,
 // milestone bonuses included. Every figure says what it is and in what unit.
@@ -258,7 +267,7 @@ export const milestones = (kind: Kind, levels: Levels, track: Track, faction: Fa
 });
 
 // Damage a second with everything it can fire at once, before armour.
-export const dps = (s: Profile) => arsenalOf(s).reduce((n,w) => n+w.damage/w.cycle,0);
+export const dps = (s: Profile) => arsenalOf(s).reduce((n,w) => n+w.damage/w.cycle,s.launcher ? s.damage/s.cycle : 0);
 
 // A medal is one bit, so a later run can add the ones missed before.
 export const medalCount = (bits = 0) => (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1);

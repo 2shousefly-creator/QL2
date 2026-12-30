@@ -29,14 +29,21 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Lính** phải là lựa chọn đánh nhanh đáng tin (V4.0): trâu hơn trước hỏa lực hạng nặng; lính bậc 2 chống tăng là khắc tinh thật sự của xe và tàu; lính bậc 3 mạnh hơn hẳn bậc thấp. Công trình phòng thủ là điểm tựa vững chắc.
 - **Lính bậc 1, bậc 3 và mọi súng máy, pháo tự động của xe, máy bay, tàu bắn nhanh gấp đôi, mỗi phát yếu đi một nửa** so với V4.0 (V4.1): sát thương mỗi giây phải giữ nguyên. Nhánh Vũ Khí của những quân này tăng hỏa lực mỗi cấp nhiều hơn, mốc tốc độ bắn là 4% thay vì 6%; tới cấp 15 bằng đúng như trước. Tháp Canh và Lô Cốt giữ nguyên vì là công trình.
 - Tầm bắn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
-- **Tầm nhìn = tầm bắn xa nhất + 2,5 ô**, cho mọi quân và công trình có súng, cả hai phe (V4.2). Thứ không có súng giữ tầm nhìn riêng; C4ISR nhìn 20 ô bằng drone (V4.3).
+- **Tầm nhìn = tầm bắn xa nhất + 2,5 ô**, cho mọi quân và công trình có súng, cả hai phe (V4.2). Thứ không có súng giữ tầm nhìn riêng; C4ISR nhìn 20 ô bằng drone (V4.3); Scud-B và Dark Eagle chỉ nhìn 9 ô (V4.5).
 - Bảng chỉ số ghi **tầm bắn tối đa** của pháo tự hành và HIMARS, không ghi tầm tối thiểu (V4.2). Vòng tầm trong trận vẫn vẽ cả vùng chết.
 - **Lính bậc 2** bắn chậm hơn V4.1 30%, đổi lại mỗi quả nổ to cỡ đạn xe tăng: đây là đạn chống tăng, không được nổ nhỏ (V4.2).
 - **Đặc Công** đứng yên 3 giây ở bất kỳ đâu thì **ngụy trang**: địch không thấy, không báo trên bản đồ nhỏ, tới khi đi, bắn hoặc bị quét trúng. Quét **hồng ngoại** chỉ ở Đặc Nhiệm, trực thăng bậc 1 và xe quân sự bậc 1 của Liên Đoàn: về phía trước, tầm bằng 50% tầm nhìn.
 - **Hai xe đặc biệt bậc 3 là xe hỗ trợ, phải đáng tiền** (V4.3, luật do người dùng tự thiết kế, đừng đổi khi chưa hỏi):
   - **C4ISR**: drone luôn bay theo xe, không điều khiển được, soi 20 ô. Drone tự đánh dấu tối đa 3 địch có DPS cao nhất (công trình xếp sau, bằng nhau thì ngẫu nhiên) trong 5 giây, chịu thêm 25% sát thương; hết dấu hoặc chết hết thì hồi 7 giây. **Chỉ người chơi Liên Đoàn thấy dấu.** Hào quang 3,5 ô: đồng đội chịu ít hơn 20%, bắn mạnh hơn 12%, tắt khi xe chết. **Không che không quân**, cũng không che công trình.
   - **Xe TCĐT**: tầm 14 ô. Mỗi phát là một đợt sóng quạt 45°, 78 phát/phút (người dùng giảm 35% từ 120 để Liên Đoàn có khoảng thở), xuyên hết, sát thương không đáng kể, làm địch bắn chậm 20% và mất 12% giáp trong 3 giây. Cứ 12 giây một vòng nhiễu lan ra hết tầm, choáng 2,5 giây và hủy loạt đạn đang bắn dở. **Cả hai sóng chỉ trúng lính, xe, công trình, tàu, không trúng máy bay đang bay.** Sóng chạy chậm hơn tên lửa trung bình một chút.
-  - Nghiên cứu nâng được thân giáp và mọi buff, debuff. Hai xe phải ngang giá trị nhau: đổi số thì đo lại như ghi trong `code.md`. Đo ở V4.3: chưa nâng, mỗi xe đáng khoảng 350 tiền quân thường ở trận nhỏ và vừa, nên giá hạ từ 460/480 xuống **360, 4 QS**; giữ nguyên các số người dùng đưa.
+  - Nghiên cứu nâng được thân giáp và mọi buff, debuff. Hai xe phải ngang giá trị nhau: đổi số thì đo lại như ghi trong `code.md`. Đo ở V4.3: chưa nâng, mỗi xe đáng khoảng 350 tiền quân thường ở trận nhỏ và vừa, nên giá hạ từ 460/480 xuống 360, 4 QS. Từ V4.5 theo giá chung của mọi xe đặc biệt bậc 3: **560, 6 QS, 36 giây**.
+- **Hai xe phóng tên lửa đạn đạo** (V4.5, mọi con số do người dùng chốt, đừng đổi khi chưa hỏi): **Scud-B** (Kháng Chiến) và **Dark Eagle** (Liên Đoàn), làm ở Xưởng Xe Đặc Biệt cấp 3. **Mỗi bên chỉ được có 1 trong 2 xe bậc 3**: chọn xe hỗ trợ hay xe dứt điểm; mất hoặc hủy xe thì chọn lại được. Hai xe trong cùng phe luôn cùng giá.
+  - Scud-B: 1.900 máu, 40 giáp, 1 quả 4.200, nổ 3 ô, tầm 28 ô. Dark Eagle: 2.000 máu, 45 giáp, 2 quả 2.250 cách nhau 0,85 giây, nổ 2,5 ô, tầm 26 ô. Cả hai: **xuyên giáp 50%**, 26 ô/phút, dựng và hạ ống 5 giây, nạp 50 giây tính từ lúc phóng, không có tầm tối thiểu, không có súng tự vệ.
+  - Người chơi tự bấm phóng vào chỗ đã khám phá. Xe đứng yên lúc dựng ống; đi giữa chừng là hủy, không mất lượt nạp. **Hai nắp ống của Dark Eagle phải mở khi chuẩn bị bắn.**
+  - Tên lửa rời ống rất chậm, **treo lại một nhịp rồi động cơ mới bùng**, bay chậm rồi nhanh dần. **Không đánh chặn được, không có máu.** Nổ trúng cả quân mình; vòng ngắm đỏ lên khi có quân mình trong vùng nổ nhưng vẫn cho bắn.
+  - Địch **không được báo lúc phóng**; vòng đỏ và còi chỉ có trong **3 giây cuối**. Chỉ thấy xe và tên lửa khi nằm trong tầm nhìn.
+  - Nghiên cứu: Thân Giáp, Đầu Đạn (sát thương, bán kính), Bệ Phóng (tầm, dựng ống 5 → 3,2 giây, nạp 50 → 41,7 giây).
+  - Đo ở V4.5: đổi 560 tiền quân thường lấy một xe thì phe đó lợi khoảng 30% quân còn lại, hai phe gần bằng nhau. Một lượt phóng phá được phần lớn công trình cấp 1; HQ cần 4–7 lượt. Người dùng biết việc này, chưa yêu cầu giảm.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
 - **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
@@ -95,16 +102,16 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Điện (V4.0)
 
-- Mọi công trình trừ HQ và Nhà Máy Điện đều chiếm điện, cấp càng cao càng nhiều; bị phá thì trả lại. Vượt mức tối đa thì không xây, không nâng cấp được. Riêng Nhà Máy Điện lúc nào cũng xây được.
+- Mọi công trình trừ HQ và Nhà Máy Điện đều chiếm điện, cấp càng cao càng nhiều; bị phá thì trả lại. Vượt mức tối đa thì không nâng cấp được. **Xây mới thì vẫn đặt được khi thiếu điện** (V4.5, vẫn phải đủ tiếp tế): công trình nằm chờ, chưa chạy thời gian xây, có dấu thiếu điện, đủ điện thì tự xây. Nhà Máy Điện lúc nào cũng xây được.
 - Điện để xây và nâng cấp mọi công trình **gấp đôi V4.1** (V4.2), nên xây nhà máy điện là việc đầu tiên.
 - HQ có điện dự trữ riêng, tăng theo cấp HQ. Nhà Máy Điện: 300 tài nguyên, 20 giây, một cấp, hai phe cho lượng điện bằng nhau; Kháng Chiến chạy hơi nước, Liên Đoàn chạy mặt trời. Nghiên cứu được cả hai.
-- Thiếu điện thì công trình có dùng điện **xây gần nhất tắt trước**, lần lượt tới khi đủ. Công trình tắt thì ngừng mọi việc: bắn, sản xuất, xây, nâng cấp. Dấu hiệu là tia điện và dấu chấm than nhấp nháy giữa model, **không có nền tam giác**.
+- Thiếu điện thì công trình có dùng điện **xây gần nhất tắt trước**, lần lượt tới khi đủ; công trình đang xây hoặc đang chờ thì tắt trước mọi công trình đã xong. Công trình tắt thì ngừng mọi việc: bắn, sản xuất, xây, nâng cấp. Dấu hiệu là tia điện và dấu chấm than nhấp nháy giữa model, **không có nền tam giác**.
 - Siêu vũ khí ngốn rất nhiều điện: dùng nó là phải đánh đổi.
 
 ## Kinh tế và xây dựng (V4.2)
 
 - Tiếp tế cơ bản và theo cấp HQ **giảm một nửa** so với V4.1. Công trình phòng thủ **đắt gấp đôi**. Nghiên cứu thu nhập và tiền từ cứ điểm giữ nguyên.
-- Công trình bắt đầu xây đã có **100% máu nhưng giáp bằng 0** cho tới khi xong. Hết máu lúc đang xây là bị phá. Còn bao nhiêu máu thì giữ bấy nhiêu khi xong; xây xong mới được hồi máu và sửa. Đang nâng cấp vẫn được hồi máu như thường.
+- Công trình đang xây, kể cả đang nằm chờ điện, có **máu tối đa bằng 25% lúc hoàn thiện và giáp bằng 0** (V4.5; V4.2 là đủ máu). Thanh máu vẫn bắt đầu ở 100%, xong thì **giữ nguyên phần trăm máu còn lại**. Hết máu lúc đang xây là bị phá. Xây xong mới được hồi máu và sửa. Đang nâng cấp vẫn được hồi máu như thường.
 - Công trình **bị phá** (kể cả đang xây) thì nền đó khóa 3 giây mới xây lại được. Tự phá dỡ thì không khóa.
 - Màn địch không có căn cứ thì các đợt quân ít đi khoảng 22%, để bù thu nhập giảm (phiên cloud tự chọn, người dùng chưa chốt).
 
@@ -160,6 +167,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Bot có tài nguyên **giống hệt người chơi**: cùng tiền đầu trận, cùng thu nhập. Không đủ tiền thì không xây, không đào tạo được; muốn thêm thì phải tự chiếm cứ điểm, tự nhặt hòm.
 - Bot có **độ trễ như con người**: mỗi lúc chỉ ra một lệnh, nhìn sang chỗ khác trên bản đồ cũng tốn thời gian, thấy gì mới cũng phải một lúc mới nhận ra. Không bao giờ ra lệnh hàng loạt.
 - Bot có **đúng quân hàm và tổng điểm nghiên cứu của người chơi**, chia đều cho mọi quân và công trình của nó, dùng hết điểm (V4.0).
+- Bot biết dùng xe tên lửa đạn đạo (V4.5): chọn một trong hai xe bậc 3 theo lối đánh và số ụ súng của người chơi, cho xe đi sau quân, tránh chốt trung lập, nhắm công trình và đám đông đứng yên, chừa quân mình. Thấy vòng đỏ thì tản quân, màn càng cao càng kịp.
 - Bot biết giữ cứ điểm đã chiếm: để người gác, có biến thì kéo quân về cứu nếu đủ sức giữ. Không bị động, không nhát đánh. Biết xây và giữ đủ điện.
 - Độ khó tăng **sau mỗi màn**: bot nhanh tay hơn, để ý nhanh hơn, tính toán giỏi hơn. Không tăng bằng cách cho thêm tiền hay chỉ số.
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.

@@ -16,6 +16,7 @@ TONES = {
     'ash': (0x8b9079, 0x6a6e5a, 0x55604a, 0x6f745f, 0x595f4c),
     'autumn': (0x745b40, 0x4a5633, 0x33271b, 0x5f4c33, 0x494630),
     'slate': (0x39403f, 0x4a5150, 0x2a302f, 0x505856, 0x2f3534),
+    'steppe': (0x6b7348, 0x857347, 0x39422a, 0x676a48, 0x4b5432),
 }
 tone_ = TONES[state.get('tone', 'jungle')]
 paint = material('paint', tone_[0], .6, wear=.55, bare=0x8b8a74, dust=.32, camo=tone_[1], camo2=tone_[2], camo_scale=1.7, grime=.35, noise_scale=7, edge=.014, plates=(.46, .009))

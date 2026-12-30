@@ -2,9 +2,11 @@ import { CHARGES, clamp, ROSTER, SPECS, WARHEAD, X, Z, type Base, type Point, ty
 import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
 import { armOf, loadCall, storeCall, type Arm } from './callup';
 import { cast, loaded, skillRadius } from './combat';
-import { alive, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
+import { alive, aloft, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
+import { level } from './ballistic';
+import { abandon, besiege, charged, poised, type Flight } from './launcher';
 import { hidden, targetsOf } from './rules';
 import { View, COS, SIN, keepZoom, lastZoom } from './view';
 import { poseOf } from './warhead';
@@ -33,7 +35,7 @@ export class Commander {
   private quickCaster: Actor | null = null;
   get caster() {
     const available = (a: Actor) => !a.side && !a.noFire && a.stance !== 'silent' &&
-      loaded(a);
+      (loaded(a) || charged(a));
     if (this.quickCaster) return available(this.quickCaster) ? this.quickCaster : undefined;
     return this.selected.find(available);
   }
@@ -48,24 +50,41 @@ export class Commander {
   }
 
   private aim(p: Point) {
-    if (this.caster?.kind === 'super' && !this.b.explored(p)) {
+    const a = this.caster;
+    if (a && !this.b.explored(p)) {
       this.aimPoint = null;
       this.b.notify('Chưa thể ngắm vào sương đen • Hãy trinh sát trước');
+    } else if (a?.spec.launcher && (a.x-p.x)**2+(a.z-p.z)**2 > a.spec.range**2) {
+      this.aimPoint = null;
+      this.b.notify('Ngoài tầm bắn • Hãy đưa xe tới gần hơn');
     } else this.aimPoint = p;
   }
 
-  // Where the superweapon would hit if it was fired now.
+  // Where the superweapon or the missile would hit if it was fired now.
   get strike() {
     const a = this.mode === 'skill' ? this.caster : undefined, p = this.aimPoint;
-    return a?.kind === 'super' && p ? { x:p.x, z:p.z, radius:skillRadius(a) } : null;
+    if (!a || !p) return null;
+    const radius = skillRadius(a);
+    // Troops of the player's own under a ballistic missile get no mercy.
+    const foul = !!a.spec.launcher && this.b.actors.some(u => !u.side && alive(u) && !aloft(u) && (u.x-p.x)**2+(u.z-p.z)**2 < (radius+u.radius)**2);
+    return { x:p.x, z:p.z, radius, foul };
   }
 
   activate() {
     const a = this.caster;
     if (!a || !this.aimPoint) return;
-    const error = cast(this.b,a,this.aimPoint);
+    const truck = a.spec.launcher, error = truck ? besiege(this.b,a,this.aimPoint) : cast(this.b,a,this.aimPoint);
     if (error) this.b.notify(error);
-    else this.resetTools();
+    else {
+      this.resetTools();
+      if (truck) { this.b.notify(a.spec.short + ' đang dựng ống phóng'); this.audio.ping(); }
+    }
+    this.refresh();
+  }
+  // Folds the launcher again as long as nothing has left it.
+  callOff(a: Actor) {
+    abandon(a);
+    this.b.notify('Đã hủy phóng • Không mất lượt nạp');
     this.refresh();
   }
   mode: Mode = null;
@@ -124,10 +143,10 @@ export class Commander {
   filling: number | null = null;
   // Where the camera is easing to. Any hand on the map takes over.
   private glide: Point | null = null;
-  // The silo whose missile the camera flies along with. To show all of the
+  // The silo whose missile, or the missile of a truck, the camera flies along with. To show all of the
   // blast it draws back as far as it can, and some time after the impact it
   // returns to where the player had it. Whoever zooms by hand has the last word.
-  chased: Actor | null = null;
+  chased: Actor | Flight | null = null;
   private wide: { home: number; until: number } | null = null;
   // Keeps floating menus pinned to the ground between HUD refreshes.
   pin: (() => void) | null = null;
@@ -287,8 +306,8 @@ export class Commander {
 
   look(p: Point) { this.chased = null; this.glide = { x:p.x, z:p.z }; }
 
-  // Ride along with a missile from its silo to where it hits.
-  chase(a: Actor) {
+  // Ride along with a missile from its silo or its truck to where it hits.
+  chase(a: Actor | Flight) {
     this.chased = this.chased === a ? null : a;
     if (this.chased) this.wide = { home:this.wide?.home ?? this.view.zoom, until:Infinity };
     else if (this.wide) this.wide.until = 0;
@@ -543,19 +562,23 @@ export class Commander {
     this.placement.point = snapBuilding(this.placement.kind,p);
   }
 
+  private ride = level();
   // Camera easing and edge scrolling, once per frame.
   drive(dt: number) {
     const v = this.view, silo = this.chased;
     if (silo) {
-      const pushed = this.dragged && this.touches.size === 1;
-      if (pushed || !silo.cast) {
+      const pushed = this.dragged && this.touches.size === 1, lead = clamp(v.width/v.scale*.14,2,8);
+      if (!pushed && 'tx' in silo && this.b.time < silo.end) {
+        const p = poised(silo,this.b.time,1,this.ride);
+        this.glide = { x:p.x+p.dx*lead, z:p.z-p.y*COS/SIN*.8+p.dz*lead };
+      } else if (pushed || 'tx' in silo || !silo.cast) {
         this.chased = null;
         if (this.wide) this.wide.until = pushed ? 0 : this.b.time+AFTERMATH;
         this.refresh();
       } else if (silo.spec.gun !== 'nuke') this.glide = { x:silo.cast.x, z:silo.cast.z };
       else {
         // It stays a little behind the middle, with the way ahead in sight.
-        const p = poseOf(silo,silo.cast,this.b.time), lead = clamp(v.width/v.scale*.14,2,8);
+        const p = poseOf(silo,silo.cast,this.b.time);
         this.glide = { x:p.x+p.dx*lead, z:p.z-p.y*COS/SIN*.8+p.dz*lead };
       }
     }
@@ -596,7 +619,7 @@ export class Commander {
     else {
       // Leave the map clear. The site shows its own progress.
       this.select([]);
-      this.b.notify('Đang xây ' + plan.spec.name);
+      this.b.notify(this.b.actors.at(-1)?.dark ? 'Thiếu điện • ' + plan.spec.name + ' sẽ tự xây khi đủ điện' : 'Đang xây ' + plan.spec.name);
     }
     this.refresh();
   }

@@ -13,6 +13,8 @@ import { hqIncome } from './career';
 import { STURDY, loaded, rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
 import { ARMS, figurehead, type Arm } from './callup';
+import { charged, pending } from './launcher';
+import { Silo } from './QuickActions';
 import { Bin, Bolt, ChargeIcon, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
 import { useSure } from './Lobby';
 import { Portrait, Round } from './Portrait';
@@ -323,7 +325,9 @@ function usePin(cmd: Commander, anchor: () => { x: number; y: number }, middle: 
       const {x,y} = latest.current(), {width,height,upright} = cmd.view;
       // Stay clear of the bars along the top and bottom of an upright screen.
       const top = upright ? 46 : 8, bottom = upright ? 92 : 8;
-      el.style.transform = `translate(${Math.round(clamp(x-w/2,8,Math.max(8,width-w-8)))}px,${Math.round(clamp(y-mid,top,Math.max(top,height-h-bottom)))}px)`;
+      const left = Math.round(clamp(x-w/2,8,Math.max(8,width-w-8)));
+      el.style.setProperty('--at',left+(el.querySelector<HTMLElement>('.aw-barrack')?.offsetLeft ?? 0)+'px');
+      el.style.transform = `translate(${left}px,${Math.round(clamp(y-mid,top,Math.max(top,height-h-bottom)))}px)`;
     };
     const measure = () => { w = el.offsetWidth; h = el.offsetHeight; mid = middle(el); place(); };
     const watch = new ResizeObserver(measure);
@@ -420,7 +424,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
 
 function Site({ cmd }: Props) {
   const {b, view:v} = cmd, {kind,spec,point} = cmd.placement!;
-  const error = b.siteError(0,kind,point);
+  const error = b.siteError(0,kind,point), idle = !error && kind !== 'power' && b.lacks(0,drawOf(kind)) > 0;
   const pin = usePin(cmd,() => {
     const p: Point = cmd.placement?.point ?? point;
     return { x:v.screenX(p.x), y:v.screenY(p.z+spec.radius)+10 };
@@ -430,7 +434,7 @@ function Site({ cmd }: Props) {
       <button className="aw-round" data-tone="no" aria-label="Hủy" onClick={() => cmd.cancel()}><X/></button>
       <button className="aw-round" data-tone="yes" aria-label={`Xây ${spec.name}`} disabled={!!error} onClick={() => cmd.confirm()}><Check/></button>
     </div>
-    {error && <p>{error}</p>}
+    {error ? <p>{error}</p> : idle && <p data-note>Thiếu điện • Đặt trước, đủ điện sẽ tự xây</p>}
   </div>;
 }
 
@@ -459,6 +463,7 @@ const Quit = ({ cmd, label }: Props & { label: string }) =>
 function Tactics({ cmd }: Props) {
   const {selected} = cmd, one = selected.length === 1;
   const ground = selected.filter(a => a.spec.group !== 4), gunners = selected.filter(a => a.noFire || canCease(a));
+  const truck = selected.find(a => a.spec.launcher && !a.side), rising = !!truck && pending(truck);
   const kinds = [...TROOPS,...CREW].filter(k => selected.some(a => a.kind === k)), aboard = cmd.ferries.reduce((n,a) => n+a.cargo.length,0);
   return <div className="aw-tactics">
     {one ? <UnitCard cmd={cmd} a={selected[0]}/> : <div className="aw-roll">{kinds.map(k => {
@@ -467,6 +472,8 @@ function Tactics({ cmd }: Props) {
         <Portrait kind={k} faction={group[0].faction}/><b>{group.length}</b></button>;
     })}</div>}
     <div className="aw-commands">
+      {truck && <button data-tone="skill" className="aw-launch" disabled={truck.noFire || !charged(truck)} onClick={() => rising ? cmd.callOff(truck) : cmd.quickSkill(truck)}>
+        <Silo faction={truck.faction}/><span>{rising ? 'Hủy phóng' : truck.cooldown ? 'Nạp ' + Math.ceil(truck.cooldown) + 's' : 'Phóng'}</span></button>}
       {!!ground.length && <button data-tone="hold" aria-pressed={cmd.under('hold')} onClick={() => cmd.stop('hold')}>
         <Shield/><span>Giữ vị trí</span></button>}
       <button data-tone="run" disabled={!gunners.length} aria-pressed={!!gunners.length && gunners.every(a => a.noFire)} onClick={() => cmd.toggleCease()}>
@@ -492,8 +499,9 @@ function Sapper({ cmd }: Props) {
 }
 
 function Aim({ cmd }: Props) {
+  const foul = !!cmd.strike?.foul;
   return <div className="aw-tactics aw-aim">
-    <strong><Zap/>{skillName(cmd.caster!)}</strong>
+    <strong data-foul={foul || undefined}><Zap/>{foul ? 'Trúng cả quân ta!' : skillName(cmd.caster!)}</strong>
     <button className="aw-fire" disabled={!cmd.aimPoint} onClick={() => cmd.activate()}><Crosshair/>{cmd.aimPoint ? 'Khai hỏa' : 'Chọn mục tiêu'}</button>
     <div className="aw-commands"><Quit cmd={cmd} label="Hủy"/></div>
   </div>;

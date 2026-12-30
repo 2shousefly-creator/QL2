@@ -19,7 +19,7 @@ Bản đã dùng: bpy 5.3.1 (Python 3.13), numpy 2.5, pillow 13, scipy 1.18, num
 Mỗi model là một file `art/awaken/blender/<phe>_<loại>.py`. Thư viện chung:
 
 - `kit.py` (vật liệu, khối cơ bản, nướng texture) · `forge.py` (model có xương)
-- `trooper.py`, `kc_troops.py`, `ld_troops.py` (lính) · `kc_fleet.py`, `ld_fleet.py` (phần xe) · `hulls.py` (tàu) · `kc_air.py` (máy bay)
+- `trooper.py`, `kc_troops.py`, `ld_troops.py` (lính) · `kc_scud.py`, `ld_eagle.py` (xe tên lửa đạn đạo; tên lửa là khúc xương `load0-x` của chính model xe, lúc bay `scene.ts` vẽ riêng khúc đó) · `kc_fleet.py`, `ld_fleet.py` (phần xe) · `hulls.py` (tàu) · `kc_air.py` (máy bay)
 - `yard.py`, `convoy.py`, `federation.py`, `ruins.py` (công trình, xe tải, phế tích) · `kc_objectives.py`, `ld_objectives.py <loại>` (công trình nhiệm vụ)
 - `kc_super.py`, `ld_super.py` dựng bằng `forge.py` vì có xương (nắp hầm, cẩu, mâm phát). Đổi tên xương thì sửa `motion.ts`.
 - `kc_airfield.py`, `ld_airfield.py` (Xưởng Máy Bay kèm hai đường băng): dời đường băng hay chỗ đậu thì sửa cả `aviation.ts`. `kc_power.py` (nhiệt điện hơi nước), `ld_power.py` (điện mặt trời); hơi và khói bốc ở `FLUES` trong `scene.ts`.

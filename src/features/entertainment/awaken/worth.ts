@@ -20,6 +20,8 @@ export const firepower = (s: Profile) => HP.map((_,g) => arsenalOf(s).reduce((n,
 // Shares of what the best unit there is does for the same price, up to 100.
 const FIXED: Partial<Record<Kind, readonly number[]>> = {
   c4isr:[60,60,60,60,60,60,60], jammer:[60,75,75,0,0,60,75],
+  // One blow every fifty seconds: what stands still pays for it.
+  scud:[55,70,80,0,0,100,45], eagle:[55,70,80,0,0,100,45],
 };
 let best: number[] | null = null;
 const known = new Map<Kind, readonly number[]>();

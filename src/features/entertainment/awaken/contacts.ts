@@ -1,6 +1,7 @@
 import { SPECS, X, Z, clamp, dist2, isShip, shortTurn, type Profile, type Kind, type Mover, type Point } from './arsenal';
 import { alive, type Actor } from './battle';
 import { rangeOf } from './combat';
+import { deployed } from './launcher';
 import { broad, woodsman, type Ground, type Paths } from './navigation';
 import { DAZED, slid } from './shockwave';
 
@@ -18,8 +19,8 @@ const dimensions: Record<Mover, [number,number]> = {
   marine:[.52,.48], javelin:[.6,.62], seal:[.57,.59],
   xtc02:[.66,1.3], xcb01:[.78,1.48], t90:[1.18,1.84],
   jltv:[.64,1.22], bradley:[.87,1.42], abrams:[1.4,2.18],
-  shilka:[.82,1.38], pth152:[.83,2.1], jammer:[.85,2],
-  laser:[.86,1.65], himars:[.76,1.72], c4isr:[.8,1.94],
+  shilka:[.82,1.38], pth152:[.83,2.1], jammer:[.85,2], scud:[.97,2.62],
+  laser:[.86,1.65], himars:[.76,1.72], c4isr:[.8,1.94], eagle:[.88,3.02],
   mi171:[1.12,2.2], su30:[1.53,2.4], vuc2:[2.4,1.95],
   apache:[1.09,2.3], f35:[1.58,2.1], ac130:[3.1,2.58],
   cb90:[.62,1.85], gepard:[.69,3.1], kilo:[.75,3.1],
@@ -40,7 +41,7 @@ export type Footprint = ReturnType<typeof footprint>;
 const TURNING: Record<Mover, number> = {
   rifleman:8.5, b41:7.4, sapper:6.8, marine:8.2, javelin:7, seal:6.4,
   xtc02:3.5, xcb01:1.18, t90:.6, jltv:3, bradley:.88, abrams:.36,
-  shilka:1.1, pth152:.52, jammer:.5, laser:.98, himars:.58, c4isr:.48,
+  shilka:1.1, pth152:.52, jammer:.5, laser:.98, himars:.58, c4isr:.48, scud:.44, eagle:.4,
   mi171:1.55, su30:0, vuc2:.58, apache:3.3, f35:0, ac130:.52,
   cb90:2.1, gepard:.52, kilo:.4, lcs:.85, burke:.42, zumwalt:.22,
   captive:8, truck:2, marshal:2.2, freighter:.9,
@@ -206,7 +207,7 @@ function intersect(a: Footprint,b: Footprint,dx: number,dz: number,out: Point, m
 
 // Stopped units and crews working a stationary weapon absorb no part
 // of a collision correction. Their neighbours must go around them.
-const anchored = (a: Actor) => a.stance !== 'free' || a.landed || !!a.cast ||
+const anchored = (a: Actor) => a.stance !== 'free' || a.landed || !!a.cast || deployed(a) ||
   (!a.spec.mobile && !a.moving && (a.locked > 0 || a.kick > 0));
 
 // How far round somebody the others count.

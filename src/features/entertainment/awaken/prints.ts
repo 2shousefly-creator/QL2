@@ -26,8 +26,8 @@ type Rut = readonly [kind: number, middle: number, half: number, behind: number]
 const RUTS: Partial<Record<Kind, Rut>> = {
   t90:[TRACK,.905,.185,1.2], shilka:[TRACK,.635,.125,.95], xcb01:[TRACK,.605,.125,.88],
   abrams:[TRACK,.925,.21,1.4], bradley:[TRACK,.6,.11,.88],
-  xtc02:[TYRE,.51,.11,.64], pth152:[TYRE,.695,.145,1.44], jammer:[TYRE,.6,.13,1.26], truck:[TYRE,.54,.09,.95],
-  jltv:[TYRE,.5,.11,.71], himars:[TYRE,.795,.155,1.53], laser:[TYRE,.585,.105,1.03], c4isr:[TYRE,.6,.12,1.26],
+  xtc02:[TYRE,.51,.11,.64], pth152:[TYRE,.695,.145,1.44], jammer:[TYRE,.6,.13,1.26], scud:[TYRE,.756,.17,1.7], truck:[TYRE,.54,.09,.95],
+  jltv:[TYRE,.5,.11,.71], himars:[TYRE,.795,.155,1.53], laser:[TYRE,.585,.105,1.03], c4isr:[TYRE,.6,.12,1.26], eagle:[TYRE,.69,.13,2.62],
 };
 const FEET: Rut = [BOOT,.105,.105,0], VAN: Rut = [TYRE,.5,.1,.7];
 
