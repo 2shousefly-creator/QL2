@@ -44,11 +44,11 @@ def word(s, height, left, foot, gap, narrow, space=34):
     return path, x-gap*k*narrow
 
 name, a = word('MẬT LỆNH', 25, 0, 29, 10.5, .88)
-english, b = word('COMMAND', 8.5, 0, 47, 40, 1.05)
+# Tên tiếng Anh dài đúng bằng tên tiếng Việt: chữ bè ra, phần còn lại chia đều cho khoảng cách.
+_, short = word('COMMAND', 8.6, 0, 47, 0, 1.55)
+english, _ = word('COMMAND', 8.6, 0, 47, (a-short)/6/(.086*1.55), 1.55)
 number, c = word('317', 43, a+7, 47, 11, .92)
 width = round(c+43*SLANT+.5, 1)
-# Nét vàng nối tên tiếng Anh vào con số.
-rule = f'M{b+5:.1f} 42.2H{a+1:.1f}l-.2 1.200H{b+4.800:.1f}z'
 
 out = Path(__file__).parents[2]/'src/features/entertainment/awaken/Logo.tsx'
 out.write_text(f'''import React, {{ useId }} from 'react';
@@ -58,7 +58,6 @@ out.write_text(f'''import React, {{ useId }} from 'react';
 // by hand.
 const NAME = '{name}';
 const ENGLISH = '{english}';
-const RULE = '{rule}';
 const NUMBER = '{number}';
 
 export function Logo() {{
@@ -69,7 +68,7 @@ export function Logo() {{
       <linearGradient id={{id+'g'}} x1="0" y1="4" x2="0" y2="47" gradientUnits="userSpaceOnUse"><stop stopColor="#ffdc85"/><stop offset="1" stopColor="#f29a1c"/></linearGradient>
     </defs>
     <path d={{NAME}} fill={{`url(#${{id}}w)`}}/><path d={{ENGLISH}} fill="#a9bcc6"/>
-    <path d={{RULE}} fill="#ffb93f"/><path d={{NUMBER}} fill={{`url(#${{id}}g)`}}/>
+    <path d={{NUMBER}} fill={{`url(#${{id}}g)`}}/>
   </svg>;
 }}
 ''')

@@ -143,7 +143,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 ## Tên game và logo
 
 - Tên game là **Mật Lệnh 317** (V4.4), tên tiếng Anh **Command 317**. Trong trận và trong code không đổi gì; tên file, thư mục, khóa save vẫn là `awaken`.
-- Logo phải **ngầu và hiện đại**: bộ chữ vẽ riêng, khối đặc, góc vát, nghiêng về trước; dòng nhỏ phía dưới là tên tiếng Anh. Người dùng đã bỏ chữ phun khuôn (xấu, rối) và khẩu hiệu "Đừng tin mệnh lệnh nào". Vẽ bằng `art/awaken/logo.py`, không sửa tay `Logo.tsx`.
+- Logo phải **ngầu và hiện đại**: bộ chữ vẽ riêng, khối đặc, góc vát, nghiêng về trước; dòng nhỏ phía dưới là COMMAND, kéo dài bằng chữ MẬT LỆNH, dùng chung số 317. Người dùng đã bỏ chữ phun khuôn (xấu, rối), vạch kẻ vàng và khẩu hiệu "Đừng tin mệnh lệnh nào". Vẽ bằng `art/awaken/logo.py`, không sửa tay `Logo.tsx`.
 - Đã biết: VTC Game có game bắn súng PC tên "Mật Lệnh" (2026). Trước khi đưa lên cửa hàng ứng dụng phải tra nhãn hiệu.
 
 ## Nhiệm vụ, AI, cốt truyện
