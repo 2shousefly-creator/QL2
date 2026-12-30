@@ -495,7 +495,8 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
   }
   if (unit.kind === 'su30' && source.spec.air && dist2(unit,source) < world(8)**2) damage *= .8;
   unit.hp -= damage;
-  unit.hit = .5;
+  // Under steady fire it blinks. Lit up all the time it would change its colour.
+  if (unit.hit < .2 || amount >= 100) unit.hit = .5;
   unit.repairing = false;
   unit.lastHit = source.lastDamage = b.time;
   if (unit.side) provoke(b,unit,source);

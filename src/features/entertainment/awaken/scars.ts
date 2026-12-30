@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { ART } from './arsenal';
 import { glsl, type Look, type Rgb } from './biomes';
+import type { Biome } from './fields';
 import { fogFragment, fogVertex, type Shared } from './terrain';
 
 // What a fight leaves on the ground: soot, craters, furrows and bullet marks.
@@ -14,6 +15,10 @@ const LARGE = 300, SMALL = 140, MAX = LARGE+SMALL;
 // Seconds a mark stays as it is, and until it has faded away completely.
 const FRESH = 7, GONE = 30;
 const ALONG: ReadonlySet<Scar> = new Set<Scar>(['furrow','pocks']);
+// Snow gives way sideways: what hits it leaves a wide and shallow hole. Dry sand
+// runs back into a hole until its sides lie flat.
+const BREADTH: Partial<Record<Biome, number>> = { snow:1.28, desert:1.16 };
+const SPREADS: ReadonlySet<Scar> = new Set<Scar>(['crater','pit','furrow','pocks']);
 
 let sheet: Promise<T.Texture> | null = null;
 export function loadScars() {
@@ -50,12 +55,13 @@ export class Scars {
     return attr;
   }
 
-  constructor(scene: T.Object3D, sheet: T.Texture, track: T.Texture, shared: Shared, {earth,ash}: Look['wound'], private height: (x: number, z: number) => number) {
+  constructor(scene: T.Object3D, sheet: T.Texture, track: T.Texture, shared: Shared, {earth,ash}: Look['wound'], private height: (x: number, z: number) => number, private biome: Biome) {
     this.geo.setAttribute('position',new T.Float32BufferAttribute([-1,0,-1, 1,0,-1, -1,0,1, 1,0,1],3));
     this.geo.setIndex([0,2,1,1,2,3]);
     this.geo.instanceCount = MAX;
     const tone = (c: Rgb) => glsl(c);
     const mat = new T.ShaderMaterial({
+      defines:biome === 'snow' ? { LOOSE:'', SNOW:'' } : biome === 'desert' ? { LOOSE:'' } : {},
       transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
       uniforms:{ ...shared, scars:{value:sheet}, track:{value:track}, now:this.now },
       vertexShader: fogVertex + `
@@ -66,7 +72,9 @@ export class Scars {
         varying vec2 at;
         varying vec3 state;
         varying vec4 turn;
+        varying vec2 off;
         void main(){
+          off=position.xz;
           float s=sin(place.w), c=cos(place.w), m=sign(form.x), age=now-life.z, fade=(1.-smoothstep(${FRESH}.,${GONE}.,age))*step(0.,age);
           state=vec3(life.y*fade,age,life.x);
           // Sizes of nought keep unused marks off the screen.
@@ -85,6 +93,7 @@ export class Scars {
         varying vec2 at;
         varying vec3 state;
         varying vec4 turn;
+        varying vec2 off;
         float sheet(vec2 p, float layer){ return texture2D(scars,vec2(p.x,(p.y+layer)/3.)).r; }
         void main(){
           float soot=sheet(at,1.), bare=sheet(at,2.), h=sheet(at,0.), k=state.x;
@@ -102,7 +111,37 @@ export class Scars {
           float hot=state.z<2.5 ? .55 : state.z<7.5 ? .4 : state.z>13.5 ? .22 : 9.;
           vec2 vein=texture2D(noise,mapXZ/2.3+.2).gb;
           float ember=exp(-state.y*hot)*smoothstep(.5,.95,soot)*smoothstep(.13,.02,abs(vein.x-.5))*smoothstep(.4,.62,vein.y);
-          vec3 c=earth*light*dug*(1.-burnt)+${tone(ash)}*light*burnt;
+          #ifdef LOOSE
+            // Loose ground is the same stuff all the way down, so a hole in it is
+            // made of light and shade, not of colour.
+            float deep=smoothstep(.45,.16,h), high=smoothstep(.52,.8,h), r=length(off), small=step(11.5,state.z)*step(state.z,13.5);
+            float relief=clamp(1.+dot(lean,vec2(.8,-.6))*7.2,.12,2.)*(1.-.42*deep);
+            #ifdef SNOW
+              // Thrown up snow is the whitest there is, and its shadows are blue.
+              // The frozen ground shows at the bottom of a deep hole, and specks
+              // of it have been flung out along the rays.
+              vec3 c=mix(vec3(.17,.245,.42),vec3(.9,.945,1.),clamp(relief*.62-.08+high*.2,0.,1.));
+              float speck=smoothstep(.6,.78,grit.b*.62+grit.g*.3+bare*.16-r*.08)*smoothstep(.98,.35,r);
+              float ground=max(smoothstep(.35,.8,deep+(grit.g-.5)*.9),speck*.8)*(1.-.75*small);
+              c=mix(c,earth*vec3(.62,.6,.62)*(.35+.65*relief),ground);
+              // Soot lies on it in a thin film, thick only where it burnt.
+              burnt*=mix(.34,.95,max(deep,smoothstep(.62,.18,r)*step(state.z,2.5)));
+            #else
+              // Dry on top and pale where it has just come down, darker and damp
+              // at the bottom. Small slides have run down the sides.
+              float slide=texture2D(noise,vec2(atan(off.y,off.x)*1.9,r*.7)).g;
+              vec3 c=mix(vec3(.5,.32,.158),vec3(.76,.54,.315)*(1.-.2*small),clamp(high*.8+(grit.r-.5)*.5,0.,1.))*relief*(1.+(slide-.5)*.55*smoothstep(.12,.34,r)*smoothstep(.35,.6,bare)*(1.-high));
+              c=mix(c,vec3(.17,.092,.042)*(.6+.6*relief),smoothstep(.45,1.,deep+(grit.g-.5)*.6+(slide-.5)*.5*smoothstep(.12,.34,r))*(1.-.5*small));
+              burnt*=mix(.42,.8,max(deep,smoothstep(.7,.2,r)*step(state.z,2.5)));
+            #endif
+            c=c*dug*(1.-burnt)+${tone(ash)}*light*burnt;
+          #else
+            vec3 c=earth*light*dug*(1.-burnt)+${tone(ash)}*light*burnt;
+          #endif
+          #ifdef LOOSE
+            // Snow puts it out and sand smothers it.
+            ember*=exp(-state.y*.5)*.6;
+          #endif
           float cover=1.-(1.-dug)*(1.-burnt);
           c=veil(c/max(cover,.001)+vec3(.9,.17,.02)*ember*k);
           gl_FragColor=vec4(c,1.);
@@ -123,6 +162,7 @@ export class Scars {
   // the bearing of the round. A second hit on the same spot renews the old
   // mark, so that a long siege does not stack up black discs.
   add(kind: Scar, x: number, z: number, size: number, power = 1, bearing: number | null = null, delay = 0) {
+    if (SPREADS.has(kind)) size *= BREADTH[this.biome] ?? 1;
     const {place,form,life,slope,kinds} = this, time = this.now.value+delay, small = kind === 'pocks';
     const from = small ? LARGE : 0, count = small ? SMALL : LARGE, half = size*.5;
     for (let i=from;i<from+count;i++) {

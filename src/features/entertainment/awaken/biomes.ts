@@ -1,6 +1,7 @@
 import type { Biome } from './fields';
 
 export type Rgb = readonly [number, number, number];
+export type Soil = { dust: number; dirt: number; scar: number; loose?: readonly [light: number, dark: number] };
 type Mix = readonly [Rgb, Rgb];
 // How one climate paints the ground, water, light and radar. The sprites of
 // each climate are different files with the same names.
@@ -19,7 +20,8 @@ export type Look = {
   light: { sun: number; power: number; sky: number; ground: number; fill: number; exposure: number; shade: number; glow: Rgb };
   // Horizon, zenith and ground of the reflected sky.
   dome: readonly [Rgb, Rgb, Rgb];
-  soil: { dust: number; dirt: number; scar: number };
+  // `loose` is snow or dry sand that anything can throw into the air.
+  soil: Soil;
   // Earth that a shell has turned up, and ground burnt black.
   wound: { earth: Rgb; ash: Rgb };
   // Extra light for troops, who would sink into dark ground.
@@ -56,7 +58,7 @@ export const LOOKS: Record<Biome, Look> = {
     light: { sun:0xffdfad, power:5.2, sky:0xb8ccee, ground:0x9a744d, fill:.76, exposure:.96, shade:.6, glow:[1.2,1.13,1] },
     dome: [[1.7,1.24,.78],[.42,.62,.95],[.5,.35,.2]],
     lift: .22,
-    soil: { dust:0xdcb584, dirt:0xa87a4c, scar:0x5a3c26 },
+    soil: { dust:0xdcb584, dirt:0xa87a4c, scar:0x5a3c26, loose:[0xe9c48f,0xb98b58] },
     wound: { earth:[.5,.29,.145], ash:[.034,.021,.013] },
     radar: { ground:'#a58257', road:'#d0af7d', water:'#2f7480', hill:'#7c5b3f', wood:'#667043' },
     flora: { crowns:[.2,.35,0], canopy:1.15, middle:.8, edge:1.1, fringe:4, meadow:170, scrub:130, rocks:60, solo:300, rim:[.42,.34] },
@@ -70,7 +72,7 @@ export const LOOKS: Record<Biome, Look> = {
     light: { sun:0xffeedb, power:4.5, sky:0xb4d0ff, ground:0x8d9aae, fill:.86, exposure:.93, shade:.52, glow:[1.16,1.1,1.02] },
     dome: [[1.35,1.2,1.05],[.42,.62,1],[.62,.68,.78]],
     lift: .12,
-    soil: { dust:0xe3ebf3, dirt:0x8d8478, scar:0x4d4a4c },
+    soil: { dust:0xe3ebf3, dirt:0x8d8478, scar:0x4d4a4c, loose:[0xffffff,0xb9cbe2] },
     wound: { earth:[.24,.175,.125], ash:[.03,.03,.034] },
     radar: { ground:'#b4bfcc', road:'#9b9389', water:'#3a627c', hill:'#737b87', wood:'#3b5448' },
     flora: { crowns:[.2,.25,0], canopy:2.6, middle:1, edge:1, fringe:3.4, meadow:150, scrub:120, rocks:50, solo:400, rim:[.22,1] },

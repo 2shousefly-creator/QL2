@@ -79,6 +79,7 @@ export class Plumes {
       uniforms: { noise: { value: billows() } },
       vertexShader: `
         // flow: across, way flown, share of its life gone, breadth of the grain
+        //       or, in a flame, how many times its own width from the nozzle
         // look: light on the rim, seconds since the nozzle, fire, how far from an end
         // tone: colour and density, which is negative on a trail that shines
         attribute vec4 flow, look, tone;
@@ -93,12 +94,17 @@ export class Plumes {
             // The flame: a white core in a coloured sheath that narrows to a
             // point where the smoke takes over.
             float s=age, lick=texture2D(noise,vec2(f.y*.35-k.y*2.,across*.3)).g-.5;
-            float wide=mix(.5,1.,smoothstep(0.,.16,s))*pow(max(0.,1.-s),.7)*(1.+lick*.7*s);
+            // It leaves the nozzle no wider than that is, swells as the gas meets
+            // the air and burns on in it, and is widest a third of the way out.
+            float wide=mix(.34,1.,smoothstep(0.,.3,s))*pow(max(0.,1.-s),.6)*(1.+lick*.9*s);
             float r=abs(across)/max(wide,.02), edge=1.-smoothstep(.7,1.,abs(across));
-            float sheath=exp(-r*r*2.6)*(1.-s*s)*edge, core=exp(-r*r*13.)*(1.-smoothstep(.1,.8,s));
-            vec3 glow=c.rgb*sheath*1.15+mix(c.rgb,vec3(1.,.97,.86),.85)*core*1.1;
+            float sheath=exp(-r*r*2.6)*(1.-s*s)*edge, core=exp(-r*r*11.)*(1.-smoothstep(.12,.72,s));
+            // Shock waves stand in the jet as a string of bright knots.
+            core*=1.+.45*cos(f.w*5.2)*exp(-f.w*.3);
+            vec3 glow=c.rgb*sheath*1.08+mix(c.rgb,vec3(1.,.97,.86),.85)*core*1.05;
             if(sheath+core<.01) discard;
-            gl_FragColor=vec4(min(glow,vec3(1.3)),clamp(sheath*.35+core*.5,0.,1.));
+            // It covers what is behind it, or it would drown in bright snow.
+            gl_FragColor=vec4(min(glow,vec3(1.3)),clamp(sheath*.78+core*.6,0.,1.));
             return;
           }
           // The air rolls it over, sideways and along, the longer the more.
@@ -286,7 +292,7 @@ export class Plumes {
     this.strip(marks,from,false,(m,at) => {
       for (let v=0;v<2;v++) {
         const k = (at+v)*4;
-        flow[k] = v*2-1; flow[k+1] = m.way; flow[k+2] = (last.way-m.way)/reach; flow[k+3] = 0;
+        flow[k] = v*2-1; flow[k+1] = m.way; flow[k+2] = (last.way-m.way)/reach; flow[k+3] = (last.way-m.way)/(wide*grow);
         look[k] = 0; look[k+1] = last.time-m.time; look[k+2] = 10; look[k+3] = 1;
         tone[k] = (tint>>16)/255; tone[k+1] = ((tint>>8)&255)/255; tone[k+2] = (tint&255)/255; tone[k+3] = 1;
       }

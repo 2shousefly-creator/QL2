@@ -27,6 +27,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 ## Đơn vị và model
 
 - **Lính** phải là lựa chọn đánh nhanh đáng tin (V4.0): trâu hơn trước hỏa lực hạng nặng; lính bậc 2 chống tăng là khắc tinh thật sự của xe và tàu; lính bậc 3 mạnh hơn hẳn bậc thấp. Công trình phòng thủ là điểm tựa vững chắc.
+- **Lính bậc 1, bậc 3 và mọi súng máy, pháo tự động của xe, máy bay, tàu bắn nhanh gấp đôi, mỗi phát yếu đi một nửa** so với V4.0 (V4.1): sát thương mỗi giây phải giữ nguyên. Nhánh Vũ Khí của những quân này tăng hỏa lực mỗi cấp nhiều hơn, mốc tốc độ bắn là 4% thay vì 6%; tới cấp 15 bằng đúng như trước. Tháp Canh và Lô Cốt giữ nguyên vì là công trình.
 - Tầm bắn và tầm nhìn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
 - **Đặc Công** đứng yên 3 giây ở bất kỳ đâu thì **ngụy trang**: địch không thấy, không báo trên bản đồ nhỏ, tới khi đi, bắn hoặc bị quét trúng. Quét **hồng ngoại** chỉ ở Đặc Nhiệm, trực thăng bậc 1 và xe quân sự bậc 1 của Liên Đoàn: về phía trước, tầm bằng 50% tầm nhìn.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
@@ -52,7 +53,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
 - Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
 - Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng ngắn rồi thành khí đỏ sẫm, khói xám, và một sợi khói mờ nối nòng với mục tiêu.
-- Đạn xe phòng không Kháng Chiến phải nhìn rõ và **không đuổi mục tiêu**.
+- **Tuyết và cát bắn tung tóe** khi trúng đạn, khi nổ và khi xe chạy qua (V4.1).
+- Đạn xe phòng không Kháng Chiến phải nhìn rõ, **bay thẳng băng như đạn lính, không uốn cong, không đuổi mục tiêu**, và **không được to, thô**: một luồng vạch lửa mảnh nối nhau như ZSU-23-4 thật (V4.1). Súng máy không phụt cục khí đỏ trước nòng. Bắn máy bay thì nòng vẫn phải ngẩng lên rõ.
 - Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng.
 - Vệt khói của tên lửa, đạn, tên lửa hạt nhân **không được dài**: ở V3.3 người dùng cho tan nhanh hơn 40% so với V3.2 (`life` trong `missiles.ts` và `FUMES`). Đừng kéo dài lại theo video.
 - Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng gọn, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm.
@@ -60,6 +62,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
 - Tên lửa vác vai bay thẳng (riêng Javelin bổ nóc). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
 - Tên lửa của **mọi** đơn vị phải có lửa cháy ở đuôi, hòa vào khói; không được chỉ phụt khói.
+- Lửa **bắt đầu từ miệng ống xả và kéo về phía sau, không bao giờ ôm thân tên lửa** (V4.1). Quầng sáng cũng nằm sau đuôi.
+- Nhòe chuyển động của mọi tên lửa khi bay, kể cả tên lửa hạt nhân: **gấp đôi V4.0** (V4.1). Đạn pháo giữ như cũ.
 - **Tiêm kích và máy bay bậc 3** hai phe (Su-30MK2, F-35A, VU-C2, AC-130J) có lửa ở miệng ống xả, tia lửa bắn ra và cột khói phía sau khi bay. Khói dính liền động cơ, uốn mượt theo đường bay thật (V4.0).
 - Đạn pháo của xe tăng và tàu bay nhanh hơn 35% so với V3.5.
 - Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
@@ -104,6 +108,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Nút hủy chọn (X) ở cuối thanh điều khiển. Chạm vùng trống để đóng bảng xây, nâng cấp, đào tạo.
 - Zoom xa hơn V3.0 50%. Mức zoom cuối được nhớ cho các trận sau.
 - Bảng nâng cấp: model to, mọi loại **cùng cỡ khung**, các ô chỉ số nằm ngoài rìa, không che model.
+- Trong bảng nghiên cứu, tên đơn vị và vai trò nằm **hai hàng riêng** (V4.1).
 - **Bảng nghiên cứu** phải nói rõ từng con số: tên chỉ số, đơn vị, đang bao nhiêu → lên bao nhiêu, mốc tiếp theo mở ra gì. Không để con số trơ trọi kiểu "nạp đạn −6".
 - Ảnh bản đồ ở **sảnh không vẽ đường đi**. Bản đồ nhỏ trong trận vẫn có.
 - Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.
@@ -145,6 +150,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường; thêm container, nhà kho gỗ, tường rào, cầu gỗ, đá ngầm, đảo nhỏ, xác tàu đắm đúng chỗ của chúng (V4.0).
 - **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh.
 - "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.
+- Trên tuyết, cát sa mạc và đất ven sông, xe để lại **vết xích, vết lốp**, lính để lại **dấu chân**; mờ dần và mất hẳn sau 30 giây (V4.1).
+- Hố bom, vết đạn trên tuyết và cát phải giống thật (V4.1): hố tuyết rộng và nông, gờ trắng, đáy lộ đất; hố cát thoải, gờ cát nhạt, đáy sẫm. Không được là mảng đất nâu dán lên tuyết.
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.
 - Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.
 - Rễ cây cổ thụ phải cắm vào đất, có cỏ và mùn quanh gốc.

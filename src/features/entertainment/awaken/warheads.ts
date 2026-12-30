@@ -7,7 +7,7 @@ import { CLIMB, HALF, MIDDLE, TALL, type Pose } from './warhead';
 
 // The missile is drawn once into a picture of its own, and that picture is
 // smeared along the way it flies while the shutter is open.
-const REACH = 5.1, SIZE = 448, SHUTTER = 2/11, SAMPLES = 30;
+const REACH = 5.1, SIZE = 448, SHUTTER = 4/11, SAMPLES = 56;
 interface Shape extends Troupe { ghost: Troupe; paint: T.Material }
 interface Plate { target: T.WebGLRenderTarget; sheet: T.Mesh<T.PlaneGeometry, T.ShaderMaterial> }
 
@@ -64,8 +64,12 @@ export class Warheads {
           uniform vec3 nose;
           varying vec2 at;
           vec4 look(vec2 p){ vec2 q=step(0.,p)*step(p,vec2(1.)); return texture2D(shot,p)*q.x*q.y; }
-          float grit(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+          // Even noise: neighbours differ, so the eye blends it to a smooth streak.
+          float grit(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
           void main(){
+            // Nothing ever lies far off the line along which it flies.
+            float run=length(sweep);
+            if(run>.02 && abs(dot(at-.5,vec2(-sweep.y,sweep.x))/run)>.36) discard;
             float shake=grit(gl_FragCoord.xy);
             // The newest moment counts most: the nose stays crisp and the rest
             // of the body is dragged out behind it.
@@ -77,6 +81,10 @@ export class Warheads {
             sum/=all;
             // Where the body was all the time, nothing shines through it.
             float solid=clamp(max(sum.a,look(at).a*.97),0.,1.);
+            // Behind the bells there is fire. What the body leaves there is only a
+            // faint streak, or it would put a grey veil over the flame.
+            vec2 ahead=nose.xy-.5; float half_=max(length(ahead),.001);
+            solid*=1.-.82*smoothstep(-.015,.035,dot(.5-at,ahead)/half_-half_);
             if(solid<.004) discard;
             gl_FragColor=vec4(sum.rgb/max(sum.a,.001),solid);
             #include <tonemapping_fragment>
@@ -117,7 +125,7 @@ export class Warheads {
     cast.mesh.visible = true;
     cast.mesh.instanceMatrix.needsUpdate = cast.address.needsUpdate = true;
     const plate = this.plateAt(i), {sheet} = plate, {sweep,room,nose} = sheet.material.uniforms;
-    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER,HALF*2.3);
+    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER,HALF*4.6);
     // Sampling runs back along the flight, in parts of the picture.
     sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*REACH));
     room.value = 1+drag/REACH;

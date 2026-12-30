@@ -75,8 +75,10 @@ Trong code:
 | `missiles.ts` | `MISSILES`: mỗi bệ phóng một thân tên lửa, kích thước mét thật, kèm lửa và khói riêng. Mọi loại đều phải có lửa đuôi |
 | `plumes.ts` | vệt khói là một dải liền chạy theo đường đã bay. Khói lửa của máy bay cũng dùng nó: miệng ống xả từng loại ở `ENGINES` (`scene.ts`), màu và độ dài ở `FUMES`, vẽ trong `thrust()` (`effects.ts`) |
 | `cataclysm.ts`, `squall.ts`, `gale.ts`, `shockwave.ts`, `wasteland.ts` | siêu vũ khí: vụ nổ, sóng xung kích, tàn phá |
-| `scars.ts`, `furrows.ts`, `rubble.ts` | vết trên đất, cày xới, đổ vỡ |
+| `scars.ts`, `furrows.ts`, `rubble.ts` | vết trên đất, cày xới, đổ vỡ. `scars.ts` tô riêng cho tuyết và cát (`LOOSE`, `SNOW`), hình hố vẫn lấy từ cùng một tấm `scars.webp` |
+| `prints.ts` | vết xích, vết lốp, dấu chân, vẽ hết trong một lệnh. `RUTS`: bề rộng và khoảng cách bánh đo từ model, `TONES`: màu từng khí hậu |
 
+- Đất nào có `soil.loose` trong `biomes.ts` (tuyết, sa mạc) thì tự bắn tung tóe: `fountain()` khi nổ, `spurt()` khi trúng đạn (`effects.ts`).
 - Hiệu ứng mới phải dùng lại hệ hạt và tấm hoạt ảnh sẵn có. Cả đội quân cùng loại vẽ trong một lệnh (`rig.ts`), đừng tạo mesh cho từng đơn vị.
 - Nhiều quả nổ sát nhau thì ánh sáng được **chia ra** (`crowd` trong `burst`), nếu không cả loạt cháy thành một mảng trắng.
 - Lúc siêu vũ khí nổ, máy nào tụt khung hình thì `relax()` trong `scene.ts` tự giảm độ nét của đám khói, rồi mới tới cả màn hình (`EASE`). Hiệu ứng nặng thêm vào thời điểm này phải tính cả máy yếu.

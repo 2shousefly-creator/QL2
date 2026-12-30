@@ -60,6 +60,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 ## Đơn vị đo và cách tính
 
 - Bảng chỉ số ghi theo **ô** (`CELL = 3` mét, `world(n)` đổi ô ra mét), phát/phút, ô/phút. Khi chạy đã đổi hết sang mét và giây.
+- Súng bắn nhanh (`rapid()` trong `career.ts`: `gun` là `burst` và biết đi) có nhánh Vũ Khí riêng (`automatic`). Đổi nhịp bắn hay mốc nâng cấp thì so lại `dps(profile(…))` ở các cấp 0, 3, 8, 13, 15.
 - `damage` là hỏa lực của **cả loạt**, chia đều cho `rounds` quả, mỗi quả cách nhau `gap` giây.
 - Sát thương nằm trong `hurt()` (`combat.ts`): `lượng × 100 / (100 + giáp × (1 − xuyên giáp))`, sau đó mới tới các hiệu ứng riêng.
 - `Math.random` trong `combat.ts` chỉ để rải điểm rơi, không phải tỷ lệ trúng.
@@ -74,7 +75,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - `arsenal.ts`: `ROSTER`, `SPECS`, `GIRTH`, `TALL`, `VIEW`, `CHARGES`
 - `battle.ts` `SLEW` · `combat.ts` `PACE`, `ARC`, `RINGS`, `lofts` và các luật ghi thẳng tên loại · `ballistics.ts` `THRUST` · `navigation.ts` `BROAD` · `worth.ts` `FIXED`
 - `motion.ts` `SHOVE`, `RAISE`, `SWING`, `HIGH`, `REST`, `STYLES`
-- `arsenal.ts` `HEAVY` · `contacts.ts` `TURNING` · `effects.ts` `TRACERS`, `FUMES` · `missiles.ts` `MISSILES` · `scene.ts` `FLUES` · `skins.ts` `GARRISON`, `AXLES` · `wake.ts` · `showroom.ts` `BEARINGS`
+- `arsenal.ts` `HEAVY` · `contacts.ts` `TURNING` · `prints.ts` `RUTS`, `FEET` · `effects.ts` `TRACERS`, `FUMES` · `missiles.ts` `MISSILES` · `scene.ts` `FLUES` · `skins.ts` `GARRISON`, `AXLES` · `wake.ts` · `showroom.ts` `BEARINGS`
 - Bệ phóng siêu vũ khí: chuyển động nắp hầm, lò nạp nằm ở `motion.ts`, giờ giấc ở `warhead.ts`/`warheads.ts`, khói lửa sản xuất ở `effects.ts` (`enrich`, `accelerate`). Cả ba cùng tính theo tiến độ sản xuất, không có trạng thái riêng để lưu.
 - Theo ô: `campaign.ts` `STYLES.roster`, `steward.ts`, `enemy.ts`, `objectives.ts` `SLOT`, `lessons.ts` `prey`; quân gác trong `rules.ts`
 - `lessons.ts` `LESSONS`, `journeys.ts` (`star`, lời dẫn), kịch bản truyện nếu có nhắc tên

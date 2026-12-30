@@ -36,10 +36,11 @@ const tube = (radius: number, from = 0): Knot[] => [[from,radius*.82],[from+.025
 // The trail is white and dense and hardly spreads: from afar it is what shows
 // the course of a missile, while the airframe itself is no more than a dash.
 // Its motor burns all the way, with a flame longer than the missile itself that
-// runs out into the smoke: smoke without fire in it looks fake.
+// runs out into the smoke: smoke without fire in it looks fake. The flame is
+// about three times as thick as the body and begins at the nozzle.
 const smoke = (long: number, size: number, swell: number, life: number, tint: number, opacity: number,
   fire: readonly [long: number, wide: number, tint: number], heat = .3): Fume =>
-  ({ back:long*.5, size, swell, life, tint, opacity, heat:heat+.9, fire:{ long:fire[0]*1.9, wide:fire[1]*1.7, tint:fire[2] } });
+  ({ back:long*.5, size, swell, life, tint, opacity, heat:heat+.6, fire:{ long:fire[0]*1.5, wide:fire[1], tint:fire[2] } });
 
 // Service colours: olive drab and bare grey for the Resistance, the pale greys
 // of the fleet for the Federation, and thin bands that say what is inside.
@@ -295,7 +296,7 @@ let sheet: T.DataTexture | null = null;
 
 // How long the shutter stays open. Whatever moves is drawn at every place it
 // was in during that time.
-export const SHUTTER = 1/20;
+export const SHUTTER = 1/10;
 const MOST = 320;
 
 export class Missiles {
@@ -345,7 +346,7 @@ export class Missiles {
         varying vec4 hue;
         varying float smear;
         flat varying vec2 cell;
-        const float N=18.;
+        const float N=28.;
         void main(){
           vec4 sum=vec4(0.);
           float all=0., grain=fract(52.983*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -359,7 +360,7 @@ export class Missiles {
           }
           sum/=all;
           // What trails off behind the nozzle is lit up by the flame.
-          float tail=smoothstep(.12,-.06,at.x)*min(hue.a,1.);
+          float tail=smoothstep(.05,-.03,at.x)*min(hue.a,1.);
           // A shell glows from the heat of its own flight.
           sum.rgb=mix(sum.rgb,vec3(1.,.91,.7)*sum.a,max(0.,hue.a-1.));
           vec3 rgb=mix(sum.rgb,min(hue.rgb*1.25+.12,1.)*sum.a,tail*.85);
@@ -377,7 +378,7 @@ export class Missiles {
   // screen in metres a second and `grow` how much larger than life it is. What
   // trails off behind it is lit in `tint`, and at most `smear` lengths long.
   // `hot` is how far the body itself has begun to glow.
-  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = 1.9, hot = 0) {
+  draw(make: Make | Shell, x: number, y: number, z: number, angle: number, pace: number, grow: number, tint: number, smear = 3.8, hot = 0) {
     if (this.length >= MOST) return;
     const i = this.length++, long = ROUNDS[make].long*grow;
     this.place.setXYZW(i,x,y,z,angle);

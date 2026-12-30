@@ -52,7 +52,12 @@ export const MODULES: Record<Track, Module> = {
   power: { name: 'Phát Điện', stat: 'power', bonus: [[3,'armor',.08],[6,'hp',.08],[9,'armor',.08],[12,'hp',.08]] },
   cycle: { name: 'Nạp Đạn', stat: 'cycle', bonus: [[3,'splash',.05],[6,'splash',.05],[9,'splash',.05]] },
 };
-export const moduleOf = (kind: Kind, track: Track) => track === 'hp' && SPECS[kind].size ? shell : MODULES[track];
+// Whoever fires five rounds a second and more hardly gains from firing faster
+// still. Those guns learn to hit harder instead, and come to the same in the end.
+const rapid = (kind: Kind) => { const s = SPECS[kind]; return s.gun === 'burst' && !!s.speed; };
+const automatic: Module = { name: 'Vũ Khí', stat: 'damage',
+  bonus: [[3,'cycle',.04],[6,'splash',.08],[8,'cycle',.04],[11,'splash',.08],[13,'cycle',.04],[15,'cycle',.04]] };
+export const moduleOf = (kind: Kind, track: Track) => track === 'hp' && SPECS[kind].size ? shell : track === 'damage' && rapid(kind) ? automatic : MODULES[track];
 export type Levels = Partial<Record<Track, number>>;
 export type Research = Partial<Record<Kind, Levels>>;
 export type Career = { faction: Faction; stars: number; researchVersion: 2; upgrades: Record<Faction, Research>; wins: number; games: number; best: number;
@@ -138,6 +143,7 @@ const POWER_STEP = 4;
 function growth(kind: Kind, track: 'hp' | 'damage') {
   const s = SPECS[kind];
   if (kind === 'super') return track === 'damage' ? .054 : .04;
+  if (track === 'damage' && rapid(kind)) return s.group ? .0475 : s.tier === 3 ? .069 : .058;
   if (!s.speed || s.group) return .04;
   return track === 'hp' ? s.tier === 3 ? .07 : .06 : s.tier === 3 ? .06 : .05;
 }

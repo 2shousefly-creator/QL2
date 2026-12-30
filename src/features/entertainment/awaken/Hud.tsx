@@ -443,7 +443,7 @@ function UnitCard({ cmd, a }: Props & { a: Actor }) {
       <progress className="aw-life" aria-label="Máu" value={a.hp} max={s.hp}/>
       {air && <progress className="aw-cell" aria-label="Năng lượng" value={a.energy} max={JET_ENERGY}/>}
       <small>
-        {s.damage > 0 && <span title="Hỏa lực"><Swords/>{Math.round(s.damage)}</span>}
+        {s.damage > 0 && <span title="Hỏa lực"><Swords/>{s.damage < 100 ? s.damage.toLocaleString('vi-VN',{ maximumFractionDigits:1 }) : Math.round(s.damage)}</span>}
         <span title="Giáp"><Shield/>{Math.round(s.armor)}</span>
         {s.range > 0 && a.kind !== 'super' && <span title="Tầm bắn"><Crosshair/>{cellText(rangeOf(a))}</span>}
         {s.speed > 0 && <span title="Tốc độ"><Footprints/>{Math.round(s.speed*20)}</span>}

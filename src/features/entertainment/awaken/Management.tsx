@@ -174,7 +174,7 @@ function Bar({ label, value, share }: { label: string; value: string; share: num
 }
 
 // One card for each weapon: what it does and what it can be fired at.
-const force = (n: number) => Math.log10(Math.max(10,n)/10)/2.4;
+const force = (n: number) => Math.log10(Math.max(4,n)/4)/2.8;
 const pierces = (n: number) => Math.round(n*100) + '%';
 function Armament({ weapon: w, strategic }: { weapon: Weapon; strategic: boolean }) {
   const rate = w.cycle ? 60/w.cycle : 0;
@@ -183,7 +183,7 @@ function Armament({ weapon: w, strategic }: { weapon: Weapon; strategic: boolean
     <Bar label={w.rounds > 1 ? `Hỏa lực loạt ${w.rounds}` : 'Hỏa lực'} value={nf(w.damage >= 100 ? Math.round(w.damage) : w.damage)} share={force(w.damage)}/>
     {strategic ? <Bar label="Nạp đạn (giây)" value={nf(w.cycle)} share={w.cycle/200}/> : <>
       <Bar label="Tầm bắn (ô)" value={w.dead ? `${cellText(w.dead)} – ${cellText(w.range)}` : cellText(w.range)} share={cells(w.range)/14}/>
-      <Bar label={w.rounds > 1 ? 'Loạt/phút' : 'Phát/phút'} value={nf(rate)} share={Math.log10(Math.max(4,rate)/4)/2}/></>}
+      <Bar label={w.rounds > 1 ? 'Loạt/phút' : 'Phát/phút'} value={nf(rate)} share={Math.log10(Math.max(4,rate)/4)/2.35}/></>}
     {w.pierce > 0 && <Bar label="Xuyên giáp" value={pierces(w.pierce)} share={w.pierce}/>}
     <Bar label="Nổ lan (ô)" value={cellText(w.splash)} share={cells(w.splash)/(strategic ? 8 : 3)}/>
     <p className="aw-targets" aria-label="Bắn được">{TARGETS.map((group,i) => <span key={group} data-off={!w.hits[i] || undefined}>{group}</span>)}</p>

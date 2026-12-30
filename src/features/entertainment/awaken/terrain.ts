@@ -17,7 +17,7 @@ import { FogFade } from './fog';
 import { WAKE_HEAD, type Stir } from './wake';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
-const EXTENT = X + 24, DEPTH = Z + 20;
+export const EXTENT = X + 24, DEPTH = Z + 20;
 const dark = 0x414342, slab = 0x8f8877, sun = 0xe4ac56;
 
 // Shorelines and the walkable grid share the same curve. Bridge decks sit
@@ -555,7 +555,8 @@ export class Canyon {
   private painting: Generator<Patch, void> | null = null;
   // Work that would hold up the picture if all of it were done at once.
   private readonly chores: Generator<void, void>[] = [];
-  private readonly guide: T.Texture;
+  // Where the ground is bare earth, in red.
+  readonly guide: T.Texture;
   private readonly river: ReturnType<typeof water> | null;
   // What everything else needs that has to vanish in the fog.
   readonly shared: Shared;

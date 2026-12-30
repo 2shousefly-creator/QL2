@@ -24,6 +24,9 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 - Vệt khói **trắng, đặc, gần như không nở**: rộng khoảng 1/5 sải cánh máy bay, dài 4–5 thân. Đoạn sát đầu lửa mảnh và ấm màu.
 - Vệt **giữ nguyên độ đậm rồi mới tan từ đuôi lên**, mỗi điểm sống khoảng 1 s, còn lơ lửng thêm một lúc sau khi quả đạn đã nổ.
 - Đường bay cong mềm, hai quả bắn cặp thì hai vệt song song. Đường cong đọc được là nhờ vệt đặc.
+- **Lửa nằm ở đâu** (tra tài liệu, V4.1): khí xả phụt thẳng về sau, sáng nhất ngay sau miệng ống rồi tối dần; một phần nhiên liệu dư cháy tiếp với không khí ở phía sau nữa. Ở tầm thấp luồng lửa thon, có các nút sáng đều nhau (Mach diamond), không loe ngược về trước. Lửa chỉ bò lên thân ở tên lửa vũ trụ rất cao, nơi không khí loãng (Saturn V). Ảnh chụp thấy quầng trắng trùm đuôi là do máy ảnh bị loá.
+- Trong game: hai lưỡi `NEEDLE` bắt đầu đúng ở miệng ống (`plume` trong `projectile()`, `effects.ts`) và luồng lửa trong `plumes.ts`. Đừng đặt `HALO` hay `SPARK` ở giữa thân.
+- Nhòe chuyển động là `SHUTTER` trong `missiles.ts` và `warheads.ts` (màn trập mở lâu gấp đôi thì vệt dài gấp đôi). Tăng `SHUTTER` thì tăng cả số mẫu `N`, `SAMPLES`, nếu không vệt vỡ thành từng khúc. Bóng nhòe của thân không được phủ lên lửa (dòng `solid*=` trong `warheads.ts`), nếu không lửa xỉn và ngả xanh.
 - Rocket nhỏ bắn loạt **không để khói**: chỉ là vạch đỏ hồng ngắn. Khói dành cho quả nặng, nếu không màn hình thành mớ chỉ rối.
 
 ## Đạn pháo, chớp nòng

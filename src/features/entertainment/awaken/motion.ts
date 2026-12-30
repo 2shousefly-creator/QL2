@@ -56,9 +56,9 @@ function angle(a: Actor, x: number, y: number, z: number, height: number, high =
 }
 // A gun on the ground that fires at an aircraft looks up at it as steeply as in
 // real life, not along the flat line there would be to a machine that hovers a
-// few metres over the board. Its rounds go up along the barrel and then ease
-// over onto their target.
-const SKY = [.72, 1.2] as const;
+// few metres over the board. Its rounds fly straight though, so it must not
+// rise so far that they seem to leave the barrel at an angle.
+const SKY = [.4, .6] as const;
 const skyward = (a: Actor, u: Actor, gun: Gun | undefined, at: number) => gun !== 'burst' || !u.spec.air || u.landed || a.spec.air ? at :
   Math.max(at, SKY[0] + (SKY[1] - SKY[0]) * clamp(1 - Math.hypot(u.x - a.x, u.z - a.z) / 30, 0, 1));
 const over = (u: Actor) => elevation(u) + u.spec.height * .5;

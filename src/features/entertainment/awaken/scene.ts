@@ -12,6 +12,7 @@ import type { Nature } from './nature';
 import { Effects } from './effects';
 import { Scars } from './scars';
 import { Furrows } from './furrows';
+import { Prints } from './prints';
 import { sliding } from './shockwave';
 import { Squall } from './squall';
 import { Wasteland, smooth } from './wasteland';
@@ -146,6 +147,7 @@ export class Battlefield {
   private scars: Scars;
   private wasteland: Wasteland;
   private furrows: Furrows;
+  private prints: Prints;
   private squall: Squall;
   // Shock waves of a strike from orbit, by the moment they set out.
   private chilled = new Set<number>();
@@ -198,9 +200,10 @@ export class Battlefield {
     this.landscape = new Canyon(this.scene, this.material, nature, land, reduced, ruins, this.wakes.uniforms);
     this.birds = reduced ? null : new Birds(this.scene,land.field,this.landscape.shared);
     const height = (x: number, z: number) => land.field.height(x,z);
-    this.scars = new Scars(this.scene,scars,this.landscape.track,this.landscape.shared,wound,height);
+    this.scars = new Scars(this.scene,scars,this.landscape.track,this.landscape.shared,wound,height,land.field.biome);
     this.wasteland = new Wasteland(this.scene,this.landscape.track,this.landscape.shared,wound,height);
     this.furrows = new Furrows(this.scene,this.landscape.track,this.landscape.shared,wound,land.field.biome,height);
+    this.prints = new Prints(this.scene,land.field,this.landscape.guide,this.landscape.shared);
     this.vfx = new Effects(this.scene,soil,volumes,height,this.scars);
     this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
     this.wakes.surges(this.landscape.shared.noise);
@@ -465,6 +468,7 @@ export class Battlefield {
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
     this.furrows.update(now);
+    this.prints.update(b,delay,v.scale);
     this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.seep(x,z,cold); });
     const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
     for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);

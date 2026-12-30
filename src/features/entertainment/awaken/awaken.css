@@ -908,9 +908,10 @@
 .aw-wires [data-lit] polyline { stroke-width: 1.8; opacity: 1; filter: drop-shadow(0 0 4px var(--holo)); }
 .aw-wires [data-lit] circle { fill: #d6fff4; opacity: 1; }
 /* The name has a line of its own, so no module can ever lie over it. */
-.aw-nameplate { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 10px; min-height: 34px; padding: 1px 62px 2px; text-align: center; text-shadow: 0 1px 6px #001a18; }
+/* The name, and below it what the unit is for. */
+.aw-nameplate { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 34px; padding: 1px 62px 2px; text-align: center; text-shadow: 0 1px 6px #001a18; }
 .aw-nameplate h2 { font-size: clamp(14.45px,1.87vw,22.95px); line-height: 1.12; text-transform: uppercase; letter-spacing: .02em; }
-.aw-nameplate p { color: #a5d8d0; font-size: 10.62px; }
+.aw-nameplate p { color: #a5d8d0; font-size: 10.62px; line-height: 1.25; }
 .aw-root .aw-module {
   position: absolute; display: grid; grid-template: "icon cost" 18px "icon level" 1fr "name name" auto / 1fr auto; gap: 0 2px; align-items: center;
   width: clamp(72px,17%,112px); height: clamp(58px,17vh,84px); padding: 4px 5px 4px;
