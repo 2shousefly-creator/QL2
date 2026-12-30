@@ -138,13 +138,15 @@ export class Sheaths {
         void main(){
           vec2 p=gl_FragCoord.xy*pixel;
           float body=own(p),mid=0.,far=0.;
-          for(int i=0;i<10;i++) { float a=float(i)*.62831853; body+=own(p+vec2(cos(a),sin(a))*WIDE); }
-          for(int i=0;i<6;i++) { float a=float(i)*1.0471976+.3; body+=own(p+vec2(cos(a),sin(a))*WIDE*.5); }
           for(int i=0;i<8;i++) {
             float a=float(i)*.78539816;
             mid+=own(p+vec2(cos(a+.2),sin(a+.2))*WIDE*2.3);
             far+=own(p+vec2(cos(a+.6),sin(a+.6))*WIDE*4.4);
           }
+          // Nothing to see far outside and deep inside, which is most of a card.
+          if(body+mid+far<.5||body+mid+far>16.5) discard;
+          for(int i=0;i<10;i++) { float a=float(i)*.62831853; body+=own(p+vec2(cos(a),sin(a))*WIDE); }
+          for(int i=0;i<6;i++) { float a=float(i)*1.0471976+.3; body+=own(p+vec2(cos(a),sin(a))*WIDE*.5); }
           // How much of what is around belongs to the unit: half of it right on
           // the edge. The line follows that and has no steps.
           body/=17.; mid*=.125; far*=.125;

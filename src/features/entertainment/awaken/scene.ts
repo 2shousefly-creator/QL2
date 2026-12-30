@@ -383,7 +383,7 @@ export class Battlefield {
     mesh.count++;
     if (this.marked.has(a.id) && !dying) this.stroke.add(mesh,m.matrix,base,a);
     const coat = frozen || dying ? undefined : this.vfx.coat(a);
-    if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id,(spec.size ? a.radius*1.5 : a.box.bound*1.8*fit)+spec.height*.4*fit+.7);
+    if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id,(spec.size ? a.radius*1.5 : a.box.bound*1.45*fit)+spec.height*.35*fit+.6);
     if (this.chosen.has(a) && !dying) this.emphasis.circle(x,air ? y-(a.landed ? .24 : .42) : ship ? this.landscape.sea+.05 : a.ground+.172,z,Math.max(.62,fit*(a.box.bound*.6+a.box.width*.5)));
     if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
   }
