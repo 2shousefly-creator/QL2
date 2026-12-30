@@ -177,6 +177,7 @@
   text-shadow: 0 1px 2px #000a;
 }
 .aw-stats small { color: #9ff0b8; font-size: .82em; font-weight: 900; }
+.aw-stats small[data-fast] { color: var(--sun); }
 .aw-stats [data-full] { color: #ff9c86; }
 .aw-stats .aw-duty { position: relative; padding: 0 !important; background: none !important; }
 .aw-stats .aw-goal {
@@ -311,6 +312,18 @@
   animation: aw-drop .4s ease-out;
 }
 .aw-news svg { flex: none; color: #7dff9f; }
+/* The minute in which a base goes up twice as fast. What is left of it runs out
+   along the lower edge. */
+.aw-support {
+  position: relative; display: flex; align-items: center; gap: 6px; overflow: hidden; padding: 4px 11px 5px 9px;
+  border: 1px solid #ffd06e66; border-radius: 9px; background: #0c1216d9; color: #ffe9bd; font-size: 10.6px; font-weight: 900; white-space: nowrap;
+}
+.aw-support::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--sun); transform-origin: left; transform: scaleX(var(--part));
+}
+.aw-support svg { flex: none; color: #7dff9f; }
+.aw-support em { color: #7dff9f; font-style: normal; }
+.aw-support b { min-width: 24px; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
 .aw-banner {
   display: flex; align-items: center; gap: 12px; padding: 9px 20px; margin-top: 8px;
   border-radius: 12px; border: 1px solid #ffd06e8c; background: #0c1216e6; color: var(--sun);

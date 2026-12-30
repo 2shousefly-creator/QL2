@@ -1,4 +1,4 @@
-import { GUARD, SHIP, dist2, type Point, type Unit } from './arsenal';
+import { GUARD, SHIP, SPECS, bazooka, dist2, padded, type Point, type Unit } from './arsenal';
 import { alive, seenBy, type Actor, type Battle } from './battle';
 import { suits } from './worth';
 
@@ -85,19 +85,21 @@ export class Intel {
   // How well a unit does against what has been seen, from nothing to one.
   // Without a report every unit is as good as the next.
   answer(kind: Unit) {
-    const suit = suits(kind);
+    // Riflemen are the cheap answer to anti-tank troops, who in turn do little
+    // to them.
+    const suit = suits(kind), own = SPECS[kind], fit = (a: Actor) => Math.min(1,suit[a.spec.group]/100*(padded(own) && bazooka(a.spec) ? 1.4 : bazooka(own) && padded(a.spec) ? .6 : 1));
     let all = 0, hit = 0;
     for (const [a,at] of this.seen) {
       if (!this.knows(at)) continue;
       const n = a.spec.gun ? strength(a) : 40;
       all += n;
-      hit += n*suit[a.spec.group]/100;
+      hit += n*fit(a);
     }
     // Whoever pays for his own army has to win the flags with it first.
     if (this.b.tempo.fair) for (const a of this.b.actors) if (a.side === GUARD && alive(a)) {
       const n = strength(a)*.6;
       all += n;
-      hit += n*suit[a.spec.group]/100;
+      hit += n*fit(a);
     }
     return all < 400 ? .5 : hit/all;
   }

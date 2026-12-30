@@ -116,7 +116,7 @@ moc: Nó có bắn được xe không con?
 me: Dạ không, chỉ bắn được thứ bay trên trời. Nên phải để nó đi giữa đoàn, có người che dưới đất.
 thao: Vậy bầu trời để nó lo, mặt đất để mình lo. Công bằng.
 --
-moc: Mười cái rơi rồi đó. Để tụi nhỏ ra đồng thả diều được chưa?
+moc: Bảy cái rơi rồi đó. Để tụi nhỏ ra đồng thả diều được chưa?
 me: Dạ được. Nhưng dặn tụi nó đừng thả diều hình máy bay.
 
 # 12 Phòng Mổ Dưới Hầm
@@ -387,7 +387,7 @@ me: Mỗi loạt bốn tên lửa, tự đuổi theo mục tiêu. Trên trời h
 cuong: Còn điểm yếu?
 me: Hết đạn phải về đường băng trước xưởng mà nạp. Mất xưởng là mất cánh. Nên tối nay mình giữ nó bằng mọi giá.
 --
-cuong: Mười bốn. Tôi đếm tiếng rơi.
+cuong: Chín. Tôi đếm tiếng rơi.
 me: Sáng mai san lại đường băng. Tuần sau mình bay lên phía bắc.
 
 # 38 Người Phi Công
@@ -621,12 +621,12 @@ sa: Trà đây. Uống đi. Lần này là ta thật, tay ta run nè.
 cuong: Máy không biết run. Để tôi ghi vào sổ.
 
 # 59 Bầy Chim Sắt
-cuong: Mười bốn chiếc trên màn hình. Bay sát nhau, không chiếc nào lệch.
+cuong: Mười hai chiếc trên màn hình. Bay sát nhau, không chiếc nào lệch.
 me: Máy bay tự lái. Chúng tránh tên lửa giỏi, nhưng không ai tránh được một bức tường đạn.
 cuong: ZSU thì cứ giơ nòng lên trời mà quạt.
 me: Su-30 đánh mấy chiếc bay cao. Còn lính bộ giữ đường băng. Đừng để ai rảnh.
 --
-echo: Tôi đã mất mười bốn đơn vị. Tôi không buồn. Bạn có buồn khi mất người không?
+echo: Tôi đã mất mười hai đơn vị. Tôi không buồn. Bạn có buồn khi mất người không?
 me: Có. Đó là chỗ mày thua.
 
 # 60 Cửa Sau

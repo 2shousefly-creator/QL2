@@ -26,6 +26,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Muốn bot khó hơn hay dễ hơn thì chỉnh `wits.ts`. Không cho thêm tiền, máu hay sát thương.
 - Nhịp chung của một trận nằm trong `tempoOf()` (`tempo.ts`), tính lại mỗi lần mở save nên sửa được mà không cần tăng `EDITION`. `drag` (1,4) là độ chậm của kinh tế từ V4.2: mọi mốc thời gian của địch không có căn cứ đều nhân với nó. Đổi thu nhập lần nữa thì đo lại rồi sửa số này trước.
 - Tàu của bot chỉ ra khơi khi `reaches()` (`enemy.ts`) nói tới được. Từ lúc bản đồ rộng ra, HQ nằm quá xa mặt nước nên phải tính cả cảng dưới chân HQ; quên chỗ này là cả hạm đội nằm im trong cảng.
+- Bot thiếu chỗ thì `construct()` (`steward.ts`) xây thêm Xưởng Xây Dựng: món nào vừa không tìm được chỗ sẽ nằm trong `cramped`, và khi còn món như vậy thì xưởng đứng đầu danh sách. Xưởng đầu tiên luôn xây trong vài chục giây đầu. Xưởng cạnh cảng không tính, vì nó chỉ mở vùng ở bờ nước.
+- 60 giây đầu mọi việc nhanh gấp đôi: `b.haste` là hệ số đang chạy, `b.wait(việc)` đổi số giây công việc ra giây thật (hiện lên màn hình thì luôn dùng hàm này), `b.stage` là "tuổi" thật của căn cứ mà lịch xây của bot dựa vào. Cả ba tính từ `b.time` nên save không cần thêm trường nào.
 - `intel.ts` chỉ trả về thứ bot **đã kịp nhận ra** (`notice` giây sau khi thấy). Đừng đọc thẳng danh sách quân của người chơi.
 - `hands`, `lookout`, `drill` và vòng suy nghĩ đang dở **không lưu vào save**, mở lại trận thì dựng lại.
 - Đổi cấp công trình thì dùng `raise(a, cấp)` (`combat.ts`), đừng gán `a.tier`: `raise` cộng luôn máu và giáp (`STURDY`). Save cũ không có cờ `sturdy` thì `thaw` tự cộng phần máu còn thiếu.
@@ -53,6 +55,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - 28 bố cục trong `layouts` (`fields.ts`) vẫn viết theo cỡ cũ 162×80. `widen()` kéo hai căn cứ ra cách tâm `OUT` và giãn mọi thứ ở giữa theo; bố cục nào cần khác thì ghi `out`. Sau đó mọi tọa độ mới nhân `SPREAD`. Đừng viết tọa độ thật vào bố cục.
 - Thứ tự: đường (`pave`) → núi (`uplift`) → rừng (`grow`) → đồi, làng, xác xe (`furnish`). Cái sau tự né cái trước; `clips()` giữ trống căn cứ, đường, cứ điểm. Bản đồ cân bằng thì hai nửa tung cùng một bộ xúc xắc: thêm vật gì cũng phải đặt cả hai bên.
 - Màn có biển: xưởng ban đầu phải có đủ mặt nước trong vùng xây (`base()` trong `rules.ts`), không đủ thì đặt sát bờ. Dời căn cứ hay `moorings` thì đếm lại chỗ đặt Xưởng Đóng Tàu và Tháp Nổi.
+- Vùng xây của HQ là sân trước (`COURT` trong `construction.ts`), không phải hình vuông; `spec.zone` của HQ chỉ để báo là có vùng xây. Lúc dàn quân đầu trận `grid.ample` bật lên: cho đặt trong 19×19 ô quanh HQ nhưng cấm vào sân trước. Đặt thêm nhà, tháp, quân có sẵn thì đừng để chúng đứng trong sân.
 - Cây vẽ thành một lưới duy nhất, xếp theo chiều sâu; `Foliage.show()` chỉ vẽ đoạn đang nằm trong khung hình.
 - Đổi bản đồ là phải tăng `EDITION`.
 

@@ -9,8 +9,9 @@ const index = (x: number, z: number) =>
 
 // Seconds before anybody can build again where a building has come down.
 export const RUBBLE_TIME = 3;
-export const OUTSIDE_ZONE = 'Đặt toàn bộ nền trong vùng xây';
+export const OUTSIDE_ZONE = 'Ngoài vùng xây · Cần Xưởng Xây Dựng';
 const OUT_OF_BOUNDS = 'Ngoài biên chiến trường';
+const AMPLE = 9.5*CELL;
 const NEEDS_YARD = 'Cần vùng xây chạm tới mặt nước';
 // Bit 0 and 1 mark each side's zone.
 const OCCUPIED = 4;
@@ -45,17 +46,23 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   return '';
 }
 
-// A 19×19 zone leaves seven rows on each side of the centred 5×5 HQ.
+// A headquarters has a forecourt of 7×3 squares towards the enemy: room for two
+// large buildings or three small ones. Everything after that goes up round
+// yards. One in the middle of the forecourt opens the ground ahead, one at
+// either end the ground on that side of the headquarters.
+type Bounds = { left: number; top: number; right: number; bottom: number };
+const COURT = { wide:7, deep:3 };
+const inside = (r: Bounds, x: number, z: number) => x > r.left && x < r.right && z > r.top && z < r.bottom;
 // Yards still extend outwards, with both edges aligned to the grid.
-function zoneBounds(p: Point, span: number, side: Side, home: Point, hq = false) {
+function zoneBounds(p: Point, span: number, side: Side, home: Point): Bounds {
   const sign = side ? -1 : 1;
   const dx = p.x-home.x, dz = p.z-home.z;
   const odd = Math.round(span/CELL)%2;
-  const xMain = Math.abs(dx) >= Math.abs(dz);
+  const xMain = Math.abs(dx)-3*CELL >= Math.abs(dz);
   const offset = (delta: number, main: boolean) =>
     (Math.sign(delta) || sign) * (main ? 2-odd*.5 : odd*.5) * CELL;
-  const left = p.x + (hq ? 0 : offset(dx,xMain)) - span/2;
-  const top = p.z + (hq ? 0 : offset(dz,!xMain)) - span/2;
+  const left = p.x + offset(dx,xMain) - span/2;
+  const top = p.z + offset(dz,!xMain) - span/2;
   return { left, top, right:left+span, bottom:top+span };
 }
 
@@ -71,6 +78,10 @@ export class ConstructionGrid {
   // Squares under what is left of a building, and until when they stay shut.
   private readonly rubble = new Map<number, number>();
   now = 0;
+  // What stands when a match begins has been planned by people who had all the
+  // time in the world. It goes up all round the headquarters and leaves the
+  // forecourt free.
+  ample = false;
   wreck({x,z,radius}: Actor, until: number) {
     for (const [i,end] of this.rubble) if (end <= this.now) this.rubble.delete(i);
     for (let u = x-radius+half; u < x+radius; u += CELL) for (let v = z-radius+half; v < z+radius; v += CELL) this.rubble.set(index(u,v),until);
@@ -106,19 +117,24 @@ export class ConstructionGrid {
   }
 
   zone(p: Point, span: number, side: Side, hq = false) {
-    return zoneBounds(p,span,side,this.land.field.homes[side ? 1 : 0],hq);
+    return hq ? this.court(p,side) : zoneBounds(p,span,side,this.land.field.homes[side ? 1 : 0]);
   }
+  private court(hq: Point, side: Side): Bounds {
+    const face = this.land.field.facing(side ? 1 : 0), near = hq.x+face*SPECS.hq.radius, far = near+face*COURT.deep*CELL, z = COURT.wide*half;
+    return { left:Math.min(near,far), right:Math.max(near,far), top:hq.z-z, bottom:hq.z+z };
+  }
+  private courts: Bounds[] = [];
 
   rebuild(actors: Actor[]) {
     this.mask.fill(0);
+    this.courts = actors.filter(a => a.kind === 'hq').map(a => this.court(a,a.side));
     for (const a of actors) {
       if (!a.spec.size || a.hp <= 0) continue;
       for (let x = a.x-a.radius+half; x < a.x+a.radius; x += CELL)
         for (let z = a.z-a.radius+half; z < a.z+a.radius; z += CELL)
           this.mask[index(x,z)] |= OCCUPIED;
-      const r = a.spec.zone;
-      if (!r || a.build > 0) continue;
-      const zone = this.zone(a,r,a.side,a.kind === 'hq');
+      if (!a.spec.zone || a.build > 0) continue;
+      const zone = this.ample && a.kind === 'hq' ? { left:a.x-AMPLE, right:a.x+AMPLE, top:a.z-AMPLE, bottom:a.z+AMPLE } : this.zone(a,a.spec.zone,a.side,a.kind === 'hq');
       for (let z=zone.top+half;z<zone.bottom;z+=CELL) for (let x=zone.left+half;x<zone.right;x+=CELL) {
         if (Math.abs(x)+half<=X && Math.abs(z)+half<=Z) this.mask[index(x,z)] |= 1 << a.side;
       }
@@ -132,12 +148,15 @@ export class ConstructionGrid {
     if (!survey) return 'Bản đồ này không có biển';
     if (survey[i]) return survey[i];
     if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
+    if (this.ample && this.reserved(x,z)) return OUTSIDE_ZONE;
     const wait = this.rubble.size ? (this.rubble.get(i) ?? 0)-this.now : 0;
     if (wait > 0) return 'Nền vừa bị phá · chờ '+Math.ceil(wait)+' giây';
     const {clear} = this;
     if (clear && Math.max(0,Math.abs(x-clear.x)-half)**2+Math.max(0,Math.abs(z-clear.z)-half)**2 < 16) return 'Vướng điểm thu thập';
     return this.mask[i] & (1 << side) ? '' : afloat ? NEEDS_YARD : OUTSIDE_ZONE;
   }
+
+  private reserved(x: number, z: number) { return this.courts.some(r => inside(r,x,z)); }
 
   footprintError(side: Side, kind: Base, p: Point) {
     if (kind === 'shipyard' && this.shore && this.land.field.bank(p.x,p.z) > 3) return 'Phải đặt ở mép nước hoặc trên biển';
@@ -147,6 +166,15 @@ export class ConstructionGrid {
       if (error) return error;
     }
     return '';
+  }
+
+  // Whether a yard still finds room in the forecourt once a building of this
+  // kind stands there as well.
+  roomForYard(hq: Actor, kind: Base = 'yard', p: Point = { x:Infinity, z:Infinity }) {
+    const {left,right,top,bottom} = this.court(hq,hq.side), r = SPECS.yard.radius, gap = r+SPECS[kind].radius;
+    for (let x = left+r; x <= right-r+.1; x += CELL) for (let z = top+r; z <= bottom-r+.1; z += CELL)
+      if (!(Math.abs(x-p.x) < gap-.1 && Math.abs(z-p.z) < gap-.1) && !this.footprintError(hq.side,'yard',{x,z})) return true;
+    return false;
   }
 
   // Nearest open foundation outside any build zone, for camps and silos.
@@ -160,7 +188,7 @@ export class ConstructionGrid {
       if (d >= cost) continue;
       let free = true;
       for (let v = z-r+half; free && v < z+r; v += CELL) for (let u = x-r+half; free && u < x+r; u += CELL)
-        free = Math.abs(u)+half <= X && Math.abs(v)+half <= Z && !this.terrain[index(u,v)] && !(this.mask[index(u,v)] & OCCUPIED);
+        free = Math.abs(u)+half <= X && Math.abs(v)+half <= Z && !this.terrain[index(u,v)] && !(this.mask[index(u,v)] & OCCUPIED) && !this.reserved(u,v);
       if (!free || this.land.field.roads.some(road => road.points.some(p => (p.x-x)**2+(p.z-z)**2 < reach))) continue;
       best = {x,z};
       cost = d;

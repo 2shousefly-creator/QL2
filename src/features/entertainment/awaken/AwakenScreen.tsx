@@ -18,7 +18,7 @@ import { Dialogue } from './Dialogue';
 import { Logo } from './Logo';
 import { Insignia } from './Insignia';
 import { Promotion } from './Promotion';
-import { ArmIcon, Controls, Projects, RadarPanel, Squads, Stats } from './Hud';
+import { ArmIcon, Controls, Projects, RadarPanel, Squads, Stats, Support } from './Hud';
 import { GoalIcon, Rise } from './icons';
 import { QuickActions } from './QuickActions';
 import { Management, type Tab } from './Management';
@@ -323,6 +323,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       <Stats cmd={cmd}/>
       <Squads cmd={cmd}/>
       <div className="aw-notes" role="status">
+        <Support cmd={cmd}/>
         {b.time < 6 && <div className="aw-banner"><GoalIcon type={plan.goal.type} size={26}/><span><small>Màn {plan.index+1} · {plan.name}</small><b>{goalText(plan.goal)}</b></span></div>}
         {b.secured && b.time - b.secured.time < 8 && <div className="aw-banner" data-won><Trophy size={28}/><span><small>Sở chỉ huy địch đã sụp đổ · Bạn đã thắng</small><b>Phá nốt {b.works.length} công trình, hoặc thoát bất cứ lúc nào</b></span></div>}
         {b.news.map(n => n.until > b.time && <p key={n.id} className="aw-news"><Rise size={17}/>{n.text}</p>)}

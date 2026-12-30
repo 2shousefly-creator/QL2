@@ -50,12 +50,18 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - Xe quân sự bậc 1, 2 tăng nhẹ (chọn +10%). Tàu bậc 1, 2, 3 tăng mạnh (chọn +40% mọi vũ khí).
   - Mọi công trình trừ HQ: máu và giáp −25%, tính cả Tháp Canh, Lô Cốt, công trình phòng không và siêu vũ khí. Công trình riêng của nhiệm vụ (kho, cổng, bệ phóng cần phá) giữ nguyên vì nhịp màn đã tính theo chúng.
   - Tiêm kích: mọi vũ khí thêm 4 ô tầm bắn.
-  - Đo sau khi đổi, hai bên cùng tổng giá, bãi trống, ít trận nên chỉ là ước lượng: 6 T-90S gặp 22 Javelin thì trước đây Javelin thắng còn 36% quân, nay T-90S thắng còn 44%; 12 B41 gặp 2 AbramsX vẫn thắng nhưng còn 37% thay vì 72%; 24 B41 gặp 5 AbramsX thì từ thắng thành thua. T-90S gặp AbramsX từ kém 31% thành ngang nhau. Tức là **lính bậc 2 không còn là khắc tinh chắc thắng của tăng bậc 3 khi đánh đông**; đã báo người dùng, chưa có yêu cầu chỉnh.
+  - Đo sau khi đổi, hai bên cùng tổng giá, bãi trống, ít trận nên chỉ là ước lượng: 6 T-90S gặp 22 Javelin thì trước đây Javelin thắng còn 36% quân, nay T-90S thắng còn 44%; 12 B41 gặp 2 AbramsX vẫn thắng nhưng còn 37% thay vì 72%; 24 B41 gặp 5 AbramsX thì từ thắng thành thua. T-90S gặp AbramsX từ kém 31% thành ngang nhau. Người dùng thấy lính bậc 2 vẫn áp đảo tăng bậc 3 nên chỉnh tiếp ở V4.8.
+- **Lính bậc 2 khắc tăng bậc 3 vừa phải** (V4.8, người dùng chốt: 22 lính bậc 2 chỉ hạ tối đa 2–3 tăng bậc 3; con số cụ thể do phiên cloud đo rồi chọn): B41 máu 980 → 1.020; Javelin máu 1.000 → 910, hỏa lực 848 → 780. Tăng giữ nguyên. Đo ở bãi trống, 22 lính lao vào một tốp tăng, chưa nghiên cứu rồi tới nghiên cứu mức màn 60, số tăng bị hạ:
+  - 22 Javelin: gặp 6 T-90S hạ 0,5 và 1,8; gặp 5 hạ 1,0 và 2,3; gặp 4 hạ 3,5 và 4,0; gặp 3 thì hạ hết.
+  - 22 B41: gặp 6 AbramsX hạ 1,2 và 0,3; gặp 5 hạ 1,3 và 1,7; gặp 4 hạ 3,2 và 2,5; gặp 3 thì hạ hết.
+  - 4 lính bậc 2 vẫn hạ được 1 tăng lẻ. Trận đánh kiểu này rất dốc: thêm bớt một xe là đổi bên thắng, nên không thể đúng 2–3 chiếc ở mọi cỡ trận.
+- **Giáp Chống Chất Nổ** (V4.8): nội tại của lính bậc 1 và bậc 3 cả hai phe, chịu ít hơn 50% sát thương từ đạn chống tăng của lính bậc 2 địch, để chúng là quân khắc lính bậc 2 vừa rẻ vừa tốt. Đây là ngoại lệ duy nhất của luật "không có hệ số khắc chế", do chính người dùng yêu cầu. Đo cùng tổng giá, phần quân còn lại của bên thắng: Bộ Binh gặp Javelin 70% → 83%; Đặc Công gặp Javelin từ thua 18% thành thắng 77%; USMC gặp B41 56% → 72%; Navy SEAL gặp B41 17% → 57%. Bot cũng biết: thấy lính bậc 2 thì đào tạo thêm lính bậc 1 và 3.
+- **Máy bay bậc 2 và 3** của cả hai phe (V4.8): mọi vũ khí +35%, máu và giáp +10%. Trực thăng bậc 1 không đổi. Đo ở bãi trống: 3 Su-30MK2 gặp 6 M-SHORAD từ thua đậm thành ngang nhau; 3 F-35A thắng 7 ZSU-23-4 gần như không mất gì (V4.7 đã vậy); VU-C2, AC-130J vẫn thua phòng không đánh đông. Để nhịp nhiệm vụ không đổi theo (phiên cloud chọn): màn săn máy bay giảm số phải bắn rơi khoảng 15% (8, 11, 14, 20 còn 7, 9, 12, 17 bên Kháng Chiến; 10, 11, 16, 20 còn 8, 9, 14, 17 bên Liên Đoàn). Màn thủ không chỉnh: 8 màn từ 50 tới 89 chơi trên hai bản thì V4.8 trụ bằng hoặc lâu hơn V4.7, trừ màn 61 Kháng Chiến kém hơn (10 phút xuống 9,4).
 - **Tiêm kích nhận lệnh vào một mục tiêu thì chỉ bắn mục tiêu đó** (V4.7), không bắn thứ gặp dọc đường. Bắn xong mỗi đợt thì bay thẳng qua mục tiêu một đoạn rồi mới vòng rộng quay lại; mục tiêu chết mà không có lệnh mới thì vẫn bay qua rồi lượn trên đó.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
 - **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
-- **Đã bỏ hệ số khắc chế** (V3.0). Khác biệt đến từ giáp, xuyên giáp, tầm bắn, vũ khí phụ, kỹ năng. Đừng dựng lại bảng khắc chế.
+- **Đã bỏ hệ số khắc chế** (V3.0; ngoại lệ duy nhất là Giáp Chống Chất Nổ ở V4.8). Khác biệt đến từ giáp, xuyên giáp, tầm bắn, vũ khí phụ, kỹ năng. Đừng dựng lại bảng khắc chế.
 - Mỗi đơn vị có dáng riêng, **nhìn xa vẫn phân biệt được**, kể cả lính. Bậc 1 nhỏ gọn, bậc 3 hầm hố. Tăng bậc 3 nòng to; AbramsX bề thế; tàu bậc 3 Liên Đoàn to hơn hẳn tàu bậc 2.
 - Máy bay phải có dáng của máy bay có thật. VU-C2 có đuôi chữ V **ngửa lên** gắn thẳng vào thân; kiểu đuôi dốc xuống trên trụ đứng đã bị chê là vô lý.
 - Chi tiết phải hợp lý vật lý: nòng nâng hạ không xuyên qua cabin, pháo tự hành nâng cả khẩu.
@@ -121,6 +127,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Kinh tế và xây dựng (V4.2)
 
+- **Thời Gian Hỗ Trợ Triển Khai** (V4.8): 60 giây đầu trận, tiền kiếm được, tốc độ xây, nâng cấp công trình và đào tạo quân đều **gấp đôi**, cho cả người chơi lẫn bot. Không áp dụng cho hòm tiếp tế, nạp siêu vũ khí, sửa chữa, hồi máu. Trên trận có một thẻ nhỏ đếm ngược, hết giờ tự mất. Mọi con số giây hiện trên màn hình là giây thật.
+- **Quanh HQ chỉ xây được 2–3 công trình khi chưa có Xưởng Xây Dựng** (V4.8). Người dùng yêu cầu giảm 65% diện tích, rồi thấy 11×11 ô vẫn rộng nên chốt theo số công trình. HQ chỉ còn một sân trước 7×3 ô về phía địch: 2 công trình lớn hoặc 3 công trình nhỏ. Chưa có xưởng thì game không cho lấp chỗ trống cuối cùng vừa một xưởng, để người chơi không tự kẹt; xưởng tặng sẵn ở bờ nước xa HQ không được tính là đã có xưởng. Xưởng đặt giữa sân thì mở vùng ra phía trước, đặt ở hai đầu sân thì mở sang hai bên HQ. Căn cứ có sẵn lúc vào trận được đặt quanh HQ, chừa trống sân này. Đã đếm trên 100 màn, hai phe: sân nào cũng trống đủ 21 ô.
 - Tiếp tế cơ bản và theo cấp HQ **giảm một nửa** so với V4.1. Công trình phòng thủ **đắt gấp đôi**. Nghiên cứu thu nhập và tiền từ cứ điểm giữ nguyên.
 - Công trình đang xây, kể cả đang nằm chờ điện, có **máu tối đa bằng 25% lúc hoàn thiện và giáp bằng 0** (V4.5; V4.2 là đủ máu). Thanh máu vẫn bắt đầu ở 100%, xong thì **giữ nguyên phần trăm máu còn lại**. Hết máu lúc đang xây là bị phá. Xây xong mới được hồi máu và sửa. Đang nâng cấp vẫn được hồi máu như thường.
 - Công trình **bị phá** (kể cả đang xây) thì nền đó khóa 3 giây mới xây lại được. Tự phá dỡ thì không khóa.
@@ -208,7 +216,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Bản đồ
 
-- **Rộng thêm 35%** ở V3.5, rồi **thêm 50% diện tích** ở V4.0. Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; HQ chiếm 5×5 ô, vùng xây quanh nó là 19×19 ô. Màn có biển, sông lớn thì cả hai phe phải xây được trên nước. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
+- **Rộng thêm 35%** ở V3.5, rồi **thêm 50% diện tích** ở V4.0. Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; HQ chiếm 5×5 ô, sân trước 7×3 ô để xây (V4.8, xem mục Kinh tế và xây dựng). Màn có biển, sông lớn thì cả hai phe phải xây được trên nước. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
 - Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường; thêm container, nhà kho gỗ, tường rào, cầu gỗ, đá ngầm, đảo nhỏ, xác tàu đắm đúng chỗ của chúng (V4.0).
 - **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh.
 - "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.

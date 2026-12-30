@@ -145,6 +145,12 @@ export const canHit = (a: Actor, b: Actor) => a.kind !== 'super' && (strikes(a.s
 const hunts = (a: Actor, b: Actor) => strikes(a.spec,b) || a.spec.arms.some(w => w.gun !== 'burst' && strikes(w,b));
 export const elevation = (a: Actor) => a.landed ? .16 : altitude(a.kind) + a.lift + a.ground;
 export const aimHeight = (a: Actor) => elevation(a) + a.spec.height * .56;
+// Support for setting up. For the first minute supplies come in, buildings go up
+// and rise a level, and troops are trained at twice the pace, on both sides.
+export const SETUP = 60;
+const HASTE = 2;
+// A yard this close to the headquarters lets the base there go on growing.
+const NEARBY = 14*CELL;
 const team = (): Army => ({ cash: 580, income: HQ_INCOME[0], count: 0, kills: 0, losses: 0 });
 
 export const upgradeOf = (a: Actor) => a.spec.upgrades?.[a.tier - 1];
@@ -329,6 +335,17 @@ export class Battle {
     this.updateVision();
     if (!saved?.whole) this.updateIncome();
   }
+
+  // How much of that minute is left, and how fast work goes at this moment.
+  get support() { return Math.max(0,SETUP-this.time); }
+  get haste() { return this.time <= SETUP+STEP/2 ? HASTE : 1; }
+  // The seconds on the clock that so many seconds of work take from now on.
+  wait(work: number) {
+    const {support} = this;
+    return work <= support*HASTE ? work/HASTE : work-support*(HASTE-1);
+  }
+  // What the clock would show without the support: how far a base has come.
+  get stage() { return this.time+Math.min(this.time,SETUP)*(HASTE-1); }
 
   buildTime(side: Side, kind: Kind) {
     const yards = this.actors.filter(a => a.side === side && a.kind === 'yard' && running(a)).length;
@@ -540,6 +557,10 @@ export class Battle {
     // Dragging the preview through uncharted territory must not report
     // whether a base, river or forest is underneath the pointer.
     if (blocked && !this.explored(p,side)) return 'Không thể xây tại đây';
+    // Filled up to the last plot, the base could never grow again. A yard on a
+    // far shore that came with the mission does nothing for the headquarters.
+    const hq = this.hqs[side];
+    if (!blocked && hq && kind !== 'yard' && !this.actors.some(a => a.kind === 'yard' && a.side === side && alive(a) && dist2(a,hq) < NEARBY**2) && this.grid.roomForYard(hq) && !this.grid.roomForYard(hq,kind,p)) return 'Chừa chỗ cho Xưởng Xây Dựng';
     // One that nobody has found yet must not be given away either.
     if (!blocked && this.supplies.list.some(c => c.known >> side & 1 && dist2(c,p) < (SPECS[kind].radius+1.4)**2)) return 'Vướng hòm tiếp tế';
     return blocked;
@@ -945,7 +966,7 @@ export class Battle {
 
   private produce(a: Actor) {
     const k = a.queue[0];
-    if (!this.working(a) || (a.production += STEP * a.spec.production / 100 * (a.side ? this.enemy.drive : 1)) < SPECS[k].seconds) return;
+    if (!this.working(a) || (a.production += STEP * this.haste * a.spec.production / 100 * (a.side ? this.enemy.drive : 1)) < SPECS[k].seconds) return;
     if (SPECS[k].group === 4) {
       const slot = reserveBay(this,a.side,a);
       if (!slot) return;
@@ -959,7 +980,7 @@ export class Battle {
     const face = this.field.facing(a.side ? 1 : 0);
     // Distribute exits around each factory and prefer the front of the base.
     const home = this.field.homes[a.side ? 1 : 0];
-    const goal = a.rally ?? (a.kind === 'shipyard' ? { x:a.x+Math.sin(a.yaw)*14, z:a.z+Math.cos(a.yaw)*14 } : { x:home.x+face*13, z:home.z });
+    const goal = a.rally ?? (a.kind === 'shipyard' ? { x:a.x+Math.sin(a.yaw)*14, z:a.z+Math.cos(a.yaw)*14 } : { x:home.x+face*26, z:home.z });
     const p = this.vacancy(k,a,a.radius,face,goal);
     if (!p) return;
     const unit = this.spawn(k, a.side, p.x, p.z);
@@ -1709,7 +1730,7 @@ export class Battle {
     this.energize();
     climbRopes(this);
     this.enemy.beat();
-    for (const army of this.armies) army.cash += army.income * STEP / 60;
+    for (const army of this.armies) army.cash += army.income * STEP * this.haste / 60;
     for (const a of this.actors) {
       if (!alive(a)) continue;
       a.oldX = a.x; a.oldZ = a.z;
@@ -1728,13 +1749,13 @@ export class Battle {
       if (a.dark && !a.cast) { if (!a.build) this.recover(a); continue; }
       if (a.build || a.upgrading) {
         if (a.build > 0) {
-          a.build = Math.max(0, a.build - STEP);
+          a.build = Math.max(0, a.build - STEP*this.haste);
           if (!a.build && a.spec.zone) {
             this.grid.rebuild(this.actors);
             if (!a.side) this.notify('Xưởng Xây Dựng sẵn sàng • Vùng xây ' + zoneText(a.spec.zone));
           }
         } else {
-          a.upgrading = Math.max(0, a.upgrading - STEP);
+          a.upgrading = Math.max(0, a.upgrading - STEP*this.haste);
           if (!a.upgrading) {
             raise(a,a.tier+1);
             if (a.kind === 'hq') this.updateIncome();

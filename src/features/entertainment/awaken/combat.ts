@@ -1,6 +1,6 @@
 import {
-  AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOB, LOFT, MINE_GLOW, MINE_RADIUS, ROCKET_SPEED, SHELL_SPEED, SHIP, SPECS, STRIKE_WARNING, VOLLEY_COST, X, Z,
-  afloat, arsenalOf, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
+  AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOB, LOFT, MINE_GLOW, MINE_RADIUS, PADDING, ROCKET_SPEED, SHELL_SPEED, SHIP, SPECS, STRIKE_WARNING, VOLLEY_COST, X, Z,
+  afloat, arsenalOf, bazooka, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, padded, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
 } from './arsenal';
 import type { Leg } from './aviation';
 import type { Rope } from './ropes';
@@ -672,6 +672,7 @@ function resolve(b: Battle, s: Shot) {
     }
     if (direct && u.smoke > b.time && FLAT.has(s.gun)) power *= .5;
     if (u.kind === 't90' && direct && steered(s)) power *= .7;
+    if (bazooka(a.spec) && padded(u.spec)) power *= 1-PADDING;
     hurt(b,u,a,s.damage*power,pierce,strategic ? null : a,above);
     if (a.kind === 'seal') u.lased = b.time+4;
     if (direct && a.spec.group === 4 && !a.returning && !a.landed) a.lastVictim = u;

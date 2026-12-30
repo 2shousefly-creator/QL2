@@ -195,7 +195,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     const bounds = b.grid.zone(p,span,side,hq);
     ctx.strokeStyle = amber;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(v.screenX(bounds.left),v.screenY(bounds.top),span*k,span*k*SIN);
+    ctx.strokeRect(v.screenX(bounds.left),v.screenY(bounds.top),(bounds.right-bounds.left)*k,(bounds.bottom-bounds.top)*k*SIN);
   };
   const name = (x: number, y: number, text: string, color: string, troop = false) => {
     ctx.save();
@@ -395,7 +395,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         ctx.globalAlpha = 1;
       }
       // One that waits for electricity shows only that.
-      if (a.build > 0) { if (!a.side && !(a.dark && a.build >= a.buildTime)) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time); }
+      if (a.build > 0) { if (!a.side && !(a.dark && a.build >= a.buildTime)) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,b.wait(a.build),b.time); }
       else {
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);
@@ -405,7 +405,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           bar(x,y+5,width,a.siege || a.posture > 0 ? a.posture : 1-a.cooldown/a.spec.cycle,amber);
         }
         const job = a.side ? null : progressOf(a);
-        if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,a.upgrading,b.time);
+        if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,b.wait(a.upgrading),b.time);
         else if (a.kind === 'super' && !a.side && !a.cast) {
           if (a.cooldown) bar(x,y-6,width,1-a.cooldown/a.spec.cycle,amber);
           label(x,y-(a.cooldown ? 12 : 6),a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : a.armed ? 'Sẵn sàng' : 'Chưa nạp',a.armed ? amber : '#aeb9c0');

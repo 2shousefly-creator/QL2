@@ -26,7 +26,8 @@ function base(b: Battle, side: 0 | 1) {
   const hq = b.hqs[side] = put('hq',0,0);
   raise(hq,stage);
   raise(put('barracks',0,-10.5),stage);
-  put('tower',13.5,0);
+  // In front of the forecourt, which is left free to build on.
+  put('tower',20,0);
   if (stage > 1) raise(put('factory',0,12),stage-1);
   if (b.field.sea) {
     // A yard by the water makes room for building at sea.
@@ -55,11 +56,11 @@ function base(b: Battle, side: 0 | 1) {
     put('tower',-13.5,0);
     put('tower',0,-16.5);
   }
-  put(units[3],11,-5);
-  put(units[3],13,-8.5);
-  put(units[0],10.5,4.5);
-  put(units[0],9.5,6.5);
-  put(units[0],12,6);
+  put(units[3],20,-6);
+  put(units[3],22,-9.5);
+  put(units[0],19.5,5.5);
+  put(units[0],18.5,7.5);
+  put(units[0],21,7);
 }
 
 // Power stations for whatever stands there, behind the headquarters and some
@@ -189,7 +190,7 @@ function quarters(b: Battle) {
       return p ? [b.spawn(kind,0,p.x,p.z)] : [];
     });
   };
-  return { home, face, build, call, front:{ x:home.x+15*face, z:home.z } };
+  return { home, face, build, call, front:{ x:home.x+26*face, z:home.z } };
 }
 function outfit(b: Battle, gear: Gear) {
   const {field,plan} = b, stage = stageOf(plan.level), units = ROSTER[b.factions[0]], late = stage > 1, {home,face,build,call,front:field2} = quarters(b);
@@ -250,7 +251,7 @@ function lend(b: Battle, star: readonly Unit[]) {
   b.obstacles();
   const slots = [...new Set(star.flatMap(k => LESSONS[k].prey))];
   for (const slot of [...slots,...slots,...slots]) {
-    const kind = units[slot], s = SPECS[kind], at = isShip(kind) ? field.moorings[1] ?? foes : { x:foes.x-14*face, z:foes.z };
+    const kind = units[slot], s = SPECS[kind], at = isShip(kind) ? field.moorings[1] ?? foes : { x:foes.x-24*face, z:foes.z };
     if (s.hq > stage+1 || s.group === 4 || s.qs > left) continue;
     const p = b.vacancy(kind,b.paths.of(kind).snap(at),1,-face);
     if (!p) continue;
@@ -295,6 +296,7 @@ function arm(b: Battle, side: 0 | 1) {
 
 export function deploy(b: Battle) {
   const {goal,plan,field} = b, stage = stageOf(plan.level);
+  b.grid.ample = true;
   for (const army of b.armies) army.cash += (stage-1)*400+b.tempo.cash;
   if (goal.type === 'survive') b.armies[0].cash += 400;
   if (goal.type === 'guard' || goal.type === 'escort') b.armies[0].cash += 200;
@@ -307,11 +309,12 @@ export function deploy(b: Battle) {
   if (plan.star && !plan.raid) lend(b,plan.star);
   if (goal.type === 'final') { arm(b,0); arm(b,1); }
   for (const side of [0,1] as const) wire(b,side,goal.type === 'final' ? 80 : (stage-1)*50);
+  b.grid.ample = false;
   b.obstacles();
   if (enemyBase(b) && b.tempo.guard) {
     // The home guard stands in front of the headquarters.
     const home = field.homes[1];
-    fortify(b,{ x:home.x+9*field.facing(1), z:home.z },[],b.tempo.guns,b.tempo.guard,false);
+    fortify(b,{ x:home.x+22*field.facing(1), z:home.z },[],b.tempo.guns,b.tempo.guard,false);
     b.obstacles();
   }
   if (b.drops) for (let i=0;i<b.tempo.van;i++) {

@@ -165,7 +165,7 @@ claire: Tia sáng tới nơi ngay lập tức, không né được. UAV cháy tr
 me: Còn điểm yếu?
 claire: Máy bay to thì phải chiếu lâu hơn. Và nó yếu trước xe tăng. Đừng để nó đứng một mình.
 --
-claire: Mười chiếc! Và bánh mì của tôi vẫn cháy.
+claire: Tám chiếc! Và bánh mì của tôi vẫn cháy.
 
 # 17 Trạm Nước
 claire: Máy lọc nước của tôi chạy tốt. Miễn là không ai bắn vào nó.
@@ -735,7 +735,7 @@ me: Tao cắt móng tay mỗi tuần.
 claire*: Tôi đi được nửa đường rồi! Laser bắn liên tục được, nhớ thay nhau mà che!
 me: Cô tới nơi an toàn chứ?
 claire*: Tới nơi thì chưa. An toàn thì cũng chưa.
-iris: Mười sáu mục tiêu. Bay sát nhau, không chiếc nào lệch. Không có phi công nào ở đó.
+iris: Mười bốn mục tiêu. Bay sát nhau, không chiếc nào lệch. Không có phi công nào ở đó.
 me: Laser dàn hàng ngang, tên lửa lo mấy chiếc to.
 --
 leo: Đẹp như sao băng ấy. Em ước rồi!

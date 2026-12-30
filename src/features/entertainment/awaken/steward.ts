@@ -68,10 +68,10 @@ export function doctrines(b: Battle) {
 
 // Everything besides the workshops: guns, yards and the last word.
 const WORKS: Record<Style, readonly Shop[]> = {
-  steady: [['yard',1,75],['tower',2,100],['yard',2,185],['bunker',1,215],['sam',1,290],['yard',3,330],['tower',3,390],['bunker',2,470],['sam',2,510],['yard',4,560],['super',1,820]],
-  rush: [['yard',1,120],['tower',2,170],['yard',2,270],['sam',1,330],['bunker',1,420],['yard',3,480],['super',1,1000]],
-  turtle: [['yard',1,25],['tower',2,45],['bunker',1,110],['tower',3,130],['yard',2,150],['sam',1,215],['bunker',2,260],['tower',4,300],['yard',3,330],['sam',2,370],['bunker',3,420],['sam',3,560],['super',1,640]],
-  air: [['yard',1,60],['tower',2,140],['yard',2,240],['sam',1,310],['bunker',1,350],['yard',3,380],['sam',2,470],['super',1,820]],
+  steady: [['yard',1,14],['tower',2,100],['yard',2,140],['bunker',1,215],['sam',1,290],['yard',3,330],['tower',3,390],['bunker',2,470],['sam',2,510],['yard',4,560],['super',1,820]],
+  rush: [['yard',1,20],['tower',2,170],['yard',2,200],['sam',1,330],['bunker',1,420],['yard',3,480],['super',1,1000]],
+  turtle: [['yard',1,10],['tower',2,45],['bunker',1,110],['yard',2,115],['tower',3,130],['sam',1,215],['bunker',2,260],['tower',4,300],['yard',3,330],['sam',2,370],['bunker',3,420],['sam',3,560],['super',1,640]],
+  air: [['yard',1,14],['tower',2,140],['yard',2,150],['sam',1,310],['bunker',1,350],['yard',3,380],['sam',2,470],['super',1,820]],
 };
 const COAST: readonly Shop[] = [['bastion',1,230],['bastion',2,380]];
 // What somebody who has more than he can spend puts up next.
@@ -155,7 +155,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   decide(e);
   const doctrine = doctrines(b)[e.doctrine] ?? doctrines(b)[0], own = b.actors.filter(a => a.side === 1 && ready(a)), army = own.filter(a => a.spec.speed);
   // Its clock runs ahead of the average one, or behind it.
-  const elapsed = b.time*mix(.82,1.3,skill)*ease, level = hq.tier;
+  const elapsed = b.stage*mix(.82,1.3,skill)*ease, level = hq.tier;
   const troops = army.reduce((n,a) => n+(a.guardPost ? 0 : a.spec.qs),0);
   // Somebody is at the gates, or on his way there in numbers.
   const siege = e.intel.threat(hq,48,9), pressed = siege > 300 && siege > force(army.filter(a => dist2(a,hq) < 50**2))*.8;
@@ -188,7 +188,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   }
   // Whoever has the supplies lying about does not wait for the right moment.
   const rich = !!next && index > 2 && team.cash > next[0]+350;
-  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && (level < 3 || rich || troops > Math.min(floor,b.cap(1)*.82)*.75) && b.time*ease > due*(rich || e.starved ? .65 : 1)) {
+  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && (level < 3 || rich || troops > Math.min(floor,b.cap(1)*.82)*.75) && b.stage*ease > due*(rich || e.starved ? .65 : 1)) {
     reserve = next[0];
     if (!b.upgrade(hq)) return did();
   }
@@ -228,13 +228,24 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   const {b} = e, team = b.armies[1], {level} = b.plan, sea = !!b.field.sea, tier = hq.tier, hasty = level > 5 && tier > 1 && !hq.upgrading;
   // The last word is spoken the sooner, the further the campaign has gone.
   const word = mix(1,.5,e.wits.part), works = WORKS[b.plan.style].map(w => w[0] === 'super' ? ['super',1,w[2]*word] as const : w);
-  const list = [...doctrine.shops,...works,...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
+  // The forecourt only has room for the first few buildings. The yard down
+  // by the water makes none for the others, so it does not count.
+  const port = b.field.moorings[1], quay = Number(sea && !!port && own.some(a => a.kind === 'yard' && dist2(a,port) < dist2(a,hq)));
+  const list = [...doctrine.shops,...works.map(w => w[0] === 'yard' && quay ? ['yard',w[1]+quay,w[2]] as const : w),...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
+  // What found no room a moment ago gets another yard to stand by.
+  const tight = [...e.cramped].filter(([kind,until]) => kind !== 'yard' && until > b.time).map(([kind]) => kind), yards = own.filter(a => a.kind === 'yard');
+  if (tight.length && yards.length < 3+tier && !yards.some(a => a.build > 0)) list.unshift(['yard',yards.length+1,0]);
   // Aircraft overhead call for something to bring them down.
   const air = e.intel.sum(a => a.spec.air), cover = b.count(1,'sam');
   if (level > 2 && air > 350*(1+cover*1.6) && cover < 4) list.unshift(['sam',cover+1,0]);
   if (level > 1 && b.time > mix(220,75,Math.min(1,skillOf(e))) && team.cash > mix(1200,650,Math.min(1,skillOf(e)))) list.push(...SPARE);
   const wanted = hunted(e);
-  if (wanted) list.splice(0,list.length,...tier < SPECS[wanted].hq ? [] : seaborne(wanted) ? [['yard',1,0] as const,[wanted,1,0] as const] : [[wanted,1,0] as const]);
+  // The yard has to stand by the time the headquarters allows for the works,
+  // which find no room in the forecourt.
+  if (wanted) {
+    const {hq:needs} = SPECS[wanted], yard = ['yard',1+(seaborne(wanted) ? 0 : quay),0] as const;
+    list.splice(0,list.length,...tier < needs ? tier < needs-1 ? [] : [yard] : [yard,[wanted,1,0] as const]);
+  }
   e.starved = false;
   for (const [kind,count,after] of list) {
     const s = SPECS[kind], gun = s.gun && kind !== 'super';
@@ -246,7 +257,7 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
     if (light !== 'on') return light === 'wait' ? 0 : light;
     if (team.cash < s.cost) return s.cost;
     // Sea works and the yard that makes room for them go to the coast.
-    const mooring = b.field.moorings[1], coast = !!mooring && (seaborne(kind) || kind === 'yard' && !own.some(a => a.kind === 'yard'));
+    const mooring = b.field.moorings[1], coast = !!mooring && (seaborne(kind) || kind === 'yard' && (!yards.length || tight.some(seaborne)));
     const zone = kind === 'yard' && !coast ? profile(kind,b.tech[1].yard,b.factions[1]).zone : 0;
     // Guns go up on the side the player comes from.
     // Every other launcher covers the power stations.

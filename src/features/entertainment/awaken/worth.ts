@@ -4,7 +4,7 @@ import { SPECS, TROOPS, arsenalOf, world, type Kind, type Profile, type Weapon }
 // of the blast alone. For the choice of a target and of what to train, this
 // sums it up for a typical member of each class: men, vehicles, special
 // vehicles, helicopters, fighters, buildings and ships.
-const HP = [640,2300,1900,2700,2150,4200,3400], ARMOR = [13,95,45,42,29,55,90];
+const HP = [640,2300,1900,2880,2365,4200,3400], ARMOR = [13,95,45,45,32,55,90];
 // How many stand close enough together to be caught in the same blast.
 const PACK = [2.4,1.3,1.1,1.1,1,1,1.1];
 

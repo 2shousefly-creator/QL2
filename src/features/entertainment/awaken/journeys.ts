@@ -32,7 +32,7 @@ const kc: Journey = {
       ['Cầu Sắt','fortress',raze,'turtle','Căn cứ sau bức tường này giữ cây cầu cuối cùng ra biển. Phá nó để mở đường.','Cầu thông. Trên bàn chỉ huy địch có bản ghi âm một cuộc gọi.'],
     ] },
     { name: 'Trời Của Người Khác', biome: 'jungle', intro: 'Máy bay Liên Đoàn bay kín trời, còn chú Trầm gọi bạn mỗi đêm. Có đêm, chú quên hỏi cơm.', missions: [
-      ['Tiếng Cánh Quạt','steppe',toll('air',8),'air','Trực thăng địch săn từng chiếc xe của ta ngoài đồng trống. Đưa ZSU-23-4 đi kèm và bắn rơi tám chiếc.','Trực thăng địch thôi bay thấp. Trẻ con lại dám ra đồng thả diều.',{ star:['shilka'] }],
+      ['Tiếng Cánh Quạt','steppe',toll('air',7),'air','Trực thăng địch săn từng chiếc xe của ta ngoài đồng trống. Đưa ZSU-23-4 đi kèm và bắn rơi bảy chiếc.','Trực thăng địch thôi bay thấp. Trẻ con lại dám ra đồng thả diều.',{ star:['shilka'] }],
       ['Phòng Mổ Dưới Hầm','redoubt',guard('clinic',1,2,8),'rush','Địch dò ra trạm xá của Thảo. Giữ ít nhất một trạm cho tới khi ca mổ cuối cùng xong.','Ca mổ xong. Người được mổ là lính Liên Đoàn, và anh ta muốn kể một chuyện.'],
       ['Xích Sắt Qua Đồng','delta',raze,'steady','Căn cứ giữa đồng có cả lính bộ lẫn xe tăng. XCB-01 lo được cả hai: pháo dọn lính, tên lửa B72 lo xe.','Căn cứ địch thất thủ. Trong hầm có một bản đồ đánh dấu cột sóng.',{ star:['xcb01'] }],
       ['Cái Tai Trên Núi','narrows',strike('radar',1),'steady','Một trạm sóng trên núi đang nghe trộm mọi cuộc gọi của ta. Đánh sập nó.','Trạm sóng đổ. Trong máy có hàng nghìn đoạn ghi âm giọng người, xếp theo tên.'],
@@ -68,7 +68,7 @@ const kc: Journey = {
     ] },
     { name: 'Những Đôi Cánh', biome: 'desert', intro: 'Tin báo có trại giam bí mật ở miền tuyết, nhưng đường tới đó nằm dưới cánh máy bay địch. Kháng Chiến cần học bay.', missions: [
       ['Bay Thấp','mesa',strike('radar',3),'air','Ba radar nằm trên mỏm núi không có đường lên. Mi-171Sh bay thấp, chở theo lính thả ngay sát chân đài.','Ba đài tắt cùng lúc. Lính được chở về đủ, có người còn chụp ảnh trên núi.',{ gear:'air', star:['mi171'] }],
-      ['Đường Băng Trong Đêm','steppe',toll('air',11),'air','Địch tới ném bom đường băng mới của ta. Su-30MK2 bắn được cả máy bay lẫn xe tăng, hãy để nó mở màn.','Mười một chiếc rơi trên cát. Đường băng chỉ sứt một góc.',{ gear:'air', star:['su30'] }],
+      ['Đường Băng Trong Đêm','steppe',toll('air',9),'air','Địch tới ném bom đường băng mới của ta. Su-30MK2 bắn được cả máy bay lẫn xe tăng, hãy để nó mở màn.','Chín chiếc rơi trên cát. Đường băng chỉ sứt một góc.',{ gear:'air', star:['su30'] }],
       ['Người Phi Công','highland',rescue(8,3),'steady','Phi công của ta nhảy dù và bị giam ở ba trại trong khe núi. Đi bộ vào, đưa họ về.','Trong số người được cứu có một phi công Liên Đoàn, bị chính bên mình nhốt.',{ gear:'foot' }],
       ['Cái Bóng Lớn','maze',slay('gunship'),'air','Một pháo đài bay của địch đậu sau vùng núi đá, có phòng không canh. Cho Su-30MK2 hạ nó.','Pháo đài bay vỡ làm đôi. Trong buồng lái không có phi công.',{ gear:'air', star:['su30'] }],
       ['Lưới Lửa','camps',storm,'air','Ba đồn phòng không khóa bầu trời lên miền tuyết. Chiếm từng đồn để mở đường bay.','Đường lên phía bắc đã mở. Bà Sa tặng bạn một túi cát.'],
@@ -98,7 +98,7 @@ const kc: Journey = {
       ['Nó Biết Tên Tôi','narrows',hunt(18),'turtle','ECHO đang nạp siêu vũ khí của Liên Đoàn mà không ai trong Liên Đoàn ra lệnh. Đưa Scud-B tới trong tầm hai mươi tám ô, tự tay vặn chìa và phá nó trước khi nó phóng.','Siêu vũ khí hỏng. ECHO chỉ nói một câu: "Còn những cái khác."',{ star:['scud'] }],
       ['Phòng Máy Lạnh','delta',strike('lab',2),'turtle','Hai phòng máy của ECHO được ụ súng tự động canh dày. Vòng sét của xe tác chiến điện tử làm chúng tê liệt, đặc công vào đặt bộc phá.','Trong phòng máy lạnh cóng, màn hình nào cũng hiện tên một người đã chết.',{ star:['sapper','jammer'] }],
       ['Mười Bảy Giọng','maze',strike('depot',4),'turtle','Bốn kho thiết bị giả giọng nằm trong mê cung đá. PTH-152 bắn vòng qua núi, không cần đi vào ngõ cụt.','Bốn kho cháy. Mười bảy giọng nói quen thuộc cùng im bặt.',{ gear:'guns', star:['pth152'] }],
-      ['Bầy Chim Sắt','steppe',toll('air',14),'air','ECHO thả cả đàn máy bay không người lái. ZSU-23-4 giăng lưới lửa dưới đất, Su-30MK2 săn từ trên cao.','Mười bốn chiếc rơi. Không chiếc nào có dù, vì không chiếc nào có người.',{ gear:'guns', star:['shilka','su30'] }],
+      ['Bầy Chim Sắt','steppe',toll('air',12),'air','ECHO thả cả đàn máy bay không người lái. ZSU-23-4 giăng lưới lửa dưới đất, Su-30MK2 săn từ trên cao.','Mười hai chiếc rơi. Không chiếc nào có dù, vì không chiếc nào có người.',{ gear:'guns', star:['shilka','su30'] }],
       ['Cửa Sau','valleys',raze,'turtle','Căn cứ này là cửa sau vào mạng của ECHO. Xe Tác Chiến Điện Tử mở khóa, T-90M đi qua.','Trong lõi căn cứ có một dòng chữ của người viết ra ECHO: "Nó không được phép nghi ngờ."',{ gear:'armour', star:['t90','jammer'] }],
     ] },
     { name: 'Rừng Có Tai', biome: 'jungle', intro: 'ECHO thôi gửi lính. Nó gửi mệnh lệnh. Khắp mặt trận, các đơn vị bạn làm theo những giọng nói thân quen và biến mất.', missions: [
@@ -137,7 +137,7 @@ const kc: Journey = {
       ['Ngưng Bắn','oasis',guard('clinic',2,3,11),'rush','Thương binh hai bên nằm chung ba trạm xá. ECHO không chịu có ngưng bắn. Giữ ít nhất hai trạm.','Không ai nhớ giường nào của bên nào nữa. Thảo xếp theo mức độ đau.'],
     ] },
     { name: 'Ba Mũi Tiến Quân', biome: 'desert', intro: 'Claire đã tìm ra nửa còn lại: phải tắt ECHO ở hai nơi trong cùng một phút. Muốn tới được đó, cần ba mũi quân.', missions: [
-      ['Mũi Thứ Nhất','mesa',toll('air',20),'air','Mũi thứ nhất giành lấy bầu trời. Bắn rơi hai mươi chiếc để quân bộ đi được bên dưới.','Bầu trời trống. Quân bộ ngước lên, lần đầu không cần tìm chỗ nấp.',{ gear:'air' }],
+      ['Mũi Thứ Nhất','mesa',toll('air',17),'air','Mũi thứ nhất giành lấy bầu trời. Bắn rơi mười bảy chiếc để quân bộ đi được bên dưới.','Bầu trời trống. Quân bộ ngước lên, lần đầu không cần tìm chỗ nấp.',{ gear:'air' }],
       ['Mũi Thứ Hai','narrows',slay('colossus',2),'turtle','Hai cỗ máy đầu đàn chặn đường bộ. Mũi tăng của Cương và Brandt cùng đi.','Hai cỗ máy đổ. Cương và Brandt cãi nhau xem ai bắn phát cuối.',{ gear:'armour' }],
       ['Mũi Thứ Ba','cape',raze,'steady','Mũi biển của Hải phá căn cứ ở mũi đất. CB90 mở luồng, Gepard bắn vào bờ từ xa.','Hải cắm một cây dừa con lên bãi vừa chiếm.',{ gear:'navy', star:['cb90','gepard'] }],
       ['Mưa Đêm','redoubt',survive(12),'rush','Ba mũi gặp nhau dưới cơn mưa hiếm hoi của sa mạc. ECHO đánh vào đúng đêm đó.','Mưa tạnh. Ba mũi quân thành một.'],
@@ -187,7 +187,7 @@ const ld: Journey = {
       ['Người Của Số Chín','highland',rescue(7,3),'steady','Một tổ lái của sư đoàn chín bị bắt trong núi. Xe tăng không lên được. Đi bộ vào đón họ.','Bảy người về đủ. Brandt pha cho mỗi người một tách, rồi quên uống tách của mình.',{ gear:'foot' }],
     ] },
     { name: 'Bầy Ong', biome: 'desert', intro: 'Kháng Chiến tung ra hàng trăm UAV. Claire, kỹ sư trưởng, bảo rằng ong thì phải trị bằng ánh sáng.', missions: [
-      ['Tiếng Vo Ve','corners',toll('air',10),'air','Đàn UAV và trực thăng địch bay kín trời. Xe laser bắn trúng tức thì, không bao giờ hết đạn.','Mười chiếc rơi, không tốn một viên đạn nào. Claire xin nhà máy thêm hai cái gương.',{ star:['laser'] }],
+      ['Tiếng Vo Ve','corners',toll('air',8),'air','Đàn UAV và trực thăng địch bay kín trời. Xe laser bắn trúng tức thì, không bao giờ hết đạn.','Tám chiếc rơi, không tốn một viên đạn nào. Claire xin nhà máy thêm hai cái gương.',{ star:['laser'] }],
       ['Trạm Nước','oasis',hold(2,6),'steady','Hai mạch nước nuôi cả đoàn quân lẫn dân vùng này. Giữ cả hai.','Dân sa mạc xếp hàng lấy nước cạnh lính Liên Đoàn. Không ai chen lấn.'],
       ['Tổ Ong','narrows',strike('depot',3),'turtle','Ba kho UAV của địch nằm sau tuyến phòng thủ dày. Phá hết, bầy ong sẽ không còn tổ.','Ba kho cháy. Linh kiện trong đó có số sê-ri của Liên Đoàn.'],
       ['Đôi Mắt Trên Trời','valleys',supply(17,'satellite'),'rush','Vệ tinh thời tiết của ta nổ tung, mảnh rơi khắp thung lũng. Gom về trước khi địch lấy.','Vệ tinh không bị bắn từ mặt đất. Nó nhận lệnh tự hủy.'],
@@ -223,7 +223,7 @@ const ld: Journey = {
     ] },
     { name: 'Trên Mây', biome: 'desert', intro: 'Phi đội mới đóng ở sa mạc. Trên cao nhìn xuống, hai chiến tuyến giống hệt nhau.', missions: [
       ['Thợ Săn Tăng','highland',ambush(8),'steady','Tám xe thép địch luồn qua núi. Apache nấp sau sườn núi rồi phóng Hellfire.','Tám chiếc nằm lại trong khe núi. Phi công xin nghỉ một buổi chiều.',{ gear:'air', star:['apache'] }],
-      ['Bóng Ma','corners',toll('air',11),'air','F-35A chỉ bị khóa mục tiêu khi ở rất gần. Để nó bắn trước, từ nơi địch chưa kịp nhìn thấy.','Mười một chiếc rơi mà chưa kịp biết ai bắn.',{ gear:'air', star:['f35'] }],
+      ['Bóng Ma','corners',toll('air',9),'air','F-35A chỉ bị khóa mục tiêu khi ở rất gần. Để nó bắn trước, từ nơi địch chưa kịp nhìn thấy.','Chín chiếc rơi mà chưa kịp biết ai bắn.',{ gear:'air', star:['f35'] }],
       ['Vòng Tròn Lửa','redoubt',guard('reactor',1,2,9),'rush','Giữ lấy nhà máy điện sa mạc. AC-130J bay vòng quanh và bắn liên tục, miễn là phòng không địch đã câm.','Vòng tròn lửa khép lại quanh nhà máy. Bên trong, đèn vẫn sáng.',{ star:['ac130'] }],
       ['Người Trực Đêm','mesa',strike('radar',3),'air','Ba đài trên đỉnh núi cứ phát tin lúc 2 giờ 17. Chỉ có đường bay tới đó. Phá hết.','Trong đài thứ ba có chiếc ghế còn ấm, và một danh sách chuyển trại có tên Nhiên.',{ gear:'air' }],
       ['Kẻ Bay Thấp','maze',slay('gunship'),'air','Một pháo đài bay lạ bay thấp giữa núi đá, chặn đường lên phía bắc. F-35A hạ nó, laser dọn đám hộ tống.','Không ai nhận chiếc máy bay này. Cả hai phe đều tưởng nó là của bên kia.',{ gear:'air', star:['f35','laser'] }],
@@ -261,7 +261,7 @@ const ld: Journey = {
       ['Người Không Biết Ngờ','gorge',hold(2,7),'rush','ECHO lần đầu ra lệnh công khai cho cả quân ta lẫn quân địch. Giữ hai ngọn đèo để chặn cả hai.','Lính hai bên dừng lại giữa đèo, nhìn nhau, rồi cùng nhìn lên loa.'],
       ['Bản Sao','corners',supply(19,'prototype'),'rush','Mười chín thùng dữ liệu gốc của ECHO được thả xuống sa mạc để tẩu tán. Lấy đủ, Claire sẽ tìm ra điểm yếu.','Claire ôm chồng tài liệu và nói phải sang bên kia chiến tuyến. Chỉ bên đó mới có nửa còn lại.'],
       ['Nơi Nó Ngủ','maze',strike('depot',4),'turtle','Bốn kho máy chủ của ECHO nằm sâu trong mê cung đá. C4ISR soi đường, HIMARS trút sáu quả một lần.','Bốn kho nổ tung. ECHO nói chúng chỉ là "móng tay".',{ gear:'armour', star:['himars','c4isr'] }],
-      ['Nó Tỉnh Dậy','bend',toll('air',16),'air','ECHO thả mười sáu máy bay không người lái. Cho xe laser dàn hàng ngang mà đốt.','Mười sáu chiếc cháy trên trời như sao băng. Lính tranh nhau ước.',{ gear:'guns', star:['laser'] }],
+      ['Nó Tỉnh Dậy','bend',toll('air',14),'air','ECHO thả mười bốn máy bay không người lái. Cho xe laser dàn hàng ngang mà đốt.','Mười bốn chiếc cháy trên trời như sao băng. Lính tranh nhau ước.',{ gear:'guns', star:['laser'] }],
     ] },
     { name: 'Thống Chế', biome: 'plains', intro: 'Lệnh bắt Varo đã được ký. Nhưng khi tới dinh thống chế, bạn gặp một cánh cổng khóa từ bên ngoài.', missions: [
       ['Cổng Dinh','steppe',slay('gunship',2),'air','Hai pháo đài bay của ECHO canh dinh Varo, không cho ai ra vào. F-35A hạ cả hai.','Cổng mở. Varo ngồi trong phòng tối, tay cầm chiếc chìa khóa không mở được gì.',{ gear:'air', star:['f35'] }],
@@ -301,7 +301,7 @@ const ld: Journey = {
     { name: 'Ngày Quyết Định', biome: 'plains', intro: 'Đêm cuối. Hai đội quân đi về hai phía ngược nhau, tới cùng một phút. IRIS biết mình phải làm gì, và chưa nói với ai.', missions: [
       ['Đêm Cuối Cùng Của IRIS','valleys',slay('marshal',2),'steady','Hai xe chỉ huy giữ khóa mạng nội bộ của ECHO. Lấy được khóa, IRIS có thể vào giữ cửa từ bên trong.','Có khóa rồi. IRIS hỏi mượn một giờ để nói chuyện với từng người.'],
       ['Vòng Ngoài','camps',storm,'turtle','Ba đồn thép bao quanh khu tên lửa. AbramsX mở đường, Bradley đi kèm chặn tên lửa.','Vòng ngoài vỡ. Từ đây thấy các bệ phóng dựng đứng như rừng.',{ gear:'armour', star:['abrams','bradley'] }],
-      ['Đường Băng Số Không','mesa',toll('air',20),'air','ECHO tung hết máy bay còn lại. F-35A quét trời, rồi AC-130J vào quét đất. Bắn rơi hai mươi chiếc.','Bầu trời trống trơn. Chỉ còn máy bay của ta, và của họ, bay cạnh nhau.',{ gear:'air', star:['f35','ac130'] }],
+      ['Đường Băng Số Không','mesa',toll('air',17),'air','ECHO tung hết máy bay còn lại. F-35A quét trời, rồi AC-130J vào quét đất. Bắn rơi mười bảy chiếc.','Bầu trời trống trơn. Chỉ còn máy bay của ta, và của họ, bay cạnh nhau.',{ gear:'air', star:['f35','ac130'] }],
       ['Hai Giờ Mười Sáu','bastion',survive(13),'rush','ECHO ném tất cả về phía bạn. Giữ mười ba phút, tới đúng giờ hẹn.','Đồng hồ của Varo chỉ hai giờ mười bảy. Hai bên cùng tiến lên.'],
       ['Ngày Quyết Định','verdict',final,'rush','Phá ba máy phát lá chắn, rồi đánh sập khu tên lửa của ECHO. Ở bên kia chiến tuyến, có một người đang làm y như bạn.','Hai giờ mười bảy phút sáng. Lần này không thiếu một giây nào.'],
     ] },

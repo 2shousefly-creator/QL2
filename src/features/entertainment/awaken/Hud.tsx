@@ -8,7 +8,7 @@ import {
   brief,
 } from './arsenal';
 import { canCease } from './aviation';
-import { alive, demandOf, productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, supplyOf, upgradeOf, type Actor } from './battle';
+import { alive, demandOf, productionLeft, ready, repairWait, REPAIR_COST, requiredHQ, SETUP, supplyOf, upgradeOf, type Actor } from './battle';
 import { hqIncome } from './career';
 import { STURDY, loaded, rangeOf, skillName } from './combat';
 import type { Commander } from './commander';
@@ -28,12 +28,21 @@ export function Stats({ cmd }: Props) {
   const {b} = cmd, team = b.armies[0], base = !!b.hqs[0];
   const used = b.reserved(0), cap = b.cap(0), power = b.energy[0];
   return <div className="aw-stats">
-    {base && <span title="Tiếp tế, và thu nhập mỗi phút"><Ingot/>{Math.floor(team.cash)}<small>+{team.income}</small></span>}
+    {base && <span title="Tiếp tế, và thu nhập mỗi phút"><Ingot/>{Math.floor(team.cash)}<small data-fast={b.haste > 1 || undefined}>+{team.income*b.haste}</small></span>}
     {base && <span className="aw-power" data-full={power.used > power.max || undefined} title="Điện đang dùng trên điện tối đa"><Bolt/>{power.used}/{power.max}</span>}
     {base ? <span data-full={used >= cap || undefined} title="Quân số"><Force/>{used}/{cap}</span> :
       <span title="Đơn vị"><Force/>{b.actors.filter(a => !a.side && a.spec.gun && a.spec.speed).length}</span>}
     <span title="Thời gian"><Dial/>{timer(b.time)}</span>
     <TaskButton cmd={cmd}/>
+  </div>;
+}
+
+// The first minute, in which everything at home goes twice as fast.
+export function Support({ cmd }: Props) {
+  const {b} = cmd;
+  if (!b.support || !b.hqs[0]) return null;
+  return <div className="aw-support" aria-live="off" style={gauge(b.support/SETUP)} title="Tiếp tế, xây dựng, nâng cấp và sản xuất nhanh gấp đôi">
+    <Rise size={15}/><span>Thời Gian Hỗ Trợ Triển Khai</span><em>×2</em><b>{Math.ceil(b.support)}s</b>
   </div>;
 }
 
@@ -147,7 +156,7 @@ function Train({ cmd }: Props) {
     aria-label={first ? `Đào tạo, ${total} quân đang chờ` : 'Đào tạo'} onClick={() => cmd.toggle('train')}>
     <Enlist/><span className="aw-name">Đào tạo</span>
     {first && kind && <>
-      <b>{total}</b><small>{brief(productionLeft(first))}</small>
+      <b>{total}</b><small>{brief(cmd.b.wait(productionLeft(first)))}</small>
       <progress max={SPECS[kind].seconds} value={Math.min(first.production,SPECS[kind].seconds)}/>
     </>}
   </button>;
@@ -205,7 +214,7 @@ function BuildTray({ cmd }: Props) {
           <b>{name}</b>
           <span className="aw-price"><span data-poor={poor || undefined}><Ingot size={14}/>{cost}</span>
             {k === 'power' ? <span data-gain><Bolt size={14}/>+{b.blueprint(k).power}</span> : draw > 0 && <span data-poor={dim || undefined}><Bolt size={14}/>{draw}</span>}
-            <span className="aw-secs"><Dial size={14}/>{brief(Math.round(b.buildTime(0,k)))}</span></span>
+            <span className="aw-secs"><Dial size={14}/>{brief(Math.round(b.wait(b.buildTime(0,k))))}</span></span>
         </button>;
       })}
     </Shelf>
@@ -243,7 +252,7 @@ function UpgradeTray({ cmd }: Props) {
         const state = busy ? 'busy' : !lock ? 'ready' : lean ? 'poor' : 'shut';
         return <button key={a.id} className="aw-lift" data-state={state} aria-disabled={!busy && !!lock}
           aria-label={busy ? `${a.spec.name} đang nâng lên cấp ${a.tier+1}, còn ${Math.ceil(a.upgrading)} giây` :
-            `Nâng ${a.spec.name} từ cấp ${a.tier} lên cấp ${a.tier+1}, ${cost} tiếp tế${more ? `, thêm ${more} điện` : ''}, ${seconds} giây. ${lock}`}
+            `Nâng ${a.spec.name} từ cấp ${a.tier} lên cấp ${a.tier+1}, ${cost} tiếp tế${more ? `, thêm ${more} điện` : ''}, ${Math.ceil(b.wait(seconds))} giây. ${lock}`}
           onClick={() => {
             if (busy) cmd.look(a); else b.notify(b.upgrade(a) || 'Đang nâng cấp ' + a.spec.name);
             cmd.refresh();
@@ -254,9 +263,9 @@ function UpgradeTray({ cmd }: Props) {
           </span></span>
           <Gains cmd={cmd} a={a}/>
           <span className="aw-lift-foot">
-            {busy ? <><progress className="aw-gold" max={seconds} value={seconds-a.upgrading}/><span><Dial/>Còn {brief(a.upgrading)}</span></> :
+            {busy ? <><progress className="aw-gold" max={seconds} value={seconds-a.upgrading}/><span><Dial/>Còn {brief(b.wait(a.upgrading))}</span></> :
               state === 'shut' ? <span><Lock/>{lock}</span> :
-              <><span data-poor={poor || undefined}><Ingot size={14}/>{cost}</span>{more > 0 && <span data-poor={dim || undefined}><Bolt size={14}/>+{more}</span>}<span><Dial/>{brief(seconds)}</span></>}
+              <><span data-poor={poor || undefined}><Ingot size={14}/>{cost}</span>{more > 0 && <span data-poor={dim || undefined}><Bolt size={14}/>+{more}</span>}<span><Dial/>{brief(b.wait(seconds))}</span></>}
           </span>
         </button>;
       })}
@@ -274,7 +283,7 @@ function TrainTray({ cmd }: Props) {
       const k = a.queue[0], {seconds} = SPECS[k];
       return <button key={a.id} data-paused={a.upgrading > 0 || a.dark || undefined} aria-label={`Tới ${a.spec.name}, đang đào tạo ${SPECS[k].name}, ${a.queue.length} quân trong hàng`}
         onClick={() => { cmd.select([a]); cmd.look(a); }}>
-        <Portrait kind={k} faction={a.faction}/><b>{a.queue.length}</b><small>{brief(productionLeft(a))}</small>
+        <Portrait kind={k} faction={a.faction}/><b>{a.queue.length}</b><small>{brief(cmd.b.wait(productionLeft(a)))}</small>
         <progress className="aw-gold" max={seconds} value={Math.min(a.production,seconds)}/>
       </button>;
     })}
@@ -385,7 +394,7 @@ function Around({ cmd, a }: Props & { a: Actor }) {
         a.upgrading > 0 && job && <progress className="aw-gold" aria-label="Tiến độ" max={job[1]} value={job[1]-a.upgrading}/>}
       {a.kind === 'hq' && done && <small><Ingot size={12}/>+{hqIncome(s,a.tier)}<Force size={12}/>{b.cap(0)}<Bolt size={12}/>+{supply}</small>}
       {a.dark ? <small className="aw-dark"><Bolt size={12}/>Thiếu điện</small> : a.kind === 'power' ? <small><Bolt size={12}/>+{s.power}</small> : draw > 0 && done && !a.upgrading && <small><Bolt size={12}/>{draw}</small>}
-      {(a.build > 0 || a.upgrading > 0) && <small>{brief(a.build || a.upgrading)}</small>}
+      {(a.build > 0 || a.upgrading > 0) && <small>{brief(cmd.b.wait(a.build || a.upgrading))}</small>}
       {a.armed && a.cooldown > 0 && !a.side && <div className="aw-queue"><button aria-label={`Hủy nạp ${WARHEAD.name[a.faction]}, hoàn ${WARHEAD.cost} tiếp tế và ${WARHEAD.qs} QS`}
         onClick={() => cmd.unload(a)}>
         <Round faction={a.faction}/><X/><progress className="aw-gold" max={s.cycle} value={s.cycle-a.cooldown}/></button><small>{brief(a.cooldown)}</small></div>}
@@ -552,7 +561,7 @@ export function Projects({ cmd }: Props) {
       onClick={() => cmd.look(a)}>
       <span><Portrait kind={a.kind} faction={a.faction} bare/></span>
       <svg className="aw-rim" viewBox="0 0 42 50" aria-hidden="true"><path d={RIM}/><path d={RIM} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1-part}/></svg>
-      <b>{a.dark ? <Bolt size={13}/> : <i>{a.tier+1}</i>}{brief(a.upgrading)}</b>
+      <b>{a.dark ? <Bolt size={13}/> : <i>{a.tier+1}</i>}{brief(cmd.b.wait(a.upgrading))}</b>
     </button>;
   })}{list.length > 6 && <em>+{list.length-6}</em>}</div>;
 }
