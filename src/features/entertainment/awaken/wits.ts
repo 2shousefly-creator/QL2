@@ -45,7 +45,7 @@ export function witsOf({plan:{index,level}}: Battle): Wits {
     // game, to about a hundred, somebody very good at it.
     hand: mix(1.2,.4,Math.sqrt(part)), look: mix(1.5,.4,Math.sqrt(part)), notice: mix(2.6,.6,Math.sqrt(part)), care: mix(6,1.3,Math.sqrt(part)),
     // The first two missions are there to learn the game in.
-    cars: index < 2 ? 0 : 1+Math.floor(part*3.3), crews: 1+Math.floor(part*3.3), walk: 80+part*110,
+    cars: index < 2 ? 0 : 2+Math.floor(part*2.6), crews: 1+Math.floor(part*3.3), walk: 80+part*110,
     focus: index < 4 ? 0 : 5+after(.04)*9, marks: 1+Math.floor(part*2.2),
     mercy: index < 14 ? 0 : .16+after(.14)*.2,
     alarm: index < 8 ? Infinity : mix(5.5,1.6,after(.08)),

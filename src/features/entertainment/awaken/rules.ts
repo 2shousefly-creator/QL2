@@ -244,9 +244,12 @@ function lend(b: Battle, star: readonly Unit[]) {
   }
   const foe = b.hqs[1], units = ROSTER[b.factions[1]], foes = foe ? field.homes[1] : null;
   if (!foes) return;
-  let left = 5+stage*2;
+  // Half of what the player has been lent, as neither side earns enough to
+  // make up for a bad start in a hurry any more.
+  let left = Math.max(5+stage*2,b.actors.reduce((n,a) => n+(a.guest && !a.side ? a.spec.qs : 0),0)*.5);
   b.obstacles();
-  for (const slot of [...new Set(star.flatMap(k => LESSONS[k].prey))]) {
+  const slots = [...new Set(star.flatMap(k => LESSONS[k].prey))];
+  for (const slot of [...slots,...slots,...slots]) {
     const kind = units[slot], s = SPECS[kind], at = isShip(kind) ? field.moorings[1] ?? foes : { x:foes.x-14*face, z:foes.z };
     if (s.hq > stage+1 || s.group === 4 || s.qs > left) continue;
     const p = b.vacancy(kind,b.paths.of(kind).snap(at),1,-face);

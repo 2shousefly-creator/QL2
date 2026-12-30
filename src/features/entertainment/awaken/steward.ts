@@ -1,4 +1,4 @@
-import { ROSTER, SPECS, WARHEAD, clamp, dist2, drawOf, limitOf, seaborne, type Base, type Point, type Unit } from './arsenal';
+import { ROSTER, SPECS, WARHEAD, clamp, dist2, drawOf, isShip, limitOf, seaborne, type Base, type Point, type Unit } from './arsenal';
 import { REPAIR_COST, alive, lifeOf, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor, type Battle } from './battle';
 import { profile } from './career';
 import type { Enemy, Tactic } from './enemy';
@@ -139,6 +139,15 @@ function electrify(e: Enemy, hq: Actor, more: number): Supply {
   return 'full';
 }
 
+// The works it has to have where the mission is about its aircraft or its
+// ships, as long as it has none and nobody would shoot them down at once. The
+// first shipyard is early enough as it is.
+const hunted = ({b,cramped,intel}: Enemy): Base | null => {
+  if (b.goal.type !== 'toll') return null;
+  const kind: Base = b.goal.prey === 'air' ? 'airfield' : 'shipyard', port = b.field.moorings[1];
+  return b.count(1,kind) || b.time < (cramped.get(kind) ?? 0) || kind === 'shipyard' && (b.time < 240 || port && intel.threat(port,40) > 300) ? null : kind;
+};
+
 // One round of housekeeping: mend, fill the ranks, invest, and keep the
 // workshops busy with what is left.
 export function* manage(e: Enemy, hq: Actor): Generator<void> {
@@ -165,11 +174,11 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   // An army comes before everything that pays off later, and it has to grow
   // with the match, and with the one the scouts have seen.
   const crowd = e.intel.troops.reduce((n,{a}) => n+a.spec.qs,0), match = level > 1 ? crowd*mix(.45,.95,Math.min(1,skill)) : 0;
-  // Somebody who keeps losing his men would fill the ranks for ever and never
-  // get beyond the second tier. Long overdue, the headquarters gets its share.
-  const next = upgradeOf(hq), due = LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill);
-  const stuck = next && level < b.tempo.summit && !hq.upgrading ? clamp((b.time*ease-due*1.25-70)/90,0,1) : 0;
-  const floor = (1-stuck*.45)*Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),8+b.time/mix(24,7.5,skill)),Math.min(match,16+b.time/6))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
+  // Whoever is hunted for his aircraft has to have some: that comes before
+  // everything else, or the player waits half the match for the first one.
+  const flight = !!hunted(e);
+  const next = upgradeOf(hq), due = flight ? level*4 : LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill);
+  const floor = (flight ? .4 : 1)*Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),8+b.time/mix(24,7.5,skill)),Math.min(match,16+b.time/6))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
   if ((pressed || b.time > 30 && troops < Math.min(floor,b.cap(1)*.82))) { const {cash} = team; if (recruit(e,own,doctrine,0,pressed)) { if (team.cash < cash) did(); return; } }
   // A shot for the superweapon is worth waiting for once there is an army.
   const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed && !a.dark);
@@ -199,10 +208,10 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
     reserve = upgradeOf(shop)![0];
     return false;
   };
-  if (improve(true)) return;
+  if (!flight && improve(true)) return;
   if (!reserve) reserve = construct(e,hq,own,doctrine,elapsed);
   if (reserve < 0) return did();
-  if (improve(false)) return;
+  if (!flight && improve(false)) return;
   // Nobody saves up while the workshops stand idle for want of a few coins.
   for (let i = 0; i < 3+tech; i++) {
     const {cash} = team;
@@ -224,6 +233,8 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   const air = e.intel.sum(a => a.spec.air), cover = b.count(1,'sam');
   if (level > 2 && air > 350*(1+cover*1.6) && cover < 4) list.unshift(['sam',cover+1,0]);
   if (level > 1 && b.time > mix(220,75,Math.min(1,skillOf(e))) && team.cash > mix(1200,650,Math.min(1,skillOf(e)))) list.push(...SPARE);
+  const wanted = hunted(e);
+  if (wanted) list.splice(0,list.length,...tier < SPECS[wanted].hq ? [] : seaborne(wanted) ? [['yard',1,0] as const,[wanted,1,0] as const] : [[wanted,1,0] as const]);
   e.starved = false;
   for (const [kind,count,after] of list) {
     const s = SPECS[kind], gun = s.gun && kind !== 'super';
@@ -277,6 +288,13 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   // The first troops of each kind keep any doctrine moving before the works
   // for the others stand. Riflemen are no use to an island base.
   menu.push(...b.paths.linked ? [1,3,0] : [12,9]);
+  // Where the player has to bring down so many of them, more than half of what
+  // it trains is of that kind. Otherwise he waits for them.
+  const {goal} = b;
+  if (goal.type === 'toll') {
+    const wanted = (k: Unit) => goal.prey === 'air' ? !!SPECS[k].air : isShip(k), men = own.filter(a => a.spec.qs && a.spec.speed);
+    if (men.filter(a => wanted(a.kind)).length < men.length*.6) menu.sort((p,q) => Number(wanted(kinds[q]))-Number(wanted(kinds[p])));
+  }
   const quarters = b.cap(1)-(own.some(a => a.kind === 'super' && a !== b.prize && !a.armed) ? WARHEAD.qs : 0);
   const last = finisher(e);
   for (const place of menu) {

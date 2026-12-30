@@ -165,7 +165,7 @@ claire: Tia sáng tới nơi ngay lập tức, không né được. UAV cháy tr
 me: Còn điểm yếu?
 claire: Máy bay to thì phải chiếu lâu hơn. Và nó yếu trước xe tăng. Đừng để nó đứng một mình.
 --
-claire: Mười hai chiếc! Và bánh mì của tôi vẫn cháy.
+claire: Mười chiếc! Và bánh mì của tôi vẫn cháy.
 
 # 17 Trạm Nước
 claire: Máy lọc nước của tôi chạy tốt. Miễn là không ai bắn vào nó.
@@ -225,7 +225,7 @@ iris: Hệ thống Aegis bắn hạ một tên lửa mỗi sáu giây. Hai chi�
 me: Vậy cho Burke đi thành cặp, che cho tàu nhỏ.
 sigrid: Học nhanh đấy.
 --
-sigrid: Mười. Hạ xuồng cứu sinh.
+sigrid: Tám. Hạ xuồng cứu sinh.
 me: Đô đốc cứu cả lính địch à?
 sigrid: Biển không có phe.
 
@@ -735,7 +735,7 @@ me: Tao cắt móng tay mỗi tuần.
 claire*: Tôi đi được nửa đường rồi! Laser bắn liên tục được, nhớ thay nhau mà che!
 me: Cô tới nơi an toàn chứ?
 claire*: Tới nơi thì chưa. An toàn thì cũng chưa.
-iris: Hai mươi mục tiêu. Bay sát nhau, không chiếc nào lệch. Không có phi công nào ở đó.
+iris: Mười sáu mục tiêu. Bay sát nhau, không chiếc nào lệch. Không có phi công nào ở đó.
 me: Laser dàn hàng ngang, tên lửa lo mấy chiếc to.
 --
 leo: Đẹp như sao băng ấy. Em ước rồi!
@@ -1023,7 +1023,7 @@ me: AbramsX quay mặt vào đồn, Bradley theo sát. Từng đồn một.
 leo: Em thấy khu tên lửa rồi. Nhiều bệ phóng quá. Một cái trong đó là bệ số hai.
 
 # 98 Đường Băng Số Không
-iris: Hai mươi sáu mục tiêu. Tôi nhận thêm sáu máy bay ở phía tây. Su-30. Của Kháng Chiến.
+iris: Hai mươi mục tiêu. Tôi nhận thêm sáu máy bay ở phía tây. Su-30. Của Kháng Chiến.
 me: Họ tới đánh mình?
 iris: Họ hỏi có cần giúp không.
 me: Trả lời là có. F-35A đi trước, AC-130J vào sau khi trời sạch.

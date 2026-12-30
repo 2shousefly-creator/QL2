@@ -227,8 +227,16 @@ cd $S && /home/user/QL2/node_modules/.bin/esbuild do.ts --bundle --platform=node
 
 Đấu tay đôi thì đổi bên rồi lấy trung bình, và cho hai phía cùng số tiền hoặc cùng QS.
 
+**Đo nhịp trận và độ khó** (cách dùng ở V4.6):
+
+- Gói mỗi bản thành một file `.cjs` (lấy bản cũ bằng `git worktree`), chạy cùng danh sách màn, cùng một người chơi mẫu. Người chơi mẫu là chính bộ não của bot (`Enemy`) điều khiển phe 0 qua một lớp đảo phe. Mỗi trận 20–80 giây máy, chạy 4 luồng.
+- Hai bộ não ngang tài hiếm khi phân thắng bại trong 18 phút, nên so tiền kiếm được, quân còn lại và áp lực địch từng phút, đừng so tỉ lệ thắng. **Không suy ra được một người thật thắng ở phút mấy.**
+- Sửa bot thì cho bot mới đấu bot cũ ít nhất 8 màn, đổi bên. Từng thay đổi thử riêng rồi phải thử lại khi ghép: ở V4.6 hai thay đổi tốt riêng lẻ ghép vào lại yếu đi 30%.
+- Thêm một lượt người chơi **ngồi yên**: xem địch có tự ra đánh không. Nhờ vậy mới phát hiện hạm đội nằm im trong cảng.
+
 ## Bẫy đã gặp
 
+- `cmd.look` nhận **một điểm** `{ x, z }`. Gọi `cmd.look(x, z)` thì góc nhìn thành rỗng, chiến trường đen kịt mà không báo lỗi.
 - Vòng lặp game **dừng hẳn** khi `cmd.paused`. Đặt `paused = true` ở một lần gọi rồi `false` ở lần gọi sau thì trận đứng im mãi: hoặc bật lại ngay trong cùng một `g.run`, hoặc đừng tạm dừng, hoặc bấm nút Tiếp tục.
 - Mức zoom được nhớ giữa các trận (`ql2.awaken.view.v1`), nên hai lần chụp có thể khác khung hình.
 - Muốn xem cảnh nằm ngoài tầm nhìn: `cmd.b.recon.mask.fill(255)` trước mỗi khung.

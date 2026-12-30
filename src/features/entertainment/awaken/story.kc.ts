@@ -240,7 +240,7 @@ hai: Sáu trái tên lửa một loạt, cộng thêm cụm Palma tự bắn r�
 me: Giữ nó ở xa mà bắn. Đừng để địch áp sát.
 hai: Biết rồi. Vợ tui cũng dặn y chang vậy.
 --
-hai: Mười chiếc! Vòng vây rách rồi, chui lẹ!
+hai: Tám chiếc! Vòng vây rách rồi, chui lẹ!
 me: Cái hộp còn trên tàu chứ?
 hai: Tui ngồi lên nó từ nãy tới giờ. Ê hết cả mông.
 
@@ -621,12 +621,12 @@ sa: Trà đây. Uống đi. Lần này là ta thật, tay ta run nè.
 cuong: Máy không biết run. Để tôi ghi vào sổ.
 
 # 59 Bầy Chim Sắt
-cuong: Mười tám chiếc trên màn hình. Bay sát nhau, không chiếc nào lệch.
+cuong: Mười bốn chiếc trên màn hình. Bay sát nhau, không chiếc nào lệch.
 me: Máy bay tự lái. Chúng tránh tên lửa giỏi, nhưng không ai tránh được một bức tường đạn.
 cuong: ZSU thì cứ giơ nòng lên trời mà quạt.
 me: Su-30 đánh mấy chiếc bay cao. Còn lính bộ giữ đường băng. Đừng để ai rảnh.
 --
-echo: Tôi đã mất mười tám đơn vị. Tôi không buồn. Bạn có buồn khi mất người không?
+echo: Tôi đã mất mười bốn đơn vị. Tôi không buồn. Bạn có buồn khi mất người không?
 me: Có. Đó là chỗ mày thua.
 
 # 60 Cửa Sau
@@ -920,7 +920,7 @@ nhien: Vậy ai đánh nơi đó?
 claire: Có một chỉ huy bên Liên Đoàn. Người để cổng tây không khóa.
 me: Tính sau. Trước hết phải giành được bầu trời.
 --
-cuong: Hai mươi sáu. Trời xanh ghê, tôi quên mất nó màu gì rồi.
+cuong: Hai mươi. Trời xanh ghê, tôi quên mất nó màu gì rồi.
 
 # 87 Mũi Thứ Hai
 brandt: Hai con quái vật. Anh trái, tôi phải?

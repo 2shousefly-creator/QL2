@@ -113,7 +113,12 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Tiếp tế cơ bản và theo cấp HQ **giảm một nửa** so với V4.1. Công trình phòng thủ **đắt gấp đôi**. Nghiên cứu thu nhập và tiền từ cứ điểm giữ nguyên.
 - Công trình đang xây, kể cả đang nằm chờ điện, có **máu tối đa bằng 25% lúc hoàn thiện và giáp bằng 0** (V4.5; V4.2 là đủ máu). Thanh máu vẫn bắt đầu ở 100%, xong thì **giữ nguyên phần trăm máu còn lại**. Hết máu lúc đang xây là bị phá. Xây xong mới được hồi máu và sửa. Đang nâng cấp vẫn được hồi máu như thường.
 - Công trình **bị phá** (kể cả đang xây) thì nền đó khóa 3 giây mới xây lại được. Tự phá dỡ thì không khóa.
-- Màn địch không có căn cứ thì các đợt quân ít đi khoảng 22%, để bù thu nhập giảm (phiên cloud tự chọn, người dùng chưa chốt).
+- **Nhịp nhiệm vụ theo thu nhập mới** (V4.6, người dùng yêu cầu chỉnh; các con số do phiên cloud chọn theo số đo). Đo được: tiền kiếm trong 10 phút giảm 41%, thứ trước đây có sau 6,5 phút thì nay mất 10 phút; áp lực địch so với tiền người chơi kiếm ở màn địch không có căn cứ tăng từ 0,73 lên 1,07, chỉnh xong còn 0,74. Vì vậy:
+  - Địch không có căn cứ: quân ít hơn 22%, và mọi mốc theo đồng hồ (quân bậc cao, đợt đầu, viện trợ, tốp đánh lẻ, đoàn xe) chậm lại 1,4 lần.
+  - Màn săn máy bay, săn tàu: số phải hạ giảm khoảng 20%. Địch xây Xưởng Máy Bay trước tiên, mất cảng thì dựng lại, hơn nửa quân nó đào tạo là loại đang bị săn.
+  - Màn phá siêu vũ khí: đồng hồ thêm 3 phút (18, 19, 20 phút).
+  - Lính gác cứ điểm trung lập ít hơn ở đầu và giữa chiến dịch. Mốc sao đếm số lính, số xe hạ được giảm theo.
+  - Màn tặng quân cho người chơi: địch được ít nhất một nửa số đó theo QS.
 
 ## Điều khiển và giao diện trong trận
 
@@ -172,6 +177,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Bot có **độ trễ như con người**: mỗi lúc chỉ ra một lệnh, nhìn sang chỗ khác trên bản đồ cũng tốn thời gian, thấy gì mới cũng phải một lúc mới nhận ra. Không bao giờ ra lệnh hàng loạt.
 - Bot có **đúng quân hàm và tổng điểm nghiên cứu của người chơi**, chia đều cho mọi quân và công trình của nó, dùng hết điểm (V4.0).
 - Bot biết dùng xe tên lửa đạn đạo (V4.5): chọn một trong hai xe bậc 3 theo lối đánh và số ụ súng của người chơi, cho xe đi sau quân, tránh chốt trung lập, nhắm công trình và đám đông đứng yên, chừa quân mình. Thấy vòng đỏ thì tản quân, màn càng cao càng kịp.
+- Với thu nhập mới, bot **bớt đánh lẻ, dồn quân cho đòn lớn, thêm một xe nhặt hòm** (V4.6). Đo 16 trận bot mới đấu bot V4.5.2, đổi bên: quân ở phút 10 hơn 13%, thu nhập hơn 9%, mất quân ngang nhau. Người chơi ngồi yên thì bị hạ sau trung bình 12 phút (V4.5.2: 14,6; trước khi giảm thu nhập: 11,5; 10 màn, trận chưa xong tính là 20 phút). Đã thử và **bỏ**: lên cấp HQ sớm hơn, giảm quân để kịp xây xưởng (quân cuối trận chỉ còn khoảng 70% bot cũ).
+- Hạm đội địch gom đủ mạnh rồi ra khơi đánh cảng của người chơi (V4.6); chờ càng lâu càng liều, thường đi trước phút 10. Ở 12 trận biển bot mới chưa hơn bot cũ (quân cuối trận 5016 so với 5410, mất quân nhiều hơn vì chịu ra đánh). Trước đó, từ lúc bản đồ rộng ra, tàu địch nằm im trong cảng ở mọi bản đồ biển.
 - Bot biết giữ cứ điểm đã chiếm: để người gác, có biến thì kéo quân về cứu nếu đủ sức giữ. Không bị động, không nhát đánh. Biết xây và giữ đủ điện.
 - Độ khó tăng **sau mỗi màn**: bot nhanh tay hơn, để ý nhanh hơn, tính toán giỏi hơn. Không tăng bằng cách cho thêm tiền hay chỉ số.
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.

@@ -24,6 +24,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - `battle.step()` gọi `enemy.beat()` ở mọi nhịp. Suy nghĩ (`think`, `lead`, `explore`, `manage`) là **generator**, mỗi nhịp chỉ làm một đoạn rồi `yield`, nên không bao giờ dồn cả vòng vào một khung hình. Thêm việc nặng thì chia nhỏ theo cách đó.
 - Mọi lệnh điều quân của bot đi qua `this.hands.order(...)`, mọi việc xây, nâng, đào tạo gọi `hands.tap(...)`. Đừng gọi thẳng `b.command` trong code của bot: như vậy bot sẽ ra lệnh hàng loạt như hack. Ngoại lệ là các đợt quân kịch bản của địch không có căn cứ trong `tide.ts` và `onslaught.ts`.
 - Muốn bot khó hơn hay dễ hơn thì chỉnh `wits.ts`. Không cho thêm tiền, máu hay sát thương.
+- Nhịp chung của một trận nằm trong `tempoOf()` (`tempo.ts`), tính lại mỗi lần mở save nên sửa được mà không cần tăng `EDITION`. `drag` (1,4) là độ chậm của kinh tế từ V4.2: mọi mốc thời gian của địch không có căn cứ đều nhân với nó. Đổi thu nhập lần nữa thì đo lại rồi sửa số này trước.
+- Tàu của bot chỉ ra khơi khi `reaches()` (`enemy.ts`) nói tới được. Từ lúc bản đồ rộng ra, HQ nằm quá xa mặt nước nên phải tính cả cảng dưới chân HQ; quên chỗ này là cả hạm đội nằm im trong cảng.
 - `intel.ts` chỉ trả về thứ bot **đã kịp nhận ra** (`notice` giây sau khi thấy). Đừng đọc thẳng danh sách quân của người chơi.
 - `hands`, `lookout`, `drill` và vòng suy nghĩ đang dở **không lưu vào save**, mở lại trận thì dựng lại.
 - Đổi cấp công trình thì dùng `raise(a, cấp)` (`combat.ts`), đừng gán `a.tier`: `raise` cộng luôn máu và giáp (`STURDY`). Save cũ không có cờ `sturdy` thì `thaw` tự cộng phần máu còn thiếu.
