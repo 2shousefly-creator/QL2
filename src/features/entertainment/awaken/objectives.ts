@@ -70,7 +70,7 @@ export class Task {
   private ways: Passage[] | null = null;
   constructor(private b: Battle, private goal: Told) {
     const {goal:g} = this, {raid} = b.plan;
-    this.state.next = g.type === 'escort' ? raid ? 14 : 110 : g.type === 'ambush' ? 95 : g.type === 'toll' ? 45 : g.type === 'final' ? 60 : 0;
+    this.state.next = g.type === 'escort' ? raid ? 14 : 110*b.tempo.drag : g.type === 'ambush' ? 95*b.tempo.drag : g.type === 'toll' ? 45 : g.type === 'final' ? 60 : 0;
   }
 
   get marks() { return this.state.marks; }
@@ -307,7 +307,7 @@ export class Task {
         marks.push(a);
         state.sent++;
       }
-      state.next = b.time+(b.plan.raid ? 26 : 72);
+      state.next = b.time+(b.plan.raid ? 26 : 84);
       b.notify((sea ? 'Tàu hàng' : 'Xe tải')+' đã lên đường · '+state.sent+'/'+total,3);
     }
     for (const a of marks) if (alive(a) && dist2(a,to) < (sea ? DOCKED : THERE)**2) { this.vanish(a); state.gone++; }
@@ -360,7 +360,7 @@ export class Task {
         const a = b.spawn(unit,1,p.x,p.z);
         this.send(a,way.to,false,Math.min(pace,a.spec.speed));
       }
-      state.next = b.time+Math.max(44,72-level*.4);
+      state.next = b.time+Math.max(54,84-level*.4);
       b.notify('Đoàn '+(sea ? 'tàu' : 'xe')+' địch đang băng qua bản đồ',3.5);
     }
     for (const a of b.actors) if (a.side === 1 && a.errand && alive(a) && dist2(a,a.errand) < THERE**2) {

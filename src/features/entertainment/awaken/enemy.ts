@@ -105,11 +105,12 @@ export class Enemy {
       roster: tailor(b.factions[1] === 'kc' ? [12,9,13,9,4,13,9,12,14,13,10,13,11] : [12,9,12,13,12,9,12,14,13,10,12,11],b.plan,!b.plan.loose),
     };
     const {type} = b.goal, told = !!b.plan.loose && !['storm','survive','trek','guard'].includes(type);
-    this.nextWave = type === 'survive' || type === 'guard' ? b.tempo.relaunch ? 45 : 22 : type === 'storm' ? 110 : b.plan.raid ? 75 : told ? 95 : b.ai.opening*this.style.opening;
+    const {drag} = b.tempo;
+    this.nextWave = type === 'survive' || type === 'guard' ? b.tempo.relaunch ? 45*drag : 22 : type === 'storm' ? 110*drag : b.plan.raid ? 75 : told ? 95*drag : b.ai.opening*this.style.opening;
     const {level:index} = b.plan, part = index/54, pace = Math.sqrt(this.style.opening);
-    this.nextScout = 16-part*8;
-    this.nextSortie = (92-part*48)*pace;
-    this.nextAssault = (index < 2 ? 360 : 285-part*85)*pace;
+    this.nextScout = (16-part*8)*drag;
+    this.nextSortie = (92-part*48)*pace*(b.tempo.fair ? 1.4 : drag);
+    this.nextAssault = (index < 2 ? 360 : (285-part*85)*1.15)*pace;
     this.nextDraft = b.tempo.heat;
     // Nobody waits any longer in the last battle.
     if (type === 'final') { this.nextWave = 45; this.nextSortie = 30; this.nextAssault = 110; }
@@ -592,7 +593,10 @@ export class Enemy {
   private forming = false;
 
   // The small war between the large attacks. It never takes more than a
-  // part of the army, and several parties can be out at once later on.
+  // part of the army, and several parties can be out at once later on. Every
+  // man costs twice as much of its income as he once did, so there is less of
+  // it and more is kept for the large attacks: against a commander who goes on
+  // as before that is worth a tenth of the army.
   private harass(army: Actor[], home: Point, target: Point) {
     const {b,intel} = this, {level:index} = b.plan;
     if (b.time < this.nextSortie || this.saving || this.plots.filter(p => minor(p) && p.tactic !== 'seize').length > Math.min(3,Math.floor(index/14)+Math.floor(b.time/420))) return;
@@ -618,7 +622,7 @@ export class Enemy {
     this.plots.push(plot);
     this.march(plot);
     this.sorties++;
-    this.nextSortie = b.time+Math.max(12,(58-index*.55)*Math.sqrt(this.style.interval)/this.pace);
+    this.nextSortie = b.time+Math.max(12,(58-index*.55)*1.5*Math.sqrt(this.style.interval)/this.pace);
   }
 
   // A road to the player, nearest end first. With a report to go by, the one
@@ -780,7 +784,7 @@ export class Enemy {
     this.struckOut = b.time;
     this.riposte = 0;
     if (grand) this.forming = false;
-    if (grand) this.nextAssault = b.time+Math.max(60,(172-index*1.15)*Math.sqrt(style.interval)/this.pace);
+    if (grand) this.nextAssault = b.time+Math.max(60,(172-index*1.15)*1.2*Math.sqrt(style.interval)/this.pace);
     if (!follow) this.nextWave = b.time+Math.max(18,(ai.interval-this.wave*1.5)*style.interval/this.pace);
   }
 

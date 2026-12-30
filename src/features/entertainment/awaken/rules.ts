@@ -87,9 +87,12 @@ export function guard(b: Battle, kind: Kind, side: Side, p: Point, post: Point, 
   return a;
 }
 
-// Neutral keepers of a flag. They answer to neither army.
+// Neutral keepers of a flag. They answer to neither army. A flag is worth twice
+// as much next to a headquarters since that earns half, so the first one has
+// to be within reach of the army somebody has after three or four minutes. All
+// nine of them only stand there near the end of the campaign.
 function neutral(b: Battle, site: Relay) {
-  const n = clamp(3+Math.floor(b.plan.level*.5),3,GARRISON.length);
+  const {level} = b.plan, n = clamp(3+Math.floor(level*.25),3,level > 40 ? 9 : 8);
   const spots: readonly (readonly [number, number])[] =
     [[-5.3,-3.3],[5.3,3.3],[-4,0],[5.3,-3.3],[0,4.8],[-5.3,3.3],[4,0],[0,0],[0,-4.8]];
   for (let i=0;i<n;i++) {

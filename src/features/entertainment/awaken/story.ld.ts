@@ -464,7 +464,7 @@ varo*: Mật lệnh 317, lệnh đánh chìm con tàu, mang chữ ký của tr�
 iris: Tôi không phủ nhận. Chữ ký là của tôi.
 me: Cô có làm không?
 iris: Tôi không nhớ. Với tôi, đó là câu trả lời tệ nhất.
-me: Vậy ta tìm cho ra. Trước hết, phá cái đang nạp ngoài kia đã. Mười lăm phút.
+me: Vậy ta tìm cho ra. Trước hết, phá cái đang nạp ngoài kia đã. Mười tám phút.
 claire: Dark Eagle vừa ra khỏi xưởng. Hai ống, hai quả, cách nhau chưa tới một giây. Với tới hai mươi sáu ô.
 claire: Phải đứng yên năm giây để dựng ống, và phải có người nhìn thấy mục tiêu trước. À, còn phải ký tên.
 me: Ký tên?
@@ -783,10 +783,10 @@ me: Tôi muốn gặp người nghĩ ra cái chìa đó.
 leo: Có mấy lính Kháng Chiến đứng ngoài hàng rào từ hôm qua. Họ hỏi mình phá xong chưa để họ vào lấy đồ.
 
 # 75 Ba Mươi Phút
-varo: Nó cần ba mươi phút để nạp. Đã nạp được mười bốn phút rồi.
+varo: Nó cần ba mươi phút để nạp. Đã nạp được mười một phút rồi.
 me: Sao ông biết?
 varo: Vì tôi là người đặt hàng. Tôi muốn thứ gì đó không bao giờ do dự. Ngu ngốc thật.
-me: Còn mười sáu phút. Mọi người, đi thẳng vào.
+me: Còn mười chín phút. Mọi người, đi thẳng vào.
 --
 varo: Tôi có viết thư. Cho người chỉ huy ở Xóm Đèn. @ đọc trước đi, xem tôi có xin lỗi đúng cách không.
 me: ...Bỏ câu thứ hai đi. Còn lại thì đúng rồi.
@@ -983,7 +983,7 @@ me: Tôi là người để cổng tây không khóa. Người nhà của bạn 
 lamp*: Nó mập lên hai ký. Cảm ơn.
 me: Tôi sẽ đánh khu tên lửa bên đất các bạn. Bạn đánh tháp bên đất tôi. Cùng một giờ.
 lamp*: Hẹn vậy đi. Để tôi phá cái này trước đã.
-me: Bên này cũng có một cái. Mười bảy phút.
+me: Bên này cũng có một cái. Hai mươi phút.
 --
 me: Hai giờ mười bảy sáng mai nhé?
 lamp*: Đúng giờ con tàu chìm. Được.

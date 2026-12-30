@@ -20,7 +20,7 @@ type Column = keyof typeof KINDS;
 // Draw a column from the roster, within a population budget.
 function muster(e: Enemy, budget: number, slots: readonly number[] = e.style.roster) {
   const {b} = e, units = ROSTER[b.factions[1]];
-  const level = 1 + Math.floor(b.plan.level/14) + Math.floor(b.time/150);
+  const level = 1 + Math.floor(b.plan.level/14) + Math.floor(b.time/150/b.tempo.drag);
   const column: Unit[] = [];
   for (let tries = 0, left = budget; left >= 1 && tries < 60; tries++) {
     const kind = units[slots[e.choice++ % slots.length]], s = SPECS[kind];
@@ -137,7 +137,7 @@ export function surge(e: Enemy) {
         if (a.order) a.order.route = way.slice(1);
       }
       e.rounds++;
-      e.nextScout = b.time+(90-i*.5)/e.drive;
+      e.nextScout = b.time+(90-i*.5)*b.tempo.drag/e.drive;
     }
     if (b.time > e.nextSortie) {
       const party: Actor[] = [], door = seed+e.sorties*3+1;
@@ -149,7 +149,7 @@ export function surge(e: Enemy) {
       if (able.length) b.command(able,goal);
       e.sorties++;
       // Under siege the columns are trouble enough.
-      e.nextSortie = b.time+(74-i*.5)*(siege ? 1.5 : 1)*style.interval/e.drive;
+      e.nextSortie = b.time+(74-i*.5)*(siege ? 1.5 : 1)*style.interval*b.tempo.drag/e.drive;
     }
   }
   if (b.time < e.nextWave) return;

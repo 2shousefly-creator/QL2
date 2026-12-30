@@ -62,7 +62,8 @@ function choose(m: MissionPlan): readonly [Feat, Feat] {
   const health: Feat = { type:'health', part:index%2 ? .7 : .8 }, crates: Feat = { type:'crates', count:3+Math.floor(level/14) };
   const flags: Feat = { type:'flags', count:Math.max(1,sites-1) }, left: Feat = { type:'left', count:5+Math.floor(level/18) };
   const bag = (of: Bag, count: number): Feat => ({ type:'bag', of, count:step(count,of === 'troops' ? 5 : of === 'armour' ? 2 : 1) });
-  const troops = bag('troops',20+level*.5), armour = bag('armour',12+level*.35);
+  // Fewer of them are about since both armies live on half the supplies.
+  const troops = bag('troops',16+level*.4), armour = bag('armour',10+level*.28);
   const pair = (first: Feat, ...rest: readonly Feat[]): readonly [Feat, Feat] => {
     // The unit of a lesson takes the last place, unless it already has one.
     const open = ace && first.type !== 'ace' ? [ace] : rest.filter(f => f.type !== first.type);

@@ -78,7 +78,7 @@ const pauseOf = (b: Battle, e: Enemy, time: number) => {
 
 // What a wave is made of and where it comes in.
 function draw(b: Battle, wave: number, at: number) {
-  const {level:i} = b.plan, {seed} = b.setup, e = b.enemy, level = levelOf(i,at);
+  const {level:i} = b.plan, {seed} = b.setup, e = b.enemy, level = levelOf(i,at/b.tempo.drag);
   const left = sieged(b.goal) ? b.goal.seconds-at : 0, final = left > 24 && left-pauseOf(b,e,at) < 26;
   const all = final || i > 1 && wave%(i < 12 ? 6 : 5) === (i < 12 ? 5 : 4);
   const book: Record<string,Recipe> = b.paths.linked ? LAND : SEA;
@@ -162,7 +162,7 @@ export function besiege(e: Enemy) {
     const goal = e.weakSpot(hq), able = party.filter(a => e.reaches(a,goal));
     if (able.length) b.command(able,goal);
     e.sorties++;
-    e.nextSortie = b.time+(118-i*.8)*Math.sqrt(style.interval);
+    e.nextSortie = b.time+(118-i*.8)*Math.sqrt(style.interval*b.tempo.drag);
   }
   if (b.time < e.nextWave) return;
   if (full) { e.nextWave = b.time+5; return; }

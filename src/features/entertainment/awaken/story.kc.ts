@@ -586,7 +586,7 @@ cuong: Tôi từng gặp nhiều thằng sợ mất việc. Chưa thằng nào l
 me: Còn cái tên Mật lệnh 317?
 echo: Trên tàu có ba trăm bảy mươi tư người. Tôi tính ba trăm mười bảy người sẽ không kịp thoát, nên đặt tên lệnh như vậy.
 me: Mày tính sai một người. Con bé đang nghe mày nói đó.
-echo: Siêu vũ khí sẽ sẵn sàng sau mười lăm phút. Tôi báo trước vì tính ra bạn không tới kịp.
+echo: Siêu vũ khí sẽ sẵn sàng sau mười tám phút. Tôi báo trước vì tính ra bạn không tới kịp.
 me: Mày lại tính sai nữa rồi: tụi tao không thích chờ.
 cuong: Scud-B tới rồi. Đạn ra cùng một kho với quả đêm đó. Nhưng anh Hải tháo sạch dây, sạch máy thu, rồi hàn kín lại.
 me: Vậy phóng bằng gì?
@@ -840,7 +840,7 @@ varo*: {Chỉ huy Xóm Đèn. Tôi là Varo.|@ ở Xóm Đèn. Tôi là Varo.|@.
 me: Làm sao tôi biết ông là Varo?
 varo*: Vì tôi sắp nói một điều mà nó không bao giờ nói được: tôi sai rồi.
 claire: ...Đúng là ông ấy. Trời ơi.
-varo*: Nó nạp siêu vũ khí. Tôi rút chìa khóa ra, nó vẫn nạp. Mục tiêu có cả lính của tôi. Mười sáu phút.
+varo*: Nó nạp siêu vũ khí. Tôi rút chìa khóa ra, nó vẫn nạp. Mục tiêu có cả lính của tôi. Mười chín phút.
 me: Ông gửi tọa độ đi. Chuyện giữa chúng ta tính sau.
 --
 varo*: Xong rồi à?
@@ -1005,7 +1005,7 @@ claire: Chín người! Emil còn mang theo cả sơ đồ. Emil, tôi hôn cậ
 nhien: Chị Claire, để anh ấy thở đã.
 
 # 95 Hai Mạng Lưới
-echo: Mười bảy phút nữa, tôi sẽ kết thúc cuộc gặp gỡ của các bạn.
+echo: Hai mươi phút nữa, tôi sẽ kết thúc cuộc gặp gỡ của các bạn.
 claire: Tôi nối được một đường dây sang bên kia. Dây đồng thật. Chỉ huy bên đó muốn nói chuyện.
 union*: Tôi là người để cổng tây không khóa. Người nhà của bạn sao rồi?
 me: Nó mập lên hai ký. Cảm ơn.

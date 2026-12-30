@@ -37,6 +37,11 @@ export type Tempo = {
   heat: number; surge: number; draft: number;
   // The pause between columns from the edge of the map, compared to usual.
   lull: number;
+  // How much longer it takes the player to get anywhere since a headquarters
+  // earns half as much. An enemy that pays for nothing keeps to this clock
+  // with everything that grows by the minute: how good its troops are, how
+  // often small parties and scouts come, and when it calls for more.
+  drag: number;
   // How fast the columns of a siege grow, up to the sixth edition, and the
   // waves from every edge of the map that came after them. Without waves
   // there are columns.
@@ -46,8 +51,11 @@ export type Tempo = {
   relaunch: number;
 };
 // Matches from before there was a tempo go on as they were started.
-export const CALM: Tempo = { fair: false, cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, host: 1, purse: 1, van: 0, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, swell: 1, waves: 0, relaunch: 0 };
+export const CALM: Tempo = { fair: false, cash: 0, income: 1, guard: 0, guns: 0, works: 9, posts: 1, rescue: 3, host: 1, purse: 1, van: 0, summit: 5, wane: Infinity, heat: Infinity, surge: 0, draft: Infinity, lull: 1, drag: 1, swell: 1, waves: 0, relaunch: 0 };
 
+// Measured by letting the same commander play the same missions with either
+// income: what an army had earned after six and a half minutes takes it ten.
+const DRAG = 1.4;
 const styles: Record<Style, Pick<Tempo, 'cash' | 'income' | 'guard' | 'guns' | 'wane'>> = {
   steady: { cash: 150, income: 1.15, guard: 6, guns: 1, wane: 330 },
   rush: { cash: 50, income: 1.1, guard: 8, guns: 2, wane: 360 },
@@ -85,14 +93,15 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   const calm = { heat:CALM.heat, surge:CALM.surge, draft:CALM.draft };
   // The enemy pays nothing for the troops that come over the edge of the map.
   // Since a base earns half as much there are fewer of them, further apart.
-  const lean = raid ? 1 : .78;
-  const t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : told ? .8 : 1, rescue: raid ? 5 : 3, lull: (raid ? 1.7 : told && loose ? 1.25 : 1)/lean, swell: (.7-Math.max(0,index-28)*.011)*lean, ...styles[style], ...goals[goal.type], ...grounds[layout] };
+  // A raid lives on what it brings, so nothing has changed for it.
+  const lean = raid ? 1 : .78, drag = raid ? 1 : DRAG;
+  const t = { works: style === 'turtle' ? 2 : 9, drag, posts: raid ? 1.15-index*.012 : told ? .64 : .8, rescue: raid ? 5 : 3, lull: (raid ? 1.7 : told && loose ? 1.25 : 1)/lean, swell: (.7-Math.max(0,index-28)*.011)*lean, ...styles[style], ...goals[goal.type], ...grounds[layout] };
   // A bastion is open on every side, and a trek has no base to train
   // anybody new in.
   // Tanks and warships were made stronger with the eighth edition, so fewer of
   // them come at a time.
   const heavy = edition > 7 ? .84 : 1;
-  const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1)*heavy, wane:Infinity, heat:Math.max(270-index*1.2,390-index*20), surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : 1) } : calm;
+  const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1)*heavy, wane:Infinity, heat:Math.max(270-index*1.2,390-index*20)*drag, surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : drag) } : calm;
   // A race for crates is won with troops, from the first minute on. The League
   // is slower on the way there: it needs more of them and a head start.
   const [host,purse,van] = edition < 7 || goal.type !== 'supply' ? [1,1,0] : foe === 'kc' ? index < 20 ? [.6,style === 'rush' ? 1.9 : 1.6,0] : [.8,1.3,0] : [index < 8 ? 3.2 : 2.4,1.5,layout === 'lagoon' ? 0 : index < 8 ? 8 : 5+Math.floor(index/5)];

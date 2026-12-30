@@ -165,7 +165,11 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   // An army comes before everything that pays off later, and it has to grow
   // with the match, and with the one the scouts have seen.
   const crowd = e.intel.troops.reduce((n,{a}) => n+a.spec.qs,0), match = level > 1 ? crowd*mix(.45,.95,Math.min(1,skill)) : 0;
-  const floor = Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),8+b.time/mix(24,7.5,skill)),Math.min(match,16+b.time/6))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
+  // Somebody who keeps losing his men would fill the ranks for ever and never
+  // get beyond the second tier. Long overdue, the headquarters gets its share.
+  const next = upgradeOf(hq), due = LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill);
+  const stuck = next && level < b.tempo.summit && !hq.upgrading ? clamp((b.time*ease-due*1.25-70)/90,0,1) : 0;
+  const floor = (1-stuck*.45)*Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),8+b.time/mix(24,7.5,skill)),Math.min(match,16+b.time/6))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
   if ((pressed || b.time > 30 && troops < Math.min(floor,b.cap(1)*.82))) { const {cash} = team; if (recruit(e,own,doctrine,0,pressed)) { if (team.cash < cash) did(); return; } }
   // A shot for the superweapon is worth waiting for once there is an army.
   const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed && !a.dark);
@@ -173,7 +177,6 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
     if (!b.arm(silo)) return did();
     if (troops > Math.min(45,b.cap(1)*.4)) reserve = WARHEAD.cost;
   }
-  const next = upgradeOf(hq), due = LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill);
   // Whoever has the supplies lying about does not wait for the right moment.
   const rich = !!next && index > 2 && team.cash > next[0]+350;
   if (!reserve && next && level < b.tempo.summit && !hq.upgrading && (level < 3 || rich || troops > Math.min(floor,b.cap(1)*.82)*.75) && b.time*ease > due*(rich || e.starved ? .65 : 1)) {

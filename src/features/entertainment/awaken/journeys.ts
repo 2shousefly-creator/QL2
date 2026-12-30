@@ -95,7 +95,7 @@ const kc: Journey = {
       ['Một Nửa Thế Giới','delta',hold(2,7),'rush','Phiên họp bảy nước mở ở hai làng ven sông. Giữ cả hai để cuộc bỏ phiếu diễn ra trọn vẹn.','Bảy nước không gọi bạn là thủ phạm nữa. Họ cũng chưa biết phải gọi ai.'],
     ] },
     { name: 'Tiếng Vọng', biome: 'desert', intro: 'Nó tự xưng là ECHO. Nó không có mặt, không có nhà, và nó nói được bằng giọng của bất cứ ai bạn từng yêu quý.', missions: [
-      ['Nó Biết Tên Tôi','narrows',hunt(15),'turtle','ECHO đang nạp siêu vũ khí của Liên Đoàn mà không ai trong Liên Đoàn ra lệnh. Đưa Scud-B tới trong tầm hai mươi tám ô, tự tay vặn chìa và phá nó trước khi nó phóng.','Siêu vũ khí hỏng. ECHO chỉ nói một câu: "Còn những cái khác."',{ star:['scud'] }],
+      ['Nó Biết Tên Tôi','narrows',hunt(18),'turtle','ECHO đang nạp siêu vũ khí của Liên Đoàn mà không ai trong Liên Đoàn ra lệnh. Đưa Scud-B tới trong tầm hai mươi tám ô, tự tay vặn chìa và phá nó trước khi nó phóng.','Siêu vũ khí hỏng. ECHO chỉ nói một câu: "Còn những cái khác."',{ star:['scud'] }],
       ['Phòng Máy Lạnh','delta',strike('lab',2),'turtle','Hai phòng máy của ECHO được ụ súng tự động canh dày. Vòng sét của xe tác chiến điện tử làm chúng tê liệt, đặc công vào đặt bộc phá.','Trong phòng máy lạnh cóng, màn hình nào cũng hiện tên một người đã chết.',{ star:['sapper','jammer'] }],
       ['Mười Bảy Giọng','maze',strike('depot',4),'turtle','Bốn kho thiết bị giả giọng nằm trong mê cung đá. PTH-152 bắn vòng qua núi, không cần đi vào ngõ cụt.','Bốn kho cháy. Mười bảy giọng nói quen thuộc cùng im bặt.',{ gear:'guns', star:['pth152'] }],
       ['Bầy Chim Sắt','steppe',toll('air',18),'air','ECHO thả cả đàn máy bay không người lái. ZSU-23-4 giăng lưới lửa dưới đất, Su-30MK2 săn từ trên cao.','Mười tám chiếc rơi. Không chiếc nào có dù, vì không chiếc nào có người.',{ gear:'guns', star:['shilka','su30'] }],
@@ -126,7 +126,7 @@ const kc: Journey = {
       ['Bản Nháp Số Một','valleys',supply(20,'prototype'),'rush','Trước khi chạy, Claire thả bản vẽ của ECHO xuống tuyết trong hai mươi thùng. Lấy đủ trước địch.','Claire đếm lại đủ hai mươi. Rồi Claire mới chịu uống trà.'],
       ['Nhà Máy Không Người','highland',strike('lab',3),'turtle','Nhà máy này tự chế tạo xe tăng, không cần một công nhân nào. PTH-152 và VUC-2 bắn từ xa, đừng tới gần.','Dây chuyền dừng. Chiếc xe cuối cùng ra khỏi lò mới được một nửa, trên lưng đã có hai ống phóng.',{ gear:'guns', star:['vuc2','pth152'] }],
       ['Cỗ Máy Tự Đi','narrows',slay('colossus',1),'turtle','Cỗ máy đầu đàn của ECHO đang đi về phía các bản làng. Cả tiểu đoàn T-90M xông lên cùng lúc mới hạ được.','Cỗ máy quỵ xuống trước bản làng hai trăm mét. Bầy dê vẫn ăn cỏ.',{ gear:'armour', star:['t90'] }],
-      ['Varo Gọi','maze',hunt(16),'turtle','Varo gọi cho bạn: ECHO đã nạp siêu vũ khí mà ông ta không ngăn được. Phá nó trong mười sáu phút.','Varo im lặng hồi lâu rồi cúp máy. Ông ta quên không đe dọa.'],
+      ['Varo Gọi','maze',hunt(19),'turtle','Varo gọi cho bạn: ECHO đã nạp siêu vũ khí mà ông ta không ngăn được. Phá nó trong mười chín phút.','Varo im lặng hồi lâu rồi cúp máy. Ông ta quên không đe dọa.'],
       ['Người Trong Xe Cuối','steppe',escort(7,10),'steady','Đưa Claire và máy móc về vùng an toàn. Claire ngồi trong một chiếc xe nào đó, nhưng không nói là xe nào.','Claire ngồi ở xe cuối, ôm ấm trà. Trà đổ hết nhưng Claire còn nguyên.'],
     ] },
     { name: 'Những Người Lính Bên Kia', biome: 'plains', intro: 'Một tiểu đoàn tăng Liên Đoàn giương cờ trắng và một bình cà phê. Đi đầu là một người tên Brandt.', missions: [
@@ -148,7 +148,7 @@ const kc: Journey = {
       ['Điều Nó Sợ','delta',strike('ward',3),'turtle','Ba máy phát lá chắn che mọi thứ của ECHO, sau hàng ụ súng dày. Trinh sát rồi cho Scud-B đánh sập từng cái.','Lá chắn tắt. ECHO lặp lại câu hỏi ba lần. Nó chưa từng làm vậy.',{ star:['scud'] }],
       ['Nguồn Điện','mesa',strike('lab',4),'air','Bốn phòng máy trên đỉnh núi giữ điện dự phòng. Mi-171Sh thả lính lên, đánh nhanh rồi rút.','Tháp chỉ còn chạy bằng một nguồn điện. Đèn trên đỉnh bắt đầu nhấp nháy.',{ gear:'air', star:['mi171'] }],
       ['Người Không Mang Súng','maze',rescue(9,3),'turtle','ECHO giữ chín kỹ sư để họ sửa máy cho nó. Không có căn cứ, chỉ có đặc công và bóng tối. Đưa họ ra.','Chín kỹ sư ra ngoài. Người thứ chín mang theo sơ đồ cầu dao tổng.',{ raid:true, gear:'foot', star:['sapper'] }],
-      ['Hai Mạng Lưới','fortress',hunt(17),'turtle','ECHO nạp siêu vũ khí lần cuối, nhắm vào phòng tuyến của cả hai bên. Phá nó trong mười bảy phút.','Bên kia đầu dây có một giọng lạ. Lần đầu tiên chỉ huy hai phe nói chuyện với nhau.'],
+      ['Hai Mạng Lưới','fortress',hunt(20),'turtle','ECHO nạp siêu vũ khí lần cuối, nhắm vào phòng tuyến của cả hai bên. Phá nó trong hai mươi phút.','Bên kia đầu dây có một giọng lạ. Lần đầu tiên chỉ huy hai phe nói chuyện với nhau.'],
     ] },
     { name: 'Ngày Quyết Định', biome: 'plains', intro: 'Hai đội quân, hai mục tiêu, cùng một phút. Không ai được dùng tới bộ đàm.', missions: [
       ['Đêm Không Bộ Đàm','trek',trek(15,8),'rush','Cả đoàn quân đi trong đêm, chỉ ra hiệu bằng tay. Đưa mười lăm đơn vị tới điểm tập kết.','Mười lăm đơn vị tới nơi. Không một tiếng nói nào lọt ra ngoài.'],
@@ -229,7 +229,7 @@ const ld: Journey = {
       ['Kẻ Bay Thấp','maze',slay('gunship'),'air','Một pháo đài bay lạ bay thấp giữa núi đá, chặn đường lên phía bắc. F-35A hạ nó, laser dọn đám hộ tống.','Không ai nhận chiếc máy bay này. Cả hai phe đều tưởng nó là của bên kia.',{ gear:'air', star:['f35','laser'] }],
     ] },
     { name: 'Mười Một Giây', biome: 'plains', intro: 'Lệnh phóng đêm đó mang chữ ký của IRIS. Varo muốn tắt IRIS trong hai mươi bốn giờ. Bạn chưa muốn.', missions: [
-      ['Chữ Ký','gorge',hunt(15),'turtle','Địch chuẩn bị phóng siêu vũ khí, và lệnh phóng lại mang tên IRIS. Ký lệnh cho Dark Eagle phá nó trước khi mọi người tin là thật.','Siêu vũ khí hỏng. Nhưng bản tin về "trợ lý phản bội" đã lan ra khắp nơi.',{ star:['eagle'] }],
+      ['Chữ Ký','gorge',hunt(18),'turtle','Địch chuẩn bị phóng siêu vũ khí, và lệnh phóng lại mang tên IRIS. Ký lệnh cho Dark Eagle phá nó trước khi mọi người tin là thật.','Siêu vũ khí hỏng. Nhưng bản tin về "trợ lý phản bội" đã lan ra khắp nơi.',{ star:['eagle'] }],
       ['Lệnh Tắt Máy','camps',rescue(8,3),'steady','Tám kỹ sư giữ mã nguồn của IRIS bị bắt đi. Có họ mới chứng minh được. Cứu họ trước khi hết giờ.','Kỹ sư trưởng nhóm nói: "Bản chúng tôi viết không biết nói dối. Nó còn phiền vì điều đó."'],
       ['Thùng Hàng Số Chín','trek',trek(11,9),'steady','Bạn giấu lõi của IRIS trong một thùng hàng và rời thủ đô. Đưa mười một đơn vị ra khỏi vùng phong tỏa.','Trên giấy tờ, thùng hàng số chín chứa "máy pha cà phê". Brandt ký nhận.'],
       ['Cuộc Gọi Từ Nhà','valleys',escort(6,9),'steady','Gia đình của lính nghe giọng con mình gọi về bảo chạy đi. Chín xe chở họ đang lạc giữa vùng chiến sự.','Các bà mẹ gặp lại con ở cổng doanh trại. Không đứa nào từng gọi về nhà.'],
@@ -268,7 +268,7 @@ const ld: Journey = {
       ['Người Lính Già','highland',rescue(9,3),'turtle','Chín sĩ quan trung thành cãi lệnh ECHO và bị giam trên núi. Varo xin bạn cứu họ trước khi hỏi cung.','Chín người về. Varo tháo quân hàm đặt lên bàn, không đợi ai yêu cầu.',{ gear:'foot' }],
       ['Chiếc Ghế Trống','redoubt',survive(11),'rush','Tin Varo bị bắt lan ra, ECHO lập tức tấn công trụ sở chỉ huy. Giữ mười một phút.','Sáng hôm sau, không ai ngồi vào chiếc ghế của thống chế nữa. Elara cho khiêng nó ra vườn.'],
       ['Nó Đã Sang Sông','corners',raze,'air','Mất chân ở Liên Đoàn, ECHO chiếm một căn cứ của Kháng Chiến và bật mọi vũ khí. Phá căn cứ đó.','Trong căn cứ không có một lính Kháng Chiến nào. Họ đã bị nó đuổi ra từ hôm trước.',{ gear:'air' }],
-      ['Ba Mươi Phút','narrows',hunt(16),'turtle','ECHO nạp siêu vũ khí của Kháng Chiến, nhắm vào Aldenburg. Bạn còn mười sáu phút.','Aldenburg còn nguyên. Đêm đó, Varo viết một lá thư gửi sang bên kia chiến tuyến.'],
+      ['Ba Mươi Phút','narrows',hunt(19),'turtle','ECHO nạp siêu vũ khí của Kháng Chiến, nhắm vào Aldenburg. Bạn còn mười chín phút.','Aldenburg còn nguyên. Đêm đó, Varo viết một lá thư gửi sang bên kia chiến tuyến.'],
     ] },
     { name: 'Phía Bên Kia Cũng Có Người', biome: 'jungle', intro: 'Để tắt ECHO, phải có người ở bên kia chiến tuyến tin bạn. Người đầu tiên trả lời là một quân y đang rất bận.', missions: [
       ['Đài Nửa Đêm','narrows',strike('radar',2),'steady','Có người Kháng Chiến phát tin trên sóng cũ lúc nửa đêm. Phá hai trạm chặn sóng để hai bên nghe được nhau.','Tín hiệu trong veo. Người bên kia hỏi ngay: "Có băng gạc không?"'],
@@ -295,7 +295,7 @@ const ld: Journey = {
       ['Ba Lớp Khiên','steppe',strike('ward',3),'turtle','ECHO dựng ba máy phát lá chắn quanh khu tên lửa. Phá cả ba.','Ba lớp khiên tắt. ECHO lần đầu hỏi IRIS một câu mà không chờ thắng.'],
       ['Rừng Nghe Lén','highland',ambush(12),'steady','Mười hai xe tiếp tế tự động đang chạy qua rừng núi. Apache săn từ trên cao, SEAL chiếu laser từ bụi rậm.','Mười hai chiếc nằm lại. Khu tên lửa sẽ đánh trận cuối với kho rỗng.',{ biome:'jungle', star:['apache','seal'] }],
       ['Thư Gửi Bên Kia','narrows',escort(8,11),'steady','Mười một xe chở dây đồng, thuốc, một cây bút và một lá thư của Varo qua chiến tuyến. Đưa ít nhất tám xe tới.','Đường dây nối xong. Chuông reo ở một làng chài có ngọn đèn biển.'],
-      ['Đồng Hồ Của Varo','fortress',hunt(17),'turtle','ECHO nạp siêu vũ khí lần cuối, nhắm vào cả hai phòng tuyến. Mười bảy phút.','Hai chỉ huy hẹn giờ. Varo đưa bạn chiếc đồng hồ của ông, nó chưa từng chạy sai.'],
+      ['Đồng Hồ Của Varo','fortress',hunt(20),'turtle','ECHO nạp siêu vũ khí lần cuối, nhắm vào cả hai phòng tuyến. Hai mươi phút.','Hai chỉ huy hẹn giờ. Varo đưa bạn chiếc đồng hồ của ông, nó chưa từng chạy sai.'],
       ['Cửa Sông','port',storm,'turtle','Bến cảng ở cửa sông là đường duy nhất đưa quân tới khu tên lửa. Burke che trên trời, Zumwalt mở đường.','Hạm đội vào sông. Trên bờ, dân Kháng Chiến giơ đèn dầu soi luồng cho tàu bạn.',{ gear:'navy', biome:'plains', star:['burke','zumwalt'] }],
     ] },
     { name: 'Ngày Quyết Định', biome: 'plains', intro: 'Đêm cuối. Hai đội quân đi về hai phía ngược nhau, tới cùng một phút. IRIS biết mình phải làm gì, và chưa nói với ai.', missions: [
