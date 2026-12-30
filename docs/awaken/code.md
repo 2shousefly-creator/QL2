@@ -71,6 +71,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Tiêm kích (`aviation.ts`): có lệnh nhắm (`order.focus`) thì `targets()` chỉ trả đúng mục tiêu đó. Độ dài đoạn bay qua và độ rộng vòng quay lại là `OVERRUN`, `SWEEP`, `STEADY`.
 - Nút Tất Cả: `answers()` (`callup.ts`) quyết định ai được gọi. Nhóm `elite` không có nút riêng trên thanh gọi quân, lưu chung danh sách "đang tắt" nên save cũ mặc định là bật.
 - Lộ trình mục tiêu: `survey()` (`objectives.ts`) dựng lại `Task.trails` mỗi 12 nhịp bằng `Ground.path()`, `indicators.ts` vẽ. Không nằm trong save.
+- `level` của một màn chạy từ 0 tới 54 (`TOP` trong `campaign.ts`), **không phải số màn**; `index` trong `tempo.ts` chính là `level`. Màn 60 là khoảng 32, màn 80 khoảng 43.
 - Bảng chỉ số ghi theo **ô** (`CELL = 3` mét, `world(n)` đổi ô ra mét), phát/phút, ô/phút. Khi chạy đã đổi hết sang mét và giây.
 - Súng bắn nhanh (`rapid()` trong `career.ts`: `gun` là `burst` và biết đi) có nhánh Vũ Khí riêng (`automatic`). Đổi nhịp bắn hay mốc nâng cấp thì so lại `dps(profile(…))` ở các cấp 0, 3, 8, 13, 15.
 - `damage` là hỏa lực của **cả loạt**, chia đều cho `rounds` quả, mỗi quả cách nhau `gap` giây.

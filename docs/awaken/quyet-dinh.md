@@ -129,6 +129,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - Màn phá siêu vũ khí: đồng hồ thêm 3 phút (18, 19, 20 phút).
   - Lính gác cứ điểm trung lập ít hơn ở đầu và giữa chiến dịch. Mốc sao đếm số lính, số xe hạ được giảm theo.
   - Màn tặng quân cho người chơi: địch được ít nhất một nửa số đó theo QS.
+  - Màn thủ (giữ HQ, giữ bệnh xá, cầu) từ màn 60: quân mỗi đợt ít dần, tới màn 80 là ít hơn 18% (V4.7, phiên cloud chọn). Vì tăng bậc 3 mạnh lên và công trình yếu đi, người chơi mẫu chỉ trụ được 8,6 phút thay vì 9,2; giảm xong còn 9,3. Màn đầu và giữa không đổi.
 
 ## Điều khiển và giao diện trong trận
 

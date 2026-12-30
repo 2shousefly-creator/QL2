@@ -101,6 +101,10 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // Tanks and warships were made stronger with the eighth edition, so fewer of
   // them come at a time.
   const heavy = edition > 7 ? .84 : 1;
+  // Third-tier tanks hit harder and buildings stand less since V4.7. Early
+  // sieges came out the same, but late ones are made of those tanks. Levels
+  // run to 54, so this is from mission 60 on and in full from mission 80.
+  const late = 1-.18*Math.min(1,Math.max(0,(index-32)/11));
   const rising = edition > 5 ? { swell:t.swell*(layout === 'bastion' ? .62 : 1)*heavy, wane:Infinity, heat:Math.max(270-index*1.2,390-index*20)*drag, surge:(.025+index*.0005)*(raid ? .5 : 1), draft:Math.max(100-index*.5,120-index*4)*(raid ? 1.8 : drag) } : calm;
   // A race for crates is won with troops, from the first minute on. The League
   // is slower on the way there: it needs more of them and a head start.
@@ -109,7 +113,7 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // and there is no way around a post at sea.
   const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
   const fair = edition > 8 && !loose, even = fair ? { ...calm, wane:Infinity, guns:0 } : rising, home = fair ? 0 : t.guard;
-  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy*lean, guard: home && Math.round(home+index*.06), summit: index < 4 ? 3 : index < 9 ? 4 : 5, relaunch: 240 };
+  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy*lean*late, guard: home && Math.round(home+index*.06), summit: index < 4 ? 3 : index < 9 ? 4 : 5, relaunch: 240 };
 }
 
 // What the enemy gets at this moment, compared to its usual income.
