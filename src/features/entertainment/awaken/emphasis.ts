@@ -46,21 +46,25 @@ export class Emphasis {
     pools.renderOrder = -1.5;
     scene.add(pools);
     const line = new T.ShaderMaterial({
-      transparent:true, depthWrite:false, uniforms:{ thin:{ value:.1 } },
+      transparent:true, depthWrite:false,
+      // How thick the rim is, as a share of the radius, stands where the height
+      // of a flat plane would.
       vertexShader: `
         varying vec2 at;
+        varying float thin;
         void main(){
           at=position.xz;
+          thin=instanceMatrix[1].y;
           gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
         }`,
       fragmentShader: `
-        uniform float thin;
+        varying float thin;
         varying vec2 at;
         void main(){
-          float d=length(at),w=fwidth(d)*1.1,e=.94-thin*.5;
+          float d=length(at),w=fwidth(d)*.8,e=.94-thin*.5;
           float band=1.-smoothstep(thin*.5,thin*.5+w,abs(d-e));
           float dark=1.-smoothstep(thin*.5+w,thin*.5+w*2.6,abs(d-e));
-          float alpha=band*.62+(1.-smoothstep(e-w,e,d))*.07;
+          float alpha=band*.7+(1.-smoothstep(e-w,e,d))*.07;
           alpha=max(alpha,dark*.2);
           if(alpha<.01) discard;
           gl_FragColor=vec4(mix(vec3(.03,.06,.05),vec3(.8,1.,.9),clamp(band+step(d,e-thin)*.9,0.,1.)),alpha);
@@ -98,10 +102,9 @@ export class Emphasis {
   begin(view: View) {
     this.far.value = clamp((46-view.scale)/24,0,1);
     this.pools.count = this.rings.count = 0;
-    // About two pixels wide from any height.
-    this.width = 2.1/view.scale;
+    this.pixel = 1/view.scale;
   }
-  private width = .1;
+  private pixel = .05;
 
   mark(x: number, z: number, radius: number, ground: number) {
     const {pools} = this;
@@ -112,8 +115,9 @@ export class Emphasis {
   circle(x: number, y: number, z: number, radius: number) {
     const {rings} = this;
     if (rings.count >= rings.instanceMatrix.count) return;
-    (rings.material as T.ShaderMaterial).uniforms.thin.value = clamp(this.width/Math.max(.5,radius),.05,.16);
-    rings.setMatrixAt(rings.count++,this.spot.makeScale(radius,1,radius).setPosition(x,y,z));
+    // A line of a pixel and a half from any height, soft edge and all.
+    const pixel = this.pixel/Math.max(.5,radius), thin = Math.max(.004,clamp(2.1*pixel,.05,.16)*.5-.25*pixel);
+    rings.setMatrixAt(rings.count++,this.spot.makeScale(radius,thin,radius).setPosition(x,y,z));
   }
 
   // Call once every unit of the frame has been placed.

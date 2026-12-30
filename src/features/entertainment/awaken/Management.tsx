@@ -182,7 +182,7 @@ function Armament({ weapon: w, strategic }: { weapon: Weapon; strategic: boolean
     <h3>{w.weapon}</h3>
     <Bar label={w.rounds > 1 ? `Hỏa lực loạt ${w.rounds}` : 'Hỏa lực'} value={nf(w.damage >= 100 ? Math.round(w.damage) : w.damage)} share={force(w.damage)}/>
     {strategic ? <Bar label="Nạp đạn (giây)" value={nf(w.cycle)} share={w.cycle/200}/> : <>
-      <Bar label="Tầm bắn (ô)" value={w.dead ? `${cellText(w.dead)} – ${cellText(w.range)}` : cellText(w.range)} share={cells(w.range)/14}/>
+      <Bar label="Tầm bắn (ô)" value={cellText(w.range)} share={cells(w.range)/14}/>
       <Bar label={w.rounds > 1 ? 'Loạt/phút' : 'Phát/phút'} value={nf(rate)} share={Math.log10(Math.max(4,rate)/4)/2.35}/></>}
     {w.pierce > 0 && <Bar label="Xuyên giáp" value={pierces(w.pierce)} share={w.pierce}/>}
     <Bar label="Nổ lan (ô)" value={cellText(w.splash)} share={cells(w.splash)/(strategic ? 8 : 3)}/>

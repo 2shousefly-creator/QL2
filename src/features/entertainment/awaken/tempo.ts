@@ -83,7 +83,10 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // else there is to deal with.
   const told = edition > 7 && !['raze','storm','hold','survive','trek','hunt','supply'].includes(goal.type);
   const calm = { heat:CALM.heat, surge:CALM.surge, draft:CALM.draft };
-  const t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : told ? .8 : 1, rescue: raid ? 5 : 3, lull: raid ? 1.7 : told && loose ? 1.25 : 1, swell: .7-Math.max(0,index-28)*.011, ...styles[style], ...goals[goal.type], ...grounds[layout] };
+  // The enemy pays nothing for the troops that come over the edge of the map.
+  // Since a base earns half as much there are fewer of them, further apart.
+  const lean = raid ? 1 : .78;
+  const t = { works: style === 'turtle' ? 2 : 9, posts: raid ? 1.15-index*.012 : told ? .8 : 1, rescue: raid ? 5 : 3, lull: (raid ? 1.7 : told && loose ? 1.25 : 1)/lean, swell: (.7-Math.max(0,index-28)*.011)*lean, ...styles[style], ...goals[goal.type], ...grounds[layout] };
   // A bastion is open on every side, and a trek has no base to train
   // anybody new in.
   // Tanks and warships were made stronger with the eighth edition, so fewer of
@@ -97,7 +100,7 @@ export function tempoOf({level:index,goal,style,layout,raid = false,loose}: { le
   // and there is no way around a post at sea.
   const posts = t.posts*(edition > 7 && goal.type === 'trek' ? (foe === 'kc' ? .78 : 1)*(layout === 'convoy' ? .72 : 1) : 1);
   const fair = edition > 8 && !loose, even = fair ? { ...calm, wane:Infinity, guns:0 } : rising, home = fair ? 0 : t.guard;
-  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy, guard: home && Math.round(home+index*.06), summit: index < 4 ? 3 : index < 9 ? 4 : 5, relaunch: 240 };
+  return { ...t, ...even, fair, posts, host, purse: fair ? 1 : purse, van: fair ? 0 : van, waves: edition < 7 || !sieged(goal) ? 0 : (layout === 'citadel' ? .38 : 1)*(goal.type === 'guard' ? .85 : 1)*heavy*lean, guard: home && Math.round(home+index*.06), summit: index < 4 ? 3 : index < 9 ? 4 : 5, relaunch: 240 };
 }
 
 // What the enemy gets at this moment, compared to its usual income.

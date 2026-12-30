@@ -1,4 +1,4 @@
-import { LAUNCH_TIME, LOFT, SPECS, clamp, gunOf, heading, hoist, mountsOf, shortTurn, type Faction, type Gun, type Kind, type Mount } from './arsenal';
+import { LAUNCH_TIME, LOB, LOFT, SPECS, clamp, gunOf, heading, hoist, mountsOf, shortTurn, type Faction, type Gun, type Kind, type Mount } from './arsenal';
 import { DEEP, TALL, craneAt, rising, works } from './warhead';
 import { elevation, progressOf, type Actor } from './battle';
 import { Armature, RISING, STANDING, type Ends, type Rig, type Spans, type Vec } from './rig';
@@ -40,12 +40,12 @@ const RAISE: Partial<Record<Kind, number>> = { pth152: .82, himars: .9 };
 const SWING: Partial<Record<Kind, readonly [low: number, high: number]>> = {
   t90: [-.1, .3], xcb01: [-.1, .5], xtc02: [-.15, 1.2], shilka: [-.08, 1.42], jammer: [-.1, .5], cb90: [-.2, 1.2],
   abrams: [-.14, .34], bradley: [-.15, 1.1], jltv: [-.3, 1.2], laser: [-.1, 1.2], lcs: [-.12, 1.2], burke: [-.1, .9], zumwalt: [0, .9],
-  ac130: [-1.2, .1], sam: [.3, 1.15], bunker: [-.3, .4], javelin: [.1, .8],
+  ac130: [-1.2, .1], sam: [.3, 1.15], bunker: [-.3, .4], javelin: [.1, .85],
 };
 // Naval shells leave in a bow and missiles climb off the rail, so the weapon
 // points above the target by a share of the distance.
 const BOW = .357;
-const HIGH: Partial<Record<Kind, number>> = { sam: LOFT, lcs: BOW, burke: BOW, javelin: .42 };
+const HIGH: Partial<Record<Kind, number>> = { sam: LOFT, lcs: BOW, burke: BOW, javelin: 4 * LOB };
 // How launchers wait for the next aircraft.
 const REST: Partial<Record<Kind, number>> = { sam: .72 };
 // The angle at which a weapon at some height looks at a point. Long barrels

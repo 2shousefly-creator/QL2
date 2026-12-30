@@ -300,7 +300,7 @@ export function deploy(b: Battle) {
   if (enemyBase(b)) base(b,1);
   if (plan.star && !plan.raid) lend(b,plan.star);
   if (goal.type === 'final') { arm(b,0); arm(b,1); }
-  for (const side of [0,1] as const) wire(b,side,goal.type === 'final' ? 40 : (stage-1)*25);
+  for (const side of [0,1] as const) wire(b,side,goal.type === 'final' ? 80 : (stage-1)*50);
   b.obstacles();
   if (enemyBase(b) && b.tempo.guard) {
     // The home guard stands in front of the headquarters.

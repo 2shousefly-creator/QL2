@@ -200,7 +200,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   for (const {actor:a} of b.recon.buildings.values()) {
     if (b.lit(a) || !v.inView(a.x,a.z)) continue;
     const x=v.screenX(a.x), y=v.screenY(a.z-a.radius*a.spec.trim*.6,a.spec.height)-8;
-    const status = a.build ? ' · đang xây' : a.tier>1 ? ' · '+a.tier : '';
+    const status = a.tier>1 ? ' · '+a.tier : '';
     name(x,y-5,'◷ '+a.spec.name+status,'#adbbcd');
     ctx.globalAlpha = selected.some(u => u === a || !u.side && u.order?.focus === a) ? 1 : alarm(a,b.time);
     if (ctx.globalAlpha) bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
@@ -270,7 +270,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
       if (!a.side && a.rally) flag(ctx,v.screenX(a.rally.x),v.screenY(a.rally.z,rise(a.rally.x,a.rally.z)),k,b.time,b.time-cmd.rallied,ally);
     }
-    if (base) applaud(ctx,x,() => seatOf(b,v,a),a,b.time);
+    // Nobody is told how far the works of the other side have got, or when they
+    // are done. All there is to see of them is the scaffold on the building.
+    if (base && !a.side) applaud(ctx,x,() => seatOf(b,v,a),a,b.time);
     if (framed) continue;
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
@@ -293,7 +295,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         bar(x, y, width, a.hp / a.spec.hp, a.hp / a.spec.hp < .23 ? '#ff983e' : color);
         ctx.globalAlpha = 1;
       }
-      if (a.build > 0) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time);
+      if (a.build > 0) { if (!a.side) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time); }
       else {
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);

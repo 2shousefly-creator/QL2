@@ -28,7 +28,10 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 - **Lính** phải là lựa chọn đánh nhanh đáng tin (V4.0): trâu hơn trước hỏa lực hạng nặng; lính bậc 2 chống tăng là khắc tinh thật sự của xe và tàu; lính bậc 3 mạnh hơn hẳn bậc thấp. Công trình phòng thủ là điểm tựa vững chắc.
 - **Lính bậc 1, bậc 3 và mọi súng máy, pháo tự động của xe, máy bay, tàu bắn nhanh gấp đôi, mỗi phát yếu đi một nửa** so với V4.0 (V4.1): sát thương mỗi giây phải giữ nguyên. Nhánh Vũ Khí của những quân này tăng hỏa lực mỗi cấp nhiều hơn, mốc tốc độ bắn là 4% thay vì 6%; tới cấp 15 bằng đúng như trước. Tháp Canh và Lô Cốt giữ nguyên vì là công trình.
-- Tầm bắn và tầm nhìn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
+- Tầm bắn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
+- **Tầm nhìn = tầm bắn xa nhất + 2,5 ô**, cho mọi quân và công trình có súng, cả hai phe (V4.2). Thứ không có súng và xe chỉ huy C4ISR giữ tầm nhìn riêng.
+- Bảng chỉ số ghi **tầm bắn tối đa** của pháo tự hành và HIMARS, không ghi tầm tối thiểu (V4.2). Vòng tầm trong trận vẫn vẽ cả vùng chết.
+- **Lính bậc 2** bắn chậm hơn V4.1 30%, đổi lại mỗi quả nổ to cỡ đạn xe tăng: đây là đạn chống tăng, không được nổ nhỏ (V4.2).
 - **Đặc Công** đứng yên 3 giây ở bất kỳ đâu thì **ngụy trang**: địch không thấy, không báo trên bản đồ nhỏ, tới khi đi, bắn hoặc bị quét trúng. Quét **hồng ngoại** chỉ ở Đặc Nhiệm, trực thăng bậc 1 và xe quân sự bậc 1 của Liên Đoàn: về phía trước, tầm bằng 50% tầm nhìn.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
@@ -45,7 +48,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
 - **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
-- Không viền đen quanh model. Quân mình được chọn có **vòng tròn nhỏ, hơi trong suốt dưới chân**, không viền, không được lấn át hình quân (V4.0). Chạm vào quân địch, công trình địch thì vẫn hiện viền theo dáng.
+- Không viền đen quanh model. Quân mình được chọn có **vòng tròn nhỏ, hơi trong suốt dưới chân**, đường viền mảnh bằng nửa V4.1 (V4.2), không được lấn át hình quân. Chạm vào quân địch, công trình địch thì vẫn hiện viền theo dáng.
 - **Sân Bay đã gộp vào Xưởng Máy Bay** (V4.0): từ cấp 2 có hai đường băng trước xưởng, mỗi đường 2 tiêm kích, tức 4 chiếc một xưởng; muốn thêm thì xây thêm xưởng. Tiêm kích **đậu ngay trên đường băng, thẳng hàng trước cửa xưởng, mũi hướng thẳng ra trước**, mỗi chiếc một làn, không so le, không chờ nhau, không có ụ đậu riêng, không bao giờ quay mũi về phía xưởng khi đậu. Sản xuất xong thì lăn thẳng từ cửa xưởng ra chỗ đậu. Dừng vào chỗ đậu thì xì khói **nhẹ** dưới bụng rồi tan ngay. Đang đậu vẫn bị nhắm bắn. Hai phe hai dáng xưởng khác hẳn nhau, Liên Đoàn hiện đại hơn.
 
 ## Đạn, tên lửa, cháy nổ
@@ -60,13 +63,16 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng gọn, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm.
 - Tia laser Liên Đoàn phải uy lực, dễ nhìn.
 - Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
-- Tên lửa vác vai bay thẳng (riêng Javelin bổ nóc). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
+- Tên lửa vác vai bay thẳng, riêng **Javelin bay theo hình parabol đều**, không vọt lên rồi bổ gắt (V4.2). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
 - Tên lửa của **mọi** đơn vị phải có lửa cháy ở đuôi, hòa vào khói; không được chỉ phụt khói.
 - Lửa **bắt đầu từ miệng ống xả và kéo về phía sau, không bao giờ ôm thân tên lửa** (V4.1). Quầng sáng cũng nằm sau đuôi.
 - Nhòe chuyển động của mọi tên lửa khi bay, kể cả tên lửa hạt nhân: **gấp đôi V4.0** (V4.1). Đạn pháo giữ như cũ.
 - **Tiêm kích và máy bay bậc 3** hai phe (Su-30MK2, F-35A, VU-C2, AC-130J) có lửa ở miệng ống xả, tia lửa bắn ra và cột khói phía sau khi bay. Khói dính liền động cơ, uốn mượt theo đường bay thật (V4.0).
 - Đạn pháo của xe tăng và tàu bay nhanh hơn 35% so với V3.5.
 - Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
+- **Lửa và khói của mọi cú nổ trúng sống lâu gấp đôi và tan chậm gấp đôi** so với V4.1, trừ siêu vũ khí, để thấy chiến trường ác liệt (V4.2). Chớp sáng đầu tiên vẫn chớp nhanh.
+- Khói trắng và bụi phải **mịn, viền mềm, mỏng dần rồi mất**, không được vỡ thành hạt hay cục (V4.2).
+- Nổ trong **sương mờ** cũng hiện đầy đủ khi là đạn của mình; nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2).
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
 ## Siêu vũ khí
@@ -85,9 +91,17 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 ## Điện (V4.0)
 
 - Mọi công trình trừ HQ và Nhà Máy Điện đều chiếm điện, cấp càng cao càng nhiều; bị phá thì trả lại. Vượt mức tối đa thì không xây, không nâng cấp được. Riêng Nhà Máy Điện lúc nào cũng xây được.
-- HQ có điện dự trữ riêng, đủ cho vài công trình nhỏ đầu trận, tăng theo cấp HQ. Nhà Máy Điện: 300 tài nguyên, 20 giây, một cấp, hai phe cho lượng điện bằng nhau; Kháng Chiến chạy hơi nước, Liên Đoàn chạy mặt trời. Nghiên cứu được cả hai.
+- Điện để xây và nâng cấp mọi công trình **gấp đôi V4.1** (V4.2), nên xây nhà máy điện là việc đầu tiên.
+- HQ có điện dự trữ riêng, tăng theo cấp HQ. Nhà Máy Điện: 300 tài nguyên, 20 giây, một cấp, hai phe cho lượng điện bằng nhau; Kháng Chiến chạy hơi nước, Liên Đoàn chạy mặt trời. Nghiên cứu được cả hai.
 - Thiếu điện thì công trình có dùng điện **xây gần nhất tắt trước**, lần lượt tới khi đủ. Công trình tắt thì ngừng mọi việc: bắn, sản xuất, xây, nâng cấp. Dấu hiệu là tia điện và dấu chấm than nhấp nháy giữa model, **không có nền tam giác**.
 - Siêu vũ khí ngốn rất nhiều điện: dùng nó là phải đánh đổi.
+
+## Kinh tế và xây dựng (V4.2)
+
+- Tiếp tế cơ bản và theo cấp HQ **giảm một nửa** so với V4.1. Công trình phòng thủ **đắt gấp đôi**. Nghiên cứu thu nhập và tiền từ cứ điểm giữ nguyên.
+- Công trình bắt đầu xây đã có **100% máu nhưng giáp bằng 0** cho tới khi xong. Hết máu lúc đang xây là bị phá. Còn bao nhiêu máu thì giữ bấy nhiêu khi xong; xây xong mới được hồi máu và sửa. Đang nâng cấp vẫn được hồi máu như thường.
+- Công trình **bị phá** (kể cả đang xây) thì nền đó khóa 3 giây mới xây lại được. Tự phá dỡ thì không khóa.
+- Màn địch không có căn cứ thì các đợt quân ít đi khoảng 22%, để bù thu nhập giảm (phiên cloud tự chọn, người dùng chưa chốt).
 
 ## Điều khiển và giao diện trong trận
 
@@ -95,6 +109,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Dải chỉ số trên cùng: Tiếp Tế kèm thu nhập ngay bên phải nó, QS, Điện (đang dùng/tối đa).
 - Công trình đang nâng cấp hiện ảnh nhỏ ở **mép trái màn hình**, tiến độ là đường chạy quanh viền ảnh từ mốc 12 giờ. Chỉ ghi thời gian còn lại, **không ghi %**. Dưới một phút thì viết "32s".
 - Thẻ tiến độ trên bản đồ (V4.1.1) **không được che công trình phía sau**: chỉ gồm vòng tiến độ và thời gian, nằm ở mép trước trong nền của chính công trình đó, không bay trên nóc; công trình đứng trước cao quá thì thẻ tự nhích lên. Cấp mới chỉ ghi ở ảnh nhỏ mép trái.
+- **Hai bên không thấy tiến độ xây và nâng cấp của nhau** (V4.2): không thẻ tiến độ, không chữ "hoàn thành", không cả tiếng và bụi lúc xong. Chỉ thấy hoạt ảnh xây khi đang soi sáng.
 - **Thanh máu công trình tự ẩn** sau 5 giây không chịu sát thương; hiện khi bị tấn công hoặc khi người chơi chọn nó (kể cả chọn làm mục tiêu). Áp dụng cho công trình của mọi phe, cả công trình nhớ trong sương mờ. Quân lính, xe cộ giữ như cũ.
 - Xây và nâng cấp cùng lúc bao nhiêu công trình cũng được, miễn đủ tài nguyên. Số công trình tối đa theo cấp HQ (`LIMITS` trong `arsenal.ts`, đúng bảng người dùng đưa). Khay xây ghi "đang có/tối đa", không giới hạn thì "đang có/∞", còn khóa thì không ghi số.
 - Nút **Nhiệm Vụ** ở thanh trên (thay nút về HQ): nhiệm vụ chính và hai nhiệm vụ phụ, mỗi cái một sao; chấm đỏ ghi số việc còn phải làm để đủ 3 sao.

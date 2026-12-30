@@ -28,7 +28,7 @@ const face = (bit: number) => bit & HOUSE ? 13 : bit & CREST ? 2 : bit & PEAK ? 
 
 // Every sample within reach of a viewer, sorted into narrow sectors and by
 // distance inside each. A look fills whole sectors up to the first obstacle.
-const SECTORS = 480, REACH = 132, TURN = Math.PI*2;
+const SECTORS = 480, REACH = 152, TURN = Math.PI*2;
 let fan: { start: Uint32Array; step: Int32Array; far: Float32Array; ray: Int16Array } | null = null;
 function sectors() {
   if (fan) return fan;
@@ -53,7 +53,7 @@ function sectors() {
   return fan = {start,step,far,ray};
 }
 
-const lit = new Int32Array(60000);
+const lit = new Int32Array(74000);
 type View = { x: number; y: number; from: number; count: number; reach: number; mask: number; version: number; cells: Int32Array | null };
 
 export class Sight {

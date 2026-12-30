@@ -124,6 +124,8 @@ export type Impact = Point & {
   round?: Shot;
   // Fired where there is no ground to stir up.
   bare?: boolean;
+  // To be seen in the grey fog as well.
+  seen?: boolean;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
@@ -228,6 +230,9 @@ export class Battle {
     return side !== GUARD && this.scouts[side].state(p) !== DARK;
   }
   lit(p: Point) { return this.recon.state(p) === LIT; }
+  // Whether the player gets to see where a round strikes. That of his own also
+  // where nobody of his is looking any more, but never in the black.
+  shows(p: Point, side: Side) { return this.lit(p) || !side && this.explored(p); }
   // A building stays where it was seen, so one that lies in the grey fog can be
   // shelled without anybody looking at it. This is for orders of the player.
   known(a: Actor, side: Side) { return seenBy(a,side) || side === 0 && !a.spec.speed && this.recon.buildings.has(a.id); }
@@ -311,7 +316,7 @@ export class Battle {
     while (this.redraw) this.survey();
     this.obstacles();
     this.updateVision();
-    if (!saved) this.updateIncome();
+    if (!saved?.whole) this.updateIncome();
   }
 
   buildTime(side: Side, kind: Kind) {
@@ -331,7 +336,7 @@ export class Battle {
     const actor: Actor = {
       box: footprint(kind,spec.radius), ...combatState(kind, spec), faction, buildTime, upgrading: 0,
       id: ++this.serial, side, kind, spec, x, z, oldX: x, oldZ: z, stepX:0, stepZ:0, radius: spec.radius,
-      tier: 1, stance: 'free', assisting: false, guardPost: null, hp: spec.hp * (building ? .2 : 1), build: buildTime,
+      tier: 1, stance: 'free', assisting: false, guardPost: null, hp: spec.hp, build: buildTime,
       yaw, aim: yaw, oldYaw: yaw, oldAim: yaw, stride: 0, moving: false, kick: 0, hit: 0, reload: 0, vision: 0, repairing: false,
       rally: !side && spec.production ? this.globalRally : null, queue: [], production: 0, target: null, order: null, next: null,
       navigateAt: 0, scanAt: 0, pushX: 0, pushZ: 0, dodge: 0, stuck: 0, detour: null, detourUntil: 0, pace: 0, spin: 0,
@@ -422,13 +427,16 @@ export class Battle {
   // What the buildings of an army take from its power stations, and what those
   // supply. Those under construction have their share set aside already.
   readonly energy: [{ used: number; max: number }, { used: number; max: number }] = [{ used:0, max:0 },{ used:0, max:0 }];
+  // What an army gets on top because its match was begun when buildings took
+  // half as much, so that nothing goes dark when it is opened again.
+  grant: [number, number] = [0,0];
   // Not enough to go round: whatever was built last goes dark first, until the
   // rest can be supplied. An army without headquarters needs none.
   private energize() {
     for (const side of [0,1] as const) {
       const grid = this.energy[side], own = this.actors.filter(a => a.side === side && a.spec.size && alive(a));
       const wired = this.hqs[side] ? own.filter(a => !a.guardPost && a !== this.prize && demandOf(a)) : [];
-      grid.max = own.reduce((n,a) => n+supplyOf(a),0);
+      grid.max = own.reduce((n,a) => n+supplyOf(a),this.grant[side]);
       grid.used = wired.reduce((n,a) => n+demandOf(a),0);
       let over = grid.used-grid.max, fell = 0;
       const lost = new Set<Actor>();
@@ -607,6 +615,8 @@ export class Battle {
     this.unload(a);
     this.armies[0].cash += refund;
     destroy(this,a);
+    // Taken down in good order, the plot is clear at once.
+    this.grid.wreck(a,0);
     this.armies[0].losses--;
     this.tally.ruins--;
     this.actors = this.actors.filter(alive);
@@ -1641,6 +1651,7 @@ export class Battle {
   step() {
     this.searches = 0;
     this.time += STEP;
+    this.grid.now = this.time;
     this.paths.refresh();
     for (const building of this.attacked) if (this.time - building.lastHit >= 4) this.attacked.delete(building);
     const beat = ++this.tick % 6;
@@ -1680,7 +1691,6 @@ export class Battle {
             this.grid.rebuild(this.actors);
             if (!a.side) this.notify('Xưởng Xây Dựng sẵn sàng • Vùng xây ' + zoneText(a.spec.zone));
           }
-          a.hp = Math.min(a.spec.hp, a.hp + a.spec.hp * .8 * STEP / a.buildTime);
         } else {
           a.upgrading = Math.max(0, a.upgrading - STEP);
           if (!a.upgrading) {

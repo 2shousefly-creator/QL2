@@ -62,10 +62,11 @@ def sparks():
     return frames
 
 def clods():
-    n = 150
+    n = 190
     a = rng.uniform(0,2*math.pi,n); lean = rng.uniform(.05,1,n)**.8; v = 1.0+rng.gamma(2.2,.55,n)
     v0 = np.stack([v*np.cos(a)*lean*.62,v*np.sin(a)*lean*.62,v*(1.25-.6*lean)*1.2],-1)
-    r = (.35+rng.gamma(1.4,.62,n)).clip(.3,2.6); spin = rng.uniform(-9,9,n); shape = rng.uniform(.65,1.25,(n,9)); tone = rng.uniform(.62,1.05,n)
+    # Splintered lumps and not round ones, and hardly any that are large.
+    r = (.22+rng.gamma(1.3,.4,n)).clip(.2,1.7); spin = rng.uniform(-9,9,n); shape = rng.uniform(.4,1.5,(n,9)); tone = rng.uniform(.62,1.05,n)
     yy, xx = np.mgrid[0:S,0:S].astype(np.float32)
     frames = []
     for f in range(FR):
@@ -77,7 +78,7 @@ def clods():
             x, y = screen(p[i]); R = r[i]*UP*1.05
             # Fine dirt streams off behind the lump.
             for q in range(1,9):
-                b = path(v0[i:i+1].copy(),.7,5.6,max(0,t-.014*q))[0]; bx, by = screen(b)
+                b = path(v0[i:i+1].copy(),.7,5.6,max(0,t-.02*q))[0]; bx, by = screen(b)
                 stamp(D,bx,by,R*(.85-.05*q),.5*(1-q/9))
             x0, x1, y0, y1 = max(0,int(x-R*1.5)), min(S,int(x+R*1.5)+1), max(0,int(y-R*1.5)), min(S,int(y+R*1.5)+1)
             if x1 <= x0 or y1 <= y0: continue

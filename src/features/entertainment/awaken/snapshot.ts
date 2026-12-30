@@ -1,5 +1,5 @@
 import { GUARD, SPECS, type Point } from './arsenal';
-import type { Actor, Battle, Relay, Setup, Shot } from './battle';
+import { alive, demandOf, type Actor, type Battle, type Relay, type Setup, type Shot } from './battle';
 import type { Plot } from './enemy';
 import { EDITION, LENGTH } from './campaign';
 import { profile } from './career';
@@ -12,7 +12,9 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Fields = { [key: string]: Json };
 export type Frozen = {
   // `sturdy` says that the levels of buildings count in their health.
-  version: 1; sturdy?: boolean; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
+  // `whole` says that they have all of it from the first day of building on,
+  // and that they take twice the electricity.
+  version: 1; sturdy?: boolean; whole?: boolean; setup: Setup; actors: Fields[]; field: number[]; hqs: (number | null)[]; prize: number | null; battle: Fields;
   relays: Fields[]; camps: Fields[]; shots: Json[]; mines?: Fields[]; waves?: Fields[]; enemy: number[];
   fog: string[]; memories: [number, number, number][];
   // What the enemy was up to. Older saves have none.
@@ -26,7 +28,7 @@ export type Frozen = {
   land?: Battle['land']['state'];
 };
 
-const plain = ['time','serial','tick','captured','globalRally','score','secured','tally','armies'] as const;
+const plain = ['time','serial','tick','captured','globalRally','score','secured','tally','grant','armies'] as const;
 
 function squeeze(mask: Uint8Array) {
   const runs: string[] = [];
@@ -68,7 +70,7 @@ export function freeze(b: Battle): Frozen {
       .map(([key,value]) => [key,pack(value)]));
   const field = b.actors.map(ref);
   const frozen: Frozen = {
-    version: 1, sturdy: true, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
+    version: 1, sturdy: true, whole: true, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
     battle: Object.fromEntries(plain.map(key => [key,pack(b[key])])),
     relays: b.relays.map(r => fields(r,['x','z'])), camps: b.camps.map(c => fields(c,['x','z'])),
     supplies: fields(b.supplies.state), shots: b.shots.map(s => fields(s)), mines: b.mines.map(m => fields(m)), waves: b.waves.map(w => fields(w)),
@@ -107,6 +109,7 @@ export function thaw(b: Battle, f: Frozen) {
     a.spec = sturdy(plain,a.kind,a.tier);
     // Saved before levels made buildings sturdier.
     if (!f.sturdy) a.hp += a.spec.hp-plain.hp;
+    if (!f.whole && a.build > 0) a.hp += a.spec.hp*.8*a.build/a.buildTime;
     a.hp = Math.min(a.hp,a.spec.hp);
     outgrow(a);
   });
@@ -114,6 +117,7 @@ export function thaw(b: Battle, f: Frozen) {
   b.actors = f.field.map(i => actors[i]);
   f.hqs.forEach((i,side) => { b.hqs[side] = i == null ? null : actors[i]; });
   b.prize = f.prize == null ? null : actors[f.prize];
+  if (!f.whole) b.grant = [0,1].map(side => b.actors.reduce((n,a) => n+(a.side === side && a.spec.size && alive(a) && !a.guardPost && a !== b.prize ? demandOf(a)/2 : 0),0)) as [number, number];
   f.relays.forEach((r,i) => fill(b.relays[i],r));
   f.camps.forEach((c,i) => fill(b.camps[i],c));
   fill(b.supplies.state,f.supplies);

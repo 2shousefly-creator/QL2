@@ -36,6 +36,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 - `DRAW` (mỗi công trình, mỗi cấp cần bao nhiêu), `HQ_RESERVE`, `LIMITS` nằm trong `arsenal.ts`. Hỏi công trình có đang chạy không thì dùng `running(a)`, đừng dùng `ready(a)` hay `!a.build`.
 - Thiếu điện thì tắt từ cái xây sau cùng ngược lên. Trạng thái tắt được tính lại từ tổng điện, không phải thứ người chơi bấm.
+- `Battle.grant` là điện cho thêm từng phe: chỉ khác 0 ở trận lưu trước V4.2, để điện tăng gấp đôi không làm căn cứ cũ tắt.
+- Nền vừa bị phá nằm trong `grid.wreck()` (`construction.ts`), không lưu vào save. `destroy()` khóa `RUBBLE_TIME` giây, `demolish()` không khóa.
 
 ## Xưởng Máy Bay
 
@@ -54,6 +56,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 ## Tầm nhìn
 
 - `VIEW` (`arsenal.ts`) là góc nhìn từng loại, `viewOf()` (`sight.ts`) là góc lúc này, `sightOf()` (`battle.ts`) là tầm lúc này. Đừng đọc thẳng `spec.sight` khi hỏi "đang thấy bao xa".
+- Trong bảng `SPECS`, quân có súng ghi `sight` là 0: `watchful()` tự điền tầm bắn xa nhất cộng `OUTLOOK`. Đổi tầm bắn là tầm nhìn đổi theo.
+- `b.lit()` là đang sáng, `b.explored()` là đã từng thấy, `b.shows(p, phe)` là hiệu ứng ở đó có được vẽ không: đạn của mình hiện cả trong sương mờ, của địch thì chỉ khi sáng.
 - `PERISCOPE` là Kilo lúc lặn, `WOODS` là lính trong rừng; `a.wooded` được tính lại trong `discern`.
 - `gains()` và `milestones()` (`career.ts`) viết chữ cho bảng nghiên cứu. Thêm chỉ số nâng cấp được thì thêm vào đó.
 
@@ -103,6 +107,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 - Lưu trạng thái, không lưu chỉ số: chỉ số dựng lại từ bảng hiện tại và nghiên cứu, nên đổi cân bằng thì trận dở vẫn chơi tiếp được.
 - Thêm trường vào `Actor`: đặt giá trị mặc định trong `laterState()` (`combat.ts`). Thêm trường vào `Battle`: đưa vào `plain` hoặc cả `freeze` lẫn `thaw`.
+- Cờ `whole` (V4.2): trận lưu trước đó còn tính nhà đang xây bằng 20% máu, `thaw` tự cộng phần thiếu.
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
 - `EDITION` (`campaign.ts`, đang là 13): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.

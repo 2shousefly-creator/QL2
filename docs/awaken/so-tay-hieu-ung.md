@@ -72,6 +72,13 @@ Dựa trên số liệu tên lửa thật (V-2, tên lửa đạn đạo xuyên 
 
 Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như không khói; nhiều quả nổ sát nhau phải chia sáng.
 
+## Khói mịn và nổ lâu (V4.2)
+
+- Khói trắng vỡ hạt vì sách `puff` cũ tự **xói mòn** theo nhiễu khi tan. Bản mới (`SOFT` trong `volumes.py`) trộn các múi vào nhau và chỉ **mỏng dần đều**. Đừng cho khói loãng dùng kiểu xói mòn của `blast`.
+- Bụi nên bắt đầu ở `from:.3`: mấy khung đầu của `puff` còn gọn, để nguyên thì bụi thành các đĩa tròn.
+- `clods` là vụn đất nhọn, nhỏ. Bản cũ tròn nên trông như hạt.
+- Kéo dài vụ nổ: `lasting` trong `effects.ts` nhân đời của lửa khói với `LASTING`, `slow` trong `volumes.ts` cho lúc bùng nhanh, lúc tan chậm. Thứ bay rồi rơi (`FALLING`) chỉ kéo 1,5 lần, nếu không đất sẽ rơi như trên mặt trăng.
+
 ## Tự kiểm trước khi báo xong hiệu ứng
 
 1. Quay từng khung 1/30 s bằng `reel.cjs` (`choi-thu.md`), đừng tin một ảnh tĩnh.

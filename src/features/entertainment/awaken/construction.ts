@@ -7,6 +7,8 @@ const cols = Math.floor(X / CELL), rows = Math.floor(Z / CELL);
 const index = (x: number, z: number) =>
   Math.floor(x / CELL) + cols + (Math.floor(z / CELL) + rows) * (cols * 2);
 
+// Seconds before anybody can build again where a building has come down.
+export const RUBBLE_TIME = 3;
 export const OUTSIDE_ZONE = 'Đặt toàn bộ nền trong vùng xây';
 const OUT_OF_BOUNDS = 'Ngoài biên chiến trường';
 const NEEDS_YARD = 'Cần vùng xây chạm tới mặt nước';
@@ -66,6 +68,13 @@ export class ConstructionGrid {
   // Where a crate of the mission is about to land. Nobody builds on it.
   private clear: Point | null = null;
   keep(p: Point | null) { this.clear = p; }
+  // Squares under what is left of a building, and until when they stay shut.
+  private readonly rubble = new Map<number, number>();
+  now = 0;
+  wreck({x,z,radius}: Actor, until: number) {
+    for (const [i,end] of this.rubble) if (end <= this.now) this.rubble.delete(i);
+    for (let u = x-radius+half; u < x+radius; u += CELL) for (let v = z-radius+half; v < z+radius; v += CELL) this.rubble.set(index(u,v),until);
+  }
   private readonly terrain: string[];
   private readonly surveys: { ground: Ground; errors: string[] }[] = [];
   // The same for slipways, which may stand on either side of the waterline,
@@ -123,6 +132,8 @@ export class ConstructionGrid {
     if (!survey) return 'Bản đồ này không có biển';
     if (survey[i]) return survey[i];
     if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
+    const wait = this.rubble.size ? (this.rubble.get(i) ?? 0)-this.now : 0;
+    if (wait > 0) return 'Nền vừa bị phá · chờ '+Math.ceil(wait)+' giây';
     const {clear} = this;
     if (clear && Math.max(0,Math.abs(x-clear.x)-half)**2+Math.max(0,Math.abs(z-clear.z)-half)**2 < 16) return 'Vướng điểm thu thập';
     return this.mask[i] & (1 << side) ? '' : afloat ? NEEDS_YARD : OUTSIDE_ZONE;

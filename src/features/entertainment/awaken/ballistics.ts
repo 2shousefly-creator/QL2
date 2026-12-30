@@ -95,10 +95,11 @@ export function climb(s: Shot, t: number) {
 // The bow of a missile that climbs and then comes down from above: out of the
 // hull or tube, over and down. How far along the way it bends, first and last,
 // makes the climb and the dive as steep as they are. The one of a submarine
-// goes straight up.
+// goes straight up. A Javelin has none: it flies an even parabola, as steep on
+// its way down as on its way up.
 type Bend = readonly [first: number, last: number];
-const COLD_BEND: Bend = [0,.74], TOP_BEND: Bend = [.7,.9], HIGH_BEND: Bend = [.3,.82];
-export const bendOf = (s: Shot): Bend | null => s.gun === 'cruise' ? COLD_BEND : s.seeks ? s.gun === 'salvo' ? HIGH_BEND : TOP_BEND : null;
+const COLD_BEND: Bend = [0,.74], HIGH_BEND: Bend = [.3,.82];
+export const bendOf = (s: Shot): Bend | null => s.gun === 'cruise' ? COLD_BEND : s.seeks && s.gun === 'salvo' ? HIGH_BEND : null;
 export const arch = (t: number, [first,last]: Bend) => {
   const v = 1-t, rise = v*v*v, bend = 3*v*v*t, dive = 3*v*t*t, end = t*t*t;
   return { far:bend*first+dive*last+end, from:rise+bend, to:dive+end, up:bend+dive };

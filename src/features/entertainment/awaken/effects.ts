@@ -15,7 +15,7 @@ import type { Block } from './landscape';
 import type { Biome } from './fields';
 import { crew, weld, type Works } from './sites';
 import type { Scar, Scars } from './scars';
-import { Debris, Volumes, type Cloud } from './volumes';
+import { Debris, Volumes, type Cloud, type Volume } from './volumes';
 
 const MAX = 1650;
 // How high the needle on the aerial of the space system stands.
@@ -44,10 +44,12 @@ function sprites() {
     const r = Math.hypot(x, y);
     const fbm = noise(x * 3, y * 3) * .46 + noise(x * 7, y * 7) * .3 +
       noise(x * 17, y * 17) * .16 + noise(x * 41, y * 41) * .08;
+    // Loose earth, snow and spray: a soft lump without any grain in it.
+    const roll = noise(x * 2.3 + 40, y * 2.3 + 40) * .68 + noise(x * 5.1 + 60, y * 5.1 + 60) * .32, puff = Math.max(0, .92 - r - .55 * (roll - .5));
     const billow = r + .68 * (fbm - .47);
     const radial = Math.max(0, 1 - r);
     const alpha = [
-      Math.max(0, .88 - billow) * 2.3 * Math.min(1, radial * 8),
+      Math.min(1, puff * 1.7) ** 1.5 * Math.min(1, radial * 5),
       radial ** 3.2,
       Math.max(0, .83 - billow) * 2.8 * Math.min(1, radial * 7),
       Math.max(0, 1 - Math.abs(y)) ** 1.6 * Math.max(0, 1 - Math.abs(x) ** 5),
@@ -68,7 +70,7 @@ function sprites() {
     for (let s = 0; s < SHAPES; s++) {
       if (s === ARC) continue;
       const k = ((Math.floor(i / n) * SHAPES + s) * n + i % n) * 4;
-      const light = 255 * (s === CLOD ? .66+.5*fbm-.36*y-.22*x : s === LEAF ? .8-.3*y+(Math.abs(y) < .06 ? .2 : 0) : .6 + .71 * fbm - .2 * y);
+      const light = 255 * (s === CLOD ? .66+.5*fbm-.36*y-.22*x : s === LEAF ? .8-.3*y+(Math.abs(y) < .06 ? .2 : 0) : .84 + .26 * roll - .1 * y);
       data.data[k] = data.data[k + 1] = data.data[k + 2] = s === CLOUD || s === CLOD || s === LEAF ? Math.min(255,light) : 255;
       data.data[k + 3] = 255 * alpha[s];
     }
@@ -285,6 +287,9 @@ function gradeOf({kind,gun,arm = 0}: Impact) {
   return !w.gun || w.damage/w.rounds >= (w.rounds > 1 ? 150 : 200) || w.gun !== gun ? 2 : 1;
 }
 
+// The rockets infantry carries against tanks.
+const breaker = ({kind,gun}: Impact) => gun === 'rocket' && (kind === 'b41' || kind === 'javelin');
+
 // Atlas and the smaller shields of protected allies share one draw call.
 class Domes {
   private ward = new T.InstancedBufferAttribute(new Float32Array(320),1).setUsage(T.DynamicDrawUsage);
@@ -362,6 +367,10 @@ const WOUNDS: Partial<Record<Gun, readonly [open: Wound, hit: Wound]>> = {
   bomb: [['pit',5.6],['pit',6.2]], mine: [['pit',5.4],['pit',5.4]],
 };
 const SOOT = 0x5a534e, STEAM = 0xe9f5ff;
+// How many times longer the fire and smoke of a hit last than they were made for.
+const LASTING = 2;
+// What flies through the air has to come down again in good time.
+const FALLING = new Set<Volume>(['dirt','clods','sparks','fan','splash']);
 
 export class Effects {
   // The mouth of the barrel each round left, as it was drawn, and of every
@@ -387,6 +396,8 @@ export class Effects {
   private wait = 0;
   // Height of the ground under whatever is emitted. Effects count from it.
   private base = 0;
+  // Set while something is hit or blown up: its fire and smoke stay longer.
+  private lasting = false;
   shake = 0;
   // Pixels a metre, while a battlefield is drawn. On a turntable everything
   // has its true size.
@@ -410,7 +421,8 @@ export class Effects {
     p.x = x; p.y = y+this.base; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz; p.gravity = gravity;
     p.shape = shape; p.size = size; p.growth = growth; p.glow = glow;
-    p.age = -this.wait; p.life = life; p.color = color; p.opacity = opacity;
+    // The flash stays a flash. The glow after it lasts as long as the fire.
+    p.age = -this.wait; p.life = this.lasting && life >= .3 && (shape === HALO || shape === CRATER) ? life*LASTING : life; p.color = color; p.opacity = opacity;
     p.wide = p.ux = p.uy = p.uz = 0;
     p.rush = false;
     p.spin = Math.random() * 6.28;
@@ -431,6 +443,12 @@ export class Effects {
   private cloud(book: Parameters<Volumes['add']>[0], x: number, y: number, z: number, size: number, life: number, tint: number, extra: Partial<Cloud> = {}) {
     const p = this.volumes.add(book,x,y+this.base,z,size,life,tint,extra);
     p.age -= this.wait;
+    if (this.lasting && FALLING.has(book)) p.life *= 1.5;
+    else if (this.lasting) {
+      p.life *= LASTING; p.slow = 1;
+      // It hangs over the place. What climbs or drifts does so more slowly.
+      if (!p.drag) { p.vx *= .6; p.vy *= .6; p.vz *= .6; }
+    }
     return p;
   }
 
@@ -513,7 +531,7 @@ export class Effects {
     this.wait -= .045;
     if (this.volumes.load < .75) for (let i=0;i<2+Math.round(r);i++) {
       const a = rand()*6.283, d = r*(.5+rand()*.5);
-      this.cloud('puff',x+Math.cos(a)*d,.45+rand()*r*.4,z+Math.sin(a)*d,r*.32,1.5+rand()*1.1,pale,{ growth:r*.7, opacity:.34, vx:.5+Math.cos(a)*r*.5, vy:.35, vz:Math.sin(a)*r*.5, drag:1.6 });
+      this.cloud('puff',x+Math.cos(a)*d,.45+rand()*r*.4,z+Math.sin(a)*d,r*.36,1.5+rand()*1.1,pale,{ growth:r*.85, opacity:.3, from:.3, vx:.5+Math.cos(a)*r*.5, vy:.35, vz:Math.sin(a)*r*.5, drag:1.6 });
     }
   }
   // A bullet throws up a thin spurt that leans on along its way.
@@ -582,7 +600,7 @@ export class Effects {
         const n = this.volumes.load > .5 ? 5 : 10, turn = rand()*6.283;
         for (let i=0;i<n;i++) {
           const a = turn+i/n*6.283+rand()*.3, u = Math.cos(a), v = Math.sin(a), far = .7+rand()*.6;
-          this.cloud('puff',x+u*r*.45,.24,z+v*r*.45,r*(.28+rand()*.14),1.2+rand()*.9,this.soil.dust,{ growth:r*.75, opacity:.5, vx:u*r*5.6*far, vz:v*r*5.6*far, vy:.18, drag:3.4 });
+          this.cloud('puff',x+u*r*.45,.24,z+v*r*.45,r*(.34+rand()*.16),1.2+rand()*.9,this.soil.dust,{ growth:r*.95, opacity:.32+rand()*.12, from:.3, vx:u*r*5.6*far, vz:v*r*5.6*far, vy:.18, drag:3.4 });
         }
       }
       this.cloud('blast',x,.12,z,size,.95+r*.25,smoke,{ growth:size*.16, vx:.3, vy:.1, heat, cold:chill });
@@ -647,11 +665,11 @@ export class Effects {
         }
       }
       // A skirt of dust, or of spray, that the front drives before it.
-      const n = crowd > 1 ? 0 : some(wet ? 7 : reach > 5 ? 11 : 7), turn = rand()*6.283, puff = reach*.2, way = reach*.6;
+      const n = crowd > 1 ? 0 : some(wet ? 8 : reach > 5 ? 13 : 9), turn = rand()*6.283, puff = reach*.24, way = reach*.6;
       for (let i=0;i<n;i++) {
         const a = turn+i/n*6.283+rand()*.3, u = Math.cos(a), v = Math.sin(a);
         this.cloud('puff',x+u*reach*.3,.28,z+v*reach*.3,puff*(.8+rand()*.4),.9+rand()*.7,wet ? STEAM : this.soil.dust,
-          { growth:reach*.24, opacity:.5, vx:u*way*4.4, vz:v*way*4.4, vy:.25, drag:4.2 });
+          { growth:reach*.4, opacity:.34+rand()*.12, from:.3, vx:u*way*4.4, vz:v*way*4.4, vy:.25, drag:4.2 });
       }
     }
     // One great ball of fire and smaller ones that break out of its sides.
@@ -1030,6 +1048,7 @@ export class Effects {
     const grade = gradeOf(e), big = gun === 'howitzer' || gun === 'naval' && grade > 1 || gun === 'bomb' || gun === 'cruise';
     const shell = gun !== 'burst' || grade > 0, blue = gun === 'pulse';
     if (e.wet) { this.spout(x,z,big ? 1.9 : gun === 'torpedo' ? .75 : gun === 'burst' ? .42+.3*grade : 1.2); return; }
+    if (breaker(e)) { this.boom(x,.3,z,2,{ dirt:1.1, linger:3, heat:1.1 }); return; }
     if (shell) {
       // It hurt nobody, so the blast is not as wide.
       this.boom(x,.3,z,clamp(e.size*[.2,.26,.36][grade],.8,2.3),{ cold:blue, dirt:1.15, heat:big ? 1.05 : .95 });
@@ -1323,6 +1342,15 @@ export class Effects {
       case 'naval': blast(grade > 1 ? { fire:.46, dirt:dirt*1.15, linger:2, veil:.75, kick:.12, trails:4 } : { fire:.36, dirt:dirt*.8, linger:1, kick:.05, trails:1, light:.8 }); chips(); return;
       case 'bomb': blast({ fire:.52, dirt:dirt*1.25, linger:4, heat:1.2, veil:1, kick:.18, trails:6 }); return;
       case 'rocket':
+        if (breaker(e)) {
+          // Made to break a tank: a small charge, but the fire and the smoke of
+          // a tank shell and more, whatever it hits.
+          this.burst(x,y,z,Math.max(size,4.3),{ fire:.38, dirt:dirt*.9, linger:2, heat:1.15, wet, veil:.68, kick:.09, trails:5 });
+          if (metal) this.ricochet(x,y,z,back,1.9);
+          this.wait = .09;
+          this.cloud('blast',x,y+.3,z,1.9,.9,SOOT,{ vy:2.6, heat:1.35, drag:1.5, growth:.5, to:.75 });
+          this.wait = 0;
+        } else
         // A shaped charge: more fire than a shell, and black smoke after it.
         blast(grade > 1 ? { fire:.4, dirt:dirt*.7, linger:2, heat:1.1, kick:.07 } : { fire:.27, dirt:dirt*.5, linger:1, kick:.03, trails:2, light:.8 });
         if (e.kind === 'javelin' && metal) {
@@ -1681,7 +1709,7 @@ export class Effects {
         if (e.wet) this.spout(x,z,.45);
         else this.cloud('dirt',x,.08,z,.9,.6,this.soil.dirt,{ opacity:.9 });
         return;
-      case 'ground': this.splash(e); return;
+      case 'ground': this.lasting = true; this.splash(e); this.lasting = false; return;
       case 'built':
         // The scaffold comes down in a ring of dust and the last sparks fly.
         for (let i=0;i<14;i++) {
@@ -1692,12 +1720,13 @@ export class Effects {
         this.emit(WAVE,x,.25,z,e.size,e.size*3.4,.55,0xffe2a0,.85,.8).rush = true;
         this.emit(HALO,x,2,z,e.size*3.4,e.size,.34,0xffdf9a,.75,1);
         return;
-      case 'ruin': this.ruin(e); return;
+      case 'ruin': this.lasting = true; this.ruin(e); this.lasting = false; return;
       case 'shot': this.flash(e); return;
     }
-    if (e.wall) this.chip(e);
-    else if (gun === 'nuke' || gun === 'orbital') this.detonate(e);
-    else this.strike(e);
+    if (!e.wall && (gun === 'nuke' || gun === 'orbital')) { this.detonate(e); return; }
+    this.lasting = true;
+    if (e.wall) this.chip(e); else this.strike(e);
+    this.lasting = false;
   }
 
   // Where a round is right now. The battle reckons from the middle of its unit
@@ -1907,13 +1936,14 @@ export class Effects {
     inView: (x: number, z: number) => boolean, sound: (e: Impact) => void) {
     this.shake *= Math.exp(-(this.shake>.16 ? 6.5 : 11)*dt);
     // Marks that turn up in the fog of a place seen before would tell of a fight.
-    for (const e of b.effects) if (b.lit(e) || !b.explored(e)) this.wound(e);
+    for (const e of b.effects) if (b.shows(e,e.side) || e.seen || !b.explored(e)) this.wound(e);
     for (const e of b.effects) if ((e.gun === 'nuke' || e.gun === 'orbital') && e.type !== 'shot' && b.explored(e)) {
       this.cataclysm.start({ x:e.x, y:this.height(e.x,e.z), z:e.z },e.size,e.gun === 'orbital',b.time);
       if (!inView(e.x,e.z)) sound(e);
     }
-    for (const e of b.effects) if (inView(e.x,e.z) &&
-      ((e.gun === 'nuke' || e.gun === 'orbital' || (!e.side && e.type === 'ruin')) ? b.explored(e) : b.lit(e))) {
+    // That the enemy has finished a building goes by without a sign.
+    for (const e of b.effects) if (inView(e.x,e.z) && !(e.type === 'built' && e.side) &&
+      ((e.gun === 'nuke' || e.gun === 'orbital' || e.seen) ? b.explored(e) : b.shows(e,e.side))) {
       this.trigger(e);
       if (e.type !== 'shield' && e.type !== 'plant' && e.type !== 'crush') sound(e);
     }
@@ -1959,7 +1989,7 @@ export class Effects {
       // It comes into sight together with its flash, never before.
       if (s.age <= 0 || moment(s,delay) < 0) continue;
       this.place(s, delay);
-      if (b.lit(s) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
+      if (b.shows(s,s.side) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
     }
     for (const e of this.engines) this.thrust(e,dt);
     this.engines.length = 0;
@@ -2131,7 +2161,6 @@ export class Effects {
     }
     const works = this.works.get(a);
     if (works) this.construct(a,b.time,works,room);
-    if (a.build > 0) return;
     if (a.hp < a.spec.hp * .49 && r > .6 && this.volumes.load < .9) {
       const y = up + a.spec.height * .8, s = Math.min(1.5,.3+r*.26);
       if (Math.random() < .7) this.cloud('puff',x,y,z,s,1.9,0x39342f,{ growth:s*1.7, opacity:.72, vx:.83, vy:1.79, vz:.21 });

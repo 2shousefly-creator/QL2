@@ -49,10 +49,10 @@ export function loadVolumes() {
   })().catch(reason => { sheet = null; throw reason; });
 }
 
-const MAX = 860;
+const MAX = 1400;
 const blank = () => ({
   book: 'puff' as Volume, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, drag: 0, age: 0, life: 0, size: 0, growth: 0,
-  tint: 0, heat: 0, cold: 0, opacity: 0, spin: 0, turn: 0, mirror: 1, loop: 0, from: 0, to: 1,
+  tint: 0, heat: 0, cold: 0, opacity: 0, spin: 0, turn: 0, mirror: 1, loop: 0, from: 0, to: 1, slow: 0,
 });
 export type Cloud = ReturnType<typeof blank>;
 
@@ -83,7 +83,7 @@ export class Volumes {
         attribute vec4 place, look, frames, tone;
         varying vec2 first, second;
         flat varying vec4 paint;
-        flat varying vec2 burn;
+        flat varying float burn;
         void main() {
           // look: spin, mirrored size, lift of the ground line, fraction of the next frame.
           float a=look.x, unit=length(modelViewMatrix[0].xyz), r=place.w;
@@ -103,22 +103,16 @@ export class Volumes {
           first=frames.xy+uv;
           second=frames.zw+uv;
           paint=vec4(tone.rgb,look.w);
-          // Loose smoke is told by where its sheet begins: it has no hard rims.
-          burn=vec2(sign(tone.w),step(${BOOKS.puff[0]}.,frames.y*${H}.+.5)*step(frames.y*${H}.+.5,${BOOKS.flame[0]}.));
+          burn=tone.w;
         }`,
       fragmentShader: `
         varying vec2 first, second;
         flat varying vec4 paint;
-        flat varying vec2 burn;
+        flat varying float burn;
         uniform sampler2D sheet;
         void main() {
-          vec3 s;
-          if(burn.y>.5) {
-            vec2 a=vec2(2.6,1.5)/vec2(${W}.,${H}.), b=vec2(-1.5,2.6)/vec2(${W}.,${H}.);
-            s=mix(texture2D(sheet,first+a).rgb+texture2D(sheet,first-a).rgb,texture2D(sheet,second+b).rgb+texture2D(sheet,second-b).rgb,fract(paint.a))*.5;
-            s.b*=mix(.45,1.,smoothstep(0.,.75,s.b));
-          } else s=mix(texture2D(sheet,first).rgb,texture2D(sheet,second).rgb,fract(paint.a));
-          if(s.b<.012) discard;
+          vec3 s=mix(texture2D(sheet,first).rgb,texture2D(sheet,second).rgb,fract(paint.a));
+          if(s.b<.006) discard;
           float strength=floor(paint.a);
           float heat=s.g*1.5*floor(strength/64.)/32.;
           float opacity=mod(strength,64.)/63.;
@@ -126,7 +120,7 @@ export class Volumes {
           // folds instead of turning the whole cloud brick red.
           heat*=smoothstep(.02,.34,heat);
           vec3 fire=vec3(heat*3.5,pow(max(0.,heat*1.95-.12),1.3),pow(max(0.,heat*1.35-.46),1.5));
-          if(burn.x<0.) fire=fire.bgr*vec3(1.,1.15,1.1)+vec3(0.,fire.r*.16,0.);
+          if(burn<0.) fire=fire.bgr*vec3(1.,1.15,1.1)+vec3(0.,fire.r*.16,0.);
           vec3 c=paint.rgb*paint.rgb*s.r*1.45+fire;
           c=pow(c/(1.+.16*c),vec3(.4545));
           float a=s.b*opacity;
@@ -148,7 +142,7 @@ export class Volumes {
   add(book: Volume, x: number, y: number, z: number, size: number, life: number, tint: number, extra: Partial<Cloud> = {}) {
     const p = this.pool[this.count < MAX ? this.count++ : this.recycle++%MAX];
     p.book = book; p.x = x; p.y = y; p.z = z; p.size = size; p.life = life; p.tint = tint;
-    p.vx = p.vy = p.vz = p.drag = p.age = p.growth = p.cold = p.turn = p.loop = p.from = 0;
+    p.vx = p.vy = p.vz = p.drag = p.age = p.growth = p.cold = p.turn = p.loop = p.from = p.slow = 0;
     p.heat = p.opacity = p.to = 1;
     p.spin = book === 'puff' || book === 'air' ? Math.random()*6.28 : (Math.random()-.5)*(book === 'sparks' ? 1.2 : .3);
     p.mirror = book !== 'fan' && Math.random() < .5 ? -1 : 1;
@@ -170,7 +164,10 @@ export class Volumes {
       p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
       p.spin += p.turn*dt;
       if (!shown(p)) continue;
-      const [top,tile,columns,frames,foot,rush] = BOOKS[p.book], t = p.age/p.life;
+      const [top,tile,columns,frames,foot,rush] = BOOKS[p.book], u = p.age/p.life;
+      // What was given more time bursts open as briskly as ever. It is the
+      // smoke that takes its time to go.
+      const t = p.slow ? u*(1.5-.5*u) : u;
       const at = p.loop ? (p.age*p.loop)%frames : Math.min(frames-1.001,(p.from+(p.to-p.from)*(rush === 1 ? t : t**(1/rush)))*frames), a = Math.floor(at), b = p.loop ? (a+1)%frames : Math.min(frames-1,a+1);
       const size = p.size+p.growth*t;
       // Fires that loop swell up and die down. Everything else erodes itself.

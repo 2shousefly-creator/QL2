@@ -119,7 +119,7 @@ export class Battlefield {
   // Whose outline is drawn, and who has a ring under him.
   private marked = new Set<number>();
   private chosen = new Set<Actor>();
-  private wrecks: { actor: Actor; start: number }[] = [];
+  private wrecks: { actor: Actor; start: number; seen?: boolean }[] = [];
   private memories = new WeakMap<Actor, Memory>();
   private bones = new BoneStore();
   private stroke = new SelectionStroke(this.bones.map);
@@ -372,7 +372,7 @@ export class Battlefield {
       const flues = FLUES[a.kind]?.[a.faction];
       if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
     }
-    const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.build ? normal : a.hp < spec.hp*.35 ? damaged : normal;
+    const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.hp < spec.hp*.35 ? damaged : normal;
     mesh.setMatrixAt(index,m.matrix);
     mesh.setColorAt(index,color);
     address.setX(index,base);
@@ -481,7 +481,7 @@ export class Battlefield {
     this.wakes.update(b,delay,v);
     for (const e of b.effects) if (e.wreck && v.inView(e.x,e.z)) {
       if (this.wrecks.length >= 44) this.wrecks.shift();
-      this.wrecks.push({ actor:e.wreck, start:now });
+      this.wrecks.push({ actor:e.wreck, start:now, seen:e.seen });
     }
     for (const e of b.effects) if (e.type === 'impact' && (e.gun === 'nuke' || e.gun === 'orbital')) {
       this.wasteland.add(e.x,e.z,e.size,e.gun === 'orbital',now);
@@ -568,9 +568,9 @@ export class Battlefield {
       else if (a.hidden && a.spec.cloak?.where === 'calm' && b.lit(a)) this.drawActor(a,alpha,now,false,0,true);
     }
     for (let i=this.wrecks.length-1;i>=0;i--) {
-      const { actor:a, start } = this.wrecks[i], age = now-start;
+      const { actor:a, start, seen } = this.wrecks[i], age = now-start;
       if (age >= REST[a.spec.group]) this.wrecks.splice(i,1);
-      else if (v.inView(a.x,a.z) && (!a.side || b.lit(a))) this.drawActor(a,1,now,false,Math.max(.001,age));
+      else if (v.inView(a.x,a.z) && (!a.side || seen || b.lit(a))) this.drawActor(a,1,now,false,Math.max(.001,age));
     }
     // A nuclear missile in the air belongs to nobody on the ground: it is seen
     // even when its silo is far away or out of sight.

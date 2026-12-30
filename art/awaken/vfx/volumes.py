@@ -13,6 +13,7 @@ M=48; NO = tile(M,1.15,3)
 # While it is young the creases are dark, and later the only thing that still
 # glows inside black smoke.
 LOBE=kind in('blast','air')
+SOFT=kind=='puff'
 WARP={'blast':.016,'air':.012,'hit':.022,'dirt':.03}.get(kind,0.0)
 @njit(fastmath=True)
 def samp(V,x,y,z):
@@ -48,6 +49,16 @@ def field(x,y,z,P,near,n,NO,f,amp,flow,ph,det,er):
         k=min(1.0,max(0.0,(ph/3-.13)/.3))
         glow=(1-k)*(.08+1.5*n1**1.5)+k*max(0.0,1.0-n1*1.6)**1.5*3.4
         return best+amp*n0-er, base*glow if base>.01 else 0.0
+    if SOFT:
+        # Loose smoke thins out towards its rim. It never tears.
+        # The billows melt into one another, so there are no seams between them.
+        best=math.log(w)/7.0-.2
+        a=samp(NO,u*.6+3,v*.6,t*.6); b=samp(NO,v*.6,t*.6+7,u*.6)
+        u+=a*.3; v+=b*.3; t+=(a-b)*.2
+        n0=samp(NO,u,v,t)*.36+samp(NO,u*2.03+5,v*2.03,t*2.03+ph)*.17
+        if det: n0+=samp(NO,u*4.1,v*4.1+3,t*4.1)*.085
+        g=best+.46+amp*n0
+        return (g*g*g*(1.7 if g<.7 else .833/(g*g)) if g>0 else -1.0)*er,0.0
     n0=samp(NO,u+sd,v,t)*.52+abs(samp(NO,u*2+5,v*2,t*2+ph))*-.42+.18
     if det: n0+=abs(samp(NO,u*4,v*4+3,t*4+ph*1.6))*-.3+.13+samp(NO,u*9,v*9,t*9)*.085
     return best+amp*n0-er, (base-n0*.32 if base>.01 else 0.0)
@@ -90,7 +101,7 @@ def march(P,n,NO,PX,st,ct,foot,f,amp,flow,ph,dens,sx,sy,sz,steps,floor,er):
 PITCH=math.pi*.29; st,ct=math.sin(PITCH),math.cos(PITCH)   # screen up mixes ground depth and height
 sun=np.array([-.56,-.2,.8]);sun/=np.linalg.norm(sun)
 def ease(t,k): return 1-math.exp(-k*t)
-N={'blast':122,'hit':126,'air':40,'dirt':300,'splash':64,'puff':9,'flame':26}[kind]
+N={'blast':122,'hit':126,'air':40,'dirt':300,'splash':64,'puff':26,'flame':26}[kind]
 S=rng.random((N,10))
 J=rng.random((40,6))
 def cluster(t):
@@ -136,17 +147,21 @@ def cluster(t):
             if i%3==0: d=.56*ease(t,3.4)*(.8+.3*s[1]); z=.03+.12*math.sin(min(1,t*2.2)*math.pi); r=(.06+.06*s[3])*ease(t+.02,8); a=i*2.4
             r*=1-max(0,(t-.4-.35*s[6])/.6)**1.2
         elif kind=='puff':
-            e=2*s[1]-1; d=.26*math.sqrt(max(0,1-e*e))*(.6+.6*t); z=.62+.24*e*(.6+.6*t); r=(.27+.14*s[3])*(.75+.5*t); hot=0
+            e=2*s[1]-1; g=s[2]**.45; d=.42*g*math.sqrt(max(0,1-e*e))*(.66+.5*t); z=.62+.38*g*e*(.66+.5*t); r=(.15+.14*s[3])*(.85+.5*t); hot=0
         else:
             u=(t+s[7])%1.0; side=.20*math.cos(a)*(1-u*.7); d=0; r=(.13+.10*s[3])*min(1,u*7)*(1-u)**.6*1.15; hot=1.12-.95*u
             P[i]=(side+.05*math.sin(u*9+s[2]*6),.10*math.sin(a),.04+u*(1.0+.45*s[4]),r,hot,s[8]*40); continue
         P[i]=(d*math.cos(a),d*math.sin(a),z,max(0,r),hot,s[8]*40)
     return P
-f,amp,dens={'blast':(6.2,.62,44),'hit':(16,.66,30),'air':(6.4,.6,42),'dirt':(21,.62,38),'splash':(17,.55,24),'puff':(10,.68,16),'flame':(9.5,.72,20)}[kind]
+f,amp,dens={'blast':(6.2,.62,44),'hit':(16,.66,30),'air':(6.4,.6,42),'dirt':(21,.62,38),'splash':(17,.55,24),'puff':(5.0,.62,11),'flame':(9.5,.72,20)}[kind]
 foot={'blast':.62,'hit':.62,'air':.0,'dirt':.5,'splash':.5,'puff':0,'flame':.28}[kind]
 if kind in('air','puff'): foot=1-.62*ct
+def ease3(t):
+    q=max(0,(t-.1)/.9); return q*q*(3-2*q)*.94
 def ero(t):
     a,b={'blast':(.42,.95),'hit':(.25,.95),'air':(.38,.95),'dirt':(.38,.85),'splash':(.4,.8),'puff':(.12,1.0),'flame':(9,0)}[kind]
+    # Loose smoke only gets thinner and thinner, all of it at once.
+    if kind=='puff': return (1-ease3(t))
     return b*max(0,(t-a)/(1-a))**1.5
 t0=time.time(); fr=[]
 # The first moments pass quickly, so they get more of the frames.
