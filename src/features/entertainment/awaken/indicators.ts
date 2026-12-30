@@ -70,6 +70,38 @@ function outage(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.restore();
 }
 
+// Four brackets round a target, a ring that runs out and a wedge above it.
+function lock(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, left: number, alpha: number, time: number) {
+  const beat = .5+.5*Math.sin(time*9), arm = r*.42;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.globalAlpha = Math.max(0,alpha);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const brackets = () => { ctx.beginPath(); for (const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,1]]) { ctx.moveTo(u*r,w*(r-arm)); ctx.lineTo(u*r,w*r); ctx.lineTo(u*(r-arm),w*r); } ctx.stroke(); };
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#1a0603a8';
+  brackets();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = beat > .5 ? '#ff5a3c' : '#ff8a5e';
+  brackets();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#ffc9a8d0';
+  ctx.beginPath();
+  ctx.arc(0,0,r*.74,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(left,0,1));
+  ctx.stroke();
+  const h = -r-6-beat*2.5;
+  ctx.beginPath();
+  ctx.moveTo(-5,h-6); ctx.lineTo(5,h-6); ctx.lineTo(0,h+1.5);
+  ctx.closePath();
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = '#1a0603c0';
+  ctx.stroke();
+  ctx.fillStyle = '#ff5a3c';
+  ctx.fill();
+  ctx.restore();
+}
+
 // Where the tag of a building lies: at the front of its own plot, so that it
 // never hides what stands behind. A roof in front of it that reaches over the
 // plot pushes it up, as far as its own building goes.
@@ -227,6 +259,14 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       line(v.screenX(a.x),v.screenY(a.z,rise(a.x,a.z)),v.screenX(goal.x),v.screenY(goal.z,rise(goal.x,goal.z)),color);
     }
   }
+  // Whoever the drone of the player's own command post has marked. The brackets
+  // close in on him, then run down like a clock. The other side is never told,
+  // and neither is the player when it is his own troops that are marked.
+  for (const a of b.actors) {
+    if (a.tagged <= b.time || a.tagSide || !visible(a) || !v.inView(a.x,a.z)) continue;
+    const {hold} = SPECS.c4isr.tags!, left = a.tagged-b.time, since = hold-left, shut = 1-clamp(since/.32,0,1), size = clamp(a.radius*(a.spec.size ? a.spec.trim : 1)*k*1.05,11,46)*(1+shut*shut*1.5);
+    lock(ctx,v.screenX(a.x),v.screenY(a.z,elevation(a)+a.spec.height*.45),size,left/hold,Math.min(1,since/.1,left/.25),b.time);
+  }
   // In a crowd only names with room of their own are written.
   const names: { x: number; y: number; half: number }[] = [];
   const roomy = (x: number, y: number, text: string) => {
@@ -260,9 +300,9 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
       }
       if (selected.length === 1 && a.spec.range && a.kind !== 'super') {
         ctx.setLineDash([5, 6]);
-        // What a command post reaches is its network, not a target.
+        // What a command post reaches is its shield, not a target.
         const main = rangeOf(a);
-        ring(a.x, a.z, main, a.spec.gun ? '#ffc155ee' : '#58e6c8ee', a.spec.gun ? '' : '#58e6c80f', 1);
+        ring(a.x, a.z, main, a.spec.gun ? '#ffc155ee' : '#58c8ffee', a.spec.gun ? '' : '#58c8ff0f', 1);
         for (const [reach,tint] of others(a.spec,main)) ring(a.x,a.z,reach,tint,'',1);
         const blind = Math.max(a.spec.dead,...a.spec.arms.map(w => w.dead));
         if (blind) ring(a.x,a.z,blind,'#ff7a5caa','',1);

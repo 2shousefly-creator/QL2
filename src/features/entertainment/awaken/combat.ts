@@ -9,6 +9,7 @@ import { footprint } from './contacts';
 import { facing, submerged, uphill, wallOf } from './sight';
 import { timeFor, travel } from './ballistics';
 import { CLIMB, airtime, poseOf } from './warhead';
+import { emit, numbed, spot, surge, tagged } from './electronics';
 import { reckon } from './feats';
 import { RUBBLE_TIME } from './construction';
 import { alive, aimHeight, aloft, canHit, elevation, flight, ready, running, seenBy, sightOf, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
@@ -105,13 +106,17 @@ export const laterState = (kind: Kind, s: Profile) => ({
   kits: s.arms.map((): Kit => ({ turn: 0, reload: 0, kick: 0, fired: 0, target: null })), ray: null as Ray | null,
   // Until when a screen of smoke hides it, and when the next one is ready.
   smoke: 0, smokeAt: 0,
-  // Seconds spent in a microwave beam and when it was last there, until when
-  // nothing on board works and until when that cannot happen again.
-  jam: 0, jamAt: -9, stun: 0, immune: 0,
+  // Until when nothing on board works, and until when electromagnetic waves
+  // slow its guns down and weaken its armour, by which shares.
+  stun: 0, numbed: 0, numbSlow: 0, numbStrip: 0,
   // Reactive bricks left, when the fight began, and until when a laser marks it.
   era: 3, opened: -99, lased: 0,
-  // What the network of a command post adds to its guns and takes off jamming.
-  net: 0, calm: 0,
+  // Inside the shield of a command post: the share of a hit it turns away and
+  // what it adds to the damage of whoever stands there.
+  ward: 0, fury: 0,
+  // Marked by the drone of a command post: until when, how much more it takes,
+  // by whom and for which side. And until when the marks of this one last.
+  tagged: 0, tagWeight: 0, tagger: 0, tagSide: 0 as Side, tagEnd: 0,
   // Troops on board, and the helicopter somebody is on the way to.
   cargo: [] as Actor[], board: null as Actor | null, aboard: false,
   // Speed, rate of climb and what a fighter is up to. A negative speed means
@@ -204,10 +209,8 @@ export const discovery = (o: Actor, a: Actor) => {
 };
 export const skillName = (a: Actor) => a.kind === 'super' ? a.spec.name : '';
 export const skillRadius = (a: Actor) => a.spec.splash;
-// Jammed: active protection and lasers are down, and guns fire slower.
-export const jammed = (b: Battle, a: Actor) => a.stun > b.time || b.time-a.jamAt < .6;
-// How much faster than usual its guns are reloaded.
-const tempo = (b: Battle, a: Actor) => (1+a.net)*(b.time-a.jamAt < .6 ? .7 : 1);
+// How fast its guns are reloaded compared to usual.
+const tempo = (b: Battle, a: Actor) => numbed(b,a) ? 1-a.numbSlow : 1;
 
 // Whether a unit has melted out of sight, before anyone looks for it.
 export function cloaked(b: Battle, a: Actor) {
@@ -225,7 +228,7 @@ export const blended = (b: Battle, a: Actor) => a.side !== GUARD && !a.digging &
   b.time-Math.max(a.movedAt,a.lastFire,a.exposed-a.spec.camo) >= a.spec.camo;
 
 // Whether a superweapon has a shot ordered that is ready to go.
-export const loaded = (a: Actor) => a.kind === 'super' && running(a) && a.armed && !a.cast && a.cooldown <= 0;
+export const loaded = (a: Actor) => a.kind === 'super' && running(a) && a.armed && !a.cast && a.cooldown <= 0 && !a.stun;
 
 // The superweapon is the only weapon the player aims and fires by hand.
 export function cast(b: Battle, a: Actor, p: Point) {
@@ -390,8 +393,9 @@ function shoot(b: Battle, a: Actor, arm: number, target: Actor, power = 1) {
   if (!kit) a.barrel = a.fired;
   const right = starboard(a.yaw,heading(a,target));
   const extra = { arm, pierce:w.pierce, swing:gun === 'torpedo' && arm ? a.yaw+(right ? CLEAR : -CLEAR) : undefined };
-  const damage = w.damage*power/w.rounds;
-  if (gun === 'laser' || gun === 'beam') { ray(b,a,target,damage,w); return; }
+  const damage = w.damage*power*(1+a.fury)/w.rounds;
+  if (gun === 'laser') { ray(b,a,target,damage,w); return; }
+  if (gun === 'beam') { emit(b,a,target,damage,muzzle(a,arm,0)); return; }
   const turn = Math.random()*Math.PI*2;
   for (let i=0;i<w.rounds;i++) {
     // The gunners of a transport stand at the doors on either side.
@@ -430,8 +434,8 @@ export function suppress(b: Battle, a: Actor, p: Point) {
   const s = a.spec;
   a.fired++;
   a.barrel = a.fired;
-  launch(b,a,scatter(p,.8),null,s.gun!,s.damage/s.rounds,s.splash,{ tube:a.fired, pierce:s.pierce });
-  a.reload = s.cycle+Math.max(-STEP,a.reload);
+  launch(b,a,scatter(p,.8),null,s.gun!,s.damage*(1+a.fury)/s.rounds,s.splash,{ tube:a.fired, pierce:s.pierce });
+  a.reload = s.cycle/tempo(b,a)+Math.max(-STEP,a.reload);
   a.kick = 1;
   a.lastFire = b.time;
   a.hidden = false;
@@ -442,7 +446,8 @@ const RINGS: Partial<Record<Kind, number>> = { t90:3, abrams:3, gepard:1.5, zumw
 // Every further weapon picks, tracks and fires at a target of its own, on the
 // move as well.
 function advanceArms(b: Battle, a: Actor) {
-  const {arms} = a.spec, silent = a.noFire || a.stance === 'silent' || a.landed || a.spec.group === 4 || a.stun > b.time;
+  if (a.stun > b.time) return;
+  const {arms} = a.spec, silent = a.noFire || a.stance === 'silent' || a.landed || a.spec.group === 4;
   for (const [i,w] of arms.entries()) {
     const kit = a.kits[i];
     kit.reload = kit.reload > 0 ? kit.reload-STEP*tempo(b,a) : 0;
@@ -455,7 +460,7 @@ function advanceArms(b: Battle, a: Actor) {
     if (target && !held && target.spec.air && w.gun === 'burst' && !a.spec.air) kit.reload = Math.max(kit.reload,.95/hoist(a.kind));
     if (w.seat === 'ring') {
       const turn = shortTurn((target ? heading(a,target)-a.yaw : a.kind === 'bastion' ? Math.PI : 0)-kit.turn);
-      const step = STEP*(RINGS[a.kind] ?? 6)*(1+a.net);
+      const step = STEP*(RINGS[a.kind] ?? 6);
       kit.turn = shortTurn(kit.turn+clamp(turn,-step,step));
       if (!target || Math.abs(turn) > (w.gun === 'rocket' ? .25 : .1)) continue;
     // Next to the main gun it has to make do with where that one points.
@@ -485,9 +490,11 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
     return;
   }
   // Nothing is plated before it stands.
-  let damage = amount * 100/(100 + (unit.build > 0 ? 0 : unit.spec.armor)*(1-pierce));
+  let damage = amount * 100/(100 + (unit.build > 0 ? 0 : unit.spec.armor)*(numbed(b,unit) ? 1-unit.numbStrip : 1)*(1-pierce));
   if (unit.guarded) damage *= .85;
+  damage *= 1-unit.ward;
   if (unit.lased > b.time) damage *= 1.15;
+  if (tagged(b,unit)) damage *= 1+unit.tagWeight;
   // Frontal plating covers an arc of 120 degrees ahead of the hull.
   if (unit.spec.front && from && !above && Math.cos(heading(unit,from)-unit.yaw) > .5) damage *= 1-unit.spec.front;
   if (unit.kind === 't90' && unit.era > 0 && amount >= 150 && !above) {
@@ -512,34 +519,11 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
   destroy(b,unit,source);
 }
 
-// Nothing on board works for a moment. A network of command posts shortens it.
-function stun(b: Battle, u: Actor, seconds: number) {
-  if (u.immune > b.time || !alive(u)) return;
-  const n = seconds*(1-u.calm);
-  u.stun = b.time+n;
-  u.immune = u.stun+6;
-  u.jam = 0;
-  if (visible(u)) b.effects.push({ type:'spark', x:u.x, z:u.z, y:u.ground+u.spec.height*.6, size:u.radius, side:u.side, on:n });
-}
-const electric = (u: Actor) => !u.spec.air && (u.spec.group === 1 || u.spec.group === 2 || u.spec.group === SHIP || !!u.spec.size && !!u.spec.gun && u.kind !== 'super');
-// The capacitors of a jammer go off with it.
-const PULSE = world(4.5);
-function pulse(b: Battle, a: Actor) {
-  if (b.lit(a) || visible(a)) b.effects.push({ type:'emp', x:a.x, z:a.z, y:1.2+a.ground, size:PULSE, side:a.side });
-  for (const u of b.actors) if (u.side !== a.side && u !== a && electric(u) && dist2(u,a) < (PULSE+u.radius)**2) stun(b,u,3);
-}
-
-// Light and microwaves are there at once. They burn for as long as the trigger
-// is held, and one pulse follows the other.
+// Light is there at once. It burns for as long as the trigger is held, and one
+// pulse follows the other.
 function ray(b: Battle, a: Actor, target: Actor, damage: number, w: Weapon) {
   a.ray = { x:target.x, y:aimHeight(target), z:target.z, until:b.time+w.cycle*1.6, foe:target };
-  const weak = w.gun === 'laser' && b.time-a.jamAt < .6 ? .65 : 1;
-  hurt(b,target,a,damage*weak,w.pierce);
-  if (w.gun !== 'beam' || !alive(target)) return;
-  if (target.immune > b.time) return;
-  target.jam = b.time-target.jamAt < 1 ? target.jam+w.cycle : w.cycle;
-  target.jamAt = b.time;
-  if (target.jam > 2*(1+target.calm)) stun(b,target,2.5);
+  hurt(b,target,a,damage,w.pierce);
 }
 // The laser goes for suicide drones first. Each takes two or three pulses.
 function burn(b: Battle, a: Actor) {
@@ -553,7 +537,7 @@ function burn(b: Battle, a: Actor) {
   a.ray = { x:near.x, y:near.y, z:near.z, until:b.time+a.spec.cycle*1.6, foe:null };
   a.reload = a.spec.cycle/tempo(b,a);
   a.lastFire = b.time;
-  near.hull! -= a.spec.damage*(b.time-a.jamAt < .6 ? .65 : 1);
+  near.hull! -= a.spec.damage*(1+a.fury);
   if (near.hull! > 0) return;
   if (b.shows(near,near.side) || visible(a)) b.effects.push({ type:'impact', x:near.x, y:near.y, z:near.z, gun:'drone', kind:'vuc2', side:near.side, size:world(.8), on:4 });
   b.shots.splice(b.shots.indexOf(near),1);
@@ -584,7 +568,6 @@ export function destroy(b: Battle, unit: Actor, source?: Actor) {
   // Whoever is on board goes down with it.
   for (const u of unit.cargo) if (alive(u)) destroy(b,u,source);
   if (unit.kind === 'depot') cookOff(b,unit,seen);
-  else if (unit.kind === 'jammer') pulse(b,unit);
 }
 
 // A store of ammunition goes up with everything that stands close by.
@@ -696,7 +679,7 @@ function skewer(b: Battle, s: Shot, w: Weapon) {
 
 // Shoots one incoming missile out of the air.
 function screen(b: Battle, a: Actor, pause: number, reach: number, fits: (s: Shot) => boolean) {
-  if (a.noFire || a.nextSpecial > b.time || jammed(b,a)) return;
+  if (a.noFire || a.nextSpecial > b.time || a.stun > b.time) return;
   let caught: Shot | null = null;
   for (const s of b.shots) if (s.side !== a.side && s.age > 0 && fits(s) && dist2(s,a) < reach**2 && (!caught || s.damage > caught.damage)) caught = s;
   if (!caught) return;
@@ -752,7 +735,7 @@ export function plant(b: Battle, a: Actor, p: Point & { on?: Actor }) {
   const work = CHARGES[a.kind]!;
   a.mines--;
   // Research on the weapon goes into the charges as well.
-  const damage = work.damage*a.spec.damage/b.standard(a.kind).damage;
+  const damage = work.damage*(1+a.fury)*a.spec.damage/b.standard(a.kind).damage;
   b.mines.push({ x:p.x, z:p.z, side:a.side, owner:a, born:b.time, blown:0, work, damage, on:p.on, fuse:p.on || !work.waits ? b.time+FUSE : undefined });
   if (!a.side || visible(a)) b.effects.push({ type:'plant', x:p.x, z:p.z, y:.1+b.field.height(p.x,p.z), size:1, side:a.side, wet:work.wet });
 }
@@ -795,6 +778,8 @@ export function advanceCombat(b: Battle, a: Actor) {
     case 'jltv': sweep(b,a,world(5),1.6); break;
     case 'seal': sweep(b,a,world(3),1.2); break;
     case 'lcs': sweep(b,a,a.spec.detect,1); break;
+    case 'c4isr': spot(b,a); break;
+    case 'jammer': surge(b,a); break;
   }
   if (a.cooldown > 0) {
     a.cooldown = a.cooldown <= STEP+1e-6 ? 0 : a.cooldown-STEP;

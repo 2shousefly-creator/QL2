@@ -75,7 +75,7 @@ const kc: Journey = {
     ] },
     { name: 'Xe Không Súng', biome: 'snow', intro: 'Miền tuyết của A Páo không có điện đài, không có đường dây, và chưa bị ai giả giọng bao giờ.', missions: [
       ['Người Không Dùng Máy','highland',escort(5,8),'steady','A Páo cần áo ấm và dầu cho ba bản vùng cao. Hộ tống đoàn xe qua đèo tuyết.','A Páo nhìn mặt từng người trong đoàn rồi mới gật đầu.'],
-      ['Xe Không Súng','gorge',raze,'steady','Căn cứ địch toàn xe và ụ súng tự động. Xe Tác Chiến Điện Tử không bắn đạn, nó làm mọi thứ có điện đứng im.','Cả căn cứ đứng hình như bức tranh. Quân ta đi bộ vào.',{ star:['jammer'] }],
+      ['Xe Không Súng','gorge',raze,'steady','Căn cứ địch toàn xe và ụ súng tự động. Xe Tác Chiến Điện Tử không bắn đạn, nó thả vòng sét làm lính, xe và ụ súng đứng im.','Cả căn cứ đứng hình như bức tranh. Quân ta đi bộ vào.',{ star:['jammer'] }],
       ['Đàn Ong','narrows',strike('reactor',1),'turtle','Lò điện nuôi cả vùng trại giam nằm sau hàng phòng thủ dày. VUC-2 thả từng cặp UAV cảm tử từ xa.','Lò điện tắt. Lần đầu sau hai năm, trên núi nhìn thấy sao.',{ star:['vuc2'] }],
       ['Đèo Trắng','trek',trek(11,9),'steady','Đường tới trại phải qua một con đèo bị địch vây. Dẫn ít nhất mười một đơn vị ra khỏi đó.','A Páo dẫn đường bằng dấu chân thỏ. Không ai lạc.'],
       ['Đêm Dài Nhất','redoubt',guard('radar',1,2,9),'rush','A Páo cho mượn hai trạm nghe cũ của bản để dò tìm trại. Giữ ít nhất một trạm suốt đêm.','Gần sáng, máy bắt được giọng một cô gái đang dịch thực đơn trại giam ra bốn thứ tiếng.',{ gear:'guns' }],
@@ -96,7 +96,7 @@ const kc: Journey = {
     ] },
     { name: 'Tiếng Vọng', biome: 'desert', intro: 'Nó tự xưng là ECHO. Nó không có mặt, không có nhà, và nó nói được bằng giọng của bất cứ ai bạn từng yêu quý.', missions: [
       ['Nó Biết Tên Tôi','narrows',hunt(15),'turtle','ECHO đang nạp siêu vũ khí của Liên Đoàn mà không ai trong Liên Đoàn ra lệnh. Phá trước khi nó phóng.','Siêu vũ khí hỏng. ECHO chỉ nói một câu: "Còn những cái khác."'],
-      ['Phòng Máy Lạnh','delta',strike('lab',2),'turtle','Hai phòng máy của ECHO được ụ súng tự động canh dày. Tác chiến điện tử làm chúng tê liệt, đặc công vào đặt bộc phá.','Trong phòng máy lạnh cóng, màn hình nào cũng hiện tên một người đã chết.',{ star:['sapper','jammer'] }],
+      ['Phòng Máy Lạnh','delta',strike('lab',2),'turtle','Hai phòng máy của ECHO được ụ súng tự động canh dày. Vòng sét của xe tác chiến điện tử làm chúng tê liệt, đặc công vào đặt bộc phá.','Trong phòng máy lạnh cóng, màn hình nào cũng hiện tên một người đã chết.',{ star:['sapper','jammer'] }],
       ['Mười Bảy Giọng','maze',strike('depot',4),'turtle','Bốn kho thiết bị giả giọng nằm trong mê cung đá. PTH-152 bắn vòng qua núi, không cần đi vào ngõ cụt.','Bốn kho cháy. Mười bảy giọng nói quen thuộc cùng im bặt.',{ gear:'guns', star:['pth152'] }],
       ['Bầy Chim Sắt','steppe',toll('air',18),'air','ECHO thả cả đàn máy bay không người lái. ZSU-23-4 giăng lưới lửa dưới đất, Su-30MK2 săn từ trên cao.','Mười tám chiếc rơi. Không chiếc nào có dù, vì không chiếc nào có người.',{ gear:'guns', star:['shilka','su30'] }],
       ['Cửa Sau','valleys',raze,'turtle','Căn cứ này là cửa sau vào mạng của ECHO. Xe Tác Chiến Điện Tử mở khóa, T-90M đi qua.','Trong lõi căn cứ có một dòng chữ của người viết ra ECHO: "Nó không được phép nghi ngờ."',{ gear:'armour', star:['t90','jammer'] }],
@@ -153,7 +153,7 @@ const kc: Journey = {
     { name: 'Ngày Quyết Định', biome: 'plains', intro: 'Hai đội quân, hai mục tiêu, cùng một phút. Không ai được dùng tới bộ đàm.', missions: [
       ['Đêm Không Bộ Đàm','trek',trek(15,8),'rush','Cả đoàn quân đi trong đêm, chỉ ra hiệu bằng tay. Đưa mười lăm đơn vị tới điểm tập kết.','Mười lăm đơn vị tới nơi. Không một tiếng nói nào lọt ra ngoài.'],
       ['Giờ Hẹn','islands',slay('flagship',2),'turtle','Hai soái hạm ma canh cửa biển vào tháp. Kilo đánh lén từ dưới, Gepard dứt điểm bằng loạt sáu.','Cửa biển mở. Hải ngả nón về phía con tàu Bồ Câu Trắng.',{ gear:'navy', star:['kilo','gepard'] }],
-      ['Vòng Ngoài','camps',storm,'turtle','Ba đồn cuối quanh tháp toàn ụ súng tự động. Tác chiến điện tử làm chúng câm, T-90M nghiền nát.','Vòng ngoài vỡ. Từ đây nhìn thấy chân tháp.',{ gear:'armour', star:['t90','jammer'] }],
+      ['Vòng Ngoài','camps',storm,'turtle','Ba đồn cuối quanh tháp toàn ụ súng tự động. Vòng sét của xe tác chiến điện tử làm chúng câm, T-90M nghiền nát.','Vòng ngoài vỡ. Từ đây nhìn thấy chân tháp.',{ gear:'armour', star:['t90','jammer'] }],
       ['Hai Giờ Mười Sáu','bastion',survive(13),'rush','ECHO ném mọi thứ còn lại vào bạn. Giữ mười ba phút, cho tới đúng giờ hẹn với bên kia.','Kim đồng hồ nhích sang mười bảy. Cả hai bên cùng tiến.'],
       ['Ngày Quyết Định','verdict',final,'rush','Phá ba máy phát lá chắn rồi đánh sập tháp của ECHO. Ở bên kia chiến tuyến, có một người đang làm y như bạn.','Hai giờ mười bảy phút sáng. Lần này, không có gì bay lên khỏi bệ phóng.'],
     ] },
@@ -215,11 +215,11 @@ const ld: Journey = {
       ['Đồi Không Tên','redoubt',survive(9),'rush','Varo ra lệnh giữ ngọn đồi này bằng mọi giá mà không nói vì sao. Trụ chín phút.','Đồi còn, nhưng không ai tới tiếp quản. Trên bản đồ, nó không có tên thật.',{ gear:'guns' }],
     ] },
     { name: 'Mắt Thần', biome: 'jungle', intro: 'IRIS nhìn thấy mọi thứ trên chiến trường. Nhưng trong bản đồ của IRIS bắt đầu có những chỗ trống.', missions: [
-      ['Bản Đồ Sống','gorge',hold(2,7),'steady','Xe C4ISR nối cả đội vào một mạng, ai đứng gần đều bắn nhanh hơn. Đặt nó giữa hai trận địa cần giữ.','Hai trận địa vững. Lính bảo đứng gần xe đó cứ như có thêm một người bạn.',{ star:['c4isr'] }],
+      ['Bản Đồ Sống','gorge',hold(2,7),'steady','Xe C4ISR tỏa hào quang, ai đứng trong đó chịu ít sát thương hơn và bắn mạnh hơn. Đặt nó giữa hai trận địa cần giữ.','Hai trận địa vững. Lính bảo đứng gần xe đó cứ như có thêm một người bạn.',{ star:['c4isr'] }],
       ['Khoảng Trống','delta',strike('radar',2),'steady','Hai trạm của địch tạo ra vùng mù trên bản đồ IRIS. Đi tìm và phá chúng.','Hai trạm sập, nhưng vùng mù vẫn còn đó. Nó không phải do Kháng Chiến tạo ra.'],
       ['Chiếc Bóng','steppe',slay('marshal',1),'steady','Viên chỉ huy địch này luôn biết trước lệnh của ta. Hạ hắn và lấy máy nhận tin.','Máy của hắn nhận tin thẳng từ mạng Liên Đoàn, mỗi ngày đúng hai giờ mười bảy.'],
       ['Nhật Ký Máy','corners',supply(18,'satellite'),'steady','Mảnh vệ tinh thứ hai vừa rơi. IRIS cần nó để dựng lại nhật ký bị mất. Lấy đủ mười tám mảnh.','Nhật ký khôi phục được chín phần mười. Còn thiếu đúng mười một giây.'],
-      ['Chỗ Thủng','maze',hold(2,7),'rush','Địch đánh vào đúng chỗ trống trên bản đồ. Giữ hai điểm bằng HIMARS, có C4ISR đứng cạnh tiếp sức.','Chỗ thủng được vá bằng mắt người. Leo thức trắng đêm trên cây.',{ star:['c4isr','himars'] }],
+      ['Chỗ Thủng','maze',hold(2,7),'rush','Địch đánh vào đúng chỗ trống trên bản đồ. Giữ hai điểm bằng HIMARS, có C4ISR đứng cạnh che chắn và đánh dấu mục tiêu.','Chỗ thủng được vá bằng mắt người. Leo thức trắng đêm trên cây.',{ star:['c4isr','himars'] }],
     ] },
     { name: 'Trên Mây', biome: 'desert', intro: 'Phi đội mới đóng ở sa mạc. Trên cao nhìn xuống, hai chiến tuyến giống hệt nhau.', missions: [
       ['Thợ Săn Tăng','highland',ambush(8),'steady','Tám xe thép địch luồn qua núi. Apache nấp sau sườn núi rồi phóng Hellfire.','Tám chiếc nằm lại trong khe núi. Phi công xin nghỉ một buổi chiều.',{ gear:'air', star:['apache'] }],

@@ -133,7 +133,7 @@ export class Showroom {
   private lead = 0;
   // How far the main weapon has come round from the bow.
   private swing = 0;
-  private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], effects: [] as Impact[], actors: [] as Actor[],
+  private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], pulses: [] as Battle['pulses'], effects: [] as Impact[], actors: [] as Actor[],
     lit: () => true, explored: () => true, sight: { trace: () => null, eyes: () => 1 },
     field: { height: () => 0, afloat: () => false, bank: () => 0 } } as unknown as Battle;
   private turn = .62;
@@ -229,7 +229,7 @@ export class Showroom {
     this.next = this.lead = this.swing = 0;
     this.smoke.scale.setScalar(this.model.scale);
     this.frameUp();
-    this.range.shots.length = this.range.effects.length = 0;
+    this.range.shots.length = this.range.pulses.length = this.range.effects.length = 0;
     this.vfx?.clear();
     this.flash = .7;
   }
@@ -344,6 +344,7 @@ export class Showroom {
         return Math.hypot(s.x,s.z) < EDGE/scale && s.y < EDGE/scale;
       });
     }
+    range.pulses = range.pulses.filter(p => this.clock-p.at < 1.6);
     if (!this.vfx) { range.effects.length = 0; return; }
     const mouth = (s: Shot) => {
       const o = puppet.muzzle(a.faction,s.arm,s.tube ?? 0,{} as Muzzle), sin = Math.sin(this.turn+heading), cos = Math.cos(this.turn+heading);
@@ -354,7 +355,7 @@ export class Showroom {
     for (const s of range.shots) if (!this.vfx.muzzles.has(s) || s.age <= STEP) this.vfx.muzzles.set(s,mouth(s));
     // No dust on a table of light.
     for (const e of range.effects) { e.bare = true; if (e.round) this.vfx.muzzles.set(e.round,mouth(e.round)); }
-    this.onTable(a,() => this.vfx!.solo(a,range.shots,range.effects,this.clock,dt,this.lead));
+    this.onTable(a,() => this.vfx!.solo(a,range.shots,range.pulses,range.effects,this.clock,dt,this.lead,EDGE/scale));
   }
 
   advance(dt: number) {
@@ -373,7 +374,7 @@ export class Showroom {
     bones.begin();
     const base = bones.reserve(puppet.rig.bones.length);
     a.z = a.oldZ = this.road;
-    const heading = puppet.pose(a,m,0,this.road,{ now: this.clock, yaw: 0, aim: this.swing, fit: 1, dying: 0 });
+    const heading = puppet.pose(a,m,0,this.road,{ now: this.clock, yaw: 0, aim: this.swing, fit: 1, dying: 0, low: true });
     puppet.arm.write(bones.buffer,base);
     bones.upload();
     const bob = a.spec.air ? .03*Math.sin(this.clock*2) : 0;

@@ -36,6 +36,9 @@ export const ROCKET_SPEED = world(5.4);
 // The missiles of air defence run down even the fastest fighter there is with
 // speed to spare.
 export const AA_SPEED = world(16);
+// Electromagnetic waves keep a little behind the usual missile, which makes
+// twelve to thirteen cells a second.
+export const WAVE_SPEED = world(11);
 // How steeply a missile pitches up off its rail, above the line of sight.
 export const LOFT = .54;
 // How high a Javelin climbs on its parabola, as a share of the distance.
@@ -71,7 +74,7 @@ const WIDE = 240;
 const VIEW: Partial<Record<Kind, number>> = {
   rifleman:105, b41:90, sapper:110, marine:105, javelin:90, seal:110,
   xtc02:WIDE, xcb01:WIDE, t90:WIDE, shilka:WIDE, pth152:WIDE, jammer:WIDE,
-  jltv:WIDE, bradley:WIDE, abrams:WIDE, laser:WIDE, himars:WIDE, c4isr:WIDE,
+  jltv:WIDE, bradley:WIDE, abrams:WIDE, laser:WIDE, himars:WIDE,
   cb90:WIDE,
 };
 // A periscope shows a narrow strip and not much of the distance. In the woods
@@ -134,6 +137,19 @@ export interface Arm extends Weapon { gun: Gun; seat: 'ring' | 'turret' | 'hull'
 // seconds: in the woods or under water, where it stays hidden until it fires.
 export type Cloak = { after: number; where: 'forest' | 'deep' };
 export type Trait = readonly [name: string, text: string];
+// What the two command vehicles are there for. Shares are parts of one.
+// Friends within `range` take `guard` less damage and do `fury` more.
+export type Aura = { guard: number; fury: number };
+// A drone marks up to `count` enemies in sight for `hold` seconds, each of which
+// takes `extra` more damage, and rests for `pause` seconds after that.
+export type Tags = { count: number; extra: number; hold: number; pause: number };
+// Every shot is a wave that opens like a fan of `arc`. It slows the guns of
+// everybody it passes on the ground and at sea, strips part of their armour and
+// lasts for `hold` seconds.
+export type Fan = { arc: number; speed: number; slow: number; strip: number; hold: number };
+// Once `every` so many seconds a wave runs out all round, as far as the weapon
+// reaches, and switches off everything on the ground and at sea.
+export type Surge = { every: number; speed: number; stun: number };
 export interface Profile extends Attributes, Weapon {
   name: string; short: string; role: string; detail: string; traits: readonly Trait[];
   faction?: Faction; group: number; arms: readonly Arm[];
@@ -150,6 +166,7 @@ export interface Profile extends Attributes, Weapon {
   // Seconds of standing still after which it blends in with whatever is round
   // it, and the share of its sight in which it makes out body heat ahead.
   camo: number; infrared: number;
+  aura?: Aura; tags?: Tags; wave?: Fan; surge?: Surge;
   limit?: number; size: number; trim: number; income: number; production: number;
   zone: number; heal: number; repairRange: number;
   upgrades?: [cost: number, seconds: number][];
@@ -178,7 +195,7 @@ function structure(name: string, hq: number, size: number, height: number,
     zone: world(extra.zone ?? 0), repairRange: world(extra.repairRange ?? 0),
     ...(extra.gun === 'nuke' ? {cycle: 180} : {}) });
 }
-type Extra = Partial<Pick<Profile,'radius' | 'height' | 'mobile' | 'brace' | 'lock' | 'cloak' | 'camo' | 'infrared' | 'front' | 'swim' | 'drag' | 'limit' | 'arms' | 'pierce' | 'hits' | 'rounds' | 'gap'>> &
+type Extra = Partial<Pick<Profile,'radius' | 'height' | 'mobile' | 'brace' | 'lock' | 'cloak' | 'camo' | 'infrared' | 'front' | 'swim' | 'drag' | 'limit' | 'arms' | 'pierce' | 'hits' | 'rounds' | 'gap' | 'aura' | 'tags' | 'wave' | 'surge'>> &
   // In cells, like everything else in the table.
   { detect?: number; dead?: number };
 // How far the hull of each unit reaches on average, and how tall it stands.
@@ -318,12 +335,12 @@ export const SPECS: Record<Kind, Profile> = {
     'Nã đạn vòng cung từ rất xa, bắn xong chạy chỗ khác trước khi bị phản pháo.',
     ['Bắn Rồi Chạy','Sau mỗi phát chạy nhanh hơn 35% trong 3 giây.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 2,5 ô.']),
-  jammer: troop('Xe Tác Chiến Điện Tử','Xe TCĐT','Tác chiến điện tử','kc',8,'beam','Tia vi sóng quá nhiệt',460,5,26,
-    [2100,50,20,10.5,120,0,50,.5], { hits:can('XDCS'), pierce:1, limit:1 },
-    'Chiếu vi sóng làm tê liệt xe, ụ súng và tàu đắt nhất trong tầm để đồng đội kết liễu.',
-    ['Quá Nhiệt','Giây 1 và 2 tắt lá chắn chủ động, laser và giảm 30% tốc độ bắn. Từ giây 3 làm mục tiêu đứng hình 2,5 giây, sau đó miễn nhiễm 6 giây.'],
-    ['Xung Điện Từ','Khi bị phá hủy, mọi xe, tàu và ụ súng địch trong 4,5 ô đứng hình 3 giây.'],
-    ['Vi Sóng','Bỏ qua toàn bộ giáp. Vô hại với lính và máy bay.']),
+  jammer: troop('Xe Tác Chiến Điện Tử','Xe TCĐT','Tác chiến điện tử','kc',8,'beam','Sóng điện từ',360,4,26,
+    [2100,50,5,14,78,0,50,0], { hits:GROUND, pierce:1, limit:1,
+      wave:{ arc:Math.PI/4, speed:WAVE_SPEED, slow:.2, strip:.12, hold:3 }, surge:{ every:12, speed:WAVE_SPEED, stun:2.5 } },
+    'Quét sóng điện từ làm yếu cả đội hình địch và phát nhiễu làm tê liệt mọi thứ quanh nó để đồng đội kết liễu.',
+    ['Sóng Điện Từ','Mỗi phát là một đợt sóng tỏa hình quạt 45 độ về phía trước, xuyên qua mọi kẻ địch trên mặt đất và mặt nước. Ai trúng sóng thì bắn chậm hơn và mất một phần giáp trong 3 giây. Sát thương không đáng kể.'],
+    ['Nhiễu Điện Từ','Nạp đủ thì tự phát một vòng sét lan ra hết tầm khi có địch trong tầm. Lính, xe, tàu và công trình địch trúng sét bị choáng: không bắn, không đi, loạt đạn đang bắn dở bị hủy. Máy bay đang bay không bị.']),
   mi171: troop('Trực Thăng Vũ Trang Mi-171','Mi-171','Trực thăng đa năng','kc',9,'salvo','Giàn rocket S-8',280,3,18,
     [2150,30,240,8.7,24,0,122,1.4], { rounds:4, gap:.09, hits:GROUND, pierce:.15, arms:[arm('Súng máy cửa hông 12,7 mm','burst','ring',[15,9.5,260,.5,.1],ANY,can('LT'))] },
     'Trút rocket dọn lính và xe nhẹ, chở quân đổ bộ sau lưng địch.',
@@ -384,7 +401,7 @@ export const SPECS: Record<Kind, Profile> = {
   bradley: troop('Xe Chiến Đấu M2A4 Bradley','Bradley','Xe chiến đấu bộ binh','ld',4,'burst','Pháo tự động 25 mm Bushmaster',275,3,18,
     [2650,85,25,8.6,300,0,56,1.1], { pierce:.25 },
     'Pháo liên thanh dọn lính và xe nhẹ, lá chắn chủ động đỡ tên lửa vác vai.',
-    ['Lá Chắn Iron Fist','Cứ 8 giây tự bắn rơi 1 tên lửa nhắm vào nó. Bị tắt khi dính nhiễu điện tử.']),
+    ['Lá Chắn Iron Fist','Cứ 8 giây tự bắn rơi 1 tên lửa nhắm vào nó. Bị tắt khi đang choáng.']),
   abrams: troop('Siêu Tăng M1A2 AbramsX','AbramsX','Siêu tăng','ld',5,'cannon','Pháo nòng trơn 120 mm',470,5,26,
     [3900,185,790,9.4,12,0,48,1.4], { front:.3, drag:.7, pierce:.55, hits:GROUND, lock:.15, arms:[arm('Súng máy điều khiển 12,7 mm','burst','ring',[10,8.8,240,.5,.1],ANY,can('LT'))] },
     'Giáp dày nhất chiến trường, mỗi phát pháo nặng gấp đôi xe khác. Chậm và xoay tháp ì ạch.',
@@ -394,18 +411,17 @@ export const SPECS: Record<Kind, Profile> = {
     [1700,42,44,12.5,300,0,54,.4], { hits:SKY, pierce:.3 },
     'Tia laser tức thời đốt cháy trực thăng, tiêm kích và UAV. Không bắn được mặt đất.',
     ['Đốt UAV','Ưu tiên bắn rơi UAV cảm tử đang lao tới trong tầm.'],
-    ['Tia Tức Thời','Trúng ngay khi khai hỏa. Còn 65% công suất khi bị nhiễu điện tử.']),
+    ['Tia Tức Thời','Trúng ngay khi khai hỏa, không cần chờ đạn bay.']),
   himars: troop('Pháo Phản Lực M142 HIMARS','HIMARS','Pháo phản lực','ld',7,'salvo','Tên lửa dẫn đường GMLRS',370,4,23,
     [1750,40,960,15,12,0,48,1.6], { mobile:false, brace:1.6, lock:.3, rounds:6, gap:.35, pierce:.2, hits:GROUND, dead:3.5 },
     'Trút cả giàn tên lửa GPS từ rất xa, phủ kín một vùng rộng quanh mục tiêu.',
     ['Mưa Tên Lửa','Loạt 6 quả rơi rải trong 2,5 ô quanh mục tiêu, càng đông quân càng thiệt hại nặng.'],
     ['Điểm Mù','Không bắn được mục tiêu gần hơn 3,5 ô.']),
-  c4isr: troop('Xe Chỉ Huy Mạng Lưới C4ISR','C4ISR','Chỉ huy mạng lưới','ld',8,undefined,'',480,5,26,
-    [2500,55,0,5,0,12.5,46,0], { detect:5, limit:1 },
-    'Không mang vũ khí. Nối mạng cả đội hình để xoay pháo nhanh, bắn nhanh và chống nhiễu.',
-    ['Mạng Lưới','Đồng minh trong 5 ô xoay pháo nhanh hơn 12% và bắn nhanh hơn 12%, tăng tới 24% khi nghiên cứu.'],
-    ['Chống Nhiễu','Đồng minh trong mạng chịu nhiễu và đứng hình ngắn hơn 50%, tới 65% khi nghiên cứu.'],
-    ['Mắt Thần','Nhìn xa 12,5 ô, phát hiện quân ẩn trong 5 ô.']),
+  c4isr: troop('Xe Chỉ Huy Mạng Lưới C4ISR','C4ISR','Chỉ huy mạng lưới','ld',8,undefined,'',360,4,26,
+    [2500,55,0,3.5,0,20,46,0], { detect:5, limit:1, aura:{ guard:.2, fury:.12 }, tags:{ count:3, extra:.25, hold:5, pause:7 } },
+    'Không mang vũ khí. Drone soi đường và chỉ điểm mục tiêu, hào quang che chở cho cả đội hình đứng quanh xe.',
+    ['Drone Hỗ Trợ Chiến Đấu','Drone bay theo xe, nhìn khắp phía từ trên cao, không bị rừng núi che. Nó tự đánh dấu 3 kẻ địch có DPS cao nhất trong tầm nhìn suốt 5 giây, công trình xếp sau cùng. Mục tiêu bị đánh dấu chịu thêm sát thương. Hết dấu thì 7 giây sau đánh dấu lại.'],
+    ['Lá Chắn Bảo Vệ','Hào quang tỏa liên tục quanh xe. Lính, xe, tàu của mình trong hào quang và chính xe này chịu ít sát thương hơn, bắn mạnh hơn. Không che được không quân. Hào quang tắt khi xe bị tiêu diệt.']),
   apache: troop('Trực Thăng AH-64E Apache','Apache','Trực thăng tấn công','ld',9,'rocket','Tên lửa AGM-114 Hellfire',340,4,21,
     [2250,42,290,9.2,22,0,108,1], { infrared:.5, hits:GROUND, pierce:.65, arms:[arm('Pháo xích 30 mm M230','burst','ring',[18,8.2,220,1.2,.15],ANY,can('LT'))] },
     'Săn xe tăng bằng Hellfire, pháo dưới mũi quay theo mục tiêu riêng để dọn lính.',
@@ -459,13 +475,6 @@ const TITLES: Partial<Record<Kind, Record<Faction, string>>> = {
   reactor: { kc:'Nhà Máy Nhiên Liệu', ld:'Lò Phản Ứng' }, prison: { kc:'Trại Giữ Người', ld:'Trại Giam' }, clinic: { kc:'Trạm Xá', ld:'Bệnh Viện Dã Chiến' },
   captive: { kc:'Dân Làng', ld:'Kỹ Sư' }, marshal: { kc:'Xe Chỉ Huy', ld:'Xe Chỉ Huy' }, truck: { kc:'Xe Tải', ld:'Xe Vận Tải' },
 };
-
-// What the network of a command post does for everybody in it: how much faster
-// they fire, and how much sooner they shake off a jammer.
-export function network(range: number) {
-  const might = clamp((range/SPECS.c4isr.range-1)/.21,0,1);
-  return { haste:.12+.12*might, calm:.5+.15*might };
-}
 
 export function nameOf(k: Kind, f: Faction) {
   if (k === 'tower') return TOWERS[f].name;

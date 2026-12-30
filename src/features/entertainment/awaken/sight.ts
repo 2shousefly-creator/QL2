@@ -132,7 +132,8 @@ export class Sight {
   }
 
   // What stops the view of a unit, or its bullets.
-  eyes(a: Actor) { return a.spec.air ? 0 : uphill(a) ? PEAK : a.spec.size ? ALL & ~HOUSE : ALL; }
+  // A drone overhead looks down on everything.
+  eyes(a: Actor) { return a.spec.air || a.spec.tags ? 0 : uphill(a) ? PEAK : a.spec.size ? ALL & ~HOUSE : ALL; }
 
   private depth(x: number, y: number, sector: number, reach: number, mask: number) {
     const {ray} = sectors(), {cover} = this;

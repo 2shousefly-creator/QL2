@@ -5,7 +5,7 @@ import { Armature, RISING, STANDING, type Ends, type Rig, type Spans, type Vec }
 
 // How a unit is drawn right now. Everything here is in model space, with the
 // muzzle towards +z, the left hand towards +x and the ground at y 0.
-export type Frame = { now: number; yaw: number; aim: number; fit: number; dying: number };
+export type Frame = { now: number; yaw: number; aim: number; fit: number; dying: number; low?: boolean };
 
 // What the picture remembers between frames: distances rolled, springs, how
 // far each change of posture has come and, for each weapon, when its tubes
@@ -16,7 +16,7 @@ export const memory = () => ({
   run: 0, aimed: 0, dig: 0, tip: 0, open: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: [0, 0, 0], shots: [0, 1, 2].map(() => new Float64Array(LOG).fill(-1e3)), rings: [0, 0, 0], tilts: [0, 0, 0],
   doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, work: 0, rise: 0, wet: 0, dish: 0, drone: 0, eye: 0,
-  rest: 0, act: 0, acting: 0, played: 0, hang: 0, land: 9,
+  rest: 0, act: 0, acting: 0, played: 0, hang: 0, land: 9, trail: 0,
 });
 export type Memory = ReturnType<typeof memory>;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -576,6 +576,9 @@ export class Puppet {
     return out;
   }
 
+  // Where the pivot of a part that moves by itself has got to.
+  place(name: string, out: Vec) { return this.arm.spot(this.bone(name), out); }
+
   // Seconds since a tube last let go. Those of a volley do so one by one.
   private since(m: Memory, f: Frame, weapon: number, tube: number, of: number) {
     let t = Infinity;
@@ -615,17 +618,22 @@ export class Puppet {
     if (a.kind === 'cb90') for (let i = a.mines; i < 4; i++) arm.hide(this.bone('charge' + i));
   }
 
-  // The radar of a command post stands up and searches as soon as it halts,
-  // and its drone goes up. On the march both of them ride flat on the roof.
+  // The radar of a command post stands up and searches as soon as it halts and
+  // lies flat on the roof on the march. The drone takes off once and for all: it
+  // circles over the vehicle, falls a little behind when that drives off and
+  // leans into the way. On the turntable it stays low enough to be seen.
   private outpost(a: Actor, m: Memory, f: Frame, dt: number) {
     const { arm } = this, off = shortTurn(m.dish), drone = this.bone('drone'), wreck = !!f.dying;
     if (a.moving) m.dish = Math.abs(off) > .04 ? off - Math.sign(off) * Math.min(Math.abs(off), dt * 3.6) : 0;
     else if (m.open > .97) m.dish += dt * 1.1;
     if (!a.moving || Math.abs(off) < .05) m.open = clamp(m.open + (a.moving ? -dt : dt) / 1.1, 0, 1);
     arm.set(this.bone('panel'), 0, 0, 0, -1.42 * (1 - ease(m.open)));
-    m.drone = clamp(m.drone + (m.still > 1.6 && !wreck ? dt : -dt) / 1.5, 0, 1);
-    const up = ease(m.drone), wide = up * up, t = f.now * .55 + a.id;
-    arm.set(drone, wide * .95 * Math.sin(t), up * 1.25 + wide * .06 * Math.sin(f.now * 2.3), wide * (.25 + .8 * Math.cos(t)), wide * .1 * Math.sin(t), up * (t + Math.PI / 2) % (Math.PI * 2), -wide * .16);
+    m.drone = clamp(m.drone + (wreck ? -dt * 1.6 : dt) / 1.6, 0, 1);
+    m.trail = towards(m.trail, clamp(m.speed * .2, -.6, 1.4), dt, 1.7);
+    const up = ease(m.drone), wide = up * up, t = f.now * .55 + a.id, pull = clamp(Math.abs(m.trail), 0, 1), size = 1 + up * (f.low ? .15 : .75);
+    const turn = shortTurn(t + Math.PI / 2) * (1 - pull);
+    arm.set(drone, wide * (1.05 - .5 * pull) * Math.sin(t), up * (f.low ? 1.25 : 3.1) + wide * .1 * Math.sin(f.now * 2.3), wide * (.25 + (.95 - .5 * pull) * Math.cos(t) - 1.5 * m.trail),
+      wide * (.1 * Math.sin(t) + .3 * m.trail), up * turn, -wide * (.16 * (1 - pull) + .12 * Math.sin(f.now * 1.3)), size);
     for (let i = 0; i < 4; i++) arm.set(this.bone('spin' + i), 0, 0, 0, 0, m.drone > 0 ? f.now * (i % 2 ? -41 : 41) : 0);
   }
 

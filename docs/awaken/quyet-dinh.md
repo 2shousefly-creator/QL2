@@ -29,10 +29,14 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Lính** phải là lựa chọn đánh nhanh đáng tin (V4.0): trâu hơn trước hỏa lực hạng nặng; lính bậc 2 chống tăng là khắc tinh thật sự của xe và tàu; lính bậc 3 mạnh hơn hẳn bậc thấp. Công trình phòng thủ là điểm tựa vững chắc.
 - **Lính bậc 1, bậc 3 và mọi súng máy, pháo tự động của xe, máy bay, tàu bắn nhanh gấp đôi, mỗi phát yếu đi một nửa** so với V4.0 (V4.1): sát thương mỗi giây phải giữ nguyên. Nhánh Vũ Khí của những quân này tăng hỏa lực mỗi cấp nhiều hơn, mốc tốc độ bắn là 4% thay vì 6%; tới cấp 15 bằng đúng như trước. Tháp Canh và Lô Cốt giữ nguyên vì là công trình.
 - Tầm bắn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
-- **Tầm nhìn = tầm bắn xa nhất + 2,5 ô**, cho mọi quân và công trình có súng, cả hai phe (V4.2). Thứ không có súng và xe chỉ huy C4ISR giữ tầm nhìn riêng.
+- **Tầm nhìn = tầm bắn xa nhất + 2,5 ô**, cho mọi quân và công trình có súng, cả hai phe (V4.2). Thứ không có súng giữ tầm nhìn riêng; C4ISR nhìn 20 ô bằng drone (V4.3).
 - Bảng chỉ số ghi **tầm bắn tối đa** của pháo tự hành và HIMARS, không ghi tầm tối thiểu (V4.2). Vòng tầm trong trận vẫn vẽ cả vùng chết.
 - **Lính bậc 2** bắn chậm hơn V4.1 30%, đổi lại mỗi quả nổ to cỡ đạn xe tăng: đây là đạn chống tăng, không được nổ nhỏ (V4.2).
 - **Đặc Công** đứng yên 3 giây ở bất kỳ đâu thì **ngụy trang**: địch không thấy, không báo trên bản đồ nhỏ, tới khi đi, bắn hoặc bị quét trúng. Quét **hồng ngoại** chỉ ở Đặc Nhiệm, trực thăng bậc 1 và xe quân sự bậc 1 của Liên Đoàn: về phía trước, tầm bằng 50% tầm nhìn.
+- **Hai xe đặc biệt bậc 3 là xe hỗ trợ, phải đáng tiền** (V4.3, luật do người dùng tự thiết kế, đừng đổi khi chưa hỏi):
+  - **C4ISR**: drone luôn bay theo xe, không điều khiển được, soi 20 ô. Drone tự đánh dấu tối đa 3 địch có DPS cao nhất (công trình xếp sau, bằng nhau thì ngẫu nhiên) trong 5 giây, chịu thêm 25% sát thương; hết dấu hoặc chết hết thì hồi 7 giây. **Chỉ người chơi Liên Đoàn thấy dấu.** Hào quang 3,5 ô: đồng đội chịu ít hơn 20%, bắn mạnh hơn 12%, tắt khi xe chết. **Không che không quân**, cũng không che công trình.
+  - **Xe TCĐT**: tầm 14 ô. Mỗi phát là một đợt sóng quạt 45°, 78 phát/phút (người dùng giảm 35% từ 120 để Liên Đoàn có khoảng thở), xuyên hết, sát thương không đáng kể, làm địch bắn chậm 20% và mất 12% giáp trong 3 giây. Cứ 12 giây một vòng nhiễu lan ra hết tầm, choáng 2,5 giây và hủy loạt đạn đang bắn dở. **Cả hai sóng chỉ trúng lính, xe, công trình, tàu, không trúng máy bay đang bay.** Sóng chạy chậm hơn tên lửa trung bình một chút.
+  - Nghiên cứu nâng được thân giáp và mọi buff, debuff. Hai xe phải ngang giá trị nhau: đổi số thì đo lại như ghi trong `code.md`. Đo ở V4.3: chưa nâng, mỗi xe đáng khoảng 350 tiền quân thường ở trận nhỏ và vừa, nên giá hạ từ 460/480 xuống **360, 4 QS**; giữ nguyên các số người dùng đưa.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
 - **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
@@ -73,6 +77,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Lửa và khói của mọi cú nổ trúng sống lâu gấp đôi và tan chậm gấp đôi** so với V4.1, trừ siêu vũ khí, để thấy chiến trường ác liệt (V4.2). Chớp sáng đầu tiên vẫn chớp nhanh.
 - Khói trắng và bụi phải **mịn, viền mềm, mỏng dần rồi mất**, không được vỡ thành hạt hay cục (V4.2).
 - Nổ trong **sương mờ** cũng hiện đầy đủ khi là đạn của mình; nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2).
+- Hào quang C4ISR và sóng của Xe TCĐT là hiệu ứng được đầu tư (V4.3): vòm kính trong, chỉ một vệt lục giác lướt qua, kèm **lớp vỏ riêng quanh từng quân bên trong**; viền vòm mềm như ánh sáng thật, không kẻ nét; sóng quạt tím mịn, tan dần tự nhiên; vòng nhiễu là **một vòng sét** (người dùng chê bản gợn sóng tròn là xấu); quân choáng có lớp vỏ tím với vệt sáng chạy quanh. Bản đầu nhiều lục giác, sét và lưới điện đã bị chê **rối mắt**: giữ đơn giản, hiện đại, nhìn là hiểu.
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
 ## Siêu vũ khí

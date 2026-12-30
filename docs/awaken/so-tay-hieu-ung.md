@@ -79,6 +79,18 @@ Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như khô
 - `clods` là vụn đất nhọn, nhỏ. Bản cũ tròn nên trông như hạt.
 - Kéo dài vụ nổ: `lasting` trong `effects.ts` nhân đời của lửa khói với `LASTING`, `slow` trong `volumes.ts` cho lúc bùng nhanh, lúc tan chậm. Thứ bay rồi rơi (`FALLING`) chỉ kéo 1,5 lần, nếu không đất sẽ rơi như trên mặt trăng.
 
+## Trường lực và sóng điện từ (V4.3)
+
+- Tất cả nằm trong `forcefield.ts`, vẽ hoàn toàn bằng shader, không có ảnh. `effects.ts` gọi qua `fields()`.
+- Bốn thứ: vòm (`domes`), vòng dưới đất (`floors`), lớp vỏ quanh quân (`skins`, `WARD` xanh hoặc `SHOCK` tím), sóng (`waves`: dải dưới đất cộng một màn sáng dựng đứng ở mép trước).
+- Sóng và vòm bám mặt đất nhờ bản đồ độ cao nhỏ (`relief`), nếu không đồi sẽ cắt ngang.
+- Trộn màu kiểu `One / OneMinusSrcAlpha` với alpha khoảng nửa độ sáng: chỉ cộng sáng thì mất hẳn trên tuyết.
+- Lục giác, sét, vạch chia chồng lên nhau là rối mắt ngay. Mỗi lớp chỉ giữ một chi tiết: vòm có một vệt lướt, vòng dưới đất chỉ có ánh sáng loang, lớp vỏ chỉ có viền.
+- Vòng sét (`storm`): đường gãy tính theo khoảng cách tới nét gãy nhiều tầng nên không bao giờ hở mối, ba tia quấn nhau, đổi hình tám lần mỗi giây rồi tắt dần, có nhánh tẽ hai bên. Hình của mỗi tia giữ theo bán kính lúc nó đánh, nếu không tia sẽ trượt dọc vòng khi vòng lớn dần.
+- Viền trường lực muốn thật thì đừng kẻ nét: để ánh sáng sáng nhất ở chân, loang ra đất hai bên và chỗ đậm chỗ nhạt trôi chậm.
+- Mặt trước của sóng phải nhô lên mềm (`rise`), gợn sau thưa và nhạt dần (`phase`). Cắt gắt ở mép là trông như tấm kính.
+- Hiệu ứng chạy theo đồng hồ của khung vẽ, không theo `b.time`: tự gọi `b.step()` khi đang dừng thì ảnh chụp không có sóng.
+
 ## Tự kiểm trước khi báo xong hiệu ứng
 
 1. Quay từng khung 1/30 s bằng `reel.cjs` (`choi-thu.md`), đừng tin một ảnh tĩnh.

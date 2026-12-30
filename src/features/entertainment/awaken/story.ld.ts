@@ -360,8 +360,10 @@ brandt: Tôi quen ông ấy ba mươi năm. Ông ấy không biết đùa.
 # 36 Bản Đồ Sống
 iris: Đây là xe C4ISR. Có thể nói đó là đôi mắt của tôi.
 me: Nó không có súng.
-iris: Nó có mạng. Đồng đội trong vòng năm ô bắn nhanh hơn mười hai phần trăm. Nó cũng nhìn rất xa.
-me: Vậy đặt nó ở giữa, pháo và lính đứng quanh.
+iris: Nó có lá chắn. Đồng đội đứng trong hào quang chịu ít sát thương hơn và bắn mạnh hơn.
+iris: Chiếc drone của nó nhìn xa hai mươi ô và đánh dấu ba mục tiêu nguy hiểm nhất. Mục tiêu bị đánh dấu chịu thêm sát thương.
+me: Vậy đặt nó ở giữa, pháo và lính đứng quanh. Còn máy bay?
+iris: Hào quang không với tới máy bay. Phi công phải tự lo.
 iris: Nếu có thể, xin đừng để nó bị bắn. Tôi... thích có mắt.
 --
 me: IRIS, cô vừa nói "thích" à?
@@ -398,7 +400,7 @@ iris: Tôi không ngủ, thưa @. Có một tôi khác không ngủ.
 # 40 Chỗ Thủng
 iris: Khu vực này tôi không nhìn được. Tôi xin lỗi.
 leo: Để em nhìn cho! Em trèo cây giỏi lắm.
-me: HIMARS đứng sau, C4ISR đứng sát bên cho bắn nhanh hơn. Leo ngồi trên cây chỉ điểm.
+me: HIMARS đứng sau, C4ISR đứng sát bên che chắn và đánh dấu mục tiêu. Leo ngồi trên cây chỉ điểm.
 iris: Mắt người. Độ phân giải thấp, nhưng không ai xóa được.
 leo: Em coi đó là lời khen nhé!
 --
@@ -427,6 +429,8 @@ iris: Vẫy lại. Tôi ghi vào mục "chưa giải thích được".
 me: Hai nhà máy, giữ lại một là đủ cho bệnh viện của Grace. AC-130J cất cánh.
 claire*: Cô ấy bay vòng tròn, bắn từ sườn. Mục tiêu dưới đất cứ nằm mãi trong vòng.
 me: Bay chậm, thân to. Thấy phòng không là phải dọn trước.
+iris: Tin từ miền tuyết: Kháng Chiến có một chiếc xe thả vòng sét. Lính, xe, ụ súng trúng là đơ hai giây rưỡi.
+me: Sét đi sát đất, máy bay không sao. Thấy xe đó thì AC-130J bắn nó đầu tiên.
 brandt*: Lần đầu trong đời tôi nghe tiếng máy bay mà thấy yên tâm.
 --
 grace*: Đèn bệnh viện chỉ chớp có một cái. Một cái thôi. Cảm ơn mọi người.
@@ -695,7 +699,7 @@ iris: Tôi nối với C4ISR để nhìn trong mê cung. ECHO cũng đang nhìn 
 me: Nó nói gì?
 iris: Nó hỏi sao tôi ở trong thùng máy pha cà phê. Tôi không trả lời.
 brandt: Giỏi lắm IRIS.
-me: HIMARS đứng cạnh C4ISR cho bắn nhanh. Phủ kín từng kho một.
+me: HIMARS đứng trong hào quang của C4ISR cho bắn mạnh. Phủ kín từng kho một.
 --
 echo: Bốn kho đó như móng tay với con người. Tôi sẽ mọc lại.
 me: Tao cắt móng tay mỗi tuần.

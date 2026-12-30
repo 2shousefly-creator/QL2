@@ -1,6 +1,6 @@
 import {
   BUILDINGS, CELL, HQ_CAP, HQ_INCOME, HQ_RESERVE, baysOf, drawOf, limitOf, GUARD, ROSTER, SITE_RADIUS, SITE_SIGHT, SITE_INCOME, CAPTURE_TIME, SPECS, WARHEAD, X, Z,
-  CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, network, PERISCOPE, WOODS, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
+  CHARGES, MINE_RADIUS, afloat, artillery, mountsOf, PERISCOPE, WOODS, altitude, SUPPORT_RANGE, clamp, dist2, heading, shortTurn, isAA, isShip, seaborne, world,
   hoist, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
 import { suits } from './worth';
@@ -26,6 +26,7 @@ import { Paths } from './navigation';
 import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
+import { advancePulses, catches, shield, type Pulse } from './electronics';
 import {
   FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
@@ -111,7 +112,7 @@ export type Shot = Point & {
   track?: number[];
 };
 export type Impact = Point & {
-  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'zap' | 'crush' | 'plant' | 'era' | 'smoke' | 'emp' | 'spark'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
+  type: 'shot' | 'impact' | 'ground' | 'ruin' | 'built' | 'shield' | 'flare' | 'zap' | 'crush' | 'plant' | 'era' | 'smoke' | 'emp' | 'spark' | 'tag'; y: number; gun?: Gun; size: number; side: Side; wreck?: Actor; bearing?: number; wet?: boolean;
   // Who fired, what class of target was struck and where a beam came from.
   kind?: Kind; arm?: number; on?: number; from?: Point;
   // How far the skin of what was struck is from its middle.
@@ -385,6 +386,8 @@ export class Battle {
   // A superweapon has gone off. Hills it hits collapse under whoever is on them.
   // The wall of air it sends out does the rest.
   waves: Wave[] = [];
+  // Electromagnetic waves on their way.
+  pulses: Pulse[] = [];
   devastate({x,z,side,source,damage}: Shot, radius: number) {
     const p = { x, z, radius }, slid = this.land.blast(p,this.time);
     this.land.gale(p,this.time);
@@ -1063,7 +1066,7 @@ export class Battle {
     const {sight} = this;
     const guards = this.actors.filter(a => a.side === GUARD && ready(a));
     const ranks = this.actors.filter(a => a.kind === 'marine' && ready(a));
-    const posts = this.actors.filter(a => a.kind === 'c4isr' && ready(a) && !a.stun);
+    const posts = this.actors.filter(a => a.spec.aura && ready(a));
     for (const a of this.actors) {
       a.camo = !!a.spec.camo && blended(this,a) && !this.drops?.exposes(a);
       a.hidden = (a.camo || cloaked(this,a)) && !this.drops?.exposes(a);
@@ -1071,13 +1074,8 @@ export class Battle {
       if (a.kind === 'marine') a.guarded = ranks.filter(u => u.side === a.side && dist2(a,u) <= world(2.5)**2).length >= 3;
       else if (a.spec.swim) a.wading = this.field.afloat(a.x,a.z);
       a.wooded = a.spec.cloak?.where === 'forest' && this.land.inForest(a.x,a.z);
-      a.vision = a.spotted = a.net = a.calm = 0;
-      // The wider the network, the more it does for everybody in it.
-      for (const p of posts) if (p.side === a.side && p !== a && dist2(p,a) <= (p.spec.range+a.radius)**2) {
-        const {haste,calm} = network(p.spec.range);
-        a.net = haste;
-        a.calm = calm;
-      }
+      a.vision = a.spotted = 0;
+      shield(posts,a);
       const {air} = a.spec;
       for (const observer of a.hidden || air ? this.actors : guards) {
         if (seenBy(a,observer.side) || !ready(observer)) continue;
@@ -1228,8 +1226,8 @@ export class Battle {
           + (strikes(a.spec,b) ? (100-suits(a.kind)[b.spec.group])*.09 : 300);
         // The target the enemy commander has given to those around here.
         if (a.side === 1 && inRange) score -= this.enemy.drill.bonus(b);
-        // The beam goes for whatever costs most, until that stands still.
-        if (a.kind === 'jammer' && inRange) score += b.immune > this.time ? 900 : b === current ? -2000 : -b.spec.cost;
+        // A fan of waves goes to where it catches the most.
+        if (a.spec.wave && inRange) score = near*.25-catches(this,a,b)*(b === current ? 26 : 20)-(b === a.order?.focus ? 1e4 : 0);
         if (score < best) { best = score; chosen = b; assist = !inRange && (needsScout || (a.assisting && a.target === b)); }
       }
       a.target = chosen;
@@ -1342,7 +1340,7 @@ export class Battle {
     // Rails and tubes all round need not point anywhere.
     if (arc > 3) { a.aim = a.yaw; return 0; }
     if (stuck && a.moving) a.aim = a.yaw;
-    const turn = shortTurn(bearing - a.aim), rate = (stuck && a.moving ? 0 : SLEW[a.kind] ?? (a.spec.group === 0 ? 8 : 4.6))*(1+a.net);
+    const turn = shortTurn(bearing - a.aim), rate = (stuck && a.moving ? 0 : SLEW[a.kind] ?? (a.spec.group === 0 ? 8 : 4.6));
     const swing = clamp(turn, -STEP * rate, STEP * rate);
     a.aim += swing;
     if (stuck) a.yaw = a.aim;
@@ -1629,11 +1627,32 @@ export class Battle {
     return a.spec.gun === 'burst' && aloft(foe) && !a.spec.air && this.time-a.lastFire > 2.5 ? .95/hoist(a.kind) : 0;
   }
 
+  // With nobody to fire at, a command post would drive on into the enemy by
+  // itself where the others have stopped to fight. On the attack it stays among
+  // them, a little behind their middle, until they move on.
+  private flock(a: Actor) {
+    if (!a.spec.aura || !a.order || a.order.rush) return false;
+    if ((this.tick+a.id)%10) return this.flocks.has(a);
+    let n = 0, x = 0, z = 0;
+    for (const u of this.actors) if (u !== a && u.side === a.side && u.spec.gun && u.spec.speed && !u.spec.air && !isShip(u.kind) && alive(u) && this.time-u.lastFire < 2.5 && dist2(u,a) <= SUPPORT_RANGE**2) {
+      n++;
+      x += u.x-Math.sin(u.aim)*3; z += u.z-Math.cos(u.aim)*3;
+    }
+    if (!n) { this.flocks.delete(a); a.quest = null; return false; }
+    const p = { x:x/n, z:z/n };
+    this.flocks.add(a);
+    if (dist2(a,p) < (a.quest ? 1.2 : 3.2)**2) a.quest = null;
+    else if (!a.quest || dist2(a.quest,p) > 2) a.quest = { ...this.paths.of(a.kind).snap(p,a), until:this.time+4 };
+    else a.quest.until = this.time+4;
+    return true;
+  }
+  private readonly flocks = new WeakSet<Actor>();
+
   // Whoever carries no weapon only walks.
   private roam(a: Actor) {
     if (a.quest && (a.quest.until < this.time || dist2(a,a.quest) < .5)) a.quest = null;
-    // A command post stays behind those it links.
     if (a.board) this.embark(a,a.board);
+    else if (this.flock(a)) { if (a.quest) this.walk(a,a.quest); else a.next = null; }
     else if (a.order) this.walk(a,null);
     else if (a.quest) this.walk(a,a.quest);
     else if (a.moving) a.next = null;
@@ -1726,6 +1745,7 @@ export class Battle {
     advanceShots(this);
     advanceMines(this);
     advanceWaves(this);
+    advancePulses(this);
     this.recordSightings();
     this.capture();
     if (!this.secured && this.winner == null) this.drops?.step();

@@ -113,6 +113,8 @@ export class AudioBus {
       case 'smoke': case 'flare': this.play('pop',pan); this.play('engine',pan,.5); return;
       case 'emp': this.play('zap',pan,1.6); this.play('boom',pan,.7); return;
       case 'spark': this.play('zap',pan,.5); return;
+      // Two quick notes: somebody has been marked.
+      case 'tag': this.play('ping',pan,.7,1.7); this.play('ping',pan,.7,2.2,.09); return;
       case 'ground':
         if (e.wet && !light) this.play('splash',pan);
         else this.play(light || gun === 'pulse' ? 'burst' : 'thud',pan,light ? .5 : 1);

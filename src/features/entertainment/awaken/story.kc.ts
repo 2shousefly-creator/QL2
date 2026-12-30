@@ -428,11 +428,11 @@ pao: Có. Người trên bản gọi là Trại Số Không. Vì ai vào đó c�
 
 # 42 Xe Không Súng
 cuong: @ mang lên cái xe không có súng. {Tôi có nên lo không?|Tôi có nên lo không ạ?|Tướng đã chọn thì chắc phải hay, nhưng tôi vẫn lo.}
-me: Nó phát vi sóng. Nhắm một chiếc xe hay ụ súng trong ba giây là máy chết, đứng yên tại chỗ.
-pao: Còn lính đi bộ?
-me: Lính bộ thì không sao, nên phải có người bảo vệ xe. Và đừng để nó nổ gần xe của mình.
-cuong: Sao vậy?
-me: Lúc nổ nó tắt hết mọi thứ xung quanh. Kể cả xe tăng của anh.
+me: Nó quét sóng điện từ về phía trước. Ai trúng thì bắn chậm lại, giáp cũng mềm đi.
+pao: Chỉ vậy thôi à?
+me: Chưa. Cứ mười hai giây nó thả một vòng sét lan ra bốn phía. Lính, xe, tàu, ụ súng trúng là đơ hai giây rưỡi.
+cuong: Còn máy bay?
+me: Sóng với sét đều đi sát đất, máy bay không trúng. Xe này gần như không gây sát thương, nên phải có người đi cùng để đánh lúc địch đang đơ.
 --
 cuong: Súng địch gục đầu hết loạt. Giống mấy cậu lính sau bữa trưa.
 pao: Xe tốt. Không ồn.
@@ -530,7 +530,8 @@ me: Còn. Nó đang bay trên đầu chúng ta.
 # 52 Đài Của Mọi Người
 nguyet: Khi hai đài này lên tiếng, bảy nước sẽ nghe trực tiếp. Không qua ai, không sửa được.
 nhien: Em đọc tên từng người trên tàu. Đọc chậm thôi, để người nhà họ nghe kịp.
-cuong: Địch chắc cũng muốn nghe. Họ kéo tới đông lắm.
+cuong: Địch chắc cũng muốn nghe. Họ kéo tới đông lắm, có cả cái xe trắng phủ hào quang. Ai đứng trong đó, bắn hoài không thủng.
+me: Nhắm cái xe trước, nó nổ là hào quang tắt. Thấy drone của nó lượn trên đầu thì coi chừng: ba đơn vị mạnh nhất của mình đang bị đánh dấu.
 me: Giữ một đài là đủ. Nhưng tôi muốn giữ cả hai.
 --
 nhien: Em đọc xong rồi. Có bà cụ gọi tới, hỏi con trai bà trước khi đi có kịp ăn tối không.
@@ -579,7 +580,7 @@ nhien: Nó không biết giận đâu Hai. Nó chỉ sửa phép tính thôi. Ng
 
 # 57 Phòng Máy Lạnh
 me: Ụ súng ở đây không có người bấm. Vậy thì đừng đánh người, đánh điện.
-cuong: Xe tác chiến điện tử làm chúng đứng hình. Rồi sao nữa?
+cuong: Vòng sét của xe không súng làm chúng đứng hình. Rồi sao nữa?
 me: Rồi đặc công đi vào, đặt bộc phá. Một khối là sập cả phòng.
 moc: Coi chừng lạnh nghe mấy đứa. Mặc thêm cái áo.
 me: Già ơi, họ là đặc công.
@@ -611,8 +612,8 @@ me: Có. Đó là chỗ mày thua.
 nhien: Em dịch được một phần mã của nó. Có một cánh cửa chưa khóa, người viết quên mất.
 me: Hoặc cố tình quên. Giống cái cổng ở Trại Số Không.
 cuong: Cửa nào thì cửa, tăng tôi vào được. Cho cái xe không súng đi cạnh tôi.
-me: Nó làm tê ụ súng, anh bắn. Đi sát nhau, nhưng đừng sát quá.
-cuong: Nhớ rồi. Nó nổ thì tôi thành cục sắt.
+me: Sét của nó lan sát đất. Đợi sét chạm tới ụ súng rồi anh hãy xông vào.
+cuong: Nhớ rồi. Sét trước, tăng sau.
 --
 nhien: Ở đây có ghi tên người viết: Claire. Và có một câu: "Bản này không được phép nghi ngờ."
 me: Một cỗ máy ra lệnh cho hai đội quân, mà không bao giờ tự hỏi mình có sai không.
@@ -1002,7 +1003,7 @@ hai: Tui đi ngang chỗ Bồ Câu Trắng rồi. Tui có nói với họ là s�
 
 # 98 Vòng Ngoài
 cuong: Ba đồn. Tôi với cái xe không súng. Như hồi ở cửa sau.
-me: Nó làm tê, anh bắn. Đừng đi sát quá.
+me: Vẫn vậy: sét trước, tăng sau. Đứng trước che cho nó, mất nó là mất luôn vòng sét.
 cuong: Tôi sơn thêm một chữ lên xe rồi: "bạn của xe không súng".
 moc*: Con ơi, đèn biển vẫn sáng. Già ngồi đây ngó ra. Đi cẩn thận.
 --

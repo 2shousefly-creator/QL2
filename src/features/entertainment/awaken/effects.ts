@@ -16,6 +16,7 @@ import type { Biome } from './fields';
 import { crew, weld, type Works } from './sites';
 import type { Scar, Scars } from './scars';
 import { Debris, Volumes, type Cloud, type Volume } from './volumes';
+import { Forcefields, SHOCK, VAULT, WARD } from './forcefield';
 
 const MAX = 1650;
 // How high the needle on the aerial of the space system stands.
@@ -377,6 +378,8 @@ export class Effects {
   // laser and microwave dish at work.
   readonly muzzles = new WeakMap<Shot, Muzzle>();
   readonly nozzles = new WeakMap<Actor, Muzzle>();
+  // Where the drone of each command post was drawn.
+  readonly drones = new WeakMap<Actor, { x: number; y: number; z: number }>();
   // The engines of every aircraft drawn in this frame.
   readonly engines: { a: Actor; grow: number; at: { x: number; y: number; z: number }[] }[] = [];
   // The chimneys of each workshop on the screen, in world coordinates.
@@ -403,6 +406,7 @@ export class Effects {
   // has its true size.
   scale = 0;
   private domes: Domes;
+  private forces: Forcefields;
   readonly cataclysm: Cataclysm;
   constructor(scene: T.Object3D, private soil: Soil, sheet: T.Texture,
     private height: (x: number, z: number) => number, private scars: Scars | null = null, private tilt = PITCH) {
@@ -411,6 +415,7 @@ export class Effects {
     this.sprites = new Sprites(scene);
     this.missiles = new Missiles(scene);
     this.domes = new Domes(scene);
+    this.forces = new Forcefields(scene,height);
     this.cataclysm = new Cataclysm(scene);
     this.debris = new Debris(scene,(piece,x,y,z) => this.plumes.trace(piece,FUMES.ember,x,y,z));
   }
@@ -1526,10 +1531,8 @@ export class Effects {
     });
   }
 
-  // Light and microwaves, from the mirror or the dishes to whatever they burn.
-  // The laser is a shaft of light with a white core, pulses that race along it
-  // and metal that boils where it ends. The microwaves cannot be
-  // seen, only the fronts that roll out in a cone, and what they do to metal.
+  // The laser, from its mirror to whatever it burns: a shaft of light with a
+  // white core, pulses that race along it and metal that boils where it ends.
   private rays = new WeakMap<Actor, number>();
   private beam(a: Actor, now: number, dt: number, alpha: number) {
     const {ray} = a, o = this.nozzles.get(a);
@@ -1541,58 +1544,153 @@ export class Effects {
     const line = (shape: number, from: number, to: number, wide: number, tint: number, alpha: number) =>
       this.sprites.line(shape,o.x+u*(from+to)/2,o.y+v*(from+to)/2,o.z+w*(from+to)/2,u,v,w,to-from,wide,tint,alpha,1);
     const beat = .85+Math.random()*.3, {sprites} = this;
-    if (a.spec.gun === 'laser') {
-      const {giant} = a, s = 1.15*giant, rand = Math.random, blue = 0x2f7dff, ice = 0x86dcff;
-      // It swells up when it is switched on and hums while it burns.
-      const swell = (fresh ? 1.7 : 1)*(.94+.1*Math.sin(now*61)+.06*rand());
-      line(BEAM,0,far,2.1*s*swell,blue,.2); line(BEAM,0,far,1.05*s*swell,blue,.5); line(BEAM,0,far,.48*s*swell,ice,.85);
-      line(BEAM,0,far,.2*s,0xffffff,1); line(BEAM,0,far,.1*s,0xffffff,1);
-      // Pulses run from the mirror to the target.
-      for (let d=(now*46)%5.2;d<far;d+=5.2) line(NEEDLE,Math.max(0,d-2.6),d,.62*s,0xe6fbff,.9*Math.min(1,(far-d)/2));
-      // The air around it is torn open: thin lightning winds about the shaft.
-      if (dt > 0) for (let n=dt*34+rand();n>=1;n--) {
-        const l = 1.5+rand()*2.2, d = rand()*Math.max(.1,far-l);
-        const p = this.emit(ARC,o.x+u*d,o.y+v*d-this.base,o.z+w*d,l,0,.07+rand()*.06,ice,.85,1);
-        p.ux = u; p.uy = v; p.uz = w; p.turn = 0; p.wide = (rand() < .5 ? -1 : 1)*.34;
+    const {giant} = a, s = 1.15*giant, rand = Math.random, blue = 0x2f7dff, ice = 0x86dcff;
+    // It swells up when it is switched on and hums while it burns.
+    const swell = (fresh ? 1.7 : 1)*(.94+.1*Math.sin(now*61)+.06*rand());
+    line(BEAM,0,far,2.1*s*swell,blue,.2); line(BEAM,0,far,1.05*s*swell,blue,.5); line(BEAM,0,far,.48*s*swell,ice,.85);
+    line(BEAM,0,far,.2*s,0xffffff,1); line(BEAM,0,far,.1*s,0xffffff,1);
+    // Pulses run from the mirror to the target.
+    for (let d=(now*46)%5.2;d<far;d+=5.2) line(NEEDLE,Math.max(0,d-2.6),d,.62*s,0xe6fbff,.9*Math.min(1,(far-d)/2));
+    // The air around it is torn open: thin lightning winds about the shaft.
+    if (dt > 0) for (let n=dt*34+rand();n>=1;n--) {
+      const l = 1.5+rand()*2.2, d = rand()*Math.max(.1,far-l);
+      const p = this.emit(ARC,o.x+u*d,o.y+v*d-this.base,o.z+w*d,l,0,.07+rand()*.06,ice,.85,1);
+      p.ux = u; p.uy = v; p.uz = w; p.turn = 0; p.wide = (rand() < .5 ? -1 : 1)*.34;
+    }
+    // The mirror blazes, with a long flare across it.
+    sprites.draw(HALO,o.x,o.y,o.z,3.6*s*swell,3.6*s*swell,0,blue,.8,1);
+    sprites.draw(HALO,o.x,o.y,o.z,1.7*s*beat,1.7*s*beat,0,ice,1,1);
+    sprites.draw(SPARK,o.x,o.y,o.z,.95*s,.95*s,0,0xffffff,1,1);
+    sprites.draw(NEEDLE,o.x,o.y,o.z,5.2*s*beat,.3*s,0,ice,.8,1);
+    this.shed(o.x,o.y,o.z,5*s,blue,.6*beat);
+    // Where it ends, metal turns white, runs and burns.
+    sprites.draw(HALO,x,y,z,4.6*s*beat,4.6*s*beat,0,0xff6a22,.6,1);
+    sprites.draw(HALO,x,y,z,2.5*s*beat,2.5*s*beat,0,0xffc46a,.95,1);
+    sprites.draw(SPARK,x,y,z,1.7*s*beat,1.7*s*beat,now*7,0xffffff,1,1);
+    sprites.draw(NEEDLE,x,y,z,4.4*s*beat,.28*s,.5*Math.sin(now*9),0xd9f6ff,.7,1);
+    this.shed(x,y,z,4*s,0xff9a4a,.5*beat);
+    if (dt > 0) {
+      this.base = 0;
+      for (let n=dt*85+rand();n>=1;n--)
+        this.emit(NEEDLE,x,y,z,.05+rand()*.05,0,.3+rand()*.4,[0xffb45a,0xfff0c8,0xffffff,0xff8a34][n&3],1,.95,(rand()-.5)*10-u*5,1+rand()*5,(rand()-.5)*10-w*5,13);
+      if (this.volumes.load < .8) {
+        if (rand() < dt*16) this.cloud('air',x+(rand()-.5)*.3,y,z+(rand()-.5)*.3,.34*s,.55,0x4a4542,{ growth:.4, heat:1.2, vy:1.1, vx:.3 });
+        if (rand() < dt*14) this.cloud('puff',x,y+.1,z,.22,1.3,0x3f3a37,{ growth:.9, opacity:.66, vy:1.5, vx:.4 });
       }
-      // The mirror blazes, with a long flare across it.
-      sprites.draw(HALO,o.x,o.y,o.z,3.6*s*swell,3.6*s*swell,0,blue,.8,1);
-      sprites.draw(HALO,o.x,o.y,o.z,1.7*s*beat,1.7*s*beat,0,ice,1,1);
-      sprites.draw(SPARK,o.x,o.y,o.z,.95*s,.95*s,0,0xffffff,1,1);
-      sprites.draw(NEEDLE,o.x,o.y,o.z,5.2*s*beat,.3*s,0,ice,.8,1);
-      this.shed(o.x,o.y,o.z,5*s,blue,.6*beat);
-      // Where it ends, metal turns white, runs and burns.
-      sprites.draw(HALO,x,y,z,4.6*s*beat,4.6*s*beat,0,0xff6a22,.6,1);
-      sprites.draw(HALO,x,y,z,2.5*s*beat,2.5*s*beat,0,0xffc46a,.95,1);
-      sprites.draw(SPARK,x,y,z,1.7*s*beat,1.7*s*beat,now*7,0xffffff,1,1);
-      sprites.draw(NEEDLE,x,y,z,4.4*s*beat,.28*s,.5*Math.sin(now*9),0xd9f6ff,.7,1);
-      this.shed(x,y,z,4*s,0xff9a4a,.5*beat);
-      if (dt > 0) {
-        this.base = 0;
-        for (let n=dt*85+rand();n>=1;n--)
-          this.emit(NEEDLE,x,y,z,.05+rand()*.05,0,.3+rand()*.4,[0xffb45a,0xfff0c8,0xffffff,0xff8a34][n&3],1,.95,(rand()-.5)*10-u*5,1+rand()*5,(rand()-.5)*10-w*5,13);
-        if (this.volumes.load < .8) {
-          if (rand() < dt*16) this.cloud('air',x+(rand()-.5)*.3,y,z+(rand()-.5)*.3,.34*s,.55,0x4a4542,{ growth:.4, heat:1.2, vy:1.1, vx:.3 });
-          if (rand() < dt*14) this.cloud('puff',x,y+.1,z,.22,1.3,0x3f3a37,{ growth:.9, opacity:.66, vy:1.5, vx:.4 });
+      if (fresh) {
+        this.emit(HALO,o.x,o.y,o.z,6*s,0,.14,ice,1,1);
+        this.emit(HALO,x,y,z,5*s,0,.12,0xffffff,.9,1);
+        this.cloud('sparks',x,y,z,1.3*s,.5,0xffffff,{ heat:1.35 });
+      }
+    }
+  }
+
+  // How far the shield round each command post is up, and the skin of light on
+  // each unit: how strong it is and when it was last looked at.
+  private vaults = new WeakMap<Actor, number>();
+  private wards = new WeakMap<Actor, { ward: number; shock: number; at: number }>();
+  private hum = new WeakMap<Actor, number>();
+  // The two command vehicles at work: shields, waves and what they do to
+  // everybody they reach.
+  private fields(b: Battle, now: number, dt: number, delay: number, inView: (x: number, z: number) => boolean) {
+    const t = clamp(delay/STEP,0,1), rand = Math.random, {sprites,forces} = this;
+    this.base = 0;
+    for (const a of b.actors) {
+      if (!visible(a)) { this.wards.delete(a); continue; }
+      const x = a.oldX+(a.x-a.oldX)*t, z = a.oldZ+(a.z-a.oldZ)*t, near = inView(x,z);
+      if (a.spec.aura && a.build <= 0) {
+        const up = Math.min(1,(this.vaults.get(a) ?? 0)+dt/.9), R = a.spec.range*(1-(1-up)**3);
+        this.vaults.set(a,up);
+        if (inView(x-R,z) || inView(x+R,z) || inView(x,z-R) || inView(x,z+R) || near) forces.shield(x,a.ground,z,Math.max(.1,R),Math.min(1,up*1.6),clamp(1-(now-a.lastHit)*2.5,0,1),a.id);
+      }
+      if (!near) continue;
+      let skin = this.wards.get(a);
+      const stunned = a.stun > now, weak = a.numbed > now;
+      if (a.ward || stunned || weak || skin) {
+        // Coming back into the picture it has whatever it should have by now.
+        if (!skin || now-skin.at > .5) this.wards.set(a,skin = { ward:skin || now-a.lastHit < .3 ? 0 : Number(!!a.ward), shock:0, at:now });
+        const ease = (from: number, to: number, pace: number) => from+clamp(to-from,-dt*pace,dt*pace);
+        skin.at = now;
+        skin.ward = ease(skin.ward,Number(!!a.ward),2.4);
+        skin.shock = ease(skin.shock,stunned ? Math.min(1,(a.stun-now)*4) : weak ? .3 : 0,7);
+        if (!skin.ward && !skin.shock && !a.ward && !stunned && !weak) this.wards.delete(a);
+        const {spec,box} = a, size = this.scale ? stature(a.kind,this.scale) : 1, foot = spec.group === 0, half = spec.size ? a.radius*spec.trim : 0;
+        const wide = (half || (foot ? .56 : box.width*1.2+.16))*size, long = (half || (foot ? .56 : box.length*1.14+.2))*size, high = (spec.height*(foot ? .66 : .72)+.14)*size;
+        const y = elevation(a)+spec.height*.46*size, yaw = a.oldYaw+Math.atan2(Math.sin(a.yaw-a.oldYaw),Math.cos(a.yaw-a.oldYaw))*t, seed = a.id*1.37%9;
+        if (skin.ward > 0) forces.skin(x,y,z,yaw,wide,high,long,skin.ward,clamp(a.hit*2,0,1),seed,WARD);
+        if (skin.shock > 0) forces.skin(x,y,z,yaw,wide*1.06,high*1.06,long*1.06,skin.shock,0,seed,SHOCK);
+        // A spark now and then jumps off somebody who has been switched off.
+        if (stunned && dt > 0 && rand() < dt*2.6) {
+          const angle = rand()*6.28;
+          this.arc(x+Math.cos(angle)*wide*.8,y+(rand()-.35)*high,z+Math.sin(angle)*wide*.8,rand()*6.28,.7+wide*.5*rand());
         }
-        if (fresh) {
-          this.emit(HALO,o.x,o.y,o.z,6*s,0,.14,ice,1,1);
-          this.emit(HALO,x,y,z,5*s,0,.12,0xffffff,.9,1);
-          this.cloud('sparks',x,y,z,1.3*s,.5,0xffffff,{ heat:1.35 });
+      }
+      if (a.spec.surge) this.capacitor(a,b,now,dt);
+      if (a.spec.tags) this.scout(a,b,now,dt);
+    }
+    for (const p of b.pulses) {
+      const reach = Math.min(p.far,(now-p.at)*p.speed), y = this.height(p.x,p.z), left = clamp((1-reach/p.far)/.16,0,1);
+      const front = p.arc ? { x:p.x+Math.sin(p.bearing!)*reach, z:p.z+Math.cos(p.bearing!)*reach } : p;
+      if (p.side && !visible(p.source) && !b.lit(front) && !b.actors.some(u => !u.side && p.passed.includes(u.id))) continue;
+      const start = clamp(reach/2.4,0,1);
+      if (p.arc) { forces.wave(p.x,y+.4*(1-start),p.z,p.bearing!,p.arc,reach,9,1+1.6*start,left**.6*start,(p.at*3.7+p.source.id)%17,2.1); continue; }
+      forces.storm(p.x,y,p.z,reach,p.speed,1+1.9*start,left**.6,(p.at*1.9)%17);
+      // Stray bolts crackle over the ground it has just passed.
+      if (dt > 0) for (let n=dt*(26+reach*.9)*left+rand();n>=1;n--) {
+        const a = rand()*6.283, r = Math.max(0,reach-1-rand()*5), u = p.x+Math.cos(a)*r, v = p.z+Math.sin(a)*r;
+        if (!inView(u,v)) continue;
+        this.base = this.height(u,v);
+        if (rand() < .55) {
+          const s = this.emit(FLAT+ARC,u,.4,v,2+rand()*2.8,0,.1+rand()*.12,0xc9b8ff,.95,1);
+          s.wide = .4; s.turn = 0; s.spin = a+Math.PI/2;
+        } else {
+          const s = this.emit(ARC,u,.6+rand()*2,v,1.4+rand()*2,0,.08+rand()*.1,0xdcd0ff,1,1);
+          s.spin = Math.PI/2+(rand()-.5)*1.2; s.turn = 0; s.wide = .42;
         }
       }
-    } else {
-      const open = fresh ? .4 : 1, gap = 1.15;
-      line(BEAM,0,far,1.5,0xff5a30,.09*open);
-      for (let d=(now*9)%gap;d<far;d+=gap) {
-        const fade = Math.min(1,d/.8)*Math.min(1,(far-d)/.8+.25), wide = .5+d*.13;
-        sprites.line(FRONT,o.x+u*d,o.y+v*d,o.z+w*d,u,v,w,.42+wide*.16,wide,0xff8a5a,.5*fade*open,1);
-      }
-      for (const [q,k] of [[1.7,.55],[.8,.8]] as const) sprites.draw(HALO,o.x,o.y,o.z,q*beat,q*beat,0,0xff6a3a,k,1);
-      // Metal gets hot from the inside: a dull glow that grows, and arcs.
-      const hot = foe ? clamp(foe.jam/2,.2,1) : .4, wide = (foe?.radius ?? 1)*1.6;
-      sprites.draw(HALO,x,y,z,wide*(1.2+hot),wide*(1+hot),0,0xff4a1a,.5*hot*beat,1);
-      if (dt > 0 && Math.random() < dt*(6+10*hot)) { this.base = 0; this.arc(x+(Math.random()-.5)*wide*.5,y+(Math.random()-.3)*.6,z+(Math.random()-.5)*wide*.5,Math.random()*6.28,.6+Math.random()*wide*.5); }
+      this.base = 0;
+      // The light of it on the ground in the middle dies away.
+      sprites.draw(CRATER,p.x,y+.3,p.z,14+reach,14+reach,0,0x5a3cff,.5*Math.exp(-reach*.16),1);
+    }
+  }
+
+  // Shortly before the big wave the capacitors of a jammer light up. Charged
+  // and with nobody to use it on, they only crackle now and then.
+  private capacitor(a: Actor, b: Battle, now: number, dt: number) {
+    const o = this.nozzles.get(a), {surge} = a.spec, rand = Math.random;
+    if (!o || !surge || !a.nextSpecial || a.stun > now) return;
+    const left = a.nextSpecial-now, up = clamp(1-left/1.5,0,1)*(left < -.4 ? .4 : 1);
+    if (!up) return;
+    const beat = .85+.3*rand(), size = 1+2.4*up;
+    this.sprites.draw(HALO,o.x,o.y,o.z,size*1.6*beat,size*1.6*beat,0,0x6a35ff,.5*up,1);
+    this.sprites.draw(HALO,o.x,o.y,o.z,size*.7*beat,size*.7*beat,0,0xd8c8ff,.75*up,1);
+    this.shed(o.x,o.y,o.z,6*up,0x6a45ff,.45*up*beat);
+    this.base = 0;
+    if (dt > 0) for (let n=dt*(left < -.4 ? 5 : 26)*up+rand();n>=1;n--) this.arc(o.x+(rand()-.5)*1.2,o.y+(rand()-.5)*.8,o.z+(rand()-.5)*1.2,rand()*6.28,.5+rand()*1.1);
+  }
+
+  // The drone of a command post: a lamp under its belly, its light wandering
+  // over the ground, and a line to everybody it has just marked. Only his own
+  // side gets to see that.
+  private scout(a: Actor, b: Battle, now: number, dt: number) {
+    const o = this.drones.get(a), {sprites} = this;
+    if (!o) return;
+    const turn = now*.8+a.id, far = 2.6+1.1*Math.sin(now*.53+a.id), x = o.x+Math.sin(turn)*far, z = o.z+Math.cos(turn)*far, y = this.height(x,z)+.25;
+    const dx = x-o.x, dy = y-o.y, dz = z-o.z, d = Math.hypot(dx,dy,dz) || 1, blink = now*1.4%1 < .12 ? 1 : 0;
+    sprites.line(BEAM,(o.x+x)/2,(o.y+y)/2,(o.z+z)/2,dx/d,dy/d,dz/d,d,1.1,0xbfeaff,.13,1);
+    sprites.draw(CRATER,x,y,z,4.2,4.2,0,0xaee4ff,.3,1);
+    sprites.draw(HALO,o.x,o.y-.05,o.z,.75,.75,0,0x59c8ff,.75,1);
+    if (blink) sprites.draw(HALO,o.x,o.y+.1,o.z,1.1,1.1,0,0xff5a4a,.95,1);
+    const {tags} = a.spec;
+    if (!a.tagEnd || a.side || !tags) return;
+    const since = now-(a.tagEnd-tags.hold);
+    if (since < 0 || since > .7) return;
+    const fade = Math.min(1,since/.08)*(1-clamp((since-.35)/.35,0,1));
+    for (const u of b.actors) if (u.tagger === a.id && u.tagged > now && visible(u)) {
+      const v = { x:u.x, y:aimHeight(u), z:u.z }, ex = v.x-o.x, ey = v.y-o.y, ez = v.z-o.z, l = Math.hypot(ex,ey,ez) || 1, run = clamp(since/.16,0,1);
+      const beam = (wide: number, tint: number, alpha: number) => sprites.line(BEAM,o.x+ex*run/2,o.y+ey*run/2,o.z+ez*run/2,ex/l,ey/l,ez/l,l*run,wide,tint,alpha*fade,1);
+      beam(.8,0xff4a2a,.35); beam(.2,0xffc2a0,.95);
+      if (run === 1) sprites.draw(HALO,v.x,v.y,v.z,2+u.radius*2,2+u.radius*2,0,0xff5a36,.6*fade,1);
     }
   }
 
@@ -1653,25 +1751,27 @@ export class Effects {
         return;
       }
       case 'emp': {
-        // The capacitors let go all at once: a dome of light that has no fire
-        // in it, and lightning that runs over the ground to its very edge.
-        const R = e.size;
-        this.emit(HALO,x,y,z,R*2.4,R*.4,.16,0xdff4ff,1,1);
-        this.emit(HALO,x,y,z,R*1.7,R*.7,.55,0x4a86ff,.7,1);
-        for (let i=0;i<3;i++) { const p = this.emit(WAVE,x,.3+i*.5,z,R*.3,R*(2-.3*i),.5+i*.08,i ? 0x6f9cff : 0xd6ecff,.9-.2*i,1); p.rush = true; p.age -= i*.06; }
-        for (let i=0;i<34;i++) {
-          const a = i*2.4, d = R*(.1+.85*Math.sqrt((i+1)/34)), p = this.emit(FLAT+ARC,x+Math.cos(a)*d,.35,z+Math.sin(a)*d,2+Math.random()*2.6,0,.12+Math.random()*.16,0xb6dcff,1,1);
-          p.wide = .36; p.turn = 0; p.age = -.45*d/R-Math.random()*.25;
+        // The capacitors let go all at once: a burst of light that has no fire
+        // in it, and lightning all round. The wave itself is drawn as it runs.
+        const R = 13;
+        this.emit(HALO,x,y,z,R*1.7,R*.3,.14,0xefe6ff,1,1);
+        this.emit(HALO,x,y,z,R*1.2,R*.6,.6,0x5a35ff,.75,1);
+        this.emit(SPARK,x,y,z,R*.6,0,.12,0xffffff,1,1);
+        for (let i=0;i<16;i++) {
+          const a = i*2.4, d = R*(.1+.6*Math.sqrt((i+1)/16)), p = this.emit(FLAT+ARC,x+Math.cos(a)*d,.35,z+Math.sin(a)*d,2.4+Math.random()*2.6,0,.12+Math.random()*.16,0xc9b8ff,1,1);
+          p.wide = .36; p.turn = 0; p.spin = a; p.age = -.2*d/R-Math.random()*.06;
         }
-        for (let i=0;i<9;i++) this.arc(x,y+Math.random(),z,Math.random()*6.28,2+Math.random()*2.5,i*.03);
+        for (let i=0;i<10;i++) this.arc(x,y+Math.random()*1.4-.4,z,i*.63+Math.random()*.4,2+Math.random()*2.8,i*.02);
         this.sparks(x,y,z,14,7,true);
-        this.shock(.14);
+        this.shock(.12);
         return;
       }
+      // Only a sound, and lines the drone draws itself.
+      case 'tag': return;
       case 'spark':
         // Every circuit on board gives up.
         for (let i=0;i<6;i++) this.arc(x+(Math.random()-.5)*e.size,y+(Math.random()-.5)*.6,z+(Math.random()-.5)*e.size,Math.random()*6.28,.9+e.size*.8*Math.random(),i*.04);
-        this.emit(HALO,x,y,z,1.6+e.size*2,.4,.2,0x8fc4ff,.9,1);
+        this.emit(HALO,x,y,z,1.6+e.size*2,.4,.2,0xa99bff,.9,1);
         this.sparks(x,y,z,6,3.4,true);
         this.cloud('puff',x,y+.3,z,.4,1.6,0x55504c,{ growth:1, opacity:.6, vy:1.3, vx:.3 });
         return;
@@ -1721,7 +1821,15 @@ export class Effects {
         this.emit(HALO,x,2,z,e.size*3.4,e.size,.34,0xffdf9a,.75,1);
         return;
       case 'ruin': this.lasting = true; this.ruin(e); this.lasting = false; return;
-      case 'shot': this.flash(e); return;
+      case 'shot': {
+        if (gun !== 'beam') { this.flash(e); return; }
+        // A short glow in front of the dish as each wave leaves it.
+        const a = e.bearing ?? 0, u = Math.sin(a), w = Math.cos(a);
+        this.emit(HALO,x+u*.3,y,z+w*.3,2.6,-.8,.16,0x7a45ff,.85,1);
+        this.emit(HALO,x+u*.2,y,z+w*.2,1.1,-.4,.1,0xe6dcff,1,1);
+        for (let i=0;i<2;i++) this.jet(x+u*(.5+i*.6),y,z+w*(.5+i*.6),u,0,w,.5,.5,1.3+i*.8,.16+i*.05,0xb79bff,.7-.2*i,1).shape = FRONT;
+        return;
+      }
     }
     if (!e.wall && (gun === 'nuke' || gun === 'orbital')) { this.detonate(e); return; }
     this.lasting = true;
@@ -1974,9 +2082,8 @@ export class Effects {
         this.beam(a,now,dt,clamp(delay/STEP,0,1));
         if (a.ray.until > now && now-(this.humming.get(a) ?? -9) > .3) { this.humming.set(a,now); sound({ type:'shot', gun:a.spec.gun, x:a.x, y:1, z:a.z, side:a.side, size:1 }); }
       }
-      if (a.stun > b.time && dt > 0 && Math.random() < dt*11)
-        this.arc(a.x+(Math.random()-.5)*a.radius,.7+a.ground+Math.random()*a.spec.height*.6,a.z+(Math.random()-.5)*a.radius,Math.random()*6.28,.7+a.radius*.6);
     }
+    this.fields(b,now,dt,delay,inView);
     if (b.time - this.last >= .09) {
       this.last = b.time;
       for (const a of b.actors) if (visible(a) && inView(a.x,a.z)) this.exhaust(b,a);
@@ -1994,17 +2101,24 @@ export class Effects {
     for (const e of this.engines) this.thrust(e,dt);
     this.engines.length = 0;
     this.plumes.draw();
+    this.forces.flush(now);
     this.sprites.flush();
     this.missiles.flush();
   }
 
   // One model at practice with no battlefield around it: the turntable of
   // the research screen.
-  solo(a: Actor, shots: readonly Shot[], events: Impact[], now: number, dt: number, delay: number) {
+  solo(a: Actor, shots: readonly Shot[], pulses: Battle['pulses'], events: Impact[], now: number, dt: number, delay: number, edge: number) {
     this.shake = 0;
     for (const e of events) this.trigger(e);
     events.length = 0;
     this.beam(a,now,dt,1);
+    // Waves fade away towards the edge of the table.
+    for (const p of pulses) {
+      const reach = (now-p.at)*p.speed*.4, fade = clamp((1-reach/edge)*2.2,0,1);
+      if (fade) this.forces.wave(p.x,0,p.z,p.bearing!,p.arc!,Math.max(.1,reach),3,1.6,fade*.9,(p.at*3.7)%17,.9);
+    }
+    this.forces.flush(now);
     this.settle(dt,this.tilt,() => true);
     for (const s of shots) {
       if (s.age <= 0 || moment(s,delay) < 0) continue;
@@ -2017,6 +2131,7 @@ export class Effects {
   }
 
   clear() { this.count = this.tossed.length = 0; this.volumes.clear(); this.plumes.clear(); }
+  dispose() { this.cataclysm.dispose(); this.forces.dispose(); }
 
   private settle(dt: number, pitch: number, shown: (p: Point & { y: number }) => boolean) {
     this.advance(dt,shown);

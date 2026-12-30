@@ -1,5 +1,5 @@
 import { LENGTH } from './campaign';
-import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, network, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
+import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 // Commissioned from the start: twelve titles in grades, and one above them all.
 export const TITLES = ['Thiếu Úy','Trung Úy','Thượng Úy','Đại Úy','Thiếu Tá','Trung Tá','Thượng Tá','Đại Tá',
@@ -57,7 +57,16 @@ export const MODULES: Record<Track, Module> = {
 const rapid = (kind: Kind) => { const s = SPECS[kind]; return s.gun === 'burst' && !!s.speed; };
 const automatic: Module = { name: 'Vũ Khí', stat: 'damage',
   bonus: [[3,'cycle',.04],[6,'splash',.08],[8,'cycle',.04],[11,'splash',.08],[13,'cycle',.04],[15,'cycle',.04]] };
-export const moduleOf = (kind: Kind, track: Track) => track === 'hp' && SPECS[kind].size ? shell : track === 'damage' && rapid(kind) ? automatic : MODULES[track];
+// The two command vehicles have no guns to improve. Their modules raise what
+// they do for their own side or to the enemy.
+const special: Partial<Record<Kind, Partial<Record<Track, Module>>>> = {
+  c4isr: { range: { name:'Hào Quang', stat:'range', bonus:[] },
+    damage: { name:'Drone', stat:'sight', bonus:[] } },
+  jammer: { damage: { name:'Sóng Điện Từ', stat:'damage', bonus:[[5,'cycle',.05],[10,'cycle',.05],[15,'cycle',.05]] },
+    range: { name:'Nhiễu Điện Từ', stat:'range', bonus:[[5,'sight',.05],[10,'sight',.05],[15,'speed',.06]] } },
+};
+export const moduleOf = (kind: Kind, track: Track) => special[kind]?.[track] ??
+  (track === 'hp' && SPECS[kind].size ? shell : track === 'damage' && rapid(kind) ? automatic : MODULES[track]);
 export type Levels = Partial<Record<Track, number>>;
 export type Research = Partial<Record<Kind, Levels>>;
 export type Career = { faction: Faction; stars: number; researchVersion: 2; upgrades: Record<Faction, Research>; wins: number; games: number; best: number;
@@ -78,8 +87,7 @@ export function tracksOf(kind: Kind): Track[] {
   const s = SPECS[kind];
   if (kind === 'super') return ['hp','damage','cycle'];
   if (s.gun) return ['hp','damage','range'];
-  // The network of a command post is all it has.
-  if (kind === 'c4isr') return ['hp','range'];
+  if (kind === 'c4isr') return ['hp','range','damage'];
   if (kind === 'hq') return ['hp','income','power'];
   if (kind === 'power') return ['hp','power'];
   if (kind === 'airfield') return ['hp','production','heal'];
@@ -147,6 +155,14 @@ function growth(kind: Kind, track: 'hp' | 'damage') {
   if (!s.speed || s.group) return .04;
   return track === 'hp' ? s.tier === 3 ? .07 : .06 : s.tier === 3 ? .06 : .05;
 }
+// What a level adds to the shield, the marks and the waves.
+const REFINE = { guard:.006, fury:.005, extra:.008, drone:world(.25), slow:.006, strip:.005, stun:.04, every:.1 };
+function refine(p: Profile, s: Profile, track: Track, level: number) {
+  if (track === 'range' && s.aura) p.aura = { guard:s.aura.guard+REFINE.guard*level, fury:s.aura.fury+REFINE.fury*level };
+  if (track === 'range' && s.surge) p.surge = { ...s.surge, every:s.surge.every-REFINE.every*level, stun:s.surge.stun+REFINE.stun*level };
+  if (track === 'damage' && s.wave) p.wave = { ...s.wave, slow:s.wave.slow+REFINE.slow*level, strip:s.wave.strip+REFINE.strip*level };
+  if (track === 'damage' && s.tags) { p.tags = { ...s.tags, extra:s.tags.extra+REFINE.extra*level }; p.sight = s.sight+REFINE.drone*level; }
+}
 export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'): Profile {
   const s = kind === 'tower' ? TOWERS[faction] : SPECS[kind];
   const p = { ...s, name: nameOf(kind,faction) };
@@ -155,6 +171,7 @@ export function profile(kind: Kind, levels: Levels = {}, faction: Faction = 'kc'
   for (const track of tracksOf(kind)) {
     const level = Math.min(topLevel(kind),levels[track] ?? 0);
     if (!level) continue;
+    refine(p,s,track,level);
     if (track === 'hp' || track === 'damage') p[track] = s[track] * (1 + growth(kind,track) * level);
     else if (track === 'range') { sharp = level; p.range = s.range + reach(s.range) * level; }
     else if (track === 'production') p.production = 100 / (1 - .022 * level);
@@ -205,7 +222,8 @@ function wording(s: Profile, kind: Kind, key: Stat): readonly [label: string, un
   if (key === 'production') return ['Giảm thời gian sản xuất','%'];
   if (key === 'income') return ['Tiếp tế','mỗi phút'];
   if (key === 'power') return [kind === 'hq' ? 'Điện dự trữ' : 'Điện phát ra','điện'];
-  if (key === 'range' && kind === 'c4isr') return ['Bán kính mạng lưới','ô'];
+  if (key === 'range' && kind === 'c4isr') return ['Bán kính hào quang','ô'];
+  if (key === 'sight' && kind === 'c4isr') return ['Tầm nhìn của drone','ô'];
   const [label,unit] = labels[key];
   return [label,unit];
 }
@@ -213,7 +231,10 @@ function wording(s: Profile, kind: Kind, key: Stat): readonly [label: string, un
 type Extra = readonly [icon: Stat, label: string, unit: string, value: (s: Profile) => number];
 const extras = (kind: Kind, track: Track): readonly Extra[] =>
   track === 'zone' ? [['heal','Tầm sửa chữa','ô',s => cells(s.repairRange)]] :
-  track === 'range' && kind === 'c4isr' ? [['cycle','Đồng đội bắn nhanh hơn','%',s => network(s.range).haste*100],['armor','Đồng đội chống nhiễu','%',s => network(s.range).calm*100]] : [];
+  track === 'range' && kind === 'c4isr' ? [['armor','Giảm sát thương nhận vào','%',s => s.aura!.guard*100],['damage','Tăng hỏa lực đồng đội','%',s => s.aura!.fury*100]] :
+  track === 'damage' && kind === 'c4isr' ? [['damage','Sát thương thêm lên mục tiêu bị đánh dấu','%',s => s.tags!.extra*100]] :
+  track === 'damage' && kind === 'jammer' ? [['cycle','Giảm tốc độ bắn của địch','%',s => s.wave!.slow*100],['armor','Giảm giáp của địch','%',s => s.wave!.strip*100]] :
+  track === 'range' && kind === 'jammer' ? [['production','Thời gian choáng','giây',s => s.surge!.stun],['cycle','Hồi chiêu nhiễu','giây',s => s.surge!.every]] : [];
 
 // What a module adds from one level to another, by default with the next one,
 // milestone bonuses included. Every figure says what it is and in what unit.

@@ -369,6 +369,7 @@ export class Battlefield {
         const {x,y,z} = this.slope.fromArray(puppet.hull(p,this.vent)).applyMatrix4(m.matrix);
         return { x, y, z };
       }) });
+      if (a.spec.tags) { const {x,y,z} = this.slope.fromArray(puppet.place('drone',this.vent)).applyMatrix4(m.matrix); this.vfx.drones.set(a,{ x, y, z }); }
       const flues = FLUES[a.kind]?.[a.faction];
       if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
     }
@@ -413,7 +414,7 @@ export class Battlefield {
       return o;
     };
     for (const s of this.firing.get(a) ?? []) this.vfx.muzzles.set(s,place(s.arm,s.tube ?? 0));
-    if (a.ray) this.vfx.nozzles.set(a,place(0,0));
+    if (a.ray || a.spec.wave) this.vfx.nozzles.set(a,place(0,0));
   }
 
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
@@ -630,7 +631,7 @@ export class Battlefield {
     for (const geo of geometries) geo.dispose();
     this.landscape.dispose();
     this.wakes.dispose();
-    this.vfx.cataclysm.dispose();
+    this.vfx.dispose();
     this.warheads.dispose();
     this.wasteland.dispose();
     this.furrows.dispose();

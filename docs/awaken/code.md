@@ -7,7 +7,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Mảng | File |
 |---|---|
 | Danh mục, chỉ số, tên gọi | `arsenal.ts` (nguồn duy nhất của mọi chỉ số), `mounts.ts` (vị trí miệng nòng) |
-| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `ropes.ts` (đu dây lên xuống trực thăng) |
+| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `electronics.ts` (luật của C4ISR và Xe TCĐT), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `ropes.ts` (đu dây lên xuống trực thăng) |
 | Đi lại | `navigation.ts` (đường đi), `contacts.ts` (va chạm, đội hình) |
 | Tầm nhìn | `sight.ts`, `recon.ts`, `fog.ts`, `sightings.ts` |
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
@@ -68,6 +68,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - `damage` là hỏa lực của **cả loạt**, chia đều cho `rounds` quả, mỗi quả cách nhau `gap` giây.
 - Sát thương nằm trong `hurt()` (`combat.ts`): `lượng × 100 / (100 + giáp × (1 − xuyên giáp))`, sau đó mới tới các hiệu ứng riêng.
 - `Math.random` trong `combat.ts` chỉ để rải điểm rơi, không phải tỷ lệ trúng.
+- C4ISR và Xe TCĐT (`electronics.ts`): số nằm ở `aura`, `tags`, `wave`, `surge` trong `SPECS`, mức tăng mỗi cấp ở `REFINE` (`career.ts`). Trên `Actor`: `ward`/`fury` tính lại mỗi lần `discern()`, `numbed`/`stun`/`tagged` là mốc thời gian. Sóng là `Battle.pulses`, trúng mỗi quân một lần. Khi tiến công, `flock()` (`battle.ts`) giữ C4ISR đứng giữa đồng đội đang bắn.
+- Đo cân bằng hai xe: gộp `battle.ts` bằng esbuild rồi chạy trong Node, cho hai đội bằng tiền đánh nhau, tìm hệ số máu để hòa, thay xe bằng quân thường cùng giá rồi so. Đấu một trận đơn lẻ nhiễu quá, không kết luận được.
 - `suits()`/`reaches()` trong `worth.ts` thay cho hệ số khắc chế cũ. Đổi chỉ số là máy tự đổi cách chọn mục tiêu và cách mua quân.
 
 ## Danh sách quân theo ô (slot)
