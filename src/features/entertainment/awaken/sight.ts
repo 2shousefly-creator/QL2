@@ -1,4 +1,4 @@
-import { PERISCOPE, X, Z, arsenalOf, clamp, heading, shortTurn, viewAngle, type Point } from './arsenal';
+import { X, Z, clamp, type Point } from './arsenal';
 import type { Actor } from './battle';
 import type { Field } from './fields';
 import type { Landscape } from './landscape';
@@ -8,13 +8,14 @@ import { DARK, FOG_H as H, FOG_W as W, LIT, REMEMBERED, type Recon } from './rec
 // kind of cover is one bit, so a lookout is a mask of what stops it.
 export const LEAF = 1, ROCK = 2, HOUSE = 4, CREST = 8, PEAK = 16, BRICK = 32, IRON = 64;
 const HARD = ROCK | HOUSE | CREST | PEAK | BRICK | IRON, ALL = LEAF | HARD;
-// A lookout among its own buildings.
+// Buildings of either side hide nothing from anybody. They only take the bullets
+// that are fired through them.
 export const POST = ALL & ~HOUSE;
 export type Wall = 'leaf' | 'rock' | 'house' | 'brick' | 'iron' | 'earth';
 export const wallOf = (bit: number): Wall => bit & HOUSE ? 'house' : bit & BRICK ? 'brick' : bit & IRON ? 'iron' : bit & LEAF ? 'leaf' : bit & CREST ? 'earth' : 'rock';
 // Mountains stop a view from a hilltop too. Lesser rocks do not.
 export const MOUNTAIN = 2.8;
-// From this height a unit looks over woods, rocks and houses.
+// From this height a unit looks over woods and rocks.
 const CREST_HEIGHT = 1.6;
 export const uphill = (a: Actor) => a.ground > CREST_HEIGHT && !a.spec.air;
 
@@ -23,8 +24,8 @@ const TILE = 16, TILES_W = Math.ceil(W/TILE), TILES_H = Math.ceil(H/TILE);
 // Leaves hide what lies deeper than this many samples.
 const THICK = 8;
 // How much of the first obstacle in a line of sight is lit up, enough to show
-// all of a mountain or a house.
-const face = (bit: number) => bit & HOUSE ? 13 : bit & CREST ? 2 : bit & PEAK ? 14 : 9;
+// all of a mountain.
+const face = (bit: number) => bit & CREST ? 2 : bit & PEAK ? 14 : 9;
 
 // Every sample within reach of a viewer, sorted into narrow sectors and by
 // distance inside each. A look fills whole sectors up to the first obstacle.
@@ -54,7 +55,7 @@ function sectors() {
 }
 
 const lit = new Int32Array(74000);
-type View = { x: number; y: number; from: number; count: number; reach: number; mask: number; version: number; cells: Int32Array | null };
+type View = { x: number; y: number; reach: number; mask: number; version: number; cells: Int32Array | null };
 
 export class Sight {
   private readonly solid = new Uint8Array(W*H);
@@ -131,9 +132,10 @@ export class Sight {
     return true;
   }
 
-  // What stops the view of a unit, or its bullets.
-  // A drone overhead looks down on everything.
-  eyes(a: Actor) { return a.spec.air || a.spec.tags ? 0 : uphill(a) ? PEAK : a.spec.size ? ALL & ~HOUSE : ALL; }
+  // What stops the view of a unit. A drone overhead looks down on everything.
+  eyes(a: Actor) { return a.spec.air || a.spec.tags ? 0 : uphill(a) ? PEAK : POST; }
+  // What stops its bullets. Towers fire out between the buildings around them.
+  bars(a: Actor) { return a.spec.air || a.spec.tags ? 0 : uphill(a) ? PEAK : a.spec.size ? POST : ALL; }
 
   private depth(x: number, y: number, sector: number, reach: number, mask: number) {
     const {ray} = sectors(), {cover} = this;
@@ -161,24 +163,19 @@ export class Sight {
     return reach;
   }
 
-  // Light up what somebody sees. A bearing of null looks all round.
-  look(map: Recon, who: object | null, p: Point, radius: number, mask: number, bearing: number | null = null, angle = TURN, near = 0) {
+  // Light up what somebody sees all round.
+  look(map: Recon, who: object, p: Point, radius: number, mask: number, near = 0) {
     const x = clamp(Math.floor((p.x+X)*density),0,W-1), y = clamp(Math.floor((p.z+Z)*density),0,H-1);
-    const reach = Math.min(REACH,Math.round(radius*density)), round = bearing == null || angle >= TURN;
-    const count = round ? SECTORS : Math.max(1,Math.round(angle/TURN*SECTORS));
-    const from = round ? 0 : ((Math.round((bearing-angle/2)/TURN*SECTORS) % SECTORS)+SECTORS) % SECTORS;
-    const old = who ? this.views.get(who) : undefined, same = !!old && old.x === x && old.y === y && old.from === from && old.count === count &&
-      old.reach === reach && old.mask === mask && this.same(x,y,reach,old.version);
+    const reach = Math.min(REACH,Math.round(radius*density)), old = this.views.get(who);
+    const same = !!old && old.x === x && old.y === y && old.reach === reach && old.mask === mask && this.same(x,y,reach,old.version);
     const grid = map.mask;
     if (same && old.cells) { old.version = this.version; for (const i of old.cells) grid[i] = LIT; return; }
     const {start,step,far} = sectors(), close = near*density;
     let n = 0;
     for (let s=0;s<SECTORS;s++) {
-      const ahead = (s-from+SECTORS) % SECTORS < count;
-      if (!ahead && !close) continue;
-      const limit = ahead ? Math.max(close,this.depth(x,y,s,reach,mask)) : close;
+      const limit = Math.max(close,this.depth(x,y,s,reach,mask));
       // Someone below knows the hill is there, but not who stands on it.
-      const known = ahead ? Math.max(limit,this.hill) : limit;
+      const known = Math.max(limit,this.hill);
       for (let j=start[s];j<start[s+1] && far[j] <= known;j++) {
         const u = x+step[j*2], v = y+step[j*2+1];
         if (u < 0 || v < 0 || u >= W || v >= H) continue;
@@ -188,7 +185,7 @@ export class Sight {
       }
     }
     // Only remember a view once it has been asked for twice.
-    if (who) this.views.set(who,{ x,y,from,count,reach,mask, version:this.version, cells:same ? lit.slice(0,n) : null });
+    this.views.set(who,{ x,y,reach,mask, version:this.version, cells:same ? lit.slice(0,n) : null });
   }
 
   // How far along a straight line something gets before it is stopped, from
@@ -210,31 +207,22 @@ export class Sight {
     return null;
   }
 
-  // A clear line between two units, for the eyes or for a flat trajectory.
-  open(a: Actor, b: Actor) {
-    return b.spec.air || !this.trace(a,b,this.eyes(a),a.radius+.4,b.radius+.9);
+  // A clear line between two units, for a flat trajectory unless told otherwise.
+  open(a: Actor, b: Actor, mask = this.bars(a)) {
+    return b.spec.air || !this.trace(a,b,mask,a.radius+.4,b.radius+.9);
   }
 
-  // Whether somebody notices a unit within a given distance. Radar sweeps the
-  // sky all round, everybody else has to face the right way.
+  // Whether somebody notices a unit within a given distance, on any side of it.
   notices(o: Actor, a: Actor, reach: number) {
     const d = (a.x-o.x)**2+(a.z-o.z)**2;
     if (d > reach*reach) return false;
-    if (d < (o.radius+NEAR)**2) return true;
-    const half = viewOf(o)/2;
-    if (!(a.spec.air && radar(o)) && !o.spec.size && Math.abs(shortTurn(heading(o,a)-facing(o))) > half &&
-      !(steers(o) && Math.abs(shortTurn(heading(o,a)-o.yaw)) <= half)) return false;
-    return this.open(o,a);
+    return d < (o.radius+NEAR)**2 || this.open(o,a,this.eyes(o));
   }
 }
 
 export const submerged = (a: Actor) => a.hidden && a.spec.cloak?.where === 'deep';
-// How wide somebody looks at this moment.
-export const viewOf = (a: Actor) => submerged(a) ? PERISCOPE.view*Math.PI/180 : viewAngle(a.kind);
 // Everybody notices what stands right next to them.
 export const NEAR = 1.6;
-export const radar = (a: Actor) => !!a.spec.size || !a.spec.air && a.spec.group > 0 && arsenalOf(a.spec).some(w => w.hits[4]);
-// Troops and turrets look along their weapon, aircraft and ships ahead.
-// The gun may be busy with somebody at the side. The driver watches the way.
-export const steers = (a: Actor) => a.moving && !a.spec.air && a.spec.group !== 6 && Math.abs(shortTurn(a.aim-a.yaw)) > .3;
+// Where the front of a unit is: troops and turrets have it along their weapon,
+// aircraft and ships ahead.
 export const facing = (a: Actor) => a.spec.air || a.spec.group === 6 ? a.yaw : a.aim;

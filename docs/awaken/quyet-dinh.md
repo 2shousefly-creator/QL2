@@ -38,12 +38,19 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - **Xe TCĐT**: tầm 14 ô. Mỗi phát là một đợt sóng quạt 45°, 78 phát/phút (người dùng giảm 35% từ 120 để Liên Đoàn có khoảng thở), xuyên hết, sát thương không đáng kể, làm địch bắn chậm 20% và mất 12% giáp trong 3 giây. Cứ 12 giây một vòng nhiễu lan ra hết tầm, choáng 2,5 giây và hủy loạt đạn đang bắn dở. **Cả hai sóng chỉ trúng lính, xe, công trình, tàu, không trúng máy bay đang bay.** Sóng chạy chậm hơn tên lửa trung bình một chút.
   - Nghiên cứu nâng được thân giáp và mọi buff, debuff. Hai xe phải ngang giá trị nhau: đổi số thì đo lại như ghi trong `code.md`. Đo ở V4.3: chưa nâng, mỗi xe đáng khoảng 350 tiền quân thường ở trận nhỏ và vừa, nên giá hạ từ 460/480 xuống 360, 4 QS. Từ V4.5 theo giá chung của mọi xe đặc biệt bậc 3: **560, 6 QS, 36 giây**.
 - **Hai xe phóng tên lửa đạn đạo** (V4.5, mọi con số do người dùng chốt, đừng đổi khi chưa hỏi): **Scud-B** (Kháng Chiến) và **Dark Eagle** (Liên Đoàn), làm ở Xưởng Xe Đặc Biệt cấp 3. **Mỗi bên chỉ được có 1 trong 2 xe bậc 3**: chọn xe hỗ trợ hay xe dứt điểm; mất hoặc hủy xe thì chọn lại được. Hai xe trong cùng phe luôn cùng giá.
-  - Scud-B: 1.900 máu, 40 giáp, 1 quả 4.200, nổ 3 ô, tầm 28 ô. Dark Eagle: 2.000 máu, 45 giáp, 2 quả 2.250 cách nhau 0,85 giây, nổ 2,5 ô, tầm 26 ô. Cả hai: **xuyên giáp 50%**, 26 ô/phút, dựng và hạ ống 5 giây, nạp 50 giây tính từ lúc phóng, không có tầm tối thiểu, không có súng tự vệ.
+  - Scud-B: 1.900 máu, 40 giáp, 1 quả 4.200, nổ 3 ô, tầm **40 ô**, chạy **36 ô/phút**. Dark Eagle: 2.000 máu, 45 giáp, 2 quả 2.250 cách nhau 0,85 giây, nổ 2,5 ô, tầm **38 ô**, chạy **34 ô/phút** (tầm và tốc độ chốt ở V4.7; V4.5 là 28/26 ô và 26 ô/phút). Cả hai: **xuyên giáp 50%**, dựng và hạ ống 5 giây, nạp 50 giây tính từ lúc phóng, không có tầm tối thiểu, không có súng tự vệ.
   - Người chơi tự bấm phóng vào chỗ đã khám phá. Xe đứng yên lúc dựng ống; đi giữa chừng là hủy, không mất lượt nạp. **Hai nắp ống của Dark Eagle phải mở khi chuẩn bị bắn.** Trên trận **không hiện chữ** "Dựng ống", "Hạ ống" hay "Nạp" cạnh xe, cũng không có thông báo; chỉ có thanh tiến độ mỏng dưới thanh máu (V4.5.1).
   - Tên lửa rời ống rất chậm, **treo lại một nhịp rồi động cơ mới bùng**, bay chậm rồi nhanh dần. **Không đánh chặn được, không có máu.** Nổ trúng cả quân mình; vòng ngắm đỏ lên khi có quân mình trong vùng nổ nhưng vẫn cho bắn.
-  - Địch **không được báo lúc phóng**; vòng đỏ và còi chỉ có trong **3 giây cuối**. Chỉ thấy xe và tên lửa khi nằm trong tầm nhìn.
+  - Địch **không được báo lúc phóng**; vòng đỏ và còi chỉ có trong **3 giây cuối**. Chỉ thấy xe khi nằm trong tầm nhìn hoặc lúc nó đang phóng; thấy tên lửa ở mọi chỗ đã khám phá (V4.7).
   - Nghiên cứu: Thân Giáp, Đầu Đạn (sát thương, bán kính), Bệ Phóng (tầm, dựng ống 5 → 3,2 giây, nạp 50 → 41,7 giây).
   - Đo ở V4.5: đổi 560 tiền quân thường lấy một xe thì phe đó lợi khoảng 30% quân còn lại, hai phe gần bằng nhau. Đo ít trận nên chỉ là ước lượng. Một lượt trúng giữa, chưa nghiên cứu: phá hẳn Nhà Máy Điện và Doanh Trại cấp 1, Xưởng Xe cấp 1 còn vài phần trăm hoặc sập, Tháp Canh mất khoảng 90%, Lô Cốt gần một nửa; HQ cấp 1–3 cần 4–7 lượt. Đã báo người dùng, chưa có yêu cầu giảm.
+- **Chỉ số V4.7** (chiều hướng và các con số phần trăm do người dùng chốt; chỗ người dùng chỉ nói "mạnh", "nhẹ" thì phiên cloud chọn, ghi trong ngoặc):
+  - Tăng bậc 3: giáp −25% (T-90S 150 → 113, AbramsX 185 → 139), hỏa lực tăng mạnh (chọn +35%, cả súng máy). Xe đặc biệt bậc 2 tăng mạnh (chọn +35%): PTH-152 756, HIMARS 1.296.
+  - Lính bậc 2 hỏa lực −20%. Tháp Canh, Lô Cốt −10% và **không còn xuyên giáp**. Shilka +20%, xe laser −15%.
+  - Xe quân sự bậc 1, 2 tăng nhẹ (chọn +10%). Tàu bậc 1, 2, 3 tăng mạnh (chọn +40% mọi vũ khí).
+  - Mọi công trình trừ HQ: máu và giáp −25%, tính cả Tháp Canh, Lô Cốt, công trình phòng không và siêu vũ khí. Công trình riêng của nhiệm vụ (kho, cổng, bệ phóng cần phá) giữ nguyên vì nhịp màn đã tính theo chúng.
+  - Tiêm kích: mọi vũ khí thêm 4 ô tầm bắn.
+- **Tiêm kích nhận lệnh vào một mục tiêu thì chỉ bắn mục tiêu đó** (V4.7), không bắn thứ gặp dọc đường. Bắn xong mỗi đợt thì bay thẳng qua mục tiêu một đoạn rồi mới vòng rộng quay lại; mục tiêu chết mà không có lệnh mới thì vẫn bay qua rồi lượn trên đó.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
 - **Công trình lên cấp trong trận thì trâu hơn**: mỗi cấp cộng 30% máu và 30% giáp, tính trên chỉ số gốc (không cộng dồn lãi kép). Công trình có sẵn cấp cao từ đầu màn cũng vậy, cả hai phe như nhau.
@@ -55,7 +62,9 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Bắn máy bay trên cao thì nòng phải **chĩa thật cao**, không nằm ngang.
 - **Giương nòng và hạ nòng chậm như nhau** ở mọi đơn vị, cả hai phe. Bắn máy bay thì nòng nâng xong mới khai hỏa.
 - Nòng và ống phóng chĩa **về phía trước**, không chĩa sang hai bên. Bệ nào buộc phải lệch hướng thì tên lửa bay theo đúng hướng ống rồi mới vòng lại mục tiêu.
-- **Góc nhìn** (V3.5): xe quân sự và xe đặc biệt 240°, máy bay 360°, năm tàu lớn 360°, Xuồng Đặc Công 240°, cả hai phe như nhau. Kilo lặn thì chỉ còn 70° và tầm nhìn giảm 35%, nổi lên thì như cũ. **Lính Kháng Chiến trong rừng** bị giảm 25% tầm nhìn.
+- **Tầm nhìn 360 độ cho mọi đơn vị, cả hai phe** (V4.7; trước đó xe 240°, Kilo lặn 70°). Kilo lặn vẫn chỉ nhìn được 65% tầm, **lính Kháng Chiến trong rừng** 75%. Quét hồng ngoại tìm Đặc Công vẫn là hình quạt phía trước.
+- **Công trình không chặn tầm nhìn** (V4.7), cả hai phe: thứ nấp sau nhà đều bị thấy. Cây, núi, đá, phế tích vẫn chặn như cũ. Công trình **vẫn đỡ đạn bay thẳng**; người dùng chỉ nói tới tầm nhìn.
+- **Khai hỏa thì lộ diện** (V4.7): ai bắn từ sương đen hay sương mờ đều bị thấy trong lúc bắn và thêm 1 giây, trừ siêu vũ khí. Áp dụng như nhau cho người chơi và địch, gồm cả Scud-B, Dark Eagle lúc phóng. Đường đạn hiện đủ qua sương mờ, chỉ sương đen mới che.
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
 - **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
@@ -64,6 +73,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Đạn, tên lửa, cháy nổ
 
+- **Đạn pháo và tên lửa của lính bậc 2, xe quân sự, xe đặc biệt bậc 2** (V4.7): vệt khói **liền từ nòng tới mục tiêu, không đứt quãng**, tan nhanh hơn 35% và mờ dần từ đuôi, không rõ nét. Viên đạn nhỏ, mềm, bay **như một vệt sáng**.
 - Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
 - Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
 - Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng ngắn rồi thành khí đỏ sẫm, khói xám, và một sợi khói mờ nối nòng với mục tiêu.
@@ -83,7 +93,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
 - **Lửa và khói của mọi cú nổ trúng sống lâu gấp đôi và tan chậm gấp đôi** so với V4.1, trừ siêu vũ khí, để thấy chiến trường ác liệt (V4.2). Chớp sáng đầu tiên vẫn chớp nhanh.
 - Khói trắng và bụi phải **mịn, viền mềm, mỏng dần rồi mất**, không được vỡ thành hạt hay cục (V4.2).
-- Nổ trong **sương mờ** cũng hiện đầy đủ khi là đạn của mình; nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2).
+- Nổ trong **sương mờ** cũng hiện đầy đủ, đạn của mình lẫn của địch (V4.7); nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2).
 - Hào quang C4ISR và sóng của Xe TCĐT là hiệu ứng được đầu tư (V4.3.1), phải **chỉn chu, hiện đại, không rẻ tiền, không rối**: vòm kính trong, viền là nét mảnh có ba vệt sáng dài lướt quanh, lục giác **chỉ hiện đúng chỗ bị bắn**; quân đang được che phải **nhìn là biết ngay, kể cả zoom xa**: viền sáng xanh bao quanh đúng dáng từng quân (bản chỉ hắt sáng lên thân bị chê vì không thấy gì); vòng nhiễu là **vòng sét** mảnh chạy trên một xung plasma; sóng quạt có mặt trước mảnh, kéo theo sợi sáng mịn; quân choáng tối đi, ánh tím, vài tia điện bò trên thân. Đã bị chê và bỏ: vòng neon đều một nét, bong bóng quanh từng quân, lục giác to phủ cả vòm, gợn sóng tròn, tia sét to đều nét.
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
@@ -137,6 +147,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Ra lệnh cho nhiều quân thì chỉ vẽ một đường đi.
 - Nút **Giữ vị trí**, **Im lặng** bấm lại lần nữa là hủy lệnh. Chọn lẫn người có lệnh, người không thì lần bấm đầu áp cho cả nhóm, lần sau mới hủy.
 - Quân tự hỗ trợ đồng đội trong 8 ô, nhưng tôn trọng Giữ Vị Trí, Ngừng Bắn, Im Lặng và lệnh đang giao.
+- Nút **Tất Cả** gọi luôn **xe đặc biệt bậc 3** (V4.7), tắt bật bằng một công tắc riêng trong cài đặt chọn Tất Cả, mặc định bật; tắt thì nút Xe chiến đấu cũng không gọi. Scud-B, Dark Eagle đang giương nòng, đang bắn hay đang hạ nòng thì **không bị chọn cùng**, và lệnh cho cả nhóm không làm hỏng lượt phóng. Chọn riêng nó thì vẫn ra lệnh được.
 - Không chọn gì mà chạm đúp vào đất trống: chọn quân **đang trong màn hình**, không phải cả bản đồ.
 - 4 ô nhóm quân, ở góc phải trên cho cả màn hình ngang lẫn dọc. Dấu "+" nằm **ngoài** ô. Một đơn vị chỉ thuộc một ô. Ảnh ô: loại đông nhất, bằng nhau thì bậc cao hơn, rồi Tàu > Máy bay > Xe đặc biệt > Xe quân sự > Lính.
 - Nút hủy chọn (X) ở cuối thanh điều khiển. Chạm vùng trống để đóng bảng xây, nâng cấp, đào tạo.
@@ -146,6 +157,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Trong mọi danh sách đơn vị, **Scud-B đứng ngay dưới Xe TCĐT, Dark Eagle ngay dưới C4ISR**, trước nhóm máy bay (V4.5.2). Để cuối danh sách thì dễ nhầm là quân của Xưởng Tàu.
 - **Bảng nghiên cứu** phải nói rõ từng con số: tên chỉ số, đơn vị, đang bao nhiêu → lên bao nhiêu, mốc tiếp theo mở ra gì. Không để con số trơ trọi kiểu "nạp đạn −6".
 - Ảnh bản đồ ở **sảnh không vẽ đường đi**. Bản đồ nhỏ trong trận vẫn có.
+- **Màn hộ tống, đánh chặn, săn mục tiêu bỏ chạy, giải cứu** vẽ sẵn lộ trình của mục tiêu trên mặt đất và trên bản đồ nhỏ, kể cả qua sương đen (V4.7): xanh là phe mình, đỏ là địch, mũi tên chỉ hướng đi, đếm giây tới lúc xuất phát. Đây là ngoại lệ có yêu cầu của luật "không đánh dấu sẵn".
 - Bản đồ nhỏ hình vuông cố định, không phóng to thu nhỏ. Có dấu đỏ nháy khi địch vào tầm nhìn.
 - Công trình đang sản xuất mà nâng cấp thì tạm dừng sản xuất. Hàng chờ không giới hạn, hiện "x2", "x3".
 - Màn hình dọc và ngang có **bố cục riêng, độc lập với nhau**, xoay máy là tự đổi; không được tràn hay cắt ô.

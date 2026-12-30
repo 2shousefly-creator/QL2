@@ -1,7 +1,7 @@
 import { clamp, dist2, shortTurn, heading, type Point, type Side } from './arsenal';
 import { alive, aloft, seenBy, visible, type Actor, type Battle } from './battle';
 import { dps } from './career';
-import { hurt, reachOf } from './combat';
+import { expose, hurt, reachOf } from './combat';
 
 // The two command vehicles of the third tier. Neither has a gun: one lends its
 // own side a shield and a pair of eyes, the other takes the enemy's electronics
@@ -91,6 +91,7 @@ export function emit(b: Battle, a: Actor, target: Point, damage: number, mouth: 
   if (!wave) return;
   const bearing = heading(a,target);
   b.pulses.push({ x:mouth.x, z:mouth.z, at:b.time, side:a.side, source:a, speed:wave.speed, reach:0, far:reachOf(a,a.spec), passed:[], bearing, arc:wave.arc, damage });
+  expose(b,a);
   if (visible(a)) b.effects.push({ type:'shot', x:mouth.x, y:mouth.y, z:mouth.z, side:a.side, gun:'beam', kind:a.kind, arm:0, size:1, bearing });
 }
 
@@ -116,10 +117,10 @@ export function surge(b: Battle, a: Actor) {
   const far = reachOf(a,a.spec);
   if (!b.actors.some(u => u.side !== a.side && alive(u) && !u.sealed && !aloft(u) && seenBy(u,a.side) && dist2(a,u) <= (far+u.radius)**2)) return;
   a.nextSpecial = b.time+s.every;
-  a.lastFire = b.time;
   a.hidden = false;
+  expose(b,a);
   b.pulses.push({ x:a.x, z:a.z, at:b.time, side:a.side, source:a, speed:s.speed, reach:0, far, passed:[], damage:0 });
-  if (visible(a) || b.lit(a)) b.effects.push({ type:'emp', x:a.x, z:a.z, y:a.ground+a.spec.height*.8, size:far, side:a.side });
+  if (visible(a)) b.effects.push({ type:'emp', x:a.x, z:a.z, y:a.ground+a.spec.height*.8, size:far, side:a.side });
 }
 
 export function advancePulses(b: Battle) {

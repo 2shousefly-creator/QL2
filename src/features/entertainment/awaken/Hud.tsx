@@ -15,7 +15,7 @@ import type { Commander } from './commander';
 import { ARMS, figurehead, type Arm } from './callup';
 import { charged, pending } from './launcher';
 import { Silo } from './QuickActions';
-import { Bin, Bolt, ChargeIcon, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, Ingot, Panzer, Rally, Rise, Uplift } from './icons';
+import { Bin, Bolt, ChargeIcon, Chopper, Crane, Dial, Dozer, Enlist, Everyone, Fighter, Foot, Force, Frigate, Ingot, Lancer, Panzer, Rally, Rise, Uplift } from './icons';
 import { useSure } from './Lobby';
 import { Portrait, Round } from './Portrait';
 import { TaskButton } from './Tasks';
@@ -508,19 +508,19 @@ function Aim({ cmd }: Props) {
 }
 
 // With nobody selected the whole force is one touch away, arm by arm.
-const badges: Record<Arm, typeof Foot> = { foot:Foot, armor:Panzer, heli:Chopper, jet:Fighter, ship:Frigate };
+const badges: Record<Arm, typeof Foot> = { foot:Foot, armor:Panzer, elite:Lancer, heli:Chopper, jet:Fighter, ship:Frigate };
 export const ArmIcon = ({ arm, size }: { arm: Arm; size?: number }) => { const Icon = badges[arm]; return <Icon size={size}/>; };
-const everyone = (cmd: Commander, count = cmd.muster) => ARMS.reduce((n,s) => n+(cmd.call.has(s.arm) ? count[s.arm] : 0),0);
+const CALLS = ARMS.filter(s => s.groups.length);
 // Held upright, an arm turns up once the player has had some of it, and then it
 // keeps its place, so that nothing moves away from under a finger.
 const met = new WeakMap<Commander, Set<Arm>>();
 function CallBar({ cmd }: Props) {
-  const count = cmd.muster, all = everyone(cmd,count), had = met.get(cmd) ?? new Set<Arm>();
+  const count = cmd.muster, {all} = count, had = met.get(cmd) ?? new Set<Arm>();
   met.set(cmd,had);
-  for (const {arm} of ARMS) if (count[arm]) had.add(arm);
+  for (const {arm} of CALLS) if (count[arm]) had.add(arm);
   return <div className="aw-tactics aw-callbar" data-many={had.size > 3 || undefined} role="group" aria-label="Chọn nhanh">
     <button data-tone="all" disabled={!all} aria-label={`Chọn tất cả, ${all} quân`} onClick={() => cmd.all()}><Everyone/><span>Tất Cả</span><b>{all}</b></button>
-    {ARMS.map(({arm,name}) => <button key={arm} data-tone={arm} data-new={!had.has(arm) || undefined} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={() => cmd.all(arm)}>
+    {CALLS.map(({arm,name}) => <button key={arm} data-tone={arm} data-new={!had.has(arm) || undefined} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={() => cmd.all(arm)}>
       <ArmIcon arm={arm}/><span>{name}</span>{count[arm] > 0 && <b>{count[arm]}</b>}</button>)}
     {cmd.gathers && <button data-tone="gather" aria-label="Đặt điểm tập kết cho toàn bộ đơn vị mới" onClick={() => cmd.setMode('global')}><Rally size={27}/><span>Tập Kết Toàn Bộ</span></button>}
   </div>;
@@ -559,7 +559,7 @@ export function Projects({ cmd }: Props) {
 
 export function Controls({ cmd }: Props) {
   const {b,mode} = cmd, own = cmd.base && !cmd.inspection ? cmd.base : null;
-  const total = everyone(cmd), aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode && mode !== 'mine';
+  const total = cmd.muster.all, aiming = mode === 'skill' && cmd.caster, busy = !!cmd.placement || !!mode && mode !== 'mine';
   return <>
     {own && !busy && !cmd.menu && <Around key={own.id} cmd={cmd} a={own}/>}
     {cmd.placement && <Site key={cmd.placement.kind} cmd={cmd}/>}

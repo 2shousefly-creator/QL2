@@ -26,6 +26,10 @@ export const standOf = (shop: Actor, bay: number) => laneOf(shop,bay,STAND_Z);
 // The tightest turn in radians per second, and how quickly the stick gets
 // there. Everything a fighter does is a sweep of this turn, never a snap.
 const TURN = 1.45, STICK = 4.4;
+// After an attack it flies on over the target for so many turns' radii, comes
+// round again in a sweep of this share of its tightest turn, and holds its
+// course on the last stretch over the target.
+const OVERRUN = 3.1, SWEEP = .72, STEADY = 1.1;
 // Change of speed in the air and on the runway, in units per second squared.
 const THRUST = 11, BRAKES = 8, ROLL = 22, HALT = 13, TAXI = 3.6;
 // Length of the glide path, where on the runway the wheels touch, and room to
@@ -149,9 +153,9 @@ export function flightCost(a: Actor) {
 }
 
 // Throttle and stick. Both take time, which is what makes the path smooth.
-function advance(a: Actor, course: number, pace: number, hold = 0) {
+function advance(a: Actor, course: number, pace: number, hold = 0, rein = 1) {
   if (a.airspeed < 0) a.airspeed = a.spec.speed;
-  const want = clamp(shortTurn(course-a.yaw)*2.3+hold,-TURN,TURN);
+  const want = clamp(shortTurn(course-a.yaw)*2.3+hold,-TURN*rein,TURN*rein);
   a.spin += clamp(want-a.spin,-STICK*STEP,STICK*STEP);
   a.yaw += a.spin*STEP;
   a.aim = a.yaw;
@@ -268,9 +272,18 @@ function takeOff(a: Actor) {
 function targets(b: Battle, a: Actor) {
   let pursuit: Actor | null = null, shot: Actor | null = null;
   let best = Infinity, bestShot = Infinity;
-  const focus = a.order?.focus;
-  if (focus && (!alive(focus) || !seenBy(focus,a.side))) a.order = null;
-  if (!a.noFire) for (const u of b.actors) {
+  let focus = a.order?.focus;
+  if (focus && !alive(focus)) {
+    // Done with it. It still flies on over the place before it circles.
+    a.passUntil = b.time+(Math.sqrt(dist2(a,focus))+cruiseTurn(a)*1.6)/a.spec.speed;
+    a.patrol = { x:focus.x, z:focus.z };
+    a.order = focus = null;
+  }
+  // Out of sight for now: it makes for where that was last, and spends nothing
+  // on the way.
+  const lost = !!focus && !seenBy(focus,a.side);
+  if (focus && !lost) { a.order!.x = focus.x; a.order!.z = focus.z; }
+  if (!a.noFire && !lost) for (const u of b.actors) {
     if (u.side === a.side || !alive(u) || !seenBy(u,a.side)) continue;
     if (!canHit(a,u)) continue;
     const d = Math.sqrt(dist2(a,u));
@@ -281,8 +294,9 @@ function targets(b: Battle, a: Actor) {
     const priority = u === focus ? 0 : u.spec.group === 4 ? 1 : u.spec.air ? 2 : 3;
     const score = priority*1000 + (a.target === u ? -60 : 0) + (a.lastVictim === u ? -100 : d);
     if (score < best) { pursuit = u; best = score; }
-    // Nothing leaves the wings but straight ahead.
-    if (inRange && score < bestShot && Math.abs(shortTurn(heading(a,u)-a.yaw)) < .45) { shot = u; bestShot = score; }
+    // Nothing leaves the wings but straight ahead, and with a target of its
+    // own to go for nothing at whoever happens to be on the way.
+    if (inRange && (!focus || u === focus) && score < bestShot && Math.abs(shortTurn(heading(a,u)-a.yaw)) < .45) { shot = u; bestShot = score; }
   }
   a.target = pursuit;
   if (shot && a.lift > -2 && a.reload <= 0 && a.energy >= VOLLEY_COST) fire(b,a,shot);
@@ -292,7 +306,7 @@ function targets(b: Battle, a: Actor) {
 function fly(b: Battle, a: Actor) {
   climb(a);
   const target = targets(b,a), {order,spec} = a, r = cruiseTurn(a);
-  let flyTo = order && !order.focus ? order : null;
+  let flyTo = order && (!order.focus || !target) ? order : null;
   const margin = r+3;
   const nearEdge = flyTo && (Math.abs(flyTo.x)>X-margin || Math.abs(flyTo.z)>Z-margin);
   if (flyTo) {
@@ -304,18 +318,22 @@ function fly(b: Battle, a: Actor) {
       else { a.patrol = { x:flyTo.x, z:flyTo.z }; a.order = flyTo = null; }
     }
   }
-  let course: number, pace = spec.speed, hold = 0;
+  let course: number, pace = spec.speed, hold = 0, rein = 1;
   if (target && (!flyTo || (a.side ? target.spec.group === 4 : !flyTo.rush))) {
     const d = Math.sqrt(dist2(a,target)), off = Math.abs(shortTurn(heading(a,target)-a.yaw));
     a.patrol = { x:target.x, z:target.z };
     // Over the target and out again in a straight line. Only with room for
-    // the whole turn does it come back for another pass.
-    if (off > 1.15 && d < r*2.1) { course = a.yaw; pace *= .96; }
+    // the whole turn does it come back for another pass, in one wide sweep.
+    // Another fighter would be gone by then, so that takes a tighter one.
+    const duel = target.spec.group === 4 && !target.landed;
+    if (off > 1.15 ? d < r*(duel ? 2.1 : OVERRUN) : off > .06 && !duel && d < r*STEADY) { course = a.yaw; pace *= .96; }
     else {
       course = heading(a,target);
-      pace *= off > .7 ? .82 : d < (rangeOf(a,target)+target.radius)*1.25 ? .7 : 1;
+      if (!duel && off > .5) rein = SWEEP;
+      pace *= off > .7 ? duel ? .82 : .9 : d < (rangeOf(a,target)+target.radius)*1.25 ? .7 : 1;
     }
   } else if (flyTo) course = heading(a,flyTo);
+  else if (b.time < a.passUntil) course = a.yaw;
   else {
     // Circular holding pattern. Pull the centre inward near map edges.
     const wide = Math.max(world(4.6),r*1.15), p = a.patrol ?? a;
@@ -329,7 +347,7 @@ function fly(b: Battle, a: Actor) {
   if ((Math.abs(a.x)>X-margin && a.x*Math.sin(course)>0) ||
       (Math.abs(a.z)>Z-margin && a.z*Math.cos(course)>0))
     course = Math.atan2(-a.x/X,-a.z/Z);
-  advance(a,course,pace,hold);
+  advance(a,course,pace,hold,rein);
 }
 
 export function sortie(b: Battle, a: Actor) {

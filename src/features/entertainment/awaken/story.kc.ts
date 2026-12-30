@@ -301,7 +301,7 @@ cuong: Người ta nói cả câu dài mà không lấy hơi lần nào. Không 
 # 29 Săn Thép
 cuong: Đường đá, ngoằn ngoèo, tầm nhìn ngắn. Tôi thích.
 me: T-90 đứng chặn đầu. B41 nấp sau mỗi khúc cua.
-cuong: @ cho lính bộ đi cùng tăng của tôi à? Hay đấy, tôi không nhìn được sau lưng.
+cuong: @ cho lính bộ đi cùng tăng của tôi à? Hay đấy, tôi sợ nhất là có người ôm bộc phá chui xuống gầm.
 me: Còn họ thì không đỡ được đạn. Hai bên mượn nhau.
 --
 cuong: Bốn chiếc của tôi, ba chiếc của mấy cậu B41.

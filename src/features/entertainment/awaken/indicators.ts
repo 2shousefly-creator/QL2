@@ -20,6 +20,7 @@ import { level } from './ballistic';
 import { FOREWARNING, poised } from './launcher';
 import { WORTH } from './supplies';
 import { targetsOf } from './rules';
+import type { Trail } from './objectives';
 import { applaud, badge, TAG } from './badge';
 import { SIN, type View } from './view';
 
@@ -125,6 +126,55 @@ function seatOf(b: Battle, v: View, a: Actor) {
 const SCARE = 5;
 const alarm = (a: Actor, time: number) => clamp((SCARE-time+a.lastHit)/.4,0,1);
 
+// The way a convoy or somebody on the run takes: dashes that run along it, with
+// arrowheads in between. Paler until they set out. `at` puts a place on the
+// canvas and `u` is the size of a point there.
+const TRAIL = { own:'#7df0b4', foe:'#ff6248' };
+function trail(ctx: CanvasRenderingContext2D, t: Trail, at: (p: Point) => readonly [number,number], time: number, u: number, gap: number, width: number) {
+  const spots = t.points.map(at), color = t.foe ? TRAIL.foe : TRAIL.own;
+  ctx.save();
+  ctx.globalAlpha = t.due ? .62 : .95;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  const run = () => {
+    ctx.beginPath();
+    ctx.moveTo(...spots[0]);
+    // Rounded off at the corners, the way they are driven.
+    for (let i=1;i<spots.length-1;i++) ctx.quadraticCurveTo(...spots[i],(spots[i][0]+spots[i+1][0])/2,(spots[i][1]+spots[i+1][1])/2);
+    ctx.lineTo(...spots[spots.length-1]);
+    ctx.stroke();
+  };
+  ctx.lineWidth = width*u*2.1;
+  ctx.strokeStyle = '#10181c70';
+  run();
+  ctx.lineWidth = width*u;
+  ctx.strokeStyle = color;
+  ctx.setLineDash([width*u*3.4,width*u*2.6]);
+  ctx.lineDashOffset = -time*width*u*(t.due ? 3 : 9);
+  run();
+  ctx.setLineDash([]);
+  let left = gap*u*.5;
+  const s = width*u*2.1;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#10181cc0';
+  ctx.lineWidth = width*u*.5;
+  for (let i=1;i<spots.length;i++) {
+    const [x,y] = spots[i-1], dx = spots[i][0]-x, dy = spots[i][1]-y, l = Math.hypot(dx,dy);
+    for (;left<l;left+=gap*u) {
+      const c = dx/l, n = dy/l, px = x+dx*left/l, py = y+dy*left/l;
+      ctx.beginPath();
+      ctx.moveTo(px+c*s*1.5,py+n*s*1.5);
+      ctx.lineTo(px-c*s-n*s*1.15,py-n*s+c*s*1.15);
+      ctx.lineTo(px-c*s*.35,py-n*s*.35);
+      ctx.lineTo(px-c*s+n*s*1.15,py-n*s-c*s*1.15);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    }
+    left -= l;
+  }
+  ctx.restore();
+}
+
 export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   const { b, view: v, selected, marker, placement } = cmd;
   const colors = palette[b.factions[0]], [ally,enemy] = colors;
@@ -185,6 +235,11 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     ctx.setLineDash([]);
   };
 
+  if (b.task && b.winner == null) for (const t of b.task.trails) {
+    trail(ctx,t,p => [v.screenX(p.x),v.screenY(p.z,rise(p.x,p.z))],b.time,1,150,3);
+    const [from] = t.points;
+    if (t.due > b.time && v.inView(from.x,from.z)) label(v.screenX(from.x),v.screenY(from.z)-12,(t.foe ? 'Địch xuất phát · ' : 'Xuất phát · ')+Math.ceil(t.due-b.time)+'s',t.foe ? '#ffa493' : '#a9f7cd');
+  }
   // Only what happens inside the ring of a crate is written over it.
   for (const c of b.supplies.list) if ((c.contested || c.contender != null) && b.lit(c) && v.inView(c.x,c.z)) {
     const color = c.contested ? '#ffe08a' : colors[c.contender!], x = v.screenX(c.x), y = v.screenY(c.z,2.6)-10, held = b.supplies.held(c,b.time);
@@ -691,6 +746,10 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.lineWidth = 1.6;
     ctx.strokeRect(point.x-spec.radius,point.z-spec.radius,spec.radius*2,spec.radius*2);
   }
+  if (b.task && b.winner == null) {
+    ctx.setTransform(1,0,0,1,width/2,height/2);
+    for (const t of b.task.trails) trail(ctx,t,p => [p.x*sx,p.z*sz],b.time,u,26,1.45);
+  }
   for (const a of b.actors) {
     if (!visible(a)) continue;
     const home = a.kind === 'hq' && !a.side;
@@ -793,10 +852,10 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     const p = poseOf(a,a.cast,b.time);
     if (p.way && (!a.side || b.explored(p))) missile(a,a.cast,p,!!a.side,!a.side || b.explored(a),1);
   }
-  // One of the enemy only as long as somebody has it in sight.
+  // One of the enemy only over ground that is known.
   for (const f of b.flights) {
     const p = poised(f,b.time,1,RIDE);
-    if (!f.side || b.lit(p)) missile(f,{ x:f.tx, z:f.tz },p,!!f.side,!f.side,.75);
+    if (!f.side || b.explored(p)) missile(f,{ x:f.tx, z:f.tz },p,!!f.side,!f.side,.75);
   }
   // Always red, whatever colour the enemy wears on this map.
   for (const p of cmd.sightings.list) {

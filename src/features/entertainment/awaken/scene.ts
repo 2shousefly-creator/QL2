@@ -53,7 +53,9 @@ const FLUES: Partial<Record<Kind, Record<Faction, readonly Flue[]>>> = {
   factory: { kc:[[-3.3,4.4,-4.02],[-2.58,4,-4.02]], ld:[[-3.25,3.92,-4.02],[-2.59,3.57,-4.02]] },
   special: { kc:[[2.25,4.55,-3.85],[2.8,4.05,-3.85]], ld:[[-2.75,3,.9],[2.75,3,.9]] },
   airfield: { kc:[[4.1,2.16,-3.83],[4.1,1.82,-3.44]], ld:[[-4.12,.67,-2.93],[4.12,.67,-2.54]] },
-  power: { kc:[[-2.05,5.38,-2.05],[-1.62,2.45,1.15]], ld:[] },
+  // The stack and the cooling tower, or the crown of the storage core and the
+  // vents at its feet.
+  power: { kc:[[-2.05,5.38,-2.05],[-1.62,2.4,1.15]], ld:[[0,2.6,.02],[.52,.62,1.24],[-.52,.62,1.24]] },
   shipyard: { kc:[[2.1,3.75,-3.4]], ld:[[-2.7,2.65,-2.75],[.5,2.65,-2.75]] },
 };
 const remembered = new T.Color(.215,.257,.32);
@@ -610,7 +612,7 @@ export class Battlefield {
   // A ballistic missile is the very part of the truck that has just left it.
   private drawFlight(b: Battle, f: Flight, now: number) {
     const v = this.view, fit = stature(f.kind,v.scale)*f.source.giant, half = HALVES[f.kind]!*fit, p = poised(f,now,fit,this.ride);
-    if (now < f.start || f.side && !b.lit(p)) return;
+    if (now < f.start || f.side && !b.explored(p)) return;
     p.x += p.dx*half; p.y += p.dy*half; p.z += p.dz*half;
     if (!v.inView(p.x,p.z-p.y*COS/SIN)) return;
     const part = 'load0-'+Math.max(0,f.tube), at = this.batch(f.kind,f.side,f.source.faction).puppet.rig.bones.find(q => q.name === part)!.at;

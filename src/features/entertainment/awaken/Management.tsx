@@ -3,7 +3,7 @@ import {
   ArrowLeft, BookOpen, Bomb, ChevronsRight, ChevronsUp, Clock3, Crosshair, Eye, Factory, FlaskConical, Gauge, Heart, Lock, Medal, Minus, Plus, RotateCcw, Scan,
   Shield, ShieldHalf, Swords, Target, Timer, TrendingUp, Users, Wrench, Zap,
 } from 'lucide-react';
-import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, LINEUP, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, rivalOf, cells, cellText, shortOf, viewDegrees, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
+import { BUILDINGS, CHARGES, FACTIONS, HQ_CAP, HQ_RESERVE, LINEUP, baysOf, drawOf, limitsOf, SPECS, TARGETS, arsenalOf, rivalOf, cells, cellText, shortOf, type Base, type Faction, type Kind, type Profile, type Weapon } from './arsenal';
 import {
   RANKS, capOf, classOf, credits, dps, gains, hqIncome, labels, milestones, moduleOf, nextCap, price, profile, rankOf, research, spentLevels, spentPoints,
   statText, statsOf, topLevel, tracksOf, withLevels, type Career, type Gain, type Levels, type Stat, type Track,
@@ -203,7 +203,7 @@ function Dossier({ kind, faction, spec, base }: { kind: Kind; faction: Faction; 
   const rows: [string, React.ReactNode][] = [];
   if (spec.producer) rows.push(['Chế tạo tại',SPECS[spec.producer].name + (spec.tier > 1 ? ' cấp ' + spec.tier : '')]);
   if (kind !== 'hq') rows.push(['Yêu cầu','HQ cấp ' + spec.hq]);
-  if (spec.speed) rows.push(['Góc nhìn',viewDegrees(kind) + '°'],['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
+  if (spec.speed) rows.push(['Vừa đi vừa bắn',spec.mobile ? 'Có' : 'Phải dừng lại']);
   if (spec.brace) rows.push(['Vào thế bắn',nf(spec.brace+spec.lock) + ' giây']);
   if (spec.launcher) rows.push(['Vào thế bắn',nf(spec.launcher.erect) + ' giây'],['Hạ ống phóng',nf(spec.launcher.erect) + ' giây'],
     ['Tên lửa bay',`${nf(spec.launcher.quick)} giây ở 10 ô, ${nf(spec.launcher.long)} giây ở ${nf(spec.launcher.span)} ô`]);

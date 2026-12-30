@@ -24,6 +24,19 @@ type State = {
   fled: boolean;
 };
 type Passage = { from: Point; to: Point };
+// The way somebody takes whom the mission is about. The player sees all of it
+// on the ground and on the map, fog or not. `due` is when they set out, or 0 as
+// soon as they are on the road.
+export type Trail = { points: readonly Point[]; foe: boolean; due: number };
+// Those this close to a trail that is drawn already need none of their own.
+const BESIDE = 7;
+function beside(p: Point, points: readonly Point[]) {
+  for (let i=1;i<points.length;i++) {
+    const a = points[i-1], u = points[i].x-a.x, w = points[i].z-a.z, t = clamp(((p.x-a.x)*u+(p.z-a.z)*w)/(u*u+w*w || 1),0,1);
+    if ((a.x+u*t-p.x)**2+(a.z+w*t-p.z)**2 < BESIDE*BESIDE) return true;
+  }
+  return false;
+}
 
 // Slots of the roster that stand for each quarry.
 const SLOT: Record<Exclude<Quarry, 'marshal'>, number> = { gunship: 11, flagship: 14, colossus: 5 };
@@ -68,6 +81,8 @@ export function castOf(goal: Goal, factions: readonly [Faction, Faction]): [Kind
 export class Task {
   readonly state: State = { marks: [], next: 0, sent: 0, gone: 0, fled: false };
   private ways: Passage[] | null = null;
+  trails: Trail[] = [];
+  private known = new Map<string,{ points: Point[]; until: number }>();
   constructor(private b: Battle, private goal: Told) {
     const {goal:g} = this, {raid} = b.plan;
     this.state.next = g.type === 'escort' ? raid ? 14 : 110*b.tempo.drag : g.type === 'ambush' ? 95*b.tempo.drag : g.type === 'toll' ? 45 : g.type === 'final' ? 60 : 0;
@@ -226,7 +241,7 @@ export class Task {
 
   step() {
     const {b,goal,state} = this, {marks} = state;
-    if (b.tick % 12 === 0) this.tend();
+    if (b.tick % 12 === 0) { this.tend(); this.survey(); }
     switch (goal.type) {
       case 'strike':
         if (marks.length && !marks.some(alive)) b.winner = 0;
@@ -292,10 +307,50 @@ export class Task {
     else if (b.score[0]+left < units) b.winner = 1;
   }
 
+  // One trail for the lot that sets out next, and one for everybody already on
+  // the road who is not on a trail of somebody else.
+  private survey() {
+    const {b,goal,state} = this, trails: Trail[] = [], {known} = this;
+    this.trails = trails;
+    if (b.winner != null || b.secured) return;
+    const add = (key: string, kind: Kind, from: Point, to: Point, foe: boolean, due: number, keep: number) => {
+      let way = known.get(key);
+      if (!way || b.time >= way.until) known.set(key,way = { points:SPECS[kind].air ? [{...from},{...to}] : b.paths.of(kind).path(from,to), until:b.time+keep });
+      if (way.points.length > 1) trails.push({ points:way.points, foe, due });
+    };
+    // Whoever has the longest way to go comes first and covers those ahead.
+    const each = (list: readonly Actor[], foe: boolean, keep: number) => {
+      const far = (a: Actor) => dist2(a,a.errand!);
+      for (const a of list.filter(a => alive(a) && a.errand).sort((p,q) => far(q)-far(p)))
+        if (!trails.some(t => !t.due && t.foe === foe && beside(a,t.points))) add('u'+a.id,a.kind,a,a.errand!,foe,0,keep);
+    };
+    if (goal.type === 'escort') {
+      each(state.marks,false,3);
+      if (state.sent < goal.total) add('out',goal.sea ? 'freighter' : 'truck',this.outset(goal.sea),this.goalpost!,false,Math.max(state.next,.1),9);
+    } else if (goal.type === 'ambush') {
+      // From one edge of the map to the other. How far they have got the
+      // player has to find out.
+      const kind = goal.sea ? 'freighter' as const : 'truck' as const, lot = this.lot;
+      for (let sent=0;sent<state.sent;sent+=lot) {
+        const way = this.passage(kind,sent);
+        if (way && state.marks.some(a => alive(a) && a.errand && dist2(a.errand,way.to) < 1)) add('c'+sent,kind,way.from,way.to,true,0,12);
+      }
+      const next = state.sent < this.total ? this.passage(kind,state.sent) : undefined;
+      if (next) add('c'+state.sent,kind,next.from,next.to,true,Math.max(state.next,.1),12);
+    } else if (goal.type === 'slay') each(state.marks,true,1e9);
+    else if (goal.type === 'rescue') each(this.freed,false,4);
+  }
+
+  // Where the player's own convoy sets out from.
+  private outset(sea: boolean): Point {
+    const {b} = this, {field} = b, home = field.homes[0];
+    return sea ? field.moorings[0] ?? home : { x:home.x+(b.plan.raid ? 0 : 15)*field.facing(0), z:home.z-(b.plan.raid ? 0 : 3) };
+  }
+
   private escort({units,total,sea}: Extract<Told, { type: 'escort' }>) {
     const {b,state} = this, {marks} = state, {field} = b, to = this.goalpost!, kind = sea ? 'freighter' as const : 'truck' as const;
     if (state.sent < total && b.time >= state.next) {
-      const face = field.facing(0), home = field.homes[0], from = sea ? field.moorings[0] ?? home : { x:home.x+(b.plan.raid ? 0 : 15)*face, z:home.z-(b.plan.raid ? 0 : 3) };
+      const face = field.facing(0), from = this.outset(sea);
       const ground = b.paths.of(kind);
       for (let n=0;n<2 && state.sent < total;n++) {
         const p = b.vacancy(kind,ground.snap(from),n*3,face,ground.snap(to));
@@ -308,7 +363,7 @@ export class Task {
         state.sent++;
       }
       state.next = b.time+(b.plan.raid ? 26 : 84);
-      b.notify((sea ? 'Tàu hàng' : 'Xe tải')+' đã lên đường · '+state.sent+'/'+total,3);
+      b.notify((sea ? 'Tàu hàng' : 'Xe tải')+' đã lên đường theo vệt xanh · '+state.sent+'/'+total,3);
     }
     for (const a of marks) if (alive(a) && dist2(a,to) < (sea ? DOCKED : THERE)**2) { this.vanish(a); state.gone++; }
     b.score[0] = state.gone;
@@ -336,11 +391,17 @@ export class Task {
     return this.ways = ways;
   }
 
+  // How many of them come at a time, and the way each lot takes.
+  private get lot() { return this.b.plan.level < 18 ? 2 : 3; }
+  private passage(kind: Kind, sent: number): Passage | undefined {
+    const ways = this.routes(kind);
+    return ways[Math.floor((this.b.setup.seed%997)*31+sent*.5*617+sent*97)%Math.max(1,ways.length)];
+  }
+
   private ambush({units,sea}: Extract<Told, { type: 'ambush' }>) {
     const {b,state} = this, {marks} = state, {level} = b.plan, kind = sea ? 'freighter' as const : 'truck' as const, roster = ROSTER[b.factions[1]];
     if (state.sent < this.total && b.time >= state.next) {
-      const ways = this.routes(kind), n = Math.floor((b.setup.seed%997)*31+state.sent*.5*617+state.sent*97)%Math.max(1,ways.length), way = ways[n];
-      const lot = Math.min(this.total-state.sent,level < 18 ? 2 : 3);
+      const way = this.passage(kind,state.sent), lot = Math.min(this.total-state.sent,this.lot);
       if (!way) { b.winner = 0; return; }
       // Loaded as they are, they take their time.
       const pace = SPECS[kind].speed*.8;
@@ -361,7 +422,7 @@ export class Task {
         this.send(a,way.to,false,Math.min(pace,a.spec.speed));
       }
       state.next = b.time+Math.max(54,84-level*.4);
-      b.notify('Đoàn '+(sea ? 'tàu' : 'xe')+' địch đang băng qua bản đồ',3.5);
+      b.notify('Đoàn '+(sea ? 'tàu' : 'xe')+' địch đang băng qua bản đồ theo vệt đỏ',3.5);
     }
     for (const a of b.actors) if (a.side === 1 && a.errand && alive(a) && dist2(a,a.errand) < THERE**2) {
       if (a.kind === kind) { this.vanish(a); state.gone++; } else a.errand = null;

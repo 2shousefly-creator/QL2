@@ -21,7 +21,7 @@ import { climbRopes, dangle, hooked } from './ropes';
 import { Contacts, arrive, footprint, formation, layerOf, perch, type Footprint } from './contacts';
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
-import { NEAR, POST, Sight, facing, steers, submerged, uphill, viewOf, type Wall } from './sight';
+import { NEAR, POST, Sight, submerged, uphill, type Wall } from './sight';
 import { Paths } from './navigation';
 import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
@@ -29,7 +29,7 @@ import { advanceWaves, type Wave } from './shockwave';
 import { advancePulses, catches, shield, type Pulse } from './electronics';
 import { abandon, advanceFlights, type Flight } from './launcher';
 import {
-  FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
+  FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, bared, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
 } from './combat';
 
@@ -62,7 +62,7 @@ const HOLD = .35;
 // How far a unit walks for a clear shot, and how many looks round the whole
 // field affords in one step.
 const DETOURS = [1.6,3,4.6,6.6,9,12], SEARCHES = 3;
-export const sightOf = (a: Actor) => a.spec.sight*(uphill(a) ? 1.2 : 1)*(a.wooded ? WOODS : submerged(a) ? PERISCOPE.sight : 1);
+export const sightOf = (a: Actor) => a.spec.sight*(uphill(a) ? 1.2 : 1)*(a.wooded ? WOODS : submerged(a) ? PERISCOPE : 1);
 export type StopOrder = 'hold' | 'silent';
 // A plain move is a rush: it stops for nobody, and whoever cannot fire on the
 // move holds its fire until it has arrived. Any other order to a place is an
@@ -240,8 +240,9 @@ export class Battle {
     return side !== GUARD && this.scouts[side].state(p) !== DARK;
   }
   lit(p: Point) { return this.recon.state(p) === LIT; }
-  // Whether the player gets to see where a round strikes. That of his own also
-  // where nobody of his is looking any more, but never in the black.
+  // Rounds and what they strike can be seen in the grey fog as well, whoever
+  // fired them, but never in the black. Anything else that happens there stays
+  // unseen unless it is the player's own.
   shows(p: Point, side: Side) { return this.lit(p) || !side && this.explored(p); }
   // A building stays where it was seen, so one that lies in the grey fog can be
   // shelled without anybody looking at it. This is for orders of the player.
@@ -1077,14 +1078,7 @@ export class Battle {
   private lightUp(side: 0 | 1) {
     const {sight} = this, map = this.scouts[side];
     map.begin();
-    for (const a of this.actors) if (a.side === side && ready(a)) {
-      const reach = sightOf(a), eyes = sight.eyes(a), view = viewOf(a), turn = steers(a) ? shortTurn(a.yaw-a.aim) : 0;
-      // What the gunner and the driver see overlaps for most, and then it is
-      // one wide look instead of two.
-      const wide = Math.abs(turn) <= view;
-      sight.look(map,a,a,reach,eyes,a.spec.size ? null : facing(a)+(wide ? turn/2 : 0),view+(wide ? Math.abs(turn) : 0),a.radius+NEAR);
-      if (!wide) sight.look(map,null,a,reach,eyes,a.yaw,view);
-    }
+    for (const a of this.actors) if (a.side === side && ready(a))      sight.look(map,a,a,sightOf(a),sight.eyes(a),a.radius+NEAR);
     for (const site of this.relays) if (site.owner === side) sight.look(map,site,site,SITE_SIGHT,POST);
     for (const m of this.mines) if (m.side === side) map.reveal(m,MINE_RADIUS);
   }
@@ -1125,10 +1119,11 @@ export class Battle {
     for (const a of this.actors) {
       for (const side of [0,1] as const) {
         const bit = 1 << side;
-        if (this.scouts[side].state(a) !== LIT && !(a.spotted & bit)) a.vision &= ~bit;
+        if (this.scouts[side].state(a) !== LIT && !(a.spotted & bit) && !bared(this,a)) a.vision &= ~bit;
         else if (!a.hidden) a.vision |= bit;
       }
-      if (a.side !== 1 || !a.spec.size || !visible(a)) continue;
+      // One that gave itself away out of the black is gone again a second later.
+      if (a.side !== 1 || !a.spec.size || !visible(a) || !this.explored(a)) continue;
       if (alive(a)) this.recon.remember(a,this.time);
       else this.recon.buildings.delete(a.id);
     }
@@ -1380,7 +1375,7 @@ export class Battle {
   // It lies within range, on ground the unit can reach, and not on top of a
   // comrade.
   private vantage(a: Actor, foe: Actor): Point | null {
-    const ground = this.paths.of(a.kind), eyes = this.sight.eyes(a), range = rangeOf(a,foe)+foe.radius;
+    const ground = this.paths.of(a.kind), bars = this.sight.bars(a), range = rangeOf(a,foe)+foe.radius;
     const bearing = heading(a,foe), leash = a.anchor ? this.leash(a,a.anchor) : 0;
     let best = Infinity, spot: Point | null = null;
     for (const far of DETOURS) {
@@ -1392,10 +1387,10 @@ export class Battle {
         if (d > range*.96 || d < foe.radius+a.radius+1) continue;
         // Sidestep rather than run at the enemy.
         const cost = far+Math.max(0,range*.75-d)*.5+(a.post && Math.hypot(a.post.x-x,a.post.z-z) < 1.5 ? 6 : 0);
-        if (cost >= best || a.anchor && Math.hypot(a.anchor.x-x,a.anchor.z-z) > leash || this.sight.trace({x,z},foe,eyes,a.radius+.4,foe.radius+.7)) continue;
+        if (cost >= best || a.anchor && Math.hypot(a.anchor.x-x,a.anchor.z-z) > leash || this.sight.trace({x,z},foe,bars,a.radius+.4,foe.radius+.7)) continue;
         // Both flanks of the muzzle need to be clear, or it hits the corner.
         const side = heading({x,z},foe), sx = Math.cos(side)*.55, sz = -Math.sin(side)*.55;
-        if (this.sight.trace({x:x+sx,z:z+sz},foe,eyes,.4,foe.radius+.7) || this.sight.trace({x:x-sx,z:z-sz},foe,eyes,.4,foe.radius+.7)) continue;
+        if (this.sight.trace({x:x+sx,z:z+sz},foe,bars,.4,foe.radius+.7) || this.sight.trace({x:x-sx,z:z-sz},foe,bars,.4,foe.radius+.7)) continue;
         if (this.actors.some(u => u !== a && u.side === a.side && !u.spec.air && alive(u) && (u.x-x)**2+(u.z-z)**2 < (u.radius+a.radius*.8)**2 ||
           u !== a && u.side === a.side && u.post && (u.post.x-x)**2+(u.post.z-z)**2 < (u.radius+a.radius)**2)) continue;
         if (!ground.linked(a,{x,z})) continue;

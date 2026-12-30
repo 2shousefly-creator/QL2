@@ -1,7 +1,7 @@
 import { CELL, X, Z, clamp, dist2, type Kind, type Point, type Side } from './arsenal';
 import { HANG, IGNITION, attitude, type Attitude, type Flight as Path } from './ballistic';
 import { STEP, alive, aloft, visible, type Actor, type Battle } from './battle';
-import { hurt } from './combat';
+import { expose, hurt } from './combat';
 import { submerged } from './sight';
 
 // The two trucks with ballistic missiles. They have no gun and never fire by
@@ -78,9 +78,9 @@ function launch(b: Battle, a: Actor, s: Siege) {
   const {spec} = a, tube = spec.rounds-s.left, p = tubeOf(a,tube), far = Math.sqrt(dist2(p,s));
   b.flights.push({ ...p, tx:s.x, tz:s.z, start:b.time, end:b.time+flightTime(a,far), tube:spec.rounds > 1 ? tube : -1, yaw:a.yaw,
     id:++b.serial, side:a.side, kind:a.kind, source:a, damage:spec.damage/spec.rounds*(1+a.fury), pierce:spec.pierce, splash:spec.splash, lit:false, warned:false });
-  if (visible(a) || b.lit(p)) b.effects.push({ type:'shot', ...p, gun:'ballistic', kind:a.kind, side:a.side, arm:tube, size:1, bearing:a.yaw });
-  a.lastFire = b.time;
   a.hidden = false;
+  expose(b,a);
+  if (visible(a)) b.effects.push({ type:'shot', ...p, gun:'ballistic', kind:a.kind, side:a.side, arm:tube, size:1, bearing:a.yaw });
   if (s.left === spec.rounds) a.cooldown = spec.cycle;
   s.left--;
   s.next = b.time+(s.left ? spec.gap : CLEAR);
@@ -106,7 +106,7 @@ export function advanceFlights(b: Battle) {
     if (!f.lit && b.time >= f.start+IGNITION) {
       f.lit = true;
       const p = tubeSpot(f);
-      if (!f.side || b.lit(f)) b.effects.push({ type:'ignite', ...p, gun:'ballistic', kind:f.kind, side:f.side, size:1 });
+      if (b.explored(f)) b.effects.push({ type:'ignite', ...p, gun:'ballistic', kind:f.kind, side:f.side, size:1 });
     }
     if (!f.warned && b.time >= f.end-FOREWARNING) {
       f.warned = true;
@@ -130,7 +130,7 @@ export const share = (d: number, splash: number) => d >= splash ? 0 : 1-(1-EDGE)
 export function land(b: Battle, f: Flight) {
   const p = { x:f.tx, z:f.tz }, wet = b.field.afloat(p.x,p.z);
   b.land.batter(p,f.splash*.85,1,.5,b.time);
-  if (b.explored(p) && (!f.side || b.lit(p) || visible(f.source))) b.effects.push({ type:'impact', ...p, y:wet ? .1 : .25+b.field.height(p.x,p.z), gun:'ballistic', kind:f.kind, side:f.side, size:f.splash, wet, force:1, seen:!f.side });
+  if (b.explored(p)) b.effects.push({ type:'impact', ...p, y:wet ? .1 : .25+b.field.height(p.x,p.z), gun:'ballistic', kind:f.kind, side:f.side, size:f.splash, wet, force:1, seen:!f.side });
   for (const u of [...b.actors]) {
     if (!alive(u) || aloft(u) || submerged(u) || !f.source.spec.hits[u.spec.group] && !u.spec.air) continue;
     const power = share(Math.max(0,Math.sqrt(dist2(u,p))-u.radius),f.splash);

@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { Cataclysm } from './cataclysm';
-import { LAUNCH_TIME, SPECS, clamp, gunOf, heading, isShip, stature, world, type Gun, type Kind, type Point } from './arsenal';
+import { GUARD, LAUNCH_TIME, SPECS, clamp, gunOf, heading, isShip, stature, world, type Gun, type Kind, type Point } from './arsenal';
 import { PITCH } from './view';
 import type { Muzzle } from './motion';
-import { aimHeight, alive, flight, moment, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { aimHeight, alive, flight, moment, running, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
 import { paintCanvas, seed } from './mesh';
 import { Plumes, type Fume, type Mark } from './plumes';
 import type { Soil } from './biomes';
@@ -250,6 +250,15 @@ const FUMES = {
 // red where the Federation is pale gold, as real tracers are. Only the rail gun
 // is blue. The heavier the gun, the larger its light.
 interface Trail { run: object | null; from: number; puffs: number }
+// Infantry against tanks, fighting vehicles and rocket artillery fire so often
+// that their smoke has to be gone soon. Their rounds are drawn smaller too.
+const BRIEF: ReadonlySet<Kind> = new Set<Kind>(['b41','javelin','xtc02','xcb01','t90','jltv','bradley','abrams','pth152','himars']);
+const SLIGHT = .8, brief = new Map<Fume,Fume>();
+function thinned(f: Fume) {
+  let t = brief.get(f);
+  if (!t) brief.set(f,t = { ...f, life:f.life*.65, soft:true });
+  return t;
+}
 interface Tracer { tint: number; core: number; long: number; wide: number; head: number; shell: Shell; bore: number }
 const streak = (tint: number, core: number, long: number, wide: number, head: number, shell: Shell, bore: number): Tracer => ({ tint, core, long, wide, head, shell, bore });
 // How far missiles of each sort swing off their course, in metres, and who
@@ -1118,11 +1127,11 @@ export class Effects {
   // the engine lights. After that flame and smoke follow the very path that was
   // flown, from straight below the place where it hung.
   private ride = level();
-  private loft(b: Pick<Battle,'lit'>, f: Flight, now: number, dt: number, slant: number, inView: (x: number, z: number) => boolean) {
+  private loft(b: Pick<Battle,'explored'>, f: Flight, now: number, dt: number, slant: number, inView: (x: number, z: number) => boolean) {
     const t = now-f.start, rand = Math.random;
     if (t < 0) return;
     const fit = this.scale ? stature(f.kind,this.scale)*f.source.giant : 1, p = poised(f,now,fit,this.ride), {x,y,z,dx,dy,dz,way} = p;
-    const seen = !f.side || b.lit(p), shown = seen && inView(x,z-y*slant), eagle = f.kind === 'eagle';
+    const seen = !f.side || b.explored(p), shown = seen && inView(x,z-y*slant), eagle = f.kind === 'eagle';
     if (t < IGNITION) {
       if (!shown) return;
       const hot = clamp(1-t/.4,0,1);
@@ -1184,7 +1193,7 @@ export class Effects {
     }
     // The ground lights up in the last moment.
     const left = f.end-now, aim = { x:f.tx, z:f.tz };
-    if (left < .6 && inView(f.tx,f.tz) && (!f.side || b.lit(aim))) {
+    if (left < .6 && inView(f.tx,f.tz) && (!f.side || b.explored(aim))) {
       const near = (1-left/.6)**2, g = this.height(f.tx,f.tz);
       this.sprites.draw(HALO,f.tx,g+.5,f.tz,2+near*7,1.6+near*5,0,0xff7a30,.75*near,1);
     }
@@ -2109,14 +2118,32 @@ export class Effects {
   // frames as well, so a curve stays a curve at any frame rate.
   private fume(s: Shot, dt: number, delay: number, pace: number, fume: Fume, grow = 1) {
     if (dt <= 0) return;
-    const n = clamp(Math.ceil(dt*pace/this.plumes.gap(fume)),1,8), mouth = this.muzzles.get(s), motor = !!fume.fire;
+    const fresh = !this.plumes.has(s), mouth = this.muzzles.get(s), motor = !!fume.fire;
+    // One that comes into the picture already drew its smoke on the way there.
+    if (fresh) dt = Math.max(dt,Math.min(.1,this.age(s,delay)));
+    const n = clamp(Math.ceil(dt*pace/this.plumes.gap(fume)),1,fresh ? 20 : 12);
     // However few frames there are, the trail begins at the muzzle.
-    if (mouth && moment(s,delay) < .3 && !this.plumes.has(s))
-      this.plumes.trace(s,fume,mouth.x,fume.flat ? .1 : mouth.y,mouth.z,Math.min(dt,this.age(s,delay)),motor ? burning(s,0) : 1,grow);
+    if (mouth && fresh && moment(s,delay) < .3)
+      this.plumes.trace(s,fume,mouth.x,fume.flat ? .1 : mouth.y,mouth.z,Math.min(dt,this.age(s,delay)),motor ? burning(s,0) : 1,grow,!this.charted(mouth));
     for (let i=n-1;i>=0;i--) {
       if (dt*i/n > moment(s,delay)) continue;
       this.place(s,delay-dt*i/n);
-      this.plumes.trace(s,fume,s.x,fume.flat ? .1 : s.y,s.z,dt*i/n,motor ? burning(s,this.age(s,delay-dt*i/n)) : 1,grow);
+      this.plumes.trace(s,fume,s.x,fume.flat ? .1 : s.y,s.z,dt*i/n,motor ? burning(s,this.age(s,delay-dt*i/n)) : 1,grow,!this.charted(s));
+    }
+    this.flying.set(s,{ fume, grow });
+  }
+  // Whether what happens over a place can be seen. The black hides everything.
+  private charted: (p: Point) => boolean = () => true;
+  // Everything that draws a trail at the moment. A round strikes between two
+  // pictures: without the last stretch its smoke would end metres short of the
+  // explosion.
+  private flying = new Map<Shot, { fume: Fume; grow: number }>();
+  private land(shots: readonly Shot[]) {
+    if (!this.flying.size) return;
+    const live = new Set(shots);
+    for (const [s,{fume,grow}] of this.flying) if (!live.has(s)) {
+      this.flying.delete(s);
+      this.plumes.trace(s,fume,s.x,fume.flat ? .1 : s.y,s.z,0,1,grow,!this.charted(s));
     }
   }
 
@@ -2155,14 +2182,17 @@ export class Effects {
     if (high < 7) this.sprites.draw(CRATER,x,ground+.25,z,size+high*.7,size+high*.7,0,color,alpha*Math.exp(-high*.42),1);
   }
 
-  private projectile(s: Shot, dt: number, delay: number, pitch: number) {
-    const draw = this.sprites.draw.bind(this.sprites), {gun} = s, age = this.age(s,delay), grow = this.grow(s);
+  // `open` is whether the round itself can be seen. Its smoke goes on either way.
+  private projectile(s: Shot, dt: number, delay: number, pitch: number, open = true) {
+    const draw = this.sprites.draw.bind(this.sprites), {gun} = s, age = this.age(s,delay), slight = BRIEF.has(s.source.kind), grow = this.grow(s)*(slight ? SLIGHT : 1);
     const course = this.course(s,delay,pitch), {fromX,fromY,fromZ,dx,dy,dz,pace} = course;
     // Once a torpedo is in the water, only its wake is left to see.
     const make = gun === 'torpedo' && s.y <= .2 ? null : makeOf(s), missile: { long: number; fume: Fume } | null = make && MISSILES[make];
-    const fume: Fume | null = gun === 'torpedo' && make ? null : missile ? missile.fume : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
+    const smoke: Fume | null = gun === 'torpedo' && make ? null : missile ? missile.fume : gun && gun in FUMES ? FUMES[gun as keyof typeof FUMES] : null;
+    const fume = smoke && slight ? thinned(smoke) : smoke;
     const light = gun === 'cannon' || gun === 'howitzer' || gun === 'naval' || gun === 'pulse' || gun === 'burst' ? tracerOf(s.source,s.arm) : null;
     if (fume) this.fume(s,dt,delay,pace,fume,missile ? grow : 1);
+    if (!open) return;
     const angle = this.bearing(s,delay,pitch,fume,missile ? grow : 1) ?? course.angle;
     const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
     // The way it flies through space, and how far it has come from its barrel.
@@ -2193,7 +2223,7 @@ export class Effects {
         this.shed(s.x,s.y,s.z,1.2+fire.long*.8,fire.tint,.55*power);
         // Grains of burning propellant are blown out with the flame and glow on
         // in the smoke for a moment.
-        if (dt > 0 && this.volumes.load < .8) for (let n=dt*34+Math.random();n>=1;n--) {
+        if (dt > 0 && this.volumes.load < .8) for (let n=dt*(slight ? 12 : 34)+Math.random();n>=1;n--) {
           const back = 3+Math.random()*7, off = () => (Math.random()-.5)*2.6;
           this.base = 0;
           this.emit(NEEDLE,s.x-ux*long*.6,s.y-uy*long*.6,s.z-uz*long*.6,.045+Math.random()*.03,0,.16+Math.random()*.22,Math.random() < .5 ? 0xffd48a : fire.tint,1,1,-vx*back+off(),-vy*back+off(),-vz*back+off(),4);
@@ -2209,7 +2239,7 @@ export class Effects {
       // It is a blur from the very first moment, but none of it sticks out
       // behind the muzzle.
       const brisk = Math.max(1,.6*s.speed/(pace || 1));
-      this.missiles.draw(make,s.x,s.y,s.z,angle,Math.min(course.sweep*brisk,(flown+long*.4)/SHUTTER),grow,fire ? fire.tint : 0);
+      this.missiles.draw(make,s.x,s.y,s.z,angle,Math.min(course.sweep*brisk,(flown+long*.4)/SHUTTER),grow,fire ? fire.tint : 0,slight ? 5 : 3.8,slight ? .4 : 0);
       return;
     }
     switch (gun) {
@@ -2223,25 +2253,24 @@ export class Effects {
     }
     if (!light) return;
     const {tint,core,long,wide,head,shell,bore} = light;
-    // The faster it goes, the longer the streak the eye keeps of it: a slim
-    // bolt with a white-hot heart and an orange rim that ends sharp in front.
-    const nose = lengthOf(shell,bore)*grow*.5, reach = long*(gun === 'burst' ? 2 : 1.7)*clamp(.2+.8*pace/(s.speed || pace),.6,1.35);
+    // The faster it goes, the longer the streak the eye keeps of it. That is all
+    // there is to see of a round: a soft line of light, brightest in front, that
+    // runs out into nothing. No shell can be made out in it.
+    const nose = lengthOf(shell,bore)*grow*.5, reach = long*(gun === 'burst' ? 2.1 : 2.3)*clamp(.2+.8*pace/(s.speed || pace),.6,1.35);
     // A gatling gun fires faster than the battle counts its rounds. The ones in
     // between follow at even distances, as soon as they have left the barrels.
     // The four barrels of the Shilka put up a stream of small ones.
     const {kind,faction,spec} = s.source, between = kind === 'tower' && faction === 'ld' ? 2 : Number(kind === 'shilka');
     const gap = between && pace*(kind === 'tower' ? spec.cycle : spec.gap)/(between+1);
     for (let d=0;d<=flown && d<=gap*between+.01;d+=gap || Infinity) {
-      trail(nose+.35-d,reach*1.25,wide*3.8,tint,.95);
-      trail(nose+.2-d,reach,wide*2,core,1);
-      trail(nose+.1-d,reach*.62,wide*1.2,0xffffff,1);
+      trail(nose+.3-d,reach*1.25,wide*2.9,tint,.62);
+      trail(nose+.2-d,reach*.95,wide*1.35,core,.7);
+      trail(nose+.1-d,reach*.45,wide*.62,0xffffff,.75);
     }
-    // Only a little light around it. The bolt itself is what is seen.
-    glow(HALO,-reach*.2,reach,head*.92,tint,.5,1);
-    glow(SPARK,.05,head*.3,head*.21,core,1,1);
-    // Its streak is light. The shutter is not open as long for it as for a missile.
-    this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep*.5,grow*caliber(shell,bore),tint,1.8,gun === 'pulse' ? .15 : .86);
-    if (gun !== 'burst') this.shed(s.x,s.y,s.z,head*1.5,tint,.5);
+    glow(HALO,-reach*.25,reach*.9,head*.66,tint,.3,1);
+    // Only what a rail gun throws is large enough to be made out.
+    if (gun === 'pulse') this.missiles.draw(shell,s.x+vx*.12,s.y+vy*.12,s.z+vz*.12,angle,course.sweep*.5,grow*caliber(shell,bore)*.8,tint,1.8,.5);
+    if (gun !== 'burst') this.shed(s.x,s.y,s.z,head*1.3,tint,.36);
   }
 
   // The motor of a missile that was thrown out of its tube cuts in: a flash
@@ -2259,15 +2288,16 @@ export class Effects {
   update(b: Battle, dt: number, delay: number, pitch: number,
     inView: (x: number, z: number) => boolean, sound: (e: Impact) => void) {
     this.shake *= Math.exp(-(this.shake>.16 ? 6.5 : 11)*dt);
-    // Marks that turn up in the fog of a place seen before would tell of a fight.
-    for (const e of b.effects) if (b.shows(e,e.side) || e.seen || !b.explored(e)) this.wound(e);
+    // What happens by itself, a building that is finished or a crate that comes
+    // down, tells nothing in the fog. A shot gives away who fired it.
+    const told = (e: Impact) => e.type === 'shot' || b.explored(e) && (e.type !== 'built' && (e.side !== GUARD || !!e.kind) || b.shows(e,e.side));
+    for (const e of b.effects) if (told(e) || !b.explored(e)) this.wound(e);
     for (const e of b.effects) if ((e.gun === 'nuke' || e.gun === 'orbital') && e.type !== 'shot' && b.explored(e)) {
       this.cataclysm.start({ x:e.x, y:this.height(e.x,e.z), z:e.z },e.size,e.gun === 'orbital',b.time);
       if (!inView(e.x,e.z)) sound(e);
     } else if (e.type === 'alarm' && !inView(e.x,e.z)) sound(e);
     // That the enemy has finished a building goes by without a sign.
-    for (const e of b.effects) if (inView(e.x,e.z) && !(e.type === 'built' && e.side) &&
-      ((e.gun === 'nuke' || e.gun === 'orbital' || e.seen) ? b.explored(e) : b.shows(e,e.side))) {
+    for (const e of b.effects) if (inView(e.x,e.z) && !(e.type === 'built' && e.side) && told(e)) {
       this.trigger(e);
       if (e.type !== 'shield' && e.type !== 'plant' && e.type !== 'crush') sound(e);
     }
@@ -2308,13 +2338,17 @@ export class Effects {
     // What is high up shows further back on the screen than the ground below it.
     // Judged by that ground alone, smoke in the sky went out and came back.
     const slant = Math.cos(pitch)/Math.sin(pitch);
+    this.charted = p => b.explored(p);
     this.settle(dt,pitch,p => inView(p.x,p.z-p.y*slant) && (p.y > 5 || b.explored(p)));
     for (const s of b.shots) {
       // It comes into sight together with its flash, never before.
       if (s.age <= 0 || moment(s,delay) < 0) continue;
       this.place(s, delay);
-      if (b.shows(s,s.side) && inView(s.x, s.z)) this.projectile(s, dt, delay, pitch);
+      // What flies high shows further up the screen than the ground below it.
+      const near = inView(s.x,s.z) || inView(s.x,s.z-s.y*slant);
+      if (near || this.flying.has(s)) this.projectile(s, dt, delay, pitch, near && b.explored(s));
     }
+    this.land(b.shots);
     for (const f of b.flights) this.loft(b,f,now,dt,slant,inView);
     for (const e of this.engines) this.thrust(e,dt);
     this.engines.length = 0;
@@ -2343,14 +2377,15 @@ export class Effects {
       this.place(s,delay);
       this.projectile(s,dt,delay,this.tilt);
     }
+    this.land(shots);
     if (a.spec.launcher && a.posture) this.raising(a,dt);
-    for (const f of flights) this.loft({ lit:() => true },f,now,dt,this.tilt,() => true);
+    for (const f of flights) this.loft({ explored:() => true },f,now,dt,this.tilt,() => true);
     this.plumes.draw();
     this.sprites.flush();
     this.missiles.flush();
   }
 
-  clear() { this.count = this.tossed.length = 0; this.volumes.clear(); this.plumes.clear(); }
+  clear() { this.count = this.tossed.length = 0; this.volumes.clear(); this.plumes.clear(); this.flying.clear(); }
   dispose() { this.cataclysm.dispose(); this.forces.dispose(); }
 
   private settle(dt: number, pitch: number, shown: (p: Point & { y: number }) => boolean) {
@@ -2389,6 +2424,24 @@ export class Effects {
     this.base = a.ground;
     this.fumes(b,a);
     this.base = 0;
+  }
+
+  // A power station that runs. The Resistance burns coal: dark smoke trails from
+  // the stack while a broad white column boils out of the cooling tower. The
+  // League cools its storage core, whose vapour rises from the crown and creeps
+  // out at the foot. Without current or before it is finished nothing stirs.
+  private generate(a: Actor, [high,low,other]: readonly { x: number; y: number; z: number }[]) {
+    const wide = Math.random(), turn = Math.random()*6.283, u = Math.cos(turn)*wide, v = Math.sin(turn)*wide, rand = Math.random;
+    if (a.faction === 'kc') {
+      if (rand() < .62) this.cloud('puff',high.x,high.y+.1-this.base,high.z,.3+rand()*.1,3.4+rand()*1.3,rand() < .3 ? 0x5d554e : 0x787069,
+        { growth:1.7, opacity:.74, vx:.75+rand()*.35, vy:1.5+rand()*.4, vz:.16, drag:.16 });
+      if (rand() < .72) this.cloud('puff',low.x+u*.5,low.y-this.base,low.z+v*.5,.62+rand()*.2,3.6+rand()*1.4,0xf2f6f8,
+        { growth:1.75, opacity:.6, vx:.34+u*.14+rand()*.2, vy:1.15+rand()*.4, vz:.06+v*.14, drag:.18 });
+      return;
+    }
+    if (rand() < .66) this.cloud('puff',high.x+u*.16,high.y-this.base,high.z+v*.16,.3+rand()*.12,2.8+rand()*1.1,0xe9f5fb,
+      { growth:1.5, opacity:.56, vx:.42+rand()*.25, vy:1.35+rand()*.45, vz:.1, drag:.2 });
+    if (rand() < .3) { const p = rand() < .5 ? low : other; this.cloud('puff',p.x,p.y-this.base,p.z,.2+rand()*.08,1.5+rand()*.6,0xeef7fb,{ growth:.9, opacity:.42, vx:(p.x-a.x)*.5, vy:.35, vz:.5, drag:.7 }); }
   }
 
   // Welders all over a building: a hard flicker of light where they work, a
@@ -2494,6 +2547,7 @@ export class Effects {
       if (Math.random() < .74) this.cloud('puff',p.x,p.y+.12-this.base,p.z,.4+Math.random()*.12,2.7+Math.random()*1.1,coal ? 0x8b8075 : 0xe6eef4,
         { growth:1.35, opacity:coal ? .86 : .72, vx:.5+Math.random()*.3, vy:1.6+Math.random()*.5, vz:.12, drag:.22 });
     }
+    if (flues && a.kind === 'power' && running(a) && this.volumes.load < .55) this.generate(a,flues);
     const works = this.works.get(a);
     if (works) this.construct(a,b.time,works,room);
     if (a.hp < a.spec.hp * .49 && r > .6 && this.volumes.load < .9) {

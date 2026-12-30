@@ -29,6 +29,12 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 - Nhòe chuyển động là `SHUTTER` trong `missiles.ts` và `warheads.ts` (màn trập mở lâu gấp đôi thì vệt dài gấp đôi). Tăng `SHUTTER` thì tăng cả số mẫu `N`, `SAMPLES`, nếu không vệt vỡ thành từng khúc. Bóng nhòe của thân không được phủ lên lửa (dòng `solid*=` trong `warheads.ts`), nếu không lửa xỉn và ngả xanh.
 - Rocket nhỏ bắn loạt **không để khói**: chỉ là vạch đỏ hồng ngắn. Khói dành cho quả nặng, nếu không màn hình thành mớ chỉ rối.
 
+## Vệt khói đạn (V4.7)
+
+- Vệt bị đứt quãng vì hai lý do cộng lại: bộ đệm vệt đầy khi nhiều quân cùng bắn, và mẫu chỉ được ghi một lần mỗi khung hình trong khi viên đạn đi được vài mét. Giờ `ROOM` (`plumes.ts`) là 20.000 và mỗi khung tự điền đủ mẫu giữa hai vị trí, kể cả đoạn cuối tới chỗ trúng.
+- Vệt mềm là `Fume.soft`: đậm nhất sát viên đạn, nhạt dần về nòng, và cả sợi mờ đi theo tuổi. Đo độ đậm theo **quãng đường** chứ đừng theo số mẫu, nếu không đạn nhanh thì vệt nhạt, đạn chậm thì vệt đặc.
+- Khói Nhà Máy Điện: `generate()` trong `effects.ts`, chỗ bốc ở `FLUES`. Ngừng khi thiếu điện, chưa xây xong, hoặc khi kho hạt đã dùng quá 55% để nhường cho cháy nổ.
+
 ## Đạn pháo, chớp nòng
 
 - Đạn là vạch cam trắng ngắn (khoảng nửa thân xe), để lại **một sợi khói rất mờ nối nòng với mục tiêu gần 1 s** (game cố ý để ngắn hơn, xem `quyet-dinh.md`). Sợi này cho biết ai bắn ai mà không giống laser.

@@ -6,7 +6,7 @@ import { seed } from './mesh';
 // never falls apart into puffs. It leaves the nozzle thin and dense and has
 // no outline anywhere: the air rolls it over, spreads it and thins it out
 // until nothing is left of the tail.
-const ROOM = 12000, N = 128;
+const ROOM = 20000, N = 128;
 
 export type Fume = {
   // Half the width at the nozzle, what age adds to it, and how long it hangs.
@@ -19,12 +19,16 @@ export type Fume = {
   flat?: boolean;
   // How far behind the middle of the round, as seen on the screen, its nozzle is.
   back?: number;
+  // Thins out all the way back from the round and from the first moment on,
+  // instead of standing there as one white line that then goes out.
+  soft?: boolean;
   // The flame of the engine. It burns along the very path the smoke takes, so
   // the two stay in one line through every turn.
   fire?: { long: number; wide: number; tint: number };
 };
-// `load` is how hard the engine burnt when the nozzle went by.
-export interface Mark { x: number; y: number; z: number; time: number; way: number; load: number }
+// `load` is how hard the engine burnt when the nozzle went by. A mark that is
+// `dim` lies over ground nobody has explored: the trail goes on, but unseen.
+export interface Mark { x: number; y: number; z: number; time: number; way: number; load: number; dim?: boolean }
 // `grow` is how much larger than its design the round is drawn.
 interface Plume { marks: Mark[]; fume: Fume; start: number; grow: number }
 
@@ -119,7 +123,10 @@ export class Plumes {
           // Dense along the middle, and gone well before the ribbon ends.
           float rim=1.-across*across, tip=smoothstep(0.,1.,clamp(k.w,0.,1.));
           float deep=exp(-x*x*3.6)*rim*rim*(3.-2.*rim);
-          float thick=deep*mix(1.,.18+1.6*grain,.3+.55*open);
+          // A thin trail has no billows. With the full grain in it, it would come
+          // apart into a row of puffs as it fades.
+          float rough=mix(.16,1.,smoothstep(.35,1.25,abs(c.a)));
+          float thick=deep*mix(1.,.18+1.6*grain,(.3+.55*open)*rough);
           float left=1.-age, alpha=(1.-exp(-thick*abs(c.a)*2.6))*tip*smoothstep(0.,.55,left);
           if(alpha<.003) discard;
           vec3 rgb=c.rgb*(.84+.17*k.x*x+.3*(grain-.5)+.07*deep);
@@ -153,7 +160,7 @@ export class Plumes {
       const m = marks[i], far = Math.hypot(last.x-m.x,(last.y-m.y)*this.cos-(last.z-m.z)*this.sin);
       if (far >= back) {
         const o = marks[i+1], k = (far-back)/(far-near || 1), mix = (a: number, b: number) => a+(b-a)*k;
-        const tail = { x:mix(m.x,o.x), y:mix(m.y,o.y), z:mix(m.z,o.z), time:mix(m.time,o.time), way:mix(m.way,o.way), load:mix(m.load,o.load) };
+        const tail = { x:mix(m.x,o.x), y:mix(m.y,o.y), z:mix(m.z,o.z), time:mix(m.time,o.time), way:mix(m.way,o.way), load:mix(m.load,o.load), dim:o.dim };
         const list = marks.slice(0,i+1), long = fume.fire ? fume.fire.long*.9*grow : back;
         // The jet leaves straight out of the nozzle and only then eases over
         // into the curve that was flown.
@@ -182,7 +189,7 @@ export class Plumes {
   }
 
   // The middle of a round was here `ago` seconds before now.
-  trace(owner: object, fume: Fume, x: number, y: number, z: number, ago = 0, load = 1, grow = 1) {
+  trace(owner: object, fume: Fume, x: number, y: number, z: number, ago = 0, load = 1, grow = 1, dim = false) {
     const time = this.clock-ago;
     let q = this.of.get(owner), last = q?.marks.at(-1);
     // It was out of sight for a while: the trail starts again.
@@ -195,8 +202,8 @@ export class Plumes {
     const prior = q.marks.at(-2), step = last ? Math.hypot(x-last.x,y-last.y,z-last.z) : 0;
     // The last mark rides along with the nozzle until it is far enough out.
     if (last && prior && Math.hypot(last.x-prior.x,last.y-prior.y,last.z-prior.z) < this.gap(fume)) {
-      last.x = x; last.y = y; last.z = z; last.time = time; last.way += step; last.load = load;
-    } else if (!last || step > .01) q.marks.push({ x, y, z, time, way:(last?.way ?? q.start)+step, load });
+      last.x = x; last.y = y; last.z = z; last.time = time; last.way += step; last.load = load; last.dim = dim;
+    } else if (!last || step > .01) q.marks.push({ x, y, z, time, way:(last?.way ?? q.start)+step, load, dim });
   }
 
   update(dt: number, pitch: number) {
@@ -284,7 +291,7 @@ export class Plumes {
 
   private flame({fume,start,grow}: Plume, marks: readonly Mark[]) {
     const {long,wide,tint} = fume.fire!, n = marks.length, last = marks[n-1], {flow,look,tone} = this;
-    if (last.load < .05) return;
+    if (last.load < .05 || last.dim) return;
     const reach = long*grow*(.3+.7*last.load)*(1+.13*Math.sin(this.clock*61+start)+.07*Math.sin(this.clock*97+start*3));
     let from = n-1;
     while (from > 0 && last.way-marks[from].way < reach) from--;
@@ -303,7 +310,7 @@ export class Plumes {
   private ribbon(q: Plume) {
     const {fume,start} = q, marks = this.shown(q), n = marks.length;
     if (n < 2 || this.count+n*2 > ROOM) return;
-    const {swell,life,tint,opacity,heat = 0,shine,flat = false,fire} = fume, size = fume.size*q.grow, {flow,look,tone} = this;
+    const {swell,life,tint,opacity,heat = 0,shine,soft,flat = false,fire} = fume, size = fume.size*q.grow, {flow,look,tone} = this;
     const r = (tint>>16)/255, g = ((tint>>8)&255)/255, b = (tint&255)/255, fineness = 1/(size+swell*.6+.12);
     // Smoke is as old as the time since the nozzle went by.
     const last = marks[n-1], end = q.marks[q.marks.length-1].time, now = this.clock-(end-last.time);
@@ -312,7 +319,7 @@ export class Plumes {
       return size*(.5+Math.min(1,t*life*9)*.5)+swell*(1-Math.exp(-3*t));
     };
     // Both ends are round once the round that drew the trail is gone.
-    const loose = Math.min(1,(this.clock-end)*5), first = broad(marks[0])*2.4, final = broad(last)*2.4*loose;
+    const full = last.way-start || 1, loose = Math.min(1,(this.clock-end)*5), first = broad(marks[0])*2.4, final = broad(last)*2.4*loose;
     this.strip(marks,0,flat,(m,at,light) => {
       const age = Math.max(0,now-m.time), t = Math.min(1,age/life), open = 1-Math.exp(-3*t);
       const wide = broad(m), half = wide*SOFT*(1+(.13*Math.sin(m.way*1.1)+.08*Math.sin(m.way*2.7))*open);
@@ -320,12 +327,13 @@ export class Plumes {
       const thin = (size/Math.max(size,wide))**.45*Math.min(1.15,.3+.7*m.load);
       const rim = Math.min((m.way-start)/first,final > 0 ? (last.way-m.way)/final : 1);
       // Fire turns into smoke along its length, not before.
+      const pale = m.dim ? 0 : soft ? (1-t)**.6*(.42+.58*Math.min(1,(m.way-start)/full)) : 1;
       const born = fire ? Math.max(loose,Math.min(1,Math.max(0,(last.way-m.way)/(fire.long*q.grow)-.12)*1.5)) : 1;
       for (let v=0;v<2;v++) {
         const k = (at+v)*4;
         flow[k] = v*2-1; flow[k+1] = m.way*fineness; flow[k+2] = t; flow[k+3] = .15*half*fineness+.04;
         look[k] = light; look[k+1] = age; look[k+2] = heat*Math.min(1,m.load); look[k+3] = rim;
-        tone[k] = r; tone[k+1] = g; tone[k+2] = b; tone[k+3] = (shine ? -opacity : opacity)*born*thin;
+        tone[k] = r; tone[k+1] = g; tone[k+2] = b; tone[k+3] = (shine ? -opacity : opacity)*born*thin*pale;
       }
       return [half,flat ? 0 : (Math.sin(m.way*.61)+.6*Math.sin(m.way*1.37))*swell*.24*open];
     });

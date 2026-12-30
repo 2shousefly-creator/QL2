@@ -1,12 +1,12 @@
-import { CHARGES, clamp, LINEUP, SPECS, WARHEAD, X, Z, type Base, type Point, type Profile, type Unit } from './arsenal';
+import { CHARGES, clamp, LINEUP, SPECS, WARHEAD, X, Z, world, type Base, type Point, type Profile, type Unit } from './arsenal';
 import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
-import { armOf, loadCall, storeCall, type Arm } from './callup';
+import { answers, loadCall, storeCall, type Arm } from './callup';
 import { cast, loaded, skillRadius } from './combat';
 import { alive, aloft, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { level } from './ballistic';
-import { abandon, besiege, charged, poised, type Flight } from './launcher';
+import { abandon, besiege, charged, deployed, poised, type Flight } from './launcher';
 import { hidden, targetsOf } from './rules';
 import { View, COS, SIN, keepZoom, lastZoom } from './view';
 import { poseOf } from './warhead';
@@ -396,16 +396,19 @@ export class Commander {
   }
   // Whether anything here turns out troops that could be sent somewhere.
   get gathers() { return this.b.actors.some(a => !a.side && a.spec.production > 0 && alive(a)); }
-  // The whole force on the map, counted by arm.
+  // How many of the force on the map would answer each call.
   get muster() {
-    const count: Record<Arm,number> = { foot:0, armor:0, heli:0, jet:0, ship:0 };
-    for (const a of this.b.actors) if (!a.side && alive(a)) { const arm = armOf(a); if (arm) count[arm]++; }
+    const count = { all:0, foot:0, armor:0, elite:0, heli:0, jet:0, ship:0 }, arms = ['foot','armor','elite','heli','jet','ship'] as const;
+    for (const a of this.b.actors) if (!a.side && alive(a)) {
+      if (answers(a,this.call)) count.all++;
+      for (const arm of arms) if (answers(a,this.call,arm)) count[arm]++;
+    }
     return count;
   }
 
   all(arm?: Arm) {
     const own = this.b.actors.filter(a => !a.side && a.spec.speed && alive(a));
-    const group = own.filter(a => arm ? armOf(a) === arm : this.call.has(armOf(a)!));
+    const group = own.filter(a => answers(a,this.call,arm));
     if (!group.length) this.b.notify(!own.length ? 'Hãy sản xuất quân trước' : 'Các nhóm quân đang có đã tắt trong Cài đặt chọn Tất Cả');
     this.select(group);
   }
@@ -418,7 +421,7 @@ export class Commander {
   }
   here() {
     const near = this.b.actors.filter(a => !a.side && a.spec.speed && alive(a) && this.onScreen(a));
-    const group = near.filter(a => this.call.has(armOf(a)!));
+    const group = near.filter(a => answers(a,this.call));
     if (group.length) this.select(group);
     else {
       this.b.notify(near.length ? 'Các nhóm quân ở đây đã tắt trong Cài đặt chọn Tất Cả' : 'Không có quân trong màn hình');
@@ -670,11 +673,20 @@ export class Commander {
       a.stance = 'free';
       a.scanAt = 0;
     }
-    const available = this.selected.filter(canCommand);
+    // A launcher at work is not called off by an order to the whole group, only
+    // by one of its own.
+    const many = this.selected.length > 1, available = this.selected.filter(a => canCommand(a) && !(many && deployed(a)));
     const units = enemy ? available.filter(a => !a.noFire && canHit(a,enemy)) : available;
     // Those whose weapon is no use against it come along for the others.
     const escort = enemy ? available.filter(a => !canHit(a,enemy)) : [];
-    if (escort.length) this.b.command(escort,point);
+    const idle = escort.filter(a => a.spec.launcher || a.spec.aura), along = escort.filter(a => !idle.includes(a));
+    if (along.length) this.b.command(along,point);
+    // The unarmed ones keep their distance: a missile truck shoots from afar,
+    // and the command vehicle stays right behind those it protects.
+    for (const a of idle) {
+      const gap = world(a.spec.launcher ? 24 : 7), d = Math.hypot(a.x-point.x,a.z-point.z);
+      if (d > gap) this.b.command([a],{ x:point.x+(a.x-point.x)*gap/d, z:point.z+(a.z-point.z)*gap/d });
+    }
     if (!units.length) {
       this.b.notify(!available.length ? 'Tiêm kích đang trở về hoặc tiếp năng lượng' :
         available.some(a => a.noFire) ? 'Tắt Ngừng bắn để tấn công' : 'Không đánh được mục tiêu này');

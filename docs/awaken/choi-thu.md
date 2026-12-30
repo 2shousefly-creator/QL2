@@ -234,6 +234,8 @@ cd $S && /home/user/QL2/node_modules/.bin/esbuild do.ts --bundle --platform=node
 - Sửa bot thì cho bot mới đấu bot cũ ít nhất 8 màn, đổi bên. Từng thay đổi thử riêng rồi phải thử lại khi ghép: ở V4.6 hai thay đổi tốt riêng lẻ ghép vào lại yếu đi 30%.
 - Thêm một lượt người chơi **ngồi yên**: xem địch có tự ra đánh không. Nhờ vậy mới phát hiện hạm đội nằm im trong cảng.
 
+- Đo chỉ số: cho hai nhóm **cùng tổng giá** đánh nhau ở bãi trống không có công trình, bản cũ và bản mới cùng một chỗ, so phần giá trị còn lại. Bãi trống đã dùng (số màn từ 1, phe Kháng Chiến): màn 1 quanh (−58, −84), màn 10 quanh (−22, −72); biển: màn 25 quanh (134, 36), màn 88 quanh (−76, 12).
+
 ## Bẫy đã gặp
 
 - `cmd.look` nhận **một điểm** `{ x, z }`. Gọi `cmd.look(x, z)` thì góc nhìn thành rỗng, chiến trường đen kịt mà không báo lỗi.

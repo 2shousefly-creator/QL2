@@ -1,18 +1,33 @@
 import { SHIP } from './arsenal';
 import type { Actor } from './battle';
+import { deployed } from './launcher';
 
 // The arms of the service that can be called with one touch, and which of
 // them answer when the player calls for everyone.
-export type Arm = 'foot' | 'armor' | 'heli' | 'jet' | 'ship';
+export type Arm = 'foot' | 'armor' | 'elite' | 'heli' | 'jet' | 'ship';
 export const ARMS: readonly { arm: Arm; name: string; groups: readonly number[] }[] = [
   { arm: 'foot', name: 'Lính', groups: [0] },
   { arm: 'armor', name: 'Xe chiến đấu', groups: [1,2] },
+  // The command, jamming and missile vehicles. They have a switch but no button
+  // of their own: with the switch on they come along with the other vehicles.
+  { arm: 'elite', name: 'Xe đặc biệt bậc 3', groups: [] },
   { arm: 'heli', name: 'Trực Thăng', groups: [3] },
   { arm: 'jet', name: 'Tiêm Kích', groups: [4] },
   { arm: 'ship', name: 'Tàu chiến', groups: [6] },
 ];
 // Trucks and freed prisoners go their own way and answer no call.
-export const armOf = (a: Actor): Arm | undefined => a.spec.speed && a.spec.gun ? ARMS.find(s => s.groups.includes(a.spec.group))?.arm : undefined;
+export function armOf(a: Actor): Arm | undefined {
+  const {speed,gun,group,tier,producer} = a.spec;
+  if (producer === 'special' && tier === 3) return 'elite';
+  return speed && gun ? ARMS.find(s => s.groups.includes(group))?.arm : undefined;
+}
+// Whether it answers this call, for everyone or for one arm. A launcher that is
+// raised, on its way up or down or about to fire is left alone.
+export function answers(a: Actor, on: ReadonlySet<Arm>, call?: Arm) {
+  const own = armOf(a);
+  if (!own || deployed(a)) return false;
+  return call ? own === call || own === 'elite' && call === 'armor' && on.has('elite') : on.has(own);
+}
 
 const KEY = 'ql2.awaken.all.v1';
 // Only what was switched off is kept, so an arm added later starts out on.

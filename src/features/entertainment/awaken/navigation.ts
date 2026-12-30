@@ -190,6 +190,17 @@ export class Ground {
     return (p: Point) => (field[cell(p.x,p.z)] || Infinity)/STRAIGHT;
   }
 
+  // The whole way from one place to another, one corner after the next.
+  path(from: Point, to: Point) {
+    const end = this.snap(to,from), points: Point[] = [{ x:from.x, z:from.z }];
+    for (let p=points[0],n=0;n<64 && dist2(p,end)>4;n++) {
+      const next = this.waypoint(p,end);
+      if (!next || dist2(next,p) < .3) break;
+      points.push(p = next);
+    }
+    return points;
+  }
+
   // The closest open cell, on the same island as the traveller if one is given.
   private landfall(p: Point, from?: Point) {
     const i = this.nearest(p), {zones} = this;

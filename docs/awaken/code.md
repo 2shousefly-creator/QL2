@@ -58,14 +58,19 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 ## Tầm nhìn
 
-- `VIEW` (`arsenal.ts`) là góc nhìn từng loại, `viewOf()` (`sight.ts`) là góc lúc này, `sightOf()` (`battle.ts`) là tầm lúc này. Đừng đọc thẳng `spec.sight` khi hỏi "đang thấy bao xa".
+- Mọi quân nhìn 360 độ (V4.7), không còn bảng góc nhìn; `facing()` chỉ dùng cho quét hồng ngoại. `sightOf()` (`battle.ts`) là tầm nhìn lúc này, đừng đọc thẳng `spec.sight` khi hỏi "đang thấy bao xa".
+- Hai câu hỏi khác nhau, đừng trộn (`sight.ts`): `eyes(a)` là thứ **chặn mắt** (không có công trình), `bars(a)` là thứ **chặn đạn bay thẳng** (có công trình).
+- Khai hỏa thì lộ: `bared()` (`combat.ts`) đúng trong `BARED` giây sau `lastFire`; việc nào không đi qua `lastFire` (phóng tên lửa đạn đạo, phát sóng) thì gọi `expose()`. Thêm vũ khí mới nhớ một trong hai.
 - Trong bảng `SPECS`, quân có súng ghi `sight` là 0: `watchful()` tự điền tầm bắn xa nhất cộng `OUTLOOK`. Đổi tầm bắn là tầm nhìn đổi theo.
-- `b.lit()` là đang sáng, `b.explored()` là đã từng thấy, `b.shows(p, phe)` là hiệu ứng ở đó có được vẽ không: đạn của mình hiện cả trong sương mờ, của địch thì chỉ khi sáng.
+- `b.lit()` là đang sáng, `b.explored()` là đã từng thấy, `b.shows(p, phe)` là hiệu ứng ở đó có được vẽ không: đạn của mình hiện cả trong sương mờ, của địch thì chỉ khi sáng. Riêng đường đạn, chớp nòng và vệt khói của địch thì xét `explored` (V4.7).
 - `PERISCOPE` là Kilo lúc lặn, `WOODS` là lính trong rừng; `a.wooded` được tính lại trong `discern`.
 - `gains()` và `milestones()` (`career.ts`) viết chữ cho bảng nghiên cứu. Thêm chỉ số nâng cấp được thì thêm vào đó.
 
 ## Đơn vị đo và cách tính
 
+- Tiêm kích (`aviation.ts`): có lệnh nhắm (`order.focus`) thì `targets()` chỉ trả đúng mục tiêu đó. Độ dài đoạn bay qua và độ rộng vòng quay lại là `OVERRUN`, `SWEEP`, `STEADY`.
+- Nút Tất Cả: `answers()` (`callup.ts`) quyết định ai được gọi. Nhóm `elite` không có nút riêng trên thanh gọi quân, lưu chung danh sách "đang tắt" nên save cũ mặc định là bật.
+- Lộ trình mục tiêu: `survey()` (`objectives.ts`) dựng lại `Task.trails` mỗi 12 nhịp bằng `Ground.path()`, `indicators.ts` vẽ. Không nằm trong save.
 - Bảng chỉ số ghi theo **ô** (`CELL = 3` mét, `world(n)` đổi ô ra mét), phát/phút, ô/phút. Khi chạy đã đổi hết sang mét và giây.
 - Súng bắn nhanh (`rapid()` trong `career.ts`: `gun` là `burst` và biết đi) có nhánh Vũ Khí riêng (`automatic`). Đổi nhịp bắn hay mốc nâng cấp thì so lại `dps(profile(…))` ở các cấp 0, 3, 8, 13, 15.
 - `damage` là hỏa lực của **cả loạt**, chia đều cho `rounds` quả, mỗi quả cách nhau `gap` giây.
@@ -83,7 +88,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 **Thay hoặc thêm đơn vị** thì phải rà các chỗ tra theo loại hoặc theo ô. `npm run build:web` không kiểm tra kiểu, nên thiếu một bảng vẫn build được:
 
-- `arsenal.ts`: `ROSTER`, `SPECS`, `GIRTH`, `TALL`, `VIEW`, `CHARGES`
+- `arsenal.ts`: `ROSTER`, `SPECS`, `GIRTH`, `TALL`, `CHARGES`
 - `battle.ts` `SLEW` · `combat.ts` `PACE`, `ARC`, `RINGS`, `lofts` và các luật ghi thẳng tên loại · `ballistics.ts` `THRUST` · `navigation.ts` `BROAD` · `worth.ts` `FIXED`
 - `motion.ts` `SHOVE`, `RAISE`, `SWING`, `HIGH`, `REST`, `STYLES`
 - `arsenal.ts` `HEAVY` · `contacts.ts` `TURNING` · `prints.ts` `RUTS`, `FEET` · `effects.ts` `TRACERS`, `FUMES` · `missiles.ts` `MISSILES` · `scene.ts` `FLUES` · `skins.ts` `GARRISON`, `AXLES` · `wake.ts` · `showroom.ts` `BEARINGS`
