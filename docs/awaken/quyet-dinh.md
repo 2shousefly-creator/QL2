@@ -50,6 +50,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - Xe quân sự bậc 1, 2 tăng nhẹ (chọn +10%). Tàu bậc 1, 2, 3 tăng mạnh (chọn +40% mọi vũ khí).
   - Mọi công trình trừ HQ: máu và giáp −25%, tính cả Tháp Canh, Lô Cốt, công trình phòng không và siêu vũ khí. Công trình riêng của nhiệm vụ (kho, cổng, bệ phóng cần phá) giữ nguyên vì nhịp màn đã tính theo chúng.
   - Tiêm kích: mọi vũ khí thêm 4 ô tầm bắn.
+  - Đo sau khi đổi, hai bên cùng tổng giá, bãi trống, ít trận nên chỉ là ước lượng: 6 T-90S gặp 22 Javelin thì trước đây Javelin thắng còn 36% quân, nay T-90S thắng còn 44%; 12 B41 gặp 2 AbramsX vẫn thắng nhưng còn 37% thay vì 72%; 24 B41 gặp 5 AbramsX thì từ thắng thành thua. T-90S gặp AbramsX từ kém 31% thành ngang nhau. Tức là **lính bậc 2 không còn là khắc tinh chắc thắng của tăng bậc 3 khi đánh đông**; đã báo người dùng, chưa có yêu cầu chỉnh.
 - **Tiêm kích nhận lệnh vào một mục tiêu thì chỉ bắn mục tiêu đó** (V4.7), không bắn thứ gặp dọc đường. Bắn xong mỗi đợt thì bay thẳng qua mục tiêu một đoạn rồi mới vòng rộng quay lại; mục tiêu chết mà không có lệnh mới thì vẫn bay qua rồi lượn trên đó.
 - Quân lên xuống trực thăng bằng **dây**, có thời gian thật; đang đu dây thì không nhận lệnh.
 - Lính đứng yên khoảng 5 giây thì có động tác (lau súng, chỉnh đồ, đổi tay, ngó nghiêng), trừ lúc nấp hoặc ngụy trang. **Đang bơi thì không bắn được**, có động tác bơi riêng.
