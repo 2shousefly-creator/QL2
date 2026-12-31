@@ -81,6 +81,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
 - Không viền đen quanh model. Quân mình được chọn có **vòng tròn nhỏ, hơi trong suốt dưới chân**, đường viền mảnh bằng nửa V4.1 (V4.2), không được lấn át hình quân. Chạm vào quân địch, công trình địch thì vẫn hiện viền theo dáng.
 - **Sân Bay đã gộp vào Xưởng Máy Bay** (V4.0): từ cấp 2 có hai đường băng trước xưởng, mỗi đường 2 tiêm kích, tức 4 chiếc một xưởng; muốn thêm thì xây thêm xưởng. Tiêm kích **đậu ngay trên đường băng, thẳng hàng trước cửa xưởng, mũi hướng thẳng ra trước**, mỗi chiếc một làn, không so le, không chờ nhau, không có ụ đậu riêng, không bao giờ quay mũi về phía xưởng khi đậu. Sản xuất xong thì lăn thẳng từ cửa xưởng ra chỗ đậu. Dừng vào chỗ đậu thì xì khói **nhẹ** dưới bụng rồi tan ngay. Đang đậu vẫn bị nhắm bắn. Hai phe hai dáng xưởng khác hẳn nhau, Liên Đoàn hiện đại hơn.
+- **Mặt có đường băng luôn trống** (V5.2.1): lúc Xưởng Máy Bay đang xây hay nâng cấp, giàn giáo và khung sáng không được chắn trước đường băng, vì tiêm kích vẫn cất cánh ở đó.
 
 ## Đạn, tên lửa, cháy nổ
 
@@ -247,8 +248,9 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Trailer
 
-- 90 giây, ngang, không lời đọc, chỉ vài chữ ngắn dễ hiểu với người chưa chơi. Hình là gameplay thật.
+- Ngang, không lời đọc, chỉ vài chữ ngắn dễ hiểu với người chưa chơi. Hình là gameplay thật.
 - **Giữ góc máy cao từ trên xuống như lúc chơi**, chỉ lia và zoom. Góc thấp kiểu điện ảnh đã thử và bị chê xấu.
 - Khung hình phải đông và thật: quay từ trận mô phỏng có đủ hai căn cứ, không để một đơn vị nằm lẻ loi.
 - **Đúng luật quân số**: không phe nào vượt trần QS, xe, tàu và máy bay giới hạn 1 chiếc thì chỉ có 1.
 - Chỉ quay trên bản sao, không sửa game để phục vụ trailer.
+- Bản 2 người dùng yêu cầu: tiếng pháo, tên lửa phải uy lực; cảnh tiêm kích dài hơn; tên lửa đạn đạo chỉ quay Scud-B; máy quay theo cả đường bay của Scud-B và siêu vũ khí tới lúc nổ; màn nâng cấp có Đặc Công, Su-30MK2, USMC, AbramsX; bỏ cảnh Đặc Công bị quét; cảnh hành quân ở nhiều loại bản đồ, zoom khá xa để thấy cảnh vật.
