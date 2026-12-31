@@ -14,7 +14,8 @@ import { SPREAD } from './gale';
 import type { Landscape } from './landscape';
 import { FLASH } from './sightings';
 import { paintCanvas } from './mesh';
-import { arrow, flag, sight, swords } from './pointers';
+import { LEASH, guards, tourOf, type Tour } from './patrol';
+import { arrow, errandMark, flag, hourhand, round, sight, swords } from './pointers';
 import { LOCK } from './strike';
 import { level } from './ballistic';
 import { FOREWARNING, poised } from './launcher';
@@ -124,6 +125,8 @@ function seatOf(b: Battle, v: View, a: Actor) {
 // The life of a building only shows while it is under fire and a few seconds
 // longer, or while the player has chosen it. From 1 to 0 as it fades away.
 const SCARE = 5;
+// Seconds for which a new round stays plain to see.
+const SHOWN = 3;
 const alarm = (a: Actor, time: number) => clamp((SCARE-time+a.lastHit)/.4,0,1);
 
 // The way a convoy or somebody on the run takes: dashes that run along it, with
@@ -297,13 +300,33 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (ctx.globalAlpha) bar(x,y,46,a.hp/a.spec.hp,'#8593a4');
     ctx.globalAlpha = 1;
   }
+  // The rounds of the player's troops: plain to see at first, and faintly
+  // whenever somebody on them is selected.
+  if (!placement && cmd.mode !== 'skill') {
+    const spot = (p: Point) => [v.screenX(p.x),v.screenY(p.z,rise(p.x,p.z))] as const, reach = [LEASH*k,LEASH*k*SIN] as const;
+    const mine = new Set(cmd.selected.map(a => a.duty?.tour)), drawn = new Set<number>();
+    const show = (t: Tour) => Math.max(clamp((SHOWN-b.time+t.begun)/.5,0,1)*.95,mine.has(t.id) ? .42 : 0);
+    for (const t of b.tours) {
+      const alpha = show(t);
+      // Aircraft sent off along with others go much the same way.
+      if (!alpha || t.air && drawn.has(t.band)) continue;
+      drawn.add(t.band);
+      round(ctx,t.legs.map(way => way.map(spot)),t.stops.map(spot),b.time,alpha,reach);
+    }
+    const {sketch} = cmd, points = sketch?.points ?? [];
+    if (sketch && points.length) {
+      const line = points.map(spot);
+      round(ctx,line.length > 1 ? [line.length > 2 ? [...line,line[0]] : line] : [],line,b.time,.95);
+      hourhand(ctx,...line[line.length-1],sketch.left);
+    }
+  }
   // One line for everybody who carries the same order, from whoever is nearest
   // to where it leads. It ends at the command marker, not at the places in the
   // formation. Steps a unit takes of its own accord show none.
   if (!placement && cmd.mode !== 'skill') {
     const ways = new Map<string | Actor,{ a: Actor; goal: Point; far: number; color: string }>();
     for (const a of selected) {
-      if (a.side || !alive(a)) continue;
+      if (a.side || !alive(a) || a.duty) continue;
       const {order} = a, focus = order?.focus, quarry = focus ?? order?.quarry;
       const goal = focus && visible(focus) ? focus : a.digs[0] ?? order?.center ?? (quarry ? order : a.order ? null : a.rally);
       if (!goal) continue;
@@ -373,6 +396,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     // are done. All there is to see of them is the scaffold on the building.
     if (base && !a.side) applaud(ctx,x,() => seatOf(b,v,a),a,b.time);
     if (framed) continue;
+    if (a.duty) errandMark(ctx,x,y-(chosen ? 18 : 10),clamp(k*.95,11,15),guards(tourOf(b,a) ?? { stops:[a] }));
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
     const shown = !base || chosen || wanted ? 1 : alarm(a,b.time);

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Anchor, ArrowDown, ArrowUp, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, Scan, Shield, LockOpen, ShieldPlus,
+  Anchor, ArrowDown, ArrowUp, Ban, Check, ChevronsDown, Crosshair, EyeOff, Factory, Footprints, House, Hourglass, Lock, Menu, Minus, PlaneLanding, Plus, Radiation, RefreshCw, RefreshCwOff, Scan, Shield, LockOpen, ShieldPlus,
   ShieldHalf, Swords, TrendingUp, UserMinus, UserPlus, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import {
@@ -489,6 +489,8 @@ function Tactics({ cmd }: Props) {
         <Ban/><span>Ngừng bắn</span></button>
       {!!ground.length && <button data-tone="hush" aria-pressed={cmd.under('silent')} onClick={() => cmd.stop('silent')}>
         <EyeOff/><span>Im lặng</span></button>}
+      {cmd.patrollers.length > 0 && <button data-tone="tour" onClick={() => cmd.planRound()}>
+        <RefreshCw/><span>Tuần tra</span></button>}
       {cmd.aloft.length > 0 && <button data-tone="dock" onClick={() => cmd.recall()}>
         <PlaneLanding/><span>Quay về xưởng</span></button>}
       {cmd.ferries.length > 0 && <button data-tone="lift" aria-label={aboard ? `Thả ${aboard} lính` : 'Đón tối đa 3 lính gần nhất'} onClick={() => cmd.ferry()}>
@@ -523,14 +525,16 @@ const CALLS = ARMS.filter(s => s.groups.length);
 // Held upright, an arm turns up once the player has had some of it, and then it
 // keeps its place, so that nothing moves away from under a finger.
 const met = new WeakMap<Commander, Set<Arm>>();
+// How many there are without those on their rounds.
+const Spared = ({ cmd }: Props) => <b className="aw-spared"><RefreshCwOff/>{cmd.selected.length}</b>;
 function CallBar({ cmd }: Props) {
-  const count = cmd.muster, {all} = count, had = met.get(cmd) ?? new Set<Arm>();
+  const count = cmd.muster, {all} = count, {spares} = cmd, had = met.get(cmd) ?? new Set<Arm>();
   met.set(cmd,had);
   for (const {arm} of CALLS) if (count[arm]) had.add(arm);
   return <div className="aw-tactics aw-callbar" data-many={had.size > 3 || undefined} role="group" aria-label="Chọn nhanh">
-    <button data-tone="all" disabled={!all} aria-label={`Chọn tất cả, ${all} quân`} onClick={() => cmd.all()}><Everyone/><span>Tất Cả</span><b>{all}</b></button>
-    {CALLS.map(({arm,name}) => <button key={arm} data-tone={arm} data-new={!had.has(arm) || undefined} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={() => cmd.all(arm)}>
-      <ArmIcon arm={arm}/><span>{name}</span>{count[arm] > 0 && <b>{count[arm]}</b>}</button>)}
+    <button data-tone="all" disabled={!all} aria-label={`Chọn tất cả, ${all} quân`} onClick={e => cmd.all(undefined,e.timeStamp)}><Everyone/><span>Tất Cả</span>{spares === 'all' ? <Spared cmd={cmd}/> : <b>{all}</b>}</button>
+    {CALLS.map(({arm,name}) => <button key={arm} data-tone={arm} data-new={!had.has(arm) || undefined} disabled={!count[arm]} aria-label={`Chọn ${name}, ${count[arm]} quân`} onClick={e => cmd.all(arm,e.timeStamp)}>
+      <ArmIcon arm={arm}/><span>{name}</span>{spares === arm ? <Spared cmd={cmd}/> : count[arm] > 0 && <b>{count[arm]}</b>}</button>)}
     {cmd.gathers && <button data-tone="gather" aria-label="Đặt điểm tập kết cho toàn bộ đơn vị mới" onClick={() => cmd.setMode('global')}><Rally size={27}/><span>Tập Kết Toàn Bộ</span></button>}
   </div>;
 }
@@ -574,7 +578,7 @@ export function Controls({ cmd }: Props) {
     {cmd.placement && <Site key={cmd.placement.kind} cmd={cmd}/>}
     {cmd.menu === 'build' ? <BuildTray cmd={cmd}/> : cmd.menu === 'train' ? <TrainTray cmd={cmd}/> : cmd.menu && <UpgradeTray cmd={cmd}/>}
     {!cmd.menu && !cmd.placement && (aiming ? <Aim cmd={cmd}/> : cmd.inspection ? <div className="aw-tactics"><UnitCard cmd={cmd} a={cmd.inspection}/><div className="aw-commands"><Quit cmd={cmd} label="Đóng"/></div></div> :
-      busy ? <div className="aw-tactics"><div className="aw-commands"><Quit cmd={cmd} label="Hủy"/></div></div> : cmd.army ? <Tactics cmd={cmd}/> : !cmd.selected.length && !mode && <CallBar cmd={cmd}/>)}
+      busy ? <div className="aw-tactics"><div className="aw-commands"><Quit cmd={cmd} label="Hủy"/></div></div> : cmd.army && !cmd.barStays ? <Tactics cmd={cmd}/> : (!cmd.selected.length || cmd.barStays) && !mode && <CallBar cmd={cmd}/>)}
     {!cmd.placement && !cmd.menu && <div className="aw-flank">
       <Hangar cmd={cmd}/>
       {cmd.army && cmd.sappers.length > 0 && <Sapper cmd={cmd}/>}
@@ -586,7 +590,7 @@ export function Controls({ cmd }: Props) {
       <button className="aw-tile aw-crane" aria-label="Xây dựng" aria-pressed={cmd.menu === 'build'} onClick={() => cmd.toggle('build')}><Crane/><span className="aw-name">Xây dựng</span></button>
     </div>}
     <div className="aw-tools-right">
-      <button className="aw-tile" aria-label="Chọn toàn quân" title="Chọn toàn quân" onClick={() => cmd.all()}><Users/><span className="aw-name">Tất Cả</span>{total > 0 && <b>{total}</b>}</button>
+      <button className="aw-tile" aria-label="Chọn toàn quân" title="Chọn toàn quân" onClick={e => cmd.all(undefined,e.timeStamp)}><Users/><span className="aw-name">Tất Cả</span>{cmd.spares === 'all' ? <Spared cmd={cmd}/> : total > 0 && <b>{total}</b>}</button>
       <button className="aw-tile" aria-label="Khoanh vùng chọn" title="Khoanh vùng" aria-pressed={mode === 'box'} onClick={() => cmd.setMode('box')}><Scan/><span className="aw-name">Khoanh vùng</span></button>
     </div>
   </>;

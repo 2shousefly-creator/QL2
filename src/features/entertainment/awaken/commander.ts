@@ -7,6 +7,7 @@ import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { level } from './ballistic';
 import { abandon, besiege, charged, deployed, poised, type Flight } from './launcher';
+import { PLACES, mayPatrol, patrol } from './patrol';
 import { hidden, targetsOf } from './rules';
 import { View, COS, SIN, keepZoom, lastZoom } from './view';
 import { poseOf } from './warhead';
@@ -14,10 +15,12 @@ import type { AudioBus } from './audio';
 import { Sightings } from './sightings';
 import { freeze, storeMatch, type Saved } from './snapshot';
 
-type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | null;
+type Mode = 'box' | 'rally' | 'global' | 'skill' | 'mine' | 'patrol' | null;
 type Menu = 'build' | 'upgrade' | 'train';
 type Cursor = { x: number; y: number };
-const DOUBLE_TAP_MS = 340;
+const DOUBLE_TAP_MS = 340, CALL_TWICE_MS = 400;
+// Seconds without another place after which a round is settled.
+const SETTLE = 1;
 export const GROUPS = 4;
 // How long a finger rests on the map before it draws a box, and how long it
 // may take to still count as a tap.
@@ -131,6 +134,34 @@ export class Commander {
     if (error) b.notify(error);
     else this.audio.ping();
     if (!this.minesLeft) this.mode = null;
+    this.refresh();
+  }
+  // The round that is being laid out, place by place, and how long the last of
+  // them still waits for the next one.
+  sketch: { points: Point[]; left: number } | null = null;
+  get patrollers() { return this.selected.filter(mayPatrol); }
+  planRound() {
+    this.setMode('patrol');
+    if (this.mode === 'patrol') this.sketch = { points:[], left:0 };
+  }
+  private plot(p: Point) {
+    const sketch = this.sketch!, {points} = sketch, last = points[points.length-1];
+    // A finger that bounces is not another place.
+    if (last && Math.hypot(last.x-p.x,last.z-p.z) < world(.8)) return;
+    points.push({ x:p.x, z:p.z });
+    sketch.left = SETTLE;
+    this.audio.ping();
+    if (points.length === PLACES) this.setOut();
+    this.refresh();
+  }
+  // Off they go. Nobody stays selected, so that a touch which comes too late
+  // does not turn into an order that ends the round.
+  private setOut() {
+    const {points} = this.sketch!, units = this.patrollers;
+    this.resetTools();
+    this.selected = [];
+    this.inHand = null;
+    if (patrol(this.b,units,points)) this.audio.ping();
     this.refresh();
   }
   buildTab = 0;
@@ -355,6 +386,7 @@ export class Commander {
     this.quickCaster = null;
     this.aimPoint = null;
     this.filling = null;
+    this.sketch = null;
     this.mode = this.menu = this.placement = this.box = null;
   }
 
@@ -380,7 +412,7 @@ export class Commander {
   select(group: Actor[], center = false) {
     this.resetTools();
     this.selected = group.filter(a => !a.aboard);
-    this.inHand = null;
+    this.inHand = this.rung = this.spared = null;
     if (center && group.length) {
       this.look(group[0]);
     } else if (this.base && !this.inspection) this.makeRoom(this.base);
@@ -406,11 +438,24 @@ export class Commander {
     return count;
   }
 
-  all(arm?: Arm) {
+  // Called twice in a row, whoever is on his rounds is left out. The first
+  // touch selects at once, and the bar it came from stays for the second.
+  private rung: { arm?: Arm; touch: number; at: number; bar: boolean } | null = null;
+  private spared: Arm | 'all' | null = null;
+  private get ringing() { return !!this.rung && performance.now()-this.rung.at < CALL_TWICE_MS; }
+  get barStays() { return this.ringing && this.rung!.bar; }
+  get spares() { return this.army || this.ringing ? this.spared : null; }
+  // `at` is when the finger came down on it, which on a slow device may be a
+  // while before anybody gets to know.
+  all(arm?: Arm, at = performance.now()) {
+    const {rung} = this, again = !!rung && rung.arm === arm && at-rung.touch < CALL_TWICE_MS, bar = this.ringing ? rung!.bar : !this.army;
     const own = this.b.actors.filter(a => !a.side && a.spec.speed && alive(a));
-    const group = own.filter(a => answers(a,this.call,arm));
-    if (!group.length) this.b.notify(!own.length ? 'Hãy sản xuất quân trước' : 'Các nhóm quân đang có đã tắt trong Cài đặt chọn Tất Cả');
+    const called = own.filter(a => answers(a,this.call,arm)), group = again ? called.filter(a => !a.duty) : called;
+    if (!group.length) this.b.notify(!own.length ? 'Hãy sản xuất quân trước' : called.length ? 'Tất cả đang tuần tra' : 'Các nhóm quân đang có đã tắt trong Cài đặt chọn Tất Cả');
     this.select(group);
+    this.rung = { arm, touch:at, at:performance.now(), bar };
+    if (again) this.spared = arm ?? 'all';
+    window.setTimeout(this.refresh,CALL_TWICE_MS+20);
   }
 
   // Those of them the player is looking at. Rendering includes an overscan
@@ -568,6 +613,9 @@ export class Commander {
   private ride = level();
   // Camera easing and edge scrolling, once per frame.
   drive(dt: number) {
+    const {sketch} = this;
+    // A finger that is coming down on the next place is in time.
+    if (sketch?.points.length && !this.paused && !(this.touches.size && !this.dragged && !this.pinched) && (sketch.left -= dt) <= 0) this.setOut();
     const v = this.view, silo = this.chased;
     if (silo) {
       const pushed = this.dragged && this.touches.size === 1, lead = clamp(v.width/v.scale*.14,2,8);
@@ -739,6 +787,7 @@ export class Commander {
     const last = this.previousTap;
     this.forgetTap();
     if (this.mode === 'mine') { this.lay(p,found?.side ? found : null); return; }
+    if (this.mode === 'patrol') { if (this.right) this.cancel(); else this.plot(p); return; }
     if (this.filling != null) {
       // One more can also be pointed out by hand.
       if (found && !found.side && found.spec.speed) this.recruit([found]); else this.cancel();
@@ -890,9 +939,9 @@ export class Commander {
       this.pressedAt = e.timeStamp;
       if (!this.mode && !this.placement && !this.menu && !this.right) this.holdForBox();
       if (this.placement && !this.right) this.grabPreview(point);
-      const hit = !this.placement && !this.menu && this.mode !== 'skill' && this.mode !== 'mine' ? this.pick(point) : null;
+      const hit = !this.placement && !this.menu && this.mode !== 'skill' && this.mode !== 'mine' && this.mode !== 'patrol' ? this.pick(point) : null;
       this.pressedEnemy = this.army && this.filling == null && hit?.side ? hit : null;
-      this.holding = this.mode === 'box' || (e.pointerType === 'mouse' && !this.placement &&
+      this.holding = this.mode === 'box' || (e.pointerType === 'mouse' && !this.placement && this.mode !== 'patrol' &&
         !this.right && !this.pressedEnemy && (this.adding || !!hit?.spec.speed));
     }, opts);
     canvas.addEventListener('pointermove', e => {
@@ -987,6 +1036,7 @@ export class Commander {
       if (e.key.toLowerCase() === 'b' && this.b.hqs[0]) this.toggle('build');
       if (e.key.toLowerCase() === 't' && this.b.hqs[0]) this.toggle('train');
       if (e.key.toLowerCase() === 'm' && this.sappers.length) this.toggleMines();
+      if (e.key.toLowerCase() === 'r' && this.patrollers.length) this.planRound();
       const digit = Number(e.code.match(/^Digit([1-9])$/)?.[1]) - 1;
       if (digit >= 0 && digit < GROUPS) { if (e.shiftKey) this.saveGroup(digit); else this.callGroup(digit); }
     }, opts);

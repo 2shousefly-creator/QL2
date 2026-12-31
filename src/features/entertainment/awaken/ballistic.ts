@@ -17,8 +17,9 @@ export interface Attitude { x: number; y: number; z: number; dx: number; dy: num
 export const level = (): Attitude => ({ x:0, y:0, z:0, dx:0, dy:1, dz:0, pace:0, way:0 });
 
 // Out of the tube, hanging above it, and the moment the engine lights, all in
-// seconds after the launch.
-export const EJECT = .62, IGNITION = 2.05;
+// seconds after the launch. Up to version 4.8 it hung there twice as long.
+const PAUSE = .715;
+export const EJECT = .62, IGNITION = EJECT+PAUSE;
 // How far it has come by then, in metres of the field: up to where it hangs,
 // and what it still drifts while it does.
 const RISE = 4.6, DRIFT = .55;

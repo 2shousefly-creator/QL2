@@ -57,6 +57,77 @@ export function arrow(ctx: Ctx, x: number, y: number, scale: number, t: number, 
   ctx.restore();
 }
 
+// The way of a round, on the ground: dashes that run along it and a stud at
+// each place. A single place is a post, with the ground it covers around it.
+export const ROUND = '#8ff0e0';
+export function round(ctx: Ctx, ways: readonly (readonly (readonly [number,number])[])[], stops: readonly (readonly [number,number])[], time: number, alpha: number, reach?: readonly [number,number]) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  const run = () => {
+    ctx.beginPath();
+    for (const way of ways) way.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    if (reach && stops.length === 1) ctx.ellipse(stops[0][0],stops[0][1],reach[0],reach[1],0,0,TAU);
+    ctx.stroke();
+  };
+  ctx.lineWidth = 4.4;
+  ctx.strokeStyle = '#0b1a1c66';
+  run();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ROUND;
+  ctx.setLineDash([9,7]);
+  ctx.lineDashOffset = -time*13;
+  run();
+  ctx.setLineDash([]);
+  for (const [x,y] of stops) {
+    ctx.beginPath();
+    ctx.ellipse(x,y,6.4,4.6,0,0,TAU);
+    ctx.fillStyle = '#0b1a1cb0';
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x,y,2.4,1.8,0,0,TAU);
+    ctx.fillStyle = '#eafffb';
+    ctx.fill();
+  }
+  ctx.restore();
+}
+// What is left of the moment in which the next place can still be touched.
+export function hourhand(ctx: Ctx, x: number, y: number, part: number) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [width,color] of [[5,'#0b1a1c90'],[2.6,'#eafffb']] as const) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(x,y,15,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,part));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// The small sign over the head of whoever is on his rounds: two arrows that
+// chase each other, or an eye for a guard.
+const CHASE = new Path2D('M-6.2-1.2A6.4 6.4 0 0 1 5-4M6.2 1.2A6.4 6.4 0 0 1-5 4'), TIPS = new Path2D('M6.9-7.4V-1.9H1.4zM-6.9 7.4V1.9H-1.4z');
+const LIDS = new Path2D('M-8 0Q0-8.6 8 0 0 8.6-8 0z'), IRIS = new Path2D('M2.5 0A2.5 2.5 0 1 1-2.5 0 2.5 2.5 0 1 1 2.5 0z');
+export function errandMark(ctx: Ctx, x: number, y: number, size: number, guard: boolean) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(size/16,size/16);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const line = guard ? LIDS : CHASE, solid = guard ? IRIS : TIPS;
+  ctx.strokeStyle = '#0a1719d0';
+  ctx.lineWidth = 5.4;
+  ctx.stroke(line);
+  ctx.lineWidth = 3.2;
+  ctx.stroke(solid);
+  ctx.strokeStyle = ctx.fillStyle = ROUND;
+  ctx.lineWidth = 2.2;
+  ctx.stroke(line);
+  ctx.fill(solid);
+  ctx.restore();
+}
+
 // Two blades swing in from either side and clash over the spot to attack.
 const SWORDS_TIME = 1.7, CLASH = .17;
 export function swords(ctx: Ctx, x: number, y: number, scale: number, t: number) {

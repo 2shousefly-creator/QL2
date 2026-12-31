@@ -28,7 +28,7 @@ export type Frozen = {
   land?: Battle['land']['state'];
 };
 
-const plain = ['time','serial','tick','captured','globalRally','score','secured','tally','grant','armies'] as const;
+const plain = ['time','serial','tick','captured','globalRally','tours','score','secured','tally','grant','armies'] as const;
 
 function squeeze(mask: Uint8Array) {
   const runs: string[] = [];

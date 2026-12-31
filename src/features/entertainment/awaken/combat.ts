@@ -5,6 +5,7 @@ import {
 import type { Leg } from './aviation';
 import type { Rope } from './ropes';
 import { provoke, type Grudge } from './garrison';
+import type { Duty } from './patrol';
 import { footprint } from './contacts';
 import { facing, submerged, uphill, wallOf } from './sight';
 import { timeFor, travel } from './ballistics';
@@ -91,6 +92,8 @@ export const laterState = (kind: Kind, s: Profile) => ({
   menace: null as Actor | null, prey: null as Actor | null,
   // Whom the rest of a burst is meant for. The gun stays on them until then.
   burst: null as { foe: Actor; until: number } | null,
+  // The round the player has sent it on, see patrol.ts.
+  duty: null as Duty | null,
   // Where the player has moved it to, and how often it has walked back there.
   anchor: null as (Point & { back: number }) | null,
   // A foe whose cover swallowed the last round, and from where it was fired.

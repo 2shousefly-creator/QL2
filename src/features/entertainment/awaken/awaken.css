@@ -545,6 +545,9 @@
 .aw-commands [data-tone="hold"] { --tone: #62b8ff; }
 .aw-commands [data-tone="run"] { --tone: #ff7a66; }
 .aw-commands [data-tone="hush"] { --tone: #b79bff; }
+.aw-commands [data-tone="tour"] { --tone: #7fe3d4; }
+.aw-root button b.aw-spared { color: #7fe3d4; white-space: nowrap; }
+.aw-root .aw-hud button b.aw-spared svg { display: inline-block; width: 11px; height: 11px; margin: 0 2px 0 0; vertical-align: -1px; stroke-width: 2.6; }
 .aw-commands button svg { color: var(--tone); }
 .aw-commands button[aria-pressed="true"] { background: var(--tone) !important; color: #10161a; }
 .aw-commands button[aria-pressed="true"] svg { color: #10161a; }

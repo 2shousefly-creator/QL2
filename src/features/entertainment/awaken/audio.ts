@@ -140,7 +140,11 @@ export class AudioBus {
     if (!e.size) return;
     if (light) { this.play('thud',pan,.4); return; }
     if (gun === 'ballistic') {
-      this.play('boom',pan,1.7,.82); this.play('doom',pan*.5,1.25,1.5); this.play('heavy',pan,1.2,.75); this.play(e.wet ? 'splash' : 'rubble',pan,1.1,.9,.22);
+      // The crack, the blow that is felt more than heard, what goes off in its
+      // turn, and everything that comes down again.
+      this.play('boom',pan,2,.62); this.play('blast',pan,1.5,.7); this.play('doom',pan*.4,1.9,1.15,.03); this.play('heavy',pan,1.5,.55,.05);
+      if (!e.wet) for (let i=0;i<3;i++) this.play('blast',pan,.8-i*.16,.8+i*.12,.3+i*.21);
+      this.play(e.wet ? 'splash' : 'rubble',pan,1.4,.75,.42); this.play(e.wet ? 'splash' : 'rubble',pan,.9,.6,1.15);
       return;
     }
     this.play(gun === 'mine' || gun === 'nuke' || gun === 'orbital' || gun === 'bomb' ? 'boom' : gun === 'torpedo' ? 'splash' : 'blast',pan);

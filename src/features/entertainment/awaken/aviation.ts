@@ -1,6 +1,7 @@
 import { BAYS, CELL, JET_ENERGY, VOLLEY_COST, baysOf, X, Z, clamp, dist2, heading, shortTurn, world, type Point, type Side } from './arsenal';
 import { alive, canHit, ready, seenBy, STEP, type Actor, type Battle } from './battle';
 import { destroy, fire, rangeOf } from './combat';
+import { LEASH, astray, harmless } from './patrol';
 
 const PARK_LIFT = -4.11;
 // Every aircraft works has two broad runways in front of its hangars, with two
@@ -133,6 +134,7 @@ function recall(a: Actor) {
 // The player wants it back. Until it is fully fuelled it still listens.
 export function bringHome(a: Actor) {
   if (!sallied(a)) return false;
+  a.duty = null;
   recall(a);
   a.recalled = true;
   return true;
@@ -289,11 +291,14 @@ function targets(b: Battle, a: Actor) {
     const d = Math.sqrt(dist2(a,u));
     const inRange = d <= rangeOf(a,u)+u.radius;
     if (u !== focus && !inRange && d > a.spec.sight) continue;
+    // On its rounds it leaves alone what is too far from its way, and does not
+    // turn round for a building that cannot shoot.
+    if (a.duty && astray(b,a,u) > rangeOf(a,u)+u.radius+LEASH) continue;
     // Class takes precedence. Within a class, turn back to the last hit,
     // then choose the nearest visible replacement.
     const priority = u === focus ? 0 : u.spec.group === 4 ? 1 : u.spec.air ? 2 : 3;
     const score = priority*1000 + (a.target === u ? -60 : 0) + (a.lastVictim === u ? -100 : d);
-    if (score < best) { pursuit = u; best = score; }
+    if (score < best && !(a.duty && harmless(u))) { pursuit = u; best = score; }
     // Nothing leaves the wings but straight ahead, and with a target of its
     // own to go for nothing at whoever happens to be on the way.
     if (inRange && (!focus || u === focus) && score < bestShot && Math.abs(shortTurn(heading(a,u)-a.yaw)) < .45) { shot = u; bestShot = score; }

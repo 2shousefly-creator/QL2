@@ -7,7 +7,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Mảng | File |
 |---|---|
 | Danh mục, chỉ số, tên gọi | `arsenal.ts` (nguồn duy nhất của mọi chỉ số), `mounts.ts` (vị trí miệng nòng) |
-| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `electronics.ts` (luật của C4ISR và Xe TCĐT), `launcher.ts` (Scud-B, Dark Eagle: dựng ống, phóng, trúng đích), `ballistic.ts` (đường bay của tên lửa đạn đạo), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `ropes.ts` (đu dây lên xuống trực thăng) |
+| Mô phỏng trận | `battle.ts` (Battle, Actor, Shot, bước cố định `STEP = 1/30` giây), `combat.ts` (bắn, sát thương, kỹ năng), `electronics.ts` (luật của C4ISR và Xe TCĐT), `launcher.ts` (Scud-B, Dark Eagle: dựng ống, phóng, trúng đích), `ballistic.ts` (đường bay của tên lửa đạn đạo), `ballistics.ts`, `aviation.ts` (tiêm kích: đậu, lăn bánh, cất hạ cánh), `patrol.ts` (Tuần Tra), `ropes.ts` (đu dây lên xuống trực thăng) |
 | Đi lại | `navigation.ts` (đường đi), `contacts.ts` (va chạm, đội hình) |
 | Tầm nhìn | `sight.ts`, `recon.ts`, `fog.ts`, `sightings.ts` |
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
@@ -72,6 +72,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 ## Đơn vị đo và cách tính
 
 - Tiêm kích (`aviation.ts`): có lệnh nhắm (`order.focus`) thì `targets()` chỉ trả đúng mục tiêu đó. Độ dài đoạn bay qua và độ rộng vòng quay lại là `OVERRUN`, `SWEEP`, `STEADY`.
+- Tuần Tra: `patrol()` lập lộ trình, `keepRounds()` chạy mỗi 0,2 giây. `Battle.tours` là các lộ trình, `Actor.duty` nối quân với lộ trình bằng **số `id`**, cả hai có trong save. Giới hạn 3 ô nằm ở `LEASH`; mọi chỗ cho quân đuổi địch (`strays`, `vantage`, `engage` trong `battle.ts`, `targets` trong `aviation.ts`) đều phải hỏi `duty`. Thêm lệnh mới cho quân thì nhớ xóa `duty`. `Actor.patrol` là chuyện khác: tâm vòng lượn của máy bay.
+- Bấm liền 2 lần nút gọi quân: `all()` trong `commander.ts` tính theo lúc ngón tay chạm (`e.timeStamp`), và thanh gọi quân đứng yên thêm 0,4 giây (`barStays`), nếu không lần chạm thứ hai rơi vào nút khác.
 - Nút Tất Cả: `answers()` (`callup.ts`) quyết định ai được gọi. Nhóm `elite` không có nút riêng trên thanh gọi quân, lưu chung danh sách "đang tắt" nên save cũ mặc định là bật.
 - Lộ trình mục tiêu: `survey()` (`objectives.ts`) dựng lại `Task.trails` mỗi 12 nhịp bằng `Ground.path()`, `indicators.ts` vẽ. Không nằm trong save.
 - `level` của một màn chạy từ 0 tới 54 (`TOP` trong `campaign.ts`), **không phải số màn**; `index` trong `tempo.ts` chính là `level`. Màn 60 là khoảng 32, màn 80 khoảng 43.

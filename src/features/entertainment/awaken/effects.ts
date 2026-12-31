@@ -1199,44 +1199,115 @@ export class Effects {
     }
   }
 
-  // It comes straight down at many times the speed of sound with half a ton in
-  // its nose: a blink of white, a ball of fire that throws the ground up around
-  // it, and then a brown column that rolls up higher than any house and stands
-  // there while everything it threw up rains down again.
+  // It comes straight down at many times the speed of sound with a ton in its
+  // nose. A blink of white that lights the whole neighbourhood, then a ball of
+  // fire that tears itself apart while the ground around it goes up in long
+  // black fingers. Whatever it hit goes off as well, burning pieces rain down,
+  // and a column as black as oil rolls up far above any house and stands there
+  // over a pit that burns for a long time.
+  private hits: { x: number; z: number; at: number }[] = [];
+  private tremor = 0;
   private crater(e: Impact) {
-    const {x,y,z,wet} = e, R = e.size, r = R*.46, rand = Math.random, room = clamp(1.4-this.volumes.load,.45,1), some = (n: number) => Math.round(n*room);
-    const smoke = wet ? [0xb9c6cc,0xa7b4ba,0xd3dde1] : [0x7a6552,0x655444,0x8d7762];
-    this.emit(HALO,x,y+1,z,R*3.6,-R*.8,.12,0xffffff,1,1);
-    this.emit(HALO,x,y+1.4,z,R*2.5,R,.6,0xff7422,.75,1);
-    this.emit(CRATER,x,.26,z,R*2.2,R*.3,1.7,0xff6418,1,1);
-    this.emit(WAVE,x,.35,z,R*.5,R*3.1,.46,0xfff0da,.55,.75).rush = true;
-    this.burst(x,Math.min(y,1.2),z,R,{ fire:.52, dirt:wet ? 0 : 1.5, linger:0, heat:1.12, veil:1, smoke:smoke[0], wet, kick:.3, trails:8, light:1.2 });
-    // The column: every ball of it is thrown higher than the one before.
-    for (let i=0;i<some(15);i++) {
-      const k = i/14, a = i*2.4, d = r*(.42-.2*k)*Math.sqrt(rand());
-      this.wait = .05+k*.42;
-      this.cloud(k < .5 ? 'air' : 'puff',x+Math.cos(a)*d,.7+k*1.5,z+Math.sin(a)*d*.7-.3,r*(.52+rand()*.2-.12*k),1.7+rand()*.7+k*.5,smoke[i%3],
-        { growth:r*(.62+.4*k), heat:k < .55 ? 1.1-1.4*k : 0, opacity:.9, vx:.35+(rand()-.5)*1.2, vy:3+k*13.5, vz:-.2+(rand()-.5)*.8, drag:1.25 });
+    const {x,y,z,wet} = e, R = e.size, r = R*.46, rand = Math.random, now = performance.now();
+    // The second one of a pair comes down in the fire of the first.
+    this.hits = this.hits.filter(h => now-h.at < 2600);
+    const again = this.hits.some(h => Math.hypot(h.x-x,h.z-z) < R*.7);
+    this.hits.push({ x, z, at:now });
+    // Weak devices get by with fewer layers of smoke.
+    const room = clamp(1.45-this.volumes.load,.45,1)*(again ? .6 : 1)*[1,.8,.62][this.cataclysm.grade], some = (n: number) => Math.round(n*room);
+    const soot = wet ? [0x93a1a8,0x7f8e96,0xaebbc1] : [0x352c26,0x251f1c,0x4a3c31], earth = wet ? STEAM : this.soil.dirt, light = again ? .55 : 1;
+    // Light first: it reaches everything around before the fire is there.
+    this.emit(HALO,x,y+2,z,R*8,-R*2,.16,0xfff0d0,.5*light,1);
+    this.emit(HALO,x,y+1,z,R*3.4,-R*.8,.1,0xffffff,light,1);
+    this.emit(HALO,x,y+1.6,z,R*2.8,R*1.2,.36,0xff5a14,.5*light,1);
+    this.emit(CRATER,x,.26,z,R*2.9,R*.3,.5,0xffa040,.8*light,1);
+    this.emit(CRATER,x,.27,z,R*1.9,R*.2,3,0xff5210,.85*light,1);
+    if (!again) this.spike(x,y+.4,z,R*1.9);
+    this.emit(WAVE,x,.35,z,R*.5,R*3.6,.42,0xf2e4d0,.3,.25).rush = true;
+    this.burst(x,Math.min(y,1.2),z,R,{ fire:.56, dirt:0, linger:0, heat:1, veil:1, smoke:soot[0], wet, kick:.3, trails:10, light:.8 });
+    // Fire breaks out on all sides and is thrown up, one ball after the other.
+    for (let i=0;i<some(9);i++) {
+      const a = i*2.4+rand()*.5, u = Math.cos(a), v = Math.sin(a), k = i/8;
+      this.wait = .03+k*.24;
+      this.cloud('blast',x+u*r*(.95-.5*k),.2+k*r*1.1,z+v*r*(.8-.45*k)-.2,r*(1.4+rand()*.45-.35*k),1.25+rand()*.45+k*.35,soot[i%3],
+        { growth:r*.7, heat:1.06-.1*k, vx:u*R*.75*(1-k*.6), vz:v*R*.55*(1-k*.6), vy:1.2+k*9, drag:2.1 });
     }
-    // The skirt at its foot rolls outwards.
-    for (let i=0;i<some(14);i++) {
-      const a = i*.4488+rand()*.3, u = Math.cos(a), v = Math.sin(a), f = R*(1.1+rand()*.9);
-      this.wait = .08+rand()*.12;
-      this.cloud('puff',x+u*r*.8,.45,z+v*r*.8,r*(.3+rand()*.14),1.5+rand()*.9,wet ? STEAM : i%2 ? this.soil.dust : smoke[2],{ growth:r*.75, opacity:.55, vx:u*f, vz:v*f, vy:.5+rand()*.7, drag:2.3 });
+    this.wait = 0;
+    if (!wet) this.crown(x,z,R,some(14),earth,this.soil.loose?.[0] ?? soot[2]);
+    // The column. Every ball of it is thrown higher than the one before, and
+    // the fire goes on glowing in its folds until it is half way up.
+    for (let i=0;i<some(20);i++) {
+      const k = i/19, a = i*2.4, d = r*(.5-.22*k)*Math.sqrt(rand());
+      this.wait = .1+k*.62;
+      this.cloud(k < .62 ? 'air' : 'puff',x+Math.cos(a)*d,.8+k*2,z+Math.sin(a)*d*.7-.4,r*(.6+rand()*.22-.1*k),2.3+rand()*.8+k*1.1,soot[i%3],
+        { growth:r*(.6+.55*k), heat:k < .62 ? 1.16-1.15*k : 0, opacity:.96, vx:.5+(rand()-.5)*1.3, vy:5+k*21, vz:-.35+(rand()-.5)*.8, drag:1.2 });
+    }
+    // It opens where it comes to rest.
+    for (let i=0;i<some(7);i++) {
+      const a = i*.8976+rand()*.4;
+      this.wait = .85+rand()*.3;
+      this.cloud('puff',x+.6+Math.cos(a)*r*.4,R*1.35+rand()*1.6,z-.8+Math.sin(a)*r*.3,r*(.62+rand()*.2),2.6+rand()*.8,soot[i%2],{ growth:r*.85, opacity:.9, vx:.5+Math.cos(a)*r*.8, vz:Math.sin(a)*r*.5, vy:2.6, drag:1 });
+    }
+    // The dust it drives out along the ground.
+    for (let i=0;i<some(16);i++) {
+      const a = i*.3927+rand()*.3, u = Math.cos(a), v = Math.sin(a), f = R*(1.5+rand()*1.3);
+      this.wait = .05+rand()*.1;
+      this.cloud('puff',x+u*r*.9,.45,z+v*r*.9,r*(.3+rand()*.16),1.1+rand()*.8,wet ? STEAM : i%2 ? this.soil.dust : soot[2],{ growth:r*1.1, opacity:.4, from:.3, vx:u*f, vz:v*f, vy:.5+rand()*.8, drag:2.3 });
+    }
+    // What stood there goes off in its turn.
+    if (!wet) for (let i=0;i<some(5);i++) {
+      const a = rand()*6.283, d = R*(.3+rand()*.45), size = 1.3+rand()*1.1;
+      this.wait = .22+i*.17+rand()*.1;
+      const u = x+Math.cos(a)*d, v = z+Math.sin(a)*d;
+      this.boom(u,.5,v,size,{ dirt:0, heat:1.02, smoke:soot[i%2] });
+      this.cloud('dirt',u,.08,v-.3,size*1.7,1,earth,{ growth:size*.3 });
     }
     this.wait = 0;
     if (wet) {
-      this.spout(x,z,3.6);
-      for (let i=0;i<8;i++) { const a = i*.7854, d = R*(.4+(i%2)*.25); this.wait = .08+rand()*.2; this.spout(x+Math.cos(a)*d,z+Math.sin(a)*d,1.3+rand()*.8); }
+      this.spout(x,z,4.2);
+      for (let i=0;i<12;i++) { const a = i*.5236, d = R*(.35+(i%2)*.32); this.wait = .06+rand()*.24; this.spout(x+Math.cos(a)*d,z+Math.sin(a)*d,1.5+rand()*1.1); }
       this.wait = 0;
     } else {
-      this.lumps(x,.4,z,30,10,this.soil.dirt,this.soil.dust);
-      this.lumps(x,.4,z,14,15,0x4a4038,0x6d5d4e);
-      for (let i=0;i<5;i++) { const a = i*1.257+rand(), d = R*(.18+rand()*.42); this.wait = .25+rand()*.3; this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d,.7+rand()*.8,2+rand()*2); }
+      this.lumps(x,.4,z,some(38),11,this.soil.dirt,this.soil.dust);
+      this.lumps(x,.4,z,some(20),16,0x3d342d,0x5e5044);
+      this.debris.burst(x,.8,z,some(26),R*1.25,.26,this.base,some(9));
+      // Burning pieces come down all around and set fire to where they land.
+      for (let i=0;i<some(9);i++) {
+        const a = i*2.4+rand(), d = R*(.6+rand()*.75), t = .8+rand()*.95, u = Math.cos(a)*d, v = Math.sin(a)*d, drop = 14;
+        this.emit(HALO,x,.8,z,.75+rand()*.5,0,t,0xff8a2a,1,1,u/t,drop*t*.5,v/t,drop).life = t;
+        this.emit(SPARK,x,.8,z,.3+rand()*.16,0,t,0xffe2a0,1,1,u/t,drop*t*.5,v/t,drop);
+        this.wait = t;
+        this.blaze(x+u,.12,z+v,.35+rand()*.4,1+rand()*1.6);
+        this.cloud('hit',x+u,.1,z+v,.6+rand()*.4,.4,soot[2],{ heat:1.1 });
+        this.wait = 0;
+      }
+      for (let i=0;i<some(9);i++) { const a = i*2.4+rand()*.6, k = Math.sqrt(i/9), d = R*.52*k; this.wait = .25+rand()*.5; this.blaze(x+Math.cos(a)*d,.15,z+Math.sin(a)*d*.8,2.5-1.3*k+rand()*.6,5.5-2*k+rand()*2); }
+      this.wait = .5;
+      this.smoulder(x,z,r*.8,some(6));
       this.wait = 0;
-      this.smoulder(x,z,r*.7,3);
+      // Embers dance up in the heat.
+      for (let i=0;i<some(26);i++) {
+        const a = rand()*6.283, d = r*Math.sqrt(rand());
+        this.wait = .5+rand()*2.4;
+        this.emit(SPARK,x+Math.cos(a)*d,.5+rand()*2,z+Math.sin(a)*d,.09+rand()*.1,0,1.1+rand()*1.2,i%2 ? 0xffa03a : 0xffd27a,1,1,.6+(rand()-.5)*2.4,2.6+rand()*3.4,(rand()-.5)*1.6,-.4);
+      }
+      this.wait = 0;
     }
-    this.shock(.36);
+    this.shock(.62*(again ? .7 : 1));
+    this.tremor = Math.max(this.tremor,.2);
+  }
+  // The ground goes up around a great blast in a ragged crown: sheets of earth
+  // that lean outwards, those at the back first, so that the fire stays in
+  // front of them.
+  private crown(x: number, z: number, R: number, n: number, first: number, second: number) {
+    const rand = Math.random, turn = rand()*6.283, wait = this.wait;
+    for (let i=0;i<n;i++) {
+      const a = turn+(i+rand()*.5)/n*6.283, u = Math.cos(a), v = Math.sin(a), back = v < .2, far = R*(back ? .46 : .6);
+      this.wait = wait+(back ? .02 : .1)+rand()*.06;
+      this.cloud(i%3 ? 'dirt' : 'clods',x+u*far,.05,z+v*far*(back ? 1 : .9),R*(back ? .95 : .62)*(.8+rand()*.45),1.05+rand()*.4,i%2 ? first : second,
+        { growth:R*.2, spin:-u*(.42+rand()*.25), vx:u*R*.5, vz:v*R*.4, drag:1.6 });
+    }
+    this.wait = wait;
   }
   private pose = still();
   private spot: [number,number,number] = [0,0,0];
@@ -2287,7 +2358,9 @@ export class Effects {
 
   update(b: Battle, dt: number, delay: number, pitch: number,
     inView: (x: number, z: number) => boolean, sound: (e: Impact) => void) {
-    this.shake *= Math.exp(-(this.shake>.16 ? 6.5 : 11)*dt);
+    // After a great blast the ground goes on rumbling.
+    this.tremor *= Math.exp(-1.7*dt);
+    this.shake = Math.max(this.shake*Math.exp(-(this.shake>.16 ? 6.5 : 11)*dt),this.tremor > .02 ? this.tremor : 0);
     // What happens by itself, a building that is finished or a crate that comes
     // down, tells nothing in the fog. A shot gives away who fired it.
     const told = (e: Impact) => e.type === 'shot' || b.explored(e) && (e.type !== 'built' && (e.side !== GUARD || !!e.kind) || b.shows(e,e.side));
@@ -2361,7 +2434,7 @@ export class Effects {
   // One model at practice with no battlefield around it: the turntable of
   // the research screen.
   solo(a: Actor, shots: readonly Shot[], pulses: Battle['pulses'], events: Impact[], flights: readonly Flight[], now: number, dt: number, delay: number, edge: number) {
-    this.shake = 0;
+    this.shake = this.tremor = 0;
     for (const e of events) this.trigger(e);
     events.length = 0;
     this.beam(a,now,dt,1);

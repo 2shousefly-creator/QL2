@@ -101,10 +101,19 @@ Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như khô
 
 ## Phóng lạnh: tên lửa đạn đạo (V4.5)
 
-- Cái làm cảnh phóng ngầu là **nhịp nghỉ**: khí đẩy tên lửa ra khỏi ống, khói trắng bung sát đất, tên lửa treo gần như đứng yên khoảng 1,5 giây, rồi động cơ mới bùng lửa. Bỏ nhịp treo là thành tên lửa thường.
+- Cái làm cảnh phóng ngầu là **nhịp nghỉ**: khí đẩy tên lửa ra khỏi ống, khói trắng bung sát đất, tên lửa treo gần như đứng yên 0,7 giây (V4.5 là 1,43 giây, người dùng thấy lâu; `PAUSE` trong `ballistic.ts`), rồi động cơ mới bùng lửa. Bỏ nhịp treo là thành tên lửa thường.
 - Khói đẩy phải là khoảng 34 cụm to, mờ (0,3–0,4), rải theo góc vàng. Ít cụm mà đậm thì lộ ra từng đĩa tròn.
 - Vòng cảnh báo 3 giây cuối: vòng đỏ đập nhịp, thêm một vòng thứ hai khép dần vào tâm. Nhìn vòng khép là biết còn bao lâu, không cần đọc số.
 - Lửa nhiệt độ trên 1,2 ngả vàng xanh khi qua tone mapping; giữ quanh 1,1.
+
+## Vụ nổ lớn của tên lửa đạn đạo (V4.9)
+
+- `crater()` trong `effects.ts`. Bản V4.5 trông nhẹ vì hai lý do: khói màu be nhạt, và lửa lóa trắng thành một cục. Bản mới dùng **khói gần đen** sau lửa sáng: chính độ tương phản làm vụ nổ nặng.
+- Thứ tự: chớp rọi cả vùng → quả lửa vỡ ra nhiều phía, quả sau bị hất cao hơn → vành đất đá (`crown`) → 5 vụ nổ dây chuyền → mảnh cháy rơi xuống đốt chỗ nó rơi → cột khói đen có lửa trong nếp gấp → hố lửa cháy 5–7 giây.
+- Đất đá phải là sách `dirt`, `clods` (nằm đúng lớp với lửa). Dùng `CLOD`, `CLOUD` thì chúng vẽ đè lên lửa thành chùm chấm đen.
+- Vụ nổ nhỏ trong khói để `dirt:0`, nếu không quanh mỗi quả có một vòng đĩa bụi tròn.
+- `HALO` cam để lâu trên khói đen làm khói ngả xám trắng. Chỉ cho nó sống dưới 0,4 giây.
+- Rung kéo dài là `tremor`, tắt chậm hơn `shake`. Máy yếu giảm lớp khói theo `cataclysm.grade`; quả thứ hai của Dark Eagle chỉ vẽ 60%.
 
 ## Tự kiểm trước khi báo xong hiệu ứng
 

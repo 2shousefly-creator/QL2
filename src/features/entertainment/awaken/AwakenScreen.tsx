@@ -311,7 +311,8 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const message = incoming?.cast ? '⚠ ' + incoming.spec.name + ' · ' + Math.ceil(incoming.cast.end - b.time) + 's' :
     cmd.mode === 'box' && cmd.filling == null ? 'Kéo khung quanh quân cần chọn' :
     cmd.mode === 'global' || cmd.mode === 'rally' ? 'Chạm nơi tập kết' :
-    cmd.mode === 'mine' ? cmd.chargeHint : 
+    cmd.mode === 'mine' ? cmd.chargeHint :
+    cmd.mode === 'patrol' ? 'Chạm 1–4 điểm tuần tra' :
     b.alertUntil > b.time ? b.alert : '';
   const journey = journeyOf(b.setup.faction), next = journey.missions[plan.index+1];
   const promoted = report && report.after > report.before;
