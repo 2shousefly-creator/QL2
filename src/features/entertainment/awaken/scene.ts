@@ -18,6 +18,7 @@ import { sliding } from './shockwave';
 import { Squall } from './squall';
 import { Wasteland, smooth } from './wasteland';
 import { Emphasis, armyOf } from './emphasis';
+import { melting } from './camouflage';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { Sheaths } from './sheath';
@@ -69,7 +70,7 @@ const WELD = { kc: new T.Color(1,.44,.1), ld: new T.Color(.16,.7,1) };
 const drab = new T.Color(1.2,1.18,1.1);
 // Late afternoon sun over the camera's left shoulder, so the faces turned to
 // the player are the lit ones and shadows fall away behind each unit.
-const UP = new T.Vector3(0,1,0);
+const UP = new T.Vector3(0,1,0), LEVEL = new T.Quaternion();
 const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
 const SUNWARD = new T.Vector3(SUN_X,SUN_Y,SUN_Z).normalize();
 // How far past the edges of the picture shadows are worked out. Tall things
@@ -290,7 +291,7 @@ export class Battlefield {
     paint.envMap = this.sky.texture;
     paint.envMapIntensity = .42;
     if (SPECS[kind].speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
-    return paint;
+    return SPECS[kind].camo ? melting(paint,this.landscape.ground) : paint;
   }
   // The same model for those who are fading out of sight or into it.
   private veil(kind: Kind, side: Side, faction: Faction) {
@@ -365,7 +366,7 @@ export class Battlefield {
       hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;
     let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+sag+.16;
     // Vehicles lean with the slope they stand on.
-    const grade = spec.speed && !walking && !ship && !air && a.ground > .02;
+    const grade = spec.speed && !ship && !air && a.ground > .02;
     if (spec.speed && !ship) y += a.oldGround+(a.ground-a.oldGround)*alpha-a.ground;
     let tall = 1, swell = 1;
     if (spec.size) {
@@ -395,13 +396,18 @@ export class Battlefield {
     puppet.arm.write(this.bones.buffer,base);
     m.position.set(x,y,z);
     m.rotation.set(0,heading,spec.size && death ? .1*death*(a.id%2 ? 1 : -1) : 0);
-    if (grade) {
+    if (grade && (!walking || memo.prone)) {
       const {field,slope} = this, d = Math.max(.5,a.box.length*.6);
       slope.set(field.height(x-d,z)-field.height(x+d,z),2*d,field.height(x,z-d)-field.height(x,z+d)).normalize();
       // The rim of the top must not tip anybody over.
       slope.y = Math.max(slope.y,.9);
-      m.quaternion.premultiply(this.tilt.setFromUnitVectors(UP,slope.normalize()));
+      this.tilt.setFromUnitVectors(UP,slope.normalize());
+      // Men stand upright on any slope and lie flat on it.
+      if (walking) this.tilt.slerp(LEVEL,1-memo.prone);
+      m.quaternion.premultiply(this.tilt);
     }
+    // Pressed into the grass or the snow.
+    if (memo.prone) m.position.y -= .07*memo.prone*fit;
     if (a.shove && !frozen && !dying && !spec.size) this.buffet(a,a.shove,now,fit);
     m.scale.set(fit*swell,spec.size ? tall : fit,fit*swell);
     m.updateMatrix();
@@ -426,7 +432,7 @@ export class Battlefield {
     const coat = frozen || dying ? undefined : this.vfx.coat(a);
     if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id,(spec.size ? a.radius*1.5 : a.box.bound*1.45*fit)+spec.height*.35*fit+.6);
     if (this.chosen.has(a) && !dying) this.emphasis.circle(x,air ? y-(a.landed ? .24 : .42) : ship ? this.landscape.sea+.05 : a.ground+.172,z,Math.max(.62,fit*(a.box.bound*.6+a.box.width*.5)));
-    if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2,a.ground);
+    if (spec.speed && !dying && !air && !disguised) this.emphasis.mark(x,z,fit*a.box.bound*1.2*(1-memo.prone),a.ground);
   }
 
   // Caught by a shock wave. Men are thrown on their backs and get up again,

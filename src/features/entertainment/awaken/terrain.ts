@@ -2,6 +2,7 @@ import * as T from 'three';
 import { X, Z, SITE_RADIUS } from './arsenal';
 import { LOOKS, glsl, type Look, type Rgb } from './biomes';
 import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type Mound } from './fields';
+import type { Ground } from './camouflage';
 import { detailed } from './rig';
 import type { Ruins } from './skins';
 import { timber, truss } from './scenery';
@@ -133,42 +134,9 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
       ...shared, guide:{value:guide}, field:{value:image(nature.field,true)},
       track:{value:image(nature.track,true)}, grove:{value:image(nature.grove,true)},
   };
-  // Hills wear the same ground, broken open to the rock where it is steep.
-  const paint = (hill: boolean) => new T.ShaderMaterial({
-    defines: hill ? { HILL:'' } : {},
-    uniforms,
-    vertexShader: fogVertex + `
-      varying vec2 sheet;
-      #ifdef HILL
-        varying vec3 slant;
-        varying float high;
-      #endif
-      void main(){
-        #ifdef HILL
-          slant=normal;
-          high=position.y;
-        #endif
-        sheet=uv;
-        mapXZ=position.xz;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader: fogFragment + `
-      varying vec2 sheet;
-      #ifdef HILL
-        varying vec3 slant;
-        varying float high;
-        uniform sampler2D noise;
-        // Ledges, upright cracks and broken faces of a rock wall.
-        float crag(vec2 q){
-          float crack=abs(texture2D(noise,q/vec2(4.6,17.)).g-.5)*2.;
-          return texture2D(noise,q/vec2(23.,5.2)).r*1.5+smoothstep(0.,.2,crack)*.5+texture2D(noise,q/3.4).b*.7;
-        }
-        uniform sampler2D guide,field,track,grove;
-      #else
-        uniform sampler2D guide,field,track,grove,noise;
-      #endif
-      void main(){
-        vec2 p=vec2(mapXZ.x,-mapXZ.y);
+  // Everything up to the light. Also what men in camouflage take on, see
+  // camouflage.ts.
+  const turf = `vec2 p=vec2(mapXZ.x,-mapXZ.y);
         vec3 wide=texture2D(noise,p/61.).rgb, close=texture2D(noise,p/9.7+.3).rgb;
         // Bend the painted patches out of shape, but keep shadows in place.
         vec2 bend=(texture2D(noise,p/14.3).gb-.5)*vec2(${(4.6/(EXTENT*2)).toFixed(5)},${(4.6/(DEPTH*2)).toFixed(5)});
@@ -204,7 +172,43 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         // Grass thins out before the earth is quite bare.
         c=mix(c,c*${glsl(thin)},smoothstep(.12,.5,plan.r+fray*.5)*.55);
         c=mix(c,earth,bare*(1.-.35*wood));
-        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;
+        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;`, bask = `c*=${glsl(glow)}*mix(vec3(1.),${glsl(shade)},min(.96,plan.b*1.3));`;
+  // Hills wear the same ground, broken open to the rock where it is steep.
+  const paint = (hill: boolean) => new T.ShaderMaterial({
+    defines: hill ? { HILL:'' } : {},
+    uniforms,
+    vertexShader: fogVertex + `
+      varying vec2 sheet;
+      #ifdef HILL
+        varying vec3 slant;
+        varying float high;
+      #endif
+      void main(){
+        #ifdef HILL
+          slant=normal;
+          high=position.y;
+        #endif
+        sheet=uv;
+        mapXZ=position.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: fogFragment + `
+      varying vec2 sheet;
+      #ifdef HILL
+        varying vec3 slant;
+        varying float high;
+        uniform sampler2D noise;
+        // Ledges, upright cracks and broken faces of a rock wall.
+        float crag(vec2 q){
+          float crack=abs(texture2D(noise,q/vec2(4.6,17.)).g-.5)*2.;
+          return texture2D(noise,q/vec2(23.,5.2)).r*1.5+smoothstep(0.,.2,crack)*.5+texture2D(noise,q/3.4).b*.7;
+        }
+        uniform sampler2D guide,field,track,grove;
+      #else
+        uniform sampler2D guide,field,track,grove,noise;
+      #endif
+      void main(){
+        ${turf}
         #ifdef HILL
           vec3 n=normalize(slant);
           float sheer=smoothstep(.14,.34,1.-n.y+(close.g-.5)*.16+(tussock.r-.5)*.1);
@@ -223,12 +227,13 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
           c*=1.+.3*sheer*smoothstep(${(MOUND_HEIGHT*.72).toFixed(2)},${MOUND_HEIGHT.toFixed(2)},high);
           c*=.3+.7*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45);
         #endif
-        c*=${glsl(glow)}*mix(vec3(1.),${glsl(shade)},min(.96,plan.b*1.3));
+        ${bask}
         gl_FragColor=vec4(veil(c),1.);
         #include <colorspace_fragment>
       }`,
   });
-  return { flat:paint(false), hill:paint(true) };
+  const below = `vec2 sheet=vec2(mapXZ.x/${(EXTENT*2).toFixed(1)}+.5,.5-mapXZ.y/${(DEPTH*2).toFixed(1)});\n${turf}\n${bask}`;
+  return { flat:paint(false), hill:paint(true), ground:{ uniforms, paint:below } };
 }
 
 // The raised ground of one hill. Its sides are rougher to look at than the
@@ -569,6 +574,8 @@ export class Canyon {
   readonly shared: Shared;
   // The photographed earth of this country.
   readonly track: T.Texture;
+  // The paint of the floor, for whoever wants to look like it.
+  readonly ground: Ground;
   // Height of the surface that ships float on.
   readonly sea = SEA_LEVEL;
   // The surfaces of hills one can climb, for whatever is cast on them.
@@ -595,6 +602,7 @@ export class Canyon {
     const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor,look.light.glow);
     this.guide = floor.flat.uniforms.guide.value;
     this.track = floor.flat.uniforms.track.value;
+    this.ground = { ...floor.ground, sun:look.light.power*.687/Math.PI, biome:field.biome };
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
     this.hills = field.mounds.map(m => complete(knoll(field,m)));
     // Their shadow has a material of its own. In the one that three.js shares out,

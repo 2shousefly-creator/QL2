@@ -15,12 +15,14 @@ export const memory = () => ({
   at: -1, x: 0, z: 0, yaw: 0, facing: 0, speed: 0, accel: 0, turn: 0, left: 0, right: 0, cycle: 0,
   run: 0, aimed: 0, dig: 0, tip: 0, open: 0, depth: 0, lift: 0, low: 0, still: 0, pitch: 0, pitching: 0, roll: 0, rolling: 0,
   fired: [0, 0, 0], shots: [0, 1, 2].map(() => new Float64Array(LOG).fill(-1e3)), rings: [0, 0, 0], tilts: [0, 0, 0],
-  doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, work: 0, rise: 0, wet: 0, dish: 0, drone: 0, eye: 0,
+  doors: [Math.PI / 2, -Math.PI / 2], spin: 0, loaded: 1, tilt: 0, mast: 0, work: 0, rise: 0, wet: 0, dish: 0, drone: 0, eye: 0, prone: 0,
   rest: 0, act: 0, acting: 0, played: 0, hang: 0, land: 9, trail: 0,
   // On the turntable: how far each missile has come out of its tube.
   flown: undefined as number[] | undefined,
 });
 export type Memory = ReturnType<typeof memory>;
+// Whoever can melt into any ground lies down flat to do so.
+const lies = (a: Actor) => !!a.spec.camo && (a.camo || a.hidden) && !a.moving && !a.rope && !a.wading && !a.digs.length;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const towards = (from: number, to: number, dt: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate));
@@ -96,6 +98,7 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
     m.run = Number(a.moving); m.aimed = Number(!!a.target); m.dig = Number(a.digging > 0); m.fired[0] = a.fired;
     for (const [i, kit] of kits.entries()) { m.fired[i + 1] = kit.fired; m.rings[i + 1] = kit.turn; m.tilts[i + 1] = climb(a, i + 1); }
     m.depth = Number(a.hidden); m.lift = a.posture; m.tilt = tilt(a, f.now); m.wet = Number(a.wading); m.still = m.low = m.drone = 0;
+    m.prone = Number(lies(a));
     m.open = Number(a.kind === 'c4isr' && !a.moving);
     return 0;
   }
@@ -148,6 +151,8 @@ function observe(m: Memory, a: Actor, x: number, z: number, f: Frame) {
   m.still = a.moving ? 0 : m.still + dt;
   const kneels = (a.kind === 'rifleman' || a.kind === 'marine') && a.id % 2 === 1 && !!a.target && m.still > .5;
   m.low = clamp(m.low + (kneels ? dt / .6 : -dt / (a.moving ? .25 : .5)), 0, 1);
+  // Down without haste, up in no time.
+  m.prone = clamp(m.prone + (lies(a) && !f.dying ? dt / 1.15 : -dt / .5), 0, 1);
   // Seconds he has had nothing to do, and how far he is into passing the time.
   // Whoever hides or lies camouflaged keeps still.
   const idle = !a.spec.group && !a.moving && !engaged && !a.hidden && !a.camo && !a.wading && !a.rope && !a.digs.length && a.posture < .02 && !a.hit && !f.dying;
@@ -249,6 +254,13 @@ const STYLES: Partial<Record<Kind, Style>> = { b41: launcher, javelin: launcher,
 const DIG = stance({ hip: [-.41, -.06, .5, 0, 0], chest: [.62, 0, 0], left: [.15, .13, -.46, 1.2], right: [-.15, .13, -.44, 1.2],
   knees: [.15, -1, .6, -.15, -1, .6], head: [.75, 0], gun: [.02, .78, -.24, -.35, 1.3, 0], hands: [1, .13, .1, .5, 1, -.13, .1, .5] });
 const DIGGING: Track = [[.45, DIP], [1, DIG]];
+// Flat on his belly behind the weapon, legs apart and heels down: from a knee
+// and one hand on the ground to his full length.
+const PRONE: Track = [[.3, DIP],
+  [.62, stance({ hip: [-.42, -.12, 1.02, -.12, 0], chest: [.1, 0, 0], left: [.2, .1, -.42, 1.1], right: [-.2, .1, -.62, 1.25],
+    knees: [.35, -.6, .8, -.35, -.6, .8], head: [.25, 0], gun: [-.1, .3, .6, .1, .1, 0], hands: [1, .24, .06, .55, 0, 0, 0, 0] })],
+  [1, stance({ hip: [-.645, -.14, 1.52, -.06, 0], chest: [-.16, .04, 0], left: [.17, .06, -.86, 1.45], right: [-.34, .06, -.62, 1.4],
+    knees: [.7, -.4, 0, -1, -.05, .3], head: [.62, .04], gun: [-.09, .15, .72, 0, .03, 0] })]];
 // In deep water a man slings his weapon across his back and swims the crawl:
 // flat on the surface, one arm reaching over the water while the other pulls
 // below it. Where he stops he treads water upright and sculls with both hands.
@@ -372,6 +384,7 @@ class Soldier {
       blend(p, style === launcher && act.tube ? act.tube : act.pose, m.acting);
       act.move(p, m.acting, m.played);
     }
+    follow(p, PRONE, m.prone > .995 ? 1 : m.prone);
     const w = ease(m.wet), swims = w * m.run, stroke = t * 5.4;
     if (w > 0) {
       const beat = t * 13, tread = w * (1 - m.run), pull = t * 3.4;
@@ -421,7 +434,7 @@ class Soldier {
     let turned = twist * (1 - m.dig) * (1 - w) * (1 - m.hang);
     // The weapon swings up or down about the shoulder and the back leans
     // after it, so the muzzle looks straight at the target.
-    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (1 - w) * (1 - m.hang) * (f.dying ? 0 : 1);
+    const up = clamp(m.tilt, -.5, 1.05) * m.aimed * (1 - m.dig) * (1 - w) * (1 - m.hang) * (1 - m.prone) * (f.dying ? 0 : 1);
     if (up) {
       const pivot = 1.18 + p[HIP], high = p[GUN + 1] - pivot, ahead = p[GUN + 2] - p[HIP + 1], sin = Math.sin(up), cos = Math.cos(up);
       p[GUN + 1] = pivot + high * cos + ahead * sin;
@@ -453,9 +466,11 @@ class Soldier {
       const q = HANDS + i * 4, free = p[q], grip = i ? this.gripR : this.gripL, side = i ? -1 : 1;
       if (free < 1) arm.spot(grip, at); else at[0] = at[1] = at[2] = 0;
       const x = mix(at[0], p[q + 1] * k, free), y = mix(at[1], p[q + 2] * k, free), z = mix(at[2], p[q + 3] * k, free);
-      arm.reach(limb, x, y, z, side * .75, mix(-.8, .9, swims), -.45, at);
+      arm.reach(limb, x, y, z, side * .75, mix(mix(-.8, .9, swims), .12, m.prone), -.45, at);
       arm.put(this.hands[i], at[0], at[1], at[2], p[GUN + 3] * (1 - free) + free, (p[GUN + 4] + turned) * (1 - free));
     }
+    const melt = ease(m.prone);
+    if (melt) for (let i = 0; i < arm.rig.bones.length; i++) arm.raise(i, melt, 0);
     if (this.mine >= 0) { if (m.dig > .5) arm.put(this.mine, 0, .06, .5 * k + hip[2]); else arm.hide(this.mine); }
     if (this.round >= 0 && m.loaded < .98) arm.set(this.round, 0, 0, 0, 0, 0, 0, Math.max(.001, m.loaded));
   }

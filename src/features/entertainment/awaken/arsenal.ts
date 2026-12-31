@@ -320,7 +320,7 @@ export const SPECS: Record<Kind, Profile> = {
     padding('Javelin'),
     ['Bộc Phá','Mang 3 khối, 18 giây có thêm 1. Chạm nút rồi chọn xe, công trình địch để áp sát đặt nổ, hoặc chọn bãi đất trống để chôn mìn chống xe. Mỗi khối 1.500 sát thương, xuyên 40% giáp.'],
     ['Bơi Lặn','Bơi qua sông biển với 75% tốc độ. Đang bơi thì không bắn được.'],
-    ['Ngụy Trang','Đứng yên 3 giây ở bất kỳ đâu thì hòa vào môi trường, địch nhìn thẳng tới cũng không thấy. Chỉ máy quét hồng ngoại soi ra được. Mất khi di chuyển, nổ súng hoặc bị quét trúng.'],
+    ['Ngụy Trang','Đứng yên 3 giây ở bất kỳ đâu thì nằm xuống, hòa vào nền đất, địch đứng sát bên cũng không thấy. Chỉ máy quét hồng ngoại của Đặc Nhiệm, JLTV và Apache soi ra được. Mất khi di chuyển, nổ súng hoặc bị quét trúng.'],
     ['Luồn Rừng','Băng qua rừng. Ẩn trong rừng sau 4 giây ngừng bắn. Súng giảm thanh nên bắn xong lộ mặt rất ngắn.'], THICKET),
   xtc02: troop('Xe Thiết Giáp XTC-02','XTC-02','Thiết giáp lội nước','kc',3,'burst','Súng máy hạng nặng 12,7 mm',135,2,11,
     [1320,34,20,7.9,320,0,78,1], { swim:.7, pierce:.1 },
