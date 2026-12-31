@@ -96,6 +96,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - **Model ít tam giác** (`models/lean.bin`): chỉ là các danh sách tam giác khác trên cùng bộ đỉnh. `detail` trong `rig.ts` chọn bản nào lệch chưa tới một điểm ảnh, nên mắt không phân biệt được. Model sửa mà quên sinh lại file này thì game tự dùng bản đầy đủ cho model đó, vẫn đúng nhưng nặng hơn.
 - **Không được để máy chuẩn bị shader giữa trận** (hình đứng một nhịp): `rehearse` trong `scene.ts` vẽ thử mọi thứ một lần lúc tải, `kindle()` vẽ một khung trống trước khung đầu để bóng nắng được chuẩn bị với đúng số đèn. Thêm vật liệu, hiệu ứng mới thì cho nó góp mặt ở đó. Số đèn trong cảnh không được đổi giữa trận.
 - Vật liệu đổ bóng mặc định của three.js dùng chung, lúc có ảnh lúc không thì phải dựng lại giữa trận: đồi có `customDepthMaterial` riêng (`terrain.ts`).
+- **Sân khấu ở bảng nâng cấp** (`showroom.ts`) bắn bằng chính code của trận, trên một trận giả (`range`) không được kiểm tra kiểu. Code bắn đạn cần thêm gì ở `Battle` thì phải thêm vào `range`: V4.7 và V5.0 quên nên khai hỏa là hình đứng. Giờ lỗi ở đó chỉ làm quân ngừng bắn và ghi ra console. Sửa `combat.ts` xong thì mở bảng nâng cấp xem vài quân bắn.
 - `handOver()` (`skins.ts`) bỏ ảnh và đỉnh của model khỏi RAM sau khi đưa cho card đồ họa, `renewSkins()` tải lại từ kho của trình duyệt sau trận. Cần đọc đỉnh của model lúc đang đánh thì phải lấy trước bước này.
 
 ## Danh sách quân theo ô (slot)

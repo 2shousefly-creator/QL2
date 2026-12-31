@@ -135,9 +135,15 @@ export class Showroom {
   private lead = 0;
   // How far the main weapon has come round from the bow.
   private swing = 0;
-  private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], pulses: [] as Battle['pulses'], effects: [] as Impact[], flights: [] as Flight[], actors: [] as Actor[],
-    lit: () => true, explored: () => true, sight: { trace: () => null, eyes: () => 1 },
+  // As much of a battle as firing asks for. Nothing checks that it is all here:
+  // whatever new in combat.ts a round needs of a battle has to be added.
+  private range = { time: 0, tick: 0, winner: null, shots: [] as Shot[], pulses: [] as Battle['pulses'], effects: [] as Impact[], flights: [] as Flight[], actors: [] as Actor[], mines: [],
+    lit: () => true, explored: () => true, glimpsed: () => true, charted: () => true, tip: () => undefined, scouts: [0,1].map(() => ({ state: () => 0 })),
+    sight: { trace: () => null, eyes: () => 1, bars: () => 1, open: () => true }, land: { batter: () => undefined, inForest: () => false },
     field: { height: () => 0, afloat: () => false, bank: () => 0 } } as unknown as Battle;
+  // Something has gone wrong with its weapons. It only drives from then on, as
+  // one that stands still looks like a game that has crashed.
+  private jammed = false;
   private turn = .62;
   private held = false;
   private idleAt = 0;
@@ -222,6 +228,7 @@ export class Showroom {
       return;
     }
     this.wanted = name;
+    this.jammed = false;
     const skin = await loadSkin(kind,faction);
     if (this.wanted !== name) return;
     this.clear();
@@ -231,9 +238,13 @@ export class Showroom {
     this.next = this.lead = this.swing = 0;
     this.smoke.scale.setScalar(this.model.scale);
     this.frameUp();
-    this.range.shots.length = this.range.pulses.length = this.range.effects.length = this.range.flights.length = 0;
-    this.vfx?.clear();
+    this.quiet();
     this.flash = .7;
+  }
+  private quiet() {
+    const {range} = this;
+    range.shots.length = range.pulses.length = range.effects.length = range.flights.length = 0;
+    this.vfx?.clear();
   }
 
   private build(kind: Kind, faction: Faction, spec: Profile, skin: Skin): Model {
@@ -271,9 +282,9 @@ export class Showroom {
 
   private act(dt: number) {
     const { actor: a, memory: m } = this.model!, { spec } = a, moves = !!spec.speed;
-    if (spec.launcher) return this.salvo(a,m,dt);
+    if (spec.launcher && !this.jammed) return this.salvo(a,m,dt);
     const round = REST+DRIVE+SHOOT+(spec.brace || 0), t = this.cycle = (this.cycle+dt)%round;
-    const driving = moves && t > REST && t < REST+DRIVE, shooting = !!spec.gun && a.kind !== 'super' && t > REST+DRIVE;
+    const driving = moves && t > REST && t < REST+DRIVE, shooting = !!spec.gun && a.kind !== 'super' && !this.jammed && t > REST+DRIVE;
     a.moving = driving;
     if (driving) this.road += Math.min(spec.speed,5)*dt;
     if (!shooting) { a.target = null; this.next = 0; }
@@ -362,8 +373,7 @@ export class Showroom {
     a.yaw = this.turn;
     a.aim = this.turn+this.swing;
     a.landed = true;
-    act();
-    Object.assign(a,{x,z,yaw,aim,landed});
+    try { act(); } finally { Object.assign(a,{x,z,yaw,aim,landed}); }
   }
 
   // One pull of a trigger, at a target beyond the edge of the stage.
@@ -407,7 +417,11 @@ export class Showroom {
     paint.uniforms.clock.value = this.clock;
     this.flash = Math.max(0,this.flash-dt*1.5);
     wave.value = this.flash > 0 ? 1-this.flash*.8 : 1;
-    if (this.model) this.draw(dt);
+    if (this.model) try { this.draw(dt); } catch (error) {
+      if (!this.jammed) console.error(error);
+      this.jammed = true;
+      this.quiet();
+    }
     this.renderer.render(this.scene,this.camera);
   }
 

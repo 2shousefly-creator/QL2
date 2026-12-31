@@ -4,7 +4,7 @@ export const ENTERTAINMENT_GAMES: readonly EntertainmentGameMeta[] = [
   {
     id: "awaken",
     title: "Mật Lệnh 317",
-    subtitle: "Chiến thuật thời gian thực · V5.0",
+    subtitle: "Chiến thuật thời gian thực · V5.0.1",
     description: "Chọn Kháng Chiến hoặc Liên Đoàn, qua 100 nhiệm vụ mỗi phe để tìm ra kẻ đã phát đi Mật lệnh 317.",
     status: "available",
     badge: "Mới",
