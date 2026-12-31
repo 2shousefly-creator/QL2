@@ -64,7 +64,7 @@ Bản đang chạy trên production: **V5.2.1** (giàn giáo Xưởng Máy Bay k
 
 - Chưa kiểm tra được trên điện thoại thật và trên site thật; từ phiên cloud chỉ chơi được bản build cục bộ.
 - Chưa đo bằng trận mô phỏng xem nửa cuối chiến dịch khó lên bao nhiêu từ V5.1, khi bot có nhiều điểm hơn.
-- Trailer: đang làm bản 2 theo góp ý của người dùng. File quay nằm ngoài repo; yêu cầu ở mục Trailer trong `quyet-dinh.md`.
+- Trailer: bản 2 (110 giây) đã gửi, chờ người dùng góp ý. File quay nằm ngoài repo; yêu cầu ở mục Trailer trong `quyet-dinh.md`.
 - Đề xuất đơn vị bậc 3 mới cho hai phe đang **tạm dừng**, người dùng chưa duyệt. Đừng làm.
 - Bot chỉ mua được xe bậc 3 khi có HQ 4, thường sau phút 10, nên ở trận ngắn người chơi ít gặp Scud-B hay Dark Eagle của địch.
 - Màn hộ tống (`escort`) khó: con bot chơi thử không biết bảo vệ đoàn xe nên hay thua. Chưa kết luận được là khó quá mức với người chơi. V4.7 đã vẽ sẵn lộ trình cho dễ hơn.
