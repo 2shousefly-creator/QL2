@@ -1,8 +1,10 @@
 # Awaken – dựng model, hình ảnh và hiệu ứng
 
-Mọi thứ do script tự dựng, không tải model có sẵn. Script nằm trong `art/awaken`, kết quả trong `public/games/awaken`. Công cụ **không** phải dependency của repo; mỗi phiên cài lại vào thư mục nháp `$S`.
+Mọi thứ do script tự dựng, không tải model có sẵn. Script nằm trong `art/awaken`, kết quả trong `public/games/awaken`. Công cụ **không** phải dependency của repo.
 
 ## Cài công cụ
+
+Môi trường cloud "QL2 - Quân Lộ" có script tự cài sẵn vào `/opt/ql2`: `bv` (Blender), `gt` (gltf-transform), `nguoi/package/assets` (dữ liệu khuôn mặt). Có thư mục đó thì đứng ở thư mục nháp chạy `ln -s /opt/ql2/bv $S/bv; ln -s /opt/ql2/gt $S/gt`, rồi dùng các lệnh bên dưới như thường. Chưa có thì cài tay:
 
 ```bash
 python3.13 -m venv $S/bv && $S/bv/bin/pip install -q bpy==5.3.1 numpy pillow scipy numba
