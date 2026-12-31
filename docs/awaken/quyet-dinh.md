@@ -244,3 +244,11 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.
 - Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.
 - Rễ cây cổ thụ phải cắm vào đất, có cỏ và mùn quanh gốc.
+
+## Trailer
+
+- 90 giây, ngang, không lời đọc, chỉ vài chữ ngắn dễ hiểu với người chưa chơi. Hình là gameplay thật.
+- **Giữ góc máy cao từ trên xuống như lúc chơi**, chỉ lia và zoom. Góc thấp kiểu điện ảnh đã thử và bị chê xấu.
+- Khung hình phải đông và thật: quay từ trận mô phỏng có đủ hai căn cứ, không để một đơn vị nằm lẻ loi.
+- **Đúng luật quân số**: không phe nào vượt trần QS, xe, tàu và máy bay giới hạn 1 chiếc thì chỉ có 1.
+- Chỉ quay trên bản sao, không sửa game để phục vụ trailer.
