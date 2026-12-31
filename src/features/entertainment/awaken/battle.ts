@@ -30,7 +30,7 @@ import { advanceWaves, type Wave } from './shockwave';
 import { advancePulses, catches, shield, type Pulse } from './electronics';
 import { abandon, advanceFlights, type Flight } from './launcher';
 import {
-  FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, bared, cloaked, combatState, destroy, discovery, fire, fixed, flat, pick, plant, promote, raise, rangeOf, suppress, swims, under,
+  FLAT, STURDY, blended, advanceBurn, advanceCombat, advanceMines, advanceShots, arcOf, bared, cloaked, combatState, destroy, discovery, fire, fixed, flat, letGo, pick, plant, promote, raise, rangeOf, suppress, swims, under,
   type CombatState, type Mine,
 } from './combat';
 
@@ -60,6 +60,8 @@ export const PEACE_TIME = 6;
 export const repairWait = (a: Actor, time: number) => Math.max(0,Math.ceil(a.lastHit+PEACE_TIME-time-1e-6));
 // Seconds a gun stays on a target that has just gone behind something.
 const HOLD = .35;
+// Longer than any wreck lies about and any round is in the air.
+const GONE = 30;
 // How far a unit walks for a clear shot, and how many looks round the whole
 // field affords in one step.
 const DETOURS = [1.6,3,4.6,6.6,9,12], SEARCHES = 3;
@@ -725,7 +727,7 @@ export class Battle {
     this.grid.wreck(a,0);
     this.armies[0].losses--;
     this.tally.ruins--;
-    this.actors = this.actors.filter(alive);
+    this.clearAway();
     this.energize();
     this.obstacles();
     this.updateVision();
@@ -738,6 +740,19 @@ export class Battle {
     if (this.armies[a.side].cash < REPAIR_COST) return 'Thiếu tiếp tế';
     a.repairing = true;
     return '';
+  }
+
+  // The dead leave the field at once, and memory a while later.
+  private fallen: { a: Actor; at: number }[] = [];
+  private clearAway() {
+    for (const a of this.actors) if (!alive(a)) for (const u of [a,...a.cargo]) { letGo(u,false); this.fallen.push({ a:u, at:this.time }); }
+    this.actors = this.actors.filter(alive);
+  }
+  private forget() {
+    const {fallen} = this;
+    let n = 0;
+    while (n < fallen.length && this.time-fallen[n].at > GONE) letGo(fallen[n++].a,true);
+    if (n) fallen.splice(0,n);
   }
 
   private recover(a: Actor) {
@@ -1859,14 +1874,14 @@ export class Battle {
     if (!this.secured && this.winner == null) this.drops?.step();
     this.supplies.part();
     if (this.tick % 6 === 0) judge(this,6*STEP);
-    if (this.tick % 30 === 0) watch(this);
+    if (this.tick % 30 === 0) { watch(this); this.forget(); }
     let dead = false, changed = false;
     for (const a of this.actors) if (!alive(a)) {
       dead = true;
       if (!a.spec.speed) changed = true;
     }
     if (dead) {
-      this.actors = this.actors.filter(alive);
+      this.clearAway();
       // The dark closes in on a fallen soldier within a fifth of a second.
       if (changed) this.updateVision();
     }

@@ -9,7 +9,8 @@ export const DARK = 0, REMEMBERED = 102, LIT = 255;
 
 export class Recon {
   readonly mask = new Uint8Array(FOG_W*FOG_H);
-  private words = new Uint32Array(this.mask.buffer);
+  // The same, four samples at a time.
+  readonly words = new Uint32Array(this.mask.buffer);
   readonly buildings = new Map<number, {actor: Actor; time: number}>();
   version = 0;
 

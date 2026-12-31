@@ -3,7 +3,7 @@ import { alive, demandOf, type Actor, type Battle, type Relay, type Setup, type 
 import type { Plot } from './enemy';
 import { EDITION, LENGTH } from './campaign';
 import { profile } from './career';
-import { laterState, outgrow, promote, sturdy } from './combat';
+import { laterState, letGo, outgrow, promote, sturdy } from './combat';
 
 // A paused match as plain JSON. Actors point at each other, so every link is
 // written as an index. Profiles are left out and rebuilt from the research,
@@ -31,9 +31,13 @@ export type Frozen = {
 const plain = ['time','serial','tick','captured','globalRally','tours','score','secured','tally','grant','armies'] as const;
 
 function squeeze(mask: Uint8Array) {
-  const runs: string[] = [];
+  const runs: string[] = [], words = new Uint32Array(mask.buffer,mask.byteOffset,mask.length >> 2);
   for (let i=0;i<mask.length;) {
-    let j = i;
+    // Long runs are walked four samples at a time.
+    const four = mask[i]*0x01010101;
+    let j = i+1;
+    while (j&3 && j < mask.length && mask[j] === mask[i]) j++;
+    if (!(j&3)) while (j>>2 < words.length && words[j>>2] === four) j += 4;
     while (j < mask.length && mask[j] === mask[i]) j++;
     runs.push(mask[i].toString(36)+'.'+(j-i).toString(36));
     i = j;
@@ -65,9 +69,17 @@ export function freeze(b: Battle): Frozen {
     if (camp >= 0) return { $c: camp };
     return Array.isArray(v) ? v.map(pack) : fields(v);
   };
-  const fields = (v: object, skip: readonly string[] = []): Fields =>
-    Object.fromEntries(Object.entries(v).filter(([key,value]) => !skip.includes(key) && value !== undefined)
-      .map(([key,value]) => [key,pack(value)]));
+  // Written out by hand: this runs in the middle of the fighting, for every unit
+  // at once, and the picture has to wait for it.
+  const fields = (v: object, skip: readonly string[] = []): Fields => {
+    const out: Fields = {};
+    for (const key of Object.keys(v)) {
+      const value = (v as Record<string, unknown>)[key];
+      if (value === undefined || skip.length && skip.includes(key)) continue;
+      out[key] = typeof value === 'number' && Number.isFinite(value) ? Math.round(value*1e4)/1e4 : typeof value === 'boolean' || typeof value === 'string' ? value : pack(value);
+    }
+    return out;
+  };
   const field = b.actors.map(ref);
   const frozen: Frozen = {
     version: 1, sturdy: true, whole: true, setup: b.setup, actors: [], field, hqs: b.hqs.map(a => a && ref(a)), prize: b.prize && ref(b.prize),
@@ -131,6 +143,8 @@ export function thaw(b: Battle, f: Frozen) {
   if (b.drops && f.drops) { fill(b.drops.state,f.drops); b.grid.keep(b.drops.spot); }
   if (b.task && f.task) fill(b.task.state,f.task);
   f.fog.forEach((text,i) => unsqueeze(text,b.scouts[i].mask));
+  // Saved before the fallen let go of each other.
+  for (const a of actors) if (!alive(a) && !b.actors.includes(a)) letGo(a,true);
   for (const [id,actor,time] of f.memories) b.recon.buildings.set(id,{ actor:actors[actor], time });
 }
 

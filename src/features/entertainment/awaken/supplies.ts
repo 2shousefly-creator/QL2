@@ -94,7 +94,12 @@ export class Supplies {
     if (this.list.length >= MOST) return;
     const {b,state:s} = this, {homes} = b.field, sites = b.actors.filter(a => a.spec.size && alive(a));
     s.n++;
-    const free = this.spots.filter(p => !s.list.some(c => dist2(c,p) < APART**2) && !sites.some(a => dist2(a,p) < (a.radius+4)**2));
+    // There are thousands of places, so what keeps them apart is listed once.
+    const keep = [...s.list.map(c => [c.x,c.z,APART**2]),...sites.map(a => [a.x,a.z,(a.radius+4)**2])];
+    const free = this.spots.filter(({x,z}) => {
+      for (const [u,v,r] of keep) if ((u-x)*(u-x)+(v-z)*(v-z) < r) return false;
+      return true;
+    });
     // Those near a base go to one side and to the other by turns.
     const near = this.roll(1) < NEAR, home = homes[s.near%2];
     let pool = near ? free.filter(p => dist2(p,home) > 15**2 && dist2(p,home) < 36**2) : free.filter(p => homes.every(h => dist2(p,h) > 42**2));

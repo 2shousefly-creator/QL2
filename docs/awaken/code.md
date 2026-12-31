@@ -101,6 +101,10 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - **Sân khấu ở bảng nâng cấp** (`showroom.ts`) bắn bằng chính code của trận, trên một trận giả (`range`) không được kiểm tra kiểu. Code bắn đạn cần thêm gì ở `Battle` thì phải thêm vào `range`: V4.7 và V5.0 quên nên khai hỏa là hình đứng. Giờ lỗi ở đó chỉ làm quân ngừng bắn và ghi ra console. Sửa `combat.ts` xong thì mở bảng nâng cấp xem vài quân bắn.
 - `handOver()` (`skins.ts`) bỏ ảnh và đỉnh của model khỏi RAM sau khi đưa cho card đồ họa, `renewSkins()` tải lại từ kho của trình duyệt sau trận. Cần đọc đỉnh của model lúc đang đánh thì phải lấy trước bước này.
 
+- **Sương mù và tầm nhìn chỉ tính lại chỗ vừa đổi** (V5.2.2), kết quả giống hệt cách tính cả bản đồ. `fog.ts` chia ô 8×8: ô nào của mặt nạ đổi thì mới làm mờ, hòa hình và vẽ lên radar. `sight.ts` có lưới thô (`leap()`) cho biết từ đây ít nhất bao xa mới có thứ chắn, nên tia nhìn nhảy qua đất trống. Sửa hai file này thì so từng byte với bản trước, đừng tin mắt.
+- **Quân đã chết phải buông hết liên kết** (`letGo()` trong `combat.ts`): ngay lúc rời trận, và lần nữa sau 30 giây (`forget()` trong `battle.ts`). Trước V5.2.2 xác này trỏ tới xác kia, trận càng dài bộ nhớ và file lưu càng phình. Thêm trường trỏ tới `Actor` khác thì thêm luôn vào `letGo()`.
+- `landfall()` (`navigation.ts`) nhớ câu trả lời trong `shores`; địa hình hoặc công trình đổi là phải xóa (đang làm ở `rebuild` và `reform`).
+
 ## Danh sách quân theo ô (slot)
 
 `ROSTER` có 16 ô mỗi phe, ô 15 là xe tên lửa đạn đạo (xe đặc biệt, bậc 3), nằm ngoài công thức sau. Bot và luật nhiệm vụ gọi quân theo số ô, đừng đổi chỗ trong `ROSTER`; danh sách cho người chơi xem dùng `LINEUP`. 15 ô đầu: `Math.floor(ô / 3)` là nhóm (lính, xe quân sự, xe đặc biệt, máy bay, tàu), `ô % 3 + 1` là bậc. Riêng `group` của ô 10 (tiêm kích) là 4, tàu là 6, công trình là 5.

@@ -30,7 +30,9 @@ const face = (bit: number) => bit & CREST ? 2 : bit & PEAK ? 14 : 9;
 // Every sample within reach of a viewer, sorted into narrow sectors and by
 // distance inside each. A look fills whole sectors up to the first obstacle.
 const SECTORS = 480, REACH = 152, TURN = Math.PI*2;
-let fan: { start: Uint32Array; step: Int32Array; far: Float32Array; ray: Int16Array } | null = null;
+// `upto` counts the samples of a sector within each whole distance, `offset`
+// and `path` are the same steps as `step` and `ray` as distances in the grid.
+let fan: { start: Uint32Array; step: Int32Array; far: Float32Array; ray: Int16Array; upto: Uint32Array; offset: Int32Array; path: Int32Array } | null = null;
 function sectors() {
   if (fan) return fan;
   const lists: { x: number; y: number; d: number }[][] = Array.from({length:SECTORS},() => []);
@@ -40,22 +42,40 @@ function sectors() {
   }
   const start = new Uint32Array(SECTORS+1), total = lists.reduce((n,list) => n+list.length,0);
   const step = new Int32Array(total*2), far = new Float32Array(total), ray = new Int16Array(SECTORS*REACH*2);
+  const upto = new Uint32Array(SECTORS*(REACH+1)), offset = new Int32Array(total), path = new Int32Array(SECTORS*REACH);
   let n = 0;
   lists.forEach((list,i) => {
     start[i] = n;
-    for (const {x,y,d} of list.sort((a,b) => a.d-b.d)) { step[n*2] = x; step[n*2+1] = y; far[n++] = d; }
+    for (const {x,y,d} of list.sort((a,b) => a.d-b.d)) { step[n*2] = x; step[n*2+1] = y; offset[n] = y*W+x; far[n++] = d; }
+    for (let d=0,j=start[i];d<=REACH;d++) { while (j < n && far[j] <= d) j++; upto[i*(REACH+1)+d] = j; }
     const a = (i+.5)/SECTORS*TURN;
     for (let k=1;k<=REACH;k++) {
       ray[(i*REACH+k-1)*2] = Math.round(Math.sin(a)*k);
       ray[(i*REACH+k-1)*2+1] = Math.round(Math.cos(a)*k);
+      path[i*REACH+k-1] = ray[(i*REACH+k-1)*2+1]*W+ray[(i*REACH+k-1)*2];
     }
   });
   start[SECTORS] = n;
-  return fan = {start,step,far,ray};
+  return fan = {start,step,far,ray,upto,offset,path};
+}
+// How far the full circle of a view reaches to either side in each row, taken
+// from the very same distances.
+const discs = new Map<number, Int16Array>();
+function discOf(reach: number) {
+  let disc = discs.get(reach);
+  if (disc) return disc;
+  const {step,far} = sectors();
+  disc = new Int16Array(reach*2+1).fill(-1);
+  for (let j=0;j<far.length;j++) if (far[j] <= reach) { const row = step[j*2+1]+reach; if (step[j*2] > disc[row]) disc[row] = step[j*2]; }
+  discs.set(reach,disc);
+  return disc;
 }
 
 const lit = new Int32Array(74000);
-type View = { x: number; y: number; reach: number; mask: number; version: number; cells: Int32Array | null };
+// Open ground is crossed in leaps. Each of these small squares knows how many
+// squares it is from there to the next cover of a kind, or to the edge.
+const PATCH = 8, PATCHES_W = W/PATCH, PATCHES_H = H/PATCH;
+type View = { x: number; y: number; reach: number; mask: number; version: number; cells: Int32Array | null; bits: Uint32Array | null };
 
 export class Sight {
   private solid = new Uint8Array(W*H);
@@ -64,7 +84,8 @@ export class Sight {
   private version = 0;
   // When each square of the grid last changed. Whoever looks elsewhere sees
   // the same as before.
-  private readonly before = new Uint8Array(W*H);
+  private readonly coverWords = new Uint32Array(this.cover.buffer);
+  private readonly beforeWords = new Uint32Array(W*H/4);
   private readonly stamps = new Uint32Array(TILES_W*TILES_H);
   // The crests of every hill, and how many craters there were by then.
   private readonly crests = new Map<Field['mounds'][number], number[]>();
@@ -126,9 +147,37 @@ export class Sight {
       this.each(b,half,(x,z,i) => { if (Math.abs(x-b.x) <= half && Math.abs(z-b.z) <= half) this.cover[i] = HOUSE; });
     }
     this.version++;
-    const {before,cover,stamps} = this;
-    for (let i=0;i<before.length;i++) if (before[i] !== cover[i]) stamps[Math.floor(i/W/TILE)*TILES_W+Math.floor(i%W/TILE)] = this.version;
-    before.set(cover);
+    // Four samples at a time: they always lie in the same square of either size.
+    const {stamps,kinds,version} = this, then = this.beforeWords, now = this.coverWords;
+    this.leaps.clear();
+    kinds.fill(0);
+    for (let v=0,i=0;v<H;v++) {
+      const tiles = (v/TILE|0)*TILES_W, patches = (v/PATCH|0)*PATCHES_W;
+      for (let u=0;u<W;u+=4,i++) {
+        const four = now[i];
+        if (four !== then[i]) stamps[tiles+(u/TILE|0)] = version;
+        if (four) kinds[patches+(u/PATCH|0)] |= four | four >>> 8 | four >>> 16 | four >>> 24;
+      }
+    }
+    then.set(now);
+  }
+  // The kinds of cover in each small square, and for every set of kinds asked
+  // for since the last change how far it is to the next one.
+  private readonly kinds = new Uint8Array(PATCHES_W*PATCHES_H);
+  private readonly leaps = new Map<number, Uint8Array>();
+  private leap(mask: number) {
+    let near = this.leaps.get(mask);
+    if (near) return near;
+    const {kinds} = this, w = PATCHES_W, h = PATCHES_H;
+    near = new Uint8Array(w*h);
+    for (let v=0,i=0;v<h;v++) for (let u=0;u<w;u++,i++) {
+      if (kinds[i] & mask) continue;
+      near[i] = 1+(u && v ? Math.min(near[i-1],near[i-w],near[i-w-1],u < w-1 ? near[i-w+1] : 0) : 0);
+    }
+    for (let v=h-1,i=w*h-1;v>=0;v--) for (let u=w-1;u>=0;u--,i--) if (near[i])
+      near[i] = Math.min(near[i],1+(u < w-1 && v < h-1 ? Math.min(near[i+1],near[i+w],near[i+w+1],u ? near[i+w-1] : 0) : 0));
+    this.leaps.set(mask,near);
+    return near;
   }
   // Whether nothing has changed round here since a view was worked out.
   private same(x: number, y: number, reach: number, since: number) {
@@ -144,19 +193,31 @@ export class Sight {
   // What stops its bullets. Towers fire out between the buildings around them.
   bars(a: Actor) { return a.spec.air || a.spec.tags ? 0 : uphill(a) ? PEAK : a.spec.size ? POST : ALL; }
 
-  private depth(x: number, y: number, sector: number, reach: number, mask: number) {
-    const {ray} = sectors(), {cover} = this;
-    let leaves = 0, inside = 0, kind = 0;
+  private depth(from: number, x: number, y: number, sector: number, reach: number, mask: number, near: Uint8Array, clear: boolean, open: number) {
+    const {ray,path} = sectors(), {cover} = this, line = sector*REACH;
+    let leaves = 0, inside = 0, kind = 0, k = 0;
     this.hill = 0;
-    if (!mask) return reach;
-    for (let k=0;k<reach;k++) {
-      const at = (sector*REACH+k)*2, u = x+ray[at], v = y+ray[at+1];
-      if (u < 0 || v < 0 || u >= W || v >= H) return k;
-      const bits = cover[v*W+u] & mask;
+    // Away from the edge the first cover on the way is a matter of one glance
+    // a step, and most views never get any further.
+    if (clear) for (k=open;;k++) {
+      let bits = 0;
+      while (k < reach && !(bits = cover[from+path[line+k]] & mask)) k++;
+      if (k >= reach) return reach;
+      if (!(bits & HARD)) { if (++leaves > THICK) return k; }
+      else if (k > 1) break;
+    }
+    for (;k<reach;k++) {
+      const at = (line+k)*2, u = x+ray[at], v = y+ray[at+1];
+      if (!clear && (u < 0 || v < 0 || u >= W || v >= H)) return k;
+      if (!inside) {
+        const gap = near[(v/PATCH|0)*PATCHES_W+(u/PATCH|0)];
+        if (gap) { k += (gap-1)*PATCH; continue; }
+      }
+      const bits = cover[from+path[line+k]] & mask;
       if (inside) {
         if (bits & kind && ++inside <= face(kind)) continue;
         if (kind === CREST) for (this.hill = k;this.hill<reach;this.hill++) {
-          const on = (sector*REACH+this.hill)*2, i = x+ray[on], j = y+ray[on+1];
+          const on = (line+this.hill)*2, i = x+ray[on], j = y+ray[on+1];
           if (i < 0 || j < 0 || i >= W || j >= H || !(cover[j*W+i] & CREST)) break;
         }
         return k;
@@ -170,30 +231,80 @@ export class Sight {
     return reach;
   }
 
-  // Light up what somebody sees all round.
+  // Light up what somebody sees all round. This is the heaviest work of a
+  // battle, so whole rows and whole sectors are lit at a time.
   look(map: Recon, who: object, p: Point, radius: number, mask: number, near = 0) {
     const x = clamp(Math.floor((p.x+X)*density),0,W-1), y = clamp(Math.floor((p.z+Z)*density),0,H-1);
     const reach = Math.min(REACH,Math.round(radius*density)), old = this.views.get(who);
     const still = !!old && old.x === x && old.y === y && old.reach === reach && old.mask === mask, same = still && this.same(x,y,reach,old.version);
     const grid = map.mask;
-    if (same && old.cells) { old.version = this.version; for (const i of old.cells) grid[i] = LIT; return; }
-    const {start,step,far} = sectors(), close = near*density;
+    if (same && old.cells) {
+      const {cells} = old, bits = old.bits!, {words} = map;
+      old.version = this.version;
+      for (let i=0;i<cells.length;i++) words[cells[i]] |= bits[i];
+      return;
+    }
+    const {start,step,far,upto,offset} = sectors(), close = near*density, from = y*W+x;
+    // Nowhere near the edge of the map nothing has to be checked against it.
+    const span = Math.ceil(Math.max(reach,close)), clear = x >= span && y >= span && x+span < W && y+span < H;
+    const gaps = mask ? this.leap(mask) : null;
+    // As far as this there is nothing in the way in any direction.
+    const open = gaps ? Math.max(0,(gaps[(y/PATCH|0)*PATCHES_W+(x/PATCH|0)]-1)*PATCH) : reach, wide = close <= reach && (!gaps || clear && open >= reach);
     let n = 0;
-    for (let s=0;s<SECTORS;s++) {
-      const limit = Math.max(close,this.depth(x,y,s,reach,mask));
+    if (wide) {
+      // Nothing in the way at all.
+      const disc = discOf(reach);
+      for (let v=Math.max(0,y-reach),last=Math.min(H-1,y+reach);v<=last;v++) {
+        const half = disc[v-y+reach];
+        grid.fill(LIT,v*W+Math.max(0,x-half),v*W+Math.min(W,x+half+1));
+      }
+    } else for (let s=0;s<SECTORS;s++) {
+      let hill = 0, limit = reach;
+      if (gaps) { limit = this.depth(from,x,y,s,reach,mask,gaps,clear,open); hill = this.hill; }
+      limit = Math.max(close,limit);
       // Someone below knows the hill is there, but not who stands on it.
-      const known = Math.max(limit,this.hill);
-      for (let j=start[s];j<start[s+1] && far[j] <= known;j++) {
+      const known = Math.max(limit,hill), end = start[s+1];
+      let j = start[s];
+      if (clear) {
+        let to = upto[s*(REACH+1)+Math.min(REACH,Math.floor(limit))];
+        while (to < end && far[to] <= limit) to++;
+        if (still) for (;j<to;j++) { const i = from+offset[j]; grid[i] = LIT; lit[n++] = i; }
+        else for (;j<to;j++) grid[from+offset[j]] = LIT;
+        for (;j<end && far[j] <= known;j++) { const i = from+offset[j]; if (grid[i] === DARK) grid[i] = REMEMBERED; }
+        continue;
+      }
+      for (;j<end && far[j] <= known;j++) {
         const u = x+step[j*2], v = y+step[j*2+1];
         if (u < 0 || v < 0 || u >= W || v >= H) continue;
         const i = v*W+u;
-        if (far[j] <= limit) { grid[i] = LIT; lit[n++] = i; }
+        if (far[j] <= limit) { grid[i] = LIT; if (still) lit[n++] = i; }
         else if (grid[i] === DARK) grid[i] = REMEMBERED;
       }
     }
     // Only remember the view of somebody who has been here before.
-    this.views.set(who,{ x,y,reach,mask, version:this.version, cells:still ? lit.slice(0,n) : null });
+    const view: View = old ?? { x,y,reach,mask, version:0, cells:null, bits:null };
+    view.x = x; view.y = y; view.reach = reach; view.mask = mask; view.version = this.version;
+    view.cells = view.bits = null;
+    if (still && !wide) this.keep(view,n);
+    if (!old) this.views.set(who,view);
   }
+
+  // Four samples side by side are lit in one go: the places of those that hold
+  // any light, and which of the four do.
+  private keep(view: View, n: number) {
+    const {full,used} = this;
+    let k = 0;
+    for (let i=0;i<n;i++) {
+      const w = lit[i] >> 2;
+      if (!full[w]) used[k++] = w;
+      full[w] |= this.quarter[lit[i]&3];
+    }
+    const cells = view.cells = used.slice(0,k), bits = view.bits = new Uint32Array(k);
+    for (let i=0;i<k;i++) { bits[i] = full[cells[i]]; full[cells[i]] = 0; }
+  }
+  private readonly full = new Uint32Array(W*H/4);
+  private readonly used = new Int32Array(74000);
+  private readonly quarter = [0,1,2,3].map(i => new Uint32Array(new Uint8Array([0,1,2,3].map(j => i === j ? LIT : 0)).buffer)[0]);
 
   // How far along a straight line something gets before it is stopped, from
   // 0 to 1, and by what. Both ends keep a little clearance.

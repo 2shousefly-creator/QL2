@@ -115,6 +115,7 @@ export class Ground {
     let count = 0;
     for (let i=0;i<SIZE && count<250;i++) if (terrain[i] !== SOLID && !zones[i]) spread(terrain,i,zones,++count);
     this.zones = count > 1 ? zones : null;
+    this.shores.clear();
     for (let i=0;i<SIZE;i++) {
       if (terrain[i] === SOLID) continue;
       for (const step of AROUND) if (terrain[i+step] === SOLID) { terrain[i] = TIGHT; break; }
@@ -129,14 +130,15 @@ export class Ground {
 
   rebuild(bases: Obstacle[]) {
     const before = this.solid;
+    this.shores.clear();
     this.solid = this.draft;
     this.draft = before;
     this.solid.set(this.terrain);
     for (const t of this.trees) {
       for (let z=Math.floor(t.z-2);z<=t.z+2;z++) for (let x=Math.floor(t.x-2);x<=t.x+2;x++) {
-        const d = Math.hypot(x+.5-t.x,z+.5-t.z), i = cell(x,z);
+        const d = (x+.5-t.x)**2+(z+.5-t.z)**2, i = cell(x,z);
         if (d < 1) this.solid[i] = SOLID;
-        else if (d < 2 && !this.solid[i]) this.solid[i] = TIGHT;
+        else if (d < 4 && !this.solid[i]) this.solid[i] = TIGHT;
       }
     }
     for (const b of bases) {
@@ -235,14 +237,21 @@ export class Ground {
     if (!zones || !from) return i;
     const zone = zones[this.nearest(from)];
     if (zones[i] === zone) return i;
+    // The same few places are asked for again and again.
+    const key = zone+' '+p.x+' '+p.z, known = this.shores.get(key);
+    if (known !== undefined) return known;
     let best = Infinity, k = i;
     for (let j=0;j<SIZE;j++) {
       if (zones[j] !== zone || this.solid[j] === SOLID) continue;
       const d = (cx(j)-p.x)**2 + (cz(j)-p.z)**2;
       if (d < best) { best = d; k = j; }
     }
+    if (this.shores.size > 200) this.shores.clear();
+    this.shores.set(key,k);
     return k;
   }
+  // The answers so far, good until the ground changes.
+  private readonly shores = new Map<string, number>();
 
   snap(p: Point, from?: Point): Point {
     const i = this.landfall(p,from);

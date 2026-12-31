@@ -580,6 +580,22 @@ function burn(b: Battle, a: Actor) {
   b.shots.splice(b.shots.indexOf(near),1);
 }
 
+// The fallen point at whoever they dealt with last, and those at others in turn.
+// Unless these links are cut, nobody who ever fell leaves the memory, and every
+// one of them is written into the saved match. What a wreck still needs to be
+// drawn goes with `all`, once it has long been cleared away.
+export function letGo(a: Actor, all: boolean) {
+  a.lineOn = a.menace = a.shun = a.prey = a.lastVictim = null;
+  a.grudge = a.foul = a.post = null;
+  a.toward = null;
+  if (!all) return;
+  a.target = a.mark = a.burner = a.board = a.runway = null;
+  a.order = a.duty = a.burst = a.ray = null;
+  a.digs = [];
+  // What the player remembers of a building shares these with it.
+  a.kits = a.kits.map(kit => ({ ...kit, target:null }));
+}
+
 export function destroy(b: Battle, unit: Actor, source?: Actor) {
   unit.hp = 0;
   if (unit.spec.size) b.grid.wreck(unit,b.time+RUBBLE_TIME);
