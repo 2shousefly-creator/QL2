@@ -46,19 +46,19 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   return '';
 }
 
-// A headquarters has a forecourt of 7×3 squares towards the enemy: room for two
-// large buildings or three small ones. Everything after that goes up round
-// yards. One in the middle of the forecourt opens the ground ahead, one at
-// either end the ground on that side of the headquarters.
+// A headquarters lets people build two squares deep on every side of it: a yard
+// and small buildings wherever they suit. Factories and all the rest go up
+// round yards. What stands from the start leaves free a forecourt of 7×3
+// squares towards the enemy.
 type Bounds = { left: number; top: number; right: number; bottom: number };
-const COURT = { wide:7, deep:3 };
+const COURT = { wide:7, deep:3 }, RING = 2*CELL;
 const inside = (r: Bounds, x: number, z: number) => x > r.left && x < r.right && z > r.top && z < r.bottom;
 // Yards still extend outwards, with both edges aligned to the grid.
 function zoneBounds(p: Point, span: number, side: Side, home: Point): Bounds {
   const sign = side ? -1 : 1;
   const dx = p.x-home.x, dz = p.z-home.z;
   const odd = Math.round(span/CELL)%2;
-  const xMain = Math.abs(dx)-3*CELL >= Math.abs(dz);
+  const xMain = Math.abs(dx) >= Math.abs(dz);
   const offset = (delta: number, main: boolean) =>
     (Math.sign(delta) || sign) * (main ? 2-odd*.5 : odd*.5) * CELL;
   const left = p.x + offset(dx,xMain) - span/2;
@@ -107,17 +107,28 @@ export class ConstructionGrid {
   private probe(i: number, ground: Ground) {
     return terrainError(this.land,(i % (2*cols) - cols)*CELL + half, (Math.floor(i / (2*cols)) - rows)*CELL + half, ground);
   }
-  // Looks again at the ground round a place where something has fallen, or a
-  // tree has grown back.
+  // The ground round a place where something has fallen, or a tree has grown
+  // back, has to be looked at again. A blast that flattens a forest touches
+  // hundreds of squares, so that is done a few at a time, or when somebody asks.
+  private readonly stale = new Set<number>();
+  private settle(i: number) {
+    if (this.stale.delete(i)) for (const {ground,errors} of this.surveys) errors[i] = this.probe(i,ground);
+  }
+  private dry(i: number) { this.settle(i); return this.terrain[i]; }
+  mend(most: number) { for (const i of this.stale) { if (most-- <= 0) return; this.settle(i); } }
   reform({x,z,radius}: Point & { radius: number }) {
     const reach = radius+CELL*2;
     for (let j=Math.max(0,Math.floor((z-reach)/CELL)+rows);j<=Math.min(2*rows-1,Math.floor((z+reach)/CELL)+rows);j++)
       for (let k=Math.max(0,Math.floor((x-reach)/CELL)+cols);k<=Math.min(2*cols-1,Math.floor((x+reach)/CELL)+cols);k++)
-        for (const {ground,errors} of this.surveys) errors[j*2*cols+k] = this.probe(j*2*cols+k,ground);
+        this.stale.add(j*2*cols+k);
   }
 
   zone(p: Point, span: number, side: Side, hq = false) {
-    return hq ? this.court(p,side) : zoneBounds(p,span,side,this.land.field.homes[side ? 1 : 0]);
+    return hq ? this.around(p) : zoneBounds(p,span,side,this.land.field.homes[side ? 1 : 0]);
+  }
+  private around({x,z}: Point): Bounds {
+    const r = SPECS.hq.radius+RING;
+    return { left:x-r, right:x+r, top:z-r, bottom:z+r };
   }
   private court(hq: Point, side: Side): Bounds {
     const face = this.land.field.facing(side ? 1 : 0), near = hq.x+face*SPECS.hq.radius, far = near+face*COURT.deep*CELL, z = COURT.wide*half;
@@ -146,6 +157,7 @@ export class ConstructionGrid {
     const i = index(x,z), afloat = !!kind && seaborne(kind);
     const survey = !afloat ? this.terrain : kind === 'bastion' ? this.water : this.shore;
     if (!survey) return 'Bản đồ này không có biển';
+    this.settle(i);
     if (survey[i]) return survey[i];
     if (this.mask[i] & OCCUPIED) return 'Trùng nền công trình';
     if (this.ample && this.reserved(x,z)) return OUTSIDE_ZONE;
@@ -168,10 +180,10 @@ export class ConstructionGrid {
     return '';
   }
 
-  // Whether a yard still finds room in the forecourt once a building of this
+  // Whether a yard still finds room at the headquarters once a building of this
   // kind stands there as well.
   roomForYard(hq: Actor, kind: Base = 'yard', p: Point = { x:Infinity, z:Infinity }) {
-    const {left,right,top,bottom} = this.court(hq,hq.side), r = SPECS.yard.radius, gap = r+SPECS[kind].radius;
+    const {left,right,top,bottom} = this.around(hq), r = SPECS.yard.radius, gap = r+SPECS[kind].radius;
     for (let x = left+r; x <= right-r+.1; x += CELL) for (let z = top+r; z <= bottom-r+.1; z += CELL)
       if (!(Math.abs(x-p.x) < gap-.1 && Math.abs(z-p.z) < gap-.1) && !this.footprintError(hq.side,'yard',{x,z})) return true;
     return false;
@@ -188,7 +200,7 @@ export class ConstructionGrid {
       if (d >= cost) continue;
       let free = true;
       for (let v = z-r+half; free && v < z+r; v += CELL) for (let u = x-r+half; free && u < x+r; u += CELL)
-        free = Math.abs(u)+half <= X && Math.abs(v)+half <= Z && !this.terrain[index(u,v)] && !(this.mask[index(u,v)] & OCCUPIED) && !this.reserved(u,v);
+        free = Math.abs(u)+half <= X && Math.abs(v)+half <= Z && !this.dry(index(u,v)) && !(this.mask[index(u,v)] & OCCUPIED) && !this.reserved(u,v);
       if (!free || this.land.field.roads.some(road => road.points.some(p => (p.x-x)**2+(p.z-z)**2 < reach))) continue;
       best = {x,z};
       cost = d;

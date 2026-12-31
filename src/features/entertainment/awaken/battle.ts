@@ -23,7 +23,7 @@ import { Contacts, arrive, footprint, formation, layerOf, perch, type Footprint 
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { NEAR, POST, Sight, submerged, uphill, type Wall } from './sight';
-import { Paths } from './navigation';
+import { ROLLING, STANDING, Paths } from './navigation';
 import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
@@ -108,6 +108,9 @@ export type Shot = Point & {
   // Bearing of the tube a torpedo leaves, or of the fighter that lets go of a
   // missile, before it turns to its target.
   swing?: number;
+  // Set as it is fired: the player sees all of it, through any fog. Either it is
+  // his own or he can see where it comes from.
+  open?: boolean;
   // A later round of a volley, aimed afresh when its turn comes.
   late?: boolean;
   // Where a homing round was at the last few steps, the latest first.
@@ -129,6 +132,10 @@ export type Impact = Point & {
   bare?: boolean;
   // To be seen in the grey fog as well.
   seen?: boolean;
+  // Seen through any fog, see Shot. Without it only what is the player's own.
+  open?: boolean;
+  // Nobody's fire, and therefore only seen by those who have an eye on it.
+  quiet?: boolean;
 };
 export const alive = (a: Actor) => a.hp > 0;
 export const ready = (a: Actor) => a.hp > 0 && a.build <= 0;
@@ -137,7 +144,35 @@ export const running = (a: Actor) => a.hp > 0 && a.build <= 0 && !a.dark;
 // High up in the air, not parked on the ground.
 export const aloft = (a: Actor) => a.spec.air && !a.landed && a.lift > -3.7;
 export const seenBy = (a: Actor, side: Side) => a.side === side || !!(a.vision & (1 << side));
-export const visible = (a: Actor) => seenBy(a,0);
+// Whoever has just drawn blood shows where it is, wherever that may be. Nobody
+// can aim at it for that: only what is in sight can be a target.
+export const GIVEN = 8;
+export const shownTo = (a: Actor, side: 0 | 1) => seenBy(a,side) || !!(a.vision & (GIVEN << side));
+export const visible = (a: Actor) => shownTo(a,0);
+// How far beyond its hull that rim goes.
+export const RIM = world(.1);
+function beside(a: Actor, p: Point) {
+  const x = p.x-a.x, z = p.z-a.z, sin = Math.sin(a.yaw), cos = Math.cos(a.yaw);
+  return Math.hypot(Math.max(0,Math.abs(x*sin+z*cos)-a.box.length),Math.max(0,Math.abs(x*cos-z*sin)-a.box.width)) < RIM;
+}
+// Fire in the fog. The player sees all of his own, and all that comes from
+// somebody who is in sight or has just given itself away by drawing blood. Of
+// everybody else's only what gets into the light is seen.
+export const overt = (a: Actor) => !a.side || visible(a);
+export const plain = (b: Battle, e: Impact) => (e.open ?? !e.side) || b.glimpsed(e);
+// Where something on its way from one place to another first comes to light.
+export function emerge(b: Battle, from: Point, to: Point): Point | null {
+  const n = Math.ceil(Math.sqrt(dist2(from,to))/1.5) || 1;
+  for (let i=0;i<=n;i++) {
+    const p = { x:from.x+(to.x-from.x)*i/n, z:from.z+(to.z-from.z)*i/n };
+    if (b.glimpsed(p)) return p;
+  }
+  return null;
+}
+// Whoever drops out of the player's sight fades away within so many seconds.
+export const VANISH = .8;
+export const fading = (b: Battle, a: Actor) => seenBy(a,0) ? 1 : Math.max(0,1-(b.time-a.seenAt)/VANISH);
+export const showing = (b: Battle, a: Actor) => visible(a) ? 1 : Math.max(0,1-(b.time-Math.max(a.seenAt,a.betrayed[0]))/VANISH);
 // Under water, where only torpedoes reach it, seen or not.
 // Whether a weapon can do anything to a target, wherever that is.
 export const strikes = (w: Weapon, b: Actor) => !!w.gun && !b.sealed && (w.hits[b.spec.group] || b.spec.air && !aloft(b) && w.hits[1]) && (w.gun === 'torpedo' ? afloat(b.kind) : !submerged(b));
@@ -240,6 +275,10 @@ const bound = (a: Actor) => !!a.order && (a.order.rush || !!a.order.quarry && !a
 // for a friend. Whoever is to stay put whatever happens is told to hold.
 const TETHER = world(2), QUIET = 2.5;
 
+// How long a place out in the black can be aimed at after somebody there has
+// given itself away, and how far around.
+const TIP_TIME = 12, TIP_REACH = world(3);
+
 export class Battle {
   readonly scouts = [new Recon(),new Recon()] as const;
   readonly recon = this.scouts[0];
@@ -247,10 +286,24 @@ export class Battle {
     return side !== GUARD && this.scouts[side].state(p) !== DARK;
   }
   lit(p: Point) { return this.recon.state(p) === LIT; }
+  // Whoever gives itself away to the player in the fog brings a narrow rim of
+  // ground to light with it. One sees what lies there, and no more than that:
+  // it counts neither as scouted nor as in sight.
+  private bare: Actor[] = [];
+  glimpsed(p: Point) { return this.lit(p) || this.bare.some(a => beside(a,p)); }
   // Rounds and what they strike can be seen in the grey fog as well, whoever
   // fired them, but never in the black. Anything else that happens there stays
   // unseen unless it is the player's own.
   shows(p: Point, side: Side) { return this.lit(p) || !side && this.explored(p); }
+  // Where somebody out in the black has given itself away lately. What is aimed
+  // at a place on the map can be sent there as well.
+  private tips: (Point & { side: Side; until: number })[] = [];
+  tip({x,z}: Point, side: Side) {
+    if (this.explored({x,z},side)) return;
+    this.tips = this.tips.filter(t => t.until > this.time && (t.side !== side || dist2(t,{x,z}) > 9));
+    this.tips.push({ x, z, side, until:this.time+TIP_TIME });
+  }
+  charted(p: Point, side: Side = 0) { return this.explored(p,side) || this.tips.some(t => t.side === side && t.until > this.time && dist2(t,p) < TIP_REACH**2); }
   // A building stays where it was seen, so one that lies in the grey fog can be
   // shelled without anybody looking at it. This is for orders of the player.
   known(a: Actor, side: Side) { return seenBy(a,side) || side === 0 && !a.spec.speed && this.recon.buildings.has(a.id); }
@@ -334,19 +387,17 @@ export class Battle {
     else deploy(this);
     this.reshape();
     while (this.redraw) this.survey();
+    this.grid.mend(Infinity);
     this.obstacles();
     this.updateVision();
     if (!saved?.whole) this.updateIncome();
   }
 
-  // How much of that minute is left, and how fast work goes at this moment.
+  // How much of that minute is left, and how fast work goes at this moment. The
+  // clocks of buildings and units show the work itself, so they run twice as
+  // fast until the minute is over and at their usual pace from then on.
   get support() { return Math.max(0,SETUP-this.time); }
   get haste() { return this.time <= SETUP+STEP/2 ? HASTE : 1; }
-  // The seconds on the clock that so many seconds of work take from now on.
-  wait(work: number) {
-    const {support} = this;
-    return work <= support*HASTE ? work/HASTE : work-support*(HASTE-1);
-  }
   // What the clock would show without the support: how far a base has come.
   get stage() { return this.time+Math.min(this.time,SETUP)*(HASTE-1); }
 
@@ -394,22 +445,23 @@ export class Battle {
   private reshape() {
     const {land} = this;
     if (land.torn && !this.redraw) {
-      this.redraw = this.paths.reform();
+      this.redraw = this.chart();
       land.torn = false;
     }
     if (!land.spots.length) return false;
-    for (const spot of land.spots) if (spot.radius > 12 && this.redraw) this.plots.push(spot); else this.grid.reform(spot);
+    for (const spot of land.spots) this.grid.reform(spot);
     land.spots = [];
     return true;
   }
-  private plots: Patch[] = [];
+  private *chart() {
+    yield* this.paths.reform();
+    yield;
+    yield* this.sight.reform();
+  }
   // One part of that work. Tells when all of it is done.
   private survey() {
-    const plot = this.plots.shift();
-    if (plot) { this.grid.reform(plot); return false; }
     if (!this.redraw?.next().done) return false;
     this.redraw = null;
-    this.sight.reform();
     return true;
   }
 
@@ -1144,15 +1196,17 @@ export class Battle {
     for (const a of this.actors) {
       for (const side of [0,1] as const) {
         const bit = 1 << side;
-        if (this.scouts[side].state(a) !== LIT && !(a.spotted & bit) && !bared(this,a)) a.vision &= ~bit;
+        if (this.scouts[side].state(a) !== LIT && !(a.spotted & bit)) a.vision &= ~bit;
         else if (!a.hidden) a.vision |= bit;
+        if (bared(this,a,side)) a.vision |= GIVEN << side; else a.vision &= ~(GIVEN << side);
       }
-      // One that gave itself away out of the black is gone again a second later.
-      if (a.side !== 1 || !a.spec.size || !visible(a) || !this.explored(a)) continue;
+      if (seenBy(a,0)) a.seenAt = this.time;
+      if (a.side !== 1 || !a.spec.size || !seenBy(a,0)) continue;
       if (alive(a)) this.recon.remember(a,this.time);
       else this.recon.buildings.delete(a.id);
     }
     this.recon.forgetVisible(this.time);
+    this.bare = this.actors.filter(a => a.side && bared(this,a,0) && !seenBy(a,0));
   }
 
   // Share only first-hand sightings. Hearing a report does not turn the
@@ -1343,7 +1397,7 @@ export class Battle {
       if (!target && a.order?.approach && dist2(a,a.order.approach) <= 18**2)
         a.order.approach = undefined;
       const dest = target ?? a.order?.approach ?? goal;
-      const step = a.spec.air ? goal : ground.waypoint(a, dest, !!a.next);
+      const step = a.spec.air ? goal : ground.waypoint(a, dest, a.next ? ROLLING : STANDING);
       // Busy with other routes in this step. Hold the course and ask again.
       if (step) {
         a.next = !target && a.order?.approach ? this.lane(a,step) : step;
@@ -1357,7 +1411,9 @@ export class Battle {
       if (a.detour) a.detourUntil = this.time+1.5+2*Math.sqrt(dist2(a,a.detour))/a.spec.speed;
       else a.navigateAt = 0;
     }
-    const next = a.detour ?? a.next!, turn = heading(a, next);
+    const next = a.detour ?? a.next;
+    if (!next) return;
+    const turn = heading(a, next);
     // Ease up over the last stretch instead of stopping dead.
     const last = target || a.order?.route?.length ? 1 : clamp(.4 + Math.sqrt(dist2(a, goal)) * .4, .4, 1);
     // Off in a hurry after a shot, slower while the big gun is at work.
@@ -1585,10 +1641,10 @@ export class Battle {
     // After one that is walking off, it goes a little further than it has to.
     const near = target && s.brace && Math.hypot(target.stepX,target.stepZ) > .01 ? .94 : 1;
     const inRange = open && dist2(a, target!) <= (rangeOf(a,target!)*near + target!.radius) ** 2;
-    // Hit from somewhere it was not looking, a unit turns round. The enemy
-    // also goes to see who that was.
+    // Hit from somewhere it was not looking, a unit turns round. As long as the
+    // enemy is a beginner it also goes to see who that was, all by itself.
     if (a.alarm && (target || a.alarm.until < this.time)) a.alarm = null;
-    if (a.alarm && a.side === 1 && s.speed && a.stance === 'free' && !a.guardPost && (!order || order.route) && !going) {
+    if (a.alarm && a.side === 1 && !this.enemy.drill.keen && s.speed && a.stance === 'free' && !a.guardPost && (!order || order.route) && !going) {
       const {x,z} = a.alarm;
       a.alarm = null;
       this.command([a],this.paths.of(a.kind).snap({x,z},a));
@@ -1820,5 +1876,6 @@ export class Battle {
     if ((this.tick % 10 === 0 || this.land.blasts.at(-1)?.at === this.time) && this.reshape()) changed = true;
     else if (this.redraw && this.survey()) changed = true;
     if (changed) this.obstacles();
+    this.grid.mend(60);
   }
 }

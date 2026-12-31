@@ -3,6 +3,7 @@ import { X, Z, dist2, type Point } from './arsenal';
 import type { Battle } from './battle';
 import type { Landscape } from './landscape';
 import { Kit, seed } from './mesh';
+import { SIN, type View } from './view';
 
 // What an army leaves behind: drums, a cable reel, tyres, sandbags, a burnt-out
 // truck. It lies where the wind and the last war would have left it, at the
@@ -95,9 +96,45 @@ const farmyard = {
   },
 } as const;
 type Yard = keyof typeof farmyard;
+
+// All things of one kind. They lie all over the map, but only those in the
+// picture are handed on, which spares a frame tens of thousands of triangles
+// and as many again for their shadows.
+class Lot<P extends Point = Point> {
+  private readonly place: Float32Array;
+  private readonly tint: Float32Array;
+  private shown: string | null = null;
+  private x = Infinity;
+  private z = 0;
+  private wide = 0;
+  constructor(readonly mesh: T.InstancedMesh, readonly spots: P[], readonly soft?: Uint8Array) {
+    this.place = mesh.instanceMatrix.array.slice() as Float32Array;
+    this.tint = mesh.instanceColor!.array.slice() as Float32Array;
+    mesh.frustumCulled = false;
+  }
+  move(i: number, m: T.Matrix4) { m.toArray(this.place,i*16); this.shown = null; this.x = Infinity; }
+  show(x: number, z: number, wide: number, deep: number) {
+    // Looked through again once the view has moved a little.
+    if (Math.abs(x-this.x) < 1 && Math.abs(z-this.z) < 1 && Math.abs(wide-this.wide) < 1) return;
+    this.x = x; this.z = z; this.wide = wide;
+    const {mesh,spots} = this, list: number[] = [];
+    spots.forEach((p,i) => { if (Math.abs(p.x-x) < wide && Math.abs(p.z-z) < deep) list.push(i); });
+    const key = list.join();
+    if (key === this.shown) return;
+    this.shown = key;
+    list.forEach((i,k) => {
+      mesh.instanceMatrix.array.set(this.place.subarray(i*16,i*16+16),k*16);
+      mesh.instanceColor!.array.set(this.tint.subarray(i*3,i*3+3),k*3);
+    });
+    mesh.count = list.length;
+    mesh.visible = !!list.length;
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+  }
+}
+
 export class Litter {
-  private readonly rails: { mesh: T.InstancedMesh; spots: (Point & { turn: number })[]; down: Uint8Array } | null = null;
-  private readonly heaps: { mesh: T.InstancedMesh; spots: Point[]; soft?: Uint8Array }[] = [];
+  private readonly rails: Lot<Point & { turn: number }> | null = null;
+  private readonly heaps: Lot[] = [];
   private seen = 0;
 
   constructor(scene: T.Scene, material: T.Material, private land: Landscape) {
@@ -171,11 +208,10 @@ export class Litter {
         mesh.setColorAt(k,tint.setScalar(.8+rand()*.3));
       });
       mesh.castShadow = mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
       scene.add(mesh);
-      if (kind === 'pier') this.heaps.push({ mesh, spots });
-      else if (kind === 'fence') this.rails = { mesh, spots, down:new Uint8Array(spots.length) };
-      else this.heaps.push({ mesh, spots, soft:new Uint8Array(spots.length) });
+      if (kind === 'pier') this.heaps.push(new Lot(mesh,spots));
+      else if (kind === 'fence') this.rails = new Lot(mesh,spots,new Uint8Array(spots.length));
+      else this.heaps.push(new Lot(mesh,spots,new Uint8Array(spots.length)));
     }
     lots.forEach(({spots,turns,sizes,shades},i) => {
       if (!spots.length) return;
@@ -191,9 +227,8 @@ export class Litter {
         mesh.setColorAt(k,tint.setScalar(shades[k]));
       });
       mesh.castShadow = mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
       scene.add(mesh);
-      this.heaps.push({ mesh, spots });
+      this.heaps.push(new Lot(mesh,spots));
     });
   }
 
@@ -201,12 +236,13 @@ export class Litter {
   // wheels goes straight through, and a building takes their place for good.
   private turn = 0;
   private trample(b: Battle) {
-    const o = new T.Object3D(), all = [this.rails && { ...this.rails, soft:this.rails.down }, ...this.heaps].filter(h => h?.soft) as { mesh: T.InstancedMesh; spots: (Point & { turn?: number })[]; soft: Uint8Array }[];
+    const o = new T.Object3D();
     const part = this.turn = (this.turn+1)%12;
     const near = b.actors.filter(a => !a.spec.air && (a.spec.size || a.spec.group > 0 && a.spec.speed) && a.hp > 0);
-    for (const {mesh,spots,soft} of all) for (let i=part;i<spots.length;i+=12) {
+    for (const lot of [...this.rails ? [this.rails] : [],...this.heaps]) for (let i=part;lot.soft && i<lot.spots.length;i+=12) {
+      const {soft} = lot;
       if (soft[i] === 2) continue;
-      const p = spots[i], fence = soft === this.rails?.down;
+      const p: Point & { turn?: number } = lot.spots[i], fence = lot === this.rails;
       for (const a of near) {
         const gap = a.spec.size ? a.radius+.5 : a.radius+.55;
         if (Math.abs(a.x-p.x) > gap || Math.abs(a.z-p.z) > gap || !a.spec.size && (soft[i] || !fence)) continue;
@@ -214,8 +250,7 @@ export class Litter {
         o.position.set(p.x+Math.sin(a.yaw)*.5,a.spec.size ? -9 : .05,p.z+Math.cos(a.yaw)*.5);
         o.rotation.set(1.42*(Math.cos(a.yaw-(p.turn ?? 0)) < 0 ? -1 : 1),(p.turn ?? 0)+(i%5-2)*.12,0,'YXZ');
         o.updateMatrix();
-        mesh.setMatrixAt(i,o.matrix);
-        mesh.instanceMatrix.needsUpdate = true;
+        lot.move(i,o.matrix);
         break;
       }
     }
@@ -227,9 +262,14 @@ export class Litter {
     const {blasts} = this.land, none = new T.Matrix4().makeScale(0,0,0);
     if (this.seen === blasts.length) return;
     this.seen = blasts.length;
-    for (const {mesh,spots} of [...this.heaps,...this.rails ? [this.rails] : []]) {
-      spots.forEach((p,i) => { if (blasts.some(b => dist2(b,p) < (b.radius*1.2)**2)) mesh.setMatrixAt(i,none); });
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    for (const lot of [...this.heaps,...this.rails ? [this.rails] : []])
+      lot.spots.forEach((p,i) => { if (blasts.some(b => dist2(b,p) < (b.radius*1.2)**2)) lot.move(i,none); });
+  }
+
+  // With a margin for the longest piece and its shadow.
+  show(v: View) {
+    const wide = v.width/v.scale/2+10, deep = v.height/v.scale/2/SIN+14;
+    this.rails?.show(v.x,v.z,wide,deep);
+    for (const lot of this.heaps) lot.show(v.x,v.z,wide,deep);
   }
 }

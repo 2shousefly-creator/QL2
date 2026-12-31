@@ -2,6 +2,7 @@ import * as T from 'three';
 import { X, Z, SITE_RADIUS } from './arsenal';
 import { LOOKS, glsl, type Look, type Rgb } from './biomes';
 import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type Mound } from './fields';
+import { detailed } from './rig';
 import type { Ruins } from './skins';
 import { timber, truss } from './scenery';
 import { Litter } from './litter';
@@ -14,6 +15,7 @@ import { FRAIL, arrival } from './gale';
 import { visible, type Actor, type Battle } from './battle';
 import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
+import { GLIMPSE, rims } from './glimpse';
 import { WAKE_HEAD, type Stir } from './wake';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
@@ -31,11 +33,13 @@ export const fogFragment = `
   varying vec2 mapXZ;
   uniform sampler2D awareness;
   uniform float fogBlend;
+  ${GLIMPSE}
   vec3 veil(vec3 rgb) {
     vec2 inside = clamp(mapXZ,-vec2(${X-.5},${Z-.5}),vec2(${X-.5},${Z-.5}));
     float beyond = 1.-smoothstep(1.2,8.5,distance(mapXZ,inside));
     vec4 frames = texture2D(awareness,inside/vec2(${2*X}.0,${2*Z}.0)+.5);
     vec2 fog = mix(frames.rg,frames.ba,fogBlend);
+    fog = max(fog,vec2(glimpsed(mapXZ)));
     vec3 gray = vec3(dot(rgb,vec3(.28,.58,.14)));
     vec3 remembered = mix(gray,rgb,.43)*vec3(.17,.22,.285);
     return beyond*fog.x*mix(remembered,rgb,fog.y);
@@ -46,6 +50,7 @@ function cover(material: T.Material, mask: T.DataTexture, fade: FogFade) {
   material.onBeforeCompile = shader => {
     shader.uniforms.awareness = { value:mask };
     shader.uniforms.fogBlend = fade.mix;
+    Object.assign(shader.uniforms,rims);
     shader.vertexShader = fogVertex + shader.vertexShader.replace('#include <project_vertex>',
       `#include <project_vertex>
       #ifdef USE_INSTANCING
@@ -114,7 +119,7 @@ function deckMaterial(base: T.Material, noise: T.Texture, mask: T.DataTexture, f
   return mat;
 }
 
-export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform };
+export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform } & typeof rims;
 
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
@@ -122,6 +127,8 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
   {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump,rock}: Look['floor'], glow: Rgb) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
+  // One of the largest canvases of all, and only needed until this moment.
+  guide.onUpdate = () => { plan.width = 0; };
   const uniforms = {
       ...shared, guide:{value:guide}, field:{value:image(nature.field,true)},
       track:{value:image(nature.track,true)}, grove:{value:image(nature.grove,true)},
@@ -567,7 +574,7 @@ export class Canyon {
   // The surfaces of hills one can climb, for whatever is cast on them.
   readonly hills: readonly T.BufferGeometry[];
   private readonly rubble: Rubble[] = [];
-  private readonly litter: Litter;
+  readonly litter: Litter;
   // The cards of every tree and rock, and how everything looks right now.
   private readonly owned = new Map<object, number[]>();
   private readonly shown: { standing: boolean; wear: number }[];
@@ -583,16 +590,21 @@ export class Canyon {
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
     this.land = land;
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
-    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise} };
+    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims };
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
     const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor,look.light.glow);
     this.guide = floor.flat.uniforms.guide.value;
     this.track = floor.flat.uniforms.track.value;
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
     this.hills = field.mounds.map(m => complete(knoll(field,m)));
+    // Their shadow has a material of its own. In the one that three.js shares out,
+    // a painted ruin and a plain hill take turns, and which of the two kinds gets
+    // prepared when would depend on who is drawn after whom.
+    const cast = new T.MeshDepthMaterial();
     for (const geo of this.hills) {
       const hill = new T.Mesh(geo,floor.hill);
       hill.castShadow = true;
+      hill.customDepthMaterial = cast;
       scene.add(hill);
     }
     for (const [kind,{geometry,map}] of ruins) {
@@ -602,6 +614,7 @@ export class Canyon {
         mesh.position.set(r.x,kind === 'hulk' ? SEA_LEVEL : .02,r.z);
         mesh.rotation.y = r.turn;
         mesh.castShadow = mesh.receiveShadow = true;
+        detailed(mesh,geometry.userData.lists);
         scene.add(mesh);
         this.rubble.push(new Rubble(r,mesh,dusty));
       }
@@ -636,6 +649,9 @@ export class Canyon {
   }
 
   // `far` and `close` are the upper and lower edge of the picture.
+  // Looks that things only take on later, see `rehearse` in scene.ts.
+  spares() { return [...new Map(this.rubble.map(r => [r.dusty,r.mesh.geometry]))].map(([paint,geometry]) => new T.Mesh(geometry,paint)); }
+
   update(battle: Battle, time: number, far: number, close: number) {
     this.plants.show(far,close);
     if (this.river) this.river.material.uniforms.clock.value = time;

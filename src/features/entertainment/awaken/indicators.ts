@@ -5,7 +5,7 @@ import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
 import { SEA_H, SEA_W, SEA_X, SEA_Z, type Field } from './fields';
-import { alive, progressOf, ready, visible, seenBy, elevation, type Actor, type Battle } from './battle';
+import { SETUP, alive, fading, progressOf, ready, showing, visible, seenBy, elevation, type Actor, type Battle } from './battle';
 import type { Commander } from './commander';
 import { WARNING, capital } from './drops';
 import { DARK } from './recon';
@@ -18,11 +18,11 @@ import { LEASH, guards, tourOf, type Tour } from './patrol';
 import { arrow, errandMark, flag, hourhand, round, sight, swords } from './pointers';
 import { LOCK } from './strike';
 import { level } from './ballistic';
-import { FOREWARNING, poised } from './launcher';
+import { FOREWARNING, poised, unseen } from './launcher';
 import { WORTH } from './supplies';
 import { targetsOf } from './rules';
 import type { Trail } from './objectives';
-import { applaud, badge, TAG } from './badge';
+import { HASTY, TAG, applaud, badge, blend } from './badge';
 import { SIN, type View } from './view';
 
 const RIDE = level();
@@ -328,7 +328,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     for (const a of selected) {
       if (a.side || !alive(a) || a.duty) continue;
       const {order} = a, focus = order?.focus, quarry = focus ?? order?.quarry;
-      const goal = focus && visible(focus) ? focus : a.digs[0] ?? order?.center ?? (quarry ? order : a.order ? null : a.rally);
+      const goal = focus && seenBy(focus,0) ? focus : a.digs[0] ?? order?.center ?? (quarry ? order : a.order ? null : a.rally);
       if (!goal) continue;
       const key = quarry ?? (a.digs.length ? 'dig' : (order ? order.rush ? 'move' : 'attack' : 'rally')+goal.x.toFixed(1)+','+goal.z.toFixed(1));
       // The leader keeps the line until somebody else is clearly nearer.
@@ -357,13 +357,23 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     names.push({ x, y, half });
     return true;
   };
+  // The look of the first minute, until shortly after it has ended.
+  const hurry = clamp(1-(b.time-SETUP)/.7,0,1), gold = blend(amber,HASTY[0],hurry);
   for (const a of b.actors) {
-    if (!visible(a) || !v.inView(a.x, a.z)) continue;
+    // Whoever only gives itself away shows no more than where it is.
+    const clear = fading(b,a);
+    if (!clear || !v.inView(a.x, a.z)) continue;
     const chosen = selected.includes(a);
     const x = v.screenX(a.x);
     const y = v.screenY(a.z - a.radius * a.spec.trim * .59, elevation(a) + a.spec.height) - 7;
     const color = colors[a.side];
     const base = !a.spec.speed;
+    if (clear < 1) {
+      ctx.globalAlpha = clear;
+      if (!base) bar(x,y,clamp(k*a.radius*1.62,18,32),a.hp/a.spec.hp,a.hp/a.spec.hp < .23 ? '#ff983e' : color);
+      ctx.globalAlpha = 1;
+      continue;
+    }
     // The open menu of a building already shows its name and progress.
     const framed = a === cmd.base && !a.side && !cmd.mode;
     const wanted = !!a.side && selected.some(unit => !unit.side && unit.order?.focus === a);
@@ -419,7 +429,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
         ctx.globalAlpha = 1;
       }
       // One that waits for electricity shows only that.
-      if (a.build > 0) { if (!a.side && !(a.dark && a.build >= a.buildTime)) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,b.wait(a.build),b.time); }
+      if (a.build > 0) { if (!a.side && !(a.dark && a.build >= a.buildTime)) badge(ctx,x,seatOf(b,v,a),a,1-a.build/a.buildTime,a.build,b.time,hurry); }
       else {
         // A barrel on its way up, a launcher opening, a sapper at work.
         if (chosen && a.digging) bar(x,y+5,width,a.digging/CHARGES[a.kind]!.seconds,amber);
@@ -429,7 +439,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           bar(x,y+5,width,a.siege || a.posture > 0 ? a.posture : 1-a.cooldown/a.spec.cycle,amber);
         }
         const job = a.side ? null : progressOf(a);
-        if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,b.wait(a.upgrading),b.time);
+        if (job != null) badge(ctx,x,seatOf(b,v,a),a,job,a.upgrading,b.time,hurry);
         else if (a.kind === 'super' && !a.side && !a.cast) {
           if (a.cooldown) bar(x,y-6,width,1-a.cooldown/a.spec.cycle,amber);
           label(x,y-(a.cooldown ? 12 : 6),a.cooldown ? 'Nạp · ' + Math.ceil(a.cooldown) + 's' : a.armed ? 'Sẵn sàng' : 'Chưa nạp',a.armed ? amber : '#aeb9c0');
@@ -447,10 +457,10 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
           kinds.forEach((kind, index) => {
             const start = left + index * span;
             drawPortrait(ctx, kind, a.faction, start, top, size);
-            ctx.fillStyle = index === 0 ? amber : white;
+            ctx.fillStyle = index === 0 ? gold : white;
             ctx.fillText('×' + q.filter(k => k === kind).length, start + size + 9, top + size / 2 + 4);
           });
-          if (!a.upgrading) bar(x, y - 7, width, a.production / SPECS[q[0]].seconds, amber);
+          if (!a.upgrading) bar(x, y - 7, width, a.production / SPECS[q[0]].seconds, gold);
         }
       }
     }
@@ -479,7 +489,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
   for (const a of b.actors) if (a.cast && (!a.side || visible(a) || a.kind === 'super')) {
     const p = a.cast, t = Math.max(0,p.end - b.time);
     if (a.kind === 'super') {
-      if (!b.explored(p)) continue;
+      if (a.side && !b.explored(p)) continue;
       // How far the shock wave will reach.
       ring(p.x,p.z,p.radius*SPREAD,a.side ? '#ff5a4555' : amber+'55','',1);
       if (v.inView(p.x,p.z)) countdown(ctx,v,p,p.radius,a.side ? '#ff7a68' : amber,t);
@@ -508,7 +518,7 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     if (goal?.side) wanted.add(goal);
   }
   for (const a of wanted) {
-    if (a.hp <= 0 || !v.inView(a.x,a.z) || !visible(a) && !b.recon.buildings.has(a.id)) continue;
+    if (a.hp <= 0 || !v.inView(a.x,a.z) || !seenBy(a,0) && !b.recon.buildings.has(a.id)) continue;
     const named = selected.some(u => !u.side && u.order?.focus === a);
     const top = v.screenY(a.z-a.radius*a.spec.trim*.59,elevation(a)+a.spec.height)-(named ? 23 : 14);
     sight(ctx,v.screenX(a.x),top-clamp(k*.72,9.5,15),k,b.time-(cmd.called.get(a) ?? -9),b.time);
@@ -775,10 +785,13 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     for (const t of b.task.trails) trail(ctx,t,p => [p.x*sx,p.z*sz],b.time,u,26,1.45);
   }
   for (const a of b.actors) {
-    if (!visible(a)) continue;
+    const clear = showing(b,a);
+    if (!clear) continue;
     const home = a.kind === 'hq' && !a.side;
     ctx.fillStyle = cmd.selected.includes(a) ? '#fff' : colors[a.side];
+    ctx.globalAlpha = clear;
     dot(a,home ? 4 : a.spec.speed ? 1.9 : 2.8);
+    ctx.globalAlpha = 1;
     if (home) {
       ctx.strokeStyle = '#fffa';
       ctx.lineWidth = .6;
@@ -847,7 +860,7 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     ctx.arc(0,0,r+2.2,-Math.PI/2,-Math.PI/2+Math.PI*2*left);
     ctx.stroke();
   };
-  for (const a of b.actors) if (a.kind === 'super' && a.cast && b.explored(a.cast)) target(a.cast,!!a.side,clamp((a.cast.end-b.time)/STRIKE_WARNING,0,1));
+  for (const a of b.actors) if (a.kind === 'super' && a.cast && (!a.side || b.explored(a.cast))) target(a.cast,!!a.side,clamp((a.cast.end-b.time)/STRIKE_WARNING,0,1));
   for (const f of b.flights) if (!f.side || f.end-b.time <= FOREWARNING && b.explored({ x:f.tx, z:f.tz }))
     target({ x:f.tx, z:f.tz, radius:f.splash },!!f.side,clamp((f.end-b.time)/(f.side ? FOREWARNING : f.end-f.start),0,1));
   // A missile on its way, with the path it has left behind.
@@ -876,10 +889,10 @@ export function minimap(ctx: CanvasRenderingContext2D, cmd: Commander, fog: FogF
     const p = poseOf(a,a.cast,b.time);
     if (p.way && (!a.side || b.explored(p))) missile(a,a.cast,p,!!a.side,!a.side || b.explored(a),1);
   }
-  // One of the enemy only over ground that is known.
+  // One of the enemy only when it can be seen.
   for (const f of b.flights) {
     const p = poised(f,b.time,1,RIDE);
-    if (!f.side || b.explored(p)) missile(f,{ x:f.tx, z:f.tz },p,!!f.side,!f.side,.75);
+    if (!unseen(f)) missile(f,{ x:f.tx, z:f.tz },p,!!f.side,!f.side,.75);
   }
   // Always red, whatever colour the enemy wears on this map.
   for (const p of cmd.sightings.list) {

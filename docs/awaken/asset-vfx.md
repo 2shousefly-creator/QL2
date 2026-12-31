@@ -31,7 +31,8 @@ Trình tự:
 3. **Đóng gói**, chạy từ `$S/gt` vì script tìm thư viện ở thư mục hiện tại: `node <repo>/art/awaken/blender/pack.mjs $S/ra <repo>/public/games/awaken/models`
 4. **Miệng nòng**: `node <repo>/art/awaken/blender/mounts.mjs <repo>/public/games/awaken/models <repo>/src/features/entertainment/awaken/mounts.ts`. Script viết lại **toàn bộ** phần `// Units.`, nên phải trỏ vào thư mục có đủ model, đừng trỏ vào thư mục chỉ có vài cái vừa nướng.
 5. **Ảnh đại diện**: công trình có ảnh từ `kit.portrait` ngay lúc nướng; **đơn vị phải chụp bằng xưởng trong `choi-thu.md`**.
-6. Tăng `ART` trong `arsenal.ts`.
+6. **Bản ít tam giác**: cũng từ `$S/gt`, `node <repo>/art/awaken/blender/lean.mjs <repo>/public/games/awaken/models` ra `lean.bin`. Chạy lại mỗi khi có model đổi.
+7. Tăng `ART` trong `arsenal.ts`.
 
 Quy ước:
 
@@ -73,7 +74,7 @@ Trong code:
 |---|---|
 | `effects.ts` | nổ, chớp đầu nòng, vệt đạn (`TRACERS`: mỗi vũ khí một kiểu, giữ `long` nhỏ; cách dựng ở `so-tay-hieu-ung.md`), khói lửa, kỹ năng |
 | `missiles.ts` | `MISSILES`: mỗi bệ phóng một thân tên lửa, kích thước mét thật, kèm lửa và khói riêng. Mọi loại đều phải có lửa đuôi |
-| `plumes.ts` | vệt khói là một dải liền chạy theo đường đã bay. Khói lửa của máy bay cũng dùng nó: miệng ống xả từng loại ở `ENGINES` (`scene.ts`), màu và độ dài ở `FUMES`, vẽ trong `thrust()` (`effects.ts`) |
+| `plumes.ts` | vệt khói là một dải liền chạy theo đường đã bay. Khói lửa của máy bay cũng dùng nó: miệng ống xả từng loại ở `ENGINES` (`scene.ts`), màu và độ dài ở `FUMES`, vẽ trong `thrust()` (`effects.ts`). Khói đạn của lính bậc 2, xe, máy bay, tàu đi qua `thinned()`: độ dài, độ trong và bề ngang theo nửa cỡ nòng (`bore` trong `TRACERS`, `girth` trong `MISSILES`), nên `size` ghi ở `FUMES` chỉ còn tác dụng với tháp và lô cốt |
 | `cataclysm.ts`, `squall.ts`, `gale.ts`, `shockwave.ts`, `wasteland.ts` | siêu vũ khí: vụ nổ, sóng xung kích, tàn phá |
 | `scars.ts`, `furrows.ts`, `rubble.ts` | vết trên đất, cày xới, đổ vỡ. `scars.ts` tô riêng cho tuyết và cát (`LOOSE`, `SNOW`), hình hố vẫn lấy từ cùng một tấm `scars.webp` |
 | `prints.ts` | vết xích, vết lốp, dấu chân, vẽ hết trong một lệnh. `RUTS`: bề rộng và khoảng cách bánh đo từ model, `TONES`: màu từng khí hậu |

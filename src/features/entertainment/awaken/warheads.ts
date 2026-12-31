@@ -10,10 +10,11 @@ import { CLIMB, HALF, MIDDLE, TALL, type Pose } from './warhead';
 const SIZE = 448, SHUTTER = 4/11, SAMPLES = 56, MOST = 8;
 // One kind of missile: how much of the field its picture takes in, half its
 // length, where its middle is in the model it is part of and how that model is
-// turned for the missile to stand upright. `drag` is how much of its way shows.
-export interface Cut { reach: number; half: number; tall?: number; drag: number; middle(out: T.Vector3, fit: number): T.Vector3; stand(out: T.Quaternion, p: Pose): T.Quaternion }
+// turned for the missile to stand upright. `wide` is how far anything of it
+// lies off its axis, `drag` how much of its way shows.
+export interface Cut { reach: number; half: number; wide: number; tall?: number; drag: number; middle(out: T.Vector3, fit: number): T.Vector3; stand(out: T.Quaternion, p: Pose): T.Quaternion }
 const UP = new T.Vector3(0,1,0);
-const NUKE: Cut = { reach:5.1, half:HALF, tall:TALL, drag:1, middle:out => out.set(0,MIDDLE,0), stand:(out,p) => out.setFromAxisAngle(UP,(p.way-CLIMB)*.035) };
+const NUKE: Cut = { reach:5.1, half:HALF, wide:1.38, tall:TALL, drag:1, middle:out => out.set(0,MIDDLE,0), stand:(out,p) => out.setFromAxisAngle(UP,(p.way-CLIMB)*.035) };
 interface Shape extends Troupe { ghost: Troupe; paint: T.Material }
 interface Plate { target: T.WebGLRenderTarget; sheet: T.Mesh<T.PlaneGeometry, T.ShaderMaterial> }
 
@@ -60,8 +61,21 @@ export class Warheads {
       const target = new T.WebGLRenderTarget(SIZE,SIZE,{ type:T.HalfFloatType, samples:4 });
       const sheet = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
         transparent:true, depthWrite:false, premultipliedAlpha:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-        uniforms:{ shot:{ value:target.texture }, sweep:{ value:new T.Vector2() }, room:{ value:1 }, nose:{ value:new T.Vector3() } },
-        vertexShader:'uniform float room; varying vec2 at; void main(){ at=position.xy*room*.5+.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        uniforms:{ shot:{ value:target.texture }, sweep:{ value:new T.Vector2() }, room:{ value:1 }, girth:{ value:1 }, nose:{ value:new T.Vector3() } },
+        // It lies along the flight and takes in what the body can touch on its
+        // way and nothing else: every dot in it is dear.
+        vertexShader:`
+          uniform float room, girth;
+          uniform vec2 sweep;
+          uniform vec3 nose;
+          varying vec2 at;
+          void main(){
+            vec2 ahead=nose.xy-.5; float run=length(ahead);
+            ahead=run>.002 ? ahead/run : vec2(0.,1.);
+            vec2 q=ahead*mix(-run-girth-length(sweep),run+girth,position.y*.5+.5)+vec2(ahead.y,-ahead.x)*position.x*girth;
+            at=q+.5;
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(q*2./room,0.,1.);
+          }`,
         fragmentShader:`
           uniform sampler2D shot;
           uniform vec2 sweep;
@@ -72,9 +86,6 @@ export class Warheads {
           // Even noise: neighbours differ, so the eye blends it to a smooth streak.
           float grit(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
           void main(){
-            // Nothing ever lies far off the line along which it flies.
-            float run=length(sweep);
-            if(run>.02 && abs(dot(at-.5,vec2(-sweep.y,sweep.x))/run)>.36) discard;
             float shake=grit(gl_FragCoord.xy);
             // The newest moment counts most: the nose stays crisp and the rest
             // of the body is dragged out behind it.
@@ -118,7 +129,7 @@ export class Warheads {
   add(key: string, skin: Skin, side: Side, base: number, p: Pose, fit: number, heat = 0, cut = NUKE) {
     const shape = this.shapeOf(key,skin,side), i = this.jobs.length, m = this.body;
     if (i >= MOST) return;
-    const {reach,half} = cut;
+    const {reach,half,wide} = cut;
     this.way.set(p.dx,p.dy,p.dz);
     m.quaternion.setFromUnitVectors(UP,this.way).multiply(cut.stand(this.roll,p));
     m.scale.set(fit,cut.tall ?? fit,fit);
@@ -130,11 +141,12 @@ export class Warheads {
     cast.address.setX(n,base);
     cast.mesh.visible = true;
     cast.mesh.instanceMatrix.needsUpdate = cast.address.needsUpdate = true;
-    const plate = this.plateAt(i), {sheet} = plate, {sweep,room,nose} = sheet.material.uniforms;
+    const plate = this.plateAt(i), {sheet} = plate, {sweep,room,girth,nose} = sheet.material.uniforms;
     const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER*cut.drag,half*4.6);
     // Sampling runs back along the flight, in parts of the picture.
     sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*reach));
     room.value = 1+drag/reach;
+    girth.value = wide/(2*reach);
     nose.value.set(.5+p.dx*half/(2*reach),.5+(p.dy*cos-p.dz*sin)*half/(2*reach),heat);
     sheet.position.set(p.x,p.y,p.z);
     sheet.scale.setScalar(reach*room.value);

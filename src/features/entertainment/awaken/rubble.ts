@@ -41,7 +41,8 @@ function shatter(geo: T.BufferGeometry) {
     split(a,mid,c);
     split(mid,b,c);
   };
-  const {index} = geo, n = index ? index.count : count, id = (i: number) => index ? index.getX(i) : i;
+  // Without the lighter lists behind the full one, see `field` in skins.ts.
+  const {index} = geo, n = index ? geo.userData.lists?.[0][1] ?? index.count : count, id = (i: number) => index ? index.getX(i) : i;
   for (let i=0;i<n;i+=3) split(id(i),id(i+1),id(i+2));
   const fine = new T.BufferGeometry();
   from = 0;
@@ -97,7 +98,7 @@ export class Rubble {
   private readonly spin = new T.Quaternion();
   private readonly v = new T.Vector3();
 
-  constructor(readonly ruin: Ruin, readonly mesh: T.Mesh<T.BufferGeometry>, private readonly dusty: T.Material) {
+  constructor(readonly ruin: Ruin, readonly mesh: T.Mesh<T.BufferGeometry>, readonly dusty: T.Material) {
     this.parts = take(mesh.geometry,ruin.kind);
     this.place = this.parts.place;
   }

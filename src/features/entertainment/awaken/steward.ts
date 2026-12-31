@@ -1,5 +1,5 @@
 import { ROSTER, SPECS, WARHEAD, clamp, dist2, drawOf, isShip, limitOf, seaborne, type Base, type Point, type Unit } from './arsenal';
-import { REPAIR_COST, alive, lifeOf, ready, repairWait, requiredHQ, seenBy, upgradeOf, type Actor, type Battle } from './battle';
+import { REPAIR_COST, alive, lifeOf, ready, repairWait, requiredHQ, seenBy, shownTo, upgradeOf, type Actor, type Battle } from './battle';
 import { profile } from './career';
 import type { Enemy, Tactic } from './enemy';
 import { force } from './intel';
@@ -228,7 +228,7 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   const {b} = e, team = b.armies[1], {level} = b.plan, sea = !!b.field.sea, tier = hq.tier, hasty = level > 5 && tier > 1 && !hq.upgrading;
   // The last word is spoken the sooner, the further the campaign has gone.
   const word = mix(1,.5,e.wits.part), works = WORKS[b.plan.style].map(w => w[0] === 'super' ? ['super',1,w[2]*word] as const : w);
-  // The forecourt only has room for the first few buildings. The yard down
+  // Around the headquarters there is only room for small buildings. The yard down
   // by the water makes none for the others, so it does not count.
   const port = b.field.moorings[1], quay = Number(sea && !!port && own.some(a => a.kind === 'yard' && dist2(a,port) < dist2(a,hq)));
   const list = [...doctrine.shops,...works.map(w => w[0] === 'yard' && quay ? ['yard',w[1]+quay,w[2]] as const : w),...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
@@ -241,7 +241,7 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   if (level > 1 && b.time > mix(220,75,Math.min(1,skillOf(e))) && team.cash > mix(1200,650,Math.min(1,skillOf(e)))) list.push(...SPARE);
   const wanted = hunted(e);
   // The yard has to stand by the time the headquarters allows for the works,
-  // which find no room in the forecourt.
+  // which find no room around it.
   if (wanted) {
     const {hq:needs} = SPECS[wanted], yard = ['yard',1+(seaborne(wanted) ? 0 : quay),0] as const;
     list.splice(0,list.length,...tier < needs ? tier < needs-1 ? [] : [yard] : [yard,[wanted,1,0] as const]);
@@ -334,7 +334,7 @@ export function bullseye(e: Enemy, silo: Actor): Point | null {
     const falls = lifeOf(a) < silo.spec.damage*100/(100+a.spec.armor)*.95;
     seen.push({ at:a, worth: a.kind === 'hq' ? falls ? 20000 : 900 : Math.min(2600,paid*(falls ? 1.15 : .5)) });
   }
-  for (const {a} of intel.troops) if (alive(a) && seenBy(a,1) && !a.spec.air) seen.push({ at:a, worth:a.spec.cost*(b.time-a.movedAt > 5 ? 1 : walks) });
+  for (const {a} of intel.troops) if (alive(a) && shownTo(a,1) && !a.spec.air) seen.push({ at:a, worth:a.spec.cost*(b.time-a.movedAt > 5 ? 1 : walks) });
   const own = b.actors.filter(a => a.side === 1 && alive(a) && !a.spec.air);
   let mark: Point | null = null, best = 800;
   for (const {at} of seen) {

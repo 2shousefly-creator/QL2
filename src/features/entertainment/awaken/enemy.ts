@@ -72,8 +72,12 @@ export class Enemy {
   // The kind of attack its way to fight likes best.
   get leaning() { return doctrines(this.b)[this.doctrine]?.pet; }
   doctrine = 0; turns = 0; review = 0; tally: [kills: number, losses: number] = [0,0];
-  // Whoever hit the base or its troops last, seen or not.
+  // Whoever hit the base or its troops last. That gives it away, wherever it is.
   struck: Grudge | null = null;
+  hit(unit: Actor, foe: Actor) {
+    this.struck = { foe, x:foe.x, z:foe.z, until:this.b.time+3 };
+    this.drill.blame(unit,foe);
+  }
   // The strength of the last attack on the base, and when it was there.
   private fray = { force: 0, time: -99 };
   readonly intel: Intel;
@@ -398,7 +402,7 @@ export class Enemy {
     bombard(this);
     yield;
     // Whoever is being patched up is left alone.
-    const {hurt} = this.drill, fit = () => b.actors.filter(a => a.side === 1 && a.spec.speed && !a.spec.launcher && !a.guardPost && canCommand(a) && !hurt.has(a));
+    const {drill} = this, fit = () => b.actors.filter(a => a.side === 1 && a.spec.speed && !a.spec.launcher && !a.guardPost && canCommand(a) && !drill.resting(a));
     for (const p of [...this.plots]) {
       if (!this.direct(p,fit())) this.plots = this.plots.filter(q => q !== p);
       yield;

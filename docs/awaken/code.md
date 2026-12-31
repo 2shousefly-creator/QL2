@@ -14,7 +14,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `feats.ts` (sao thứ hai và thứ ba của từng màn), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
 | Bản đồ | `fields.ts` (bố cục, núi, rừng, làng), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
-| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí và tên lửa đạn đạo), `bombard.ts` (đưa xe tên lửa lên, chọn mục tiêu), `warden.ts` (gác và cứu cứ điểm) |
+| Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí và tên lửa đạn đạo, trả đũa hoặc tránh kẻ bắn từ trong sương, đổi chỗ sau khi lộ), `bombard.ts` (đưa xe tên lửa lên, chọn mục tiêu), `warden.ts` (gác và cứu cứ điểm) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `Tasks.tsx` (bảng Nhiệm Vụ), `QuickActions.tsx`, `Lobby.tsx`, `Insignia.tsx` (huy hiệu), `Promotion.tsx` (màn thăng hàm), `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
 | Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
@@ -27,11 +27,12 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Nhịp chung của một trận nằm trong `tempoOf()` (`tempo.ts`), tính lại mỗi lần mở save nên sửa được mà không cần tăng `EDITION`. `drag` (1,4) là độ chậm của kinh tế từ V4.2: mọi mốc thời gian của địch không có căn cứ đều nhân với nó. Đổi thu nhập lần nữa thì đo lại rồi sửa số này trước.
 - Tàu của bot chỉ ra khơi khi `reaches()` (`enemy.ts`) nói tới được. Từ lúc bản đồ rộng ra, HQ nằm quá xa mặt nước nên phải tính cả cảng dưới chân HQ; quên chỗ này là cả hạm đội nằm im trong cảng.
 - Bot thiếu chỗ thì `construct()` (`steward.ts`) xây thêm Xưởng Xây Dựng: món nào vừa không tìm được chỗ sẽ nằm trong `cramped`, và khi còn món như vậy thì xưởng đứng đầu danh sách. Xưởng đầu tiên luôn xây trong vài chục giây đầu. Xưởng cạnh cảng không tính, vì nó chỉ mở vùng ở bờ nước.
-- 60 giây đầu mọi việc nhanh gấp đôi: `b.haste` là hệ số đang chạy, `b.wait(việc)` đổi số giây công việc ra giây thật (hiện lên màn hình thì luôn dùng hàm này), `b.stage` là "tuổi" thật của căn cứ mà lịch xây của bot dựa vào. Cả ba tính từ `b.time` nên save không cần thêm trường nào.
+- 60 giây đầu mọi việc nhanh gấp đôi: `b.haste` là hệ số đang chạy, `b.stage` là "tuổi" thật của căn cứ mà lịch xây của bot dựa vào. Cả hai tính từ `b.time` nên save không cần thêm trường nào. Đồng hồ trên màn hình hiện thẳng số giây công việc còn lại, nên nó tự chạy nhanh gấp đôi rồi tự chậm lại (V5.0).
 - `intel.ts` chỉ trả về thứ bot **đã kịp nhận ra** (`notice` giây sau khi thấy). Đừng đọc thẳng danh sách quân của người chơi.
 - `hands`, `lookout`, `drill` và vòng suy nghĩ đang dở **không lưu vào save**, mở lại trận thì dựng lại.
 - Đổi cấp công trình thì dùng `raise(a, cấp)` (`combat.ts`), đừng gán `a.tier`: `raise` cộng luôn máu và giáp (`STURDY`). Save cũ không có cờ `sturdy` thì `thaw` tự cộng phần máu còn thiếu.
 - Tầm nhìn là việc nặng nhất của mỗi nhịp: `step()` tính phe 0 ở nhịp 2, phe 1 ở nhịp 4 và ai thấy ai ở nhịp 0 của mỗi vòng 6 nhịp (`lightUp`, `discern`). `updateVision()` làm cả ba một lúc, chỉ gọi khi thật cần.
+- Địa hình đổi (nhà sập, rừng cháy) thì không tính lại ngay: `chart()` là generator chạy dần qua nhiều nhịp, lưới xây để ô cần xem lại trong `stale`, đường đi tính tới đâu dùng tới đó với hạn mức mỗi nhịp (`navigation.ts`). Quân hỏi đường khi hết hạn mức thì chờ nhịp sau, vì vậy `ground.waypoint()` có thể trả `null` (V5.0).
 - Tốc độ giương và hạ nòng lấy chung từ `hoist()` (`arsenal.ts`); tư thế quỳ, dựng bệ lấy từ `brace`, hai chiều bằng nhau.
 
 - Nghiên cứu của bot: `spread()` (`career.ts`) chia đều `fund` của người chơi cho mọi thứ bot có, dùng hết. `fund` và `rank` nằm trong `setup` của trận nên mở lại trận vẫn y như cũ.
@@ -55,7 +56,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - 28 bố cục trong `layouts` (`fields.ts`) vẫn viết theo cỡ cũ 162×80. `widen()` kéo hai căn cứ ra cách tâm `OUT` và giãn mọi thứ ở giữa theo; bố cục nào cần khác thì ghi `out`. Sau đó mọi tọa độ mới nhân `SPREAD`. Đừng viết tọa độ thật vào bố cục.
 - Thứ tự: đường (`pave`) → núi (`uplift`) → rừng (`grow`) → đồi, làng, xác xe (`furnish`). Cái sau tự né cái trước; `clips()` giữ trống căn cứ, đường, cứ điểm. Bản đồ cân bằng thì hai nửa tung cùng một bộ xúc xắc: thêm vật gì cũng phải đặt cả hai bên.
 - Màn có biển: xưởng ban đầu phải có đủ mặt nước trong vùng xây (`base()` trong `rules.ts`), không đủ thì đặt sát bờ. Dời căn cứ hay `moorings` thì đếm lại chỗ đặt Xưởng Đóng Tàu và Tháp Nổi.
-- Vùng xây của HQ là sân trước (`COURT` trong `construction.ts`), không phải hình vuông; `spec.zone` của HQ chỉ để báo là có vùng xây. Lúc dàn quân đầu trận `grid.ample` bật lên: cho đặt trong 19×19 ô quanh HQ nhưng cấm vào sân trước. Đặt thêm nhà, tháp, quân có sẵn thì đừng để chúng đứng trong sân.
+- Vùng xây của HQ là 2 ô quanh bốn phía (`RING`, `around()` trong `construction.ts`); `spec.zone` của HQ chỉ để báo là có vùng xây. `COURT` là khoảng 7×3 ô phía trước phải chừa trống lúc dàn quân đầu trận: khi đó `grid.ample` bật lên, cho đặt trong 19×19 ô quanh HQ nhưng cấm vào khoảng này.
 - Cây vẽ thành một lưới duy nhất, xếp theo chiều sâu; `Foliage.show()` chỉ vẽ đoạn đang nằm trong khung hình.
 - Đổi bản đồ là phải tăng `EDITION`.
 
@@ -63,9 +64,11 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 - Mọi quân nhìn 360 độ (V4.7), không còn bảng góc nhìn; `facing()` chỉ dùng cho quét hồng ngoại. `sightOf()` (`battle.ts`) là tầm nhìn lúc này, đừng đọc thẳng `spec.sight` khi hỏi "đang thấy bao xa".
 - Hai câu hỏi khác nhau, đừng trộn (`sight.ts`): `eyes(a)` là thứ **chặn mắt** (không có công trình), `bars(a)` là thứ **chặn đạn bay thẳng** (có công trình).
-- Khai hỏa thì lộ: `bared()` (`combat.ts`) đúng trong `BARED` giây sau `lastFire`; việc nào không đi qua `lastFire` (phóng tên lửa đạn đạo, phát sóng) thì gọi `expose()`. Thêm vũ khí mới nhớ một trong hai.
+- Bắn trúng thì lộ: mọi sát thương đi qua `wound()` (`combat.ts`), nó ghi `source.betrayed[phe bị trúng]`; `bared()` đúng trong `BARED` giây sau đó. Thêm vũ khí mới thì gọi `wound()`, đừng gọi thẳng `hurt()`, nếu không kẻ bắn không lộ. `expose()` chỉ còn nghĩa: ai đang soi sáng chỗ đó thì thấy ai vừa bắn.
+- **Thấy** và **lộ** là hai bit khác nhau trong `a.vision`: `seenBy(a, phe)` là thấy thật, nhắm được; `shownTo(a, phe)` và `visible(a)` tính cả lộ, chỉ dùng để vẽ. Đòn đánh vùng hỏi `b.charted(p, phe)`, tức `explored` hoặc chỗ vừa lộ (`tips`).
+- Hiệu ứng của địch trong sương: `Shot.open`, `Impact.open` chốt lúc bắn bằng `overt(a)`; không `open` thì chỉ vẽ phần nằm trong `b.glimpsed(p)`, vẽ tia thì bắt đầu từ `emerge()`. Thêm hiệu ứng mới mà quên `open` thì của địch sẽ bị ẩn trong sương. Viền sáng quanh kẻ bị lộ là `RIM` (`battle.ts`) và `glimpse.ts`.
 - Trong bảng `SPECS`, quân có súng ghi `sight` là 0: `watchful()` tự điền tầm bắn xa nhất cộng `OUTLOOK`. Đổi tầm bắn là tầm nhìn đổi theo.
-- `b.lit()` là đang sáng, `b.explored()` là đã từng thấy, `b.shows(p, phe)` là hiệu ứng ở đó có được vẽ không: đạn của mình hiện cả trong sương mờ, của địch thì chỉ khi sáng. Riêng đường đạn, chớp nòng và vệt khói của địch thì xét `explored` (V4.7).
+- `b.lit()` là đang sáng, `b.explored()` là đã từng thấy, `plain(b, hiệu ứng)` là hiệu ứng đó có được vẽ không.
 - `PERISCOPE` là Kilo lúc lặn, `WOODS` là lính trong rừng; `a.wooded` được tính lại trong `discern`.
 - `gains()` và `milestones()` (`career.ts`) viết chữ cho bảng nghiên cứu. Thêm chỉ số nâng cấp được thì thêm vào đó.
 
@@ -87,6 +90,13 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - C4ISR và Xe TCĐT (`electronics.ts`): số nằm ở `aura`, `tags`, `wave`, `surge` trong `SPECS`, mức tăng mỗi cấp ở `REFINE` (`career.ts`). Trên `Actor`: `ward`/`fury` tính lại mỗi lần `discern()`, `numbed`/`stun`/`tagged` là mốc thời gian. Sóng là `Battle.pulses`, trúng mỗi quân một lần. Khi tiến công, `flock()` (`battle.ts`) giữ C4ISR đứng giữa đồng đội đang bắn.
 - Đo cân bằng hai xe: gộp `battle.ts` bằng esbuild rồi chạy trong Node, cho hai đội bằng tiền đánh nhau, tìm hệ số máu để hòa, thay xe bằng quân thường cùng giá rồi so. Đấu một trận đơn lẻ nhiễu quá, không kết luận được.
 - `suits()`/`reaches()` trong `worth.ts` thay cho hệ số khắc chế cũ. Đổi chỉ số là máy tự đổi cách chọn mục tiêu và cách mua quân.
+
+## Vẽ và bộ nhớ (V5.0)
+
+- **Model ít tam giác** (`models/lean.bin`): chỉ là các danh sách tam giác khác trên cùng bộ đỉnh. `detail` trong `rig.ts` chọn bản nào lệch chưa tới một điểm ảnh, nên mắt không phân biệt được. Model sửa mà quên sinh lại file này thì game tự dùng bản đầy đủ cho model đó, vẫn đúng nhưng nặng hơn.
+- **Không được để máy chuẩn bị shader giữa trận** (hình đứng một nhịp): `rehearse` trong `scene.ts` vẽ thử mọi thứ một lần lúc tải, `kindle()` vẽ một khung trống trước khung đầu để bóng nắng được chuẩn bị với đúng số đèn. Thêm vật liệu, hiệu ứng mới thì cho nó góp mặt ở đó. Số đèn trong cảnh không được đổi giữa trận.
+- Vật liệu đổ bóng mặc định của three.js dùng chung, lúc có ảnh lúc không thì phải dựng lại giữa trận: đồi có `customDepthMaterial` riêng (`terrain.ts`).
+- `handOver()` (`skins.ts`) bỏ ảnh và đỉnh của model khỏi RAM sau khi đưa cho card đồ họa, `renewSkins()` tải lại từ kho của trình duyệt sau trận. Cần đọc đỉnh của model lúc đang đánh thì phải lấy trước bước này.
 
 ## Danh sách quân theo ô (slot)
 

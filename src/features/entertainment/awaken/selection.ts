@@ -76,6 +76,9 @@ export class SelectionStroke {
     this.size.set(w,h);
   }
 
+  // Lets go of the picture until somebody is chosen.
+  rest() { this.mask.dispose(); }
+
   begin() {
     this.active = false;
     for (const { mesh } of this.copies.values()) { mesh.visible = false; mesh.count = 0; }

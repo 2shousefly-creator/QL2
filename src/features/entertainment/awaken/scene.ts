@@ -1,13 +1,14 @@
 import * as T from 'three';
-import { CELL, SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Point, type Side, type Faction } from './arsenal';
+import { CELL, ROSTER, SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Point, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
-import { STEP, progressOf, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
+import { STEP, VANISH, progressOf, seenBy, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
 import { Birds } from './birds';
 import { Shipment } from './cargo';
 import { Stash } from './stash';
 import { LOOKS, type Look } from './biomes';
 import { Canyon } from './terrain';
+import { glimpse, grazed, rims } from './glimpse';
 import type { Nature } from './nature';
 import { Effects } from './effects';
 import { Scars } from './scars';
@@ -20,8 +21,8 @@ import { Emphasis, armyOf } from './emphasis';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
 import { Sheaths } from './sheath';
-import { skinGhost, skinKey, skinMaterial, type Ruins, type Skins } from './skins';
-import { BoneStore, articulate, rising, troupe, type Troupe } from './rig';
+import { handOver, renewSkins, skinGhost, skinKey, skinMaterial, type Ruins, type Skin, type Skins } from './skins';
+import { BoneStore, CUT, articulate, dissolving, rising, setDetail, troupe, veiled, type Troupe } from './rig';
 import { Sites, hop } from './sites';
 import { Puppet, memory, type Memory, type Muzzle } from './motion';
 import { Minefield } from './minefield';
@@ -32,7 +33,7 @@ import { Wakes } from './wake';
 import { CLIMB, glowOf, poseOf, type Pose } from './warhead';
 import { Warheads, type Cut } from './warheads';
 import { level } from './ballistic';
-import { HALVES, poised, type Flight } from './launcher';
+import { HALVES, poised, unseen, type Flight } from './launcher';
 
 // How coarse the picture may get while a superweapon goes off.
 const EASE = [{ grade:0, ratio:1 },{ grade:1, ratio:1 },{ grade:2, ratio:.82 },{ grade:2, ratio:.66 }] as const;
@@ -73,7 +74,9 @@ const SUN_X = -46, SUN_Y = 54, SUN_Z = 34;
 const SUNWARD = new T.Vector3(SUN_X,SUN_Y,SUN_Z).normalize();
 // How far past the edges of the picture shadows are worked out. Tall things
 // that stand below the lower edge still show their tops.
-const SPARE = 3;
+// Seconds it takes somebody to come into sight.
+const APPEAR = .15;
+const SPARE = 3, NOTHING = new T.Matrix4().makeScale(0,0,0);
 
 // How the shadow map lies in the light of the sun: two axes across the rays,
 // turned so that the picture on the ground, `w` by `d`, fills most of it. No
@@ -132,6 +135,13 @@ export class Battlefield {
   private sheaths = new Sheaths(this.scene,this.bones.map);
   private depth = articulate(new T.MeshDepthMaterial(),this.bones.map);
   private depthRising = rising(articulate(new T.MeshDepthMaterial(),this.bones.map));
+  private depthLeaving = dissolving(articulate(new T.MeshDepthMaterial(),this.bones.map));
+  private depthLeavingWork = dissolving(rising(articulate(new T.MeshDepthMaterial(),this.bones.map)));
+  private veils = new Map<string, Troupe>();
+  // How far those the player does not see have faded away, from 0 to 1, and
+  // when that was last looked at.
+  private faded = new WeakMap<Actor, number>();
+  private before = 0;
   private sites: Sites;
   private tethers: Tethers;
   // When a building was finished. Less than nothing while work goes on.
@@ -211,7 +221,7 @@ export class Battlefield {
     this.wasteland = new Wasteland(this.scene,this.landscape.track,this.landscape.shared,wound,height);
     this.furrows = new Furrows(this.scene,this.landscape.track,this.landscape.shared,wound,land.field.biome,height);
     this.prints = new Prints(this.scene,land.field,this.landscape.guide,this.landscape.shared);
-    this.vfx = new Effects(this.scene,soil,volumes,height,this.scars);
+    this.vfx = new Effects(this.scene,soil,volumes,height,this.scars,PITCH,this.landscape.shared);
     this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
     this.wakes.surges(this.landscape.shared.noise);
     this.emphasis = new Emphasis(this.scene,lift);
@@ -260,13 +270,8 @@ export class Battlefield {
       // Both armies share one material per texture.
       const id = name + (side === 2 ? '-guard' : '');
       let paint = this.paints.get(id);
-      if (!paint) {
-        paint = skinMaterial(skin,side,this.bones.map);
-        paint.envMap = this.sky.texture;
-        paint.envMapIntensity = .42;
-        if (spec.speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
-        this.paints.set(id,paint);
-      }
+      if (!paint) this.paints.set(id,paint = this.dress(skin,kind,side,faction));
+      handOver(skin);
       const crew = troupe(skin.coarse,paint,spec.size ? 64 : spec.qs ? Math.ceil(260/spec.qs)+24 : 48);
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
       crew.mesh.customDepthMaterial = spec.size ? this.depthRising : this.depth;
@@ -278,6 +283,32 @@ export class Battlefield {
       this.batches.set(key,batch);
     }
     return batch;
+  }
+
+  private dress(skin: Skin, kind: Kind, side: Side, faction: Faction) {
+    const paint = skinMaterial(skin,side,this.bones.map);
+    paint.envMap = this.sky.texture;
+    paint.envMapIntensity = .42;
+    if (SPECS[kind].speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
+    return paint;
+  }
+  // The same model for those who are fading out of sight or into it.
+  private veil(kind: Kind, side: Side, faction: Faction) {
+    const key = kind+side;
+    let crew = this.veils.get(key);
+    if (!crew) {
+      const skin = this.skins.get(skinKey(kind,faction))!, paint = dissolving(this.dress(skin,kind,side,faction)), {size} = SPECS[kind];
+      // A building fades over the picture the player keeps of it.
+      paint.polygonOffset = true;
+      paint.polygonOffsetFactor = paint.polygonOffsetUnits = -1;
+      crew = troupe(skin.coarse,paint,48);
+      crew.mesh.castShadow = crew.mesh.receiveShadow = true;
+      crew.mesh.customDepthMaterial = size ? this.depthLeavingWork : this.depthLeaving;
+      crew.mesh.renderOrder = .01;
+      this.scene.add(crew.mesh);
+      this.veils.set(key,crew);
+    }
+    return crew;
   }
 
   private drawPreview(b: Battle, plan: Placement | null) {
@@ -312,8 +343,12 @@ export class Battlefield {
     this.previewPaint.color.setHex(b.grid.footprintError(0,kind,point) ? 0xff705a : 0xa0ffeb);
   }
 
-  private drawActor(a: Actor, alpha: number, now: number, frozen = false, dying = 0, disguised = false) {
-    const batch = this.batch(a.kind,a.side,a.faction), { mesh, address, puppet } = batch, index = mesh.count;
+  private stature({kind,spec,giant}: Actor) { return spec.speed && !spec.air && !isShip(kind) ? stature(kind,this.view.scale)*giant : 1; }
+  // `gone` is how far it has faded away. Once it is out of sight nothing but the
+  // model is left of it: no smoke, no outline and no ring.
+  private drawActor(a: Actor, alpha: number, now: number, frozen = false, dying = 0, disguised = false, gone = 0) {
+    const batch = this.batch(a.kind,a.side,a.faction), {puppet} = batch, { mesh, address } = gone ? this.veil(a.kind,a.side,a.faction) : batch;
+    const index = mesh.count, lost = !!gone && !visible(a);
     if (index >= address.count) return;
     const base = this.bones.reserve(puppet.rig.bones.length);
     if (base < 0) return;
@@ -325,7 +360,7 @@ export class Battlefield {
     const yaw = spec.size && a.kind !== 'shipyard' ? a.side ? Math.PI : 0 : a.oldYaw + (a.yaw-a.oldYaw)*alpha;
     // Readable silhouettes at overview zoom without changing collision or range.
     const fit = spec.size ? batch.fit*spec.radius/SPECS[a.kind].radius : 
-      spec.speed && !air && !ship ? stature(a.kind,this.view.scale)*a.giant : parkingScale(a);
+      spec.speed && !air && !ship ? this.stature(a) : parkingScale(a);
     const m = this.transform, jet = spec.group === 4, sag = jet || a.rope ? (a.oldLift-a.lift)*(1-alpha) : 0,
       hover = air && !a.landed && !dying ? .1*Math.sin(now*2.6+a.id*1.748)*(jet ? Math.max(0,1+a.lift/4.11) : 1) : 0;
     let y = a.landed ? .49 : air ? Math.max(.17,(elevation(a)+sag)*(1-fallen*fallen*1.34))+hover : ship || a.kind === 'bastion' ? this.landscape.sea : elevation(a)+sag+.16;
@@ -370,7 +405,7 @@ export class Battlefield {
     if (a.shove && !frozen && !dying && !spec.size) this.buffet(a,a.shove,now,fit);
     m.scale.set(fit*swell,spec.size ? tall : fit,fit*swell);
     m.updateMatrix();
-    if (!frozen && !dying) {
+    if (!frozen && !dying && !lost) {
       this.fire(a,puppet,m.matrix);
       const engines = ENGINES[a.kind];
       if (engines && !a.landed) this.vfx.engines.push({ a, grow:fit, at:engines.map(p => {
@@ -384,8 +419,9 @@ export class Battlefield {
     const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.hp < spec.hp*.35 ? damaged : normal;
     mesh.setMatrixAt(index,m.matrix);
     mesh.setColorAt(index,color);
-    address.setX(index,base);
+    address.setX(index,gone ? veiled(base,gone) : base);
     mesh.count++;
+    if (lost) return;
     if (this.marked.has(a.id) && !dying) this.stroke.add(mesh,m.matrix,base,a);
     const coat = frozen || dying ? undefined : this.vfx.coat(a);
     if (coat && (coat.ward || coat.shock)) this.sheaths.add(mesh,m.matrix,base,coat,a.id,(spec.size ? a.radius*1.5 : a.box.bound*1.45*fit)+spec.height*.35*fit+.6);
@@ -412,6 +448,12 @@ export class Battlefield {
     }
     this.slope.set(z/length,0,-x/length);
     m.quaternion.premultiply(this.tilt.setFromAxisAngle(this.slope,lean));
+  }
+
+  private fade(a: Actor, passed: number) {
+    const was = this.faded.get(a) ?? 1, next = clamp(visible(a) ? was-passed/APPEAR : was+passed/VANISH,0,1);
+    if (next !== was) this.faded.set(a,next);
+    return next;
   }
 
   // Note where the barrel of the pose just drawn lets go of each new round.
@@ -470,12 +512,13 @@ export class Battlefield {
     for (const a of selected) {
       if (a.side || a.spec.size) this.marked.add(a.id); else this.chosen.add(a);
       const goal = a.order?.focus ?? a.order?.quarry;
-      if (!a.side && goal && (visible(goal) || goal.spec.size)) this.marked.add(goal.id);
+      if (!a.side && goal && (seenBy(goal,0) || goal.spec.size)) this.marked.add(goal.id);
     }
     const v = this.view;
     const now = b.time + delay;
     const deep = v.height/v.scale/2/SIN+3;
     this.landscape.update(b, now, v.z-deep, v.z+deep);
+    this.landscape.litter.show(v);
     this.landscape.mend(this.renderer, now);
     this.scars.update(now);
     this.furrows.update(now);
@@ -483,7 +526,9 @@ export class Battlefield {
     this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.seep(x,z,cold); });
     const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
     for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);
-    for (const [list,down] of [[toppled,true],[struck,false]] as const) for (const o of list) if (v.inView(o.x,o.z) && b.lit(o)) {
+    // Only fire brings these down. Whoever sees that fire sees them go as well.
+    const near = (o: Point) => b.lit(o) || b.effects.some(e => e.open && (e.x-o.x)**2+(e.z-o.z)**2 < (e.size+7)**2);
+    for (const [list,down] of [[toppled,true],[struck,false]] as const) for (const o of list) if (v.inView(o.x,o.z) && near(o)) {
       this.vfx.topple(o,biome,down);
       if (down) this.audio.crash(o.kind,o.large,(o.x-v.x)*v.scale/(v.width*.58));
     }
@@ -505,7 +550,7 @@ export class Battlefield {
       this.furrows.await(cast.x,cast.z,cast.radius,now);
     }
     this.draw(b,delay,plan);
-    if (this.fresh) { this.fresh = false; this.wasteland.warm(this.renderer); this.furrows.warm(this.renderer); }
+    if (this.fresh) { this.wasteland.warm(this.renderer); this.furrows.warm(this.renderer); }
     // One at a time. The wound itself comes first.
     if (!this.wasteland.paint(this.renderer)) this.furrows.paint(this.renderer);
     if (b.drops) {
@@ -546,14 +591,55 @@ export class Battlefield {
       shadow.updateProjectionMatrix();
     }
 
+    setDetail(1/(v.scale*this.renderer.getPixelRatio()),wide*2/sun.shadow.mapSize.x);
     this.emphasis.finish();
     this.mines.draw(b,now,v);
     this.strikes.draw(b,now,v.inView,aim);
     this.wakes.render(this.renderer,cam,v,SIN);
     this.warheads.render(this.renderer);
     this.sheaths.render(this.renderer,cam,v.scale);
+    if (this.fresh) this.kindle(cam);
     this.renderer.render(this.scene, cam);
     this.stroke.render(this.renderer,cam,v.scale);
+    if (this.fresh) { this.fresh = false; this.rehearse(cam); }
+  }
+
+  // The shadows of a picture are drawn before its lights are counted, so those of
+  // the very first one would be prepared for a world without a sun, and all over
+  // again as soon as they change. Hence one empty picture before it.
+  private kindle(cam: T.Camera) {
+    const hidden = this.scene.children.filter(o => o.visible && !(o as T.Light).isLight);
+    for (const o of hidden) o.visible = false;
+    this.renderer.render(this.scene,cam);
+    for (const o of hidden) o.visible = true;
+  }
+
+  // Whatever a battle may show later on is drawn once while the map loads, all
+  // of it within one dot in the corner. Otherwise the device would prepare it
+  // at the moment it appears, which is mostly in the middle of a blast, and the
+  // picture would stand still. Lights stay as they are: another number of them
+  // would mean preparing every material again.
+  private rehearse(cam: T.Camera) {
+    const {renderer,scene} = this, undo: (() => void)[] = [], spares = this.landscape.spares();
+    if (spares.length) scene.add(...spares);
+    scene.traverse(o => {
+      if (!(o as T.Mesh).isMesh && !(o as T.Points).isPoints && !(o as T.Group).isGroup) return;
+      if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
+      // What lies elsewhere on the map as well.
+      if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
+      if (o instanceof T.InstancedMesh && !o.count) { o.count = 1; undo.push(() => { o.count = 0; }); }
+      const {geometry} = o as T.Mesh;
+      if (geometry instanceof T.InstancedBufferGeometry && !geometry.instanceCount) { geometry.instanceCount = 1; undo.push(() => { geometry.instanceCount = 0; }); }
+    });
+    renderer.setScissor(0,0,1,1);
+    renderer.setScissorTest(true);
+    renderer.render(scene,cam);
+    renderer.setScissorTest(false);
+    undo.forEach(f => f());
+    if (spares.length) scene.remove(...spares);
+    // Both take up room only from the first time they are really needed.
+    this.stroke.rest();
+    this.sheaths.rest();
   }
 
   // Pose and place everybody. The effects come after, so that every round
@@ -569,14 +655,27 @@ export class Battlefield {
     };
     b.shots.forEach(launch);
     for (const e of b.effects) if (e.round) launch(e.round);
-    for (const batch of this.batches.values()) batch.mesh.count = 0;
+    for (const {mesh} of this.batches.values()) mesh.count = 0;
+    for (const {mesh} of this.veils.values()) mesh.count = 0;
     this.bones.begin();
     this.sites.begin();
     this.emphasis.begin(v);
     this.sheaths.begin(b.time+delay);
     const alpha = delay/STEP;
-    for (const a of b.actors) if (v.inView(a.x,a.z)) {
-      if (visible(a)) this.drawActor(a,alpha,now);
+    const passed = this.fresh ? Infinity : Math.max(0,now-this.before);
+    this.before = now;
+    rims.glimpseCount.value = 0;
+    for (const a of b.actors) if (a.side) {
+      const gone = this.fade(a,passed);
+      if (gone < 1 && a.betrayed[0] > now-VANISH && !seenBy(a,0) && v.inView(a.x,a.z))
+        glimpse(a.oldX+(a.x-a.oldX)*alpha,a.oldZ+(a.z-a.oldZ)*alpha,a.yaw,a.box,this.stature(a),1-gone);
+    }
+    for (const a of b.actors) {
+      const gone = a.side ? this.faded.get(a) ?? 1 : 0;
+      // Of somebody next to one who gave himself away only what is in the light.
+      if (gone >= 1 && !a.hidden && grazed(a.x,a.z,a.box.bound) && progressOf(a) == null) { this.drawActor(a,alpha,now,false,0,false,CUT); continue; }
+      if (gone >= 1 && !a.hidden || !v.inView(a.x,a.z)) continue;
+      if (gone < 1) this.drawActor(a,alpha,now,false,0,false,gone);
       // An enemy in disguise passes for a fishing boat until it opens fire.
       else if (a.hidden && a.spec.cloak?.where === 'calm' && b.lit(a)) this.drawActor(a,alpha,now,false,0,true);
     }
@@ -589,18 +688,29 @@ export class Battlefield {
     // even when its silo is far away or out of sight.
     this.warheads.begin();
     for (const a of b.actors) if (a.spec.gun === 'nuke' && a.cast) this.drawWarhead(b,a,now);
-    for (const f of b.flights) this.drawFlight(b,f,now);
+    for (const f of b.flights) this.drawFlight(f,now);
     // In the first picture one lies deep below the ground, so that all it needs
     // is ready long before the first launch.
     if (this.fresh) b.factions.forEach((faction,side) => {
       if (faction === 'kc') this.addWarhead('super',side as Side,faction,{ x:v.x, y:-60, z:v.z, dx:0, dy:1, dz:0, pace:0, way:0 });
     });
+    // So does the outline of a chosen unit and the shine of a warded one, both
+    // without any size.
+    if (this.fresh && b.actors.length) {
+      // Some missions begin without any building.
+      this.batch('hq',1,b.factions[1]);
+      const {mesh} = this.batch(ROSTER[b.factions[0]][0],0,b.factions[0]);
+      for (const side of [1,2] as const) { this.veil(ROSTER[b.factions[1]][0],side,b.factions[1]); this.veil('tower',side,b.factions[1]); }
+      this.stroke.add(mesh,NOTHING,0,b.actors[0]);
+      this.sheaths.add(mesh,NOTHING,0,{ x:0, z:0, far:1, ward:1, shock:1, hit:1, at:0 },1,0);
+    }
     for (const {actor,time} of b.recon.buildings.values())
       if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
     this.drawPreview(b,plan);
     this.sites.finish();
     this.tethers.draw(b,alpha);
     for (const { mesh, address } of this.batches.values()) this.upload(mesh,address);
+    for (const { mesh, address } of this.veils.values()) this.upload(mesh,address);
     this.sheaths.finish();
     this.bones.upload();
   }
@@ -610,15 +720,15 @@ export class Battlefield {
     if (p.way >= CLIMB && (!a.side || b.explored(p)) && v.inView(p.x,p.z-p.y*COS/SIN)) this.addWarhead(a.kind,a.side,a.faction,p,glowOf(a,a.cast!,p.way));
   }
   // A ballistic missile is the very part of the truck that has just left it.
-  private drawFlight(b: Battle, f: Flight, now: number) {
+  private drawFlight(f: Flight, now: number) {
     const v = this.view, fit = stature(f.kind,v.scale)*f.source.giant, half = HALVES[f.kind]!*fit, p = poised(f,now,fit,this.ride);
-    if (now < f.start || f.side && !b.explored(p)) return;
+    if (now < f.start || unseen(f)) return;
     p.x += p.dx*half; p.y += p.dy*half; p.z += p.dz*half;
     if (!v.inView(p.x,p.z-p.y*COS/SIN)) return;
     const part = 'load0-'+Math.max(0,f.tube), at = this.batch(f.kind,f.side,f.source.faction).puppet.rig.bones.find(q => q.name === part)!.at;
     // The air heats it on its way down, the faster of the two far more.
     const heat = smooth((-p.dy-.15)/.7)*(f.kind === 'eagle' ? .85 : .4);
-    this.addWarhead(f.kind,f.side,f.source.faction,p,heat,part,{ reach:half*1.14+.35, half, drag:.8,
+    this.addWarhead(f.kind,f.side,f.source.faction,p,heat,part,{ reach:half*1.14+.35, half, wide:(f.kind === 'eagle' ? .28 : .48)*fit, drag:.8,
       middle:(out,k) => out.set(at[0],at[1],at[2]+HALVES[f.kind]!).multiplyScalar(k),
       stand:(out,q) => out.setFromEuler(STOOD.set(-Math.PI/2,f.yaw+q.way*.02,0,'YXZ')) });
   }
@@ -672,6 +782,10 @@ export class Battlefield {
     this.sky.dispose();
     // The skins outlive a match. Only release their copies on this GPU.
     for (const skin of this.skins.values()) skin.map.dispose();
+    renewSkins();
     this.renderer.dispose();
+    // Or the graphics card would keep all of it until the browser tidies up,
+    // and a few matches in a row would be too much for a small phone.
+    this.renderer.forceContextLoss();
   }
 }

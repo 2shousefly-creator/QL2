@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { GLIMPSE, rims } from './glimpse';
 
 // Every model is one mesh whose vertices each belong to one rigid bone. The
 // poses of all troops on screen live in a float texture, so a whole army of
@@ -282,12 +283,56 @@ export function rising<M extends T.Material>(material: M, tint?: T.Color) {
   return material;
 }
 
+// For whoever is about to drop out of sight: it goes grain by grain instead of
+// all at once. How far that has got travels in the fraction of the address, see
+// `veiled`. Only copies of a model that are on their way use such a material,
+// as leaving out dots costs time on a phone.
+const FRACTION = .4;
+export const veiled = (base: number, gone: number) => base-FRACTION*gone;
+// Instead of how far it has gone: only what lies in a rim of light shows, see
+// `glimpse`.
+export const CUT = 2;
+export function dissolving<M extends T.Material>(material: M) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms,rims);
+    shader.vertexShader = 'varying vec3 gone;\n' + shader.vertexShader
+      .replace('void main() {', `void main() {\n gone.z=(ceil(rig-.001)-rig)*${(1/FRACTION).toFixed(1)};`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n gone.xy=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;');
+    shader.fragmentShader = 'varying vec3 gone;\n' + GLIMPSE + shader.fragmentShader.replace('void main() {',
+      'void main() {\n if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<(gone.z>1.5 ? 2.2-4.*glimpsed(gone.xy) : gone.z)) discard;');
+  };
+  material.customProgramCacheKey = () => key + '-dissolving';
+  return material;
+}
+
+// The lighter lists of triangles in public/games/awaken/models/lean.bin, by
+// their error in units of the map. The last one is for shadows. What is drawn
+// never differs by as much as a dot from the full model.
+const LEAN = [.02,.035], SHADE = LEAN.length+1;
+const detail = { look:0, shade:0 };
+// `dot` and `grain` are the sizes of a dot of the screen and of the shadow map.
+export function setDetail(dot: number, grain: number) {
+  detail.look = LEAN.filter(error => error < dot*.75).length;
+  detail.shade = grain > .024 ? SHADE : 1;
+}
+export function detailed(mesh: T.Mesh, lists: readonly (readonly [number, number])[] | undefined) {
+  if (!lists) return;
+  // Copies of a model share one range, see `troupe`, so outlines and ghosts
+  // always match the picture.
+  const range = mesh.geometry.drawRange, use = (i: number) => { [range.start,range.count] = lists[i]; };
+  mesh.onBeforeShadow = () => use(detail.shade);
+  mesh.onAfterShadow = mesh.onBeforeRender = () => use(detail.look);
+}
+
 // Instances of one model. Shares the geometry of the model and adds the
 // address of each pose.
 export function troupe(source: T.BufferGeometry, material: T.Material, max: number) {
   const geometry = new T.InstancedBufferGeometry();
   for (const [name, attr] of Object.entries(source.attributes)) geometry.setAttribute(name, attr);
   geometry.setIndex(source.index);
+  geometry.drawRange = source.drawRange;
   const address = new T.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(T.DynamicDrawUsage);
   geometry.setAttribute('rig', address);
   const mesh = new T.InstancedMesh(geometry, material, max);
@@ -296,6 +341,10 @@ export function troupe(source: T.BufferGeometry, material: T.Material, max: numb
   mesh.instanceColor!.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.count = 0;
+  geometry.userData = source.userData;
+  // Its corners may have left the memory, see `handOver` in skins.ts.
+  geometry.boundingSphere = source.boundingSphere;
+  detailed(mesh,source.userData.lists);
   return { mesh, address };
 }
 export type Troupe = ReturnType<typeof troupe>;

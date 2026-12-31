@@ -1,7 +1,7 @@
 import { clamp, dist2, shortTurn, heading, type Point, type Side } from './arsenal';
-import { alive, aloft, seenBy, visible, type Actor, type Battle } from './battle';
+import { alive, aloft, overt, seenBy, visible, type Actor, type Battle } from './battle';
 import { dps } from './career';
-import { expose, hurt, reachOf } from './combat';
+import { expose, reachOf, wound } from './combat';
 
 // The two command vehicles of the third tier. Neither has a gun: one lends its
 // own side a shield and a pair of eyes, the other takes the enemy's electronics
@@ -64,12 +64,14 @@ export type Pulse = Point & {
   // Which way a fan opens and how wide. A circle has neither.
   bearing?: number; arc?: number;
   damage: number;
+  // Seen through any fog, see Shot.
+  open?: boolean;
 };
 
 // Nothing on board works any more, and the rest of a volley never leaves.
 export function stun(b: Battle, u: Actor, seconds: number) {
   if (!alive(u) || u.sealed) return;
-  if (u.stun < b.time+.3 && visible(u)) b.effects.push({ type:'spark', x:u.x, z:u.z, y:u.ground+u.spec.height*.6, size:u.radius, side:u.side, on:seconds });
+  if (u.stun < b.time+.3 && visible(u)) b.effects.push({ type:'spark', x:u.x, z:u.z, y:u.ground+u.spec.height*.6, size:u.radius, side:u.side, on:seconds, open:true });
   u.stun = Math.max(u.stun,b.time+seconds);
   u.burst = null;
   u.salvoEnd = u.locked = 0;
@@ -90,9 +92,9 @@ export function emit(b: Battle, a: Actor, target: Point, damage: number, mouth: 
   const {wave} = a.spec;
   if (!wave) return;
   const bearing = heading(a,target);
-  b.pulses.push({ x:mouth.x, z:mouth.z, at:b.time, side:a.side, source:a, speed:wave.speed, reach:0, far:reachOf(a,a.spec), passed:[], bearing, arc:wave.arc, damage });
+  b.pulses.push({ x:mouth.x, z:mouth.z, at:b.time, side:a.side, source:a, speed:wave.speed, reach:0, far:reachOf(a,a.spec), passed:[], bearing, arc:wave.arc, damage, open:overt(a) });
   expose(b,a);
-  if (visible(a)) b.effects.push({ type:'shot', x:mouth.x, y:mouth.y, z:mouth.z, side:a.side, gun:'beam', kind:a.kind, arm:0, size:1, bearing });
+  b.effects.push({ type:'shot', x:mouth.x, y:mouth.y, z:mouth.z, side:a.side, gun:'beam', kind:a.kind, arm:0, size:1, bearing, open:overt(a) });
 }
 
 const inside = (p: Pulse, u: Actor) => !p.arc || dist2(p,u) < u.radius**2 ||
@@ -119,8 +121,8 @@ export function surge(b: Battle, a: Actor) {
   a.nextSpecial = b.time+s.every;
   a.hidden = false;
   expose(b,a);
-  b.pulses.push({ x:a.x, z:a.z, at:b.time, side:a.side, source:a, speed:s.speed, reach:0, far, passed:[], damage:0 });
-  if (visible(a)) b.effects.push({ type:'emp', x:a.x, z:a.z, y:a.ground+a.spec.height*.8, size:far, side:a.side });
+  b.pulses.push({ x:a.x, z:a.z, at:b.time, side:a.side, source:a, speed:s.speed, reach:0, far, passed:[], damage:0, open:overt(a) });
+  b.effects.push({ type:'emp', x:a.x, z:a.z, y:a.ground+a.spec.height*.8, size:far, side:a.side, open:overt(a) });
 }
 
 export function advancePulses(b: Battle) {
@@ -139,7 +141,7 @@ export function advancePulses(b: Battle) {
       if (!p.arc) stun(b,u,p.source.spec.surge?.stun ?? 0);
       else {
         if (p.source.spec.wave) numb(b,u,p.source.spec.wave);
-        hurt(b,u,p.source,p.damage,p.source.spec.pierce,p.source);
+        wound(b,u,p.source,p.damage,p.source.spec.pierce,p.source);
       }
     }
   }

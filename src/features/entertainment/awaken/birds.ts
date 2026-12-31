@@ -8,7 +8,7 @@ import type { View } from './view';
 // stay out of sight wherever the player has no eyes.
 type Flock = { x: number; z: number; way: number; turn: number; pace: number; height: number; until: number;
   birds: { x: number; z: number; y: number; beat: number; rate: number; rest: number; size: number }[] };
-const MOST = 11, TAU = Math.PI*2;
+const TAU = Math.PI*2;
 type Breed = { back: string; tip: string; belly: string; size: number; many: readonly [number, number]; every: readonly [number, number]; glide: number };
 const BREEDS: Record<'sea' | Field['biome'], Breed> = {
   sea: { back:'vec3(.74,.79,.84)', tip:'vec3(.1,.11,.13)', belly:'vec3(.95)', size:.98, many:[3,8], every:[7,18], glide:.6 },
@@ -44,6 +44,9 @@ function shape() {
   geo.setAttribute('part',new T.Float32BufferAttribute(part,1));
   return geo;
 }
+
+// Room for the two largest flocks that can be under way at once.
+const FLOCKS = 2, MOST = FLOCKS*Math.max(...Object.values(BREEDS).map(b => b.many[1]));
 
 export class Birds {
   private readonly breed: Breed;
@@ -132,7 +135,7 @@ export class Birds {
     this.then = time;
     if ((this.next -= dt) <= 0) {
       this.next = every[0]+Math.random()*(every[1]-every[0]);
-      if (this.flocks.length < 2) this.launch(view,time);
+      if (this.flocks.length < FLOCKS) this.launch(view,time);
     }
     let n = 0;
     this.flocks = this.flocks.filter(f => time < f.until);

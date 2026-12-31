@@ -221,6 +221,9 @@ export class Sheaths {
     (this.cards.geometry as T.InstancedBufferGeometry).instanceCount = this.count;
     if (this.count) for (const row of this.rows) { row.clearUpdateRanges(); row.addUpdateRange(0,this.count*4); row.needsUpdate = true; }
   }
+  // Lets go of the mask until somebody wears a line.
+  rest() { this.mask.dispose(); }
+
   // Before the picture itself: the mask the lines are taken from.
   render(renderer: T.WebGLRenderer, camera: T.Camera, zoom: number) {
     if (!this.count) return;

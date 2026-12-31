@@ -500,6 +500,8 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
   const bare = near(ctx.canvas), seal = near(stamp.canvas), brush = paintCanvas(TILE,TILE,true);
   const alive = new Set(cards.filter(c => !c.rest)), torn = new Map<Card, Crater[]>();
   for (const card of alive) print(ctx,stamp.canvas,card);
+  // Canvases only leave the memory of a phone for certain once they are empty.
+  stamp.canvas.width = 0;
   const reach = (list: Card[]): Rect => {
     const edge = (n: number, size: number) => Math.max(0,Math.min(size,Math.round(n)));
     const side = (of: (c: Card) => number, best: (...n: number[]) => number) => best(...list.map(of));

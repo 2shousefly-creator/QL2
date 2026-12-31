@@ -10,8 +10,7 @@ const ROAM = world(11), CALM = 6;
 export const CHASE = world(16), WATCH = world(8);
 
 export function provoke(b: Battle, a: Actor, foe: Actor) {
-  if (a.guardPost) a.grudge = { foe, x:foe.x, z:foe.z, until:b.time+CALM };
-  else if (a.side === 1 && !foe.side) b.enemy.struck = { foe, x:foe.x, z:foe.z, until:b.time+3 };
+  a.grudge = { foe, x:foe.x, z:foe.z, until:b.time+CALM };
 }
 
 export function keepPosts(b: Battle) {

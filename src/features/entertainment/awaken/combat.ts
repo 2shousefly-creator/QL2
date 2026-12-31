@@ -14,7 +14,8 @@ import { emit, numbed, spot, surge, tagged } from './electronics';
 import { operate, type Siege } from './launcher';
 import { reckon } from './feats';
 import { RUBBLE_TIME } from './construction';
-import { FRAME, alive, aimHeight, aloft, canHit, elevation, flight, ready, running, seenBy, sightOf, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
+import { LIT } from './recon';
+import { FRAME, GIVEN, alive, aimHeight, aloft, canHit, elevation, emerge, flight, overt, ready, running, seenBy, sightOf, STEP, strikes, visible, type Actor, type Battle, type Shot } from './battle';
 
 type Cast = Point & { end: number; radius: number };
 // What the crew of a further weapon is up to. It turns relative to the hull.
@@ -69,6 +70,9 @@ export const laterState = (kind: Kind, s: Profile) => ({
   posture: 0, movedAt: -Infinity, wading: false, wooded: false,
   // Height of the ground below, and which armies see it against the sky.
   ground: 0, oldGround: 0, spotted: 0,
+  // Until when each army sees whoever has just hit it, wherever that one is,
+  // and when the player last saw it.
+  betrayed: [-9,-9] as [number, number], seenAt: -Infinity,
   // Whether the line to the current target is free, and when it last was.
   lineOn: null as Actor | null, line: true, lineAt: 0, lineSeen: -Infinity,
   // Where a shot from out of sight came from.
@@ -218,14 +222,28 @@ export const skillRadius = (a: Actor) => a.spec.splash;
 // How fast its guns are reloaded compared to usual.
 const tempo = (b: Battle, a: Actor) => numbed(b,a) ? 1-a.numbSlow : 1;
 
-// Whoever opens fire gives itself away, in the fog and in the black alike: as
-// long as it fires and for a second after the last round. Superweapons do not.
-const BARED = 1;
-export const bared = (b: Battle, a: Actor) => b.time-a.lastFire <= BARED && a.kind !== 'super';
-// A round has just left it, so its flash is seen as well.
+// Whoever draws blood gives itself away to the army it has hit, in the fog and
+// in the black alike, for two seconds after every hit. That only tells where it
+// is: nobody can aim at it before it comes into sight. A round that misses, and
+// a fight with somebody else, tell that army nothing. Superweapons never do.
+const BARED = 2;
+export const bared = (b: Battle, a: Actor, side: 0 | 1) => a.betrayed[side] >= b.time && a.kind !== 'super';
+export function wound(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0, from: Point | null = null, above = false) {
+  const {hp,side} = unit;
+  hurt(b,unit,source,amount,pierce,from,above);
+  if (side === GUARD || side === source.side || unit.hp >= hp || source.kind === 'super') return;
+  source.betrayed[side] = b.time+BARED;
+  // Nor can it go into hiding before that is over.
+  if (source.spec.cloak) source.exposed = Math.max(source.exposed,b.time+BARED);
+  source.hidden = false;
+  source.vision |= GIVEN << side;
+  b.tip(source,side);
+  if (side && !unit.guardPost) b.enemy.hit(unit,source);
+}
+// A round has just left it. Whoever has an eye on the place sees who fired it.
 export function expose(b: Battle, a: Actor) {
   a.lastFire = b.time;
-  if (a.kind !== 'super') a.vision |= 3;
+  if (a.kind !== 'super') for (const side of [0,1] as const) if (b.scouts[side].state(a) === LIT) a.vision |= 1 << side;
 }
 
 // Whether a unit has melted out of sight, before anyone looks for it.
@@ -250,7 +268,7 @@ export const loaded = (a: Actor) => a.kind === 'super' && running(a) && a.armed 
 export function cast(b: Battle, a: Actor, p: Point) {
   if (!loaded(a)) return 'Chưa sẵn sàng';
   if (Math.abs(p.x) > X || Math.abs(p.z) > Z) return 'Ngoài biên chiến trường';
-  if (a !== b.prize && !b.explored(p,a.side)) return 'Cần trinh sát vùng tối trước khi khai hỏa';
+  if (a !== b.prize && !b.charted(p,a.side)) return 'Cần trinh sát vùng tối trước khi khai hỏa';
   a.cast = { x: p.x, z: p.z, end: b.time + STRIKE_WARNING, radius: skillRadius(a) };
   if (!a.side) b.readyUntil = 0;
   b.notify('Cảnh báo • ' + a.spec.name + ' sẽ đánh sau ' + STRIKE_WARNING + ' giây', STRIKE_WARNING);
@@ -502,7 +520,7 @@ export function drill(b: Battle, a: Actor, weapon: number, target: Actor) {
 export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pierce = 0, from: Point | null = null, above = false) {
   if (amount <= 0 || !alive(unit)) return;
   if (unit.sealed) {
-    if (visible(unit)) b.effects.push({ type:'shield', x:unit.x,z:unit.z,y:1, size:unit.radius, side:unit.side });
+    b.effects.push({ type:'shield', x:unit.x,z:unit.z,y:1, size:unit.radius, side:unit.side, open:overt(source) });
     return;
   }
   // Nothing is plated before it stands, and it can take no more than a part of
@@ -518,7 +536,7 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
   if (unit.kind === 't90' && unit.era > 0 && amount >= 150 && !above) {
     unit.era--;
     damage *= .55;
-    if (visible(unit)) b.effects.push({ type:'era', x:unit.x, z:unit.z, y:1.1+unit.ground, size:1, side:unit.side, bearing:from ? heading(unit,from) : unit.yaw });
+    b.effects.push({ type:'era', x:unit.x, z:unit.z, y:1.1+unit.ground, size:1, side:unit.side, bearing:from ? heading(unit,from) : unit.yaw, open:overt(source) });
   }
   if (unit.kind === 'su30' && source.spec.air && dist2(unit,source) < world(8)**2) damage *= .8;
   unit.hp -= damage;
@@ -526,8 +544,8 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
   if (unit.hit < .2 || amount >= 100) unit.hit = .5;
   unit.repairing = false;
   unit.lastHit = source.lastDamage = b.time;
-  // Nobody can tell where a ballistic missile has come from.
-  if (unit.side && !source.spec.launcher) provoke(b,unit,source);
+  // The keepers of a post cannot tell where a ballistic missile has come from.
+  if (unit.guardPost && !source.spec.launcher && source.kind !== 'super') provoke(b,unit,source);
   // Under fire from several sides it keeps looking at the first of them.
   if (from && unit.spec.speed && !unit.spec.air && !unit.target) {
     if (!unit.alarm || unit.alarm.until < b.time) unit.alarm = { x:source.x, z:source.z, until:b.time+3.5 };
@@ -542,7 +560,7 @@ export function hurt(b: Battle, unit: Actor, source: Actor, amount: number, pier
 // pulse follows the other.
 function ray(b: Battle, a: Actor, target: Actor, damage: number, w: Weapon) {
   a.ray = { x:target.x, y:aimHeight(target), z:target.z, until:b.time+w.cycle*1.6, foe:target };
-  hurt(b,target,a,damage,w.pierce);
+  wound(b,target,a,damage,w.pierce);
 }
 // The laser goes for suicide drones first. Each takes two or three pulses.
 function burn(b: Battle, a: Actor) {
@@ -558,17 +576,17 @@ function burn(b: Battle, a: Actor) {
   a.lastFire = b.time;
   near.hull! -= a.spec.damage*(1+a.fury);
   if (near.hull! > 0) return;
-  if (b.explored(near) || visible(a)) b.effects.push({ type:'impact', x:near.x, y:near.y, z:near.z, gun:'drone', kind:'vuc2', side:near.side, size:world(.8), on:4 });
+  b.effects.push({ type:'impact', x:near.x, y:near.y, z:near.z, gun:'drone', kind:'vuc2', side:near.side, size:world(.8), on:4, open:near.open || overt(a) });
   b.shots.splice(b.shots.indexOf(near),1);
 }
 
 export function destroy(b: Battle, unit: Actor, source?: Actor) {
   unit.hp = 0;
   if (unit.spec.size) b.grid.wreck(unit,b.time+RUBBLE_TIME);
-  // A building that comes down under the player's fire is seen to do so in the
-  // grey fog as well. After that nobody takes it for standing any more.
-  const seen = !!unit.spec.size && !visible(unit) && source?.side === 0 && b.recon.buildings.delete(unit.id);
-  if (visible(unit) || seen) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius,wreck:unit,seen});
+  // A building that comes down under fire the player can see is seen to go
+  // wherever it is. After that nobody takes it for standing any more.
+  const open = visible(unit) || !!source && overt(source), seen = !!unit.spec.size && !visible(unit) && open && b.recon.buildings.delete(unit.id);
+  if (open) b.effects.push({type:'ruin', x:unit.x,z:unit.z,y:aimHeight(unit),side:unit.side,size:unit.radius,wreck:unit,seen,open});
   reckon(b,unit,source);
   if (source && source.side !== GUARD && source.side !== unit.side) b.armies[source.side].kills++;
   if (unit.side !== GUARD) {
@@ -581,21 +599,21 @@ export function destroy(b: Battle, unit: Actor, source?: Actor) {
   // Without its silo a missile in the air has nobody to guide it.
   if (unit.cast && unit.spec.gun === 'nuke') {
     const p = poseOf(unit,unit.cast,b.time);
-    if (p.way > CLIMB) b.effects.push({ type:'impact', x:p.x, y:p.y, z:p.z, gun:'bomb', side:unit.side, size:world(2), on:4 });
+    if (p.way > CLIMB) b.effects.push({ type:'impact', x:p.x, y:p.y, z:p.z, gun:'bomb', side:unit.side, size:world(2), on:4, open });
   }
   b.task?.fallen(unit);
   // Whoever is on board goes down with it.
   for (const u of unit.cargo) if (alive(u)) destroy(b,u,source);
-  if (unit.kind === 'depot') cookOff(b,unit,seen);
+  if (unit.kind === 'depot') cookOff(b,unit,open);
 }
 
 // A store of ammunition goes up with everything that stands close by.
 const COOK = world(4.6);
-function cookOff(b: Battle, depot: Actor, seen: boolean) {
+function cookOff(b: Battle, depot: Actor, open: boolean) {
   const {x,z} = depot;
-  if (seen || b.lit(depot) || visible(depot)) for (let i=0;i<4;i++) {
+  for (let i=0;i<4;i++) {
     const turn = i*2.4+depot.id, far = i ? 3.6 : 0;
-    b.effects.push({ type:'impact', x:x+Math.sin(turn)*far, z:z+Math.cos(turn)*far, y:1.2+b.field.height(x,z), gun:i ? 'howitzer' : 'bomb', side:depot.side, size:world(i ? 1.6 : 2.6), on:5, seen });
+    b.effects.push({ type:'impact', x:x+Math.sin(turn)*far, z:z+Math.cos(turn)*far, y:1.2+b.field.height(x,z), gun:i ? 'howitzer' : 'bomb', side:depot.side, size:world(i ? 1.6 : 2.6), on:5, open });
   }
   b.land.batter({x,z},COOK*.7,1,.5,b.time);
   for (const u of [...b.actors]) {
@@ -638,28 +656,28 @@ function resolve(b: Battle, s: Shot) {
   const force = strategic ? undefined : shake(b,s), wet = b.field.afloat(s.x,s.z), bearing = Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ);
   if (s.wall) {
     const {wall} = s;
-    if (b.explored(s) || visible(a)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash, wall, bearing, force });
+    b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash, wall, bearing, force, open:s.open });
     // Whoever hides behind a hostile building lets it take the damage.
     const house = wall === 'house' && b.actors.find(u => u.spec.size && alive(u) && Math.max(Math.abs(u.x-s.x),Math.abs(u.z-s.z)) < u.radius+.7);
-    if (house && house.side !== s.side && w.hits[5]) hurt(b,house,a,s.damage,s.pierce,a);
+    if (house && house.side !== s.side && w.hits[5]) wound(b,house,a,s.damage,s.pierce,a);
     return;
   }
   // Shells of an anti-aircraft gun go off by themselves close to an aircraft.
   // They never turn after it: far enough off the line they burst in empty air.
   const fuse = a.kind === 'shilka', burst = fuse && !!s.target && alive(s.target) && dist2(s,s.target) <= (s.splash+s.target.radius*.5)**2;
   if (fuse && !burst) {
-    if (b.explored(s)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash, on:4, bearing });
+    b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash, on:4, bearing, open:s.open });
     return;
   }
   // Whoever turned away in time is not hit, and there is no splash either.
   if (s.mode === 'aimed' && !burst && (!s.target || !alive(s.target) || !onTarget(s,s.target))) {
     // It still lands somewhere. Rounds fired at aircraft fly on into the sky.
-    if (!s.target?.spec.air && b.explored(s)) b.effects.push({ type:'ground', x:s.x, y:.3+b.field.height(s.x,s.z), z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash,
-      wet, force, bearing });
+    if (!s.target?.spec.air) b.effects.push({ type:'ground', x:s.x, y:.3+b.field.height(s.x,s.z), z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash,
+      wet, force, bearing, open:s.open });
     return;
   }
-  if (b.explored(s)) b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash,
-    wet:wet && !s.target?.spec.air, force, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing });
+  b.effects.push({ type:'impact', x:s.x, y:s.y, z:s.z, gun:s.gun, kind:a.kind, arm:s.arm, side:s.side, size:s.splash,
+    wet:wet && !s.target?.spec.air, force, on:s.target?.spec.group, girth:s.target && s.target.radius*s.target.spec.trim, bearing, open:s.open });
   const {pierce} = s, sky = !!s.target && aloft(s.target);
   for (const u of b.actors) {
     if (s.side === u.side && !strategic || !alive(u) || u === a && strategic) continue;
@@ -676,7 +694,7 @@ function resolve(b: Battle, s: Shot) {
     if (direct && u.smoke > b.time && FLAT.has(s.gun)) power *= .5;
     if (u.kind === 't90' && direct && steered(s)) power *= .7;
     if (bazooka(a.spec) && padded(u.spec)) power *= 1-PADDING;
-    hurt(b,u,a,s.damage*power,pierce,strategic ? null : a,above);
+    wound(b,u,a,s.damage*power,pierce,strategic ? null : a,above);
     if (a.kind === 'seal') u.lased = b.time+4;
     if (direct && a.spec.group === 4 && !a.returning && !a.landed) a.lastVictim = u;
   }
@@ -692,8 +710,8 @@ function skewer(b: Battle, s: Shot, w: Weapon) {
     if (u === s.target || u.side === s.side || !alive(u) || u.spec.air || !strikes(w,u)) continue;
     const ux = u.x-s.source.x, uz = u.z-s.source.z, along = ux*x+uz*z;
     if (along < 0 || along > d+BEYOND || Math.abs(ux*z-uz*x) > u.box.width+.5 || dist2(u,s) < (s.splash+u.radius)**2) continue;
-    if (b.explored(u)) b.effects.push({ type:'impact', x:u.x, y:aimHeight(u), z:u.z, gun:'pulse', kind:s.source.kind, arm:0, side:s.side, size:world(.6), on:u.spec.group, girth:u.radius, bearing:Math.atan2(x,z) });
-    hurt(b,u,s.source,s.damage*.6,s.pierce,s.source);
+    b.effects.push({ type:'impact', x:u.x, y:aimHeight(u), z:u.z, gun:'pulse', kind:s.source.kind, arm:0, side:s.side, size:world(.6), on:u.spec.group, girth:u.radius, bearing:Math.atan2(x,z), open:s.open });
+    wound(b,u,s.source,s.damage*.6,s.pierce,s.source);
   }
 }
 
@@ -704,7 +722,8 @@ function screen(b: Battle, a: Actor, pause: number, reach: number, fits: (s: Sho
   for (const s of b.shots) if (s.side !== a.side && s.age > 0 && fits(s) && dist2(s,a) < reach**2 && (!caught || s.damage > caught.damage)) caught = s;
   if (!caught) return;
   const s = caught;
-  if (visible(a) || b.explored(s)) b.effects.push({ type:'zap', x:s.x, y:s.y, z:s.z, from:{ x:a.x, z:a.z }, size:1, side:a.side, kind:a.kind });
+  const open = overt(a), from = open ? { x:a.x, z:a.z } : emerge(b,a,s);
+  if (from) b.effects.push({ type:'zap', x:s.x, y:s.y, z:s.z, from, size:1, side:a.side, kind:a.kind, open });
   b.shots.splice(b.shots.indexOf(s),1);
   a.nextSpecial = b.time+pause;
 }
@@ -714,7 +733,7 @@ function dazzle(b: Battle, a: Actor) {
   if (!s) return;
   s.target = null;
   a.nextSpecial = b.time+6;
-  if (visible(a)) b.effects.push({ type:'flare', x:a.x, z:a.z, y:elevation(a), size:1, side:a.side, bearing:a.yaw });
+  b.effects.push({ type:'flare', x:a.x, z:a.z, y:elevation(a), size:1, side:a.side, bearing:a.yaw, open:overt(a) });
 }
 // Grenades throw up a wall of smoke as soon as somebody fires a missile or a
 // tank shell. Seekers lose their target in it.
@@ -723,7 +742,7 @@ function veil(b: Battle, a: Actor) {
   if (!b.shots.some(s => s.target === a && s.age > 0 && (steered(s) || s.gun === 'cannon' || s.gun === 'rocket' || s.gun === 'pulse'))) return;
   a.smoke = b.time+2.5;
   a.smokeAt = b.time+(a.kind === 'xtc02' ? 14 : 16);
-  if (visible(a)) b.effects.push({ type:'smoke', x:a.x, z:a.z, y:.8+a.ground, size:a.radius, side:a.side, bearing:a.aim });
+  b.effects.push({ type:'smoke', x:a.x, z:a.z, y:.8+a.ground, size:a.radius, side:a.side, bearing:a.aim, open:overt(a) });
   for (const s of b.shots) if (s.target === a && steered(s)) s.target = null;
 }
 
@@ -734,14 +753,14 @@ function sweep(b: Battle, a: Actor, reach: number, pause: number) {
   if (!m) return;
   a.nextSpecial = b.time+pause;
   m.blown = b.time;
-  if (b.lit(m) || !a.side) b.effects.push({ type:'impact', x:m.x, y:m.work.wet ? .1 : .3+b.field.height(m.x,m.z), z:m.z, gun:'mine', side:m.side, size:world(.9), wet:m.work.wet });
+  b.effects.push({ type:'impact', x:m.x, y:m.work.wet ? .1 : .3+b.field.height(m.x,m.z), z:m.z, gun:'mine', side:m.side, size:world(.9), wet:m.work.wet });
 }
 
 function blast(b: Battle, m: Mine) {
   const {work} = m, y = m.work.wet ? .1 : .25+b.field.height(m.x,m.z);
   m.blown = b.time;
   if (!work.wet) b.land.batter(m,1+work.radius*.5,...BOMB,b.time);
-  if (b.lit(m) || !m.side) b.effects.push({ type:'impact', x:m.x, y, z:m.z, gun:'mine', side:m.side, size:work.radius, force:work.wet ? undefined : BOMB[0], wet:work.wet, on:m.on?.spec.group });
+  b.effects.push({ type:'impact', x:m.x, y, z:m.z, gun:'mine', side:m.side, size:work.radius, force:work.wet ? undefined : BOMB[0], wet:work.wet, on:m.on?.spec.group });
   for (const u of b.actors) {
     if (u.side === m.side || !alive(u) || u.spec.air || work.wet && !afloat(u.kind)) continue;
     const d = Math.max(0,Math.sqrt(dist2(u,m))-u.radius);
@@ -757,7 +776,7 @@ export function plant(b: Battle, a: Actor, p: Point & { on?: Actor }) {
   // Research on the weapon goes into the charges as well.
   const damage = work.damage*(1+a.fury)*a.spec.damage/b.standard(a.kind).damage;
   b.mines.push({ x:p.x, z:p.z, side:a.side, owner:a, born:b.time, blown:0, work, damage, on:p.on, fuse:p.on || !work.waits ? b.time+FUSE : undefined });
-  if (!a.side || visible(a)) b.effects.push({ type:'plant', x:p.x, z:p.z, y:.1+b.field.height(p.x,p.z), size:1, side:a.side, wet:work.wet });
+  if (overt(a)) b.effects.push({ type:'plant', x:p.x, z:p.z, y:.1+b.field.height(p.x,p.z), size:1, side:a.side, wet:work.wet, open:true });
 }
 
 // Buried charges wait for a vehicle and those in the water for a ship. They
@@ -815,11 +834,11 @@ export function advanceCombat(b: Battle, a: Actor) {
   if (p.end > b.time) {
     // The moment the engines of the missile light.
     if (a.spec.gun === 'nuke' && Math.abs(p.end-b.time-airtime(a,p)) <= STEP/2)
-      b.effects.push({ type:'shot', x:a.x, z:a.z, y:1, gun:'nuke', side:a.side, kind:a.kind, size:1 });
+      b.effects.push({ type:'shot', x:a.x, z:a.z, y:1, gun:'nuke', side:a.side, kind:a.kind, size:1, open:overt(a) });
     return true;
   }
   a.lastFire = b.time;
-  resolve(b,{x:p.x,z:p.z,y:.25,gun:a.spec.gun!,source:a,side:a.side,
+  resolve(b,{x:p.x,z:p.z,y:.25,gun:a.spec.gun!,source:a,side:a.side,open:!a.side || b.explored(p),
     fromX:a.x,fromY:0,fromZ:a.z,toX:p.x,toY:0,toZ:p.z,duration:5,age:5,bend:0,arc:0,
     mode:'area',speed:0,arm:0,launchRange:0,damage:a.spec.damage,splash:p.radius,target:null,pierce:a.spec.pierce});
   a.cast = null;
@@ -871,8 +890,8 @@ function guide(b: Battle, s: Shot) {
         const course = Math.atan2(dx,dz), way = course+shortTurn(s.swing!-course)*free;
         dx = Math.sin(way)*horizontal; dz = Math.cos(way)*horizontal;
       }
-      if (s.fromY > .2 && s.fromY-.5*step <= .2 && (visible(s.source) || b.explored(s)))
-        b.effects.push({ type:'ground', x:s.fromX, y:.1, z:s.fromZ, gun:'torpedo', side:s.side, size:.6, wet:true });
+      if (s.fromY > .2 && s.fromY-.5*step <= .2)
+        b.effects.push({ type:'ground', x:s.fromX, y:.1, z:s.fromZ, gun:'torpedo', side:s.side, size:.6, wet:true, open:s.open });
     }
     // Off the rails of a fighter it dashes on along the nose. Only then does
     // it bend round, in one curve, until it points at its own target.
@@ -907,7 +926,7 @@ function guide(b: Battle, s: Shot) {
   if (target && d <= step) { resolve(b,s); return true; }
   if (!target && s.gun !== 'torpedo' && s.y < b.field.height(s.x,s.z)+.1) { s.mode = 'area'; resolve(b,s); return true; }
   if (s.age < MISSILE_LIFE-1e-6) return false;
-  if (b.explored(s)) b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,kind:s.source.kind,arm:s.arm,side:s.side,size:s.splash,wet:s.y < 1 && b.field.afloat(s.x,s.z)});
+  b.effects.push({type:'impact',x:s.x,y:s.y,z:s.z,gun:s.gun,kind:s.source.kind,arm:s.arm,side:s.side,size:s.splash,wet:s.y < 1 && b.field.afloat(s.x,s.z),open:s.open});
   return true;
 }
 
@@ -922,11 +941,12 @@ export function advanceShots(b: Battle) {
       b.shots.pop();
       continue;
     }
-    if (launchFrame) expose(b,s.source);
-    if (launchFrame && visible(s.source)) {
+    if (launchFrame) {
+      expose(b,s.source);
+      s.open = overt(s.source);
       // One muzzle flash per launch, even for a multi-missile volley.
       b.effects.push({type:'shot',round:s,x:s.fromX,y:s.fromY,z:s.fromZ,side:s.side,gun:s.gun,kind:s.source.kind,arm:s.arm,size:1,wet:!s.source.spec.air && b.field.afloat(s.fromX,s.fromZ),
-        bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ)});
+        bearing:Math.atan2(s.toX-s.fromX,s.toZ-s.fromZ),open:s.open});
     }
     if (s.mode === 'guided') {
       if (!guide(b,s)) continue;

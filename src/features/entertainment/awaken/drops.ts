@@ -128,7 +128,7 @@ export class Drops {
 
   private land() {
     const {b,cargo,state:{x,z,wet}} = this;
-    if (CARGOES[cargo].meteor) b.effects.push({ type:'impact', x, y:.3, z, gun:'howitzer', side:2, size:3, wet });
+    if (CARGOES[cargo].meteor) b.effects.push({ type:'impact', x, y:.3, z, gun:'howitzer', side:2, size:3, wet, quiet:true });
     else if (!wet) for (const d of [-.8,.8]) b.effects.push({ type:'crush', x:x+d, y:.2, z, size:1, side:2 });
   }
 

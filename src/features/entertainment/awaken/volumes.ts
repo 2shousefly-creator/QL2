@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { ART } from './arsenal';
 import { paintCanvas, seed } from './mesh';
+import { OUTLINE, SIDES, join, measure, octagon } from './outline';
 
 // Ray-marched explosions, dust, spouts, smoke and fire, and simulated sparks
 // and earth. The sheets come from art/awaken/vfx. A small tile holds lit
@@ -20,10 +21,16 @@ export const BOOKS = {
   fan: [2752,160,12,24,1,1.35], clods: [3072,160,12,24,.62,1.1],
 } as const satisfies Record<string, Book>;
 export type Volume = keyof typeof BOOKS;
+// What is painted in every frame of every book, see `outline.ts`.
+const first = {} as Record<Volume, number>;
+let frameCount = 0;
+for (const name of Object.keys(BOOKS) as Volume[]) { first[name] = frameCount; frameCount += BOOKS[name][3]; }
+const outlines = new Float32Array(frameCount*SIDES);
 
-let sheet: Promise<T.DataTexture> | null = null;
-export function loadVolumes() {
-  return sheet ??= (async () => {
+// Not kept: it is as large as all models together. Whoever asks gets a sheet of
+// his own, which leaves the memory as soon as the graphics card has it.
+let measured = false;
+export async function loadVolumes() {
     const pixels = new Uint8Array(W*H*4), ctx = paintCanvas(W,FILES[0][1]);
     const images = await Promise.all(FILES.map(async ([name]) => {
       const image = new Image();
@@ -41,12 +48,21 @@ export function loadVolumes() {
       start += W*tall*4;
     });
     for (let i=3;i<pixels.length;i+=4) pixels[i] = 255;
+    if (!measured) for (const name of Object.keys(BOOKS) as Volume[]) {
+      const [top,tile,columns,frames] = BOOKS[name];
+      for (let f=0;f<frames;f++) {
+        const from = ((top+Math.floor(f/columns)*tile)*W+f%columns*tile)*4+2;
+        // The shader leaves out what is fainter than this.
+        measure(outlines,(first[name]+f)*SIDES,tile,(x,y) => pixels[from+(y*W+x)*4] > 1);
+      }
+    }
     const map = new T.DataTexture(pixels,W,H,T.RGBAFormat);
     map.minFilter = map.magFilter = T.LinearFilter;
     map.needsUpdate = true;
+    map.onUpdate = () => { map.image = { data:null as never, width:W, height:H }; };
     ctx.canvas.width = 0;
+    measured = true;
     return map;
-  })().catch(reason => { sheet = null; throw reason; });
 }
 
 const MAX = 1400;
@@ -63,6 +79,8 @@ export class Volumes {
   private look = this.attribute('look');
   private frames = this.attribute('frames');
   private tone = this.attribute('tone');
+  private box = this.attribute('box');
+  private cut = this.attribute('cut');
   private pool = Array.from({ length: MAX }, blank);
   private count = 0;
   private recycle = 0;
@@ -75,31 +93,34 @@ export class Volumes {
   }
 
   constructor(scene: T.Object3D, map: T.Texture) {
-    this.geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3));
-    this.geo.setIndex([0,1,2, 0,2,3]);
+    octagon(this.geo);
     const mat = new T.ShaderMaterial({
       uniforms: { sheet: { value: map } },
       vertexShader: `
-        attribute vec4 place, look, frames, tone;
+        attribute vec4 place, look, frames, tone, box, cut;
         varying vec2 first, second;
         flat varying vec4 paint;
         flat varying float burn;
+        ${OUTLINE}
         void main() {
           // look: spin, mirrored size, lift of the ground line, fraction of the next frame.
           float a=look.x, unit=length(modelViewMatrix[0].xyz), r=place.w;
-          vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*vec2(r*look.y,r));
+          vec2 at=corner(box,cut), size=vec2(r*look.y,r);
+          mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+          vec2 q=turn*(at*size);
           vec4 p=modelViewMatrix*vec4(place.xyz,1.);
           p.xy+=(q+vec2(0.,look.z*r))*unit;
           // A cloud has depth, so its front stands ahead of its centre.
           float ahead=min(6.,r*.75);
           // Corners that would dip into the ground come further forward, so the
           // cloud lies on it instead of ending in a straight line.
-          float low=place.y+(q.y+look.z*r)*viewMatrix[1][1]+ahead*viewMatrix[1][2];
-          ahead+=max(0.,.12-low)/max(.2,viewMatrix[1][2]);
+          vec2 u=vec2(turn[0][1]*size.x,turn[1][1]*size.y);
+          vec4 low=place.y+(vec4(-u.x-u.y,u.x-u.y,u.x+u.y,u.y-u.x)+look.z*r)*viewMatrix[1][1]+ahead*viewMatrix[1][2];
+          ahead+=spread(at,max(vec4(0.),.12-low))/max(.2,viewMatrix[1][2]);
           if(projectionMatrix[3][3]>.5) p.z+=ahead*unit; else p.xyz*=1.+ahead*unit/p.z;
           gl_Position=projectionMatrix*p;
           float tile=abs(tone.w);
-          vec2 uv=vec2(position.x*.5+.5,.5-position.y*.5)*vec2(tile/${W}.,tile/${H}.);
+          vec2 uv=vec2(at.x*.5+.5,.5-at.y*.5)*vec2(tile/${W}.,tile/${H}.);
           first=frames.xy+uv;
           second=frames.zw+uv;
           paint=vec4(tone.rgb,look.w);
@@ -179,11 +200,13 @@ export class Volumes {
       this.look.setXYZW(n,p.spin,p.mirror,1-foot,heat*64+opacity+Math.min(.998,at-a));
       this.frames.setXYZW(n,a%columns*tile/W,(top+Math.floor(a/columns)*tile)/H,b%columns*tile/W,(top+Math.floor(b/columns)*tile)/H);
       this.tone.setXYZW(n,(p.tint>>16)/255,((p.tint>>8)&255)/255,(p.tint&255)/255,p.cold ? -tile : tile);
+      const one = (first[p.book]+a)*SIDES, two = (first[p.book]+b)*SIDES, box = this.box.array as Float32Array, cut = this.cut.array as Float32Array;
+      for (let k=0;k<4;k++) { box[n*4+k] = join(outlines,one,two,k); cut[n*4+k] = join(outlines,one,two,k+4); }
       n++;
     }
     this.count = kept;
     this.geo.instanceCount = n;
-    if (n) for (const attr of [this.at,this.look,this.frames,this.tone]) {
+    if (n) for (const attr of [this.at,this.look,this.frames,this.tone,this.box,this.cut]) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0,n*4);
       attr.needsUpdate = true;

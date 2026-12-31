@@ -23,6 +23,19 @@ interface Mark {
   asked: number; start: number; done: number; shown: number;
 }
 
+// A flat grid with only those squares that touch the ring between two
+// distances. The rest would be shaded for nothing, and it is a quarter of it.
+export function ring(side: number, inner: number, outer: number) {
+  const grid = new T.PlaneGeometry(2,2,side,side).rotateX(-Math.PI/2), {index} = grid, keep: number[] = [];
+  for (let k=0;k<index!.count;k+=6) {
+    const n = k/6, across = [n%side,n%side+1].map(i => Math.abs(i/side*2-1)*outer), down = [Math.floor(n/side),Math.floor(n/side)+1].map(i => Math.abs(i/side*2-1)*outer);
+    if (Math.hypot(Math.max(...across),Math.max(...down)) < inner || Math.hypot(Math.min(...across),Math.min(...down)) > outer) continue;
+    for (let i=0;i<6;i++) keep.push(index!.getX(k+i));
+  }
+  grid.setIndex(keep);
+  return grid;
+}
+
 export class Wasteland {
   private marks: Mark[] = [];
   private last = 0;
@@ -166,7 +179,7 @@ export class Wasteland {
           gl_FragColor=vec4(gl_FragColor.rgb*cover,cover);
         }`,
     });
-    const mesh = new T.Mesh(new T.PlaneGeometry(2,2,SIDE,SIDE).rotateX(-Math.PI/2),paint);
+    const mesh = new T.Mesh(ring(SIDE,0,REACH),paint);
     // Over the soot of smaller rounds, beneath the water and every shadow.
     mesh.renderOrder = -3.4;
     mesh.frustumCulled = mesh.visible = false;

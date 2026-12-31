@@ -319,7 +319,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   return <div className="aw-mission">
     <canvas key={attempt} className="aw-field" ref={canvas} aria-label={'Chiến trường ' + plan.name}/>
     <canvas className="aw-field aw-overlay" ref={layer} aria-label="Bản đồ điều quân"/>
-    <div className="aw-hud" data-nomad={!b.hqs[0] || undefined} hidden={phase !== 'live' || b.winner != null}>
+    <div className="aw-hud" data-nomad={!b.hqs[0] || undefined} data-haste={b.haste > 1 && !!b.hqs[0] || undefined} hidden={phase !== 'live' || b.winner != null}>
       <RadarPanel cmd={cmd} alarm={attack} menu={pause} ref={mini}><QuickActions cmd={cmd}/><Projects cmd={cmd}/></RadarPanel>
       <Stats cmd={cmd}/>
       <Squads cmd={cmd}/>
@@ -432,7 +432,8 @@ export default function AwakenScreen({ reducedMotion = false, soundEnabled = tru
   const [last, setLast] = useState<number>();
   // The newest record, for callers that saved one a moment ago.
   const latest = useRef(career);
-  useEffect(() => { preloadSkins().catch(() => {}); }, []);
+  // Again after a match, which has used up those it needed.
+  useEffect(() => { if (!match) preloadSkins().catch(() => {}); }, [match]);
   // Fetch the scenery of the mission on show before it is started.
   const pick = useCallback((plan: MissionPlan) => { loadNature(plan.biome).catch(() => {}); }, []);
   useEffect(() => {

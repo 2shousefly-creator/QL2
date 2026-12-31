@@ -104,7 +104,7 @@ export class Stash {
     const way = (x: number, z: number) => .25+.5*Math.sin(x*12.9+z*78.2);
     for (const c of b.supplies.list) {
       // Once found, it is remembered like a building.
-      const lit = b.lit(c);
+      const lit = b.glimpsed(c);
       if (!lit && !(c.known&1) || !v.inView(c.x,c.z)) continue;
       const t = clamp((now-c.at)/.35,.01,1);
       put(c.x,HEIGHT,c.z,way(c.x,c.z),size*t*(1+.25*Math.sin(t*Math.PI)),lit ? 1 : .5);

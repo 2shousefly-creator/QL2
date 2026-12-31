@@ -18,7 +18,10 @@ export class Strikes {
   private marks: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>[] = [];
   private used = 0;
 
-  constructor(private scene: T.Scene, private field: Battle['field'], private sea: number) {}
+  constructor(private scene: T.Scene, private field: Battle['field'], private sea: number) {
+    // The first one is ready before it is needed.
+    this.mark().visible = false;
+  }
 
   private mark() {
     const paint = new T.ShaderMaterial({
@@ -100,7 +103,7 @@ export class Strikes {
     this.used = 0;
     for (const mesh of this.marks) mesh.visible = false;
     const near = (p: Point, r: number) => [[0,0],[-1,0],[1,0],[0,-1],[0,1]].some(([i,j]) => inView(p.x+i*r,p.z+j*r));
-    for (const a of b.actors) if (a.cast && a.kind === 'super' && a.cast.end > now && b.explored(a.cast) && near(a.cast,a.cast.radius))
+    for (const a of b.actors) if (a.cast && a.kind === 'super' && a.cast.end > now && (!a.side || b.explored(a.cast)) && near(a.cast,a.cast.radius))
       this.put(a.cast,a.cast.radius,clamp((a.cast.end-now)/STRIKE_WARNING,0,1),now,!a.side,false);
     // Where a ballistic missile comes down: that of the player from the order on,
     // one of the enemy only in the last seconds. Two at the same place share one.

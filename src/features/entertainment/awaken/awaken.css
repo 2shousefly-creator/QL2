@@ -321,6 +321,32 @@
 .aw-support::after {
   content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--sun); transform-origin: left; transform: scaleX(var(--part));
 }
+/* As long as it lasts, whatever counts down at home looks the part: the clocks
+   race, arrows run beside the numbers, and the bars and the tiles they belong
+   to glow green with light rushing across. All of it fades back afterwards. */
+.aw-work { transition: color .7s, text-shadow .7s; }
+.aw-root [data-haste] .aw-work { color: #a9ffc1; text-shadow: 0 1px 2px #000, 0 0 6px #17d868; }
+.aw-root [data-haste] .aw-work > svg { animation: aw-rays .9s linear infinite; }
+.aw-root [data-haste] :is(small,.aw-projects b,.aw-lift-foot span).aw-work::after {
+  content: ""; display: inline-block; flex: none; width: 9px; height: 7px; margin-left: 2px; vertical-align: -.5px; background: #7dff9f;
+  clip-path: polygon(0 0,3px 0,6px 50%,3px 100%,0 100%,3px 50%); animation: aw-hurry .5s linear infinite;
+}
+@keyframes aw-hurry { 0% { opacity: 0; transform: translateX(-3px); } 45% { opacity: 1; } to { opacity: 0; transform: translateX(4px); } }
+.aw-root [data-haste] progress.aw-work { height: 7px; border-radius: 4px; background: #04261466; box-shadow: 0 0 7px #27ff8899; }
+.aw-root [data-haste] progress.aw-work::-webkit-progress-bar { background: #04261499; }
+.aw-root [data-haste] progress.aw-work::-webkit-progress-value { background: linear-gradient(90deg,#0fa658,#5dff9a 78%,#eafff0) !important; }
+.aw-root [data-haste] progress.aw-work::-moz-progress-bar { background: linear-gradient(90deg,#0fa658,#5dff9a 78%,#eafff0); }
+.aw-root [data-haste] .aw-lift-foot progress.aw-work { height: 100%; border-radius: 0; }
+.aw-root [data-haste] :is(.aw-train[data-busy],.aw-job,.aw-projects button:not([data-dark])) { border-color: #5dff9acc; box-shadow: 0 0 9px #2bff8a80; }
+.aw-root [data-haste] :is(.aw-train[data-busy],.aw-job:not([data-paused]),.aw-projects button:not([data-dark]),.aw-lift[data-state="busy"] .aw-lift-foot)::before {
+  content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg,#7dffab00 32%,#a9ffc17a 50%,#7dffab00 68%); animation: aw-rush 1s linear infinite;
+}
+@keyframes aw-rush { from { transform: translateX(-100%); } 75%, to { transform: translateX(100%); } }
+.aw-root [data-haste] .aw-train[data-busy] b, .aw-root [data-haste] .aw-job b { background: #7dff9f; color: #04260f; }
+.aw-root [data-haste] .aw-projects .aw-work { grid-auto-flow: column; justify-content: center; }
+.aw-root [data-haste] .aw-projects button:not([data-dark]) :is(i,.aw-work) { color: #a9ffc1; }
+.aw-root [data-haste] .aw-projects button:not([data-dark]) .aw-rim path + path { stroke: #5dff9a; filter: drop-shadow(0 0 3px #2bff8a); }
 .aw-support svg { flex: none; color: #7dff9f; }
 .aw-support em { color: #7dff9f; font-style: normal; }
 .aw-support b { min-width: 24px; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
@@ -578,7 +604,7 @@
 }
 /* Progress runs round the edge, clockwise from the top. */
 .aw-projects .aw-rim { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #0b1014a6; stroke-width: 3; pointer-events: none; }
-.aw-rim path + path { stroke: var(--sun); filter: drop-shadow(0 0 2px #ffc253a6); transition: stroke-dashoffset .3s linear; }
+.aw-rim path + path { stroke: var(--sun); filter: drop-shadow(0 0 2px #ffc253a6); transition: stroke-dashoffset .3s linear, stroke .7s; }
 .aw-projects span { position: relative; display: block; width: 100%; height: 33px; }
 .aw-projects .aw-portrait { width: 100%; height: 100%; border-radius: 0; }
 .aw-projects b { flex: 1; display: grid; place-items: center; width: 100%; font-size: 9.35px; font-weight: 950; line-height: 1; color: #ffe2a4; }

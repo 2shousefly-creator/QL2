@@ -4,6 +4,7 @@ import { glsl, type Look } from './biomes';
 import type { Biome } from './fields';
 import { ARRIVAL, SPREAD, SWEEP } from './gale';
 import { fogFragment, fogVertex, type Shared } from './terrain';
+import { ring } from './wasteland';
 
 // What the shock wave of a superweapon does to the ground it has passed over.
 // It ploughs furrows that all point away from the blast: close by, hardly any
@@ -125,7 +126,7 @@ export class Furrows {
           gl_FragColor=vec4(gl_FragColor.rgb*cover,cover);
         }`,
     });
-    const mesh = new T.Mesh(new T.PlaneGeometry(2,2,SIDE,SIDE).rotateX(-Math.PI/2),paint);
+    const mesh = new T.Mesh(ring(SIDE,.8,REACH),paint);
     // Beneath the wound itself, the soot of later rounds and the water.
     mesh.renderOrder = -3.6;
     mesh.frustumCulled = mesh.visible = false;

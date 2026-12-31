@@ -13,7 +13,7 @@ const FOLDER = '/games/awaken/models/';
 const GARRISON = new Set<Kind>(['marine','b41','xcb01','abrams','shilka','mi171']);
 
 // `reach` is how far the body of a building extends from its centre.
-export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; ends: Ends; spans: Spans; map: T.Texture; metal: number; reach: number };
+export type Skin = { geometry: T.BufferGeometry; coarse: T.BufferGeometry; rig: Rig; ends: Ends; spans: Spans; map: T.Texture; metal: number; reach: number; spent?: boolean };
 export type Skins = Map<string, Skin>;
 export const skinKey = (kind: Kind, faction: Faction) => faction + '-' + kind;
 export const skinPortrait = (kind: Kind, faction: Faction, neutral: boolean) =>
@@ -86,11 +86,16 @@ const AXLES: Partial<Record<Kind, Record<Faction, Vec>>> = {
   tower: { kc: [0,4.53,1], ld: [0,2.06,.95] }, sam: { kc: [0,2,-.08], ld: [0,2,-.08] },
   bunker: { kc: [0,2.42,1.95], ld: [0,2.33,1.85] },
 };
-function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: Faction) {
+function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: Faction, lean: (name: string, count: number) => ArrayLike<number>[]) {
   const bones: Bone[] = [{ name: 'root', parent: -1, at: [0, 0, 0] }], parts: T.BufferGeometry[] = [];
-  const attach = (name: string, geometry: T.BufferGeometry | undefined, parent = 0, x = 0, at: Vec = [0, 0, 0]) => {
+  const lists: number[][] = [];
+  let from = 0, whole = true;
+  const attach = (name: string, geometry: T.BufferGeometry | undefined, parent = 0, x = 0, at: Vec = [0, 0, 0], group = name) => {
     if (!geometry) return;
-    const piece = geometry.clone(), count = piece.getAttribute('position').count;
+    const piece = geometry.clone(), count = piece.getAttribute('position').count, light = lean(group,count);
+    if (!light.length) whole = false;
+    light.forEach((list,k) => { const to = lists[k] ??= []; for (let i = 0; i < list.length; i++) to.push(from+list[i]); });
+    from += count;
     if (x) piece.translate(x, 0, 0);
     piece.setAttribute('bone', new T.BufferAttribute(new Float32Array(count).fill(bones.length), 1));
     piece.setAttribute('belt', new T.BufferAttribute(new Float32Array(count * 2), 2));
@@ -106,11 +111,70 @@ function assembled(groups: Map<string, T.BufferGeometry>, kind: Kind, faction: F
   if (groups.has('tubes')) {
     // Twin barrels share one axle and recoil on their own.
     bones.push({ name: 'gun', parent: 2, at: axle });
-    for (const [i, x] of mountsOf('bunker',faction)![0].side.entries()) attach('tube' + i, groups.get('tubes'), 3, x, [x, axle[1], axle[2]]);
+    for (const [i, x] of mountsOf('bunker',faction)![0].side.entries()) attach('tube' + i, groups.get('tubes'), 3, x, [x, axle[1], axle[2]], 'tubes');
   }
   for (let tier = 2; tier <= 5; tier++) attach('tier' + tier, groups.get('tier' + tier));
   if (!parts.length) throw new Error('Incomplete model ' + kind);
-  return { geometry: mergeGeometries(parts), rig: new Rig(bones) };
+  return { geometry: mergeGeometries(parts), rig: new Rig(bones), lists:whole ? lists : [] };
+}
+
+// Lighter lists of triangles over the same vertices, for every model in one
+// file. See art/awaken/blender/lean.mjs. A model that has been changed without
+// them, or a file that does not arrive, falls back to the full one.
+type Lean = Record<string, Record<string, readonly [vertices: number, ...lists: (readonly [count: number, at: number, length: number])[]]>>;
+let lean: Promise<(model: string, part: string, count: number) => Uint32Array[]> | null = null;
+const leaner = () => lean ??= (async () => {
+  const [reply] = await Promise.all([fetch(FOLDER+'lean.bin'+ART),MeshoptDecoder.ready]);
+  if (!reply.ok) throw new Error('No lists');
+  const data = await reply.arrayBuffer(), size = new DataView(data).getUint32(0,true), body = 4+size;
+  const parts: Lean = JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size)));
+  return (model: string, part: string, count: number) => {
+    const found = parts[model]?.[part];
+    if (!found || found[0] !== count) return [];
+    const [, ...lists] = found;
+    return lists.map(([length,at,bytes]) => {
+      const out = new Uint32Array(length);
+      MeshoptDecoder.decodeIndexBuffer(new Uint8Array(out.buffer),length,4,new Uint8Array(data,body+at,bytes));
+      return out;
+    });
+  };
+})().catch(() => { lean = null; return () => []; });
+
+// What battles draw: all lists of a model behind each other in one buffer, the
+// full one first. See `detailed` in rig.ts.
+function field(geometry: T.BufferGeometry, full: T.BufferAttribute, lists: ArrayLike<number>[]) {
+  const out = new T.BufferGeometry(), {count} = geometry.getAttribute('position');
+  for (const [name, attr] of Object.entries(geometry.attributes)) out.setAttribute(name, attr);
+  out.boundingSphere = geometry.boundingSphere;
+  if (!lists.length) { out.setIndex(full); return out; }
+  const all = [full.array,...lists], index = new (count > 65535 ? Uint32Array : Uint16Array)(all.reduce((n,l) => n+l.length,0));
+  let at = 0;
+  out.userData.lists = all.map(list => {
+    index.set(list,at);
+    at += list.length;
+    return [at-list.length,list.length];
+  });
+  out.setIndex(new T.BufferAttribute(index,1));
+  out.setDrawRange(0,full.count);
+  return out;
+}
+
+// Everything has been worked out from the floats by now. The graphics card gets
+// normals, places on the texture and track links in the few bits they came with.
+function pack(geometry: T.BufferGeometry) {
+  const {normal,uv,belt} = geometry.attributes, {count} = normal, up = new Int8Array(count*4), at = new Uint16Array(count*2), way = new Int16Array(count*2);
+  let inside = true;
+  for (let i = 0; i < count; i++) {
+    const x = normal.getX(i), y = normal.getY(i), z = normal.getZ(i), most = Math.max(Math.abs(x),Math.abs(y),Math.abs(z)) || 1;
+    // As long as they can be, for the finest steps. The shaders give all of
+    // them the same length.
+    up[i*4] = Math.round(x/most*127); up[i*4+1] = Math.round(y/most*127); up[i*4+2] = Math.round(z/most*127);
+    for (const [k,v] of [[0,uv.getX(i)],[1,uv.getY(i)]] as const) { inside &&= v >= 0 && v <= 1; at[i*2+k] = Math.round(v*65535); }
+    way[i*2] = Math.round(belt.getX(i)*32767); way[i*2+1] = Math.round(belt.getY(i)*32767);
+  }
+  geometry.setAttribute('normal',new T.BufferAttribute(up,4,true));
+  if (inside) geometry.setAttribute('uv',new T.BufferAttribute(at,2,true));
+  geometry.setAttribute('belt',new T.BufferAttribute(way,2,true));
 }
 
 // Phones draw every army from half-size sheets. The full set would take
@@ -128,30 +192,28 @@ async function reduce(map: T.Texture) {
 }
 
 async function fetchSkin(loader: GLTFLoader, kind: Kind, faction: Faction): Promise<Skin> {
-  const { scene } = await loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb' + ART);
+  const [{ scene }, light] = await Promise.all([loader.loadAsync(FOLDER + skinKey(kind,faction) + '.glb' + ART),leaner()]);
   scene.updateMatrixWorld(true);
   const groups = new Map<string, T.BufferGeometry>();
   // A lighter index over the same vertices, for battles on phones.
   let low: T.BufferAttribute | null = null;
-  let map: T.Texture | null = null, built: { geometry: T.BufferGeometry; rig: Rig } | null = null;
+  let map: T.Texture | null = null, built: { geometry: T.BufferGeometry; rig: Rig; lists: ArrayLike<number>[] } | null = null;
   scene.traverse(node => {
     if (!(node instanceof T.Mesh)) return;
     if (node.name === 'low') { low = node.geometry.index; return; }
     const geometry = unpack(node);
     if (node.userData.rig) {
       rigged(node, geometry);
-      built = { geometry, rig: new Rig(JSON.parse(node.userData.rig)) };
+      built = { geometry, rig: new Rig(JSON.parse(node.userData.rig)), lists: light(skinKey(kind,faction),node.name,geometry.getAttribute('position').count) };
     } else groups.set(node.name, geometry);
     map = (node.material as T.MeshStandardMaterial).map;
     node.geometry.dispose();
   });
-  const { geometry, rig } = built ?? assembled(groups,kind,faction);
+  const { geometry, rig, lists } = built ?? assembled(groups,kind,faction,(name,count) => light(skinKey(kind,faction),name,count));
   if (!map) throw new Error('Incomplete model ' + kind);
-  const coarse = low && compact() ? new T.BufferGeometry() : geometry;
-  if (coarse !== geometry) {
-    for (const [name, attr] of Object.entries(geometry.attributes)) coarse.setAttribute(name, attr);
-    coarse.setIndex(low);
-  }
+  pack(geometry);
+  geometry.computeBoundingSphere();
+  const coarse = field(geometry,low && compact() ? low : geometry.index!,lists);
   await reduce(map);
   (map as T.Texture).anisotropy = 4;
   const body = groups.get('body') ?? (SPECS[kind].size ? geometry : undefined);
@@ -208,6 +270,23 @@ export function loadSkin(kind: Kind, faction: Faction): Promise<Skin> {
   return load;
 }
 
+// Once a battle has handed a model to the graphics card, its picture and its
+// corners only take up memory, all of them together more than a hundred
+// megabytes. After the battle such a model has to be fetched anew, which comes
+// from the store of the browser.
+const NONE = new Float32Array(0);
+function empty(this: T.BufferAttribute) { this.array = NONE; }
+export function handOver(skin: Skin) {
+  if (skin.spent) return;
+  skin.spent = true;
+  skin.map.onUpdate = () => { (skin.map.image as Partial<ImageBitmap>).close?.(); };
+  for (const attr of Object.values(skin.geometry.attributes)) (attr as T.BufferAttribute).onUpload(empty);
+}
+export function renewSkins() {
+  for (const [key,skin] of ready) if (skin.spent) { ready.delete(key); single.delete(key); }
+  pending = null;
+}
+
 export async function loadSkins(progress: (done: number) => void): Promise<Skins> {
   listeners.add(progress);
   progress(ready.size / wanted.length);
@@ -225,12 +304,13 @@ async function fetchRuin(kind: RuinKind) {
   loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (let attempt = 0; ; attempt++) {
     try {
-      const { scene } = await loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb' + ART);
+      const [{ scene }, light] = await Promise.all([loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb' + ART),leaner()]);
       scene.updateMatrixWorld(true);
       let geometry: T.BufferGeometry | null = null, map: T.Texture | null = null;
       scene.traverse(node => {
         if (!(node instanceof T.Mesh) || node.name === 'low') return;
-        geometry = unpack(node);
+        const whole = unpack(node);
+        geometry = field(whole,whole.index!,light('ruin-' + kind,node.name,whole.getAttribute('position').count));
         map = (node.material as T.MeshStandardMaterial).map;
         node.geometry.dispose();
       });

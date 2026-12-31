@@ -2,7 +2,7 @@ import { CHARGES, clamp, LINEUP, SPECS, WARHEAD, X, Z, world, type Base, type Po
 import { bringHome, canCease, canCommand, sallied, waiting } from './aviation';
 import { answers, loadCall, storeCall, type Arm } from './callup';
 import { cast, loaded, skillRadius } from './combat';
-import { alive, aloft, Battle, elevation, canHit, productionLeft, ready, upgradeOf, visible, type Setup, type StopOrder, type Actor } from './battle';
+import { alive, aloft, Battle, elevation, canHit, productionLeft, ready, seenBy, upgradeOf, type Setup, type StopOrder, type Actor } from './battle';
 import { goalText } from './campaign';
 import { snapBuilding } from './construction';
 import { level } from './ballistic';
@@ -54,7 +54,7 @@ export class Commander {
 
   private aim(p: Point) {
     const a = this.caster;
-    if (a && !this.b.explored(p)) {
+    if (a && !this.b.charted(p)) {
       this.aimPoint = null;
       this.b.notify('Chưa thể ngắm vào sương đen • Hãy trinh sát trước');
     } else if (a?.spec.launcher && (a.x-p.x)**2+(a.z-p.z)**2 > a.spec.range**2) {
@@ -394,7 +394,7 @@ export class Commander {
     for (let i=0;i<GROUPS;i++) if (this.groups[i].some(a => !alive(a))) this.groups[i] = this.groups[i].filter(alive);
     if (this.mode === 'skill' && (!this.caster || !alive(this.caster)) || this.filling != null && !this.groups[this.filling].length) this.resetTools();
     if (this.mode === 'mine' && !this.sappers.some(a => a.mines > 0)) this.mode = null;
-    if (this.inspection && !visible(this.inspection)) this.selected = [];
+    if (this.inspection && !seenBy(this.inspection,0)) this.selected = [];
     const here = (a: Actor) => alive(a) && !a.aboard;
     if (!this.selected.every(here)) {
       this.selected = this.selected.filter(here);
@@ -754,7 +754,9 @@ export class Commander {
     const targeting = this.army;
     let closest: Actor | null = null, best = Infinity;
     for (const a of this.b.actors) {
-      if (!alive(a) || !visible(a)) continue;
+      // One that only gives itself away cannot be picked out. A tap on it is a tap
+      // on the ground there.
+      if (!alive(a) || !seenBy(a,0)) continue;
       const dy = elevation(a) + a.spec.height * .43;
       const x = view.screenX(a.x), y = view.screenY(a.z, dy);
       const {width,length,cos,sin} = a.box;
@@ -793,12 +795,12 @@ export class Commander {
       if (found && !found.side && found.spec.speed) this.recruit([found]); else this.cancel();
       return;
     }
-    if (this.pressedEnemy && !this.army || found && !visible(found) && !this.army) return;
+    if (this.pressedEnemy && !this.army || found && !seenBy(found,0) && !this.army) return;
     if (this.army && found?.side && !this.menu && !this.placement &&
         (!this.mode || this.mode === 'box')) {
       // The target may have moved under the pointer between press and
       // release. A lost target must not turn the tap into a new selection.
-      if (alive(found) && visible(found)) this.order(found,found);
+      if (alive(found) && seenBy(found,0)) this.order(found,found);
       // Known from earlier, and perhaps no longer there. They will see.
       else if (this.b.recon.buildings.has(found.id)) { if (this.b.actors.includes(found)) this.order(found,found); else this.order(found,null,true); }
       return;

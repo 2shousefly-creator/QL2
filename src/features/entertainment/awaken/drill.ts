@@ -1,15 +1,23 @@
-import { STRIKE_WARNING, X, Z, clamp, dist2, heading, isShip, type Point } from './arsenal';
+import { SITE_RADIUS, STRIKE_WARNING, X, Z, clamp, dist2, heading, isAA, isShip, type Point } from './arsenal';
 import { canCommand } from './aviation';
-import { alive, canHit, type Actor, type Battle } from './battle';
+import { alive, canHit, seenBy, type Actor, type Battle } from './battle';
 import { rangeOf } from './combat';
 import type { Enemy } from './enemy';
+import { force, strength } from './intel';
 import { FOREWARNING, deployed } from './launcher';
+
+// `x` and `z` are where it hit last.
+type Blow = Point & { time: number; victims: Set<Actor> };
+// Troops on their way to somebody who fired at the others from the dark.
+type Hunt = { men: Actor[]; goal: Point; home: Point; until: number };
+const mix = (a: number, b: number, t: number) => a+(b-a)*t;
 
 // What a player does with his fingers in the middle of a fight, for the enemy:
 // he gives a squad one target after another, pulls out what is worth a lot
-// before it is lost, and gets his men out of the circle of a superweapon. Each
-// of these is an order like any other, see hands.ts, so it only ever does one
-// at a time and has to notice first.
+// before it is lost, gets his men out of the circle of a superweapon, and does
+// something about whoever fires at them from out of their reach. Each of these
+// is an order like any other, see hands.ts, so it only ever does one at a time
+// and has to notice first.
 export class Drill {
   private readonly b: Battle;
   // The targets its squads have been given, until when at most.
@@ -18,7 +26,26 @@ export class Drill {
   readonly hurt = new Map<Actor, number>();
   private readonly ducked = new Map<Actor, number>();
   private next = 0;
+  // Who has just hit which of its troops and buildings, and where they stood.
+  // Then those it has done something about, and those it has pulled back, each
+  // until this second.
+  private readonly blows = new Map<Actor, Blow>();
+  private readonly answered = new Map<Actor, number>();
+  private readonly back = new Map<Actor, number>();
+  private hunts: Hunt[] = [];
+  // Since when a gun has been telling the player where it stands.
+  private readonly told = new Map<Actor, number>();
   constructor(private e: Enemy) { this.b = e.b; }
+
+  // The first two missions are there to learn the game in.
+  get keen() { return this.b.plan.index > 1; }
+  // Not to be sent anywhere for the time being.
+  resting(a: Actor) { return this.hurt.has(a) || this.back.has(a); }
+  blame(a: Actor, foe: Actor) {
+    const {time} = this.b, old = this.blows.get(foe), victims = old && time-old.time < 4 ? old.victims : new Set<Actor>();
+    victims.add(a);
+    this.blows.set(foe,{ x:a.x, z:a.z, time, victims });
+  }
 
   // How much rather than others a target in range is fired at.
   bonus(a: Actor) { return this.marks.size && this.marks.has(a) ? this.e.wits.focus : 0; }
@@ -29,7 +56,7 @@ export class Drill {
     if (b.tick%5) return false;
     for (const [a,until] of marks) if (!alive(a) || b.time > until) marks.delete(a);
     for (const [a,until] of hurt) if (!alive(a) || a.hp > a.spec.hp*.8 || b.time > until) hurt.delete(a);
-    if (this.duck()) return true;
+    if (this.duck() || this.answer() || this.recall() || this.scoot()) return true;
     if (b.time < this.next) return false;
     if (!(wits.mercy && this.mend() || wits.focus && marks.size < wits.marks && this.mark())) { this.next = b.time+wits.care*.35; return false; }
     this.next = b.time+wits.care;
@@ -46,7 +73,7 @@ export class Drill {
     const every = Math.ceil(guns.length/36), some = guns.filter((_,i) => i%every === 0);
     let best: Actor | null = null, top = .35;
     for (const u of b.actors) {
-      if (u.side || !u.spec.gun && !u.spec.launcher || u.kind === 'super' || !alive(u) || !e.intel.noticed(u) || [...marks.keys()].some(m => dist2(m,u) < 16**2)) continue;
+      if (u.side || !u.spec.gun && !u.spec.launcher || u.kind === 'super' || !alive(u) || !seenBy(u,1) || !e.intel.noticed(u) || [...marks.keys()].some(m => dist2(m,u) < 16**2)) continue;
       let n = 0;
       for (const a of some) { const d = dist2(a,u); if (d < 45**2 && canHit(a,u) && d <= (rangeOf(a,u)+u.radius)**2) n++; }
       if (n*every < 3) continue;
@@ -57,6 +84,111 @@ export class Drill {
     marks.set(best,b.time+4.5);
     e.hands.tap(best);
     return true;
+  }
+
+  // Whoever hits its men gives itself away. When it is out of their reach they
+  // are not left to stand there: it sends enough of those around to deal with
+  // it and with everybody it knows to be near it, or a plane where there is
+  // little to stop one. If neither will do, the men get out of its range. A
+  // commander who has not learned that yet sends them at it all the same. As
+  // long as nobody has it in sight they are sent to where it was last seen and
+  // not after it. What else is out there in the dark nobody knows, so a good
+  // commander sends more of them than it would in plain view.
+  private answer() {
+    const {b,e,blows,answered,back} = this, {intel,hands,wits} = e, {time} = b, home = b.field.homes[1];
+    for (const [a,until] of back) if (!alive(a) || time > until) back.delete(a);
+    for (const [foe,until] of answered) if (!alive(foe) || time > until) answered.delete(foe);
+    for (const [foe,blow] of blows) if (!alive(foe) || time-blow.time > 4) blows.delete(foe);
+    if (!this.keen || !hands.free || !blows.size) return false;
+    // Whoever takes part in an attack goes on with it.
+    const enlisted = new Set(e.plots.flatMap(p => p.columns.flatMap(c => c.units)));
+    for (const [foe,blow] of [...blows].sort((p,q) => strength(q[0])-strength(p[0]))) {
+      const seen = intel.lately(foe,3.5);
+      if (answered.has(foe) || !seen) continue;
+      const own = b.actors.filter(a => a.side === 1 && a.spec.speed && alive(a) && !a.guardPost && !a.cast && !deployed(a) && !this.resting(a) && canCommand(a));
+      const mark = seenBy(foe,1) ? foe : null, goal = { x:seen.x, z:seen.z };
+      const busy = own.filter(a => a.target ? a.target === foe : !!a.order && !a.order.rush && dist2(a.order,goal) < 10**2), danger = Math.max(intel.threat(goal,24,12),strength(foe))*mix(1,mark ? 1.4 : 1.7,wits.part)+40;
+      let sum = force(busy);
+      if (sum >= danger) continue;
+      const idle = own.filter(a => !a.target && !a.order?.focus && !a.order?.rush && !a.digs.length && !enlisted.has(a) && !busy.includes(a)), can = idle.filter(a => a.spec.gun && a.kind !== 'super' && canHit(a,foe));
+      const party: Actor[] = [], far = foe.spec.launcher ? 130 : 62;
+      for (const a of can.filter(a => a.spec.group !== 4 && (a.spec.air || !foe.spec.launcher) && !a.spec.brace && dist2(a,goal) < far**2 && e.reaches(a,goal)).sort((p,q) => dist2(p,goal)-dist2(q,goal))) {
+        if (sum >= danger) break;
+        sum += strength(a);
+        party.push(a);
+      }
+      if (sum >= danger*.9 && party.length) {
+        hands.order(party,goal,mark);
+        if (!mark && wits.mercy) this.hunts.push({ men:party, goal, home:{ x:blow.x, z:blow.z }, until:time+30 });
+        answered.set(foe,time+8);
+        return true;
+      }
+      const flak = force([...intel.buildings,...intel.troops.map(({a}) => a)].filter(a => alive(a) && isAA(a.kind) && dist2(a,goal) < 40**2));
+      const jets = can.filter(a => a.spec.group === 4 && a.landed && strength(a) > flak*1.5).slice(0,2);
+      if (jets.length) {
+        hands.order(jets,goal,mark);
+        answered.set(foe,time+14);
+        return true;
+      }
+      // At home there is nowhere else to go, and some flags are worth more than
+      // the men.
+      const vital = b.goal.type === 'hold' || b.goal.type === 'final', reach = (a: Actor) => rangeOf(foe,a)+a.radius;
+      const group = idle.filter(a => !a.landed && dist2(a,blow) < 14**2 && dist2(a,goal) < (reach(a)+3)**2), first = group[0];
+      if (!first || foe.spec.launcher || dist2(blow,home) < 40**2 || vital && b.relays.some(r => r.owner === 1 && dist2(r,blow) < SITE_RADIUS**2)) continue;
+      answered.set(foe,time+6);
+      if (!wits.mercy) { hands.order(group,goal,mark); return true; }
+      const n = group.length, mid = { x:group.reduce((s,a) => s+a.x,0)/n, z:group.reduce((s,a) => s+a.z,0)/n }, away = heading(goal,mid), out = reach(first)+8;
+      const spots = [0,.6,-.6,1.1,-1.1].map(turn => b.paths.of(first.kind).snap({ x:clamp(goal.x+Math.sin(away+turn)*out,3-X,X-3), z:clamp(goal.z+Math.cos(away+turn)*out,3-Z,Z-3) },first))
+        .filter(p => dist2(p,goal) > (out-5)**2 && e.reaches(first,p));
+      const spot = spots.sort((p,q) => intel.threat(p,24,15)-intel.threat(q,24,15) || dist2(p,mid)+dist2(p,home)*.2-dist2(q,mid)-dist2(q,home)*.2)[0];
+      if (!spot) continue;
+      hands.order(group,spot,null,true);
+      for (const a of group) back.set(a,time+10);
+      return true;
+    }
+    return false;
+  }
+
+  // Those it has sent into the dark run into far more than anybody knew of: it
+  // calls them back before they are all lost.
+  private recall() {
+    const {b,e,back} = this;
+    this.hunts = this.hunts.filter(h => b.time < h.until && (h.men = h.men.filter(a => alive(a) && !!a.order && !this.resting(a) && dist2(a.order,h.goal) < 12**2)).length > 0);
+    for (const h of this.hunts) {
+      const n = h.men.length, mid = { x:h.men.reduce((s,a) => s+a.x,0)/n, z:h.men.reduce((s,a) => s+a.z,0)/n };
+      const beside = b.actors.filter(a => a.side === 1 && alive(a) && dist2(a,mid) < 24**2);
+      if (e.intel.threat(mid,34,3) < force(beside)*1.7+60) continue;
+      e.hands.order(h.men,h.home,null,true);
+      for (const a of h.men) back.set(a,b.time+6);
+      this.hunts = this.hunts.filter(o => o !== h);
+      return true;
+    }
+    return false;
+  }
+
+  // Every hit from out of sight tells the player where the gun stands. Against
+  // somebody who has the means to strike a place on the map, a good commander
+  // drives it a few cells to the side after some of them and goes on from there.
+  private scoot() {
+    const {b,e,told,back} = this, {time} = b;
+    if (e.wits.alarm > 4.5) return false;
+    for (const a of told.keys()) if (!alive(a) || a.betrayed[0] < time-6 || seenBy(a,0)) told.delete(a);
+    for (const a of b.actors) if (a.side === 1 && a.spec.brace && a.spec.speed && !a.spec.launcher && a.betrayed[0] >= time && !seenBy(a,0) && !told.has(a)) told.set(a,time);
+    if (!told.size || !e.intel.strikes) return false;
+    for (const [a,since] of told) {
+      const goal = a.target;
+      if (time-since < 9 || !alive(a) || a.guardPost || !goal || this.resting(a) || !canCommand(a)) continue;
+      const turn = heading(goal,a), far = Math.sqrt(dist2(a,goal)), ground = b.paths.of(a.kind), side = a.id%2 ? 1 : -1;
+      const spot = [side,-side].map(s => ground.snap({ x:clamp(goal.x+Math.sin(turn+s*24/far)*far,3-X,X-3), z:clamp(goal.z+Math.cos(turn+s*24/far)*far,3-Z,Z-3) },a))
+        .find(p => dist2(p,a) > 15**2 && dist2(p,goal) < (rangeOf(a,goal)-1)**2 && dist2(p,goal) > (far*.8)**2 && e.reaches(a,p));
+      told.set(a,time);
+      if (!spot) continue;
+      e.hands.order([a],spot,null,true);
+      // Whoever takes part in an attack stays with it.
+      if (!e.plots.some(p => p.columns.some(c => c.units.includes(a)))) back.set(a,time+6);
+      return true;
+    }
+    return false;
   }
 
   // Where somebody who is hurt is safe, and near what mends him.

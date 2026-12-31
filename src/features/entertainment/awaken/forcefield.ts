@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { X, Z } from './arsenal';
 import { COS, SIN } from './view';
+import { fogFragment, fogVertex, type Shared } from './terrain';
 
 // The fields of the two command vehicles, drawn without a single texture: the
 // shield of the C4ISR and the electromagnetic waves of the jammer. All of them
@@ -107,9 +108,13 @@ export class Forcefields {
   private struck = new Float64Array(HITS).fill(-9);
   private next = 0;
 
-  constructor(scene: T.Object3D, height: (x: number, z: number) => number) {
+  constructor(scene: T.Object3D, height: (x: number, z: number) => number, fog: Shared | null = null) {
     this.map = { value:relief(height) };
     const uniforms = { clock:this.clock, relief:this.map };
+    // A wave of somebody nobody sees shows only where there is light.
+    const cloud = { ...uniforms, ...fog }, seen = `${fog ? fogFragment : fogVertex+'vec3 veil(vec3 c){ return c; }'}
+        varying float hidden;
+        float seen(){ return hidden<.5?1.:smoothstep(.4,.95,veil(vec3(1.)).g); }`;
     // The vault. `who` is its place and radius, `how` its strength and the
     // number of its post.
     this.domes = new Copies(scene,sheet(112,28),new T.ShaderMaterial({ ...blend, uniforms:{ ...uniforms, hits:{ value:this.hits } },
@@ -213,7 +218,7 @@ export class Forcefields {
     // the front. `who` is where it began and which way it goes, `far` its
     // width in radians, how far it has come, how deep its ripples are and how
     // high it stands.
-    this.waves = new Copies(scene,sheet(120,10,2),new T.ShaderMaterial({ ...blend, uniforms, side:T.DoubleSide,
+    this.waves = new Copies(scene,sheet(120,10,2),new T.ShaderMaterial({ ...blend, uniforms:cloud, side:T.DoubleSide,
       vertexShader:`
         attribute vec4 who,far,how;
         varying vec3 at;
@@ -221,12 +226,15 @@ export class Forcefields {
         varying vec4 state;
         varying float deep;
         varying vec2 span;
+        varying float hidden;
+        ${fogVertex}
         ${GROUND}
         void main(){
+          hidden=how.w;
           float a=who.w+(position.x-.5)*far.x,up=position.y*position.z;
           float r=position.z>.5?max(.05,far.y-.5-up*up*far.w*.35):max(.05,mix(far.y-far.z,far.y,position.y));
           vec2 p=who.xz+vec2(sin(a),cos(a))*r;
-          at=position;
+          at=position; mapXZ=p;
           deep=far.y-r;
           span=far.xy;
           place=vec2((position.x-.5)*far.x*max(r,2.),r);
@@ -241,6 +249,7 @@ export class Forcefields {
         varying float deep;
         varying vec2 span;
         ${COMMON}
+        ${seen}
         void main(){
           float side=min(at.x,1.-at.x),fade=smoothstep(0.,.16,side);
           float light,hot;
@@ -261,7 +270,7 @@ export class Forcefields {
             light=veil*veil*veil*(.12+.3*wisp*wisp);
             hot=veil*veil*.3*wisp;
           }
-          light*=state.x*fade;
+          light*=state.x*fade*seen();
           vec3 c=mix(vec3(.62,.24,1.),vec3(.95,.9,1.),clamp(hot,0.,1.));
           gl_FragColor=vec4(c*light,light*.34);
         }`,
@@ -272,22 +281,26 @@ export class Forcefields {
     // ahead. A second sheet that stands on the front gives it height. `who` is
     // its middle and radius, `how` its strength, a number of its own, its speed
     // and height.
-    this.storms = new Copies(scene,sheet(192,8,2),new T.ShaderMaterial({ ...blend, uniforms, side:T.DoubleSide,
+    this.storms = new Copies(scene,sheet(192,8,2),new T.ShaderMaterial({ ...blend, uniforms:cloud, side:T.DoubleSide,
       vertexShader:`
         attribute vec4 who,how;
         varying vec4 at,state;
+        varying float hidden;
+        ${fogVertex}
         ${GROUND}
         void main(){
+          hidden=step(how.x,0.);
           float a=position.x*6.2831853,up=position.y*position.z*how.w,off=position.z>.5?0.:mix(-8.,4.5,position.y),r=max(.02,who.w+off);
           vec2 p=who.xz+vec2(sin(a),cos(a))*r;
           at=vec4(position.x,r-who.w,up,position.z);
-          state=vec4(how.xyz,who.w);
+          state=vec4(abs(how.x),how.yz,who.w); mapXZ=p;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,mix(who.y,floorAt(p),smoothstep(0.,5.,r))+.25+up,p.y,1.);
         }`,
       fragmentShader:`
         uniform float clock;
         varying vec4 at,state;
         ${COMMON}
+        ${seen}
         // Noise that closes on itself after n steps round the ring.
         float hum(float x,float n,float s){
           float q=x*n,i=floor(q),f=q-i; f=f*f*(3.-2.*f);
@@ -344,7 +357,8 @@ export class Forcefields {
             light=light*smoothstep(0.,.2,up)*.8+exp(-up*1.9)*(.16+.3*flow)*(.6+.8*fine);
             hot=hot*.8+exp(-up*3.)*.25*flow;
           }
-          light*=state.x;
+          float there=seen();
+          light*=state.x*there; shade*=there;
           vec3 c=mix(mix(vec3(.3,.16,1.),vec3(.45,.55,1.),clamp(light*.9,0.,1.)),vec3(.97,.97,1.),clamp(hot,0.,1.));
           gl_FragColor=vec4(c*light,min(.8,light*.36+shade*state.x));
         }`,
@@ -362,13 +376,14 @@ export class Forcefields {
     this.hits[i].set(x/far*.84,z/far*.84,0,post%4096);
     this.struck[i] = now;
   }
-  // `gap` is the distance between two crests of its ripples.
-  wave(x: number, y: number, z: number, bearing: number, arc: number, reach: number, deep: number, high: number, power: number, seed: number, gap: number) {
-    this.waves.add([x,y,z,bearing],[arc,reach,Math.min(deep,reach),high],[power,seed,gap,0]);
+  // `gap` is the distance between two crests of its ripples. `hidden` leaves
+  // only what is over ground in the light.
+  wave(x: number, y: number, z: number, bearing: number, arc: number, reach: number, deep: number, high: number, power: number, seed: number, gap: number, hidden = false) {
+    this.waves.add([x,y,z,bearing],[arc,reach,Math.min(deep,reach),high],[power,seed,gap,Number(hidden)]);
   }
   // A ring of lightning that has come `reach` far at `speed` metres a second.
-  storm(x: number, y: number, z: number, reach: number, speed: number, high: number, power: number, seed: number) {
-    this.storms.add([x,y,z,reach],[power,seed,speed,high]);
+  storm(x: number, y: number, z: number, reach: number, speed: number, high: number, power: number, seed: number, hidden = false) {
+    this.storms.add([x,y,z,reach],[hidden ? -power : power,seed,speed,high]);
   }
 
   flush(now: number) {

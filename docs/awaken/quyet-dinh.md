@@ -8,7 +8,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Giao diện đơn giản, ít chữ, dễ hiểu ngay. "Không cần thông báo gì đâu, người chơi tự hiểu": đừng thêm hướng dẫn, thông báo, dấu chỉ dẫn khi chưa được yêu cầu.
 - Người chơi phải **kiểm soát được quân**. Cơ chế tự động không được cãi lệnh.
 - Chiến đấu **không dựa vào may rủi**: không giảm tỷ lệ chính xác, không né tránh ngẫu nhiên. Muốn mạnh yếu thì dùng chỉ số theo % (kiểu Liên Minh Huyền Thoại), giáp, xuyên giáp, tầm bắn. Ngoại lệ được yêu cầu: loạt HIMARS rơi rải trong 2,5 ô.
-- Hiệu năng trên điện thoại là điều kiện bắt buộc, nhất là lúc siêu vũ khí nổ.
+- Hiệu năng trên điện thoại là điều kiện bắt buộc, nhất là lúc siêu vũ khí nổ. Tối ưu thì **không được làm xấu đi**: so ảnh cùng một khoảnh khắc trước và sau, khác thấy rõ thì sửa hoặc bỏ (V5.0). Người dùng không muốn có bảng đo FPS trong game.
 
 ## Hai phe
 
@@ -72,7 +72,10 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Nòng và ống phóng chĩa **về phía trước**, không chĩa sang hai bên. Bệ nào buộc phải lệch hướng thì tên lửa bay theo đúng hướng ống rồi mới vòng lại mục tiêu.
 - **Tầm nhìn 360 độ cho mọi đơn vị, cả hai phe** (V4.7; trước đó xe 240°, Kilo lặn 70°). Kilo lặn vẫn chỉ nhìn được 65% tầm, **lính Kháng Chiến trong rừng** 75%. Quét hồng ngoại tìm Đặc Công vẫn là hình quạt phía trước.
 - **Công trình không chặn tầm nhìn** (V4.7), cả hai phe: thứ nấp sau nhà đều bị thấy. Cây, núi, đá, phế tích vẫn chặn như cũ. Công trình **vẫn đỡ đạn bay thẳng**; người dùng chỉ nói tới tầm nhìn.
-- **Khai hỏa thì lộ diện** (V4.7): ai bắn từ sương đen hay sương mờ đều bị thấy trong lúc bắn và thêm 1 giây, trừ siêu vũ khí. Áp dụng như nhau cho người chơi và địch, gồm cả Scud-B, Dark Eagle lúc phóng. Đường đạn hiện đủ qua sương mờ, chỉ sương đen mới che.
+- **Bắn trúng thì lộ diện** (V5.0, thay luật "khai hỏa thì lộ" của V4.7): ai nằm trong sương mờ hay sương đen mà **gây được sát thương** cho quân, công trình của đối phương thì hiện vị trí cho phe bị trúng trong 2 giây, rồi mờ dần đi cho mượt. Bắn trượt, bắn vào nền hay đánh nhau với trung lập thì **không lộ**. Áp dụng như nhau cho hai bên, trừ siêu vũ khí. Scud-B, Dark Eagle cũng vậy: lúc phóng không lộ, tên lửa trúng mới lộ.
+  - Lộ chỉ là **thấy nó ở đâu**, không nhắm bắn được. Muốn đánh thì soi sáng bằng quân mình; đòn chỉ định một vùng (pháo, tên lửa đạn đạo, siêu vũ khí) vẫn dùng được, kể cả vào chỗ vừa lộ trong sương đen.
+  - Quanh kẻ bị lộ sáng thêm một viền **0,1 ô, mép mềm** (người dùng chỉnh từ 0,3 xuống 0,2 rồi 0,1). Quân đứng cạnh chỉ hiện đúng phần nằm trong viền đó.
+  - Đạn, khói, nổ của kẻ địch **chưa lộ** thì ẩn trong sương, phần nào bay vào vùng sáng mới thấy. Kẻ đã lộ thì mọi hiệu ứng của nó hiện đủ, trong sương cũng thấy.
 - Lính có tư thế thật (chạy, quỳ, nằm, đổi tư thế từ từ). Lính nhỏ quay đầu nhanh nhất, xe và tàu càng to càng chậm.
 - **Đơn vị hạng nặng** nâng hạ nòng, quay tháp pháo, quay thân, rẽ hướng chậm gấp đôi so với V3.0 (danh sách `HEAVY` trong `arsenal.ts`).
 - Hỏa lực ghi trong bảng là của **cả loạt**, chia đều cho từng quả tên lửa.
@@ -81,7 +84,12 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Đạn, tên lửa, cháy nổ
 
-- **Đạn pháo và tên lửa của lính bậc 2, xe quân sự, xe đặc biệt bậc 2** (V4.7): vệt khói **liền từ nòng tới mục tiêu, không đứt quãng**, tan nhanh hơn 35% và mờ dần từ đuôi, không rõ nét. Viên đạn nhỏ, mềm, bay **như một vệt sáng**.
+- **Vệt khói của đạn pháo và tên lửa** (V5.0, người dùng chốt từng số, áp dụng cho lính bậc 2 và mọi xe, máy bay, tàu ở mọi bậc của hai phe): liền một dải, không đứt quãng, nhưng **không kéo dài từ nòng tới mục tiêu**.
+  - Ngắn hơn và tan nhanh hơn 40% so với V4.7, trong suốt hơn 15%, mờ dần mịn hơn 20%. Pháo tự hành và HIMARS không ngắn đi, các phần khác vẫn áp dụng.
+  - Trúng mục tiêu rồi khói còn khoảng **0,3 giây**, vừa tan vừa tản ra các phía.
+  - Bề ngang khói **tỷ lệ thuận với cỡ nòng** hoặc cỡ ống phóng.
+  - Viên đạn nhỏ, mềm, bay **như một vệt sáng** (V4.7).
+  - Phiên cloud để nguyên, đã báo: khói động cơ máy bay, luồng nước của ngư lôi, tháp và lô cốt, Scud-B, Dark Eagle, siêu vũ khí.
 - Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
 - Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
 - Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng ngắn rồi thành khí đỏ sẫm, khói xám, và một sợi khói mờ nối nòng với mục tiêu.
@@ -101,7 +109,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
 - **Lửa và khói của mọi cú nổ trúng sống lâu gấp đôi và tan chậm gấp đôi** so với V4.1, trừ siêu vũ khí, để thấy chiến trường ác liệt (V4.2). Chớp sáng đầu tiên vẫn chớp nhanh.
 - Khói trắng và bụi phải **mịn, viền mềm, mỏng dần rồi mất**, không được vỡ thành hạt hay cục (V4.2).
-- Nổ trong **sương mờ** cũng hiện đầy đủ, đạn của mình lẫn của địch (V4.7); nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2).
+- Nổ do **quân mình** gây ra trong sương mờ hiện đầy đủ (V4.7); nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2). Của địch thì theo luật lộ diện ở trên (V5.0).
 - Hào quang C4ISR và sóng của Xe TCĐT là hiệu ứng được đầu tư (V4.3.1), phải **chỉn chu, hiện đại, không rẻ tiền, không rối**: vòm kính trong, viền là nét mảnh có ba vệt sáng dài lướt quanh, lục giác **chỉ hiện đúng chỗ bị bắn**; quân đang được che phải **nhìn là biết ngay, kể cả zoom xa**: viền sáng xanh bao quanh đúng dáng từng quân (bản chỉ hắt sáng lên thân bị chê vì không thấy gì); vòng nhiễu là **vòng sét** mảnh chạy trên một xung plasma; sóng quạt có mặt trước mảnh, kéo theo sợi sáng mịn; quân choáng tối đi, ánh tím, vài tia điện bò trên thân. Đã bị chê và bỏ: vòng neon đều một nét, bong bóng quanh từng quân, lục giác to phủ cả vòm, gợn sóng tròn, tia sét to đều nét.
 - Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
 
@@ -128,8 +136,8 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Kinh tế và xây dựng (V4.2)
 
-- **Thời Gian Hỗ Trợ Triển Khai** (V4.8): 60 giây đầu trận, tiền kiếm được, tốc độ xây, nâng cấp công trình và đào tạo quân đều **gấp đôi**, cho cả người chơi lẫn bot. Không áp dụng cho hòm tiếp tế, nạp siêu vũ khí, sửa chữa, hồi máu. Trên trận có một thẻ nhỏ đếm ngược, hết giờ tự mất. Mọi con số giây hiện trên màn hình là giây thật.
-- **Quanh HQ chỉ xây được 2–3 công trình khi chưa có Xưởng Xây Dựng** (V4.8). Người dùng yêu cầu giảm 65% diện tích, rồi thấy 11×11 ô vẫn rộng nên chốt theo số công trình. HQ chỉ còn một sân trước 7×3 ô về phía địch: 2 công trình lớn hoặc 3 công trình nhỏ. Chưa có xưởng thì game không cho lấp chỗ trống cuối cùng vừa một xưởng, để người chơi không tự kẹt; xưởng tặng sẵn ở bờ nước xa HQ không được tính là đã có xưởng. Xưởng đặt giữa sân thì mở vùng ra phía trước, đặt ở hai đầu sân thì mở sang hai bên HQ. Căn cứ có sẵn lúc vào trận được đặt quanh HQ, chừa trống sân này. Đã đếm trên 100 màn, hai phe: sân nào cũng trống đủ 21 ô.
+- **Thời Gian Hỗ Trợ Triển Khai** (V4.8): 60 giây đầu trận, tiền kiếm được, tốc độ xây, nâng cấp công trình và đào tạo quân đều **gấp đôi**, cho cả người chơi lẫn bot. Không áp dụng cho hòm tiếp tế, nạp siêu vũ khí, sửa chữa, hồi máu. Từ V5.0, đồng hồ hiện **thời gian gốc chạy nhanh gấp đôi**, hết giai đoạn thì tự chạy về tốc độ thường; đồng hồ và thanh tiến độ lúc này có màu và kiểu riêng để nhìn là biết đang được tăng tốc. Trên trận có một thẻ nhỏ đếm ngược, hết giờ tự mất.
+- **Quanh HQ xây được trong 2 ô, đủ bốn phía** (V5.0, thay sân trước 7×3 ô của V4.8). Đủ cho Xưởng Xây Dựng và công trình nhỏ, đặt đâu cũng được; Xưởng Xe và các nhà lớn phải nhờ Xưởng Xây Dựng mở vùng. Chưa có xưởng thì game không cho lấp chỗ trống cuối cùng vừa một xưởng, để người chơi không tự kẹt; xưởng tặng sẵn ở bờ nước xa HQ không được tính là đã có xưởng. Căn cứ có sẵn lúc vào trận vẫn chừa trống khoảng 7×3 ô phía trước.
 - Tiếp tế cơ bản và theo cấp HQ **giảm một nửa** so với V4.1. Công trình phòng thủ **đắt gấp đôi**. Nghiên cứu thu nhập và tiền từ cứ điểm giữ nguyên.
 - Công trình đang xây, kể cả đang nằm chờ điện, có **máu tối đa bằng 25% lúc hoàn thiện và giáp bằng 0** (V4.5; V4.2 là đủ máu). Thanh máu vẫn bắt đầu ở 100%, xong thì **giữ nguyên phần trăm máu còn lại**. Hết máu lúc đang xây là bị phá. Xây xong mới được hồi máu và sửa. Đang nâng cấp vẫn được hồi máu như thường.
 - Công trình **bị phá** (kể cả đang xây) thì nền đó khóa 3 giây mới xây lại được. Tự phá dỡ thì không khóa.
@@ -209,6 +217,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Bot có **đúng quân hàm và tổng điểm nghiên cứu của người chơi**, chia đều cho mọi quân và công trình của nó, dùng hết điểm (V4.0).
 - Bot biết dùng xe tên lửa đạn đạo (V4.5): chọn một trong hai xe bậc 3 theo lối đánh và số ụ súng của người chơi, cho xe đi sau quân, tránh chốt trung lập, nhắm công trình và đám đông đứng yên, chừa quân mình. Thấy vòng đỏ thì tản quân, màn càng cao càng kịp.
 - Với thu nhập mới, bot **bớt đánh lẻ, dồn quân cho đòn lớn, thêm một xe nhặt hòm** (V4.6). Đo 16 trận bot mới đấu bot V4.5.2, đổi bên: quân ở phút 10 hơn 13%, thu nhập hơn 9%, mất quân ngang nhau. Người chơi ngồi yên thì bị hạ sau trung bình 12 phút (V4.5.2: 14,6; trước khi giảm thu nhập: 11,5; 10 màn, trận chưa xong tính là 20 phút). Đã thử và **bỏ**: lên cấp HQ sớm hơn, giảm quân để kịp xây xưởng (quân cuối trận chỉ còn khoảng 70% bot cũ).
+- Bot theo luật lộ diện mới (V5.0): bị bắn từ trong sương thì cử đủ quân hoặc máy bay tới chỗ kẻ vừa gây sát thương, không đủ sức thì lùi khỏi tầm bắn; gặp ổ phục kích lớn hơn dự tính thì rút về; pháo và xe tên lửa bắn trúng vài phát thì đổi chỗ khi người chơi có vũ khí đánh theo vùng. Hai màn đầu và màn thấp thì chưa biết các mẹo này. Đo 24 trận bot mới đấu bot cũ: thắng 6, thua 5, 13 trận chưa ngã ngũ, nên độ khó chung coi như không đổi.
 - Hạm đội địch gom đủ mạnh rồi ra khơi đánh cảng của người chơi (V4.6); chờ càng lâu càng liều, thường đi trước phút 10. Ở 12 trận biển bot mới chưa hơn bot cũ (quân cuối trận 5016 so với 5410, mất quân nhiều hơn vì chịu ra đánh). Trước đó, từ lúc bản đồ rộng ra, tàu địch nằm im trong cảng ở mọi bản đồ biển.
 - Bot biết giữ cứ điểm đã chiếm: để người gác, có biến thì kéo quân về cứu nếu đủ sức giữ. Không bị động, không nhát đánh. Biết xây và giữ đủ điện.
 - Độ khó tăng **sau mỗi màn**: bot nhanh tay hơn, để ý nhanh hơn, tính toán giỏi hơn. Không tăng bằng cách cho thêm tiền hay chỉ số.
@@ -225,7 +234,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 ## Bản đồ
 
-- **Rộng thêm 35%** ở V3.5, rồi **thêm 50% diện tích** ở V4.0. Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; HQ chiếm 5×5 ô, sân trước 7×3 ô để xây (V4.8, xem mục Kinh tế và xây dựng). Màn có biển, sông lớn thì cả hai phe phải xây được trên nước. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
+- **Rộng thêm 35%** ở V3.5, rồi **thêm 50% diện tích** ở V4.0. Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; HQ chiếm 5×5 ô, xây được trong 2 ô quanh nó (V5.0, xem mục Kinh tế và xây dựng). Màn có biển, sông lớn thì cả hai phe phải xây được trên nước. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
 - Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường; thêm container, nhà kho gỗ, tường rào, cầu gỗ, đá ngầm, đảo nhỏ, xác tàu đắm đúng chỗ của chúng (V4.0).
 - **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh.
 - "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.

@@ -1,5 +1,5 @@
 import { GUARD, SHIP, SPECS, bazooka, dist2, padded, type Point, type Unit } from './arsenal';
-import { alive, seenBy, type Actor, type Battle } from './battle';
+import { alive, shownTo, type Actor, type Battle } from './battle';
 import { suits } from './worth';
 
 // What a unit or a gun is worth in a fight right now.
@@ -22,12 +22,15 @@ export class Intel {
   constructor(private b: Battle, private notice = 0) {}
   // The most of the player's army it has ever known of at a time.
   peak = 0;
+  // Whether the player has something that strikes any place on the map.
+  strikes = false;
 
   observe() {
     const {b,seen} = this;
-    for (const a of b.actors) if (!a.side && alive(a) && seenBy(a,1)) {
+    for (const a of b.actors) if (!a.side && alive(a) && shownTo(a,1)) {
       const last = seen.get(a);
       seen.set(a,{ x:a.x, z:a.z, time:b.time, since: last && b.time-last.time < 6 ? last.since : b.time });
+      if (a.spec.launcher || a.kind === 'super') this.strikes = true;
     }
     for (const [a,{time}] of seen) if (!alive(a) || a.spec.speed && b.time-time > MEMORY) seen.delete(a);
     this.peak = Math.max(this.peak,this.sum(a => !!a.spec.speed));
@@ -35,7 +38,14 @@ export class Intel {
 
   private knows(at: Sighting) { return this.b.time-at.since >= this.notice; }
   // Whether it has one of the player's in view and has taken note of it.
-  noticed(a: Actor) { const at = this.seen.get(a); return !!at && seenBy(a,1) && this.knows(at); }
+  noticed(a: Actor) { const at = this.seen.get(a); return !!at && shownTo(a,1) && this.knows(at); }
+
+  // Where it has last seen somebody, at most so many seconds ago and long enough
+  // ago to have taken note of it.
+  lately(a: Actor, seconds: number): Point | null {
+    const at = this.seen.get(a);
+    return at && this.knows(at) && this.b.time-at.time < seconds ? at : null;
+  }
 
   // Buildings it has found so far, and troops it has seen lately.
   get buildings() { return [...this.seen].filter(([a,at]) => a.spec.size && this.knows(at)).map(([a]) => a); }

@@ -1,5 +1,5 @@
 import { CELL, GUARD, clamp, dist2, type Point } from './arsenal';
-import { alive, aloft, lifeOf, seenBy, type Actor } from './battle';
+import { alive, aloft, lifeOf, shownTo, type Actor } from './battle';
 import type { Enemy } from './enemy';
 import { force, grip } from './intel';
 import { besiege, charged, deployed, toll } from './launcher';
@@ -32,7 +32,7 @@ function mark(e: Enemy, a: Actor, far = Infinity, least = 0): Point | null {
     for (let i = 0; i < u.tier-1; i++) paid += u.spec.upgrades?.[i]?.[0] ?? 0;
     seen.push({ u, worth:(u.kind === 'hq' ? 1600 : paid)*(u.spec.gun ? 1.3 : 1) });
   }
-  for (const {a:u} of intel.troops) if (alive(u) && seenBy(u,1) && !aloft(u)) seen.push({ u, worth:u.spec.cost*(b.time-u.movedAt > 4 ? 1 : .15) });
+  for (const {a:u} of intel.troops) if (alive(u) && shownTo(u,1) && !aloft(u)) seen.push({ u, worth:u.spec.cost*(b.time-u.movedAt > 4 ? 1 : .15) });
   let best = least, at: Point | null = null;
   for (const {u:mid} of seen) {
     if (dist2(a,mid) > far*far) continue;

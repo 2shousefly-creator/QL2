@@ -234,15 +234,19 @@ export class Contacts {
     for (const a of actors) orient(a);
     for (const a of actors) {
       if (!a.spec.speed || a.spec.air) continue;
-      a.navigateAt = 0;
-      a.detour = a.next = null;
       const ground = paths.of(a.kind);
+      // Whoever can go on the way he was going does so until there is time to
+      // look for a better one.
+      if (ground.closed) a.navigateAt = 0;
+      if (a.next && !ground.passable(a,a.next)) a.next = null;
+      if (a.detour && !ground.passable(a,a.detour)) a.detour = null;
       if (!ground.open(a.x,a.z) || this.buildings.some(b =>
         intersect(a.box,b.box,a.x-b.x,a.z-b.z,this.delta,0))) {
         const p = this.exit(a,actors,ground);
         a.oldX = a.x = p.x;
         a.oldZ = a.z = p.z;
-        a.pushX = a.pushZ = a.stepX = a.stepZ = a.pace = a.spin = a.locked = 0;
+        a.pushX = a.pushZ = a.stepX = a.stepZ = a.pace = a.spin = a.locked = a.navigateAt = 0;
+        a.detour = a.next = null;
       }
       if (a.order && !ground.open(a.order.x,a.order.z)) Object.assign(a.order,ground.snap(a.order,a));
     }

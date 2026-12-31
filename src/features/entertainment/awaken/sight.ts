@@ -58,7 +58,8 @@ const lit = new Int32Array(74000);
 type View = { x: number; y: number; reach: number; mask: number; version: number; cells: Int32Array | null };
 
 export class Sight {
-  private readonly solid = new Uint8Array(W*H);
+  private solid = new Uint8Array(W*H);
+  private draft = new Uint8Array(W*H);
   private readonly cover = new Uint8Array(W*H);
   private version = 0;
   // When each square of the grid last changed. Whoever looks elsewhere sees
@@ -74,19 +75,22 @@ export class Sight {
   private views = new WeakMap<object, View>();
 
   constructor(private land: Landscape) {
-    this.reform();
+    for (const _ of this.reform()) void _;
     this.cover.set(this.solid);
   }
 
-  // Draws up woods, rocks, ruins and hills as they are now.
-  reform() {
-    const {land,solid} = this, {field} = land;
+  // Draws up woods, rocks, ruins and hills as they are now, one part at a time.
+  // The new sheet counts from the next rebuild after the last part.
+  *reform() {
+    const {land,draft:solid} = this, {field} = land;
     solid.fill(0);
-    for (const g of land.groves) for (const p of g.patches) this.disc(solid,p,p.radius,LEAF);
+    let n = 0;
+    for (const g of land.groves) for (const p of g.patches) { this.disc(solid,p,p.radius,LEAF); if (++n%60 === 0) yield; }
     for (const r of land.ridges) if (r.rank === 'hill') this.disc(solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
     for (const b of land.blasts) this.disc(solid,b,b.radius,0,0);
     for (const r of land.ridges) if (r.rank !== 'hill') this.disc(solid,r,r.radius*.94,r.radius < MOUNTAIN ? ROCK : PEAK);
     for (const r of land.ruins) for (const p of r.patches) this.disc(solid,p,p.radius,r.kind === 'house' || r.kind === 'wall' ? BRICK : IRON);
+    yield;
     const fresh = field.craters.slice(this.craters);
     this.craters = field.craters.length;
     for (const m of field.mounds) {
@@ -95,9 +99,12 @@ export class Sight {
         const list = crest = [] as number[];
         this.each(m,m.reach,(x,z,i) => { if (field.height(x,z) > CREST_HEIGHT) list.push(i); });
         this.crests.set(m,crest);
+        yield;
       }
       for (const i of crest) solid[i] |= CREST;
     }
+    this.draft = this.solid;
+    this.solid = solid;
   }
 
   private each(p: Point, r: number, act: (x: number, z: number, i: number) => void) {
@@ -167,7 +174,7 @@ export class Sight {
   look(map: Recon, who: object, p: Point, radius: number, mask: number, near = 0) {
     const x = clamp(Math.floor((p.x+X)*density),0,W-1), y = clamp(Math.floor((p.z+Z)*density),0,H-1);
     const reach = Math.min(REACH,Math.round(radius*density)), old = this.views.get(who);
-    const same = !!old && old.x === x && old.y === y && old.reach === reach && old.mask === mask && this.same(x,y,reach,old.version);
+    const still = !!old && old.x === x && old.y === y && old.reach === reach && old.mask === mask, same = still && this.same(x,y,reach,old.version);
     const grid = map.mask;
     if (same && old.cells) { old.version = this.version; for (const i of old.cells) grid[i] = LIT; return; }
     const {start,step,far} = sectors(), close = near*density;
@@ -184,8 +191,8 @@ export class Sight {
         else if (grid[i] === DARK) grid[i] = REMEMBERED;
       }
     }
-    // Only remember a view once it has been asked for twice.
-    this.views.set(who,{ x,y,reach,mask, version:this.version, cells:same ? lit.slice(0,n) : null });
+    // Only remember the view of somebody who has been here before.
+    this.views.set(who,{ x,y,reach,mask, version:this.version, cells:still ? lit.slice(0,n) : null });
   }
 
   // How far along a straight line something gets before it is stopped, from

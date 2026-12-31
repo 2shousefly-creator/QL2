@@ -16,25 +16,40 @@ function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, w: number)
   ctx.stroke();
 }
 
-// `y` is the lower edge of the tag.
-export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Actor, done: number, left: number, time: number) {
-  const [tone,light,deep] = TONES[a.faction], raise = !a.build, r = 8.4, {h} = TAG, rest = brief(left);
+// The first minute, when everything at home goes twice as fast, has a look of
+// its own: green instead of the army's colour, a spark that races round the
+// dial and arrows that run ahead of the time.
+export const HASTY = ['#5dff9a','#dcffe7','#04512a'] as const;
+const channel = (c: string, i: number) => parseInt(c.slice(i,i+2),16);
+export const blend = (a: string, b: string, t: number) => t <= 0 ? a : t >= 1 ? b :
+  '#'+[1,3,5].map(i => Math.round(channel(a,i)*(1-t)+channel(b,i)*t).toString(16).padStart(2,'0')).join('');
+
+// `y` is the lower edge of the tag. `fast` goes from 1 to 0 as that minute ends.
+export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Actor, done: number, left: number, time: number, fast = 0) {
+  const [tone,light,deep] = fast ? TONES[a.faction].map((c,i) => blend(c,HASTY[i],fast)) : TONES[a.faction];
+  const raise = !a.build, r = 8.4, {h} = TAG, rest = brief(left), pace = fast ? 2 : 1, arrows = 13*fast;
   ctx.save();
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.textAlign = 'left';
   ctx.font = '900 11px '+FONT;
-  const full = r*2+ctx.measureText(rest).width+14;
+  const wide = ctx.measureText(rest).width, full = r*2+wide+14+arrows;
   const l = x-full/2, cy = y-h/2, cx = l+r+1;
   // The plate, darker towards the bottom, with a rim in the army's colour.
   ctx.beginPath();
   ctx.roundRect(l,cy-h/2,full,h,h/2);
-  ctx.fillStyle = '#081016d9';
+  ctx.fillStyle = blend('#081016','#063019',fast)+'d9';
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = tone+'8c';
+  if (fast) {
+    // A soft glow round the plate.
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = tone+Math.round(fast*(46+22*Math.sin(time*9+a.id))).toString(16).padStart(2,'0');
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1+.4*fast;
+  ctx.strokeStyle = tone+(fast ? 'd9' : '8c');
   ctx.stroke();
   // Light runs across it now and then.
-  const sweep = (time*.6+a.id*.23)%1.6;
+  const sweep = (time*.6*pace+a.id*.23)%(fast ? 1.15 : 1.6);
   if (sweep < 1) {
     ctx.save();
     ctx.clip();
@@ -45,7 +60,7 @@ export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Ac
     ctx.restore();
   }
   // A ripple leaves the dial with every beat.
-  const beat = (time*.9+a.id*.37)%1;
+  const beat = (time*.9*pace+a.id*.37)%1;
   ctx.beginPath();
   ctx.arc(cx,cy,r+1+beat*4,0,FULL);
   ctx.lineWidth = 1.6*(1-beat);
@@ -69,11 +84,24 @@ export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Ac
   ctx.beginPath();
   ctx.arc(cx+Math.cos(end)*(r-.4),cy+Math.sin(end)*(r-.4),1.7,0,FULL);
   ctx.fill();
+  if (fast) {
+    // The racing spark, with a tail that thins out behind it.
+    const head = TOP+(time*1.5+a.id*.13)%1*FULL;
+    for (let i=0;i<5;i++) {
+      ctx.globalAlpha = fast*(1-i/5)*.8;
+      ctx.lineWidth = 2.4-i*.35;
+      ctx.strokeStyle = i ? light : '#fff';
+      ctx.beginPath();
+      ctx.arc(cx,cy,r+1.6,head-(i+1)*.3,head-i*.3);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
   if (raise) {
     // Arrows that keep climbing.
     ctx.lineWidth = 1.9;
     for (let i=0;i<2;i++) {
-      const t = (time*.95+i*.5+a.id*.1)%1;
+      const t = (time*.95*pace+i*.5+a.id*.1)%1;
       ctx.globalAlpha = Math.sin(t*Math.PI);
       ctx.strokeStyle = i ? light : '#fff';
       chevron(ctx,cx,cy+3.6-t*7.2,3.3);
@@ -81,7 +109,7 @@ export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Ac
     ctx.globalAlpha = 1;
   } else {
     // Blocks that stack up and start again.
-    const t = (time*.7+a.id*.1)%1*4;
+    const t = (time*.7*pace+a.id*.1)%1*4;
     for (const [i,[bx,by]] of [[-2.1,2.1],[2.1,2.1],[0,-1.6]].entries()) {
       const p = clamp((t-i*.8)*2,0,1);
       if (!p) continue;
@@ -91,8 +119,22 @@ export function badge(ctx: CanvasRenderingContext2D, x: number, y: number, a: Ac
     }
     ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = blend('#ffffff',light,fast);
   ctx.fillText(rest,cx+r+5,cy+3.9);
+  if (fast) {
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = tone;
+    for (let i=0;i<2;i++) {
+      const t = (time*2+i*.5)%1, ax = cx+r+8+wide+t*8;
+      ctx.globalAlpha = fast*Math.sin(t*Math.PI);
+      ctx.beginPath();
+      ctx.moveTo(ax-1.6,cy-3.1);
+      ctx.lineTo(ax+1.4,cy);
+      ctx.lineTo(ax-1.6,cy+3.1);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 }
 

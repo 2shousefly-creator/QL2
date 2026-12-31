@@ -265,8 +265,8 @@ const HEAT: Trait = ['Quét Hồng Ngoại','Soi ra quân đang ngụy trang ho�
 const THICKET: Trait = ['Tán Rừng Rậm',`Đứng trong rừng thì tầm nhìn giảm ${Math.round(100-WOODS*100)}%.`];
 export const SPECS: Record<Kind, Profile> = {
   hq: structure('Trung Tâm Chỉ Huy', 1, 5, 7, 0, 0,
-    [10000,85,0,0,0,6,0,0], { trim: .85, zone: 7, power: HQ_RESERVE[0], income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
-    'Cung cấp tiếp tế, một ít điện dự trữ và mở công nghệ. Sân trước chỉ đủ chỗ cho 2–3 công trình, xây thêm phải có Xưởng Xây Dựng. Mất sở chỉ huy sẽ thua trận.'),
+    [10000,85,0,0,0,6,0,0], { trim: .85, zone: 9, power: HQ_RESERVE[0], income: HQ_INCOME[0], upgrades: [[350,25],[650,35],[1100,50],[1800,70]] },
+    'Cung cấp tiếp tế, một ít điện dự trữ và mở công nghệ. Cho xây trong 2 ô quanh sở, xa hơn hoặc công trình lớn thì cần Xưởng Xây Dựng. Mất sở chỉ huy sẽ thua trận.'),
   power: structure('Nhà Máy Điện', 1, 2, 3.4, 300, 20,
     [2400,22.5,0,0,0,5,0,0], { trim: .8, power: 100 },
     'Cấp 100 điện. Không cần điện để chạy và xây được cả khi đang thiếu điện. Mất nhà máy mà không đủ điện thì công trình xây sau cùng ngừng hoạt động trước.'),
@@ -359,7 +359,7 @@ export const SPECS: Record<Kind, Profile> = {
     'Đi chậm và không có súng tự vệ. Dựng quả tên lửa nặng gần 6 tấn rồi phóng tới bất kỳ đâu đã trinh sát trong 40 ô.',
     ['Tên Lửa Đạn Đạo','Bắn bằng tay: chạm Phóng, chọn điểm rồi khai hỏa. Đánh từ trên đầu xuống nên bỏ qua giáp trước, không gì chặn được. Trúng cả quân mình. Trọn sát thương gần tâm nổ, ra tới rìa còn một nửa.'],
     ['Dựng Bệ Phóng','Phải đứng yên để dựng tên lửa, bắn xong lại hạ giá xuống mới đi được. Ra lệnh di chuyển lúc đang dựng thì hủy phát bắn, không mất lượt nạp.'],
-    ['Đòn Bất Ngờ','Địch chỉ thấy vòng cảnh báo trong 3 giây cuối. Nhưng như mọi đơn vị khác, xe bị lộ lúc phóng và 1 giây sau đó.'],
+    ['Đòn Bất Ngờ','Địch chỉ thấy vòng cảnh báo trong 3 giây cuối. Tên lửa bắn trúng thì xe lộ diện 2 giây, như mọi đơn vị khác.'],
     ['Chọn Một Trong Hai','Mỗi lúc chỉ có một xe đặc biệt bậc 3: xe này hoặc Xe Tác Chiến Điện Tử.']),
   mi171: troop('Trực Thăng Vũ Trang Mi-171','Mi-171','Trực thăng đa năng','kc',9,'salvo','Giàn rocket S-8',280,3,18,
     [2150,30,240,8.7,24,0,122,1.4], { rounds:4, gap:.09, hits:GROUND, pierce:.15, arms:[arm('Súng máy cửa hông 12,7 mm','burst','ring',[15,9.5,260,.5,.1],ANY,can('LT'))] },
@@ -450,7 +450,7 @@ export const SPECS: Record<Kind, Profile> = {
     ['Tên Lửa Đạn Đạo','Bắn bằng tay: chạm Phóng, chọn điểm rồi khai hỏa. Đánh từ trên đầu xuống nên bỏ qua giáp phản ứng nổ, không gì chặn được. Trúng cả quân mình. Trọn sát thương gần tâm nổ, ra tới rìa còn một nửa.'],
     ['Hai Phát Liên Tiếp','Hai quả rời ống cách nhau 0,85 giây, chia đều hỏa lực. Vùng nổ hẹp hơn Scud-B nhưng dồn mạnh hơn vào một chỗ.'],
     ['Dựng Bệ Phóng','Phải đứng yên để dựng ống phóng, bắn xong lại hạ ống xuống mới đi được. Ra lệnh di chuyển lúc đang dựng thì hủy phát bắn, không mất lượt nạp.'],
-    ['Đòn Bất Ngờ','Địch chỉ thấy vòng cảnh báo trong 3 giây cuối. Nhưng như mọi đơn vị khác, xe bị lộ lúc phóng và 1 giây sau đó.'],
+    ['Đòn Bất Ngờ','Địch chỉ thấy vòng cảnh báo trong 3 giây cuối. Tên lửa bắn trúng thì xe lộ diện 2 giây, như mọi đơn vị khác.'],
     ['Chọn Một Trong Hai','Mỗi lúc chỉ có một xe đặc biệt bậc 3: xe này hoặc C4ISR.']),
   apache: troop('Trực Thăng AH-64E Apache','Apache','Trực thăng tấn công','ld',9,'rocket','Tên lửa AGM-114 Hellfire',340,4,21,
     [2250,42,290,9.2,22,0,108,1], { infrared:.5, hits:GROUND, pierce:.65, arms:[arm('Pháo xích 30 mm M230','burst','ring',[18,8.2,220,1.2,.15],ANY,can('LT'))] },

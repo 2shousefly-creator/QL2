@@ -29,12 +29,22 @@ const AROUND = DX.map((x,d) => x+W*DZ[d]);
 // How many cells of a route are searched for the furthest one in sight.
 const AHEAD = 26;
 const FIELDS = 48;
-// Waiting lists of a flood, one per cost. The ring outlasts the dearest step.
-const ring: number[][] = Array.from({length:16},() => []);
+// How far it is from every cell to one goal. It is worked out from the goal
+// outwards and only as far as somebody asks: everything cheaper than `cost` is
+// settled, and `rings` holds the cells that wait, one list per cost. There are
+// more lists than the dearest step costs. `epoch` is which ground it is about.
+interface Flow { at: Uint16Array; rings: number[][]; cost: number; left: number; epoch: number }
+// Cells looked at in this step for all routes together, and how many there may
+// be before a traveller who still has somewhere to go waits for the next step,
+// and one who has not.
+let toil = 0;
+export const ROLLING = 45_000, STANDING = 90_000;
+// Steps without another change until routes make use of ground that has opened.
+const SETTLED = 36;
 const wheel: number[][] = Array.from({length:64},() => []);
 // There are more cells than sixteen bits can count.
 const queue = new Uint32Array(SIZE);
-const spare: Uint16Array[] = [];
+const spare: Pick<Flow,'at' | 'rings'>[] = [];
 
 // `gone` tells where a superweapon has taken the obstacle away.
 function block(mask: Uint8Array, p: Point, r: number, gone?: ((x: number, z: number) => boolean) | null) {
@@ -75,13 +85,18 @@ function spread(mask: Uint8Array, start: number, marks: Uint8Array, mark: number
 }
 
 // The ground as one kind of traveller finds it. Reverse distance fields are
-// shared across a formation. Only a change to the building footprints
-// invalidates them.
+// shared across a formation. They stay good for as long as nothing new stands
+// in the way. Where something has gone, the old routes only take a detour, so
+// new ones can wait until all of it has come down.
 export class Ground {
   private solid = new Uint8Array(SIZE);
-  private fields = new Map<number, Uint16Array>();
-  // New floods that can still wait their turn in this step.
-  budget = 0;
+  private draft = new Uint8Array(SIZE);
+  private fields = new Map<number, Flow>();
+  private epoch = 0;
+  // Whether the last rebuild has shut any cell, and whether there are routes
+  // that know nothing of cells that have opened.
+  closed = false;
+  dated = false;
 
   // Which island a cell belongs to, on maps cut up by the sea.
   private zones: Uint8Array | null = null;
@@ -106,9 +121,16 @@ export class Ground {
     }
   }
 
-  rebuild(bases: Obstacle[]) {
-    for (const field of this.fields.values()) spare.push(field);
+  forget() {
+    for (const flow of this.fields.values()) spare.push(flow);
     this.fields.clear();
+    this.dated = false;
+  }
+
+  rebuild(bases: Obstacle[]) {
+    const before = this.solid;
+    this.solid = this.draft;
+    this.draft = before;
     this.solid.set(this.terrain);
     for (const t of this.trees) {
       for (let z=Math.floor(t.z-2);z<=t.z+2;z++) for (let x=Math.floor(t.x-2);x<=t.x+2;x++) {
@@ -127,6 +149,14 @@ export class Ground {
         }
       }
     }
+    const {solid} = this;
+    let opened = this.closed = false;
+    for (let i=0;i<SIZE;i++) if (solid[i] !== before[i]) {
+      if (solid[i] === SOLID) { this.closed = true; break; }
+      if (before[i] === SOLID) opened = true;
+    }
+    if (this.closed || opened) this.epoch++;
+    if (this.closed) this.forget(); else if (opened) this.dated = this.fields.size > 0;
   }
 
   open(x: number, z: number) { return this.solid[cell(x, z)] !== SOLID; }
@@ -175,8 +205,7 @@ export class Ground {
   // buildings. When none of them does, any will have to do.
   reach(goal: Point, from: Point) {
     const end = this.landfall(goal,this.zones ? from : undefined);
-    if (!this.fields.has(end)) this.flood(end);
-    const field = this.fields.get(end)!, at = cell(from.x,from.z);
+    const field = this.whole(end), at = cell(from.x,from.z);
     let some = false;
     for (let z=-9;z<=9 && !some;z++) for (let x=-9;x<=9;x++) if (field[clamp(at+x+W*z,0,SIZE-1)]) { some = true; break; }
     return some ? (p: Point) => !!field[cell(p.x,p.z)] : null;
@@ -185,8 +214,7 @@ export class Ground {
   // How far it is to walk from one point to others, or Infinity.
   walk(to: Point) {
     const end = this.nearest(to);
-    if (!this.fields.has(end)) this.flood(end);
-    const field = this.fields.get(end)!;
+    const field = this.whole(end);
     return (p: Point) => (field[cell(p.x,p.z)] || Infinity)/STRAIGHT;
   }
 
@@ -263,7 +291,7 @@ export class Ground {
     for (const s of a.snags) if (s.until > time) mark(s,2.2,() => 45);
     // Distance along the route where one is known, else as the crow flies.
     const here = cell(a.x,a.z), straight = Math.sqrt(dist2(a,goal)), known = air ? -1 : this.known(this.landfall(goal,a),here,Math.min(6,.2*straight));
-    const field = this.fields.get(known), walked = !!field?.[here];
+    const flow = this.fields.get(known), field = flow?.at, walked = !!flow && this.grow(flow,here,STANDING) && !!flow.at[here];
     const left = (n: number) => walked ? (field![cell(px(n),pz(n))] || 0xffff)*10/STRAIGHT : Math.hypot(px(n)-goal.x,pz(n)-goal.z)*10;
     // With the goal in view it gets as close as it can, else to the edge of
     // what it sees, wherever the rest of the way is shortest.
@@ -332,11 +360,11 @@ export class Ground {
   private known(goal: number, from: number, slack: number) {
     if (this.fields.has(goal)) return goal;
     let best = -1, reach = slack*slack;
-    for (const [g,field] of this.fields) {
+    for (const [g,{at:field,left}] of this.fields) {
       const d = (cx(g)-cx(goal))**2 + (cz(g)-cz(goal))**2;
       // One that is close by but has a cliff or a wall in between leads
       // round the wrong side.
-      if (d <= reach && field[from] && field[goal] && field[goal] <= 9*Math.sqrt(d)+10) { best = g; reach = d; }
+      if (d <= reach && (field[from] || left) && field[goal] && field[goal] <= 9*Math.sqrt(d)+10) { best = g; reach = d; }
     }
     return best;
   }
@@ -345,35 +373,76 @@ export class Ground {
     return d > 3 && (this.solid[i+DX[d]] === SOLID || this.solid[i+W*DZ[d]] === SOLID);
   }
 
-  private flood(goal: number) {
+  private sow(goal: number) {
     if (this.fields.size >= FIELDS) {
       const oldest = this.fields.keys().next().value!;
       spare.push(this.fields.get(oldest)!);
       this.fields.delete(oldest);
     }
-    const field = spare.pop() ?? new Uint16Array(SIZE), {solid} = this;
-    field.fill(0);
-    field[goal] = 1;
-    ring[1].push(goal);
-    for (let cost=1,left=1;left;cost++) {
-      const batch = ring[cost & 15];
+    const {at,rings} = spare.pop() ?? { at:new Uint16Array(SIZE), rings:Array.from({length:16},(): number[] => []) };
+    at.fill(0);
+    for (const ring of rings) ring.length = 0;
+    at[goal] = 1;
+    rings[1].push(goal);
+    const flow: Flow = { at, rings, cost:1, left:1, epoch:this.epoch };
+    this.fields.set(goal,flow);
+    return flow;
+  }
+
+  // Works a field out until it is settled how far this cell is, or all of it
+  // for -1. False when this step has no time left for that.
+  private grow(flow: Flow, until: number, limit = Infinity) {
+    const {at,rings} = flow, {solid} = this;
+    let {cost,left} = flow;
+    while (left && !(until >= 0 && at[until] && at[until] <= cost)) {
+      if (toil >= limit) { flow.cost = cost; flow.left = left; return false; }
+      const batch = rings[cost & 15];
+      toil += batch.length;
       for (const i of batch) {
         left--;
         // A cheaper way here was found after this entry was queued.
-        if (field[i] !== cost) continue;
+        if (at[i] !== cost) continue;
         for (let d=0;d<8;d++) {
           const j = i+AROUND[d];
           if (solid[j] === SOLID || this.corner(i,d)) continue;
           const c = cost+(d>3 ? DIAGONAL : STRAIGHT)+(solid[j] ? SQUEEZE : 0);
-          if (field[j] && field[j] <= c) continue;
-          field[j] = c;
-          ring[c & 15].push(j);
+          if (at[j] && at[j] <= c) continue;
+          at[j] = c;
+          rings[c & 15].push(j);
           left++;
         }
       }
       batch.length = 0;
+      cost++;
     }
-    this.fields.set(goal,field);
+    flow.cost = cost;
+    flow.left = left;
+    return true;
+  }
+  private whole(goal: number) {
+    const flow = this.fields.get(goal) ?? this.sow(goal);
+    this.grow(flow,-1);
+    return flow.at;
+  }
+
+  // The field that leads a traveller to a goal, or null when it has to wait.
+  private lead(end: number, from: number, slack: number, limit: number) {
+    let goal = this.known(end,from,slack);
+    if (goal < 0) { if (toil >= limit) return null; this.sow(goal = end); }
+    let flow = this.fields.get(goal)!;
+    if (!this.grow(flow,from,limit)) return null;
+    // No way from here. The goal next to this one may do better, and so may
+    // ground that has opened since.
+    if (!flow.at[from] && (goal !== end || flow.epoch !== this.epoch)) {
+      const old = this.fields.get(end);
+      if (old && old.epoch !== this.epoch) { spare.push(old); this.fields.delete(end); }
+      flow = this.fields.get(goal = end) ?? this.sow(end);
+      if (!this.grow(flow,from,limit)) return null;
+    }
+    // Keep the busiest fields at the young end of the cache.
+    this.fields.delete(goal);
+    this.fields.set(goal,flow);
+    return { goal, field:flow.at };
   }
 
   // Is the straight line to a cell free? A limit of TIGHT also keeps it off
@@ -391,24 +460,20 @@ export class Ground {
   // Whether the way to a point is free and well clear of any wall.
   straight(p: Point, to: Point) { return this.open(to.x,to.z) && this.clear(p,cell(to.x,to.z),TIGHT); }
 
-  // The next point to steer for. A patient traveller already has one, and
-  // gets null when this step has no time left for another flood.
-  waypoint(p: Point, target: Point, patient = false): Point | null {
+  // Whether somebody can still walk straight to where he was going.
+  passable(p: Point, to: Point) { return this.open(to.x,to.z) && this.clear(p,cell(to.x,to.z),SOLID); }
+
+  // The next point to steer for. With a limit it is null when this step has
+  // done that much work already: the traveller asks again in the next one.
+  waypoint(p: Point, target: Point, limit = Infinity): Point | null {
     const from = cell(p.x,p.z);
     if (this.solid[from] === SOLID) return this.snap(p);
     const end = this.landfall(target,p);
     // A direct approach on open ground needs no field at all.
     if (this.clear(p,end,SOLID)) return { x:cx(end), z:cz(end) };
-    let goal = this.known(end,from,Math.min(5,.12*Math.sqrt(dist2(p,target))));
-    if (goal < 0) {
-      if (patient && this.budget <= 0) return null;
-      this.budget--;
-      this.flood(goal = end);
-    }
-    const field = this.fields.get(goal)!;
-    // Keep the busiest fields at the young end of the cache.
-    this.fields.delete(goal);
-    this.fields.set(goal,field);
+    const led = this.lead(end,from,Math.min(5,.12*Math.sqrt(dist2(p,target))),limit);
+    if (!led) return null;
+    const {goal,field} = led;
     // Follow the route and aim for its furthest point in plain sight, so a
     // turn starts well ahead of the obstacle instead of against it.
     let i = from, first = from, far = -1, wide = -1, lost = 0;
@@ -600,23 +665,20 @@ export class Paths {
   }
 
   rebuild(bases: Obstacle[]) {
-    this.common.rebuild(bases);
-    this.ranger.rebuild(bases);
-    this.broad.rebuild(bases);
-    if (this.swimmer !== this.common) { this.swimmer.rebuild(bases); this.diver.rebuild(bases); }
-    this.naval?.rebuild(bases);
+    for (const ground of this.grounds) ground.rebuild(bases);
+    this.quiet = 0;
   }
+  private get grounds() { return new Set([this.common,this.ranger,this.broad,this.swimmer,this.diver,...this.naval ? [this.naval] : []]); }
 
   // How many more may look for a way past the others in this step.
   plans = 0;
 
   // Called once per step, so a burst of new orders spreads its work out.
+  private quiet = 0;
   refresh() {
     this.plans = 3;
-    this.common.budget = 2;
-    this.ranger.budget = this.diver.budget = this.swimmer.budget = this.broad.budget = 1;
-    if (this.swimmer === this.common) this.common.budget = 2;
-    if (this.naval) this.naval.budget = 1;
+    toil = 0;
+    if (++this.quiet === SETTLED) for (const ground of this.grounds) if (ground.dated) ground.forget();
   }
 
   // On top of a hill, with solid ground all round.
