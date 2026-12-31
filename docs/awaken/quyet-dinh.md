@@ -214,7 +214,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - **Bot chơi như người thật** (V3.4): cho xe đi trinh sát và tìm hòm tiếp tế, quản lý tiền để xây và nâng cấp, chiếm cứ điểm, đánh dồn vào một mục tiêu, kéo quân bị thương về sửa, phản công khi người chơi vắng nhà, dùng cả siêu vũ khí.
 - Bot có tài nguyên **giống hệt người chơi**: cùng tiền đầu trận, cùng thu nhập. Không đủ tiền thì không xây, không đào tạo được; muốn thêm thì phải tự chiếm cứ điểm, tự nhặt hòm.
 - Bot có **độ trễ như con người**: mỗi lúc chỉ ra một lệnh, nhìn sang chỗ khác trên bản đồ cũng tốn thời gian, thấy gì mới cũng phải một lúc mới nhận ra. Không bao giờ ra lệnh hàng loạt.
-- Bot có **đúng quân hàm và tổng điểm nghiên cứu của người chơi**, chia đều cho mọi quân và công trình của nó, dùng hết điểm (V4.0).
+- Bot có **đúng quân hàm và tổng điểm nghiên cứu của người chơi**, chia đều cho mọi quân và công trình của nó, dùng hết điểm (V4.0). Từ V5.1 người chơi được nhiều điểm hơn hẳn nên bot cũng vậy; thứ người chơi phải bảo vệ (trạm, đoàn xe, tàu, người được cứu) bền thêm theo sức bắn tăng của địch, mục tiêu phải săn thì bớt trâu lại (chưa đo bằng trận mô phỏng).
 - Bot biết dùng xe tên lửa đạn đạo (V4.5): chọn một trong hai xe bậc 3 theo lối đánh và số ụ súng của người chơi, cho xe đi sau quân, tránh chốt trung lập, nhắm công trình và đám đông đứng yên, chừa quân mình. Thấy vòng đỏ thì tản quân, màn càng cao càng kịp.
 - Với thu nhập mới, bot **bớt đánh lẻ, dồn quân cho đòn lớn, thêm một xe nhặt hòm** (V4.6). Đo 16 trận bot mới đấu bot V4.5.2, đổi bên: quân ở phút 10 hơn 13%, thu nhập hơn 9%, mất quân ngang nhau. Người chơi ngồi yên thì bị hạ sau trung bình 12 phút (V4.5.2: 14,6; trước khi giảm thu nhập: 11,5; 10 màn, trận chưa xong tính là 20 phút). Đã thử và **bỏ**: lên cấp HQ sớm hơn, giảm quân để kịp xây xưởng (quân cuối trận chỉ còn khoảng 70% bot cũ).
 - Bot theo luật lộ diện mới (V5.0): bị bắn từ trong sương thì cử đủ quân hoặc máy bay tới chỗ kẻ vừa gây sát thương, không đủ sức thì lùi khỏi tầm bắn; gặp ổ phục kích lớn hơn dự tính thì rút về; pháo và xe tên lửa bắn trúng vài phát thì đổi chỗ khi người chơi có vũ khí đánh theo vùng. Hai màn đầu và màn thấp thì chưa biết các mẹo này. Đo 24 trận bot mới đấu bot cũ: thắng 6, thua 5, 13 trận chưa ngã ngũ, nên độ khó chung coi như không đổi.
@@ -224,6 +224,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.
 - Thua vẫn được thưởng ít. Thoát ra vẫn lưu trận đang chơi.
 - Đơn vị bậc cao bị giới hạn nâng cấp theo quân hàm; giới hạn mở dần khi lên hàm.
+- **Đủ 100 màn, mỗi màn 3 sao, quân hàm cao nhất thì điểm nâng cấp vừa khít để nâng tối đa mọi quân và công trình của một phe** (2283 điểm, dư 0), và đó cũng là mức trần (V5.1). Mỗi sao về sau đáng giá hơn sao trước. Hai phe dùng chung quỹ, tiêu riêng.
 
 ## Quân hàm và huy hiệu (V4.0)
 

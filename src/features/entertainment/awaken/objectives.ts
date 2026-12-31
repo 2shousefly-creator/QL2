@@ -1,5 +1,6 @@
 import { CELL, ROSTER, SPECS, X, Z, clamp, dist2, isShip, type Faction, type Kind, type Point, type Unit, type Work } from './arsenal';
 import { alive, visible, type Actor, type Battle } from './battle';
+import { dps, profile } from './career';
 import { enlarge, exalt, rangeOf } from './combat';
 import type { Goal, GoalType, Quarry } from './goals';
 import { tailor } from './lessons';
@@ -107,6 +108,15 @@ export class Task {
     return field.exit ?? (g.sea ? field.gates[0] ?? field.moorings[1] ?? field.homes[1] : field.homes[1]);
   }
 
+  // How much harder the enemy hits thanks to its research, or rather half of
+  // that: the rest was there already when the figures below were settled. Those
+  // the player has to protect cannot be researched, so they are made that much
+  // tougher. The machines he has to hunt down are, and get that much less.
+  private get odds() {
+    const {factions,tech} = this.b, armed = ROSTER[factions[1]].filter(k => SPECS[k].gun);
+    return 1+armed.reduce((n,k) => n+dps(profile(k,tech[1][k],factions[1]))/dps(profile(k,{},factions[1]))-1,0)/armed.length/2;
+  }
+
   private install(kind: Work, side: 0 | 1, post: Point, elite = 1) {
     const {b} = this, home = b.field.homes[0], p = b.grid.clearing(kind,post);
     const a = side ? guard(b,kind,1,p,post,Math.atan2(home.x-p.x,home.z-p.z)) : b.spawn(kind,0,p.x,p.z);
@@ -138,10 +148,10 @@ export class Task {
         }
         return true;
       case 'guard':
-        for (const camp of b.camps) this.install(goal.work,0,camp,1+level*.02);
+        for (const camp of b.camps) this.install(goal.work,0,camp,(1+level*.02)*this.odds);
         return true;
       case 'slay': {
-        const elite = 1+level*.02;
+        const elite = (1+level*.02)/this.odds;
         if (goal.mark === 'flagship') {
           const kind = units[SLOT.flagship], {moorings,homes} = b.field, [from,to] = [moorings[0] ?? homes[0],moorings[1] ?? homes[1]];
           for (let i=0;i<goal.count;i++) {
@@ -292,7 +302,7 @@ export class Task {
         if (!p) continue;
         const a = b.spawn(kind,0,p.x,p.z);
         a.yaw = a.oldYaw = a.aim = a.oldAim = Math.atan2(home.x-p.x,home.z-p.z);
-        exalt(a,1.4+b.plan.level*.02);
+        exalt(a,(1.4+b.plan.level*.02)*this.odds);
         this.send(a,sail ? b.field.moorings[0] ?? home : home,true);
         a.goalX = a.order!.x; a.goalZ = a.order!.z;
       }
@@ -356,7 +366,7 @@ export class Task {
         const p = b.vacancy(kind,ground.snap(from),n*3,face,ground.snap(to));
         if (!p) break;
         const a = b.spawn(kind,0,p.x,p.z);
-        exalt(a,1.5+b.plan.level*.02);
+        exalt(a,(1.5+b.plan.level*.02)*this.odds);
         this.send(a,to,true);
         a.goalX = a.order!.x; a.goalZ = a.order!.z;
         marks.push(a);

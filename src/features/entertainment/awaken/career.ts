@@ -1,5 +1,5 @@
 import { LENGTH } from './campaign';
-import { BUILDINGS, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
+import { BUILDINGS, ROSTER, TROOPS, SPECS, TOWERS, arsenalOf, HQ_INCOME, INCOME_STEP, cells, world, nameOf, type Faction, type Kind, type Profile } from './arsenal';
 
 // Commissioned from the start: twelve titles in grades, and one above them all.
 export const TITLES = ['Thiếu Úy','Trung Úy','Thượng Úy','Đại Úy','Thiếu Tá','Trung Tá','Thượng Tá','Đại Tá',
@@ -109,7 +109,7 @@ export const statsOf = (kind: Kind) => (Object.keys(labels) as Stat[]).filter(ke
 // longer ladder of ranks there used to be.
 const LADDER = 52, stretch = LADDER/(RANKS.length-1);
 export const classOf = (kind: Kind) => SPECS[kind].speed ? SPECS[kind].tier : Math.min(3,SPECS[kind].hq);
-const CEILING = { unit:[[6,.2,15],[3,12/50,15],[1,14/50,15]], building:[[6,.2,15],[3,1/6,12],[1,8/52,9]] } as const;
+const CEILING = { unit:[[6,.2,15],[3,12/50,15],[1,14/50,15]], building:[[6,.2,15],[3,9/52,12],[1,8/52,9]] } as const;
 const ceiling = (kind: Kind) => CEILING[SPECS[kind].speed ? 'unit' : 'building'][classOf(kind)-1];
 export const topLevel = (kind: Kind) => ceiling(kind)[2];
 export function capOf(kind: Kind, rank: number) {
@@ -129,8 +129,17 @@ const costOf = (levels: Levels) => {
 };
 export const spentLevels = (levels: Levels) => Object.values(levels).reduce((n, l) => n + l, 0);
 export const spentPoints = costOf;
-// Everything somebody has been given for research so far, spent or not.
-export const fundOf = (c: Career) => 8 + rankOf(c.stars).index * 7 + Math.floor(c.merit / 2);
+// What it costs to bring every unit and building of an army to its last level.
+const whole = (faction: Faction) => [...ROSTER[faction],...BUILDINGS].reduce((n,kind) => n+costOf(Object.fromEntries(tracksOf(kind).map(t => [t,topLevel(kind)]))),0);
+const WHOLE: Record<Faction, number> = { kc: whole('kc'), ld: whole('ld') };
+// What there is besides the stars themselves once a journey has been finished
+// with all of them: the start, the promotions, and four merits a mission.
+const start = (rank: number, merit: number) => 8 + rank * 7 + Math.floor(merit / 2), PERFECT = start(RANKS.length-1,4*LENGTH);
+// Everything somebody has been given for research so far, spent or not. Every
+// star is worth a little more than the one before, and with the last star of a
+// journey it comes to exactly what there is to buy, whatever that may be.
+export const fundOf = (c: Career) => Math.min(WHOLE[c.faction],
+  start(rankOf(c.stars).index,c.merit) + Math.round((WHOLE[c.faction]-PERFECT)*(c.stars/(3*LENGTH))**2));
 export function credits(c: Career) {
   let points = fundOf(c);
   for (const levels of Object.values(c.upgrades[c.faction])) points -= costOf(levels);
