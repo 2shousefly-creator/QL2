@@ -1,0 +1,1 @@
+module.exports={set:'kc74',dur:3.9,warm:1.4,setup:()=>{drop(near(0,62,75,a=>a.side<2));const y=60,K=[...army(0,-13,y,1,[['cb90',6],['gepard',6]])],D=[...army(1,15,y,-1,[['lcs',4],['burke',4],['zumwalt',1]])];const k=[-14].map((z,i)=>put('kilo',0,-3,y+z*.6+8,R));go([...K,...k],20,y);go(D,-20,y);tough([...K,...D],1.3);return{k,y}},cam:(t,{y})=>path([[0,-8,y,.62],[3.9,5,y,.42]],t)};

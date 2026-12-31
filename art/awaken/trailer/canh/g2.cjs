@@ -1,0 +1,3 @@
+module.exports={set:'kc82',dur:3.4,pre:.6,setup:()=>{quiet();__cine.reveal=true;b.armies[0].cash=5200;drop(near(-140,-58,30,a=>a.spec.speed));const L=army(0,-131,-57,1,[['t90',5],['xcb01',6],['rifleman',14],['b41',12],['xtc02',5],['shilka',4]]);__cine.L=L;look(-146,-57,.6);return{}},
+tick:'(t,dt)=>{const k=ez((t-2.35)/1);look(lerp(-146,-133,k),-57,lerp(.6,.95,k));__tick(dt,true);}',
+acts:[[.3,'.aw-hud button[aria-label="Xây dựng"]'],[.8,'.aw-hud button[aria-label^="Nhà Máy Điện"]'],[1.35,'.aw-round:not([data-tone="no"])'],[1.85,'.aw-hud button[aria-label="Chọn toàn quân"]'],[2.35,async p=>({x:860,y:250,width:0,height:0})]]};

@@ -1,0 +1,1 @@
+module.exports={set:'kc75',dur:1.8,warm:1.1,setup:()=>{const h=b.hqs[1];const L=army(1,h.x-38,-3,-1,[['abrams',3],['bradley',3],['abrams',3],['jltv',3]]);L.slice(0,3).forEach(a=>{a.yaw=a.oldYaw=0;a.aim=a.oldAim=0;});go(L,h.x-100,14,true);return{a:L[1]}},speed:'()=>1.1',cam:(t,{a})=>{const q=at(a);return path([[0,q.x+1,q.z+1,1.6],[1.8,q.x+1,q.z,1.25]],t)}};

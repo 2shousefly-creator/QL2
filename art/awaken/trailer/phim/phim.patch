@@ -1,0 +1,320 @@
+--- a/src/features/entertainment/awaken/AwakenScreen.tsx
++++ b/src/features/entertainment/awaken/AwakenScreen.tsx
+@@ -1,3 +1,9 @@
++import './bridge';
++import { cast, raise, destroy, plant } from './combat';
++import { besiege } from './launcher';
++import { surge } from './electronics';
++import { dangle } from './ropes';
++import { station, rollOut } from './aviation';
+ import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+ import { createPortal } from 'react-dom';
+ import {
+@@ -203,7 +209,12 @@
+     document.addEventListener('visibilitychange', visibility);
+     window.addEventListener('pagehide', pause);
+ 
++    const W = window as any;
++    W.__cmd = cmd; W.api = { cast, besiege, surge, dangle, station, raise, destroy, plant, rollOut };
++    W.__tick = (dt: number, hud2 = false, stamp = 0) => { remaining += dt; while (remaining >= STEP) { W.__before?.(b); b.step(); W.__after?.(b); remaining -= STEP; } cmd.cleanup(); if (hud2) cmd.drive(dt); W.__shot?.(b.time+remaining,remaining); const R = (scene as any).renderer; R.__r ??= R.render; R.render = W.__quiet ? () => {} : R.__r;
++      scene!.render(b,dt,remaining,cmd.selected,cmd.placement,cmd.strike); if (hud2) { overlays(hud,cmd); cmd.pin?.(); cmd.sightings.update(b); minimap(radar,cmd,scene!.fog); refresh(); } };
+     const loop = (stamp: number) => {
++      if (W.__manual) return;
+       if (!scene || disposed || failed || cmd.paused) { previous = 0; return; }
+       // Keep a rolling deadline so displays above 60 Hz don't run a second
+       // full render per tick. Never queue catch-up renders after a slow frame.
+@@ -272,6 +283,7 @@
+       plan.outcome ? loadTalk(b.setup.faction, plan.index, RANKS[b.setup.rank], held.current.hailed) : undefined]).then(([nature, skins, volumes, ruins, scars, told]) => {
+       if (disposed || failed) return;
+       scene = new Battlefield(surface, view, audio, reduced, nature, b.land, skins, volumes, ruins, scars);
++      W.__scene = scene;
+       resize();
+       words.current = told;
+       setTalk(told);
+@@ -471,8 +483,8 @@
+   const play = (mission: number) => {
+     discard();
+     const {faction,stars,upgrades} = latest.current;
+-    enter({ heard: match?.setup.mission === mission, setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction,
+-      rank: rankOf(stars).index, research: upgrades[faction], fund: fundOf(latest.current) } });
++    const W = window as any; enter({ ...(W.__saved ? { saved:W.__saved } : {}), heard: match?.setup.mission === mission, setup: { mission, edition: EDITION, seed: 1 + Math.floor(Math.random() * 1e6), faction,
++      rank: rankOf(stars).index, research: upgrades[faction], fund: fundOf(latest.current), ...(window as any).__saved?.battle.setup } });
+   };
+   // A match goes on in the journey of the army it was started with.
+   const resume = () => {
+--- a/src/features/entertainment/awaken/battle.ts
++++ b/src/features/entertainment/awaken/battle.ts
+@@ -1155,6 +1155,7 @@
+   private lightUp(side: 0 | 1) {
+     const {sight} = this, map = this.scouts[side];
+     map.begin();
++    if ((window as any).__cine?.reveal && !side) { map.mask.fill(255); return; }
+     for (const a of this.actors) if (a.side === side && ready(a))      sight.look(map,a,a,sightOf(a),sight.eyes(a),a.radius+NEAR);
+     for (const site of this.relays) if (site.owner === side) sight.look(map,site,site,SITE_SIGHT,POST);
+     for (const m of this.mines) if (m.side === side) map.reveal(m,MINE_RADIUS);
+--- a/src/features/entertainment/awaken/combat.ts
++++ b/src/features/entertainment/awaken/combat.ts
+@@ -1,3 +1,4 @@
++import { dice } from './dice';
+ import {
+   AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOB, LOFT, MINE_GLOW, MINE_RADIUS, PADDING, ROCKET_SPEED, SHELL_SPEED, SHIP, SPECS, STRIKE_WARNING, VOLLEY_COST, X, Z,
+   afloat, arsenalOf, bazooka, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, padded, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
+@@ -287,11 +288,11 @@
+ // own, so that a volley never comes down in one heap.
+ const COVER = world(2.5);
+ function blanket(p: Point, i: number, n: number, turn: number) {
+-  const angle = turn+(i+Math.random())*Math.PI*2/(n-1), r = COVER*(i ? Math.sqrt(.12+.88*Math.random()) : .3*Math.random());
++  const angle = turn+(i+dice())*Math.PI*2/(n-1), r = COVER*(i ? Math.sqrt(.12+.88*dice()) : .3*dice());
+   return { x:p.x+Math.sin(angle)*r, z:p.z+Math.cos(angle)*r };
+ }
+ function scatter(p: Point, radius: number) {
+-  const angle = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*radius;
++  const angle = dice()*Math.PI*2, r = Math.sqrt(dice())*radius;
+   return { x:p.x+Math.sin(angle)*r, z:p.z+Math.cos(angle)*r };
+ }
+ 
+@@ -430,7 +431,7 @@
+   const damage = w.damage*power*(1+a.fury)/w.rounds;
+   if (gun === 'laser') { ray(b,a,target,damage,w); return; }
+   if (gun === 'beam') { emit(b,a,target,damage,muzzle(a,arm,0)); return; }
+-  const turn = Math.random()*Math.PI*2;
++  const turn = dice()*Math.PI*2;
+   for (let i=0;i<w.rounds;i++) {
+     // The gunners of a transport stand at the doors on either side.
+     const tube = kit && a.kind === 'mi171' ? Number(kit.turn < 0) : kit && gun === 'torpedo' ? (n%2)*2+Number(!right) : w.rounds > 1 ? n*w.rounds+i : n, delay = open+i*w.gap;
+--- a/src/features/entertainment/awaken/effects.ts
++++ b/src/features/entertainment/awaken/effects.ts
+@@ -2,6 +2,7 @@
+ import { Cataclysm } from './cataclysm';
+ import { GUARD, LAUNCH_TIME, SPECS, clamp, gunOf, heading, isShip, stature, world, type Gun, type Kind, type Point } from './arsenal';
+ import { PITCH } from './view';
++import { cine } from './cine';
+ import type { Shared } from './terrain';
+ import type { Muzzle } from './motion';
+ import { aimHeight, alive, emerge, flight, moment, plain, running, visible, elevation, STEP, type Actor, type Battle, type Impact, type Shot } from './battle';
+@@ -160,10 +161,11 @@
+             vec2 u=vec2(sin(a),cos(a))*size*.5;
+             float sunk=spread(at,max(vec4(0.),.12-centerScale.y-vec4(-u.x-u.y,u.x-u.y,u.x+u.y,u.y-u.x)*viewMatrix[1][1]))*unit/max(.2,viewMatrix[1][2]);
+             // Never past the camera, that would turn them upside down.
+-            if(level) p.z+=sunk; else p.xyz*=1.-min(.5,sunk/max(.05,-p.z));
++            if(level) p.z+=sunk; else p.xyz*=1.-min(.22,sunk/max(.05,-p.z));
+           }
+           tex=vec2((on.x+.5+mod(spriteStyle.z,20.))/${SHAPES}.,on.y+.5);
+           gl_Position=projectionMatrix*p;
++          if(!level && -(modelViewMatrix*vec4(centerScale.xyz,1.)).z<max(size.x,size.y)*(axis.w>.5 ? .1 : .55)+.5) gl_Position=vec4(9.,9.,9.,1.);
+           color=tint;
+           luminous=spriteStyle.w;
+         }`,
+@@ -2257,7 +2259,8 @@
+   private bearing(s: Shot, delay: number, pitch: number, fume: Fume | null, grow: number) {
+     const tail = fume?.back && this.plumes.nozzle(s);
+     if (!tail) return null;
+-    let v = (s.y-tail.at.y)*Math.cos(pitch)-(s.z-tail.at.z)*Math.sin(pitch), h = s.x-tail.at.x;
++    const bx = s.x-tail.at.x, bz = s.z-tail.at.z;
++    let v = (s.y-tail.at.y)*Math.cos(pitch)-(bx*cine.s+bz*cine.c)*Math.sin(pitch), h = bx*cine.c-bz*cine.s;
+     if (tail.ago >= 0) {
+       // The rest of it is still inside the barrel.
+       const {angle} = this.course(s,delay-tail.ago,pitch), rest = Math.max(0,fume.back!*grow-Math.hypot(v,h));
+@@ -2277,8 +2280,8 @@
+     this.place(s,delay+after);
+     const span = Math.max(1e-4,Math.max(0,before)+after), dx = (s.x-x)/span, dy = (s.y-y)/span, dz = (s.z-z)/span;
+     s.x = ox; s.y = oy; s.z = oz;
+-    const v = dy*Math.cos(pitch)-dz*Math.sin(pitch), pace = Math.hypot(dx,dy,dz);
+-    return { fromX, fromY, fromZ, dx, dy, dz, angle:Math.atan2(v,dx), pace, sweep:Math.hypot(v,dx) };
++    const h = dx*cine.c-dz*cine.s, v = dy*Math.cos(pitch)-(dx*cine.s+dz*cine.c)*Math.sin(pitch), pace = Math.hypot(dx,dy,dz);
++    return { fromX, fromY, fromZ, dx, dy, dz, angle:Math.atan2(v,h), pace, sweep:Math.hypot(v,h) };
+   }
+ 
+   // Light that a round throws on the ground below it.
+@@ -2299,7 +2302,7 @@
+     if (fume) this.fume(s,dt,delay,pace,fume,missile ? grow : 1);
+     if (!open) return;
+     const angle = this.bearing(s,delay,pitch,fume,missile ? grow : 1) ?? course.angle;
+-    const ux = Math.cos(angle), uy = Math.sin(angle)*Math.cos(pitch), uz = -Math.sin(angle)*Math.sin(pitch);
++    const qx = Math.cos(angle), qz = -Math.sin(angle)*Math.sin(pitch), uy = Math.sin(angle)*Math.cos(pitch), ux = qx*cine.c+qz*cine.s, uz = qz*cine.c-qx*cine.s;
+     // The way it flies through space, and how far it has come from its barrel.
+     const full = Math.hypot(dx,dy,dz) || 1, vx = dx/full, vy = dy/full, vz = dz/full;
+     const flown = s.mode === 'guided' ? this.flown(s,delay) : Math.hypot(s.x-fromX,s.y-fromY,s.z-fromZ);
+@@ -2523,8 +2526,8 @@
+       const r = p.size + p.growth * (p.rush ? 1-(1-t)**3 : t);
+       const opacity = p.opacity * (p.shape === CLOD || p.shape === LEAF ? 1-t**5 : p.rush ? (1-t)**1.4 : 1-t);
+       if (p.shape === NEEDLE) {
+-        const v = p.vy * Math.cos(pitch) - p.vz * Math.sin(pitch);
+-        this.sprites.draw(p.shape, p.x, p.y, p.z, r*1.5+Math.hypot(p.vx,v)*.075, r*1.7, Math.atan2(v,p.vx), p.color, opacity, p.glow);
++        const h = p.vx*cine.c-p.vz*cine.s, v = p.vy * Math.cos(pitch) - (p.vx*cine.s+p.vz*cine.c) * Math.sin(pitch);
++        this.sprites.draw(p.shape, p.x, p.y, p.z, r*1.5+Math.hypot(h,v)*.075, r*1.7, Math.atan2(v,h), p.color, opacity, p.glow);
+       } else if (p.ux || p.uy || p.uz) this.sprites.line(p.shape,p.x+p.ux*r*.5,p.y+p.uy*r*.5,p.z+p.uz*r*.5,p.ux,p.uy,p.uz,r,r*p.wide,p.color,opacity,p.glow);
+       else this.sprites.draw(p.shape, p.x, p.y, p.z, r, p.wide ? r*p.wide : r, p.spin, p.color, opacity, p.glow);
+     }
+--- a/src/features/entertainment/awaken/electronics.ts
++++ b/src/features/entertainment/awaken/electronics.ts
+@@ -1,3 +1,4 @@
++import { dice } from './dice';
+ import { clamp, dist2, shortTurn, heading, type Point, type Side } from './arsenal';
+ import { alive, aloft, overt, seenBy, visible, type Actor, type Battle } from './battle';
+ import { dps } from './career';
+@@ -38,7 +39,7 @@
+   if (a.nextSpecial > b.time || a.stun || a.aboard || b.tick%5) return;
+   const list: { u: Actor; worth: number }[] = [];
+   for (const u of b.actors) if (u.side !== a.side && alive(u) && !u.sealed && seenBy(u,a.side) && dist2(a,u) <= (a.spec.sight+u.radius)**2)
+-    list.push({ u, worth:(u.spec.size ? 0 : 1e6)+dps(u.spec)+Math.random()*.5 });
++    list.push({ u, worth:(u.spec.size ? 0 : 1e6)+dps(u.spec)+dice()*.5 });
+   if (!list.length) return;
+   list.sort((p,q) => q.worth-p.worth);
+   for (const {u} of list.slice(0,tags.count)) {
+--- a/src/features/entertainment/awaken/plumes.ts
++++ b/src/features/entertainment/awaken/plumes.ts
+@@ -1,4 +1,5 @@
+ import * as T from 'three';
++import { cine } from './cine';
+ import { seed } from './mesh';
+ 
+ // Smoke that a round draws behind it. The path flown is kept as one string
+@@ -269,7 +270,8 @@
+       const tx = o.x-p.x, ty = o.y-p.y, tz = o.z-p.z;
+       // Across the flight as the camera sees it. A round that comes straight
+       // at the camera keeps the last side.
+-      const ax = flat ? -tz : ty*cos-tz*sin, ay = flat ? 0 : -tx*cos, az = flat ? tx : tx*sin;
++      const hx = tx*cine.c-tz*cine.s, hz = tx*cine.s+tz*cine.c, qx = ty*cos-hz*sin, qz = hx*sin;
++      const ax = flat ? -tz : qx*cine.c+qz*cine.s, ay = flat ? 0 : -hx*cos, az = flat ? tx : qz*cine.c-qx*cine.s;
+       const long = Math.hypot(ax,ay,az);
+       if (long > .12*Math.hypot(tx,ty,tz)) { sx = ax/long; sy = ay/long; sz = az/long; }
+       const at = this.count, light = flat ? 0 : (sy*cos-sz*sin)*.88-sx*.47;
+--- a/src/features/entertainment/awaken/scene.ts
++++ b/src/features/entertainment/awaken/scene.ts
+@@ -27,6 +27,7 @@
+ import { Sites, hop } from './sites';
+ import { Puppet, memory, type Memory, type Muzzle } from './motion';
+ import { Minefield } from './minefield';
++import { Air, cine, lens, level, turnTo } from './cine';
+ import { COS, PITCH, SIN, View } from './view';
+ import { Strikes, type Aim } from './strike';
+ import { Tethers } from './tether';
+@@ -159,6 +160,7 @@
+   private sun = new T.DirectionalLight();
+   // How the shadow map lies, for the shape the screen has now.
+   private lay: ReturnType<typeof layShadow> & { shape: number } | null = null;
++  private air: Air;
+   private landscape: Canyon;
+   private vfx: Effects;
+   private warheads: Warheads;
+@@ -206,7 +208,7 @@
+     sun.intensity = light.power;
+     sun.castShadow = true;
+     // Phones keep the smaller shadow map to protect their fill rate.
+-    const detail = window.matchMedia('(pointer: coarse)').matches ? 1536 : 2048;
++    const detail = 3072;
+     sun.shadow.mapSize.set(detail, detail);
+     sun.shadow.bias = -.00032;
+     sun.shadow.normalBias = .03;
+@@ -242,6 +244,7 @@
+       shade.renderOrder = -2;
+       this.scene.add(shade);
+     }
++    this.air = new Air(this.scene,dome,({ jungle:0x4a5a2c, plains:0x5b6b38, desert:0xb08d62, snow:0xb9c4d2 } as Record<string,number>)[land.field.biome]);
+     this.sites = new Sites(this.scene);
+     this.tethers = new Tethers(this.scene);
+     this.mines = new Minefield(this.scene,this.material);
+@@ -256,7 +259,7 @@
+     const { width, height } = this.view;
+     // Retain high DPI for small displays, with a fixed fill-rate budget per
+     // surface. The HUD has its own backing store for crisp text and markers.
+-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
++    const ratio = Math.min(window.devicePixelRatio || 1, 2, 9);
+     this.renderer.setDrawingBufferSize(width, height, ratio);
+     this.stroke.resize(width,height,Math.min(ratio,1.6));
+     this.sheaths.resize(width,height,ratio);
+@@ -344,7 +347,7 @@
+     this.previewPaint.color.setHex(b.grid.footprintError(0,kind,point) ? 0xff705a : 0xa0ffeb);
+   }
+ 
+-  private stature({kind,spec,giant}: Actor) { return spec.speed && !spec.air && !isShip(kind) ? stature(kind,this.view.scale)*giant : 1; }
++  private stature({kind,spec,giant}: Actor) { return spec.speed && !spec.air && !isShip(kind) ? (cine.cam ? 1.08 : stature(kind,this.view.scale))*giant : 1; }
+   // `gone` is how far it has faded away. Once it is out of sight nothing but the
+   // model is left of it: no smoke, no outline and no ring.
+   private drawActor(a: Actor, alpha: number, now: number, frozen = false, dying = 0, disguised = false, gone = 0) {
+@@ -488,6 +491,7 @@
+   private ease = 0;
+   private known = window.matchMedia('(pointer: coarse)').matches ? 1 : 0;
+   private relax() {
++    if ((window as any).__manual) return;
+     const t = performance.now(), gap = t-this.last, {cataclysm} = this.vfx;
+     this.last = t;
+     if (gap < 250) this.pace += (gap-this.pace)*.12;
+@@ -520,9 +524,10 @@
+       const goal = a.order?.focus ?? a.order?.quarry;
+       if (!a.side && goal && (seenBy(goal,0) || goal.spec.size)) this.marked.add(goal.id);
+     }
+-    const v = this.view;
++    const v = this.view, film = cine.cam;
+     const now = b.time + delay;
+-    const deep = v.height/v.scale/2/SIN+3;
++    if (film) { const far = turnTo(film); v.x = film.at[0]; v.z = film.at[2]; v.scale = v.height/(2*far*Math.tan(film.fov*Math.PI/360)); } else level();
++    const deep = film ? 400 : v.height/v.scale/2/SIN+3;
+     this.landscape.update(b, now, v.z-deep, v.z+deep);
+     this.landscape.litter.show(v);
+     this.landscape.mend(this.renderer, now);
+@@ -564,20 +569,28 @@
+       this.shipment.draw(b,now,v,this.vfx);
+     }
+     else (this.stash ??= new Stash(this.scene,this.material)).draw(b,now,v);
+-    this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
++    this.vfx.update(b, dt, delay, film ? cine.pitch : PITCH, v.inView, this.sound);
+     this.vfx.cataclysm.draw(now,v,this.reduced,this.renderer);
+     const shake = this.reduced ? 0 : Math.max(this.vfx.shake,this.vfx.cataclysm.shake);
+     v.shakeX = shake * Math.sin(now * 171);
+     v.shakeZ = shake * Math.sin(now * 133);
+     this.vfx.cataclysm.aim(v);
+     this.squall.draw(b.land.gales,g => this.chilled.has(g.at),now,v,this.vfx.cataclysm.grade,this.renderer);
+-    const cam = this.camera;
++    const cam = film ? lens as unknown as T.OrthographicCamera : this.camera;
++    if (film) {
++      const k = Math.min(.5,shake)*.35;
++      lens.aspect = v.width/v.height; lens.fov = film.fov; lens.position.set(film.pos[0]+k*Math.sin(now*61),film.pos[1]+k*Math.sin(now*47+1),film.pos[2]);
++      lens.lookAt(film.at[0]+k*Math.sin(now*53),film.at[1]+k*.6*Math.sin(now*71),film.at[2]); lens.rotateZ(film.roll ?? 0); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
++      const r = film.shadow ?? 26; cam.right = r; cam.top = r*.7*SIN;
++    } else {
+     cam.position.set(v.x + v.shakeX, SIN * 95, v.z + COS * 95 + v.shakeZ);
+     cam.right = v.width / v.scale / 2;
+     cam.left = -cam.right;
+     cam.top = v.height / v.scale / 2;
+     cam.bottom = -cam.top;
+     cam.updateProjectionMatrix();
++    }
++    this.air.show(film);
+ 
+     const sun = this.sun;
+     const shape = Math.round(v.width/v.height*50)/50, shadow = sun.shadow.camera;
+--- a/src/features/entertainment/awaken/view.ts
++++ b/src/features/entertainment/awaken/view.ts
+@@ -1,6 +1,7 @@
+ import { X, Z, clamp, type Point } from './arsenal';
+ 
+-export const PITCH = Math.PI * .29;
++import { cine } from './cine';
++export const PITCH = Math.PI * ((window as any).__pitch ?? .29);
+ export const SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
+ const CELL_SCALE = 1.65;
+ // How much further out than a comfortable overview the view can go.
+@@ -79,7 +80,7 @@
+     }
+     return p;
+   }
+-  inView = (x: number, z: number) =>
++  inView = (x: number, z: number) => cine.cam ? Math.hypot(x-this.x,z-this.z) < (cine.cam.cull ?? 110) :
+     Math.abs(x - this.x) < this.width / (2 * this.scale) + 5 &&
+     Math.abs(z - this.z) < this.height / (2 * this.scale * SIN) + 7;
+ }
+--- a/src/features/entertainment/awaken/volumes.ts
++++ b/src/features/entertainment/awaken/volumes.ts
+@@ -117,8 +117,9 @@
+           vec2 u=vec2(turn[0][1]*size.x,turn[1][1]*size.y);
+           vec4 low=place.y+(vec4(-u.x-u.y,u.x-u.y,u.x+u.y,u.y-u.x)+look.z*r)*viewMatrix[1][1]+ahead*viewMatrix[1][2];
+           ahead+=spread(at,max(vec4(0.),.12-low))/max(.2,viewMatrix[1][2]);
+-          if(projectionMatrix[3][3]>.5) p.z+=ahead*unit; else p.xyz*=1.+ahead*unit/p.z;
++          if(projectionMatrix[3][3]>.5) p.z+=ahead*unit; else p.xyz*=1.-min(.3,min(ahead,r*.6+.5)*unit/max(.05,-p.z));
+           gl_Position=projectionMatrix*p;
++          if(projectionMatrix[3][3]<.5 && -(modelViewMatrix*vec4(place.xyz,1.)).z<r*1.25+.8) gl_Position=vec4(9.,9.,9.,1.);
+           float tile=abs(tone.w);
+           vec2 uv=vec2(at.x*.5+.5,.5-at.y*.5)*vec2(tile/${W}.,tile/${H}.);
+           first=frames.xy+uv;

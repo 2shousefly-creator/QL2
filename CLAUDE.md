@@ -6,7 +6,7 @@
 
 ## Repo
 
-- Web app React 19 + Vite, chạy tĩnh trên Firebase Hosting. `src/App.tsx` là vỏ; mỗi mảng nằm trong `src/features/*`; dữ liệu và luật chung ở `src/game`; save chung ở `src/storage`.
+- QL2 là app **Quân Lộ**. Web app React 19 + Vite, chạy tĩnh trên Firebase Hosting. `src/App.tsx` là vỏ; mỗi mảng nằm trong `src/features/*`; dữ liệu và luật chung ở `src/game`; save chung ở `src/storage`.
 - **Awaken** là một trò trong mục Giải Trí: `src/features/entertainment/awaken` (~30.000 dòng TypeScript + three.js). Tách hẳn khỏi phần còn lại: chỉ nhận `reducedMotion`, `soundEnabled`, `onBack`, và giữ save riêng.
 - Ảnh và model phát hành: `public/games/awaken`. Script dựng chúng: `art/awaken`.
 - Các trò khác có tài liệu riêng trong `docs/` (`khong-kich-*`, `gomoku-ai.md`, `modal-design-system.md`…).
@@ -20,11 +20,20 @@
 | Dựng model, chân dung, cây cối, hiệu ứng cháy nổ | [docs/awaken/asset-vfx.md](docs/awaken/asset-vfx.md) |
 | Làm đẹp cháy nổ, tên lửa, khói, ánh sáng, bố cục bản đồ | [docs/awaken/so-tay-hieu-ung.md](docs/awaken/so-tay-hieu-ung.md) |
 | Chơi thử, chụp ảnh, chụp chân dung đơn vị | [docs/awaken/choi-thu.md](docs/awaken/choi-thu.md) |
+| Sửa hoặc quay lại trailer | [docs/awaken/trailer.md](docs/awaken/trailer.md) |
+| Bàn tiếp về đơn vị bậc 3 mới (**chưa duyệt, đừng làm**) | [docs/awaken/de-xuat-don-vi.md](docs/awaken/de-xuat-don-vi.md) |
 
 Hầu hết file `.ts` của Awaken có chú thích ở đầu và ngay trên từng phần khó, đọc trước khi sửa.
 
+## Tiếp nhận công việc
+
+Công việc nối tiếp qua nhiều phiên khác nhau, không phiên nào đọc được cuộc trò chuyện của phiên trước. Mọi thứ đã chốt, đang dở và không được làm đều nằm trong file này và `docs/awaken/`. Coi như chính mình đã làm từ đầu: đọc rồi làm tiếp, đừng bắt người dùng kể lại.
+
 ## Cách làm việc người dùng muốn
 
+- Người dùng xưng "tao", gọi "mày"; các phiên trước trả lời cùng kiểu.
+- Lệnh rõ ràng ("cập nhật", "sửa", "thực thi") thì làm luôn. Câu có "đề xuất", "phương án", "thảo luận", "tao duyệt rồi mới làm" thì **chỉ trình bày, không đụng vào game** cho tới khi người dùng nói duyệt.
+- Đề xuất thì nêu rõ con số, chỗ chưa hợp lý và phương án mình khuyên. Người dùng thích được góp ý thẳng.
 - Trả lời bằng tiếng Việt, ngắn, nói thẳng. Tên đơn vị, công trình viết như trong game.
 - "Làm xong push vào main rồi kiểm tra đánh giá, có vấn đề gì thì sửa ngay": tự làm tới khi lên production, xem deploy thành công, rồi chơi thử và sửa tiếp.
 - Chỗ người dùng chưa nói rõ thì chọn phương án hợp lý và báo lại; chỉ hỏi khi thật sự kẹt.
@@ -64,8 +73,8 @@ Bản đang chạy trên production: **V5.2.1** (giàn giáo Xưởng Máy Bay k
 
 - Chưa kiểm tra được trên điện thoại thật và trên site thật; từ phiên cloud chỉ chơi được bản build cục bộ.
 - Chưa đo bằng trận mô phỏng xem nửa cuối chiến dịch khó lên bao nhiêu từ V5.1, khi bot có nhiều điểm hơn.
-- Trailer: bản 2 (110 giây) đã gửi, chờ người dùng góp ý. File quay nằm ngoài repo; yêu cầu ở mục Trailer trong `quyet-dinh.md`.
-- Đề xuất đơn vị bậc 3 mới cho hai phe đang **tạm dừng**, người dùng chưa duyệt. Đừng làm.
+- Trailer: bản 2 (110 giây) đã gửi, chờ người dùng góp ý, nhất là phần âm thanh. Đồ nghề và cách quay: `docs/awaken/trailer.md`.
+- Đề xuất đơn vị bậc 3 mới cho hai phe đang **tạm dừng**, người dùng chưa duyệt. Đừng làm. Nội dung đã bàn: `docs/awaken/de-xuat-don-vi.md`.
 - Bot chỉ mua được xe bậc 3 khi có HQ 4, thường sau phút 10, nên ở trận ngắn người chơi ít gặp Scud-B hay Dark Eagle của địch.
 - Màn hộ tống (`escort`) khó: con bot chơi thử không biết bảo vệ đoàn xe nên hay thua. Chưa kết luận được là khó quá mức với người chơi. V4.7 đã vẽ sẵn lộ trình cho dễ hơn.
 - Trên màn hình rất thấp, vài lời dẫn nhiệm vụ dài phải cuộn.
@@ -77,6 +86,6 @@ Bản đang chạy trên production: **V5.2.1** (giàn giáo Xưởng Máy Bay k
 Người dùng đã yêu cầu: **chốt thêm gì mới thì tự cập nhật, không cần nhắc.**
 
 - Cập nhật khi: người dùng chốt hoặc đổi một quyết định; phát hiện bẫy mới; quy trình asset, save hay phát hành đổi; có việc dở hoặc vừa xong việc dở; phát hành phiên bản mới.
-- Sửa đúng một chỗ: quyết định → `quyet-dinh.md`; code và save → `code.md`; asset → `asset-vfx.md`; cách chơi thử → `choi-thu.md`; tình trạng → mục ở trên. Đổi ý thì sửa dòng cũ, đừng để hai dòng trái nhau.
+- Sửa đúng một chỗ: quyết định → `quyet-dinh.md`; code và save → `code.md`; asset → `asset-vfx.md`; cách chơi thử → `choi-thu.md`; trailer → `trailer.md`; tình trạng → mục ở trên. Đổi ý thì sửa dòng cũ, đừng để hai dòng trái nhau.
 - Đi chung commit với thay đổi code. Chỉ sửa tài liệu thì commit riêng có `[skip ci]` rồi push thẳng `main`.
 - Chỉ ghi điều đã kiểm chứng trong code hoặc chính người dùng nói. Không chắc thì ghi rõ "chưa kiểm chứng". Không chép lại thứ đọc code là thấy ngay. Giữ file này dưới khoảng 100 dòng.

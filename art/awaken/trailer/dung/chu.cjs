@@ -1,0 +1,17 @@
+// chữ và logo: xuất từng khung PNG nền trong suốt
+const {chromium}=require('playwright'),fs=require('fs');const F=__dirname+'/font/package/files/barlow-condensed-';
+const face=['vietnamese','latin','latin-ext'].map((s,i)=>`@font-face{font-family:B;font-weight:700;src:url(data:font/woff2;base64,${fs.readFileSync(F+s+'-700-normal.woff2').toString('base64')});unicode-range:${['U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB','U+0000-00FF,U+2000-206F','U+0100-0101,U+0104-010F'][i]}}`).join('');
+const src=fs.readFileSync(__dirname+'/../phim/src/src/features/entertainment/awaken/Logo.tsx','utf8');const g=n=>new RegExp('const '+n+" = '([^']+)'").exec(src)[1];
+const T=[['t1','Hai phe. Hai cách đánh.',2.6],['t2','Ẩn mình.',2.1],['t3','Nhìn thấu.',2.0],['t4','Giữ vững.',2.2],['t5','Nâng cấp. Ra lệnh.',2.6]];
+(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1920,height:1080}});
+await p.setContent(`<style>${face}*{margin:0}body{width:1920px;height:1080px;overflow:hidden;background:transparent;font-family:B;color:#fff}
+#t{position:absolute;left:0;right:0;bottom:120px;text-align:center;font-size:104px;font-weight:700;text-shadow:0 0 34px rgba(0,0,0,.75),0 4px 10px rgba(0,0,0,.7)}#t span{display:inline-block;margin:0 .13em}
+#l{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column}#l svg{width:1050px;overflow:visible}#c{margin-top:64px;font-size:62px;color:#ffd479;border-top:3px solid #ffb43c;padding-top:18px;min-width:330px;text-align:center}</style>
+<div id=t></div><div id=l><svg viewBox="0 -4 252.6 52" fill-rule="evenodd"><defs><linearGradient id=w x1=0 y1=2 x2=0 y2=30 gradientUnits=userSpaceOnUse><stop stop-color="#fff"/><stop offset=1 stop-color="#cfdce3"/></linearGradient><linearGradient id=g x1=0 y1=4 x2=0 y2=47 gradientUnits=userSpaceOnUse><stop stop-color="#ffdc85"/><stop offset=1 stop-color="#f29a1c"/></linearGradient></defs><path d="${g('NAME')}" fill="url(#w)"/><path d="${g('ENGLISH')}" fill="#a9bcc6"/><path d="${g('NUMBER')}" fill="url(#g)"/></svg><div id=c>Chơi ngay</div></div>`);
+await p.evaluate(()=>document.fonts.load('700 100px B','Hẩữệ a').then(()=>document.fonts.ready));
+for(const [n,s,d] of T){fs.mkdirSync(n,{recursive:true});await p.evaluate(s=>{t.innerHTML=s.split(' ').map(w=>`<span>${w}</span>`).join('')},s);
+ const N=Math.round(d*60);for(let i=0;i<N;i++){const u=i/60;await p.evaluate(([u,d])=>{[...t.children].forEach((e,k)=>{const q=Math.min(1,Math.max(0,(u-k*.07)/.22)),z=1-(1-q)**3;e.style.opacity=z;e.style.transform=`scale(${1.35-.35*z})`;});t.style.opacity=Math.min(1,(d-u)/.3);t.style.transform=`scale(${1+u*.012})`},[u,d]);
+  await p.screenshot({path:`${n}/${String(i).padStart(4,'0')}.png`,omitBackground:true});}}
+await p.evaluate(()=>{t.style.display='none';l.style.display='flex'});fs.mkdirSync('logo',{recursive:true});
+for(let i=0;i<210;i++){const u=i/60;await p.evaluate(u=>{const z=Math.min(1,Math.max(0,(u-.15)/.2)),e=1-(1-z)**3,s=l.firstChild;s.style.opacity=e;s.style.transform=`scale(${1.5-.5*e+u*.008})`;s.style.filter=`drop-shadow(0 0 ${40*Math.exp(-(u-.15)*2.2)+10}px rgba(255,170,60,.65)) brightness(${1+1.6*Math.exp(-Math.max(0,u-.15)*7)})`;const q=Math.min(1,Math.max(0,(u-1)/.4));c.style.opacity=q;c.style.transform=`translateY(${(1-q)*18}px)`},u);await p.screenshot({path:`logo/${String(i).padStart(4,'0')}.png`,omitBackground:true});}
+await b.close();})();

@@ -1,0 +1,1 @@
+module.exports={set:'kc82',dur:1.7,warm:.55,setup:()=>{drop(near(0,-30,50,a=>a.side<2));const K=army(0,-7,-26,1,[['b41',7],['b41',7],['xtc02',4],['t90',3]]),D=army(1,8,-26,-1,[['bradley',4],['javelin',8],['abrams',4],['jltv',3]]);for(const a of [...K,...D])a.reload=.75+Math.random()*.5;go(K,20,-26);go(D,-20,-26);return{}},cam:t=>path([[0,-4,-26,.74],[1.7,1,-26,.6]],t)};

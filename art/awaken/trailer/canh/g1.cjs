@@ -1,0 +1,4 @@
+const S='.aw-management button:has-text("',F=(t)=>async p=>{const l=p.locator(S+t+'")').first();await l.evaluate(e=>e.scrollIntoView({block:'center'}));return l.boundingBox();};
+const pick=async(g,t)=>{const l=g.p.locator(S+t+'")').first();await l.evaluate(e=>e.scrollIntoView({block:'center'}));await l.click({force:true});await g.wait(1500);};
+module.exports={dur:7,pre:.5,before:async g=>{await g.p.locator('button:has-text("Quản lý")').click({force:true});await g.wait(1000);for(const t of ['Liên Đoàn','ABRAMSX','USMC','Kháng Chiến','SU-30MK2','ĐẶC CÔNG'])await pick(g,t);await g.p.locator('.aw-module').nth(1).click({force:true});await g.wait(300);},
+acts:[[.75,'.aw-most'],[1.6,F('SU-30MK2')],[2.35,'.aw-most'],[3.2,F('Liên Đoàn')],[3.75,F('USMC')],[4.45,'.aw-most'],[5.2,F('ABRAMSX')],[5.95,'.aw-most']]};
