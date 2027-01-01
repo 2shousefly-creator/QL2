@@ -134,8 +134,10 @@ export function formation(units: Actor[], goal: Point, paths: Paths, actors: Act
       crews.flatMap(crew => [crew.filter(u => woodsman(u.kind)),crew.filter(u => !woodsman(u.kind))]) : crews;
     for (const group of groups) {
       if (!group.length) continue;
-      // Room for the widest of them is room for everybody.
+      // Room for the widest of them is room for everybody, unless he swims and
+      // one of the others does not.
       const ground = paths.of((group.find(u => broad(u.kind)) ?? group.find(u => !woodsman(u.kind)) ?? group[0]).kind);
+      const others = [...new Set(group.map(u => paths.of(u.kind)))].filter(g => g !== ground);
       const radius = Math.max(...group.map(u => u.box.bound));
       const stride = 2*radius+.2;
       let pivot = layer ? goal : ground.snap(goal,group[0]);
@@ -147,7 +149,7 @@ export function formation(units: Actor[], goal: Point, paths: Paths, actors: Act
       for (let i=0; group.length && i<1500; i++) {
         const theta = i*2.39996323, d = .61*stride*Math.sqrt(i);
         const x = pivot.x + d*Math.sin(theta), z = pivot.z + d*Math.cos(theta);
-        if (Math.abs(x)>X-radius || Math.abs(z)>Z-radius || (!layer && (!ground.open(x,z) || !ground.linked({x,z},pivot)))) continue;
+        if (Math.abs(x)>X-radius || Math.abs(z)>Z-radius || (!layer && (!ground.open(x,z) || others.some(g => !g.open(x,z)) || !ground.linked({x,z},pivot)))) continue;
         const p = layer ? {x,z} : {x:Math.floor(x)+.5,z:Math.floor(z)+.5};
         if (structures.some(u => Math.abs(u.x-p.x)<u.radius+radius && Math.abs(u.z-p.z)<u.radius+radius)) continue;
         if (assigned.some(q => dist2(p,q)<stride*stride) || !free(p,radius)) continue;
