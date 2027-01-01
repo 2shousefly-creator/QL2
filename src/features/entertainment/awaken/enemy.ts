@@ -10,6 +10,7 @@ import { mobilise } from './economy';
 import type { Grudge } from './garrison';
 import { Hands } from './hands';
 import { Intel, force, grip, strength } from './intel';
+import { Lay, type Gate, type Height, type Hide } from './lay';
 import { tailor } from './lessons';
 import { Lookout } from './lookout';
 import { LIT } from './recon';
@@ -31,7 +32,10 @@ import { reaches, suits } from './worth';
 // many as its keepers call for. An assault is everything there is, from as
 // many sides as the ground allows.
 export type Tactic = 'push' | 'seize' | 'probe' | 'pincer' | 'raid' | 'siege' | 'assault' | 'hunt' | 'feint' | 'riposte';
-type Column = { units: Actor[]; way: Point[]; goal: Point };
+// `road` is the one it takes, if it takes one. Where that leads over a bridge or
+// through a pass, `way` ends in front of it, `beyond` is the other side and
+// `later` the rest of the way.
+type Column = { units: Actor[]; way: Point[]; goal: Point; road?: number; later?: Point[][]; beyond?: Point[] };
 // One attack from the first order to the last. Its columns gather in front of
 // the base, close up again just short of what the player can see and then go
 // for the target together. Small parties are led to the end of the fight.
@@ -87,6 +91,7 @@ export class Enemy {
   readonly lookout: Lookout;
   readonly drill: Drill;
   readonly warden: Warden;
+  readonly lay: Lay;
   // When the last large attack set out.
   private struckOut = 0;
   private sprung = 0;
@@ -99,6 +104,7 @@ export class Enemy {
     this.lookout = new Lookout(this);
     this.drill = new Drill(this);
     this.warden = new Warden(this);
+    this.lay = new Lay(b);
     const {field} = b, plain = STYLES[b.plan.style], style = { ...plain, roster:tailor(plain.roster,b.plan,!b.plan.loose) };
     this.style = !field.sea ? style : b.paths.linked ? {
       // Every third unit goes to sea where there is a land route as well.
@@ -156,6 +162,7 @@ export class Enemy {
     const {b} = this;
     if (b.secured) return this.linger();
     mobilise(this);
+    if (b.hqs[1] && !this.lay.ready) yield* this.lay.study();
     if (b.hqs[1]) yield* this.lead(b.hqs[1]);
     else if (b.tempo.waves) besiege(this);
     else surge(this);
@@ -163,7 +170,7 @@ export class Enemy {
 
   // Without a headquarters nobody plans anything any more. Whoever is left
   // falls back to the buildings that still stand.
-  disband() { this.plots = []; this.scouts = []; this.party = []; this.lookout.cars = []; this.round = null; this.hands.rest(); }
+  disband() { this.plots = []; this.scouts = []; this.party = []; this.lurkers = []; this.perched.clear(); this.lookout.cars = []; this.round = null; this.hands.rest(); }
   private linger() {
     const {b} = this, {works} = b;
     for (const a of b.actors) if (a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && canCommand(a)) {
@@ -189,6 +196,12 @@ export class Enemy {
     if (b.factions[1] !== 'kc' || b.mines.filter(m => m.side === 1).length >= 4+b.ai.tech) return;
     const a = army.find(u => u.kind === 'sapper' && u.mines === CHARGES.sapper!.count && !u.order && !u.target && !u.digs.length);
     if (!a) return;
+    // At a place it means to hold they go right into the gap.
+    if (this.stand) {
+      const g = this.stand.gate, ground = b.paths.of(a.kind), ahead = (i: number) => ground.snap({ x:g.x+(g.mouths[0].x-g.x)*(.25+.3*i), z:g.z+(g.mouths[0].z-g.z)*(.25+.3*i) },a);
+      const spots = [0,1].map(ahead).filter(p => b.paths.of('abrams').open(p.x,p.z) && !b.mines.some(m => dist2(m,p) < 5**2));
+      if (spots.length && dist2(a,g) < 130**2 && !this.intel.threat(g,24,6)) { a.digs.push(...spots); return; }
+    }
     const home = b.hqs[1] ?? a, lane = b.field.lanes[(b.setup.seed+a.id) % b.field.lanes.length];
     const near = [...lane].sort((p,q) => dist2(p,home)-dist2(q,home))[0], ground = b.paths.of(a.kind);
     for (let i=0;i<2;i++) {
@@ -372,21 +385,160 @@ export class Enemy {
     return true;
   }
 
-  // Two long-range units keep watch from the top of each hill near the base.
+  // Long-range units keep watch from high ground: on the hills near the base
+  // and, once it knows better, on those that look down on the place where its
+  // army gathers and on a narrow place it holds. They stay up there, and get
+  // out before they are overrun.
   private perch(army: Actor[]) {
-    const {b} = this, [target,home] = b.field.homes;
-    for (const a of this.perched) if (!alive(a) || !a.order && b.time-a.movedAt > 8 && !b.field.mounds.some(m => dist2(a,m) < (m.radius+3)**2)) this.perched.delete(a);
+    const {b,intel,lay,wits} = this, [target,home] = b.field.homes, {perched} = this;
+    for (const [a,h] of perched) if (!alive(a) || !a.order && b.time-a.movedAt > 8 && dist2(a,h) > (h.radius+4)**2 || h.mound?.broken) perched.delete(a);
     if (b.time < 80) return;
-    for (const m of b.field.mounds) {
-      if (m.broken || dist2(m,home) > 80**2 || dist2(m,home) > dist2(m,target)) continue;
-      if (army.filter(a => dist2(a.order?.route?.[0] ?? a.order ?? a,m) < m.radius**2).length > 1) continue;
-      const lookout = army.find(a => !a.order && !a.target && !a.digs.length && !a.spec.air && !isShip(a.kind) && !this.perched.has(a) &&
-        a.spec.range >= 6*CELL && a.spec.gun && !isAA(a.kind) && this.reaches(a,m));
-      if (!lookout) return;
-      // The last few steps turn it towards the enemy.
-      const d = Math.sqrt(dist2(m,target)) || 1, u = (target.x-m.x)/d, v = (target.z-m.z)/d, r = m.radius*.4;
-      this.hands.order([lookout],{ x:m.x-u*r, z:m.z-v*r },null,false,([a]) => { if (a.order) a.order.route = [{ x:m.x+u*r, z:m.z+v*r }]; });
-      this.perched.add(lookout);
+    for (const h of new Set(perched.values())) {
+      const crew = [...perched].filter(([,at]) => at === h).map(([a]) => a), danger = intel.threat(h,26,6);
+      if (danger < force(b.actors.filter(a => a.side === 1 && alive(a) && dist2(a,h) < 30**2))*1.8+150) continue;
+      for (const a of crew) perched.delete(a);
+      this.shunned.set(h,b.time+45);
+      this.hands.order(crew,this.camp,null,true);
+      return;
+    }
+    // What there is to fire at from up there: the place, and what it is worth.
+    // The hills at home are for whoever has nothing else to do.
+    const marks: [p: Point, worth: number][] = !wits.craft ? [] : [
+      ...this.stand ? [[this.stand.gate,5] as [Point, number]] : [], ...this.camp === home ? [] : [[this.camp,2] as [Point, number]],
+    ];
+    const free = army.filter(a => (!a.order || this.spare(a)) && !a.target && !a.cast && !a.digs.length && !a.spec.air && !isShip(a.kind) && !perched.has(a) && a.spec.gun && a.spec.range >= 6*CELL && !isAA(a.kind));
+    // The fight is over, and so is their time up there.
+    const done = [...perched].filter(([a,h]) => dist2(h,home) > 80**2 && !a.target && b.time-a.lastHit > 6 && !this.plots.some(p => p.columns.some(c => c.units.includes(a))) && !marks.some(([p]) => dist2(p,h) < (a.spec.range*1.1+6)**2)).map(([a]) => a);
+    if (done.length) { for (const a of done) perched.delete(a); this.hands.order(done,this.camp); return; }
+    const room = Math.max(2,Math.floor(army.length*.14)), up = (h: Height) => [...perched.values()].filter(at => at === h).length;
+    let best: { a: Actor; h: Height; worth: number } | null = null;
+    for (const h of lay.heights) {
+      const back = Math.sqrt(dist2(h,home)), crew = up(h);
+      if (h.mound?.broken || b.time < (this.shunned.get(h) ?? 0) || crew > (h.radius > 6 ? 2 : 1)) continue;
+      const near = !!h.mound && back < 80 && back < Math.sqrt(dist2(h,target)), on = perched.size < room && dist2(h,target) > 62**2 && intel.threat(h,22,10) < 250 ? marks.map(([p,n]) => [Math.sqrt(dist2(p,h)),n]) : [];
+      if (!near && !on.length) continue;
+      for (const a of free) {
+        const far = Math.sqrt(dist2(a,h));
+        if (far > 150 || near && !on.length && a.order) continue;
+        // From the top a gun reaches a tenth farther.
+        const n = Math.max(near && crew < 2 ? 1 : 0,...on.map(([d,n]) => d < a.spec.range*1.1+3 ? n : 0)), worth = n && n*30+a.spec.range*.8+(a.spec.group ? 12 : 0)-far*.4-crew*12-back*.05;
+        if (n && worth > 0 && (!best || worth > best.worth) && this.reaches(a,h)) best = { a, h, worth };
+      }
+    }
+    if (best) this.climb(best.a,best.h,target);
+  }
+  // The guns of an attack go up the hills that look down on where it is going.
+  private crown(plot: Plot) {
+    const {b,intel,lay,perched} = this;
+    if (this.wits.craft < 2 || minor(plot) && plot.tactic !== 'seize') return;
+    for (const c of plot.columns) {
+      const guns = c.units.filter(a => a.spec.gun && !a.spec.air && !isShip(a.kind) && !isAA(a.kind) && !a.cast && !a.digs.length && a.spec.range >= 8*CELL), most = Math.ceil(c.units.length*.3);
+      if (guns.length < 2 || c.units.filter(a => perched.has(a)).length >= most) continue;
+      let best: { a: Actor; h: Height; worth: number } | null = null;
+      for (const h of lay.heights) {
+        const far = Math.sqrt(dist2(h,c.goal)), crew = [...perched.values()].filter(at => at === h).length;
+        if (far < 12 || crew > (h.radius > 6 ? 2 : 1) || h.mound?.broken || b.time < (this.shunned.get(h) ?? 0) || intel.threat(h,12,12)) continue;
+        for (const a of guns) {
+          const way = Math.sqrt(dist2(a,h)), worth = a.spec.range-far*.3-way*.6-crew*6;
+          if (perched.has(a) || far > a.spec.range*1.1+2 || way > (a.spec.range > 13*CELL ? 42 : 15) || way > Math.sqrt(dist2(a,c.goal))+6 || best && worth <= best.worth || !this.reaches(a,h)) continue;
+          best = { a, h, worth };
+        }
+      }
+      if (best) { this.climb(best.a,best.h,c.goal); return; }
+    }
+  }
+  // A little to the front of the top, turned towards the enemy, and not all in
+  // the same place.
+  climb(a: Actor, h: Height, mark: Point, n = -1) {
+    const {perched} = this, guard = n >= 0;
+    if (!guard) n = [...perched.values()].filter(at => at === h).length;
+    const d = Math.sqrt(dist2(h,mark)) || 1, u = (mark.x-h.x)/d, v = (mark.z-h.z)/d;
+    const r = h.radius*.4, s = h.mound ? n%2 ? r*1.3 : n ? -r*1.3 : 0 : (n-.5)*4, at = (k: number) => ({ x:h.x+u*r*k-v*s, z:h.z+v*r*k+u*s });
+    this.hands.order([a],at(-1),null,false,([a]) => {
+      if (a.order) a.order.route = [at(1)];
+      a.crest = this.wits.craft > 0;
+    });
+    if (!guard) perched.set(a,h);
+  }
+  // Heights its men have been driven from, until when.
+  private readonly shunned = new Map<Height, number>();
+
+  // Where it means to stop an army it cannot beat in the open, until when.
+  private stand: { gate: Gate; until: number } | null = null;
+  // The stronger army is on its way. A narrow place between it and the base is
+  // worth as many men again, so everybody who is free goes there. Against far
+  // too many they stay behind the guns at home.
+  private bar(army: Actor[], home: Point, target: Point) {
+    const {b,intel,lay} = this;
+    if (this.wits.craft < 4 || !b.tempo.fair || b.time < 120) return;
+    const men = army.filter(a => a.spec.gun && !a.spec.air && !isShip(a.kind) && a.spec.group !== 4 && !a.cast && !a.digs.length && !this.perched.has(a)), own = force(men);
+    if (this.stand && b.time > this.stand.until) {
+      const post = this.stand.gate.mouths[1];
+      this.stand = null;
+      this.hands.order(men.filter(a => !a.target && dist2(a,post) < 26**2),this.camp,null,true);
+      return;
+    }
+    const host = intel.troops.filter(({a,at}) => !a.spec.air && a.spec.gun && b.time-at.time < 25 && dist2(at,target) > 60**2), out = host.reduce((n,{a}) => n+strength(a),0);
+    if (out > 700 && own > 300 && out > own*1.15 && out < own*2.6) {
+      const mid = { x:host.reduce((n,{at}) => n+at.x,0)/host.length, z:host.reduce((n,{at}) => n+at.z,0)/host.length }, way = Math.sqrt(dist2(mid,home));
+      // As long as it stays on its own side nobody goes to meet it.
+      const gate = way > Math.sqrt(dist2(mid,target))*1.1 ? undefined : lay.gates.filter(g => {
+        const back = Math.sqrt(dist2(g,home));
+        return back > 62 && back < way-14 && back < Math.sqrt(dist2(g,target))*1.25 && back+Math.sqrt(dist2(g,mid)) < way*1.18 && !intel.threat(g.mouths[1],20,8);
+      }).sort((p,q) => dist2(q,home)-dist2(p,home))[0];
+      if (gate) this.stand = { gate, until:b.time+40 };
+    }
+    if (!this.stand) return;
+    const post = this.stand.gate.mouths[1], late = men.filter(a => !a.target && dist2(a,post) > 17**2 && !(a.order && dist2(a.order.center ?? a.order,post) < 9));
+    if (late.length > 1) this.hands.order(late,post);
+  }
+
+  // Men of the Resistance who lie in wait among the trees beside a road the
+  // player has been seen on. Nobody sees them until they fire. They go back to
+  // the others after a while, or when too many come.
+  private lurkers: { men: Actor[]; at: Hide; until: number }[] = [];
+  private nextLurk = 100;
+  private lurk(free: Actor[]) {
+    const {b,intel,lay,wits} = this, [target,home] = b.field.homes;
+    if (wits.craft < 3 || b.factions[1] !== 'kc') return [];
+    this.lurkers = this.lurkers.filter(l => {
+      l.men = l.men.filter(a => alive(a) && free.includes(a));
+      if (!l.men.length) return false;
+      if (b.time < l.until && intel.threat(l.at,26,4) < force(l.men)*3.5) return true;
+      this.hands.order(l.men,this.camp,null,true);
+      return false;
+    });
+    if (b.time > this.nextLurk && !this.saving && this.lurkers.length < (wits.craft > 3 ? 2 : 1)) {
+      this.nextLurk = b.time+14;
+      const seen = intel.troops.filter(({a,at}) => !a.spec.air && b.time-at.time < 50).map(({at}) => at);
+      const worth = (h: Hide) => {
+        const back = Math.sqrt(dist2(h,home)), on = Math.sqrt(dist2(h,target));
+        if (on < 70 || back > on*1.5 || this.lurkers.some(l => dist2(l.at,h) < 30**2) || intel.threat(h,24,15)) return -1;
+        return seen.filter(p => dist2(p,h.watch) < 55**2).length*.5+(b.relays.some(r => r.owner === 1 && dist2(r,h) < 40**2) ? 1.5 : 0)+(h.roads.length-1)*.5+((b.setup.seed+this.sorties*3+Math.round(h.x))%7)/7+1;
+      };
+      const at = lay.hides.map(h => [h,worth(h)] as const).filter(([,n]) => n > 0).sort((p,q) => q[1]-p[1])[0]?.[0];
+      const men = at ? free.filter(a => (a.kind === 'rifleman' || a.kind === 'b41') && this.spare(a) && !a.target && !this.perched.has(a) && this.reaches(a,at)).sort((p,q) => Number(q.kind === 'b41')-Number(p.kind === 'b41') || dist2(p,at)-dist2(q,at)).slice(0,3) : [];
+      if (at && men.length > 1 && free.length > men.length*4) {
+        this.hands.order(men,at);
+        this.lurkers.push({ men, at, until:b.time+Math.sqrt(dist2(men[0],at))/men[0].spec.speed+75 });
+      }
+    }
+    return this.lurkers.flatMap(l => l.men);
+  }
+
+  // Opens a gap on the player's side of the map that only a few rocks keep
+  // closed. Columns find their own way through it from then on.
+  private breach(free: Actor[]) {
+    const {b,intel,lay} = this, [target,home] = b.field.homes;
+    if (this.wits.craft < 5 || b.time < 160 || b.actors.some(a => a.side === 1 && a.digs.some(p => p.rock) && alive(a))) return;
+    const able = free.filter(a => (a.kind === 'sapper' || a.kind === 'seal') && a.mines && !a.digs.length && !a.target && !a.cast);
+    if (!able.length) return;
+    for (const p of lay.plugs) {
+      if (lay.open(p) || dist2(p,target) > dist2(p,home) || intel.threat(p,30,40) > 150 || b.mines.some(m => m.rock && !m.blown && dist2(m,p) < 12**2)) continue;
+      const a = able.sort((u,v) => dist2(u,p)-dist2(v,p))[0], left = p.rocks.filter(r => b.land.ridges.includes(r)), spot = b.beside(a,left[left.length>>1]);
+      if (!spot || this.toll([a,spot]) > 300) continue;
+      b.assign(a,spot);
+      this.hands.tap(a);
       return;
     }
   }
@@ -416,7 +568,8 @@ export class Enemy {
     for (const a of b.drops ? this.contend(b.drops,free()) : this.forage(free())) busy.add(a);
     yield;
     if (this.defend(fit(),free())) return;
-    if (b.tempo.fair) for (const a of this.warden.tend(free())) busy.add(a);
+    for (const a of this.lurk(free())) busy.add(a);
+    if (b.tempo.fair) for (const a of this.warden.tend(free().filter(a => !this.perched.has(a)))) busy.add(a);
     yield;
     // Shelled from out of sight, some of the army at home go to where it came
     // from.
@@ -428,8 +581,10 @@ export class Enemy {
       let sum = 0;
       this.hands.order(party.sort((p,q) => dist2(p,struck)-dist2(q,struck)).filter(a => sum < enough && !!(sum += strength(a))),struck);
     }
+    this.bar(army,home,target);
     this.bury(army);
     this.perch(army);
+    this.breach(army);
     this.rouse(army);
     yield;
     if (b.time > 22 - ai.tech*2 && this.takeObjective(free())) return;
@@ -576,15 +731,15 @@ export class Enemy {
   private camp: Point = { x:0, z:0 };
   private pitch(home: Point, target: Point) {
     const {b,intel} = this;
-    this.camp = home;
-    if (!b.tempo.fair || b.plan.level < 3 || !b.paths.linked) return;
+    this.camp = this.stand ? this.stand.gate.mouths[1] : home;
+    if (this.stand || !b.tempo.fair || b.plan.level < 3 || !b.paths.linked) return;
     const far = dist2(home,target)*.8, flag = b.relays.filter(r => r.owner === 1 && dist2(r,target) < far && dist2(r,target) > 80**2 && !intel.threat(r,42,10)).sort((p,q) => dist2(p,target)-dist2(q,target))[0];
     if (!flag) return;
     const d = Math.sqrt(dist2(flag,home)) || 1, p = b.paths.of('abrams').snap({ x:flag.x+(home.x-flag.x)*12/d, z:flag.z+(home.z-flag.z)*12/d });
     if (b.paths.of('abrams').linked(home,p)) this.camp = p;
   }
   // Those who keep watch on a hill stay there.
-  private readonly perched = new Set<Actor>();
+  private readonly perched = new Map<Actor, Height>();
 
   // Waiting around the base. In a crowded camp many are still looking for a
   // place to stand.
@@ -637,7 +792,7 @@ export class Enemy {
     const {b,intel} = this, {lanes} = b.field, turn = b.setup.seed+this.wave;
     const list = lanes.map((_,i) => lanes[(turn+i)%lanes.length]);
     if (b.tempo.fair) {
-      const held = new Map(list.map(l => [l,this.toll(l)+(b.plan.level > 5 ? intel.threat(l[0],32)+intel.threat(l[Math.floor(l.length/2)],28) : 0)]));
+      const held = new Map(list.map(l => [l,this.toll(l)+(b.plan.level > 5 ? intel.threat(l[0],32)+intel.threat(l[Math.floor(l.length/2)],28) : 0)+this.dread(lanes.indexOf(l))]));
       list.sort((p,q) => Math.round((held.get(p)!-held.get(q)!)/300));
     } else if (b.plan.level > 5) {
       const held = new Map(list.map(l => [l,intel.threat(l[0],32)+intel.threat(l[Math.floor(l.length/2)],28)]));
@@ -645,6 +800,16 @@ export class Enemy {
     }
     return [...list[n%list.length]].reverse().map(p => ({ x:p.x, z:p.z })).filter(p => dist2(p,goal) > 20**2);
   }
+  // Which of the roads a way like that follows.
+  private road(way: readonly Point[]) { const i = this.b.field.lanes.findIndex(l => way.some(p => l.some(q => dist2(p,q) < 1))); return i < 0 ? undefined : i; }
+  // Who stands in the gates of a road fights for two. Where the last attack
+  // came to nothing the next one fares no better.
+  private dread(road: number) {
+    const {b,intel,wits} = this;
+    if (wits.craft < 3) return 0;
+    return this.lay.gates.reduce((n,g) => n+(g.roads.includes(road) ? intel.threat(g,24,40)*.8 : 0),0)+(b.time < (this.sour.get(road) ?? 0) ? 700 : 0);
+  }
+  private readonly sour = new Map<number, number>();
   // The strength of those who keep the flags along a road. They fire at
   // anybody who comes by.
   private toll(way: readonly Point[]) {
@@ -780,7 +945,8 @@ export class Enemy {
     [...feet].sort((p,q) => p.spec.group-q.spec.group || p.spec.tier-q.spec.tier).forEach((a,i) => parts[i%split].push(a));
     for (const [i,units] of parts.entries()) if (units.length) {
       const goal = grand ? aims[i%aims.length] : aim;
-      columns.push({ units, way:i < roads ? this.lane(i,goal) : this.flank(units[0],home,target,i), goal });
+      const way = i < roads ? this.lane(i,goal) : this.flank(units[0],home,target,i);
+      columns.push({ units, way, goal, road:i < roads ? this.road(way) : undefined });
     }
     if (wings.length > 1) columns.push({ units:wings, way:this.flank(wings[0],home,target,wave), goal:split > 1 ? this.weakSpot(target) : aim });
     // The fleet heads for the player's anchorage, then shells the coast.
@@ -816,7 +982,30 @@ export class Enemy {
       const last = [...c.way].reverse().find(p => dist2(p,c.goal) > (edge+6)**2) ?? camp, gap = Math.min(1,edge/(Math.sqrt(dist2(last,c.goal)) || 1));
       c.way = c.way.filter(p => dist2(p,c.goal) > (edge+6)**2);
       c.way.push({ x:c.goal.x+(last.x-c.goal.x)*gap, z:c.goal.z+(last.z-c.goal.z)*gap });
+      if (this.wits.craft > 1 && b.tempo.fair && c.units.length > 4 && !c.units[0].spec.air && !isShip(kind)) this.halts(c,plot.rally[plot.rally.length-1]);
     }
+  }
+  // Cuts a way into parts, each of which ends in front of a narrow place. One
+  // vehicle after the other would be shot as it comes out on the other side.
+  private halts(c: Column, from: Point) {
+    const legs: Point[][] = [[]], beyond: Point[] = [], home = this.b.field.homes[1];
+    let at = from;
+    for (const p of c.way) {
+      const dx = p.x-at.x, dz = p.z-at.z, long = dx*dx+dz*dz || 1;
+      const on = this.lay.gates.map(g => [g,((g.x-at.x)*dx+(g.z-at.z)*dz)/long] as const).filter(([g,t]) => t > 0 && t <= 1 && dist2(g,{ x:at.x+dx*t, z:at.z+dz*t }) < 15**2 && dist2(g,c.goal) > 34**2 && dist2(g,home) > 60**2).sort((a,b) => a[1]-b[1]);
+      for (const [g] of on) {
+        const [far,near] = g.mouths, last = legs[legs.length-1];
+        if (dist2(near,from) < 22**2 || beyond.length > 1) continue;
+        last.push({ ...near });
+        beyond.push({ ...far });
+        legs.push([]);
+      }
+      legs[legs.length-1].push(p);
+      at = p;
+    }
+    if (legs.length < 2) return;
+    [c.way,...c.later] = legs;
+    c.beyond = beyond;
   }
 
   // Something of the player's that stands by itself: a flag, or a building
@@ -833,20 +1022,26 @@ export class Enemy {
     return marks.sort((p,q) => cost.get(p)!-cost.get(q)!)[0] ?? (power === Infinity ? target : null);
   }
 
-  private march(plot: Plot) {
-    const {b} = this;
+  private march(plot: Plot, columns = plot.columns) {
+    const {b} = this, guard = this.wits.craft > 2 && b.factions[1] === 'ld';
     plot.stage = 'march';
     let longest = 0;
-    for (const c of plot.columns) {
+    for (const c of columns) {
       const [first,...rest] = c.way;
+      // Somebody quick looks at the other side of a bridge or a pass while the
+      // others are still on their way there.
+      const far = c.beyond?.[0], scout = far && c.later?.length && this.wits.craft > 2 && c.units.length > 4 && !this.intel.watched(far,30,20) ? [...c.units].sort((p,q) => q.spec.speed-p.spec.speed || p.spec.cost-q.spec.cost)[0] : null;
+      const sent = scout && scout.spec.speed > Math.min(...c.units.map(a => a.spec.speed))*1.25 ? scout : null, units = sent ? c.units.filter(a => a !== sent) : c.units;
       let from = c.units[0] as Point, length = 0;
       for (const p of c.way) { length += Math.sqrt(dist2(from,p)); from = p; }
       // Nobody runs ahead of the others.
       const pace = Math.min(...c.units.map(a => a.spec.speed));
-      this.hands.order(c.units,first,null,false,units => {
+      if (sent) this.hands.order([sent],far!,null,true);
+      this.hands.order(units,first,null,false,units => {
         for (const [i,a] of units.entries()) if (a.order) {
           const z = (i%3-1)*1.45;
-          a.order.pace = pace;
+          // Whoever spots men in the trees goes a little ahead of the others.
+          a.order.pace = guard && a.kind === 'jltv' ? pace*1.16 : pace;
           if (rest.length) a.order.route = rest.map(p => ({ x:p.x, z:p.z+z }));
         }
       });
@@ -862,9 +1057,12 @@ export class Enemy {
     this.hands.order(fleet,mooring,null,false,ships => { for (const a of ships) if (a.order) a.order.route = [{ ...goal }]; });
   }
 
+  // Remembers which way did not work.
+  private spoil(plot: Plot) { for (const {road} of plot.columns) if (road !== undefined) this.sour.set(road,this.b.time+150); }
   private retreat(plot: Plot) {
     const {b} = this, home = b.field.homes[1];
     for (const c of plot.columns) if (c.units.length) {
+      for (const a of c.units) this.perched.delete(a);
       const at = middle(c.units), back = dist2(at,this.camp) < dist2(at,home) ? this.camp : home;
       this.hands.order(c.units,isShip(c.units[0].kind) ? b.field.moorings[1] ?? home : back,null,true);
     }
@@ -885,7 +1083,8 @@ export class Enemy {
         if (flag.owner === 1) return false;
         if (left < plot.size*.7 && foes > own*1.5) return this.retreat(plot);
         if (plot.stage === 'fight') {
-          const idle = c.units.filter(a => !a.order && !a.target && dist2(a,flag) > 6**2);
+          this.crown(plot);
+          const idle = c.units.filter(a => !a.order && !a.target && !this.perched.has(a) && dist2(a,flag) > 6**2);
           if (idle.length) this.charge(idle,flag);
           if (b.time > plot.until && foes > own) return this.retreat(plot);
           return b.time < plot.until+60 || this.retreat(plot);
@@ -913,9 +1112,10 @@ export class Enemy {
       const units = plot.columns.flatMap(c => c.units), own = force(units);
       // The better the commander, the sooner he sees that it is lost.
       const facing = intel.threat(middle(units),36,12), {part} = this.wits;
-      if (left < plot.size*(.4+part*.25) && facing > own*(1.4+(1-part)*.4)) return this.retreat(plot);
+      if (left < plot.size*(.4+part*.25) && facing > own*(1.4+(1-part)*.4)) { this.spoil(plot); return this.retreat(plot); }
+      this.crown(plot);
       for (const c of plot.columns) {
-        const idle = c.units.filter(a => !a.order && !a.target && dist2(a,c.goal) > 9**2);
+        const idle = c.units.filter(a => !a.order && !a.target && !this.perched.has(a) && dist2(a,c.goal) > 9**2);
         if (idle.length) this.charge(idle,c.goal);
       }
       return true;
@@ -927,10 +1127,26 @@ export class Enemy {
       const lost = c.units.filter(a => !a.order && !a.target && !a.digs.length && dist2(a,spots[i]) > 24**2 && b.time-a.movedAt > 1.5);
       if (lost.length) this.hands.order(lost,spots[i]);
     }
+    // In front of a bridge or a pass. Somebody has a look first, and if there
+    // are too many on the other side nobody goes.
+    if (plot.stage === 'march') {
+      let waits = false;
+      for (const [i,c] of plot.columns.entries()) {
+        if (!c.later?.length || !c.units.length) continue;
+        waits = true;
+        const there = c.units.filter(a => dist2(a,spots[i]) < (14+c.units.length*.5)**2), far = c.beyond![0];
+        if (there.length < (c.units.length-1)*CLOSED && b.time < plot.until) continue;
+        if (plot.tactic !== 'assault' && intel.threat(far,34,14) > force(c.units)*1.25) { this.spoil(plot); return this.retreat(plot); }
+        c.way = c.later.shift()!;
+        c.beyond!.shift();
+        this.march(plot,[c]);
+      }
+      if (waits) return true;
+    }
     const closed = plot.columns.every((c,i) => c.units.filter(a => dist2(a,spots[i]) < (14+c.units.length*.5)**2).length >= c.units.length*CLOSED);
     // Beaten on the way, a seasoned commander takes the rest back to go again
     // with the next attack.
-    if (plot.stage === 'march' && b.ai.tech > 0 && plot.tactic !== 'assault' && left < plot.size*.45) return this.retreat(plot);
+    if (plot.stage === 'march' && b.ai.tech > 0 && plot.tactic !== 'assault' && left < plot.size*.45) { this.spoil(plot); return this.retreat(plot); }
     if (!closed && b.time < plot.until) return true;
     if (plot.stage === 'muster') {
       plot.columns = plot.columns.filter(c => c.units.length);

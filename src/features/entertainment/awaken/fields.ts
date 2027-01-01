@@ -142,7 +142,7 @@ export const layouts = {
     homes: [[-130,0],[130,0]],
     sites: [[0,0],[-42,-50],[42,50]],
     lanes: [[[-84,-44],[-42,-50],[0,-44],[44,-50],[84,-38]],[[-70,2],[0,0],[70,-2]],[[-84,38],[-44,50],[0,44],[42,50],[84,44]]],
-    chains: [[-6,-82,2,-58,5.6],[-64,-78,-58,-64,4]],
+    chains: [[-6,-82,2,-58,5.6],[-64,-78,-58,-64,4],[-43,-27,-29.5,-30.5,4],[-11.5,-31,0,-28,4]],
     clearings: [[-60,8],[-100,20]],
     woods: [],
     bumps: [[-27,16,8.2,-90,60],[-66,-24,7,-90,60],[-70,58,6.2,-120,120]],
@@ -581,7 +581,14 @@ const SIDE = 1.7, RAMP = 7.8, LANE = 2.5;
 const RUBBLE = 3, SCREE = .5;
 // Half the width of the top of a dyke, and the width of either side.
 export const DYKE_TOP = 2.3, DYKE_SIDE = 6.4;
-export const bulge = (m: Point, way: number) => 1+.13*Math.sin(way*2+m.x)+.08*Math.sin(way*3+m.z*1.3)+.045*Math.sin(way*5+m.x*.6);
+// How far a hill reaches on one side, compared to a round one. It never
+// bulges where a ramp comes up, or there would be a cliff across the ramp.
+export function bulge(m: Pick<Mound,'x' | 'z' | 'ramps'>, way: number) {
+  const out = 1+.13*Math.sin(way*2+m.x)+.08*Math.sin(way*3+m.z*1.3)+.045*Math.sin(way*5+m.x*.6);
+  let free = 1;
+  if (out > 1) for (const turn of m.ramps) free = Math.min(free,ease(clamp((Math.acos(Math.cos(way-turn))-.5)/.5,0,1)));
+  return out > 1 ? 1+(out-1)*free : out;
+}
 function climb(m: Mound, x: number, z: number) {
   const dx = x-m.x, dz = z-m.z, d = Math.hypot(dx,dz);
   if (d > m.reach) return 0;
@@ -621,6 +628,8 @@ export class Field {
   readonly ruins: Ruin[] = [];
   readonly farms: Farm[] = [];
   readonly piers: Pier[] = [];
+  // Gaps that nothing but a row of rocks keeps closed.
+  readonly plugs: Ridge[][] = [];
   soil: Soil | null = null;
   readonly ponds: { x: number; z: number; wide: number; deep: number }[] = [];
   // The middle of every dyke, and how far it is to one from each cell.
@@ -1101,7 +1110,12 @@ export class Field {
       const m = raise(x*t*SPREAD,z*t*s*SPREAD,radius,turns.map(d => { const a = d*Math.PI/180; return Math.atan2(Math.sin(a)*t,Math.cos(a)*t*s); }));
       if (m) settle(m);
     }
-    for (const [x,z,radius] of plan.plugs ?? []) for (const t of mirror ? [1,-1] : [1]) { const r = { x:x*t*SPREAD, z:z*t*s*SPREAD, radius }; solid.push(r); ridges.push({ ...r, rank:'rock' }); }
+    for (const t of plan.plugs ? mirror ? [1,-1] : [1] : []) this.plugs.push(plan.plugs!.map(([x,z,radius]) => {
+      const r: Ridge = { x:x*t*SPREAD, z:z*t*s*SPREAD, radius, rank:'rock' };
+      solid.push(r);
+      ridges.push(r);
+      return r;
+    }));
     const goal = plan.tracts ? 0 : plan.bumps ? plan.bumps.length*(mirror ? 2 : 1) >= 6 ? 0 : 2 : mirror || level ? 4 : 7;
     for (let n=0;n<goal;n++) {
       let best: [Mound, Mound | null] | null = null, score = -Infinity;

@@ -52,7 +52,7 @@ export class Warden {
         if (sum > threat*(vital ? .55 : b.time < post.left ? 1.1 : .8)) {
           post.left = 0;
           // Those on the spot are fighting already.
-          const late = [...team].filter(a => !a.target && dist2(a,r) > 7**2 && !(a.order && dist2(a.order.center ?? a.order,r) < 16));
+          const late = [...team].filter(a => !a.target && !a.crest && dist2(a,r) > 7**2 && !(a.order && dist2(a.order.center ?? a.order,r) < 16));
           if (late.length) hands.order(late,r);
           for (const a of team) out.add(a);
           room -= sum;
@@ -81,8 +81,18 @@ export class Warden {
         for (const a of fresh) { if (sum >= want || party.length > 4) break; party.push(a); post.men.add(a); sum += strength(a); }
         hands.order(party,r);
       } else {
-        const astray = [...post.men].filter(a => !a.order && !a.target && dist2(a,r) > (SITE_RADIUS+2)**2);
+        // From a hill next to it they see and fire farther. Those who can hold the
+        // flag from up there go, or else one of them to keep a lookout, as long
+        // as enough are left at the flag itself.
+        const idle = [...post.men].filter(a => !a.order && !a.target), top = wits.craft ? e.lay.top(r,intel) : null;
+        const fit = top ? [...post.men].filter(a => !isAA(a.kind) && e.reaches(a,top)).sort((p,q) => q.spec.range-p.spec.range) : [];
+        const high = fit.slice(0,post.men.size-1).filter((a,i) => i < 2 && a.spec.range*1.1-2 > Math.sqrt(dist2(top!,r)) || !i && post.men.size > 2);
+        for (const [i,a] of high.entries()) if (idle.includes(a) && dist2(a,top!) > (top!.radius+2)**2) { e.climb(a,top!,b.field.homes[0],i); break; }
+        // In a village all but one of the men on foot keep behind the houses.
+        const nook = wits.craft > 1 ? e.lay.nook(r,b.field.homes[0]) : null, hides = nook ? [...post.men].filter(a => !a.spec.group && !high.includes(a)).slice(1) : [];
+        const inside = idle.filter(a => hides.includes(a) && dist2(a,nook!) > 5**2), astray = idle.filter(a => !hides.includes(a) && !high.includes(a) && dist2(a,r) > (SITE_RADIUS+2)**2);
         if (astray.length) hands.order(astray,r);
+        if (inside.length) hands.order(inside,nook!);
       }
       room -= sum;
       for (const a of post.men) out.add(a);

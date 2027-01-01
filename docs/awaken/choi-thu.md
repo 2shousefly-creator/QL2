@@ -234,6 +234,13 @@ cd $S && /home/user/QL2/node_modules/.bin/esbuild do.ts --bundle --platform=node
 - Sửa bot thì cho bot mới đấu bot cũ ít nhất 8 màn, đổi bên. Từng thay đổi thử riêng rồi phải thử lại khi ghép: ở V4.6 hai thay đổi tốt riêng lẻ ghép vào lại yếu đi 30%.
 - Thêm một lượt người chơi **ngồi yên**: xem địch có tự ra đánh không. Nhờ vậy mới phát hiện hạm đội nằm im trong cảng.
 
+**Cho hai bộ não đấu nhau** (làm ở V5.6, đồ nghề trong `art/awaken/moi-truong/do-nghe/dau`, sửa `/duong/dan/nhap` trước khi dùng):
+
+- `dung.mjs <ra.cjs> <bot phía 0> <bot phía 1>` gói hai bộ não vào một trận: bộ não phía 0 được đảo phe bằng cách thay chữ (`swap`). Sửa tên hàm hay thêm chỗ dùng `homes[0]`, `side === 1` theo kiểu mới trong bộ não thì phải xem lại `swap`, nếu không phía 0 đánh nhầm chính nó mà không báo lỗi.
+- `giai.sh` cho bot mới đấu bot cũ; `dao.sh` cho bot mới gặp chính nó, mỗi trận chơi hai lần: xuôi và đổi chỗ hai căn cứ (`DAO=1`). `tk.py`, `tkdao.py`, `tk69.py` cộng kết quả. `doixung.ts` kiểm map có đối xứng không.
+- Nhìn **phần sức còn lại** (`sức`, 50 là cân) trước, tỉ lệ thắng sau: 40 trận thì tỉ lệ thắng còn lệch ±8%, phần sức chỉ ±1,5.
+- Phải đổi chỗ căn cứ mới biết lệch do map hay do chỗ ngồi: hai bộ não nghĩ lần lượt trong cùng một nhịp (phía 1 trước), và game xử lý phía 0 trước ở vài chỗ.
+
 - Đo chỉ số: cho hai nhóm **cùng tổng giá** đánh nhau ở bãi trống không có công trình, bản cũ và bản mới cùng một chỗ, so phần giá trị còn lại. Bãi trống đã dùng (số màn từ 1, phe Kháng Chiến): màn 1 quanh (−58, −84), màn 10 quanh (−22, −72); biển: màn 25 quanh (134, 36), màn 88 quanh (−76, 12).
 
 ## Bẫy đã gặp

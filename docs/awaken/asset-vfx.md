@@ -63,6 +63,10 @@ cd $S/nguoi && $S/bv/bin/python <repo>/art/awaken/blender/people/cast.py <ara3d-
 
 `nature.py --out=<thư mục> --biome=<jungle|plains|desert|snow> [--only=…] [--fast]` rồi `pack_nature.py <thư mục> public/games/awaken/nature/<biome>`. Đây là ảnh dò tia chụp **đúng góc máy quay và hướng nắng của game**, nên máy quay và mặt trời không đổi được nếu không render lại cả bốn khí hậu. `pack_nature.py --tiles` chỉ thay mặt đất; nhớ là người dùng muốn giữ nguyên nền hiện tại.
 
+- Khí hậu thứ năm `que` (V5.6) có thêm ba tấm cây trồng `young`, `green`, `ripe` (`CROPS` trong `nature.ts`) và tấm đất ruộng `field`, dựng bằng `art/awaken/moi-truong/blender/nature_que.py` rồi ghép bằng `ghep.py`. Chỉ tải khi vào màn miền quê.
+- Nhà quê đổ nát: `public/games/awaken/que/ruin-*.glb`, dựng bằng `lang.py` cùng thư mục.
+- Chỉ đổi ảnh cây, đất thì tăng `ISSUE` trong `nature.ts` (đang là `ART+'.1'`), khỏi bắt người chơi tải lại mọi model. Đổi model thì vẫn phải tăng `ART`.
+
 ## Hiệu ứng cháy nổ
 
 Tấm hoạt ảnh trong `public/games/awaken/vfx` dựng từ `art/awaken/vfx`:

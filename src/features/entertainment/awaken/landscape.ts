@@ -280,6 +280,18 @@ export class Landscape {
     }
   }
 
+  // The large rock at a place, and everything a charge next to one brings down.
+  boulder(p: Point): Patch | null {
+    return this.blocks.find(b => b.rock && b.large && b.standing && !b.lost && dist2(b,p) < (b.radius+.8)**2) ?? null;
+  }
+  breach(p: Point, reach: number, time: number) {
+    for (const b of this.blocks) {
+      if (!b.rock || !b.large || !b.standing || b.lost || this.gap(b,p) > reach) continue;
+      b.push = { x:b.x-p.x, z:b.z-p.z };
+      this.topple(b,time);
+    }
+  }
+
   // Something heavy drives over saplings. They go down the way it was heading.
   crush(a: Hull, time: number) {
     const reach = a.box.bound+.2;

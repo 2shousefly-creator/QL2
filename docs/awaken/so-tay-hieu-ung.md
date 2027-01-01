@@ -135,6 +135,13 @@ Lý do và ảnh trước/sau nằm trong 33 đề xuất, bảng tóm tắt ở
 - `HALO` cam để lâu trên khói đen làm khói ngả xám trắng. Chỉ cho nó sống dưới 0,4 giây.
 - Rung kéo dài là `tremor`, tắt chậm hơn `shake`. Máy yếu giảm lớp khói theo `cataclysm.grade`; quả thứ hai của Dark Eagle chỉ vẽ 60%.
 
+## Bụi, rơm, gạch: vật thể bị đè và bị nổ (V5.5–V5.6)
+
+- Bụi sau xe phải **tan nhanh và mỏng ở giữa**: dày quá là che mất quân, người chơi không biết bắn ai. Mỗi loại đất một lượng (`haze.ts`), cỏ gần như không có.
+- Vật đổ theo **hướng vật húc vào**, nhanh lúc đầu, chậm dần và nảy nhẹ khi chạm đất; 0,3–0,4 giây cho hàng rào, giếng, thùng. Đổ đều một tốc độ nhìn như hoạt hình.
+- Nổ gần thì vật đổ **ra xa tâm nổ** và sẫm lại; rơm thì cháy âm ỉ khoảng 9 giây mới xẹp. Mảnh văng dùng đúng màu của vật.
+- Đồ vật phải đổ **đúng lúc thân xe chạm vào**. So theo vòng tròn quanh xe thì rào sập sớm hoặc trễ cả mét, nhìn là biết giả.
+
 ## Tự kiểm trước khi báo xong hiệu ứng
 
 1. Quay từng khung 1/30 s bằng `reel.cjs` (`choi-thu.md`), đừng tin một ảnh tĩnh.

@@ -104,7 +104,7 @@ export class Commander {
   // What to touch while charges are being placed.
   get chargeHint() {
     const kinds = new Set(this.sappers.map(a => a.kind)), left = ' · còn ' + this.minesLeft;
-    return (kinds.has('sapper') ? 'Chạm xe, công trình địch hoặc bãi đất để đặt Bộc Phá' : kinds.has('seal') ? 'Chạm xe hoặc công trình địch để đặt C4' : 'Chạm mặt nước để thả Thủy Lôi')+left;
+    return (kinds.has('sapper') ? 'Chạm xe, công trình địch, bãi đất hoặc tảng đá để đặt Bộc Phá' : kinds.has('seal') ? 'Chạm xe, công trình địch hoặc tảng đá để đặt C4' : 'Chạm mặt nước để thả Thủy Lôi')+left;
   }
 
   // Transport helicopters among them.

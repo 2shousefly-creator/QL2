@@ -13,11 +13,11 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Chọn mục tiêu | `worth.ts`: tự tính vũ khí nào hợp với loại địch nào từ giáp, xuyên giáp, nhịp bắn, bán kính nổ |
 | Chiến dịch | `journeys.ts` (100 màn mỗi phe), `campaign.ts` (dựng kế hoạch màn), `goals.ts` (loại mục tiêu), `objectives.ts` (mục tiêu có kịch bản), `lessons.ts` (màn dạy đơn vị), `rules.ts` (quân ban đầu, thắng thua, huy chương), `feats.ts` (sao thứ hai và thứ ba của từng màn), `tempo.ts` (nhịp ~10 phút), `drops.ts` (thùng hàng nhiệm vụ), `supplies.ts` (hòm tiếp tế ngẫu nhiên, không có ở màn đã có thùng hàng), `legacy.ts` (chiến dịch cũ) |
 | Cốt truyện | `story.ts` (nhân vật, cách đọc kịch bản), `story.kc.ts`, `story.ld.ts` |
-| Bản đồ | `fields.ts` (bố cục, núi, rừng, làng), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
+| Bản đồ | `fields.ts` (bố cục, núi, rừng, làng), `country.ts` (bốn map miền quê), `farmland.ts` (vẽ ruộng, mương, ao, vườn), `biomes.ts` (rừng, đồng bằng, sa mạc, tuyết), `construction.ts` (lưới xây) |
 | Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí và tên lửa đạn đạo, trả đũa hoặc tránh kẻ bắn từ trong sương, đổi chỗ sau khi lộ), `bombard.ts` (đưa xe tên lửa lên, chọn mục tiêu), `warden.ts` (gác và cứu cứ điểm) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `Tasks.tsx` (bảng Nhiệm Vụ), `QuickActions.tsx`, `Lobby.tsx`, `Insignia.tsx` (huy hiệu), `Promotion.tsx` (màn thăng hàm), `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
-| Hình ảnh | `scene.ts` (khung cảnh), `daylight.ts` (nắng, bóng, mây), `tiles.ts` (ô có bóng), `picture.ts` (mức hình ảnh), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
+| Hình ảnh | `scene.ts` (khung cảnh), `daylight.ts` (nắng, bóng, mây), `tiles.ts` (ô có bóng), `picture.ts` (mức hình ảnh), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (hàng rào, đống rơm, giếng, phuy, lốp, bao cát, xác xe và cách chúng hỏng), `wires.ts` (cột điện), `haze.ts` (bụi, khói xác xe), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
 
 ## Máy chỉ huy: luật phải giữ
 
@@ -28,6 +28,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Tàu của bot chỉ ra khơi khi `reaches()` (`enemy.ts`) nói tới được. Từ lúc bản đồ rộng ra, HQ nằm quá xa mặt nước nên phải tính cả cảng dưới chân HQ; quên chỗ này là cả hạm đội nằm im trong cảng.
 - Bot thiếu chỗ thì `construct()` (`steward.ts`) xây thêm Xưởng Xây Dựng: món nào vừa không tìm được chỗ sẽ nằm trong `cramped`, và khi còn món như vậy thì xưởng đứng đầu danh sách. Xưởng đầu tiên luôn xây trong vài chục giây đầu. Xưởng cạnh cảng không tính, vì nó chỉ mở vùng ở bờ nước.
 - 60 giây đầu mọi việc nhanh gấp đôi: `b.haste` là hệ số đang chạy, `b.stage` là "tuổi" thật của căn cứ mà lịch xây của bot dựa vào. Cả hai tính từ `b.time` nên save không cần thêm trường nào. Đồng hồ trên màn hình hiện thẳng số giây công việc còn lại, nên nó tự chạy nhanh gấp đôi rồi tự chậm lại (V5.0).
+- **Ghi chú về mặt đất** (`lay.ts`, V5.6): `study()` chạy chia nhỏ ở vòng suy nghĩ đầu tiên, tự tìm đèo và đầu cầu (`gates`), gò và mặt đê (`heights`), chỗ nấp trong rừng (`hides`), khe bị đá chặn (`plugs`). Map cũ và map mới dùng chung một cách, không phải ghi tay. Không lưu vào save.
 - `intel.ts` chỉ trả về thứ bot **đã kịp nhận ra** (`notice` giây sau khi thấy). Đừng đọc thẳng danh sách quân của người chơi.
 - `hands`, `lookout`, `drill` và vòng suy nghĩ đang dở **không lưu vào save**, mở lại trận thì dựng lại.
 - Đổi cấp công trình thì dùng `raise(a, cấp)` (`combat.ts`), đừng gán `a.tier`: `raise` cộng luôn máu và giáp (`STURDY`). Save cũ không có cờ `sturdy` thì `thaw` tự cộng phần máu còn thiếu.
@@ -60,6 +61,17 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Cây vẽ thành một lưới duy nhất, xếp theo chiều sâu; `Foliage.show()` chỉ vẽ đoạn đang nằm trong khung hình.
 - Đổi bản đồ là phải tăng `EDITION`, và **giữ cách dựng cũ cho số cũ**: từ V5.5 `Field` nhận `edition`, trận lưu từ `OLDEST` (đang là 13) trở lên vẫn mở được và chơi tiếp trên đúng bản đồ của nó. Code mới nằm sau `this.fresh` (`edition > 13`). Xúc xắc của số cũ phải tung y hệt: sửa `fields.ts` hay `landscape.ts` xong thì dựng cả 200 màn bằng số cũ ở hai bản code rồi so từng ô.
 - Thứ chỉ là hình (cột điện `wires.ts`, hàng rào `litter.ts`, sân đất, thảm lá, đá) không nằm trong `EDITION`, trận cũ cũng thấy.
+- **Số 15 (V5.6)**: bốn sơ đồ `steppe2`, `valleys2`, `corners2`, `narrows2` thay bốn sơ đồ cũ ngay trong `campaign.ts` (`FORMER` giữ tên cũ cho số 13, 14), 17 màn đổi sang khí hậu `que` (`MOVED`). Sơ đồ cũ còn trong `layouts` vì trận lưu dở cần, đừng xóa.
+- **Ruộng** (`farmland.ts`) là nền đất, không phải vật đặt lên: đi qua được, xây được. Ruộng thấy rõ nước (`field.boggy`) thì xe chạy chậm còn 80% (`BOG` trong `battle.ts`), lính và máy bay bình thường. Thửa ruộng lấy từ tọa độ nên không lưu gì.
+- **Con đê** (`dykes`) cao như gò: đứng trên bắn xa thêm, thân đê chặn đạn bắn thẳng, chỗ nào xe cũng leo được. `bulge()` làm méo sườn gò nhưng phải chừa quanh đường lên; V5.5 quên chỗ này nên 28 trên 1275 gò không leo được.
+- **Đá chặn khe** (`field.plugs`): mỗi khe là một hàng `Ridge` phá được. Đạn lớn nổ gần làm mòn dần (`landscape.batter`), Bộc Phá và C4 đặt sát tảng đá (`battle.charge`, `beside`, `landscape.breach`) thì phá thông cả hàng một lần.
+
+## Va chạm với vật thể (V5.6)
+
+- Vật **chỉ là hình** (hàng rào, rơm, giếng, phuy, lốp, bao cát, cuộn cáp, cột điện, lúa, bụi cây) không nằm trong mô phỏng. `litter.ts` và `wires.ts` tự so với xe, lính, vụ nổ của khung hình rồi cho đổ; không lưu vào save, mở lại trận thì đứng lại như cũ.
+- Cách hỏng nằm trong `FATES` (`litter.ts`): `under` là bị đè, `fire` là bị nổ; thiếu dòng nào là vật đó chịu được thứ đó. Mảnh văng và tiếng kêu theo `Debris`, ở `smash()` trong `effects.ts` và `audio.ts`.
+- So bằng `covers(a,p)` (`arsenal.ts`): chân đế thật của thân xe, không phải vòng tròn. Lính vượt rào thì chỉ làm sập khúc rào đi qua.
+- Vật **chắn đường** (cây non, trạm gác) nằm trong `landscape.ts` (`crush`, `outposts`): thay đổi được lưu như nhà và cây. Trạm gác vẽ bằng vật liệu nhớ qua sương mù như nhà cửa.
 
 ## Tầm nhìn
 
@@ -152,7 +164,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Thêm trường vào `Actor`: đặt giá trị mặc định trong `laterState()` (`combat.ts`). Thêm trường vào `Battle`: đưa vào `plain` hoặc cả `freeze` lẫn `thaw`.
 - Cờ `whole` (V4.2): trận lưu trước đó còn tính nhà đang xây bằng 20% máu, `thaw` tự cộng phần thiếu.
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
-- `EDITION` (`campaign.ts`, đang là 14) là số của trận mới; `OLDEST` (13) là số cũ nhất còn mở được, nhỏ hơn thì bị bỏ. Đổi bản đồ thì tăng `EDITION` và giữ cách dựng cũ; chỉ tăng `OLDEST` khi trận cũ thật sự không chơi tiếp được (đổi đơn vị).
+- `EDITION` (`campaign.ts`, đang là 15) là số của trận mới; `OLDEST` (13) là số cũ nhất còn mở được, nhỏ hơn thì bị bỏ. Đổi bản đồ thì tăng `EDITION` và giữ cách dựng cũ; chỉ tăng `OLDEST` khi trận cũ thật sự không chơi tiếp được (đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.
 
 **`picture.ts` – mức hình ảnh (`ql2.awaken.picture.v1`)**: lựa chọn của người chơi và mức máy tự dò được.

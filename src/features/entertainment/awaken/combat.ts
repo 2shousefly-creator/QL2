@@ -22,7 +22,7 @@ type Cast = Point & { end: number; radius: number };
 export type Kit = { turn: number; reload: number; kick: number; fired: number; target: Actor | null };
 // A charge in the ground, in the water or stuck to something. One with a fuse
 // goes off by itself.
-export type Mine = Point & { side: Side; owner: Actor; born: number; blown: number; work: Charge; damage: number; fuse?: number; on?: Actor; seen?: number };
+export type Mine = Point & { side: Side; owner: Actor; born: number; blown: number; work: Charge; damage: number; fuse?: number; on?: Actor; rock?: true; seen?: number };
 // Where a beam ends, drawn until it goes out.
 export type Ray = Point & { y: number; until: number; foe: Actor | null };
 const MISSILE_LIFE = 8;
@@ -144,7 +144,7 @@ export const laterState = (kind: Kind, s: Profile) => ({
   // How much bigger than its kind it was built.
   elite: 1, giant: 1, sealed: false, guest: false,
   // Charges it carries, the time until the next one, and where they are to go.
-  mines: CHARGES[kind]?.count ?? 0, refill: 0, digs: [] as (Point & { on?: Actor })[], digging: 0,
+  mines: CHARGES[kind]?.count ?? 0, refill: 0, digs: [] as (Point & { on?: Actor; rock?: true })[], digging: 0,
 });
 export type CombatState = ReturnType<typeof combatState>;
 // Some are more than their kind. Their profile follows from it.
@@ -668,6 +668,9 @@ export function might({gun,source:{spec}}: Pick<Shot, 'gun' | 'source'>): readon
   if (spec.size) return LIGHT_SHELL;
   return spec.tier < 2 ? null : spec.tier < 3 && (spec.group === 1 || spec.group === 2) ? LIGHT_SHELL : SHELL;
 }
+// How far a charge set against a boulder brings down everything of its kind:
+// one of them opens a gap that a row of rocks has kept closed.
+const BREACH = 6.5;
 // It counts as a hit within this part of the reach of the blast.
 const TOUCH = .55;
 function shake(b: Battle, s: Shot) {
@@ -786,6 +789,7 @@ function blast(b: Battle, m: Mine) {
   const {work} = m, y = m.work.wet ? .1 : .25+b.field.height(m.x,m.z);
   m.blown = b.time;
   if (!work.wet) b.land.batter(m,1+work.radius*.5,...BOMB,b.time);
+  if (m.rock) b.land.breach(m,BREACH,b.time);
   b.effects.push({ type:'impact', x:m.x, y, z:m.z, gun:'mine', side:m.side, size:work.radius, force:work.wet ? undefined : BOMB[0], wet:work.wet, on:m.on?.spec.group });
   for (const u of b.actors) {
     if (u.side === m.side || !alive(u) || u.spec.air || work.wet && !afloat(u.kind)) continue;
@@ -796,12 +800,12 @@ function blast(b: Battle, m: Mine) {
   }
 }
 // Puts a charge down, or on something.
-export function plant(b: Battle, a: Actor, p: Point & { on?: Actor }) {
+export function plant(b: Battle, a: Actor, p: Point & { on?: Actor; rock?: true }) {
   const work = CHARGES[a.kind]!;
   a.mines--;
   // Research on the weapon goes into the charges as well.
   const damage = work.damage*(1+a.fury)*a.spec.damage/b.standard(a.kind).damage;
-  b.mines.push({ x:p.x, z:p.z, side:a.side, owner:a, born:b.time, blown:0, work, damage, on:p.on, fuse:p.on || !work.waits ? b.time+FUSE : undefined });
+  b.mines.push({ x:p.x, z:p.z, side:a.side, owner:a, born:b.time, blown:0, work, damage, on:p.on, rock:p.rock, fuse:p.on || p.rock || !work.waits ? b.time+FUSE : undefined });
   if (overt(a)) b.effects.push({ type:'plant', x:p.x, z:p.z, y:.1+b.field.height(p.x,p.z), size:1, side:a.side, wet:work.wet, open:true });
 }
 

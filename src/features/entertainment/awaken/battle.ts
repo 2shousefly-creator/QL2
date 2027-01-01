@@ -888,12 +888,20 @@ export class Battle {
   }
 
   // Whoever of a group still has a charge to spare takes it to a place, or to
-  // the hostile vehicle or building that stands there.
+  // the hostile vehicle or building that stands there. Set against a boulder it
+  // goes off by itself and opens the way.
   charge(units: Actor[], point: Point, on: Actor | null = null) {
-    const crew = units.filter(a => CHARGES[a.kind] && !a.side && alive(a) && !hooked(a));
-    const spare = crew.filter(u => u.mines > u.digs.length && (on ? !CHARGES[u.kind]!.wet : CHARGES[u.kind]!.waits));
-    if (!spare.length) return crew.some(u => u.mines > u.digs.length) ? on ? 'Thủy lôi chỉ thả xuống nước' : 'Chọn xe hoặc công trình địch' : 'Đã hết, đang nạp thêm';
+    const crew = units.filter(a => CHARGES[a.kind] && !a.side && alive(a) && !hooked(a)), rock = on ? null : this.land.boulder(point);
+    const spare = crew.filter(u => u.mines > u.digs.length && (on || rock ? !CHARGES[u.kind]!.wet : CHARGES[u.kind]!.waits));
+    if (!spare.length) return crew.some(u => u.mines > u.digs.length) ? on ? 'Thủy lôi chỉ thả xuống nước' : 'Chọn xe, công trình địch hoặc tảng đá' : 'Đã hết, đang nạp thêm';
     if (on && (!on.spec.size && on.spec.group !== 1 && on.spec.group !== 2 || on.sealed)) return 'Chỉ gài được lên xe và công trình';
+    if (rock) {
+      const a = spare.map(u => [u,this.beside(u,rock)] as const).filter(([,p]) => p).sort(([u],[v]) => dist2(u,rock)-dist2(v,rock))[0];
+      if (!a) return 'Không tới được chỗ này';
+      if (this.mines.some(m => m.rock && !m.side && !m.blown && dist2(m,rock) < (rock.radius+2)**2) || this.actors.some(u => !u.side && u.digs.some(q => q.rock && dist2(q,rock) < (rock.radius+2)**2))) return 'Đã có ở đây';
+      this.assign(a[0],a[1]!);
+      return '';
+    }
     const p = { x:point.x, z:point.z }, close = (q: Point) => dist2(p,q) < world(.6)**2;
     const a = spare.filter(u => on || CHARGES[u.kind]!.wet === this.field.afloat(p.x,p.z) && this.paths.of(u.kind).open(p.x,p.z) && this.paths.of(u.kind).linked(p,u))
       .sort((u,v) => dist2(u,p)-dist2(v,p))[0];
@@ -902,7 +910,16 @@ export class Battle {
     this.assign(a,on ? { ...p, on } : p);
     return '';
   }
-  assign(a: Actor, p: Point & { on?: Actor }) {
+  // Where somebody puts a charge against a boulder: on his side of it.
+  beside(a: Actor, rock: Patch): (Point & { rock: true }) | null {
+    const ground = this.paths.of(a.kind), turn = heading(rock,a);
+    for (const off of [0,.6,-.6,1.2,-1.2,1.9,-1.9,Math.PI]) for (const gap of [1.3,2.2]) {
+      const p = { x:rock.x+Math.sin(turn+off)*(rock.radius+gap), z:rock.z+Math.cos(turn+off)*(rock.radius+gap) };
+      if (ground.open(p.x,p.z) && ground.linked(p,a)) return { ...p, rock:true };
+    }
+    return null;
+  }
+  assign(a: Actor, p: Point & { on?: Actor; rock?: true }) {
     if (!a.digs.length) {
       a.order = a.next = a.detour = a.target = a.board = a.duty = null;
       a.stance = 'free';
@@ -948,7 +965,7 @@ export class Battle {
     plant(this,a,on ? { x:on.x+Math.sin(turn)*far, z:on.z+Math.cos(turn)*far, on } : p);
     if (!a.side) this.updateVision();
     // Nobody waits next to a burning fuse.
-    if (!a.digs.length && (on || !work.waits)) this.scatter(a,p);
+    if (!a.digs.length && (on || p.rock || !work.waits)) this.scatter(a,p);
   }
   private scatter(a: Actor, p: Point) {
     const turn = heading(p,a), far = CHARGES[a.kind]!.radius+world(.6);

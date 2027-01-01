@@ -1,12 +1,12 @@
 # Đề xuất 34–69: bóng, nắng, cảnh vật, map mới, miền quê, bot
 
-**Người dùng đã duyệt toàn bộ.** Làm ba đợt, đợt nào xong kiểm tra rồi phát hành đợt đó:
+**Người dùng đã duyệt toàn bộ, đã vào game hết.** Làm ba đợt:
 
 | Đợt | Số | Bản | Tình trạng |
 |---|---|---|---|
 | 1 | 34–43, thêm bóng tiêm kích | V5.4 | xong |
 | 2 | 44–56 | V5.5 | xong |
-| 3 | 57–69 | V5.6 | chưa làm |
+| 3 | 57–69 | V5.6 | xong |
 
 Chốt lúc duyệt: 37, 41, 44, 51, 57–60 theo đề xuất mới dù đụng quyết định cũ. Số 56 theo đề xuất; **âm thanh nói chung người dùng sẽ yêu cầu làm riêng một lần sau**. **Ruộng nước: xe chạy chậm 20%, lính đi bình thường.**
 
@@ -50,12 +50,10 @@ Tất cả nằm trong `art/awaken/moi-truong/`:
 - `noi-dung/truyen.py`: toàn văn 17 màn. `noi-dung/noidung3.py`: lời của từng đề xuất, kèm nguồn.
 - `anh-map/`: ảnh toàn cảnh tám map.
 
-## Phải nhớ khi làm thật
+## Ghi lại từ lúc làm
 
 - Map mới và dãy núi mới đổi chỗ chặn đường nên phải tăng `EDITION`; trận đang lưu dở chơi tiếp trên bản cũ. Không đụng `SAGA`, không đổi khóa save.
-- Còn thiếu trong nháp: siêu vũ khí chưa làm sạt con đê, ra-đa chưa vẽ ruộng và đê, bot chưa biết gì về map mới.
 - Mặt đê tính là chỗ cao như gò (`sight.ts`). Ruộng đi qua được và xây nhà được.
 - Viền sẫm dưới gầm xe (`chan`) đã thử, không nhìn ra khác biệt, đã bỏ.
-- Bot hiện tại chơi thử 5–7 phút trên tám map: không kẹt, nhưng đứng trên gò giữa bản đồ chưa tới 2% thời gian và hay dồn vào một đường.
 - Quãng đường từ hai căn cứ tới trạm giữa và trạm phụ lệch nhau nhiều nhất 3 đơn vị (dưới 3%). Chưa đo tỉ lệ thắng.
 - Đo hiệu năng trên máy không có card đồ họa: số điểm ảnh nặng hơn bóng rất nhiều. Chưa đo trên điện thoại thật.

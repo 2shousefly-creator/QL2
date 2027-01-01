@@ -33,6 +33,13 @@ export type Wits = {
   patience: number;
   // Whether it uses the moment in which the player's army is away.
   counter: boolean;
+  // What it has learned to do with the ground, see lay.ts. One: guns go up the
+  // hills around its flags. Two: an army closes up in front of a bridge or a
+  // pass and goes through as one. Three: men lie in wait among the trees, and
+  // a road where an attack has failed is left alone for a while. Four: when it
+  // is the weaker one it meets the player at a narrow place. Five: it blasts a
+  // gap open to come from where nobody looks.
+  craft: number;
 };
 
 const mix = (a: number, b: number, t: number) => a+(b-a)*t;
@@ -50,5 +57,6 @@ export function witsOf({plan:{index,level}}: Battle): Wits {
     mercy: index < 14 ? 0 : .16+after(.14)*.2,
     alarm: index < 8 ? Infinity : mix(5.5,1.6,after(.08)),
     patience: mix(130,55,part), counter: index > 24,
+    craft: [3,8,13,19,29].filter(n => index >= n).length,
   };
 }

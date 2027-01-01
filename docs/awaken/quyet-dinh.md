@@ -230,6 +230,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Với thu nhập mới, bot **bớt đánh lẻ, dồn quân cho đòn lớn, thêm một xe nhặt hòm** (V4.6). Đo 16 trận bot mới đấu bot V4.5.2, đổi bên: quân ở phút 10 hơn 13%, thu nhập hơn 9%, mất quân ngang nhau. Người chơi ngồi yên thì bị hạ sau trung bình 12 phút (V4.5.2: 14,6; trước khi giảm thu nhập: 11,5; 10 màn, trận chưa xong tính là 20 phút). Đã thử và **bỏ**: lên cấp HQ sớm hơn, giảm quân để kịp xây xưởng (quân cuối trận chỉ còn khoảng 70% bot cũ).
 - Bot theo luật lộ diện mới (V5.0): bị bắn từ trong sương thì cử đủ quân hoặc máy bay tới chỗ kẻ vừa gây sát thương, không đủ sức thì lùi khỏi tầm bắn; gặp ổ phục kích lớn hơn dự tính thì rút về; pháo và xe tên lửa bắn trúng vài phát thì đổi chỗ khi người chơi có vũ khí đánh theo vùng. Hai màn đầu và màn thấp thì chưa biết các mẹo này. Đo 24 trận bot mới đấu bot cũ: thắng 6, thua 5, 13 trận chưa ngã ngũ, nên độ khó chung coi như không đổi.
 - Hạm đội địch gom đủ mạnh rồi ra khơi đánh cảng của người chơi (V4.6); chờ càng lâu càng liều, thường đi trước phút 10. Ở 12 trận biển bot mới chưa hơn bot cũ (quân cuối trận 5016 so với 5410, mất quân nhiều hơn vì chịu ra đánh). Trước đó, từ lúc bản đồ rộng ra, tàu địch nằm im trong cảng ở mọi bản đồ biển.
+- **Bot biết dùng địa hình** (V5.6, số 67–68), mở dần theo màn: leo gò gần cứ điểm và chỗ đang đánh (từ màn 4), dồn đủ đội rồi mới qua cầu, qua đèo (màn 9), phục kích trong rừng với bộ binh Kháng Chiến và tránh con đường vừa thua (màn 14), yếu thế thì lùi về giữ chỗ hẹp và gài mìn (màn 20), phá đá mở lối đánh sườn (màn 30). Vẫn chỉ biết những gì trinh sát của nó thấy.
 - Bot biết giữ cứ điểm đã chiếm: để người gác, có biến thì kéo quân về cứu nếu đủ sức giữ. Không bị động, không nhát đánh. Biết xây và giữ đủ điện.
 - Độ khó tăng **sau mỗi màn**: bot nhanh tay hơn, để ý nhanh hơn, tính toán giỏi hơn. Không tăng bằng cách cho thêm tiền hay chỉ số.
 - Phá HQ là thắng, nhưng được chơi tiếp để dọn nốt công trình.
@@ -262,7 +263,11 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.
 - Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.
 - Rễ cây cổ thụ phải cắm vào đất, có cỏ và mùn quanh gốc.
-- Map miền quê (nếu được duyệt): **ruộng phải là cánh đồng liền một khối** như ngoài đời, không rải từng mảnh lên bãi cỏ. Map mới phải công bằng cho hai phe và bot phải biết chơi.
+- **Bốn sơ đồ chiến thuật mới** (V5.6, số 57–60) thay bốn sơ đồ cũ ở 49 màn: Thảo Nguyên có làng giữa và hai gò nhìn xuống; Thung Lũng có hai khe mở, hai khe bị đá chặn; Hai Góc có hai gò hai bên trạm giữa; Sông Hẹp thêm cầu lớn ở giữa. Mọi thứ đối xứng, hai phe đi tới trạm như nhau.
+- **Map miền quê Việt Nam** (V5.6, số 61–66), 17 màn, truyện viết lại cho khớp: Đồng Ruộng, Con Đê, Bến Sông, Làng Ven Đồi. **Ruộng là cánh đồng liền một khối**, chạy tới mép đường, mương, chân làng; không rải từng mảnh lên bãi cỏ (bản nháp đầu bị chê vì vậy). Không cờ Việt Nam, không ngôi sao, không chữ trên cổng, mái.
+- **Ruộng thấy rõ nước thì xe chạy chậm 20%**, lính đi bình thường (V5.6). Ruộng lúa khô thì như cỏ.
+- **Đá chặn khe phá được** (V5.6): đạn lớn bắn nhiều phát, hoặc Đặc Công đặt Bộc Phá, Navy SEAL đặt C4 vào tảng đá thì một quả là thông cả khe.
+- **Mọi vật thể phản ứng như ngoài đời** (V5.6, người dùng yêu cầu): xe húc thì hàng rào gãy sập theo hướng xe, đống rơm bẹp, giếng vỡ; nổ gần thì phuy lật, lốp tung, bao cát sụp, cuộn cáp vỡ, rơm cháy; lính vượt rào làm sập khúc rào; cột điện đổ; cây non, bụi cây, lúa bị đè rạp xuống; trạm gác nổ thì sập. Có mảnh văng và tiếng riêng cho từng loại.
 
 ## Trailer
 
