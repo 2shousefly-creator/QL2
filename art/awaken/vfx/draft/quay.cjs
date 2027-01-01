@@ -27,7 +27,7 @@ const [,, out, pageName, only = 'all'] = process.argv, { PAGES } = require('./ca
 function setup() {
   const { cmd } = window, F = window.__field, b = cmd.b, R = F.renderer, WATER = 0, draw = R.render.bind(R), toTarget = () => R.getRenderTarget();
   cmd.paused = true; F.relax = () => {}; b.enemy.beat = () => {}; b.drops = b.drops; b.winner = null;
-  let clock = performance.now(); performance.now = () => clock;
+  let clock = performance.now(); performance.now = () => clock; window.CLOCK = ms => { clock += ms; }; window.DRAW = draw;
   let seed = 1; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   Math.random = rnd;
   for (const r of [b.recon]) { const old = r.begin?.bind(r); }

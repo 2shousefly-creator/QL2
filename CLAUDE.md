@@ -21,7 +21,7 @@
 | Làm đẹp cháy nổ, tên lửa, khói, ánh sáng, bố cục bản đồ | [docs/awaken/so-tay-hieu-ung.md](docs/awaken/so-tay-hieu-ung.md) |
 | Chơi thử, chụp ảnh, chụp chân dung đơn vị | [docs/awaken/choi-thu.md](docs/awaken/choi-thu.md) |
 | Sửa hoặc quay lại trailer | [docs/awaken/trailer.md](docs/awaken/trailer.md) |
-| Sửa hiệu ứng cho giống thật, 17 đề xuất (**chờ duyệt, đừng làm**) | [docs/awaken/de-xuat-vfx.md](docs/awaken/de-xuat-vfx.md) |
+| Sửa hiệu ứng, đạn, tên lửa cho giống thật, 33 đề xuất (**chờ duyệt đợt 2, đừng làm**) | [docs/awaken/de-xuat-vfx.md](docs/awaken/de-xuat-vfx.md) |
 | Bàn tiếp về đơn vị bậc 3 mới (**chưa duyệt, đừng làm**) | [docs/awaken/de-xuat-don-vi.md](docs/awaken/de-xuat-don-vi.md) |
 
 Hầu hết file `.ts` của Awaken có chú thích ở đầu và ngay trên từng phần khó, đọc trước khi sửa.
@@ -74,7 +74,7 @@ Bản đang chạy trên production: **V5.2.2** (chỉ tối ưu, không đổi 
 
 - Chưa kiểm tra được trên điện thoại thật và trên site thật; từ phiên cloud chỉ chơi được bản build cục bộ.
 - Chưa đo bằng trận mô phỏng xem nửa cuối chiến dịch khó lên bao nhiêu từ V5.1, khi bot có nhiều điểm hơn.
-- **17 đề xuất sửa hiệu ứng cho giống thật đã gửi, chờ người dùng duyệt.** Bản nháp và cách làm tiếp: `docs/awaken/de-xuat-vfx.md`.
+- **33 đề xuất sửa hiệu ứng cho giống thật.** Số 1–17 đã duyệt; số 18–33 (cỡ, nhòe, model, tốc độ, quỹ đạo của mọi thứ bắn ra) chờ duyệt. Người dùng dặn duyệt xong đợt 2 mới đưa cả hai vào game. Bản nháp và cách làm tiếp: `docs/awaken/de-xuat-vfx.md`.
 - Trailer: bản 2 (110 giây) đã gửi, chờ người dùng góp ý, nhất là phần âm thanh. Đồ nghề và cách quay: `docs/awaken/trailer.md`.
 - Đề xuất đơn vị bậc 3 mới cho hai phe đang **tạm dừng**, người dùng chưa duyệt. Đừng làm. Nội dung đã bàn: `docs/awaken/de-xuat-don-vi.md`.
 - Bot chỉ mua được xe bậc 3 khi có HQ 4, thường sau phút 10, nên ở trận ngắn người chơi ít gặp Scud-B hay Dark Eagle của địch.

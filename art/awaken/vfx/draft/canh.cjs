@@ -49,4 +49,8 @@ const N = {
 };
 
 S.xung = { zoom:Z(34), start:3, at:[1,2,4,8,14,20,30,45], set:`(cmd,b,F,put,p) => { const j = put('jammer',0,0,0,{hold:true}); j.nextSpecial = .01; j.noFire = false; put('bradley',1,-8,-3,{dummy:true,hp:1e6}); put('abrams',1,8.5,1,{dummy:true,hp:1e6}); put('marine',1,4,4.5,{dummy:true,hp:1e6}); window.jam = j; }`, each:`(i,b,F,job,p) => { if (i === 0) jam.nextSpecial = .01; }` };
+const bom = (side, far, o) => ({ zoom:Z(44), start:3, limit:900, at:[1], ...o, set:`(cmd,b,F,put,p) => { const a = put('super',${side},${-far},0,{hold:true}); a.armed = true; a.cooldown = 0; window.bird = a; }`,
+  each:`(i,b,F,job,p) => { if (i === 2) bird.cast = { x:p.x+${far ? 0 : 60}, z:p.z, end:b.time+10, radius:bird.spec.splash || 17 }; }` });
+Object.assign(S, { nukeup:bom(0,0,{ at:[20,90,140,190,230,270], dz:-8 }), nukedown:bom(0,60,{ at:[530,555,570,580,588,594], dz:-8 }), orbup:bom(1,0,{ at:[420,480,520,560,590], dz:-6 }), orbdown:bom(1,60,{ at:[530,560,580,590,596,600,606], dz:-8 }),
+  pack:{ zoom:Z(12), start:2, at:[1], set:`(cmd,b,F,put,p) => { const a = put('sapper',0,-4,2), c = put('seal',1,4,2), C = window.CH; }` } });
 exports.PAGES = { sea:{ m:22, f:'kc', sea:true, scenes:N }, snow:{ m:0, f:'kc', scenes:S }, desert:{ m:35, f:'kc', scenes:S }, plains:{ m:9, f:'kc', scenes:S } };
