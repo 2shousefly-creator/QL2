@@ -819,10 +819,18 @@ export class Enemy {
       return dist2(u,{ x:p.x+dx*t, z:p.z+dz*t }) < grip(u)**2;
     })));
   }
-  // Along the edge of the map, then in from the side.
+  // Along the edge of the map, then in from the side. As close to the edge as
+  // there is room for a whole column to pass: between the rocks out there it
+  // would only get stuck.
   private flank(a: Actor, home: Point, target: Point, n: number): Point[] {
-    const {b} = this, z = ((b.setup.seed+n)%2 ? -1 : 1)*(Z-6), ground = b.paths.of(a.kind);
-    return [{ x:home.x*.55, z },{ x:0, z },{ x:target.x*.8, z }].map(p => a.spec.air ? p : ground.snap(p,a)).filter((_,i) => i !== 1 || !a.spec.air);
+    const {b} = this, side = (b.setup.seed+n)%2 ? -1 : 1, ground = b.paths.of(a.kind);
+    const roomy = (p: Point) => ground.linked(p,a) && [0,1,2,3,4,5,6,7,8].every(k => ground.open(p.x+(k && Math.cos(k*Math.PI/4)*5),p.z+(k && Math.sin(k*Math.PI/4)*5)));
+    return [home.x*.55,0,target.x*.8].flatMap((x,i) => {
+      const edge = { x, z:side*(Z-6) };
+      if (a.spec.air) return i === 1 ? [] : [edge];
+      for (let d=0;d<18;d+=2) for (const u of [0,8,-8,16,-16]) { const p = { x:x+u, z:side*(Z-6-d) }; if (roomy(p)) return [p]; }
+      return i === 1 ? [] : [ground.snap(edge,a)];
+    });
   }
 
   // Which way of attacking comes next. The choice widens from mission to

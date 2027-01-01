@@ -4,7 +4,7 @@ import { layouts } from '@aw/fields';
 let s = 1; Math.random = () => { s = (s+0x6D2B79F5)>>>0; let t = s; t = Math.imul(t^t>>>15,t|1); t ^= t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
 const [,,layout,biome,faction,level,minutes,...seeds] = process.argv, g: any = globalThis;
 // DAO=1: phía 0 sang ngồi phía đông. Map đối xứng qua tâm nên chỉ cần đảo thứ tự.
-if (process.env.DAO === '1') { const l: any = (layouts as any)[layout]; l.homes = [...l.homes].reverse(); l.lanes = l.lanes.map((w: any) => [...w].reverse()).reverse(); l.sites = [l.sites[0],...l.sites.slice(1).reverse()]; }
+if (process.env.DAO === '1') { const l: any = (layouts as any)[layout]; l.homes = [...l.homes].reverse(); if (l.lanes) l.lanes = l.lanes.map((w: any) => [...w].reverse()).reverse(); l.sites = [l.sites[0],...l.sites.slice(1).reverse()]; }
 for (const so of seeds.map(Number)) { const cap = !!process.env.CAP, seed = cap ? so>>1 : so;
   s = seed*7919; g.__brain = [0,0];
   const flip = so%2 === 1; g.__plan = { layout, biome, goal:raze, style:['steady','rush','air','turtle'][seed%4], star:undefined, gear:undefined, raid:false, loose:false, flip, seed:60013+seed*613 };

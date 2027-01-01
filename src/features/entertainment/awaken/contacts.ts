@@ -241,7 +241,7 @@ export class Contacts {
       if (a.next && !ground.passable(a,a.next)) a.next = null;
       if (a.detour && !ground.passable(a,a.detour)) a.detour = null;
       if (!ground.open(a.x,a.z) || this.buildings.some(b =>
-        intersect(a.box,b.box,a.x-b.x,a.z-b.z,this.delta,0))) {
+        intersect(a.box,b.box,a.x-b.x,a.z-b.z,this.delta,0)) || ground.closed && this.buildings.some(b => dist2(a,b) < 15**2) && ground.pocket(a)) {
         const p = this.exit(a,actors,ground);
         a.oldX = a.x = p.x;
         a.oldZ = a.z = p.z;
@@ -255,7 +255,8 @@ export class Contacts {
   private exit(a: Actor, actors: Actor[], ground: Ground) {
     const p = { x:0, z:0 };
     // Search the nearby perimeter first. Each assigned destination becomes
-    // occupied before the next soldier is moved, even for a packed squad.
+    // occupied before the next soldier is moved, even for a packed squad. A gap
+    // between buildings that leads nowhere is no place to end up in.
     for (let r=1; r<=2*Math.max(X,Z); r++) {
       let best: Point | undefined, score=Infinity;
       for (let d=-r;d<=r;d++) for (let edge=0;edge<4;edge++) {
@@ -263,7 +264,7 @@ export class Contacts {
         p.z = Math.floor(a.z)+.5+(edge===2 ? -r : edge===3 ? r : d);
         const cost = (a.x-p.x)**2 + (a.z-p.z)**2;
         if (cost >= score || Math.abs(p.x)>X-1 || Math.abs(p.z)>Z-1 || !ground.open(p.x,p.z)) continue;
-        if (this.vacant(actors,p,a.box,0,a)) { best={...p}; score=cost; }
+        if (this.vacant(actors,p,a.box,0,a) && !ground.pocket(p)) { best={...p}; score=cost; }
       }
       if (best) return best;
     }
@@ -273,7 +274,9 @@ export class Contacts {
   private shift(a: Actor, dx: number, dz: number, paths: Paths) {
     const x = clamp(a.x+dx,-X+1.1,X-1.1), z = clamp(a.z+dz,-Z+1.1,Z-1.1);
     const ground = paths.of(a.kind);
-    if (a.spec.air || ground.open(x,z)) { a.x=x; a.z=z; }
+    // Nobody slips through between two corners that touch. What lies behind may
+    // have no other way out, and no route ever leads back through there.
+    if (a.spec.air || ground.open(x,z) && (ground.open(x,a.z) || ground.open(a.x,z) || !ground.open(a.x,a.z))) { a.x=x; a.z=z; }
     else if (ground.open(x,a.z)) a.x=x;
     else if (ground.open(a.x,z)) a.z=z;
     else { a.navigateAt=0; return false; }

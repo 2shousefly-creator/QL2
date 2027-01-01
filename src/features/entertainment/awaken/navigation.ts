@@ -165,6 +165,18 @@ export class Ground {
 
   open(x: number, z: number) { return this.solid[cell(x, z)] !== SOLID; }
 
+  // Whether buildings have shut a place in: it is small and has no way out.
+  pocket(p: Point, limit = 240) {
+    const {solid,terrain} = this, seen = new Set([cell(p.x,p.z)]);
+    let walled = false;
+    for (const i of seen) for (let d=0;d<4;d++) {
+      const j = i+AROUND[d];
+      if (solid[j] === SOLID) walled ||= terrain[j] !== SOLID;
+      else if (seen.add(j).size > limit) return false;
+    }
+    return walled;
+  }
+
   private nearest(p: Point) {
     const i = cell(p.x, p.z);
     if (this.solid[i] !== SOLID) return i;

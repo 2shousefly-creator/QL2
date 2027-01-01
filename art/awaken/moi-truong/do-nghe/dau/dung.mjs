@@ -37,6 +37,8 @@ const patch = { name:'patch', setup(b) {
     return { contents:t, loader:'ts' }; });
   b.onLoad({ filter:/awaken\/combat\.ts$/ },a => ({ contents:must(fs.readFileSync(a.path,'utf8'),'if (side && !unit.guardPost) b.enemy.hit(unit,source);','if (!unit.guardPost && side < 2) (side ? b.enemy : (b as any).enemy0)?.hit(unit,source);'), loader:'ts' }));
   b.onLoad({ filter:/awaken\/campaign\.ts$/ },a => ({ contents:must(fs.readFileSync(a.path,'utf8'),'return layout ? { ...plan, layout, biome:biome! } : plan;','return { ...(layout ? { ...plan, layout, biome:biome! } : plan), ...(globalThis as any).__plan };'), loader:'ts' }));
+  // DAO=1: phía 0 ngồi phía đông thì đường suy ra từ cầu cũng phải đi ngược lại.
+  b.onLoad({ filter:/awaken\/fields\.ts$/ },a => ({ contents:must(fs.readFileSync(a.path,'utf8'),'this.crossings.map(c => [this.fork(0,c),{x:c.x-6.5,z:c.z},{x:c.x+6.5,z:c.z},this.fork(1,c)]);',"(process.env.DAO === '1' ? [...this.crossings].reverse() : this.crossings).map(c => { const k = process.env.DAO === '1' ? -6.5 : 6.5; return [this.fork(0,c),{x:c.x-k,z:c.z},{x:c.x+k,z:c.z},this.fork(1,c)]; });"), loader:'ts' }));
   b.onResolve({ filter:/^@aw\// },a => ({ path:ext(BASE+'/'+a.path.slice(4)) }));
 } };
 // Những file ngoài bộ não mà dùng đồ của bộ não (intel, enemy...) thì lấy bộ não phía 1.
