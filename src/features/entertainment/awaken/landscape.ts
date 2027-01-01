@@ -14,7 +14,8 @@ export type Grove = {
 // How far a tree of its own has grown. A foundation clears a young one away.
 // One that is tall or ancient stands in the way of any building.
 export const YOUNG = 0, GROWN = 1, ANCIENT = 2;
-export type Tree = Point & { age: number; size: number };
+// `look` is the sprite of one that the map was drawn with.
+export type Tree = Point & { age: number; size: number; look?: string };
 
 // Something heavy fire brings down: a tree in the open, a loose rock or a
 // ruin. `wear` counts up to one with every hit. It fell or grew back `at`.
@@ -45,8 +46,8 @@ export class Landscape {
   readonly ridges: Ridge[];
   readonly rocks: readonly Ridge[];
   readonly groves: Grove[] = [];
-  // Trees out in the open, alone or up to three together. They offer no
-  // cover. Vehicles go round them.
+  // Trees out in the open, alone or in small clumps. They offer no cover.
+  // Vehicles go round them.
   readonly trees: Tree[] = [];
   readonly flora: readonly Tree[];
   readonly ruins: Ruin[];
@@ -108,6 +109,14 @@ export class Landscape {
       });
     }
     this.scatter(seed(start*7+61));
+    // Those the map has in places of its own: palms along a canal, a banyan at
+    // the gate of a village, fruit trees in the yards.
+    for (const t of field.stands) {
+      const giant = t.look.startsWith('elder');
+      if (!field.clear(t,giant ? 2.2 : 1.1) || this.walls.some(w => dist2(w,t) < (w.radius+(giant ? 2 : 1.1))**2)) continue;
+      for (let i=this.trees.length-1;i>=0;i--) if (dist2(this.trees[i],t) < (giant ? 49 : 9)) this.trees.splice(i,1);
+      this.trees.push({ x:t.x, z:t.z, age:giant ? ANCIENT : GROWN, size:t.size, look:t.look });
+    }
     this.rocks = [...this.ridges];
     this.flora = [...this.trees];
     let id = 0;
@@ -134,15 +143,20 @@ export class Landscape {
     };
     for (let i=0;i<LOOKS[field.biome].flora.solo*3.6;i++) {
       const p: Patch = { x:(rand()*2-1)*(X-5), z:(rand()*2-1)*(Z-5), radius:1.9 };
-      const n = 1+Math.floor(rand()*3), turn = rand()*6.283, luck = rand();
+      // Either a clump of four to eight or, much less often, one by itself.
+      const n = !field.fresh ? 1+Math.floor(rand()*3) : rand() < .42 ? 4+Math.floor(rand()*5) : 1, turn = rand()*6.283, luck = rand();
       if (field.blocked(p,1.2,.6) || this.nearRidge(p,4.6) || field.ploughed(p,3)) continue;
-      const lush = Math.max(0,1-shelter(p)/26)*.75+.25*(.5+.5*Math.sin(p.x*.047+a)*Math.cos(p.z*.066+b)), gap = 5.6+24*(1-lush)**1.5;
+      const lush = Math.max(0,1-shelter(p)/26)*.75+.25*(.5+.5*Math.sin(p.x*.047+a)*Math.cos(p.z*.066+b)), gap = (5.6+24*(1-lush)**1.5)*(field.fresh ? 2 : 1);
       if (luck > .05+lush*1.05 || spots.some(s => dist2(s,p) < Math.min(s.gap,gap)**2) ||
           this.groves.some(g => g.patches.some(q => dist2(q,p) < (q.radius+4.6)**2))) continue;
+      if (field.fresh && n === 1 && rand() < .72) continue;
       spots.push({ ...p, gap });
       for (let j=0;j<n;j++) {
-        const d = j ? 1.5+rand()*.5 : 0, a = turn+j*2.3;
-        this.trees.push({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d, age:YOUNG, size:1 });
+        const d = field.fresh ? Math.sqrt(j)*(1.7+rand()*.9) : j ? 1.5+rand()*.5 : 0, a = turn+j*(field.fresh ? 2.4 : 2.3);
+        const q = { x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d, radius:1 };
+        if (field.fresh && j && (field.blocked(q,.6,.6) || this.nearRidge(q,2))) continue;
+        // The one in the middle has stood there longest.
+        this.trees.push({ x:q.x, z:q.z, age:field.fresh && !j && n > 1 ? GROWN : YOUNG, size:1 });
       }
     }
     this.mature();
@@ -161,10 +175,10 @@ export class Landscape {
         old.push(t);
         t.age = ANCIENT;
         t.size = .92+size*.3;
-      } else if (roll > .72 && !near(t,19)) {
+      } else if ((t.age === GROWN || roll > (field.fresh ? .88 : .72)) && !near(t,19)) {
         t.age = GROWN;
         t.size = 1.22+size*.26;
-      } else t.size = .72+size*.24;
+      } else { t.age = YOUNG; t.size = .72+size*.24; }
     }
   }
 

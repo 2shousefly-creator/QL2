@@ -29,7 +29,7 @@ export function useSure() {
   return [sure,() => setSure(true)] as const;
 }
 
-const climates: Record<Biome, typeof Trees> = { jungle: Trees, desert: Sun, snow: Snowflake, plains: Wheat };
+const climates: Record<Biome, typeof Trees> = { jungle: Trees, desert: Sun, snow: Snowflake, plains: Wheat, que: Wheat };
 const styles: Record<Style, typeof Zap> = { steady: Scale, rush: Zap, turtle: ShieldHalf, air: Plane };
 
 export function Medals({ bits, size = 16 }: { bits: number; size?: number }) {

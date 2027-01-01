@@ -29,6 +29,7 @@ const RUTS: Partial<Record<Kind, Rut>> = {
   xtc02:[TYRE,.51,.11,.64], pth152:[TYRE,.695,.145,1.44], jammer:[TYRE,.6,.13,1.26], scud:[TYRE,.756,.17,1.7], truck:[TYRE,.54,.09,.95],
   jltv:[TYRE,.5,.11,.71], himars:[TYRE,.795,.155,1.53], laser:[TYRE,.585,.105,1.03], c4isr:[TYRE,.6,.12,1.26], eagle:[TYRE,.69,.13,2.62],
 };
+export const tracked = (k: Kind) => RUTS[k]?.[0] === TRACK;
 const FEET: Rut = [BOOT,.105,.105,0], VAN: Rut = [TYRE,.5,.1,.7];
 
 // Colour at the bottom of a rut and of what it has pushed up beside it, and how
@@ -36,6 +37,7 @@ const FEET: Rut = [BOOT,.105,.105,0], VAN: Rut = [TYRE,.5,.1,.7];
 const TONES: Record<Biome, readonly [low: Rgb, high: Rgb, hide: number]> = {
   snow:[[.24,.315,.47],[.95,.98,1.03],.84],
   desert:[[.25,.135,.062],[.95,.7,.44],.76],
+  que:[[.05,.034,.019],[.25,.17,.095],.86],
   jungle:[[.05,.034,.019],[.25,.17,.095],.86],
   plains:[[.062,.042,.024],[.29,.2,.115],.86],
 };
@@ -166,7 +168,7 @@ export class Prints {
   }
 
   // How well the ground takes a print, not counting bare earth.
-  private yields(x: number, z: number) {
+  yields(x: number, z: number) {
     const {field} = this;
     if (!field.wet) return this.open ? 1 : 0;
     const bank = field.bank(x,z);

@@ -38,6 +38,7 @@ function terrainError(land: Landscape, x: number, z: number, ground: Ground = 'd
   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
   if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2 && (r.rank !== 'hill' || !land.levelled(x,z,half,.9)))) return 'Vướng vách núi';
   if (land.walls.some(r => distance(r) < (r.radius+.7)**2)) return 'Vướng đổ nát';
+  if (field.dykes.length && [-half,0,half].some(dx => [-half,0,half].some(dz => field.rampart(x+dx,z+dz) > 0))) return 'Vướng đê';
   if (field.mounds.some(m => distance(m) < m.reach**2 && [-half,0,half].some(dx => [-half,0,half].some(dz => field.height(x+dx,z+dz) > 0)))) return 'Vướng đồi';
   if (land.inForest(x,z,half)) return 'Vướng rừng';
   const tree = land.trees.find(t => t.age !== YOUNG && distance(t) < (t.age === ANCIENT ? 2 : 1.3)**2);

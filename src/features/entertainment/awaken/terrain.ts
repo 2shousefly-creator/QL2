@@ -6,7 +6,9 @@ import type { Ground } from './camouflage';
 import { detailed } from './rig';
 import type { Ruins } from './skins';
 import { timber, truss } from './scenery';
+import { PADDY, PADDY_HEAD, crops, farmland, levee, soilSheet } from './farmland';
 import { Litter } from './litter';
+import { Wires } from './wires';
 import { Kit, seed } from './mesh';
 import { SMALL, SOLID, isStone, plant, survey, type Card, type Nature, type Patch } from './nature';
 import { Foliage } from './foliage';
@@ -128,7 +130,7 @@ export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUn
 
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
-function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
+function floorMaterial(biome: Biome, nature: Nature, plan: HTMLCanvasElement, shared: Shared,
   {lush,lawn,dry,leaves,earth,thin,noon,shade,relief,lip,clump,rock}: Look['floor'], glow: Rgb) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
@@ -136,7 +138,7 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
   guide.onUpdate = () => { plan.width = 0; };
   const uniforms = {
       ...shared, guide:{value:guide}, field:{value:image(nature.field,true)},
-      track:{value:image(nature.track,true)}, grove:{value:image(nature.grove,true)},
+      track:{value:image(nature.track,true)}, grove:{value:image(nature.grove,true)}, ...crops(nature),
   };
   // Everything up to the light. Also what men in camouflage take on, see
   // camouflage.ts.
@@ -182,9 +184,13 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         float gloom=plan.b, leafy=(texture2D(noise,p/2.3).r-.5)*.34+(texture2D(noise,p/.83+.2).g-.5)*.2;
         gloom=mix(gloom,smoothstep(.34,.62,gloom+leafy*smoothstep(.1,.45,gloom)*(1.-smoothstep(.62,.95,gloom)))*.8,smoothstep(.16,.34,gloom));
         c*=${glsl(glow.map((v,i) => v*noon[i]) as unknown as Rgb)}*mix(vec3(1.),${glsl(shade)},min(.96,gloom*${SHADED}));`;
-  // Hills wear the same ground, broken open to the rock where it is steep.
-  const paint = (hill: boolean) => new T.ShaderMaterial({
-    defines: hill ? { HILL:'' } : {},
+  // Hills wear the same ground, broken open to the rock where it is steep. In the
+  // countryside they are earth all through. A dyke is a low green one, and
+  // fields lie on the ground as a sheet of their own.
+  const rural = biome === 'que';
+  const paint = (hill: boolean, kind?: 'DYKE' | 'PADDY') => new T.ShaderMaterial({
+    defines: { ...hill && { HILL:'' }, ...kind && { [kind]:'' } },
+    ...kind === 'PADDY' && { polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 },
     uniforms,
     vertexShader: fogVertex + `
       varying vec2 sheet;
@@ -192,7 +198,16 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         varying vec3 slant;
         varying float high;
       #endif
+      #ifdef PADDY
+        attribute vec4 lot;
+        attribute vec2 flow;
+        varying vec4 plot;
+        varying vec2 along;
+      #endif
       void main(){
+        #ifdef PADDY
+          plot=lot; along=flow;
+        #endif
         #ifdef HILL
           slant=normal;
           high=position.y;
@@ -203,6 +218,9 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
       }`,
     fragmentShader: fogFragment + `
       varying vec2 sheet;
+      #ifdef PADDY
+        ${PADDY_HEAD}
+      #endif
       #ifdef HILL
         varying vec3 slant;
         varying float high;
@@ -220,7 +238,7 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         ${turf}
         #ifdef HILL
           vec3 n=normalize(slant);
-          float sheer=smoothstep(.14,.34,1.-n.y+(close.g-.5)*.16+(tussock.r-.5)*.1);
+          float sheer=smoothstep(.14,.34,1.-n.y+(close.g-.5)*.16+(tussock.r-.5)*.1)${rural ? '*.18' : ''};
           vec3 rock=mix(texture2D(track,vec2(mapXZ.x,high*1.7)/4.3).rgb,texture2D(track,vec2(mapXZ.y,high*1.7)/4.3+.37).rgb,smoothstep(.35,.65,abs(n.x)));
           rock=mix(rock,vec3(dot(rock,vec3(.3333))),.5)*${glsl(rock)};
           float turn=smoothstep(.4,.6,abs(n.x)), up=high*1.25;
@@ -234,7 +252,16 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
           c=mix(c,mix(rock,c*.8,cling*.75),sheer);
           // The crest catches the sun before it breaks off.
           c*=1.+.3*sheer*smoothstep(${(MOUND_HEIGHT*.72).toFixed(2)},${MOUND_HEIGHT.toFixed(2)},high);
-          c*=.3+.7*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45);
+          float facing=clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45);
+          #ifdef DYKE
+            // Grass on either side, and the sun on one of them.
+            c*=mix(1.,(1.+.24*(texture2D(noise,mapXZ/vec2(1.7,3.1)).g-.5))*(.06+.94*facing),smoothstep(.02,.5,high));
+          #else
+            c*=.3+.7*facing;
+          #endif
+        #endif
+        #ifdef PADDY
+          ${PADDY}
         #endif
         ${bask}
         gl_FragColor=vec4(veil(c),1.);
@@ -242,7 +269,7 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
       }`,
   });
   const below = `vec2 sheet=vec2(mapXZ.x/${(EXTENT*2).toFixed(1)}+.5,.5-mapXZ.y/${(DEPTH*2).toFixed(1)});\n${turf}\n${bask}`;
-  return { flat:paint(false), hill:paint(true), ground:{ uniforms, paint:below } };
+  return { flat:paint(false), hill:paint(true), dyke:() => paint(true,'DYKE'), paddy:() => paint(false,'PADDY'), ground:{ uniforms, paint:below } };
 }
 
 // The raised ground of one hill. Its sides are rougher to look at than the
@@ -295,12 +322,12 @@ function complete<V>(work: Generator<void, V>): V {
 // Ruins take on the colour of the land: snow, sand or moss on whatever faces
 // the sky, thicker the longer nobody has touched it.
 const CAPS: Record<Biome, readonly [color: Rgb, amount: number]> = {
-  jungle:[[.16,.21,.07],.62], desert:[[.62,.44,.27],.6], snow:[[.82,.88,.95],.95], plains:[[.27,.27,.12],.42],
+  jungle:[[.16,.21,.07],.62], que:[[.2,.22,.08],0], desert:[[.62,.44,.27],.6], snow:[[.82,.88,.95],.95], plains:[[.27,.27,.12],.42],
 };
 function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogFade, light = 1) {
   const mat = cover(new T.MeshStandardMaterial({ map, color:new T.Color(light,light*.95,light*.9), metalness:.03, side:T.DoubleSide, shadowSide:T.BackSide }),mask,fade), veil = mat.onBeforeCompile, [cap,full] = CAPS[biome];
   // Nothing has had the time to settle on what has just been broken.
-  const amount = light < 1 ? full*.2 : full;
+  const amount = light < .7 ? full*.2 : full;
   mat.onBeforeCompile = (shader,renderer) => {
     veil.call(mat,shader,renderer);
     shader.vertexShader = 'varying float skyward;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>',
@@ -317,12 +344,22 @@ function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogF
 
 function water(shared: Shared, field: Field, look: Look['water'], stir: Stir) {
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
-  for (let i = 0; i <= DEPTH * 4; i++) {
+  for (const p of field.ponds) {
+    const first = pos.length/3, rim = 40;
+    pos.push(p.x,.031,p.z); uv.push(0,Math.min(p.wide,p.deep));
+    for (let i=0;i<=rim;i++) for (const k of [.72,1.14]) {
+      const a = i/rim*6.2832, x = p.x+Math.cos(a)*p.wide*k, z = p.z+Math.sin(a)*p.deep*k;
+      pos.push(x,.031,z); uv.push(0,-field.bank(x,z));
+    }
+    for (let i=0;i<rim;i++) { const a = first+1+i*2; indices.push(first,a+2,a,a,a+2,a+1,a+1,a+2,a+3); }
+  }
+  const head = pos.length/3;
+  if (field.crossings.length) for (let i = 0; i <= DEPTH * 4; i++) {
     const z = i / 2 - DEPTH, x = field.course(z), r = field.shore(z);
     pos.push(x-r, .031, z, x+r, .031, z);
     // Distance to either bank in world units.
     uv.push(-r, r, r, r);
-    const j = i * 2;
+    const j = head + i * 2;
     if (i) indices.push(j - 2, j, j - 1, j, j + 1, j - 1);
   }
   const geo = new T.BufferGeometry();
@@ -535,19 +572,23 @@ function bridge(m: Kit, {x:at,z,wide}: Crossing) {
 // posts share one geometry, but each needs its own line-of-sight check.
 function flagPost() {
   const m = new Kit();
-  m.tube(dark,0,.08,0,1.75,.16,12);
-  m.tube(sun,0,.17,0,1.53,.08,12);
-  m.tube(0x616463,0,.24,0,1.34,.09,12);
-  m.tube(slab,0,1.14,0,.44,2,6,.19);
-  m.tube(sun,0,2.22,0,.33,.28,8);
-  m.tube(dark,0,2.78,0,.068,1.17,7);
-  m.box(0xffc656,.52,3.06,0,1.04,.57,.07);
-  m.box(dark,.51,3.06,0,.19,.43,.08);
-  for (let k=0;k<12;k++) {
-    const angle=k*Math.PI/6;
-    m.box(k%2 ? sun : dark,Math.sin(angle)*1.65,.21,Math.cos(angle)*1.65,.51,.09,.18,angle);
+  // A ring of sandbags with a gap to walk in by, higher at the back.
+  const sack = [0xa89770,0x9b8a64,0xb3a37c,0x8f8060];
+  for (let ring=0;ring<2;ring++) for (let k=0;k<20;k++) {
+    const a = (k+ring*.5)*Math.PI/10, r = 1.72-ring*.06;
+    if (a < 2.75 || a > 3.6) m.shell(sack[(k*3+ring)%4],Math.sin(a)*r,.17+ring*.24,Math.cos(a)*r,.64,.34,.36,a,0,8);
   }
-  for (const d of [-1,1]) m.box(0x7c8756,d*.8,.59,0,.65,.58,.83);
+  for (let k=0;k<7;k++) { const a = .5+k*Math.PI/10; m.shell(sack[k%4],Math.sin(a)*1.62,.64,Math.cos(a)*1.62,.62,.3,.34,a,0,8); }
+  // A tarpaulin over half of it, ammunition, a radio, fuel and an aerial.
+  for (const [x,z] of [[-1,-.95],[.95,-.95],[-1,.1],[.95,.1]]) m.tube(0x5b452e,x,.72,z,.045,1.44,6);
+  m.box(0x56613c,0,1.44,-.72,2.2,.05,.72,0,-.32).box(0x667246,0,1.5,-.12,2.2,.05,.72,0,.18);
+  m.box(0x6a5232,-.72,.26,-.5,.62,.44,.42,.1).box(0x7c6440,-.68,.6,-.52,.5,.24,.36,-.15);
+  m.box(0x4c5638,.62,.28,-.55,.56,.5,.5,.2).box(0x2e352a,.62,.58,-.55,.34,.12,.3,.2);
+  m.tube(0x3f4a32,.95,.34,.72,.2,.62,10).tube(0x6b3a22,.55,.3,.95,.19,.56,10);
+  m.tube(0x8b8d88,-1.15,1.5,-.2,.028,3,5).box(0x8b8d88,-1.15,2.7,-.2,.5,.03,.03);
+  // A plain yellow pennant.
+  m.tube(0x4d3b28,1.28,1.85,.2,.065,3.7,7);
+  for (let k=0;k<8;k++) m.box(k%2 ? 0xf2bb4c : 0xffc656,1.28+.13+k*.17,3.42-k*.01,.2+Math.sin(k*.75)*.06,.19,.56-k*.055,.04,Math.sin(k*.75+.9)*.2);
   return m.geometry();
 }
 
@@ -591,6 +632,7 @@ export class Canyon {
   readonly hills: readonly T.BufferGeometry[];
   private readonly rubble: Rubble[] = [];
   readonly litter: Litter;
+  private readonly wires: Wires | null = null;
   // The cards of every tree and rock, and how everything looks right now.
   private readonly owned = new Map<object, number[]>();
   private readonly shown: { standing: boolean; wear: number }[];
@@ -609,7 +651,7 @@ export class Canyon {
     const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims, ...DAYLIGHT };
     DAYLIGHT.skyNoise.value = drift(this.noise);
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
-    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor,look.light.glow);
+    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(field.biome,nature,plan.sheet,shared,look.floor,look.light.glow);
     DAYLIGHT.guideMap.value = this.guide = floor.flat.uniforms.guide.value;
     DAYLIGHT.gloam.value.set(...look.floor.shade);
     this.track = floor.flat.uniforms.track.value;
@@ -626,10 +668,28 @@ export class Canyon {
       hill.customDepthMaterial = cast;
       scene.add(hill);
     }
+    if (field.soil) {
+      const paddy = floor.paddy();
+      paddy.uniforms.soilMap = { value:soilSheet(field.soil) };
+      scene.add(new T.Mesh(farmland(field,field.soil),paddy));
+    }
+    if (field.dykes.length) {
+      const paint = floor.dyke();
+      for (const geo of complete(levee(field))) {
+        const bank = new T.Mesh(geo,paint);
+        bank.castShadow = true;
+        bank.customDepthMaterial = cast;
+        scene.add(bank);
+      }
+    }
     for (const [kind,{geometry,map}] of ruins) {
       const paint = weathered(map,field.biome,this.mask,this.fog), dusty = weathered(map,field.biome,this.mask,this.fog,.6);
+      // No two houses are quite the same size and colour.
+      const coats = [paint,...[.84,1.14].map(light => weathered(map,field.biome,this.mask,this.fog,light))];
       for (const r of land.ruins) if (r.kind === kind) {
-        const mesh = new T.Mesh(geometry,paint);
+        const luck = Math.abs(Math.round(r.x*7+r.z*13)), mesh = new T.Mesh(geometry,coats[luck%coats.length]);
+        if (kind !== 'hulk') mesh.scale.set((luck%2 ? -1 : 1)*(.92+luck%5*.04),.9+luck%7*.035,.94+luck%3*.05);
+        if (field.biome === 'que' && kind === 'house') mesh.scale.multiplyScalar(.86+luck%6*.032);
         mesh.position.set(r.x,kind === 'hulk' ? SEA_LEVEL : .02,r.z);
         mesh.rotation.y = r.turn;
         mesh.castShadow = mesh.receiveShadow = true;
@@ -655,7 +715,8 @@ export class Canyon {
       scene.add(deck);
     }
     this.litter = new Litter(scene,finish,land);
-    this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
+    if (field.biome === 'plains' || field.biome === 'que') this.wires = new Wires(scene,finish,land);
+    this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.wet ? water(shared,field,look.water,stir) : null;
     this.plants = new Foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z),look.light.glow);
     cards.forEach((card,i) => {
       if (!card.of) return;
@@ -680,6 +741,7 @@ export class Canyon {
     this.follow(time);
     for (const heap of this.rubble) heap.update(time);
     this.litter.update(battle);
+    this.wires?.update(battle,time);
     this.settle(battle,time);
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;

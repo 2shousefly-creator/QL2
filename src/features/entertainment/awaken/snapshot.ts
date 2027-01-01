@@ -1,7 +1,7 @@
 import { GUARD, SPECS, type Point } from './arsenal';
 import { alive, demandOf, type Actor, type Battle, type Relay, type Setup, type Shot } from './battle';
 import type { Plot } from './enemy';
-import { EDITION, LENGTH } from './campaign';
+import { LENGTH, OLDEST } from './campaign';
 import { profile } from './career';
 import { laterState, letGo, outgrow, promote, sturdy } from './combat';
 
@@ -159,7 +159,7 @@ export function readMatch(): Saved | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null') as Saved | null;
     const setup = saved?.battle?.version === 1 ? saved.battle.setup : undefined, mission = setup?.mission;
-    return Number.isInteger(mission) && mission! >= 0 && (setup!.edition ?? 1) >= EDITION && mission! < LENGTH ? saved : null;
+    return Number.isInteger(mission) && mission! >= 0 && (setup!.edition ?? 1) >= OLDEST && mission! < LENGTH ? saved : null;
   } catch { return null; }
 }
 export function dropMatch() {

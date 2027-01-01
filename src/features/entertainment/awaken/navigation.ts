@@ -543,7 +543,7 @@ export class Paths {
   constructor(private land: Landscape) {
     const {field} = land, {banks,rim} = this;
     this.field = field;
-    this.high = field.mounds.length ? new Uint8Array(SIZE) : null;
+    this.high = field.mounds.length || field.dykes.length ? new Uint8Array(SIZE) : null;
     this.seeds = [...field.homes,...field.camps,...field.sites];
     const sea = field.sea && new Uint8Array(SIZE);
     for (let i = 0; i < SIZE; i++) {
@@ -615,6 +615,7 @@ export class Paths {
     this.craters = field.craters.length;
     this.steep = [];
     high.fill(0);
+    if (field.dykes.length) for (let i=0;i<SIZE;i++) if (field.height(cx(i),cz(i)) > MOUND_HEIGHT*.5) high[i] = 1;
     for (const m of field.mounds) {
       let slope = this.slopes.get(m);
       if (!slope || fresh.some(c => dist2(c,m) < (c.radius+m.reach+12)**2)) {
@@ -693,7 +694,7 @@ export class Paths {
   // On top of a hill, with solid ground all round.
   aloft(p: Point) {
     const {field} = this;
-    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
+    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || field.rampart(p.x,p.z) > MOUND_HEIGHT*.9 || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
   }
   // Those that are still whole.
   private get hills() { return this.field.mounds.filter(m => !m.broken); }

@@ -58,7 +58,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Màn có biển: xưởng ban đầu phải có đủ mặt nước trong vùng xây (`base()` trong `rules.ts`), không đủ thì đặt sát bờ. Dời căn cứ hay `moorings` thì đếm lại chỗ đặt Xưởng Đóng Tàu và Tháp Nổi.
 - Vùng xây của HQ là 2 ô quanh bốn phía (`RING`, `around()` trong `construction.ts`); `spec.zone` của HQ chỉ để báo là có vùng xây. `COURT` là khoảng 7×3 ô phía trước phải chừa trống lúc dàn quân đầu trận: khi đó `grid.ample` bật lên, cho đặt trong 19×19 ô quanh HQ nhưng cấm vào khoảng này.
 - Cây vẽ thành một lưới duy nhất, xếp theo chiều sâu; `Foliage.show()` chỉ vẽ đoạn đang nằm trong khung hình.
-- Đổi bản đồ là phải tăng `EDITION`.
+- Đổi bản đồ là phải tăng `EDITION`, và **giữ cách dựng cũ cho số cũ**: từ V5.5 `Field` nhận `edition`, trận lưu từ `OLDEST` (đang là 13) trở lên vẫn mở được và chơi tiếp trên đúng bản đồ của nó. Code mới nằm sau `this.fresh` (`edition > 13`). Xúc xắc của số cũ phải tung y hệt: sửa `fields.ts` hay `landscape.ts` xong thì dựng cả 200 màn bằng số cũ ở hai bản code rồi so từng ô.
+- Thứ chỉ là hình (cột điện `wires.ts`, hàng rào `litter.ts`, sân đất, thảm lá, đá) không nằm trong `EDITION`, trận cũ cũng thấy.
 
 ## Tầm nhìn
 
@@ -109,6 +110,9 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - **Ánh nắng chung** (`daylight.ts`): độ đậm của bóng (`SHADED`), bóng mây, bóng tán cây trên quân và nhà, mép nhòe của bóng máy bay. Mặt đất, cây, quân, nhà cùng đọc một bộ `DAYLIGHT`. Vật liệu mới đứng ngoài trời thì bọc bằng `shaded()`.
 - `landfall()` (`navigation.ts`) nhớ câu trả lời trong `shores`; địa hình hoặc công trình đổi là phải xóa (đang làm ở `rebuild` và `reform`).
 
+- **Bụi và khói của cảnh vật** ở `haze.ts`, chỉ chạy khi khói trong trận còn dưới 42% sức chứa, chia phần khi quá 12 xe cùng chạy. Khói súng, khói nổ vẫn ở `effects.ts`.
+- **Tiếng nền** ở `ambience.ts`: mọi tiếng tự tổng hợp thành đoạn lặp, không có file. `scene.ts` `listen()` gọi 5 lần một giây; ngừng gọi (tạm dừng, rời trận) thì tự tắt dần. Không được báo nguồn tiếng của địch đang khuất (`visible(a)`).
+
 ## Danh sách quân theo ô (slot)
 
 `ROSTER` có 16 ô mỗi phe, ô 15 là xe tên lửa đạn đạo (xe đặc biệt, bậc 3), nằm ngoài công thức sau. Bot và luật nhiệm vụ gọi quân theo số ô, đừng đổi chỗ trong `ROSTER`; danh sách cho người chơi xem dùng `LINEUP`. 15 ô đầu: `Math.floor(ô / 3)` là nhóm (lính, xe quân sự, xe đặc biệt, máy bay, tàu), `ô % 3 + 1` là bậc. Riêng `group` của ô 10 (tiêm kích) là 4, tàu là 6, công trình là 5.
@@ -148,7 +152,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Thêm trường vào `Actor`: đặt giá trị mặc định trong `laterState()` (`combat.ts`). Thêm trường vào `Battle`: đưa vào `plain` hoặc cả `freeze` lẫn `thaw`.
 - Cờ `whole` (V4.2): trận lưu trước đó còn tính nhà đang xây bằng 20% máu, `thaw` tự cộng phần thiếu.
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
-- `EDITION` (`campaign.ts`, đang là 13): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
+- `EDITION` (`campaign.ts`, đang là 14) là số của trận mới; `OLDEST` (13) là số cũ nhất còn mở được, nhỏ hơn thì bị bỏ. Đổi bản đồ thì tăng `EDITION` và giữ cách dựng cũ; chỉ tăng `OLDEST` khi trận cũ thật sự không chơi tiếp được (đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.
 
 **`picture.ts` – mức hình ảnh (`ql2.awaken.picture.v1`)**: lựa chọn của người chơi và mức máy tự dò được.

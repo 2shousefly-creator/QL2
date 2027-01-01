@@ -7,13 +7,15 @@ import { Birds } from './birds';
 import { Shipment } from './cargo';
 import { Stash } from './stash';
 import { LOOKS, type Look } from './biomes';
+import type { Engine, LandName, Source } from './ambience';
 import { Canyon } from './terrain';
 import { glimpse, grazed, rims } from './glimpse';
 import type { Nature } from './nature';
 import { Effects } from './effects';
 import { Scars } from './scars';
 import { Furrows } from './furrows';
-import { Prints } from './prints';
+import { Prints, tracked } from './prints';
+import { Haze } from './haze';
 import { sliding } from './shockwave';
 import { Squall } from './squall';
 import { Wasteland, smooth } from './wasteland';
@@ -180,6 +182,7 @@ export class Battlefield {
   private wasteland: Wasteland;
   private furrows: Furrows;
   private prints: Prints;
+  private haze: Haze;
   private squall: Squall;
   // Shock waves of a strike from orbit, by the moment they set out.
   private chilled = new Set<number>();
@@ -237,6 +240,7 @@ export class Battlefield {
     this.furrows = new Furrows(this.scene,this.landscape.track,this.landscape.shared,wound,land.field.biome,height);
     this.prints = new Prints(this.scene,land.field,this.landscape.guide,this.landscape.shared);
     this.vfx = new Effects(this.scene,soil,volumes,height,this.scars,PITCH,this.landscape.shared);
+    this.haze = new Haze(land.field,this.prints,this.vfx);
     this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
     this.wakes.surges(this.landscape.shared.noise);
     this.emphasis = new Emphasis(this.scene,lift);
@@ -526,6 +530,29 @@ export class Battlefield {
     if (a.ray || a.spec.wave) this.vfx.nozzles.set(a,place(0,0));
   }
 
+  // The land and every engine that runs near the middle of the screen, those a
+  // little way off included: one hears a tank before one sees it. What hides in
+  // the fog stays silent.
+  private heard = -9;
+  private listen(b: Battle, now: number) {
+    if (!this.audio.enabled || Math.abs(now-this.heard) < .2) return;
+    this.heard = now;
+    const v = this.view, {field} = b.land, wide = v.width/v.scale/2, deep = v.height/v.scale/2/SIN, near = clamp(v.scale/30,.55,1.1);
+    const sources: Source[] = [];
+    for (const a of b.actors) {
+      const {spec,kind} = a;
+      if (!spec.speed || !spec.group || a.hp <= 0 || !visible(a)) continue;
+      const ship = isShip(kind), rotor = spec.group === 3 && kind !== 'vuc2' && kind !== 'ac130', pace = Math.hypot(a.x-a.oldX,a.z-a.oldZ)/STEP;
+      if (spec.air && !rotor || !rotor && pace < .3) continue;
+      const u = (a.x-v.x)/wide, loud = clamp(1.3-Math.hypot(u,(a.z-v.z)/deep),0,1)**1.6*near*(rotor ? a.landed ? .5 : 1 : .7+.3*Math.min(1,pace/3));
+      if (loud < .03) continue;
+      const engine: Engine = ship ? 'ship' : rotor ? 'rotor' : tracked(kind) ? 'track' : 'wheel';
+      sources.push({ id:a.id, kind:engine, pan:u, loud, pitch:.9+(a.id%7)*.03+(rotor ? 0 : Math.min(.16,pace*.03)) });
+    }
+    const land: LandName = field.sea && field.biome !== 'snow' ? 'sea' : field.biome;
+    this.audio.surround(land,sources);
+  }
+
   private sound = (e: Impact) => this.audio.combat(e, (e.x - this.view.x) * this.view.scale / (this.view.width * .58));
 
   // The smoke of a superweapon fills the screen and costs far more than any
@@ -582,6 +609,7 @@ export class Battlefield {
     this.scars.update(now);
     this.furrows.update(now);
     this.prints.update(b,delay,v.scale);
+    this.haze.update(b,dt,v,a => this.stature(a));
     this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.seep(x,z,cold); });
     const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
     for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);
@@ -619,6 +647,8 @@ export class Battlefield {
     this.shipment?.draw(b,now,v,this.vfx);
     this.stash?.draw(b,now,v);
     this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
+    // While the game stands still nobody is heard.
+    if (dt > 0) this.listen(b,now);
     this.vfx.cataclysm.draw(now,v,this.reduced,this.renderer);
     const shake = this.reduced ? 0 : Math.max(this.vfx.shake,this.vfx.cataclysm.shake);
     v.shakeX = shake * Math.sin(now * 171);

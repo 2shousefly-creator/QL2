@@ -119,7 +119,7 @@ export class Rubble {
     this.split();
     const {ruin,place,spin,v,parts:{slabs,height}} = this, sin = Math.sin(ruin.turn), cos = Math.cos(ruin.turn), length = Math.hypot(push?.x ?? 0,push?.z ?? 0) || 1, rand = Math.random;
     // Away from the blast, as seen from the model.
-    const u = ((push?.x ?? 0)*cos-(push?.z ?? 0)*sin)/length, w = ((push?.x ?? 0)*sin+(push?.z ?? 0)*cos)/length;
+    const u = ((push?.x ?? 0)*cos-(push?.z ?? 0)*sin)/length*Math.sign(this.mesh.scale.x), w = ((push?.x ?? 0)*sin+(push?.z ?? 0)*cos)/length;
     for (const slab of slabs) {
       const {corners,x,y,z,rank,thin} = slab;
       if (rank > share || this.down.has(slab)) continue;
@@ -146,10 +146,10 @@ export class Rubble {
     yield;
     this.split();
     this.settle();
-    const {ruin} = this, place = this.place = this.place.slice(), sin = Math.sin(ruin.turn), cos = Math.cos(ruin.turn);
+    const {ruin,mesh:{scale}} = this, place = this.place = this.place.slice(), sin = Math.sin(ruin.turn), cos = Math.cos(ruin.turn);
     const spot = this.mesh.geometry.attributes.position as T.BufferAttribute;
     for (let i=0;i<spot.count;i+=3) {
-      const x = spot.getX(i), y = spot.getY(i), z = spot.getZ(i), u = ruin.x+x*cos+z*sin, v = ruin.z-x*sin+z*cos;
+      const x = spot.getX(i), y = spot.getY(i), z = spot.getZ(i), p = x*scale.x, q = z*scale.z, u = ruin.x+p*cos+q*sin, v = ruin.z-p*sin+q*cos;
       if (Math.hypot(u-at.x,v-at.z)+.3*Math.sin(u*5.3+v*3.1) > radius) continue;
       for (const j of [i+1,i+2]) {
         spot.setXYZ(j,x,y,z);

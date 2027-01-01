@@ -5,7 +5,7 @@
 | Đợt | Số | Bản | Tình trạng |
 |---|---|---|---|
 | 1 | 34–43, thêm bóng tiêm kích | V5.4 | xong |
-| 2 | 44–56 | V5.5 | chưa làm |
+| 2 | 44–56 | V5.5 | xong |
 | 3 | 57–69 | V5.6 | chưa làm |
 
 Chốt lúc duyệt: 37, 41, 44, 51, 57–60 theo đề xuất mới dù đụng quyết định cũ. Số 56 theo đề xuất; **âm thanh nói chung người dùng sẽ yêu cầu làm riêng một lần sau**. **Ruộng nước: xe chạy chậm 20%, lính đi bình thường.**

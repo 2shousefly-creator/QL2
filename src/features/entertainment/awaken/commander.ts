@@ -233,7 +233,7 @@ export class Commander {
   constructor(private audio: AudioBus, readonly refresh: () => void, setup: Setup, saved?: Saved) {
     this.b = new Battle(setup,saved?.battle);
     const {field} = this.b;
-    if (field.mounds.length) this.view.relief = (x,z) => field.height(x,z);
+    if (field.mounds.length || field.dykes.length) this.view.relief = (x,z) => field.height(x,z);
     if (saved) {
       const {x,z,zoom} = saved.view;
       Object.assign(this.view,{x,z,zoom});

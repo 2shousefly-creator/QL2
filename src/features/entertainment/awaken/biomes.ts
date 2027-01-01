@@ -49,6 +49,21 @@ export const LOOKS: Record<Biome, Look> = {
     radar: { ground:'#435229', road:'#8a7650', water:'#24525a', hill:'#77705f', wood:'#22381c' },
     flora: { crowns:[.16,.3,0], canopy:3, middle:2.2, edge:3.4, fringe:4.4, meadow:260, scrub:130, rocks:40, solo:460, rim:[.16,1] },
   },
+  // Rice country: the jungle's light over paler earth.
+  que: {
+    floor: { lush:[.42,.6,1.0], lawn:[[.58,.78,1.25],[.78,.96,1.45]], dry:[1.12,1,.86], leaves:[.5,.6,.64], earth:[[.42,.4,.42],[.66,.62,.62]],
+      thin:[1.04,.94,.82], noon:[1.5,1.44,1.32], shade:[.15,.2,.29], relief:.1, lip:.1, clump:.05, rock:[.92,.84,.72] },
+    water: { shallow:[.105,.1,.038], bed:[.013,.036,.022], far:[.008,.02,.008], sky:[.075,.12,.125], glint:[.8,.72,.5],
+      silt:[.022,.024,.01], foam:[.27,.28,.19], lap:.4 },
+    sea: { sand:[.42,.34,.2], shallow:[.07,.3,.27], deep:[.008,.062,.1] },
+    light: { sun:0xffdfb8, power:5.1, sky:0xaecbf5, ground:0x6b6c42, fill:.74, exposure:1, glow:[1.3,1.22,1.04] },
+    dome: [[1.5,1.12,.74],[.34,.56,.95],[.2,.24,.09]],
+    lift: .62,
+    soil: { dust:0xc2a27a, dirt:0x6d5230, scar:0x33241a },
+    wound: { earth:[.27,.165,.088], ash:[.014,.012,.01] },
+    radar: { ground:'#4b5a2c', road:'#9a8154', water:'#24525a', hill:'#6d7148', wood:'#22381c' },
+    flora: { crowns:[.3,.2,0], canopy:2.6, middle:3, edge:3, fringe:4, meadow:200, scrub:110, rocks:8, solo:260, rim:[0,.9] },
+  },
   desert: {
     floor: { lush:[.54,.47,.4], lawn:[[.63,.565,.49],[.78,.725,.65]], dry:[1.05,.93,.8], leaves:[.58,.53,.47], earth:[[.36,.28,.22],[.6,.48,.38]],
       thin:[.92,.82,.7], noon:[1.12,1.09,1.02], shade:[.24,.2,.27], relief:.13, lip:.16, clump:.05, rock:[1.05,.8,.58] },

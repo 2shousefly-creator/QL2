@@ -1,4 +1,5 @@
 import type { Impact } from './battle';
+import { Ambience, type LandName, type Source } from './ambience';
 
 // Length, pitch, level, noise, how fast the noise is damped (low = deep
 // rumble) and how quickly the sound fades.
@@ -42,6 +43,7 @@ export class AudioBus {
   private buffers = new Map<Sound, AudioBuffer>();
   private next = new Map<Sound, number>();
   private voices = 0;
+  private ambience?: Ambience;
 
   unlock(enabled: boolean) {
     this.enabled = enabled;
@@ -77,6 +79,12 @@ export class AudioBus {
     } catch { this.enabled = false; }
   }
 
+  // The land and the engines, for as long as somebody asks for them.
+  surround(land: LandName, sources: Source[]) {
+    if (!this.enabled || !this.ctx || !this.master) return;
+    (this.ambience ??= new Ambience(this.ctx,this.master)).tend(land,sources);
+  }
+
   private play(name: Sound, pan: number, volume = 1, pitch = 0, wait = 0) {
     const ctx = this.ctx, buffer = this.buffers.get(name);
     if (!this.enabled || !ctx || !buffer || !this.master || ctx.state !== 'running' ||
@@ -108,6 +116,7 @@ export class AudioBus {
   }
   combat(e: Impact, pan: number) {
     const {gun} = e, light = gun === 'burst';
+    if (e.type !== 'built' && e.type !== 'tag') this.ambience?.hush(light ? .5 : e.type === 'shot' && gun !== 'howitzer' && gun !== 'naval' ? .75 : 1);
     switch (e.type) {
       case 'built': this.ping(); return;
       // The engine of a ballistic missile takes hold, and one is about to land.
@@ -158,6 +167,7 @@ export class AudioBus {
     this.enabled = false;
     void this.ctx?.close().catch(() => {});
     this.ctx = undefined;
+    this.ambience = undefined;
     this.buffers.clear();
     this.next.clear();
   }

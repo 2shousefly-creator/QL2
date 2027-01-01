@@ -458,6 +458,8 @@ export class Effects {
   shake = 0;
   // Share of the dust that weak devices still draw.
   dust = 1;
+  // Dust in the air catches more of the sun than the ground it came from.
+  private readonly haze: number;
   // Pixels a metre, while a battlefield is drawn. On a turntable everything
   // has its true size.
   scale = 0;
@@ -466,6 +468,7 @@ export class Effects {
   readonly cataclysm: Cataclysm;
   constructor(scene: T.Object3D, private soil: Soil, sheet: T.Texture,
     private height: (x: number, z: number) => number, private scars: Scars | null = null, private tilt = PITCH, fog: Shared | null = null) {
+    this.haze = [16,8,0].reduce((c,shift) => { const v = soil.dust >> shift & 255; return c | Math.min(255,Math.round(v*[1.12,1.12,1.1][2-shift/8])) << shift; },0);
     this.volumes = new Volumes(scene,sheet);
     this.plumes = new Plumes(scene);
     this.sprites = new Sprites(scene);
@@ -519,6 +522,31 @@ export class Effects {
     this.base = 0;
     this.cloud('puff',x+(Math.random()-.5)*.2,y+.2,z,(.42+Math.random()*.14)*strength,2.5+Math.random()*.9,color,
       { growth:1.75*strength, opacity:.9, vx:.75+Math.random()*.3, vy:2.1+Math.random()*.5, vz:.1, drag:.2 });
+  }
+
+  // How much of all the smoke there can be is in the air.
+  get load() { return this.volumes.load; }
+  // Dust ploughed up behind a vehicle. It stays low, spreads and blows away.
+  trail(x: number, z: number, yaw: number, size: number, thick: number) {
+    this.base = this.height(x,z);
+    const rand = Math.random, out = .6+rand()*.5;
+    this.cloud('puff',x+(rand()-.5)*size*.8,.16*size,z+(rand()-.5)*size*.8,size*(.5+rand()*.22),1.3+rand()*.7,this.haze,
+      { growth:size*1.05, opacity:thick*(.6+rand()*.4), from:.2, vx:-Math.sin(yaw)*out+.45, vz:-Math.cos(yaw)*out+.1, vy:.24+rand()*.12, drag:1.1 });
+  }
+  // The air under a rotor rolls out over the ground and takes the dust along.
+  downwash(x: number, z: number, reach: number, thick: number) {
+    this.base = this.height(x,z);
+    const rand = Math.random, a = rand()*6.283, d = reach*(.55+rand()*.3);
+    this.cloud('puff',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,reach*.42,1+rand()*.5,this.haze,
+      { growth:reach*.75, opacity:thick*(.7+rand()*.5), from:.25, vx:Math.cos(a)*reach*1.5, vz:Math.sin(a)*reach*1.5, vy:.16, drag:1.5 });
+  }
+  // A thread of smoke: dark from a wreck that still smoulders, pale from a hearth.
+  wisp(x: number, y: number, z: number, dark: boolean) {
+    if (this.volumes.load > .5) return;
+    this.base = this.height(x,z);
+    const rand = Math.random;
+    this.cloud('puff',x+(rand()-.5)*.16,y,z+(rand()-.5)*.16,dark ? .5 : .34,dark ? 6.5 : 6,dark ? 0x2b2725 : 0xb9bcc0,
+      { growth:dark ? 2.6 : 1.9, opacity:dark ? .72 : .5, from:.25, vx:.8+rand()*.25, vy:1.15+rand()*.3, vz:.12, drag:.1 });
   }
 
   // Smoke out of ground that has not cooled down yet.
@@ -2844,12 +2872,9 @@ export class Effects {
           { growth:.6, opacity:.34*Math.min(1,.3+calm), vx:dz*out, vy:.12, vz:-dx*out, drag:1.5 });
       }
     }
-    // Rotor wash. Whatever flies on wings stirs nothing up.
-    if (a.spec.group === 3 && a.kind !== 'vuc2' && a.kind !== 'ac130' && room) {
-      const q = b.time*11+a.id, u = Math.cos(q), v = Math.sin(q), wet = b.field.afloat(x,z);
-      if (wet) this.emit(WAVE,x,.09,z,1,r*3.6,.8,0xe6f7ff,.24,.1);
-      else if (dusty) this.cloud('puff',x+u,.3,z+v,.6,.8,this.soil.dust,{ growth:1.2, opacity:.26, vx:u*3.4, vz:v*3.4, drag:1.6 });
-    }
+    // Rotor wash over water. Whatever flies on wings stirs nothing up. Dust is
+    // the business of `Haze`.
+    if (a.spec.group === 3 && a.kind !== 'vuc2' && a.kind !== 'ac130' && room && b.field.afloat(x,z)) this.emit(WAVE,x,.09,z,1,r*3.6,.8,0xe6f7ff,.24,.1);
     if (a.moving && floats && room) {
       const l = a.box.length, w = a.box.width, pace = Math.min(1,a.spec.speed/4.5);
       // The wake itself is part of the water. Only spray flies above it.
@@ -2858,7 +2883,6 @@ export class Effects {
       if (pace > .8 && r > .6) this.cloud('splash',x-dx*l,.05,z-dz*l,.55,.5,STEAM,{ opacity:.7 });
     } else if (ship && !a.hidden && Math.random() < .06) this.emit(WAVE,x,.08,z,a.box.length*1.3,1.6,1.6,0xe6f7ff,.2,.05);
     if (a.moving && !a.spec.air && !floats && r > .6 && room && dusty) {
-      this.cloud('puff',x-dx*r*1.1,.3,z-dz*r*1.1,.34+r*.2,.85,this.soil.dust,{ growth:.55+r*.55, opacity:.42, vx:-dx*.8, vy:.4, vz:-dz*.8 });
       // Wheels and tracks fling loose ground out behind them.
       const {loose} = this.soil;
       if (loose) for (const s of [-1,1]) this.lumps(x-dx*r*.95+dz*s*r*.6,.12,z-dz*r*.95-dx*s*r*.6,2,1.5,loose[0],loose[1],-dx*.9,-dz*.9);

@@ -71,9 +71,13 @@ export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_
 // ninth an enemy with a base lives by the rules of the player. The eleventh
 // scatters supplies to be found all over the field, and the twelfth has maps
 // a third larger, with nothing where it was before. The thirteenth brings
-// electricity, larger maps still and three objectives to every mission. A match is finished on the map and under the terms it was started on, whatever has
-// changed since.
-export const EDITION = 13;
+// electricity, larger maps still and three objectives to every mission. The
+// fourteenth has mountains and hills with a shape of their own, and villages.
+// A match is finished on the map and under the terms it was started on, whatever
+// has changed since.
+export const EDITION = 14;
+// The oldest edition a saved match can still be played on with.
+export const OLDEST = 13;
 export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
   if (edition > 7) return journeys[faction].missions[mission];
   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);
@@ -96,7 +100,7 @@ export function postsOf({goal,layout,gear}: MissionPlan): Posts | undefined {
     case 'final': return { n:3, where:'rear' };
   }
 }
-export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,m.seed,m.flip,edition > 2,postsOf(m));
+export const fieldOf = (m: MissionPlan, edition = EDITION) => new Field(m.layout,m.biome,m.seed,m.flip,edition,postsOf(m));
 
 export const clock = (n: number) => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 const within = (seconds: number) => seconds ? ` trong ${clock(seconds)}` : '';

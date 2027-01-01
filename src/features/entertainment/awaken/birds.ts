@@ -10,9 +10,10 @@ type Flock = { x: number; z: number; way: number; turn: number; pace: number; he
   birds: { x: number; z: number; y: number; beat: number; rate: number; rest: number; size: number }[] };
 const TAU = Math.PI*2;
 type Breed = { back: string; tip: string; belly: string; size: number; many: readonly [number, number]; every: readonly [number, number]; glide: number };
+const EGRETS: Breed = { back:'vec3(.9,.91,.86)', tip:'vec3(.82,.84,.8)', belly:'vec3(.95,.94,.88)', size:.98, many:[3,7], every:[24,50], glide:.3 };
 const BREEDS: Record<'sea' | Field['biome'], Breed> = {
   sea: { back:'vec3(.74,.79,.84)', tip:'vec3(.1,.11,.13)', belly:'vec3(.95)', size:.98, many:[3,8], every:[7,18], glide:.6 },
-  jungle: { back:'vec3(.9,.91,.86)', tip:'vec3(.82,.84,.8)', belly:'vec3(.95,.94,.88)', size:.98, many:[3,7], every:[24,50], glide:.3 },
+  jungle: EGRETS, que: EGRETS,
   plains: { back:'vec3(.06,.06,.075)', tip:'vec3(.03)', belly:'vec3(.09,.085,.09)', size:.76, many:[4,9], every:[26,55], glide:.25 },
   desert: { back:'vec3(.15,.1,.06)', tip:'vec3(.05,.04,.035)', belly:'vec3(.22,.15,.09)', size:1.2, many:[1,3], every:[26,55], glide:.92 },
   snow: { back:'vec3(.045,.05,.065)', tip:'vec3(.02)', belly:'vec3(.07,.07,.085)', size:.88, many:[2,5], every:[30,60], glide:.35 },
