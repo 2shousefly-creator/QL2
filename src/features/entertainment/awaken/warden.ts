@@ -31,6 +31,8 @@ export class Warden {
     const {b,posts,e} = this, {intel,hands,wits} = e, out = new Set<Actor>(), vital = b.goal.type === 'hold' || b.goal.type === 'final';
     for (const r of posts.keys()) if (r.owner !== 1) posts.delete(r);
     const flags = b.relays.filter(r => r.owner === 1), home = b.field.homes[1];
+    // Somebody who digs in out there holds the one in the middle with more men.
+    const creep = e.brain.opening === 'creep', centre = creep ? [...flags].sort((p,q) => Math.abs(dist2(p,home)-dist2(p,b.field.homes[0]))-Math.abs(dist2(q,home)-dist2(q,b.field.homes[0])))[0] : null;
     // Never more than a part of the army.
     let room = force(free)*(vital ? .75 : .4);
     const able = free.filter(a => a.spec.gun && !a.cast && a.spec.group !== 4 && !isShip(a.kind) && !a.digs.length);
@@ -67,7 +69,7 @@ export class Warden {
       }
       // Quiet. The cheapest of those who are here keep watch, and as many of
       // them as the player has made necessary.
-      const want = Math.min(room,Math.max(vital ? 420 : 150+wits.part*200,b.time-post.seen < 150 ? post.peak*.7 : 0)*(b.time < 240 ? .6 : 1));
+      const want = Math.min(room,(creep && r === centre ? 1.7 : 1)*Math.max((vital ? 420 : 150+wits.part*200)*e.brain.guard,b.time-post.seen < 150 ? post.peak*.7 : 0)*(b.time < 240 ? .6 : 1));
       let sum = 0;
       for (const a of [...post.men]) if (sum < want*1.25) sum += strength(a); else post.men.delete(a);
       for (const a of here.filter(a => !post.men.has(a) && !a.target && !a.spec.air).sort((p,q) => Number(isAA(p.kind))-Number(isAA(q.kind)) || p.spec.cost-q.spec.cost)) {

@@ -1,6 +1,6 @@
 import { BAYS, CELL, GUARD, drawOf, HQ_RESERVE, ROSTER, SITE_RADIUS, SPECS, clamp, dist2, isShip, type Base, type Kind, type Point, type Side, type Unit } from './arsenal';
 import { alive, visible, type Actor, type Battle, type Relay } from './battle';
-import { profile } from './career';
+import { gradeOf, profile } from './career';
 import { cast, raise } from './combat';
 import { snapBuilding } from './construction';
 import { station } from './aviation';
@@ -113,7 +113,8 @@ function neutral(b: Battle, site: Relay) {
 // Enemy troops and guns dug in around a post, facing the player. `clear` is
 // how much room whatever stands in the middle of it takes up.
 export function fortify(b: Battle, post: Point, list: Actor[], guns: number, troops = 0, boats = true, clear = 0, share = 1) {
-  const {level:index} = b.plan, units = ROSTER[b.factions[1]], home = b.field.homes[0];
+  // What stands there from the start grows a little slower than the campaign.
+  const index = (b.plan.level+gradeOf(b.plan.index))/2, units = ROSTER[b.factions[1]], home = b.field.homes[0];
   const level = 1+Math.floor((index+6)/12);
   const slots = tailor([0,1,4,0,6,3,5,1,9,2,8,7],b.plan,false).filter(i => SPECS[units[i]].hq <= level && !SPECS[units[i]].limit);
   const n = troops || Math.max(3,Math.round(clamp(4+Math.floor(index/5),4,12)*b.tempo.posts*share)), aim = Math.atan2(home.x-post.x,home.z-post.z);

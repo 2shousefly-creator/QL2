@@ -3,7 +3,8 @@ import type { Actor, Battle } from './battle';
 import type { Enemy } from './enemy';
 import { sieged } from './goals';
 import { tailor } from './lessons';
-import { guarded, press, prey } from './tide';
+import { guarded, prey } from './tide';
+import { dice } from './wits';
 
 // A siege. The enemy has no base that could be attacked instead: its troops
 // come over the edge of the map in waves and look for a way to the player's
@@ -28,15 +29,6 @@ const SEA: Record<string,Recipe> = {
   boats: { slots:[[12,4],[13,3],[14,1]], size:1, level:1 },
   wings: { slots:[[9,1]], size:.85, level:2 },
   mixed: { slots:[[12,3],[13,2],[9,3]], size:1, level:2 },
-};
-
-// The same throw every time, so that a match that is opened again goes on like
-// before.
-const dice = (seed: number, a: number, b = 0) => {
-  let n = Math.imul(seed|0,0x9e3779b1)^Math.imul(a+1,0x85ebca6b)^Math.imul(b+1,0xc2b2ae35);
-  n = Math.imul(n^n>>>15,0x2c1b3c6d);
-  n = Math.imul(n^n>>>12,0x297a2d39);
-  return ((n^n>>>15)>>>0)/2**32;
 };
 
 export type Door = Point & { side: 'Bắc' | 'Nam' | 'Đông' | 'Tây' };
@@ -71,23 +63,29 @@ function doorsOf(b: Battle, sea: boolean) {
 // Even late in the campaign the best of them need a few minutes to arrive, the
 // player starts from nothing as well.
 export const levelOf = (index: number, time: number) => 1+index/13*Math.min(1,.3+time/420)+time/60/Math.max(3.4,6-index*.06);
+// Somebody who attacks in strength waits longer for it.
+const heft = ({brain:{habits}}: Enemy) => habits.has('fist') ? 1.25 : habits.has('swarm') ? .88 : 1;
 const pauseOf = (b: Battle, e: Enemy, time: number) => {
-  const {plan,goal} = b, part = sieged(goal) ? Math.min(1,time/goal.seconds) : 0;
-  return Math.max(15,(50-plan.level*.3)*Math.sqrt(e.style.interval)*(1-.2*part));
+  const {goal} = b, part = sieged(goal) ? Math.min(1,time/goal.seconds) : 0;
+  return Math.max(15,(50-e.wits.grade*.3)*heft(e)*Math.sqrt(e.style.interval)*(1-.2*part));
 };
 
 // What a wave is made of and where it comes in.
 function draw(b: Battle, wave: number, at: number) {
-  const {level:i} = b.plan, {seed} = b.setup, e = b.enemy, level = levelOf(i,at/b.tempo.drag);
+  const {seed} = b.setup, e = b.enemy, i = e.wits.grade, {habits} = e.brain, level = levelOf((i+b.plan.level)/2,at/b.tempo.drag), units = ROSTER[b.factions[1]];
   const left = sieged(b.goal) ? b.goal.seconds-at : 0, final = left > 24 && left-pauseOf(b,e,at) < 26;
-  const all = final || i > 1 && wave%(i < 12 ? 6 : 5) === (i < 12 ? 5 : 4);
+  const all = final || wave%(i < 16 ? 6 : 5) === (i < 16 ? 5 : 4);
   const book: Record<string,Recipe> = b.paths.linked ? LAND : SEA;
   const deck = Object.values(book).filter(r => r.level <= level);
+  // What does well against the troops the player has been seen with comes more
+  // often, and so does what this commander likes.
+  const due = deck[(seed+wave*Math.max(1,deck.length-1))%deck.length];
+  const fits = (r: Recipe) => r.slots.reduce((n,[slot,weight]) => n+e.intel.answer(units[slot])*weight,0)/r.slots.reduce((n,s) => n+s[1],0)+(r === due ? .3 : 0)+(r === book.wings && habits.has('wings') || r === book.guns && habits.has('shell') || r === book.light && habits.has('wolves') ? .22 : 0)+dice(seed,wave,deck.indexOf(r)+60)*.3;
   // Every other wave of a lesson brings what the unit is best against.
   const prey = b.plan.star && wave%2 === 0 && b.paths.linked ? tailor([0,3,0,1,3,0],b.plan,false) : null;
-  const recipe: Recipe = prey && !final ? { slots:prey.map(slot => [slot,1] as const), size:1, level:1 } : all ? book.mixed : b.plan.style === 'air' && wave%2 && level >= 2 ? book.wings : deck[(seed+wave*Math.max(1,deck.length-1))%deck.length];
+  const recipe: Recipe = prey && !final ? { slots:prey.map(slot => [slot,1] as const), size:1, level:1 } : all ? book.mixed : b.plan.style === 'air' && wave%2 && level >= 2 ? book.wings : deck.map(r => [r,fits(r)] as const).sort((p,q) => q[1]-p[1])[0][0];
   const sea = !b.paths.linked, doors = doorsOf(b,sea);
-  const fronts = all ? i < 10 ? 2 : i < 24 ? 3 : 4 : 1+Number(i > 6 && wave%3 === 2)+Number(i > 20 && wave%2 === 1);
+  const fronts = all ? i < 16 ? 2 : i < 28 ? 3 : 4 : Math.max(1,1+Number(wave%3 === 2)+Number(i > 20 && wave%2 === 1)+Number(habits.has('swarm'))-Number(habits.has('fist')));
   const chosen: Door[] = [];
   // Never from the same side twice in a row.
   const sides = [...new Set(doors.map(d => d.side))];
@@ -147,12 +145,12 @@ function enter(b: Battle, kind: Unit, door: Door, n: number) {
 }
 
 export function besiege(e: Enemy) {
-  const {b,style} = e, i = b.plan.level, units = ROSTER[b.factions[1]], hq = b.hqs[0];
-  press(e);
+  const {b,style,brain:{habits}} = e, i = e.wits.grade, units = ROSTER[b.factions[1]], hq = b.hqs[0];
+  e.raiders.lead();
   if (!hq) return;
   const crowd = Math.min(150,46+i*1.5), full = b.armies[1].count > crowd;
   // Between the waves small quick parties go for whatever is held the least.
-  if (i > 5 && !full && b.time > e.nextSortie) {
+  if (!full && b.time > e.nextSortie) {
     const doors = doorsOf(b,!b.paths.linked), door = doors[Math.floor(dice(b.setup.seed,e.sorties,11)*doors.length)], party: Actor[] = [];
     const quick = b.paths.linked ? [units[3],units[3],units[i > 12 ? 9 : 0]] : [units[12],units[12],units[9]];
     if (door) for (let n = 0; n < 2+Math.floor(i/20); n++) {
@@ -168,20 +166,26 @@ export function besiege(e: Enemy) {
   if (full) { e.nextWave = b.time+5; return; }
   const {wave} = e, {all,final,recipe,level,doors} = draw(b,wave,e.nextWave);
   if (!doors.length) { e.nextWave = b.time+20; return; }
-  const budget = (3.8+i*.085+wave*(.55+i*.0048)*Math.sqrt(style.interval))*b.tempo.waves*Math.sqrt(style.size)*recipe.size*(all ? 1.35 : 1);
+  // Columns that keep together and help each other need fewer men.
+  const budget = (3.8+i*.085+wave*(.55+i*.0048)*Math.sqrt(style.interval))*b.tempo.waves*Math.sqrt(style.size)*recipe.size*(all ? 1.35 : heft(e))*(1-.16*e.wits.part);
   const list = muster(e,recipe,budget,level);
   // The heaviest of all leads a general assault late in the campaign.
   const boss = units[!b.paths.linked ? 14 : b.plan.style === 'air' ? 11 : 8];
   if (all && level >= 4 && i > 18 && !b.count(1,boss)) list.unshift(boss);
-  const columns: Actor[][] = doors.map(() => []);
+  const columns: Actor[][] = doors.map(() => []), lot: Actor[] = [];
+  // A few quick ones draw the player's guns to the other side first.
+  const far = !all && habits.has('decoy') && wave%2 === 1 && list.length > 5 ? doorsOf(b,!b.paths.linked).sort((p,q) => dist2(q,doors[0])-dist2(p,doors[0]))[0] : null;
   for (const [n,kind] of list.entries()) {
-    const k = n%doors.length, unit = enter(b,kind,doors[k],Math.floor(n/doors.length));
-    if (unit) columns[k].push(unit);
+    const k = n%doors.length, bait = !!far && lot.length < 2 && SPECS[kind].group < 2 && !artillery(kind), unit = enter(b,kind,bait ? far! : doors[k],Math.floor(n/doors.length));
+    if (unit) (bait ? lot : columns[k]).push(unit);
   }
-  // What the player has to look after draws every other column.
+  if (lot.length) b.command(lot,e.weakSpot(hq));
+  // What the player has to look after draws every other column, and some would
+  // rather have whatever stands by itself.
   const aims: Point[] = [hq,...b.task?.bait ?? []];
   for (const [k,column] of columns.entries()) {
-    const aim = aims[(wave+k)%aims.length];
+    if (lot.length) { e.raiders.pause(column,13); continue; }
+    const aim = habits.has('wolves') && !all && (wave+k)%2 ? e.weakSpot(hq) : aims[(wave+k)%aims.length];
     const land = column.filter(a => !isShip(a.kind) && !a.spec.air), rest = column.filter(a => !land.includes(a));
     if (land.length) b.command(land,{ x:aim.x, z:aim.z });
     for (const a of rest) { const goal = prey(e,a); if (goal) b.command([a],goal); }

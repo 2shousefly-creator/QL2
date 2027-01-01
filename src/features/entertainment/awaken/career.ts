@@ -346,7 +346,12 @@ export function persist(c: Career) {
   catch { return false; }
 }
 
-// How the enemy goes about it at a stage of the campaign, from 0 to 54.
+// How good the enemy is in each of the hundred missions, from 0 to 54. In the
+// first five he still learns the game along with the player. After that he is
+// somebody who knows it, and gets better after every single one, though never
+// by much at a time.
+export const gradeOf = (index: number) => 12+index/99*38-Math.max(0,5-index)*2.3;
+// How he goes about it at a grade like that.
 export function difficulty(rank: number) {
   const fraction = rank / LADDER;
   return {
@@ -360,8 +365,7 @@ export function difficulty(rank: number) {
     wealth: 1 + fraction * .5,
     cadence: 81 - Math.floor(fraction * 49),
     tech: Math.floor(rank / 8),
-    // The first few missions are there to learn the game in. How fast an army
-    // grows in them, compared to the rest.
+    // How fast an army grows, compared to the rest.
     ease: Math.min(1,.46+rank*.07),
     // How many attacks it can lead at the same time.
     fronts: rank < 8 ? 1 : rank < 26 ? 2 : 3,

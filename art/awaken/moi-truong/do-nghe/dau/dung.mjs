@@ -1,7 +1,7 @@
 // node dung.mjs <ra.cjs> <thư mục bot phía 0> <thư mục bot phía 1>: dựng phòng đấu hai bot
 import { build } from '/home/user/QL2/node_modules/esbuild/lib/main.js'; import fs from 'fs'; import path from 'path';
 const [,, out, A, B] = process.argv, BASE = process.env.BASE ?? '/home/user/QL2/src/features/entertainment/awaken', HERE = path.dirname(new URL(import.meta.url).pathname);
-const BRAIN = ['enemy','drill','warden','hands','intel','lookout','steward','bombard','economy','onslaught','tide','lay','wits','tactics'];
+const BRAIN = ['enemy','drill','warden','hands','intel','lookout','steward','bombard','economy','onslaught','tide','lay','wits','tactics','brains','duty','ploys','raiders'];
 export function swap(t, f) {
   t = t.replace(/\bside === 1\b/g,'side === 0').replace(/\bside !== 1\b/g,'side !== 0')
     .replace(/!(\w+)\.side\b(?! ===)/g,'$1.side === 1').replace(/!side && cast/g,'side === 1 && cast').replace(/if \(u\.side \|\|/g,'if (u.side !== 1 ||')
@@ -30,7 +30,7 @@ const must = (t, a, b) => { if (!t.includes(a)) throw new Error('không thấy: 
 const patch = { name:'patch', setup(b) {
   b.onLoad({ filter:/awaken\/battle\.ts$/ },a => { let t = fs.readFileSync(a.path,'utf8');
     t = must(t,"import { Enemy } from './enemy';","import { Enemy } from '@brain1'; import { Enemy as Enemy0 } from '@brain0';").replace(/import \{([^}]*)\} from '\.\/(intel|economy|steward|lookout|onslaught|tide|warden|hands)'/g,(m) => m);
-    t = must(t,'this.enemy = new Enemy(this);','this.enemy = new Enemy(this); (this as any).enemy0 = new Enemy0(this as any);');
+    t = must(t,'this.enemy = new Enemy(this);','this.enemy = new Enemy(this); (this as any).enemy0 = new Enemy0(((globalThis as any).__view ? (globalThis as any).__view(this) : this) as any);');
     t = must(t,'    this.enemy.beat();','    const __t0 = performance.now(); this.enemy.beat(); const __t1 = performance.now(); (this as any).enemy0.beat(); const __g: any = globalThis; __g.__brain = [(__g.__brain?.[0]??0)+performance.now()-__t1,(__g.__brain?.[1]??0)+__t1-__t0];');
     t = must(t,'if (a.side === 1 && inRange) score -= this.enemy.drill.bonus(b);','if (a.side < 2 && inRange) score -= (a.side ? this.enemy : (this as any).enemy0).drill.bonus(b);');
     t = must(t,'!focus && !a.side && !a.spec.air','!focus && false && !a.spec.air').replace('!!a.order.quarry && !a.side','!!a.order.quarry && false').replace('(!a.side || !airFirst)','!airFirst').replace('if (a.side && this.sabotage','if (this.sabotage');
@@ -43,4 +43,4 @@ const patch = { name:'patch', setup(b) {
 } };
 // Những file ngoài bộ não mà dùng đồ của bộ não (intel, enemy...) thì lấy bộ não phía 1.
 const route = { name:'route', setup(b) { b.onResolve({ filter:/^\.\// },a => { if (a.namespace !== 'file' || !a.importer.startsWith(BASE)) return; const n = a.path.slice(2); if (BRAIN.includes(n) && fs.existsSync(`${B}/${n}.ts`)) return { path:`${B}/${n}.ts`, namespace:'brain1' }; }); } };
-await build({ entryPoints:[HERE+'/'+(process.env.VAO ?? 'dau.ts')], bundle:true, platform:'node', format:'cjs', outfile:out, plugins:[brain(0,A,true),brain(1,B,false),patch,route], loader:{ '.webp':'empty', '.css':'empty' }, define:{ 'import.meta.env.BASE_URL':'"/"' }, logLevel:'warning' });
+await build({ entryPoints:[HERE+'/'+(process.env.VAO??'ra.ts')], bundle:true, platform:'node', format:'cjs', outfile:out, plugins:[brain(0,A,true),brain(1,B,false),patch,route], loader:{ '.webp':'empty', '.css':'empty' }, define:{ 'import.meta.env.BASE_URL':'"/"' }, logLevel:'warning' });

@@ -1,9 +1,8 @@
 import { CELL, ROSTER, SPECS, X, Z, clamp, dist2, isShip, type Point, type Unit } from './arsenal';
-import { alive, canHit, type Actor, type Battle } from './battle';
-import { canCommand } from './aviation';
-import { rangeOf } from './combat';
+import type { Actor, Battle } from './battle';
 import type { Enemy } from './enemy';
 import { supplied } from './tempo';
+import { dice } from './wits';
 
 // An enemy without a headquarters. Its troops come over the edge of the map
 // in columns, each with a character of its own, and between them scouts and
@@ -20,7 +19,7 @@ type Column = keyof typeof KINDS;
 // Draw a column from the roster, within a population budget.
 function muster(e: Enemy, budget: number, slots: readonly number[] = e.style.roster) {
   const {b} = e, units = ROSTER[b.factions[1]];
-  const level = 1 + Math.floor(b.plan.level/14) + Math.floor(b.time/150/b.tempo.drag);
+  const level = 1 + Math.floor(e.wits.grade/14) + Math.floor(b.time/150/b.tempo.drag);
   const column: Unit[] = [];
   for (let tries = 0, left = budget; left >= 1 && tries < 60; tries++) {
     const kind = units[slots[e.choice++ % slots.length]], s = SPECS[kind];
@@ -39,43 +38,8 @@ function muster(e: Enemy, budget: number, slots: readonly number[] = e.style.ros
   return column;
 }
 
-// How far each building of the player stands from open water. Worked out
-// once per turn for the whole fleet.
-const shores = new WeakMap<Battle, { tick: number; list: { u: Actor; at: Point; gap: number }[] }>();
-function shore(b: Battle, a: Actor) {
-  let now = shores.get(b);
-  if (now?.tick !== b.tick) {
-    now = { tick:b.tick, list:b.actors.filter(u => !u.side && !u.spec.speed && alive(u)).map(u => {
-      const at = b.paths.of(a.kind).snap(u);
-      return { u, at, gap:Math.sqrt(dist2(at,u))-u.radius };
-    }) };
-    shores.set(b,now);
-  }
-  return now.list;
-}
-
-// What a column marches on: the nearest flag it lost, or the player's base.
-export function prey(e: Enemy, a: Actor): Point | null {
-  const {b} = e, hq = b.hqs[0];
-  // Ships shell whatever their guns can reach from the water, and wait off
-  // the nearest beach otherwise.
-  if (hq && isShip(a.kind)) {
-    const near = shore(b,a).filter(s => s.gap < rangeOf(a,s.u)-1 && canHit(a,s.u)).sort((s,t) => dist2(s.at,a)-dist2(t.at,a))[0];
-    const at = near?.at ?? b.paths.of(a.kind).snap(hq);
-    return !near && dist2(at,a) < 12**2 ? null : at;
-  }
-  // Pilots who know their trade leave the guns alone and look for something
-  // that cannot shoot back.
-  if (hq && a.spec.air && e.wits.part > .15 && a.id%3) return e.weakSpot(hq);
-  const marks: Point[] = b.goal.type === 'storm' ? b.relays.filter(r => r.owner === 0) : [];
-  // Convoys and freed prisoners are easy game, and so is what has to be kept.
-  marks.push(...b.task?.bait ?? []);
-  if (hq) marks.push(hq);
-  else marks.push(...b.actors.filter(u => !u.side && alive(u)));
-  let best: Point | null = null;
-  for (const p of marks) if ((!best || dist2(p,a) < dist2(best,a)) && e.reaches(a,p)) best = p;
-  return best;
-}
+// What a column marches on.
+export const prey = (e: Enemy, a: Actor) => e.raiders.aim(a);
 
 // A convoy is waylaid from the hills on either side of its road. Were they to
 // come out of its destination, it would drive straight into every one of them.
@@ -94,29 +58,14 @@ function waylay(b: Battle) {
   return list;
 }
 
-// Whoever stands about goes on towards it.
-export function press(e: Enemy) {
-  const {b} = e;
-  let idle = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && !a.order && !a.target && !a.digs.length && canCommand(a));
-  // One group after another, each of them those who stand together.
-  for (let room = 2+Math.round(e.wits.part*2); room > 0 && idle.length;) {
-    const [a] = idle, goal = prey(e,a), {air} = a.spec, ship = isShip(a.kind);
-    const group = goal ? idle.filter(u => u === a || dist2(u,a) < 20**2 && u.spec.air === air && isShip(u.kind) === ship && e.reaches(u,goal)) : [a];
-    idle = idle.filter(u => !group.includes(u));
-    if (!goal) continue;
-    e.hands.order(group,goal);
-    room--;
-  }
-}
-
 // What is known to stand between a place on the edge and the player's base.
 export const guarded = ({intel}: Enemy, p: Point, hq: Point) =>
   [.25,.5,.75].reduce((n,t) => n+intel.threat({ x:p.x+(hq.x-p.x)*t, z:p.z+(hq.z-p.z)*t },22),0);
 
 export function surge(e: Enemy) {
-  const {b,style} = e, i = b.plan.level, {type} = b.goal, {gates} = b.field, siege = type === 'survive';
+  const {b,style,brain:{habits}} = e, i = e.wits.grade, {type} = b.goal, {gates} = b.field, siege = type === 'survive';
   const road = b.goal.type === 'escort' && !b.goal.sea ? waylay(b) : [], entries = road.length > 1 ? road : b.field.entries;
-  press(e);
+  e.raiders.lead();
   const enter = (kind: Unit, n: number) => {
     const doors = isShip(kind) && gates.length ? gates : entries, gate = doors[n%doors.length];
     const p = b.vacancy(kind,isShip(kind) ? b.paths.of(kind).snap(gate) : gate,0,1);
@@ -137,7 +86,7 @@ export function surge(e: Enemy) {
         if (a.order) a.order.route = way.slice(1);
       }
       e.rounds++;
-      e.nextScout = b.time+(90-i*.5)*b.tempo.drag/e.drive;
+      e.nextScout = b.time+(90-i*.5)*e.brain.watch*b.tempo.drag/e.drive;
     }
     if (b.time > e.nextSortie) {
       const party: Actor[] = [], door = seed+e.sorties*3+1;
@@ -164,26 +113,37 @@ export function surge(e: Enemy) {
   // Every so often they come from all sides at once, and the attacks in
   // between are a little smaller for it.
   const all = !b.plan.raid && i > 1 && (siege ? wave%5 === 4 : wave%4 === 3);
-  const fronts = all ? Math.min(i < 10 ? 3 : 6,entries.length) : siege ? clamp(1+Math.floor(wave/3),1,3) : i > 7 && wave%3 === 1 ? 2 : 1;
-  const deck: Column[] = ['mixed','light',...i > 3 ? ['armour'] as const : [],...i > 6 ? ['wings'] as const : [],...i > 12 ? ['guns'] as const : []];
-  const [slots,share] = KINDS[all || wave < 2 || !b.paths.linked || !b.tempo.surge ? 'mixed' : deck[(seed+wave*3)%deck.length]];
-  const columns = new Map<number,Actor[]>();
+  const fronts = Math.min(entries.length,all ? i < 16 ? 3 : 6 : siege ? clamp(1+Math.floor(wave/3),1,3) : (wave%3 === 1 ? 2 : 1)+Number(habits.has('swarm'))-Number(habits.has('fist') && wave%3 === 1));
+  // Each column is made of something else. What does well against the troops the
+  // player has been seen with comes more often, and so does what this commander
+  // likes.
+  const deck: Column[] = ['mixed','light','armour',...i > 9 ? ['wings'] as const : [],...i > 15 ? ['guns'] as const : []], turn = deck[(seed+wave*3)%deck.length];
+  const fits = (k: Column) => { const s = KINDS[k][0] ?? style.roster; return s.reduce((n,slot) => n+e.intel.answer(units[slot]),0)/s.length+(k === turn ? .3 : 0)+(k === 'wings' && habits.has('wings') || k === 'guns' && habits.has('shell') || k === 'light' && habits.has('wolves') ? .22 : 0)+dice(seed,wave,deck.indexOf(k)+50)*.3; };
+  const [slots,share] = KINDS[all || wave < 2 || !b.paths.linked || !b.tempo.surge ? 'mixed' : deck.map(k => [k,fits(k)] as const).sort((p,q) => q[1]-p[1])[0][0]];
+  // Somebody who attacks in strength waits longer for it.
+  const heft = !b.tempo.surge || all ? 1 : habits.has('fist') ? 1.3 : habits.has('swarm') ? .86 : 1;
   // By turns from everywhere, or where there is the least in the way.
   const sly = hq && ((seed+wave*37)%100)/100 < e.wits.part*.85, from = sly ? entries.indexOf([...entries].sort((p,q) => guarded(e,p,hq)-guarded(e,q,hq))[0]) : seed+wave;
-  for (const [n,kind] of muster(e,budget*ease*style.size*share*(all ? siege ? 1.15 : 1.5 : i > 3 && !b.plan.raid ? .9 : 1),slots ?? undefined).entries()) {
-    const unit = enter(kind,from+n%fronts), goal = unit && prey(e,unit);
-    if (!goal) continue;
-    b.command([unit],goal);
-    columns.set(n%fronts,[...columns.get(n%fronts) ?? [],unit]);
+  const troops = muster(e,budget*ease*heft*style.size*share*(all ? siege ? 1.15 : 1.5 : !b.plan.raid ? .9 : 1),slots ?? undefined);
+  // A few of them draw the player's guns to the other side first.
+  const lure = !!hq && !all && habits.has('decoy') && troops.length > 5 && wave%2 === 1 && entries.length > 1, columns = new Map<number,Actor[]>();
+  for (const [n,kind] of troops.entries()) {
+    const k = lure && n < 2 ? -1 : n%fronts, unit = enter(kind,k < 0 ? from+Math.ceil(entries.length/2) : from+k);
+    if (unit) columns.set(k,[...columns.get(k) ?? [],unit]);
   }
-  // Whoever comes in by the same way arrives together.
-  if (b.tempo.surge && i > 2) for (const c of columns.values()) {
-    const pace = Math.min(...c.map(a => a.spec.speed));
-    for (const a of c) if (a.order) a.order.pace = pace;
+  for (const [k,column] of columns) {
+    // Whoever comes in by the same way arrives together.
+    for (const team of [column.filter(a => !a.spec.air && !isShip(a.kind)),column.filter(a => a.spec.air),column.filter(a => isShip(a.kind))]) if (team.length) {
+      if (lure && k >= 0) { e.raiders.pause(team,14); continue; }
+      const goal = k < 0 ? e.weakSpot(hq!) : prey(e,team[0]), pace = Math.min(...team.map(a => a.spec.speed));
+      if (!goal) continue;
+      b.command(team,goal);
+      if (b.tempo.surge) for (const a of team) if (a.order) a.order.pace = pace;
+    }
   }
   e.wave++;
   const pause = siege ? 40-fraction*13 : type === 'storm' ? 78-fraction*24 : 58-fraction*16;
-  e.nextWave = b.time + pause*style.interval*(1+spent)*b.tempo.lull/Math.sqrt(rich);
+  e.nextWave = b.time + pause*heft*style.interval*(1+spent)*b.tempo.lull/Math.sqrt(rich);
   // Whoever is under siege has to find out alone.
   if (all && !siege) b.notify('⚠ Đợt ' + e.wave + ' · Địch tổng tấn công từ mọi phía',4);
 }

@@ -37,8 +37,8 @@ export class Drill {
   private readonly told = new Map<Actor, number>();
   constructor(private e: Enemy) { this.b = e.b; }
 
-  // The first two missions are there to learn the game in.
-  get keen() { return this.b.plan.index > 1; }
+  // The first mission is there to learn the game in.
+  get keen() { return this.b.plan.index > 0; }
   // Not to be sent anywhere for the time being.
   resting(a: Actor) { return this.hurt.has(a) || this.back.has(a); }
   blame(a: Actor, foe: Actor) {

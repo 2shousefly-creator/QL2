@@ -51,7 +51,7 @@ export class Lookout {
       this.next = Math.max(this.next,b.time+18-e.wits.part*10);
       return false;
     });
-    const want = b.drops || b.time < 10 ? 0 : most;
+    const want = b.drops || b.time < 10 ? 0 : most+Number(e.brain.opening === 'eyes' && b.time < 300);
     if (this.cars.length < want && b.time > this.next) {
       const a = idle.filter(u => u.spec.cost < 200 && u.spec.group < 2 && !artillery(u.kind) && !isAA(u.kind) && !u.target && !u.digs.length && !u.cast)
         .sort((p,q) => q.spec.speed-p.spec.speed || dist2(p,home)-dist2(q,home))[0];
@@ -96,10 +96,16 @@ export class Lookout {
     this.roam(car,home);
   }
 
+  // Which sectors somebody who moves like that cannot get to, and until when
+  // that is taken for granted.
+  private readonly shut = new WeakMap<object, number[]>();
+
   private guarded(p: Point) { return this.b.actors.some(u => u.side === GUARD && u.spec.gun && alive(u) && dist2(u,p) < grip(u)**2); }
 
   private roam(car: Car, home: Point) {
     const {b,e} = this, {a} = car, {intel} = e, ground = b.paths.of(a.kind), foe = b.field.homes[0];
+    let shut = this.shut.get(ground);
+    if (!shut) this.shut.set(ground,shut = []);
     const list: { i: number; worth: number }[] = [];
     for (const [i,s] of this.sectors.entries()) {
       const age = s.seen < 0 ? UNKNOWN : Math.min(240,b.time-s.seen);
@@ -113,7 +119,12 @@ export class Lookout {
     // one of them will do.
     const at = car.sector = list.sort((p,q) => q.worth-p.worth).find(({i}) => {
       const s = this.sectors[i];
-      return intel.threat(s,30) <= 60 && !this.guarded(s) && ground.linked(a,s) && dist2(ground.snap(s,a),s) <= 9**2;
+      if (b.time < (shut[i] ?? 0) || intel.threat(s,30) > 60 || this.guarded(s)) return false;
+      // Where there is only water or rock all around, finding that out takes a
+      // long search, so nobody asks again for a while.
+      if (ground.linked(a,s) && dist2(ground.snap(s,a),s) <= 9**2) return true;
+      shut[i] = b.time+90;
+      return false;
     })?.i ?? -1;
     if (at < 0) { if (dist2(a,home) > 34**2 && !a.order) e.hands.order([a],home,null,true); return; }
     const s = this.sectors[at];

@@ -4,7 +4,7 @@ import {
   hoist, rivalOf, type Base, type Faction, type Gun, type Kind, type Mover, type Point, type Profile, type Side, type Unit, type Weapon,
 } from './arsenal';
 import { suits } from './worth';
-import { difficulty, hqIncome, profile, spread, type Research } from './career';
+import { difficulty, gradeOf, hqIncome, profile, spread, type Research } from './career';
 import { fieldOf, missionOf, type Goal, type MissionPlan } from './campaign';
 import { Drops } from './drops';
 import { REACH, Supplies } from './supplies';
@@ -382,7 +382,7 @@ export class Battle {
     this.supplies = new Supplies(this,!this.drops);
     this.factions = [setup.faction, setup.faction === 'kc' ? 'ld' : 'kc'];
     this.rankBonus = setup.rank * 3;
-    this.ai = difficulty(plan.level);
+    this.ai = difficulty(gradeOf(plan.index));
     const {sea} = this.field, works = BUILDINGS.filter(k => (sea || !seaborne(k)) && (!plan.loose || SPECS[k].gun && k !== 'super'));
     this.tech = [setup.research, spread([...ROSTER[this.factions[1]].filter(k => sea || !isShip(k)),...works],setup.fund ?? 8,setup.rank)];
     this.enemy = new Enemy(this);
