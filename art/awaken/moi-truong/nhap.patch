@@ -1,0 +1,2052 @@
+--- a/src/features/entertainment/awaken/Lobby.tsx	2026-12-31 13:17:27.282317523 +0000
++++ b/src/features/entertainment/awaken/Lobby.tsx	2027-01-01 05:15:12.792748631 +0000
+@@ -29,7 +29,7 @@
+   return [sure,() => setSure(true)] as const;
+ }
+ 
+-const climates: Record<Biome, typeof Trees> = { jungle: Trees, desert: Sun, snow: Snowflake, plains: Wheat };
++const climates: Record<Biome, typeof Trees> = { jungle: Trees, desert: Sun, snow: Snowflake, plains: Wheat, que: Wheat };
+ const styles: Record<Style, typeof Zap> = { steady: Scale, rush: Zap, turtle: ShieldHalf, air: Plane };
+ 
+ export function Medals({ bits, size = 16 }: { bits: number; size?: number }) {
+--- a/src/features/entertainment/awaken/biomes.ts	2026-12-31 13:17:27.282317523 +0000
++++ b/src/features/entertainment/awaken/biomes.ts	2027-01-01 06:19:01.780664449 +0000
+@@ -1,3 +1,4 @@
++import { N } from './nhap';
+ import type { Biome } from './fields';
+ 
+ export type Rgb = readonly [number, number, number];
+@@ -49,6 +50,20 @@
+     radar: { ground:'#435229', road:'#8a7650', water:'#24525a', hill:'#77705f', wood:'#22381c' },
+     flora: { crowns:[.16,.3,0], canopy:3, middle:2.2, edge:3.4, fringe:4.4, meadow:260, scrub:130, rocks:40, solo:460, rim:[.16,1] },
+   },
++  que: {
++    floor: { lush:[.42,.6,1.0], lawn:[[.58,.78,1.25],[.78,.96,1.45]], dry:[1.12,1,.86], leaves:[.5,.6,.64], earth:[[.42,.4,.42],[.66,.62,.62]],
++      thin:[1.04,.94,.82], shade:[.15,.2,.29], relief:.1, lip:.1, clump:.05, rock:[.92,.84,.72] },
++    water: { shallow:[.105,.1,.038], bed:[.013,.036,.022], far:[.008,.02,.008], sky:[.075,.12,.125], glint:[.8,.72,.5],
++      silt:[.022,.024,.01], foam:[.27,.28,.19], lap:.4 },
++    sea: { sand:[.42,.34,.2], shallow:[.07,.3,.27], deep:[.008,.062,.1] },
++    light: { sun:0xffdfb8, power:5.1, sky:0xaecbf5, ground:0x6b6c42, fill:.74, exposure:1, shade:.6, glow:[1.3,1.22,1.04] },
++    dome: [[1.5,1.12,.74],[.34,.56,.95],[.2,.24,.09]],
++    lift: .62,
++    soil: { dust:0xc2a27a, dirt:0x6d5230, scar:0x33241a },
++    wound: { earth:[.27,.165,.088], ash:[.014,.012,.01] },
++    radar: { ground:'#435229', road:'#8a7650', water:'#24525a', hill:'#77705f', wood:'#22381c' },
++    flora: { crowns:[.3,.2,0], canopy:2.6, middle:3, edge:3, fringe:4, meadow:200, scrub:110, rocks:8, solo:260, rim:[0,.9] },
++  },
+   desert: {
+     floor: { lush:[.54,.47,.4], lawn:[[.63,.565,.49],[.78,.725,.65]], dry:[1.05,.93,.8], leaves:[.58,.53,.47], earth:[[.36,.28,.22],[.6,.48,.38]],
+       thin:[.92,.82,.7], shade:[.24,.2,.27], relief:.13, lip:.16, clump:.05, rock:[1.05,.8,.58] },
+@@ -80,7 +95,7 @@
+   plains: {
+     floor: { lush:[.25,.4,.95], lawn:[[.32,.49,1.1],[.46,.65,1.35]], dry:[1.14,1,.84], leaves:[.4,.48,.5], earth:[[.3,.32,.38],[.47,.5,.56]],
+       thin:[1.03,.94,.82], shade:[.16,.21,.31], relief:.1, lip:.1, clump:.05, rock:[1,.93,.82] },
+-    water: { shallow:[.085,.135,.085], bed:[.01,.05,.07], far:[.012,.03,.025], sky:[.1,.17,.215], glint:[.9,.86,.7],
++    water: { shallow:N.nuoc ? [.15,.135,.062] : [.085,.135,.085], bed:N.nuoc ? [.021,.041,.03] : [.01,.05,.07], far:N.nuoc ? [.012,.026,.012] : [.012,.03,.025], sky:N.nuoc ? [.115,.15,.15] : [.1,.17,.215], glint:[.9,.86,.7],
+       silt:[.02,.026,.018], foam:[.42,.47,.44], lap:.45 },
+     sea: { sand:[.55,.46,.31], shallow:[.08,.31,.33], deep:[.008,.062,.125] },
+     light: { sun:0xffe5c0, power:5.2, sky:0xb0cffa, ground:0x787846, fill:.75, exposure:1, shade:.6, glow:[1.28,1.2,1.03] },
+--- a/src/features/entertainment/awaken/birds.ts	2026-12-31 13:17:27.282317523 +0000
++++ b/src/features/entertainment/awaken/birds.ts	2027-01-01 05:15:12.792565817 +0000
+@@ -11,6 +11,7 @@
+ const TAU = Math.PI*2;
+ type Breed = { back: string; tip: string; belly: string; size: number; many: readonly [number, number]; every: readonly [number, number]; glide: number };
+ const BREEDS: Record<'sea' | Field['biome'], Breed> = {
++  get que() { return BREEDS.jungle; },
+   sea: { back:'vec3(.74,.79,.84)', tip:'vec3(.1,.11,.13)', belly:'vec3(.95)', size:.98, many:[3,8], every:[7,18], glide:.6 },
+   jungle: { back:'vec3(.9,.91,.86)', tip:'vec3(.82,.84,.8)', belly:'vec3(.95,.94,.88)', size:.98, many:[3,7], every:[24,50], glide:.3 },
+   plains: { back:'vec3(.06,.06,.075)', tip:'vec3(.03)', belly:'vec3(.09,.085,.09)', size:.76, many:[4,9], every:[26,55], glide:.25 },
+--- a/src/features/entertainment/awaken/campaign.ts	2026-12-31 13:17:27.282317523 +0000
++++ b/src/features/entertainment/awaken/campaign.ts	2027-01-01 05:35:10.311324116 +0000
+@@ -1,3 +1,4 @@
++import { N } from './nhap';
+ import type { Faction, Unit, Work } from './arsenal';
+ import { Field, layouts, type Biome, type LayoutName, type Posts } from './fields';
+ import { CARGOES, type Gear, type Goal, type GoalType, type Quarry, type Style } from './goals';
+@@ -74,7 +75,24 @@
+ // electricity, larger maps still and three objectives to every mission. A match is finished on the map and under the terms it was started on, whatever has
+ // changed since.
+ export const EDITION = 13;
+-export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
++// Bản nháp: map=<số> đổi bố cục của màn đang mở.
++const TRY: readonly (readonly [LayoutName, Biome?])[] = [['steppe'],['dongque','que'],['conde','que'],['bensong','que'],['trungdu','que'],['steppe2'],['valleys2'],['corners2'],['narrows2'],['bastion','que'],
++  ['steppe'],['valleys'],['corners'],['narrows']];
++// Các màn đổi sang miền quê, đếm từ 0.
++const QUE: Record<Faction, Record<number, LayoutName | ''>> = {
++  kc:{ 0:'bensong', 3:'trungdu', 4:'', 6:'dongque', 12:'dongque', 63:'trungdu', 65:'bensong', 66:'conde', 68:'' },
++  ld:{ 5:'trungdu', 7:'bensong', 9:'', 12:'bensong', 76:'dongque', 77:'', 78:'', 79:'' },
++};
++// Bốn map hay gặp nhất đổi sang bản có điểm chiến thuật.
++const MOI: Partial<Record<LayoutName, LayoutName>> = { steppe:'steppe2', valleys:'valleys2', corners:'corners2', narrows:'narrows2' };
++export function missionOf(o: { mission: number; edition?: number; faction: Faction }): MissionPlan {
++  const plan = missionOf_(o), t = N.map && (N.man == null || N.man === o.mission) ? TRY[N.map] : null;
++  if (t) return { ...plan, layout:t[0], biome:t[1] ?? plan.biome, flip:false };
++  const q = N.que ? QUE[o.faction][o.mission] : undefined;
++  if (q !== undefined) return { ...plan, layout:q || plan.layout, biome:'que' };
++  return N.thuat && MOI[plan.layout] ? { ...plan, layout:MOI[plan.layout]! } : plan;
++}
++function missionOf_({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
+   if (edition > 7) return journeys[faction].missions[mission];
+   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);
+   let goal = edition === 4 ? oldRow(mission,edition)[2] : aim;
+--- a/src/features/entertainment/awaken/commander.ts	2026-12-31 13:17:27.282317523 +0000
++++ b/src/features/entertainment/awaken/commander.ts	2027-01-01 05:55:34.009175671 +0000
+@@ -233,7 +233,7 @@
+   constructor(private audio: AudioBus, readonly refresh: () => void, setup: Setup, saved?: Saved) {
+     this.b = new Battle(setup,saved?.battle);
+     const {field} = this.b;
+-    if (field.mounds.length) this.view.relief = (x,z) => field.height(x,z);
++    if (field.mounds.length || field.dykes.length) this.view.relief = (x,z) => field.height(x,z);
+     if (saved) {
+       const {x,z,zoom} = saved.view;
+       Object.assign(this.view,{x,z,zoom});
+--- a/src/features/entertainment/awaken/construction.ts	2026-12-31 13:17:27.282317523 +0000
++++ b/src/features/entertainment/awaken/construction.ts	2027-01-01 05:55:34.009389845 +0000
+@@ -38,6 +38,7 @@
+   const distance = (p: Point) => Math.max(0,Math.abs(x-p.x)-half)**2 + Math.max(0,Math.abs(z-p.z)-half)**2;
+   if (land.ridges.some(r => distance(r) < (r.radius + .9) ** 2 && (r.rank !== 'hill' || !land.levelled(x,z,half,.9)))) return 'Vướng vách núi';
+   if (land.walls.some(r => distance(r) < (r.radius+.7)**2)) return 'Vướng đổ nát';
++  if (field.dykes.length && [-half,0,half].some(dx => [-half,0,half].some(dz => field.rampart(x+dx,z+dz) > 0))) return 'Vướng đê';
+   if (field.mounds.some(m => distance(m) < m.reach**2 && [-half,0,half].some(dx => [-half,0,half].some(dz => field.height(x+dx,z+dz) > 0)))) return 'Vướng đồi';
+   if (land.inForest(x,z,half)) return 'Vướng rừng';
+   const tree = land.trees.find(t => t.age !== YOUNG && distance(t) < (t.age === ANCIENT ? 2 : 1.3)**2);
+--- a/src/features/entertainment/awaken/effects.ts	2027-01-01 03:17:23.051237788 +0000
++++ b/src/features/entertainment/awaken/effects.ts	2027-01-01 06:22:18.163861489 +0000
+@@ -519,6 +519,31 @@
+       { growth:1.75*strength, opacity:.9, vx:.75+Math.random()*.3, vy:2.1+Math.random()*.5, vz:.1, drag:.2 });
+   }
+ 
++  // Bụi đất xe cày lên: bốc thấp sau đuôi, nở ra rồi tan theo gió.
++  trail(x: number, z: number, yaw: number, size: number, thick: number) {
++    if (this.volumes.load > .6) return;
++    this.base = this.height(x,z);
++    const rand = Math.random, out = .6+rand()*.5;
++    this.cloud('puff',x+(rand()-.5)*size*.8,.16*size,z+(rand()-.5)*size*.8,size*(.42+rand()*.18),1.2+rand()*.7,this.soil.dust,
++      { growth:size*.8, opacity:thick*(.6+rand()*.4), from:.2, vx:-Math.sin(yaw)*out+.45, vz:-Math.cos(yaw)*out+.1, vy:.24+rand()*.12, drag:1.1 });
++  }
++  // Khói mỏng: bếp nhà dân (nhạt) hay xác xe còn âm ỉ (sẫm).
++  wisp(x: number, y: number, z: number, dark: boolean) {
++    if (this.volumes.load > .5) return;
++    this.base = this.height(x,z);
++    const rand = Math.random;
++    this.cloud('puff',x+(rand()-.5)*.16,y,z+(rand()-.5)*.16,dark ? .5 : .34,dark ? 6.5 : 6,dark ? 0x2b2725 : 0xb9bcc0,
++      { growth:dark ? 2.6 : 1.9, opacity:dark ? .72 : .5, from:.25, vx:.8+rand()*.25, vy:1.15+rand()*.3, vz:.12, drag:.1 });
++  }
++  // Gió cánh quạt thổi bụi toé thành vòng trên mặt đất.
++  downwash(x: number, z: number, reach: number, thick: number) {
++    if (this.volumes.load > .6) return;
++    this.base = this.height(x,z);
++    const rand = Math.random, a = rand()*6.283, d = reach*(.55+rand()*.3);
++    this.cloud('puff',x+Math.cos(a)*d,.12,z+Math.sin(a)*d,reach*.3,1+rand()*.5,this.soil.dust,
++      { growth:reach*.62, opacity:thick*(.7+rand()*.5), from:.25, vx:Math.cos(a)*reach*1.5, vz:Math.sin(a)*reach*1.5, vy:.16, drag:1.5 });
++  }
++
+   // Smoke out of ground that has not cooled down yet.
+   seep(x: number, z: number, cold: boolean) {
+     if (this.volumes.load > .8) return;
+--- a/src/features/entertainment/awaken/fields.ts	2026-12-31 13:17:27.285098270 +0000
++++ b/src/features/entertainment/awaken/fields.ts	2027-01-01 06:10:14.973578869 +0000
+@@ -1,8 +1,10 @@
++import { QUE, Soil, type Stand, type Tract } from './que';
++import { N } from './nhap';
+ import { CELL, SITE_RADIUS, X, Z, clamp, dist2, heading, type Point } from './arsenal';
+ import { seed as dice } from './mesh';
+ 
+-export type Biome = 'jungle' | 'desert' | 'snow' | 'plains';
+-export const BIOMES: Record<Biome, string> = { jungle: 'Rừng núi', desert: 'Sa mạc', snow: 'Núi tuyết', plains: 'Đồng bằng' };
++export type Biome = 'jungle' | 'desert' | 'snow' | 'plains' | 'que';
++export const BIOMES: Record<Biome, string> = { jungle: 'Rừng núi', desert: 'Sa mạc', snow: 'Núi tuyết', plains: 'Đồng bằng', que: 'Miền quê' };
+ export type Patch = Point & { radius: number };
+ // Loose rock breaks under heavy fire. A single hill only gives way to a
+ // superweapon and a mountain range to nothing at all.
+@@ -65,6 +67,26 @@
+   camps?: readonly Pair[];
+   exit?: Pair;
+   mirror?: boolean;
++  // Chỗ đậm chất chiến thuật đặt tay: cao điểm leo được (hướng dốc lên tính bằng
++  // độ, 0 là nam, 90 là đông), rặng cây giữ nguyên, làng, vật che, đá bịt lối, ruộng.
++  bumps?: readonly (readonly [x: number, z: number, radius: number, ...ramps: number[]])[];
++  belts?: readonly (readonly [x: number, z: number, length: number, angle: number, width?: number])[];
++  towns?: readonly (readonly [x: number, z: number, turn: number, rows?: number])[];
++  cover?: readonly (readonly [kind: RuinKind, x: number, z: number, turn: number])[];
++  plugs?: readonly (readonly [x: number, z: number, radius: number])[];
++  rice?: readonly (readonly [x: number, z: number, x2: number, z2: number])[];
++  // Miền quê, xem que.ts.
++  tracts?: readonly Tract[];
++  ditches?: readonly (readonly Pair[])[];
++  ponds?: readonly (readonly [x: number, z: number, wide: number, deep: number])[];
++  dykes?: readonly number[];
++  paths?: readonly (readonly Pair[])[];
++  houses?: readonly (readonly [kind: RuinKind, x: number, z: number, turn: number])[];
++  stands?: readonly (readonly [x: number, z: number, look: string, size: number])[];
++  rows?: readonly (readonly [x: number, z: number, x2: number, z2: number, look: string, gap: number])[];
++  yards?: readonly (readonly [x: number, z: number, wide: number, deep: number])[];
++  bamboo?: boolean;
++  canal?: boolean;
+   // Open water as basins with land left standing in them, and the anchorage
+   // in front of either base. `gates` is where enemy ships sail in.
+   sea?: { basins: readonly Shape[]; lands?: readonly Shape[]; moorings: readonly [Pair, Pair]; gates?: readonly Pair[] };
+@@ -99,12 +121,69 @@
+ }
+ 
+ // A wall of rock all the way round a place. Only aircraft get in.
+-const ring = (x: number, z: number, wide = 17, thick = 4.8): [number, number, number, number, number][] => Array.from({ length:8 },(_,i) => {
++const ring = (x: number, z: number, wide = 17, thick = 4.8): [number, number, number, number, number][] => N.nui ? Array.from({ length:11 },(_,i) => {
++  const at = (k: number) => { k %= 11; const a = k/11*6.283+.39, r = wide*(1+.2*Math.sin(a*2+x)+.13*Math.sin(a*3+z*1.7)+.07*Math.sin(a*5+x*.7)); return [x+Math.cos(a)*r*1.12,z+Math.sin(a)*r*.96] as const; };
++  return [...at(i),...at(i+1),thick*(.82+.34*Math.abs(Math.sin(i*1.9+x)))];
++}) : Array.from({ length:8 },(_,i) => {
+   const at = (k: number) => [x+Math.cos(k*Math.PI/4+.39)*wide,z+Math.sin(k*Math.PI/4+.39)*wide] as const;
+   return [...at(i),...at(i+1),thick];
+ });
+ 
+ export const layouts = {
++  ...QUE,
++  steppe2: {
++    homes: [[-130,0],[130,0]],
++    sites: [[0,0],[-42,-50],[42,50]],
++    lanes: [[[-84,-44],[-42,-50],[0,-44],[44,-50],[84,-38]],[[-70,2],[0,0],[70,-2]],[[-84,38],[-44,50],[0,44],[42,50],[84,44]]],
++    chains: [[-6,-82,2,-58,5.6],[-64,-78,-58,-64,4]],
++    clearings: [[-60,8],[-100,20]],
++    woods: [],
++    bumps: [[-27,16,8.2,-90,60],[-66,-24,7,-90,60],[-70,58,6.2,-120,120]],
++    belts: [[-26,-68,9,.15,.9],[-92,-64,9,.2,.9],[-46,34,8,-.15,.85],[-96,30,7,.9,.8]],
++    towns: [[-6,-7,0,2]],
++    plugs: [[-16,-31,2.3],[-20.4,-30,2.5],[-24.6,-31,2.1]],
++    cover: [['wreck',-40,-7,1.3],['wreck',-46,8,1.8],['crates',-17,-9,1.57],['wall',-14,31,.2],['wreck',-20,-43,1.4]],
++    mirror: true,
++  },
++  valleys2: {
++    homes: [[-130,0],[130,0]],
++    sites: [[0,0],[-34,-54],[34,54]],
++    chains: [[-92,-27,-58,-25,4.8],[-40,-25,-14,-27,4.6],[-92,27,-62,25,4.6],[-42,26,-14,24,4.8]],
++    lanes: [[[-84,-48],[-34,-54],[20,-50],[80,-46]],[[-80,0],[0,0],[80,0]],[[-80,46],[-20,50],[34,54],[84,48]]],
++    clearings: [[-52,46],[0,-26],[-51,26]],
++    woods: [],
++    bumps: [[-52,11,7,-90,90],[-8,-39,6.2,-60,120],[-74,64,6.4,60,200]],
++    belts: [[-60,-68,10,.05,.95],[-28,38,7,.1,.8],[-104,46,8,.9,.8]],
++    plugs: [[-53.5,-25.5,2.5],[-49.2,-24.6,2.7],[-45,-25.6,2.4]],
++    cover: [['wall',-9,-9,.8],['wreck',-16,7,1.2],['crates',-9,11,-.7],['wreck',-30,-5,1.5],['wall',-36,-44,1.4],['wreck',-60,-44,1.4]],
++    mirror: true,
++  },
++  corners2: {
++    homes: [[-130,-44],[130,44]],
++    sites: [[0,0],[-60,46],[60,-46]],
++    chains: [[-40,-82,-30,-62,4.8],[-70,-4,-50,10,4.4],[-34,20,-20,32,4]],
++    lanes: [[[-76,-50],[-10,-46],[60,-46],[90,-10]],[[-80,-24],[-40,-12],[0,0],[40,12],[80,24]],[[-90,10],[-60,46],[10,46],[76,50]]],
++    clearings: [[-96,-20]],
++    woods: [],
++    bumps: [[-15,14,8.2,-60,120],[-50,-30,6.4,-90,40],[-98,32,6.6,-10,150],[2,-27,6.4,0,180]],
++    belts: [[-60,-66,9,.1,.9],[-34,62,9,.05,.9],[-112,8,7,1.3,.8],[-26,-28,6,.5,.8]],
++    towns: [[-74,56,1.5708,2]],
++    cover: [['wall',-11,-10,.9],['wreck',-22,-2,.9],['wreck',-34,-42,1.5],['wall',-46,38,1.2]],
++    mirror: true,
++  },
++  narrows2: {
++    homes: [[-130,0],[130,0]],
++    river: [[-10,-54],[0,0,1],[10,54]],
++    sites: [[0,0],[-50,36],[50,-36]],
++    chains: [[-62,-26,-40,-16,4.6]],
++    clearings: [[-92,8]],
++    woods: [],
++    bumps: [[-27,17,7.6,-90,130],[-36,-42,7,-90,40],[-82,56,6.6,20,200]],
++    belts: [[-26,-26,6,.9,.8],[-24,44,7,1.2,.85],[-96,-34,9,.5,.9],[-64,66,9,.1,.9]],
++    towns: [[-26,-7,0,2]],
++    cover: [['crates',-13,9,1.57],['wall',-15,-8,1.57],['wreck',-26,-58,1.5],['wall',-17,-47,1.57],['wreck',-40,4,1.3]],
++    mirror: true,
++  },
+   // Five bridges, three of them wide enough to fight on.
+   delta: {
+     homes: [[-120,0],[120,0]],
+@@ -493,10 +572,15 @@
+ const SIDE = 1.7, RAMP = 7.8, LANE = 2.5;
+ // Half the width of the slope at the edge of a crater, and how steep it is.
+ const RUBBLE = 3, SCREE = .5;
++// Nửa bề rộng mặt đê và bề rộng mái đê.
++export const DYKE_TOP = 2.3, DYKE_SIDE = 6.4;
+ function climb(m: Mound, x: number, z: number) {
+   const dx = x-m.x, dz = z-m.z, d = Math.hypot(dx,dz);
+   if (d > m.reach) return 0;
+-  let h = ease(clamp((m.radius+SIDE-d)/SIDE,0,1));
++  // Không quả đồi nào tròn như cái đĩa.
++  const way = Math.atan2(dx,dz), out = N.doi ? m.radius*(1+.13*Math.sin(way*2+m.x)+.08*Math.sin(way*3+m.z*1.3)+.045*Math.sin(way*5+m.x*.6)) : m.radius;
++  const side = N.doi ? SIDE*(1.25+.55*Math.sin(way+m.z)) : SIDE;
++  let h = ease(clamp((out+side-d)/side,0,1));
+   for (const turn of m.ramps) {
+     const u = dx*Math.sin(turn)+dz*Math.cos(turn), v = Math.abs(dx*Math.cos(turn)-dz*Math.sin(turn));
+     if (u > 0 && v < LANE+1) h = Math.max(h,clamp((m.radius+RAMP-u)/(RAMP+.5),0,1)*clamp(LANE+1-v,0,1));
+@@ -530,6 +614,18 @@
+   readonly ruins: Ruin[] = [];
+   readonly farms: Farm[] = [];
+   readonly piers: Pier[] = [];
++  // Thửa ruộng: bốn góc theo vòng, rồi loại 0 lúa xanh, 1 lúa chín, 2 mạ non trên nước, 3 đất cày.
++  readonly plots: { q: readonly [Point, Point, Point, Point]; kind: number; luck: number }[] = [];
++  private sown: Uint8Array | null = null;
++  soil: Soil | null = null;
++  readonly ponds: { x: number; z: number; wide: number; deep: number }[] = [];
++  // Tim của mỗi con đê, và khoảng cách tới đó ở từng ô đất.
++  readonly dykes: Point[][] = [];
++  private levee: Float32Array | null = null;
++  readonly stands: Stand[] = [];
++  readonly yards: { x: number; z: number; wide: number; deep: number }[] = [];
++  readonly bamboo: boolean;
++  private readonly canal: boolean;
+   // Where superweapons have levelled the ground.
+   readonly craters: Patch[] = [];
+ 
+@@ -548,6 +644,22 @@
+     this.moorings = (plan.sea?.moorings ?? []).map(at);
+     this.gates = (plan.sea?.gates ?? plan.sea?.moorings.slice(1) ?? []).map(at);
+     this.crossings = (plan.river ?? []).map(([x,z,wide]) => ({...at([x,z]),wide:!!wide})).sort((a,b) => a.z-b.z);
++    this.canal = !!plan.canal; this.bamboo = !!plan.bamboo;
++    for (const t of plan.mirror ? [1,-1] : [1]) {
++      for (const [x,z,wide,deep] of plan.ponds ?? []) this.ponds.push({ x:x*t*SPREAD, z:z*t*s*SPREAD, wide, deep });
++      for (const [x,z,wide,deep] of plan.yards ?? []) this.yards.push({ x:x*t*SPREAD, z:z*t*s*SPREAD, wide:wide*SPREAD, deep:deep*SPREAD });
++      for (const [x,z,look,size] of plan.stands ?? []) this.stands.push({ x:x*t*SPREAD, z:z*t*s*SPREAD, look, size });
++      for (const [x,z,x2,z2,look,gap] of plan.rows ?? []) {
++        const n = Math.floor(Math.hypot(x2-x,z2-z)*SPREAD/gap);
++        for (let i=0;i<=n;i++) { const u = (i+.5*Math.sin(i*2.3))/n; this.stands.push({ x:(x+(x2-x)*u)*t*SPREAD+.7*Math.sin(i*1.7), z:(z+(z2-z)*u)*t*s*SPREAD, look:i%4 === 2 ? 'palm1' : look, size:.86+.24*Math.abs(Math.sin(i*3.1)) }); }
++      }
++    }
++    for (const off of plan.dykes ?? []) {
++      const line: Point[] = [];
++      for (let z=-Z-4;z<=Z+4;z+=.8) { const lean = (this.course(z+1)-this.course(z-1))/2, k = Math.hypot(1,lean); line.push({ x:this.course(z)+off/k+2.2*Math.sin(z*.05+off), z:z-off*lean/k }); }
++      this.dykes.push(line);
++    }
++    if (this.dykes.length) { const soil = new Soil([],[1],1,1,() => 0), on = new Float32Array(4*X*Z).fill(30); for (const line of this.dykes) for (const p of line) soil.stamp(p.x,p.z,0,14,on); this.levee = on; }
+     this.sites = plan.sites.map(at);
+     this.clearings = both(plan.clearings,opposite).map(at);
+     this.camps = (plan.camps ?? []).map(at);
+@@ -559,13 +671,45 @@
+     // Hills give way to the tracks, so every lane is always open.
+     this.lanes = plan.lanes ? plan.lanes.map(lane => lane.map(at)) :
+       this.crossings.map(c => [this.fork(0,c),{x:c.x-6.5,z:c.z},{x:c.x+6.5,z:c.z},this.fork(1,c)]);
+-    this.pave();
++    this.pave((plan.mirror ? [1,-1] : [1]).flatMap(t => (plan.paths ?? []).map(way => way.map(([x,z]) => ({ x:x*t*SPREAD, z:z*t*s*SPREAD })))));
+     this.uplift(plan,s);
+     if (posts) this.settle(posts,dice(seed*29+3));
+     this.grow(dice(seed*23+11),!!plan.mirror);
+-    if (cover) this.furnish(dice(seed*17+5),!!plan.mirror);
++    for (const t of plan.mirror ? [1,-1] : [1]) for (const [x,z,length,angle,width = 1] of (plan as Layout).belts ?? []) this.woods.push({ x:x*t*SPREAD, z:z*t*s*SPREAD, length, angle:angle*s, width });
++    if (cover) this.furnish(dice(seed*17+5),!!plan.mirror,plan as Layout,s);
++    if ((plan as Layout).tracts) this.till(plan as Layout,s);
++  }
++
++  // Trải cánh đồng lên mọi chỗ còn trống trong vùng của nó.
++  private till(plan: Layout, s: number) {
++    const soil = this.soil = new Soil(plan.tracts!,plan.mirror ? [1,-1] : [1],s,SPREAD,z => this.course(z));
++    for (const r of this.roads) for (const p of r.points) soil.stamp(p.x,p.z,r.width+.7,6);
++    for (const h of this.homes) for (const [u,v] of [[0,0],[-14,0],[14,0],[0,10],[0,-10]]) soil.stamp(h.x+u,h.z+v,24);
++    for (const p of this.sites) soil.stamp(p.x,p.z,11.5);
++    for (const p of this.camps) soil.stamp(p.x,p.z,13);
++    for (const r of this.ridges) soil.stamp(r.x,r.z,r.radius+1.6);
++    for (const r of this.ruins) for (const p of r.patches) soil.stamp(p.x,p.z,p.radius+2);
++    for (const m of this.mounds) { soil.stamp(m.x,m.z,m.radius+4.2); for (const a of m.ramps) soil.stamp(m.x+Math.sin(a)*(m.radius+6),m.z+Math.cos(a)*(m.radius+6),5); }
++    for (const c of this.crossings) for (const d of [-9,9]) soil.stamp(c.x+d,c.z,this.span(c)+3);
++    for (const w of this.woods) for (let t=-w.length;t<=w.length;t+=2) soil.stamp(w.x+Math.cos(w.angle)*t,w.z+Math.sin(w.angle)*t,2+3.2*w.width);
++    for (const line of this.dykes) for (const p of line) soil.stamp(p.x,p.z,DYKE_TOP+DYKE_SIDE+1.4,4);
++    soil.lay(this.wet ? (x,z) => this.bank(x,z) : null);
++    for (const t of plan.mirror ? [1,-1] : [1]) for (const way of plan.ditches ?? []) {
++      // Mương đào thẳng, chỗ rẽ bo nhẹ.
++      const pts = way.map(([x,z]) => ({ x:x*t*SPREAD, z:z*t*s*SPREAD }));
++      for (let i=1;i<pts.length;i++) { const a = pts[i-1], b = pts[i], n = Math.ceil(Math.sqrt(dist2(a,b))/.6); for (let k=0;k<=n;k++) {
++        const u = k/n, p = { x:a.x+(b.x-a.x)*u, z:a.z+(b.z-a.z)*u }; p.x += .7*Math.sin(p.z*.11+i); p.z += .6*Math.sin(p.x*.09+i);
++        if (soil.barred(p.x,p.z) < .3 || this.wet && this.bank(p.x,p.z) < -.5) continue;
++        soil.stamp(p.x,p.z,0,8,soil.ditch);
++      } }
++    }
+   }
+ 
++  private planned(plan: Layout, x: number, z: number, gap: number) {
++    const s = plan.homes[0][1] && Math.sign(this.homes[0].z*plan.homes[0][1]) || 1, turns = plan.mirror ? [1,-1] : [1];
++    const spots = [...(plan.bumps ?? []).map(b => [b[0],b[1]]),...(plan.cover ?? []).map(c => [c[1],c[2]]),...(plan.towns ?? []).map(t => [t[0]-Math.sin(t[2])*11,t[1]-Math.cos(t[2])*11])];
++    return turns.some(t => spots.some(([a,b]) => Math.hypot(a*t*SPREAD-x,b*t*s*SPREAD-z) < gap));
++  }
+   // The same thing for the other army, where the map is fair.
+   private twin(p: Point, mirror: boolean): Point | null {
+     const {homes} = this;
+@@ -687,14 +831,16 @@
+     }
+     for (const [ax,az,bx,bz,size] of plan.chains ?? []) for (const turn of turns) {
+       const rand = same(ax+bx,az+bz), hand = face(ax+bx), dx = (bx-ax)*SPREAD, dz = (bz-az)*SPREAD, length = Math.hypot(dx,dz) || 1;
+-      const n = Math.max(1,Math.round(length/(size*.95))), phase = rand()*6.283, bow = (rand()-.5)*Math.min(length*.17,size*2.4);
++      const n = Math.max(1,Math.round(length/(size*.95))), phase = rand()*6.283, bow = (rand()-.5)*(N.nui ? Math.min(length*.3,size*4.6) : Math.min(length*.17,size*2.4));
+       const put = (t: number, off: number): Pair => [turn*(ax*SPREAD+dx*t-dz/length*off),turn*s*(az*SPREAD+dz*t+dx/length*off)];
+       for (let i=0;i<=n;i++) {
+         const t = i/n, run = t*length;
+-        const sway = (bow*Math.sin(Math.PI*t)+size*.3*Math.sin(run*.23+phase)*Math.min(1,4*t,4-4*t))*hand;
+-        const radius = size*(.8+.3*Math.abs(Math.sin(run*.12+phase*1.7))+rand()*.12);
++        const sway = (bow*Math.sin(Math.PI*t)+size*(N.nui ? .62 : .3)*Math.sin(run*(N.nui ? .16 : .23)+phase)*Math.min(1,4*t,4-4*t))*hand;
++        const inner = (x: number, z: number, far: number) => Math.abs(z) < 72 && Math.abs(x) < 150 ? clamp(far/(size*3.2),0,1) : 1;
++        const taper = N.nui ? .5+.5*Math.min(inner(ax,az,run),inner(bx,bz,length-run)) : 1;
++        const radius = N.nui ? size*taper*(.68+.62*Math.abs(Math.sin(run*.085+phase*1.7))**1.6+rand()*.16) : size*(.8+.3*Math.abs(Math.sin(run*.12+phase*1.7))+rand()*.12);
+         const [x,z] = put(t,sway), up = raise(x,z,radius,'range');
+-        const spur = rand() < .3, side = (rand() < .5 ? -1 : 1)*hand, low = size*(.42+rand()*.3), far = rand();
++        const spur = rand() < (N.nui ? .62 : .3), side = (rand() < .5 ? -1 : 1)*hand, low = size*(.42+rand()*.3), far = rand();
+         if (!up || !spur) continue;
+         const d = radius+low*(.1+far*.35), [u,v] = put(t+(far-.5)*low/length,sway+side*d);
+         if (!raise(u,v,low,low < 2 ? 'rock' : 'range',2.8)) continue;
+@@ -708,7 +854,7 @@
+     for (let i=0,n=0;i<260 && n<(this.sea ? 1 : 2)*(fair ? 1 : 2);i++) {
+       const x = (wild()*2-1)*(X-16), z = (wild()*2-1)*(Z-14), turn = wild()*3.142, size = 2.7+wild()*1.7, peaks = 4+Math.floor(wild()*3);
+       if (this.homes.some(h => Math.hypot(h.x-x,h.z-z) < 58) || paths.some(p => (p.x-x)**2+(p.z-z)**2 < 19**2) || this.ridges.some(r => (r.x-x)**2+(r.z-z)**2 < (r.radius+22)**2)) continue;
+-      if (this.wet && this.bank(x,z) < 20) continue;
++      if (this.wet && this.bank(x,z) < 20 || plan.tracts || this.planned(plan,x,z,24)) continue;
+       n++;
+       // It bends, its peaks differ, and here and there a spur stands out.
+       const bow = (wild() < .5 ? -1 : 1)*(4+wild()*6), high = Math.floor(wild()*peaks), tops: { at: number; off: number; r: number }[] = [];
+@@ -725,7 +871,7 @@
+     }
+     // Here and there a spur of the country outside reaches in over the border.
+     const rand = dice(seed*31+17), around = 4*(X+Z);
+-    for (let walk=rand()*30;walk<around;walk+=38+rand()*76) {
++    if (!plan.tracts) for (let walk=rand()*30;walk<around;walk+=38+rand()*76) {
+       const radius = 3+rand()*4.4, deep = rand()*2.4-1, size = .5+rand()*.25, slide = (rand() < .5 ? -1 : 1)*(radius+size*2), long = 2*X, tall = 2*Z;
+       const edge = (at: number, inward: number): Pair => at < long ? [at-X,-Z+inward] : at < long+tall ? [X-inward,at-long-Z] : at < 2*long+tall ? [X-(at-long-tall),Z-inward] : [-X+inward,Z-(at-2*long-tall)];
+       const [x,z] = edge(walk,deep);
+@@ -768,7 +914,7 @@
+       return keep[twin < 0 ? i : Math.min(i,twin)];
+     }));
+     // Room for the armies comes first: only so much of the map is forest.
+-    const most = { jungle:.043, plains:.04, snow:.05, desert:.03 }[biome]*(this.sea ? .55 : 1)*4*X*Z;
++    const most = { jungle:.043, plains:.04, snow:.05, desert:.03, que:.03 }[biome]*(this.sea ? .55 : 1)*4*X*Z;
+     const full = () => woods.reduce((sum,w) => sum+(Math.abs(w.x) > X-7 || Math.abs(w.z) > Z-7 ? 0 : w.length*w.width*12),0) > most;
+     for (let walk=rand()*20;walk<4*(X+Z);walk+=(dry ? 95 : 56)+rand()*62) {
+       const length = 4+rand()*7, width = .55+rand()*.45, inward = 4.2+rand()*1.6, along = walk%(2*(X+Z)), far = walk > 2*(X+Z) ? -1 : 1;
+@@ -779,7 +925,7 @@
+       if (mirror) rim({ x:-p.x, z:-p.z },length,angle,width); else if (level) rim({ x:-p.x, z:p.z },length,-angle,width);
+     }
+     // Along the river, now on one bank and now on the other.
+-    if (this.crossings.length) for (let z=-Z+6;z<Z-6;z+=11+rand()*12) {
++    if (this.crossings.length && !this.soil && !this.dykes.length && !this.canal) for (let z=-Z+6;z<Z-6;z+=11+rand()*12) {
+       if (this.crossed(z,7)) continue;
+       const side = rand() < .5 ? -1 : 1, lean = this.course(z+3)-this.course(z-3);
+       add(this.course(z)+side*(this.shore(z)+7.5+rand()*2.5),z,5+rand()*4,Math.atan2(6,lean),.8+rand()*.3);
+@@ -842,9 +988,17 @@
+     }
+   }
+ 
++  // Mái đê thoai thoải, xe nào cũng leo được ở bất cứ đâu.
++  rampart(x: number, z: number) {
++    const {levee} = this;
++    if (!levee) return 0;
++    const u = clamp(x+X-.5,0,2*X-1.001), v = clamp(z+Z-.5,0,2*Z-1.001), i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*2*X+i;
++    const d = (levee[k]*(1-a)+levee[k+1]*a)*(1-b)+(levee[k+2*X]*(1-a)+levee[k+2*X+1]*a)*b, t = clamp((DYKE_TOP+DYKE_SIDE-d)/DYKE_SIDE,0,1);
++    return MOUND_HEIGHT*(t < .15 ? t*t/.3 : t > .85 ? .85-(1-t)**2/.3 : t-.075)/.85;
++  }
+   // Height of the ground above the plain.
+   height(x: number, z: number) {
+-    let h = 0;
++    let h = this.rampart(x,z);
+     for (const m of this.mounds) h = Math.max(h,climb(m,x,z));
+     // A slope of rubble leads out of the crater to whatever is left.
+     if (h) for (const c of this.craters) h = Math.min(h,Math.max(0,Math.hypot(x-c.x,z-c.z)-c.radius+RUBBLE)*SCREE);
+@@ -855,7 +1009,7 @@
+   relief({x,z,radius}: Patch) {
+     const near = this.mounds.filter(m => dist2(m,{x,z}) < (m.reach+radius)**2), craters = this.craters.filter(c => dist2(c,{x,z}) < (c.radius+radius+RUBBLE+MOUND_HEIGHT/SCREE)**2);
+     return (x: number, z: number) => {
+-      let h = 0;
++      let h = this.rampart(x,z);
+       for (const m of near) h = Math.max(h,climb(m,x,z));
+       if (h) for (const c of craters) h = Math.min(h,Math.max(0,Math.hypot(x-c.x,z-c.z)-c.radius+RUBBLE)*SCREE);
+       return h;
+@@ -875,8 +1029,8 @@
+ 
+   // Hills to climb, rocks and ruins to hide behind. They keep to the edges
+   // of the tracks and leave a way through on every side.
+-  private furnish(rand: () => number, mirror: boolean) {
+-    const {homes,roads,ridges,mounds,ruins} = this;
++  private furnish(rand: () => number, mirror: boolean, plan: Layout, s: number) {
++    const {homes,roads,ridges,mounds,ruins} = this, plan_ = plan;
+     const level = homes[0].z === homes[1].z && homes[0].x === -homes[1].x;
+     const twin = (p: Point) => this.twin(p,mirror);
+     const paths = roads.flatMap(r => r.points.filter((_,i) => i%2 === 0));
+@@ -888,6 +1042,9 @@
+     const home = (p: Point) => Math.min(...homes.map(h => Math.sqrt(dist2(h,p))));
+     const solid: Patch[] = [...ridges], belts = this.woods.map(w => ({ w, u:Math.cos(w.angle), v:Math.sin(w.angle) }));
+     const clear = (p: Patch, gap: number) => !this.blocked(p,.5) && !solid.some(s => dist2(s,p) < (s.radius+p.radius+gap)**2);
++    // Chỉ để vẽ nháp: vì sao chỗ này không đặt được.
++    const why = (p: Patch, gap: number) => { const o = solid.find(s => dist2(s,p) < (s.radius+p.radius+gap)**2), r = p.radius+.5;
++      return o ? `vướng khối (${(o.x/SPREAD).toFixed(0)},${(o.z/SPREAD).toFixed(0)}) bk ${o.radius.toFixed(1)}` : this.sites.some(s => dist2(s,p) < (r+SITE_RADIUS+1)**2) ? 'sát trạm' : this.roads.some(k => k.points.some(q => dist2(q,p) < (r+2.1)**2)) ? 'đè đường' : this.clearings.some(c => dist2(c,p) < (r+2.4)**2) ? 'chỗ trống' : this.crossings.some(c => Math.abs(p.x-c.x) < r+11 && Math.abs(p.z-c.z) < this.span(c)+r) ? 'sát cầu' : this.blocked(p,.5) ? 'nhà/nước/biên' : 'rừng'; };
+     // Woods grow later. Small things stay out of them, big ones replace them.
+     const wooded = (p: Patch) => belts.some(({w,u,v}) => {
+       const t = clamp((p.x-w.x)*u+(p.z-w.z)*v,-w.length,w.length);
+@@ -909,7 +1066,12 @@
+       solid.push({ x:m.x, z:m.z, radius:m.radius+SIDE });
+       for (const turn of m.ramps) solid.push({ x:m.x+Math.sin(turn)*(m.radius+5), z:m.z+Math.cos(turn)*(m.radius+5), radius:3.4 });
+     };
+-    const goal = mirror || level ? 4 : 7;
++    for (const [x,z,radius,...turns] of plan.bumps ?? []) for (const t of mirror ? [1,-1] : [1]) {
++      const m = raise(x*t*SPREAD,z*t*s*SPREAD,radius,turns.map(d => { const a = d*Math.PI/180; return Math.atan2(Math.sin(a)*t,Math.cos(a)*t*s); }));
++      if (m) settle(m); else console.warn('cao điểm',x,z,why({ x:x*t*SPREAD, z:z*t*s*SPREAD, radius:radius+SIDE+.4 },3.4));
++    }
++    for (const [x,z,radius] of plan.plugs ?? []) for (const t of mirror ? [1,-1] : [1]) { const r = { x:x*t*SPREAD, z:z*t*s*SPREAD, radius }; solid.push(r); ridges.push({ ...r, rank:'rock' }); }
++    const goal = plan.tracts ? 0 : plan.bumps ? plan.bumps.length*(mirror ? 2 : 1) >= 6 ? 0 : 2 : mirror || level ? 4 : 7;
+     for (let n=0;n<goal;n++) {
+       let best: [Mound, Mound | null] | null = null, score = -Infinity;
+       for (let i=0;i<340;i++) {
+@@ -942,24 +1104,6 @@
+       if (q && dist2(p,q) > 14**2) place(q,mirror ? turn+Math.PI : -turn,build,add);
+       return true;
+     };
+-    // Where everything comes down one road, the open country gets its share.
+-    // They have come off the mountains, so most lie within sight of one, the
+-    // biggest in the middle.
+-    const spread = this.lanes.length === 1 && !this.wet ? 3 : 1, wanted = (mirror || level ? 10 : 20)+(spread > 1 ? 7 : 0), peaks = ridges.filter(r => r.rank !== 'rock');
+-    for (let i=0,n=0;i<2100 && n<wanted;i++) {
+-      const p = spot(), way = near(p);
+-      if (way.gap < 4 || way.gap > 19*spread || home(p) < 28 || n%4 && peaks.length && i < 1000 && !peaks.some(r => dist2(r,p) < (r.radius+15)**2)) continue;
+-      const count = 2+Math.floor(rand()*3), sizes = Array.from({length:count},(_,k) => (k === count >> 1 ? 1.75 : 1.05)+rand()*.75), turn = heading(p,way.at)+(rand()-.5)*1.3;
+-      const line = (o: Point, angle: number) => {
+-        let d = 0;
+-        return sizes.map((radius,k) => {
+-          if (k) d += (sizes[k-1]+radius)*.86;
+-          const sway = (k%2 ? .5 : -.4)*radius;
+-          return { x:o.x+Math.sin(angle)*d+Math.cos(angle)*sway, z:o.z+Math.cos(angle)*d-Math.sin(angle)*sway, radius };
+-        });
+-      };
+-      if (both(p,turn,line,list => { ridges.push(...list.map(r => ({ ...r, rank:'rock' as const }))); })) n++;
+-    }
+     // Ruins. People lived in hamlets by the road: a few houses round a yard
+     // with a piece of its wall and what they left behind. Between them stand
+     // checkpoints, and wrecks lie where they were hit, right by the track.
+@@ -981,7 +1125,46 @@
+       if (q) this.farms.push({ ...f, ...q, turn:mirror ? f.turn+Math.PI : -f.turn });
+       return true;
+     };
+-    for (let i=0;i<1000 && hamlets.length<(half ? 3 : 6);i++) {
++    // Làng mọc dọc một con đường nhỏ rẽ từ đường lớn: nhà quay mặt ra lối đi,
++    // sân sau có kho, ruộng nằm ngoài cùng.
++    const spread = this.lanes.length === 1 && !this.wet ? 3 : 1;
++    for (const [kind,x,z,turn] of plan.cover ?? []) { const o = { x:x*SPREAD, z:z*s*SPREAD }; if (!ruin(kind,o,turn*s)) console.warn('vật che',kind,x,z,ruinAt(kind,o.x,o.z,turn*s).patches.map(p => why(p,4.2)).join(' | ')); }
++    for (const [kind,x,z,turn] of plan.houses ?? []) for (const t of mirror ? [1,-1] : [1]) {
++      const lean = turn+.13*Math.sin(x*7.3+z*3.1), r = ruinAt(kind,(x+.6*Math.sin(z*5.7+x))*t*SPREAD,(z+.5*Math.sin(x*4.1+z))*t*s*SPREAD,Math.atan2(Math.sin(lean)*t,Math.cos(lean)*t*s)), bad = r.patches.find(p => this.blocked(p,-.6) || solid.some(o => dist2(o,p) < (o.radius+p.radius+.2)**2));
++      if (bad) { console.warn('nhà',kind,x,z,why(bad,.2)); continue; }
++      ruins.push(r); solid.push(...r.patches);
++    }
++    const fixed = [...plan.towns ?? []], own = fixed.length;
++    if (!plan.tracts && (N.lang || own)) for (let i=0;i<1600 && (fixed.length || !own && hamlets.length<(half ? 3 : 6));i++) {
++      const set = fixed.shift(), p = set ? { x:set[0]*SPREAD, z:set[1]*s*SPREAD } : spot(), way = near(p);
++      if (!set && (way.gap < 8 || way.gap > 13*spread || home(p) < 40 || hamlets.some(h => dist2(h,p) < 50**2) || twin(p) && dist2(p,twin(p)!) < 46**2)) continue;
++      const turn = set ? Math.atan2(Math.sin(set[2]),Math.cos(set[2])*s) : heading(p,way.at), ux = -Math.sin(turn), uz = -Math.cos(turn), vx = Math.cos(turn), vz = -Math.sin(turn), sway = (rand()-.5)*5;
++      const on = (d: number, off: number): Point => { const b = sway*Math.sin(clamp(d/30,0,1)*3.14); return { x:p.x+ux*d+vx*(off+b), z:p.z+uz*d+vz*(off+b) }; };
++      const plan: [number, number, RuinKind, number][] = [];
++      for (const s of [-1,1]) for (let k=0;k<(set?.[3] ?? 3);k++) {
++        if (rand() < (set ? .05 : .14)) continue;
++        const d = 1.5+k*9.2+(s > 0 ? 3.4 : 0)+(rand()-.5)*1.6;
++        plan.push([d,s*(6.6+rand()*1.3),'house',turn+(s > 0 ? -1 : 1)*Math.PI/2+(rand()-.5)*.2]);
++        if (rand() < .5) plan.push([d+(rand()-.5)*2,s*(13.4+rand()*1.6),'shed',turn+(rand() < .5 ? Math.PI/2 : 0)+(rand()-.5)*.25]);
++      }
++      plan.push([(set?.[3] ?? 3)*9.2+(set ? 1 : 0),(rand()-.5)*3,'wall',turn+(rand()-.5)*.2]);
++      const fits = plan.filter(([d,off,kind,t]) => { const q = on(d,off); return ruinAt(kind,q.x,q.z,t).patches.every(o => clear(o,2.6) && !wooded(o)); });
++      if (fits.filter(f => f[2] === 'house').length < (set ? 2 : 4)) { if (set) console.warn('làng',set[0],set[1],plan.map(([d,off,kind,t]) => { const q = on(d,off), bad = ruinAt(kind,q.x,q.z,t).patches.find(o => !(clear(o,2.6) && !wooded(o))); return bad ? kind+d.toFixed(0)+': '+why(bad,2.6) : ''; }).filter(Boolean).join(' | ')); continue; }
++      hamlets.push(p);
++      const lane = (flip: (q: Point) => Point) => {
++        const points: Point[] = [], from = flip(way.at);
++        const first = flip(on(0,0));
++        for (let t=0;t<1;t+=1/12) points.push({ x:from.x+(first.x-from.x)*t, z:from.z+(first.z-from.z)*t });
++        for (let d=0;d<=25;d+=1) points.push(flip(on(d,0)));
++        this.roads.push({ points, width:.72 });
++      };
++      for (const [d,off,kind,t] of fits) ruin(kind,on(d,off),t);
++      lane(q => q);
++      if (twin(p)) lane(q => twin(q)!);
++      if (!plan_.tracts) for (const s of [-1,1]) for (const d of [5,18]) if (rand() < .8) { const q = on(d,s*(23+rand()*2)); farm({ ...q, turn, wide:12+rand()*3, deep:11+rand()*2 }); }
++      if (!plan_.tracts) { const q = on(36,0); farm({ ...q, turn, wide:22+rand()*5, deep:11+rand()*3 }); }
++    }
++    else if (!plan.tracts) for (let i=0;i<1000 && hamlets.length<(half ? 3 : 6);i++) {
+       const p = spot(), way = near(p);
+       if (way.gap < 7 || way.gap > 12*spread || home(p) < 36 || hamlets.some(h => dist2(h,p) < 52**2) || twin(p) && dist2(p,twin(p)!) < 30**2) continue;
+       // The first house faces the road. The others stand behind and beside it.
+@@ -998,10 +1181,28 @@
+       const wide = 9+rand()*4, deep = 7+rand()*3;
+       for (const [along,back] of [[4,20],[-13,14],[21,14],[-6,24]]) if (farm({ ...away(along,back), turn, wide, deep })) break;
+     }
++    // Where everything comes down one road, the open country gets its share.
++    // They have come off the mountains, so most lie within sight of one, the
++    // biggest in the middle.
++    const wanted = plan.tracts ? 0 : (mirror || level ? 10 : 20)+(spread > 1 ? 7 : 0), peaks = ridges.filter(r => r.rank !== 'rock');
++    for (let i=0,n=0;i<2100 && n<wanted;i++) {
++      const p = spot(), way = near(p);
++      if (way.gap < 4 || way.gap > 19*spread || home(p) < 28 || n%4 && peaks.length && i < 1000 && !peaks.some(r => dist2(r,p) < (r.radius+15)**2)) continue;
++      const count = 2+Math.floor(rand()*3), sizes = Array.from({length:count},(_,k) => (k === count >> 1 ? 1.75 : 1.05)+rand()*.75), turn = heading(p,way.at)+(rand()-.5)*1.3;
++      const line = (o: Point, angle: number) => {
++        let d = 0;
++        return sizes.map((radius,k) => {
++          if (k) d += (sizes[k-1]+radius)*.86;
++          const sway = (k%2 ? .5 : -.4)*radius;
++          return { x:o.x+Math.sin(angle)*d+Math.cos(angle)*sway, z:o.z+Math.cos(angle)*d-Math.sin(angle)*sway, radius };
++        });
++      };
++      if (both(p,turn,line,list => { ridges.push(...list.map(r => ({ ...r, rank:'rock' as const }))); })) n++;
++    }
+     // Goods wait in rows by the road until a truck comes for them, with the
+     // store they belong to at one end.
+     const yards: Point[] = [];
+-    for (let i=0;i<700 && yards.length<(half ? 1 : 2);i++) {
++    for (let i=0;i<700 && !plan.tracts && yards.length<(half ? 1 : 2);i++) {
+       const p = spot(), way = near(p);
+       if (way.gap < 7 || way.gap > 13*spread || home(p) < 40 || [...yards,...hamlets].some(h => dist2(h,p) < 44**2) || twin(p) && dist2(p,twin(p)!) < 34**2) continue;
+       const turn = heading(p,way.at)+(rand()-.5)*.2, side = rand() < .5 ? -1 : 1, away = (along: number, back: number): Point =>
+@@ -1011,8 +1212,8 @@
+       for (const [along,back,kind] of [[6.6,0,'crates'],[13.2,.4,'crates'],[1.4,11.5,'shed'],[10,11.5,'crates'],[-7.4,1,'wreck']] as const) ruin(kind,away(along,back+(rand()-.5)*.8),turn+(kind === 'crates' ? Math.PI/2 : 0)+(rand()-.5)*.14);
+     }
+     const single = ['wreck','crates','wall','wreck','shed','house'] as const;
+-    for (let i=0,n=0;i<1300 && n<(half ? 7 : 13)+(spread > 1 ? 6 : 0);i++) {
+-      const p = spot(), way = near(p), kind = single[n % single.length];
++    for (let i=0,n=0;i<1300 && n<(plan.tracts ? 1 : plan.cover ? 2 : N.lang ? half ? 4 : 7 : half ? 7 : 13)+(spread > 1 ? 6 : 0);i++) {
++      const p = spot(), way = near(p), kind = N.lang ? (['wreck','wreck','wall'] as const)[n%3] : single[n % single.length];
+       if (way.gap < 4 || way.gap > (kind === 'wreck' ? 6 : 13)*spread || home(p) < 28 || ruins.some(r => dist2(r,p) < 21**2)) continue;
+       const turn = heading(p,way.at)+(kind === 'house' || kind === 'shed' ? 0 : rand() < .5 ? Math.PI/2 : 0)+(rand()-.5)*.6;
+       if (ruin(kind,p,turn)) n++;
+@@ -1029,6 +1230,7 @@
+     const list = this.crossings;
+     if (!list.length) return 0;
+     const flat = (c: Crossing) => c.wide ? SITE_RADIUS+2 : 5;
++    if (this.canal) return list[0].x;
+     const first = list[0], last = list[list.length-1];
+     if (z <= first.z) return first.x+4*(1-Math.cos(Math.max(0,first.z-flat(first)-z)*.07));
+     if (z >= last.z) return last.x-4*(1-Math.cos(Math.max(0,z-last.z-flat(last))*.07));
+@@ -1043,6 +1245,7 @@
+   shore(z: number) {
+     const list = this.crossings;
+     if (!list.length) return -1000;
++    if (this.canal) return 4.5+.22*Math.sin(z*.6);
+     let basin = 0;
+     for (let i=1;i<list.length;i++) {
+       const gap = (list[i].z-list[i-1].z)/2, middle = (list[i].z+list[i-1].z)/2;
+@@ -1051,12 +1254,16 @@
+     return 3.6+.55*Math.sin(z*.47)+.3*Math.sin(z*1.42)+4.2*Math.max(0,basin)**2;
+   }
+ 
+-  get wet() { return !!this.sea || !!this.crossings.length; }
++  get wet() { return !!this.sea || !!this.crossings.length || !!this.ponds.length; }
+ 
+   // Distance from the water's edge, negative over the river and the sea.
+   bank(x: number, z: number) {
+     const {sea} = this;
+-    if (!sea) return Math.abs(x-this.course(z))-this.shore(z);
++    if (!sea) {
++      let d = this.crossings.length ? Math.abs(x-this.course(z))-this.shore(z) : 1000;
++      for (const p of this.ponds) { const u = (x-p.x)/p.wide, v = (z-p.z)/p.deep, a = Math.atan2(v,u); d = Math.min(d,(Math.hypot(u,v)-1-.1*Math.sin(a*2+p.x)-.07*Math.sin(a*3+p.z))*Math.min(p.wide,p.deep)); }
++      return d;
++    }
+     const u = clamp(x+SEA_X-.5,0,SEA_W-1.001), v = clamp(z+SEA_Z-.5,0,SEA_H-1.001);
+     const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*SEA_W+i;
+     return (sea[k]*(1-a)+sea[k+1]*a)*(1-b)+(sea[k+SEA_W]*(1-a)+sea[k+SEA_W+1]*a)*b;
+@@ -1075,6 +1282,7 @@
+ 
+   // Whether a point lies in a field, or that close to its edge.
+   ploughed({x,z}: Point, gap = 0) {
++    if (this.soil && (this.soil.depth(x,z) > -gap || this.soil.brook(x,z) < 2.4+gap*.4)) return true;
+     return this.farms.some(f => {
+       const sin = Math.sin(f.turn), cos = Math.cos(f.turn);
+       return Math.abs((x-f.x)*cos-(z-f.z)*sin) < f.wide/2+gap && Math.abs((x-f.x)*sin+(z-f.z)*cos) < f.deep/2+gap;
+@@ -1088,7 +1296,7 @@
+ 
+   // Tracks wander between the points they must connect. They take a corner in
+   // a wide curve, as anything with wheels does, and meet a bridge head on.
+-  private pave() {
++  private pave(paths: Point[][] = []) {
+     const line = (stops: Point[], width: number, phase: number) => {
+       const way: Point[] = [stops[0]], span = (a: Point, b: Point) => Math.sqrt(dist2(a,b));
+       for (let i=1;i<stops.length;i++) {
+@@ -1129,8 +1337,16 @@
+       }
+       line(run,width,run[0].z*.21+i*1.7+3);
+     });
++    for (const [i,p] of paths.entries()) line(p,.95,i*2.1);
++    for (const way of this.dykes) this.roads.push({ points:way.filter((p,i) => i%2 === 0 && Math.abs(p.z) < Z-1), width:1 });
+   }
+ 
++  // Chỗ trồng cây: không nằm trên đường, mặt nước, sân căn cứ.
++  clear(p: Point, gap: number) {
++    return Math.abs(p.x) < X-3 && Math.abs(p.z) < Z-3 && !(this.wet && this.bank(p.x,p.z) < gap+.4) && !this.crossings.some(c => Math.abs(p.x-c.x) < 12 && Math.abs(p.z-c.z) < this.span(c)+gap+1) &&
++      !this.homes.some(h => Math.abs(p.x-h.x) < 24 && Math.abs(p.z-h.z) < 22) && !this.sites.some(o => dist2(o,p) < (SITE_RADIUS+gap+.5)**2) && !this.camps.some(o => dist2(o,p) < (8+gap)**2) &&
++      !this.roads.some(r => r.points.some(q => dist2(q,p) < (r.width+gap+.5)**2));
++  }
+   // Keep hills and trees off anything the armies need. `yard` scales the
+   // ground kept free for a base.
+   blocked(p: Patch, gap = 0, yard = 1) {
+@@ -1146,6 +1362,7 @@
+     if (this.sites.some(s => dist2(s,p) < (r+SITE_RADIUS+1)**2)) return true;
+     if (this.camps.some(c => dist2(c,p) < (r+9)**2)) return true;
+     if (this.entries.some(e => dist2(e,p) < (r+6)**2)) return true;
++    if (this.levee && this.rampart(p.x,p.z) > 0) return true;
+     if (this.exit && dist2(this.exit,p) < (r+9)**2) return true;
+     if (this.clearings.some(c => dist2(c,p) < (r+2.4)**2)) return true;
+     return this.roads.some(road => road.points.some(q => dist2(q,p) < (r+2.1)**2));
+--- a/src/features/entertainment/awaken/foliage.ts	2026-12-31 13:17:27.285098270 +0000
++++ b/src/features/entertainment/awaken/foliage.ts	2027-01-01 06:22:18.149855107 +0000
+@@ -5,6 +5,7 @@
+ import { SOLID, TALL, atlasRect, type Card, type Nature } from './nature';
+ import { fogFragment, fogVertex, type Shared } from './terrain';
+ import { COS, SIN } from './view';
++import { N } from './nhap';
+ 
+ // Every plant and rock is one card of a single mesh, stored far to near so
+ // that soft leaf edges blend correctly. The foot of a card lies on the
+@@ -85,6 +86,7 @@
+         varying vec2 look;
+         varying vec2 spot;
+         varying vec3 crater;
++        varying vec3 stand;
+         float peopled(vec2 p){ return texture2D(gaps,(p+vec2(${X}.,${Z}.))/vec2(${2*X}.,${2*Z}.)).r; }
+         void main(){
+           // Measured from its root. The third number is the height on screen.
+@@ -93,6 +95,10 @@
+           spot=vec2(position.x,root.y-up*.62);
+           crater=life.w<0. ? vec3(0.,0.,-1.) : cuts[int(life.w+.5)];
+           d.x+=mood.z*(sin(clock*1.15+root.x*.37+root.y*.21)+.5*sin(clock*2.7+root.x*1.9));
++          ${N.gio ? `{ // Từng đợt gió lùa qua: cây ngả theo rồi bật lại, cỏ ngả nhiều hơn.
++            float front=dot(root.xy,vec2(.082,.031))-clock*.95, puffy=pow(max(0.,.5+.5*sin(front)+.28*sin(front*2.3+root.y*.05)),3.);
++            d.x+=mood.z*(5.5*puffy+1.6*puffy*sin(clock*5.+root.x*2.1+root.y));
++          }` : ''}
+           // A shock wave bends whatever still stands away from it, the harder
+           // the closer it is. It whips back and swings until it is at rest.
+           for(int i=0;i<${GUSTS};i++) {
+@@ -143,6 +149,7 @@
+           look=vec2(mood.x,(1.-open)*left);
+           at=uv;
+           vec3 p=foot+d;
++          stand=vec3(p.x,root.z+max(0.,up)*.8,root.y-max(0.,up)*.25);
+           mapXZ=vec2(p.x,mix(root.y,p.z,.4));
+           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+           if(left<=0.) gl_Position=vec4(2.,2.,2.,1.);
+@@ -153,6 +160,9 @@
+         varying vec2 look;
+         varying vec2 spot;
+         varying vec3 crater;
++        varying vec3 stand;
++        uniform highp sampler2DShadow sunMap;
++        uniform mat4 sunWay;
+         void main(){
+           vec4 leaf=texture2D(plants,at);
+           if(leaf.a<.012) discard;
+@@ -167,6 +177,10 @@
+           c.r*=1.+(shade-1.)*.5;
+           // Leaves in the sun light up, those below keep to the dark.
+           c*=mix(vec3(.72,.76,.86),${glsl(glow)}*1.12,smoothstep(.012,.13,dot(c,vec3(.3,.55,.15))));
++          ${N.bongla ? `{
++            vec4 s=sunWay*vec4(stand,1.);
++            if(s.x>0. && s.x<1. && s.y>0. && s.y<1. && s.z<1.) c*=mix(gloam*1.25,vec3(1.),texture(sunMap,vec3(s.xy,s.z-.004)));
++          }` : ''}
+           // Burnt to charcoal by a superweapon.
+           if(look.x<0.) c=dot(c,vec3(.3,.5,.2))*vec3(.27,.21,.18);
+           gl_FragColor=vec4(veil(c),1.);
+--- a/src/features/entertainment/awaken/indicators.ts	2026-12-31 13:17:27.285098270 +0000
++++ b/src/features/entertainment/awaken/indicators.ts	2027-01-01 05:55:34.009904164 +0000
+@@ -705,6 +705,7 @@
+   ctx.fillStyle = radar.water;
+   if (field.sea) paintSea(ctx,field,radar.water);
+   if (field.crossings.length) for (let z=-Z;z<Z;z++) { const width = field.shore(z); ctx.fillRect(field.course(z)-width,z,2*width,1.2); }
++  for (const p of field.ponds) { ctx.beginPath(); ctx.ellipse(p.x,p.z,p.wide,p.deep,0,0,6.29); ctx.fill(); }
+   ctx.fillStyle = '#c3ae8c';
+   for (const c of field.crossings) ctx.fillRect(c.x-6,c.z-(c.wide ? 4 : 2.4),12,c.wide ? 8 : 4.8);
+   const disc = (p: Point, r: number) => {
+--- a/src/features/entertainment/awaken/landscape.ts	2026-12-31 13:17:27.285098270 +0000
++++ b/src/features/entertainment/awaken/landscape.ts	2027-01-01 05:55:34.006948666 +0000
+@@ -1,3 +1,4 @@
++import { N } from './nhap';
+ import { X, Z, dist2, type Point } from './arsenal';
+ import { LOOKS } from './biomes';
+ import type { Field, Mound, Patch, Ridge, Ruin, RuinKind } from './fields';
+@@ -14,7 +15,7 @@
+ // How far a tree of its own has grown. A foundation clears a young one away.
+ // One that is tall or ancient stands in the way of any building.
+ export const YOUNG = 0, GROWN = 1, ANCIENT = 2;
+-export type Tree = Point & { age: number; size: number };
++export type Tree = Point & { age: number; size: number; look?: string };
+ 
+ // Something heavy fire brings down: a tree in the open, a loose rock or a
+ // ruin. `wear` counts up to one with every hit. It fell or grew back `at`.
+@@ -108,6 +109,14 @@
+       });
+     }
+     this.scatter(seed(start*7+61));
++    // Cây trồng tay ở miền quê: dừa bờ kênh, đa đầu làng, cây trong vườn.
++    for (const t of field.stands) {
++      const giant = t.look.startsWith('elder');
++      if (field.clear(t,giant ? 2.2 : 1.1) && !this.walls.some(w => dist2(w,t) < (w.radius+(giant ? 2 : 1.1))**2)) {
++        for (let i=this.trees.length-1;i>=0;i--) if (dist2(this.trees[i],t) < (giant ? 49 : 9)) this.trees.splice(i,1);
++        this.trees.push({ x:t.x, z:t.z, age:giant ? ANCIENT : GROWN, size:t.size, look:t.look });
++      }
++    }
+     this.rocks = [...this.ridges];
+     this.flora = [...this.trees];
+     let id = 0;
+@@ -134,14 +143,16 @@
+     };
+     for (let i=0;i<LOOKS[field.biome].flora.solo*3.6;i++) {
+       const p: Patch = { x:(rand()*2-1)*(X-5), z:(rand()*2-1)*(Z-5), radius:1.9 };
+-      const n = 1+Math.floor(rand()*3), turn = rand()*6.283, luck = rand();
++      const n = N.cay ? rand() < .42 ? 4+Math.floor(rand()*5) : 1 : 1+Math.floor(rand()*3), turn = rand()*6.283, luck = rand();
+       if (field.blocked(p,1.2,.6) || this.nearRidge(p,4.6) || field.ploughed(p,3)) continue;
+       const lush = Math.max(0,1-shelter(p)/26)*.75+.25*(.5+.5*Math.sin(p.x*.047+a)*Math.cos(p.z*.066+b)), gap = 5.6+24*(1-lush)**1.5;
+       if (luck > .05+lush*1.05 || spots.some(s => dist2(s,p) < Math.min(s.gap,gap)**2) ||
+           this.groves.some(g => g.patches.some(q => dist2(q,p) < (q.radius+4.6)**2))) continue;
++      if (N.cay && n === 1 && rand() < .72) continue;
+       spots.push({ ...p, gap });
+       for (let j=0;j<n;j++) {
+-        const d = j ? 1.5+rand()*.5 : 0, a = turn+j*2.3;
++        const d = N.cay ? Math.sqrt(j)*(1.7+rand()*.9) : j ? 1.5+rand()*.5 : 0, a = turn+j*(N.cay ? 2.4 : 2.3);
++        if (N.cay && j && (field.blocked({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d, radius:1 },.6,.6) || this.nearRidge({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d },2))) continue;
+         this.trees.push({ x:p.x+Math.cos(a)*d, z:p.z+Math.sin(a)*d, age:YOUNG, size:1 });
+       }
+     }
+--- a/src/features/entertainment/awaken/nature.ts	2026-12-31 13:17:27.285098270 +0000
++++ b/src/features/entertainment/awaken/nature.ts	2027-01-01 06:14:43.240479395 +0000
+@@ -1,3 +1,4 @@
++import { N } from './nhap';
+ import { ART, X, Z, dist2, type Point } from './arsenal';
+ import { LOOKS } from './biomes';
+ import type { Biome, Ridge, Road } from './fields';
+@@ -6,7 +7,8 @@
+ 
+ // Path-traced scenery. Sources are in art/awaken/blender/nature.py, which
+ // draws the same list of names for every climate.
+-const FOLDER = '/games/awaken/nature/';
++const FOLDER = '/games/awaken/nature/', FRESH = '/games/awaken/nature2/';
++const folder = (biome: Biome) => biome === 'que' || N.da && biome !== 'snow' ? FRESH : FOLDER;
+ const files = ['plants', 'shade', 'field', 'track', 'grove'] as const;
+ const names = ['palm0','palm1','palm2','areca0','areca1','banana0','banana1','tree0','tree1','tree2','tree3','shrub0','shrub1','shrub2',
+   'fern0','fern1','grass0','grass1','grass2','reed0','flower0','flower1','boulder0','boulder1','boulder2','pebble0','pebble1','log0',
+@@ -49,7 +51,7 @@
+ export function loadNature(biome: Biome): Promise<Nature> {
+   let set = loaded.get(biome);
+   if (set) loaded.delete(biome);
+-  else set = Promise.all([fetchAtlas(FOLDER+biome+'/atlas.json'+ART), ...files.map(name => fetchImage(FOLDER+biome+'/'+name+'.webp'+ART))] as const)
++  else set = Promise.all([fetchAtlas(folder(biome)+biome+'/atlas.json'+ART), ...files.map(name => fetchImage(folder(biome)+biome+'/'+name+'.webp'+ART))] as const)
+     .then(([atlas,...images]) => ({ atlas, ...Object.fromEntries(files.map((name,i) => [name,images[i]])) }) as Nature)
+     .catch(reason => { loaded.delete(biome); throw reason; });
+   loaded.set(biome,set);
+@@ -150,9 +152,24 @@
+       const u = Math.sin(a-turn)*(m.radius+1), v = Math.cos(a-turn);
+       return v < 0 || Math.abs(u) > gap;
+     });
+-    for (let a=0;a<6.283;a+=(.8+rand()*.9)/m.radius) {
++    if (N.doi) {
++      // Đá lộ ra thành từng vạt ở chỗ dốc đứng, xen giữa là sườn cỏ thoai thoải.
++      const rough = (a: number) => Math.sin(a*2+m.z*.9)+.7*Math.sin(a*3+m.x*.5)+.3*Math.sin(a*7+m.z);
++      for (let a=0;a<6.283;a+=(.55+rand()*.7)/m.radius) {
++        if (!free(a,4.4)) continue;
++        const k = rough(a), steep = .5-.5*Math.sin(a+m.z), d = m.radius*(1+.13*Math.sin(a*2+m.x)+.08*Math.sin(a*3+m.z*1.3))+.3+rand()*(1.3+steep), x = m.x+Math.sin(a)*d, z = m.z+Math.cos(a)*d;
++        if (field.biome === 'que') { const b = rand(); if (b < .55) put(b < .1 ? pick(['banana0','banana1'] as const,rand()) : b < .34 ? pick(['shrub0','shrub2','shrub1'] as const,rand()) : pick(tufts,rand()),x,z,.6+rand()*.5,.82+rand()*.26,SMALL); }
++        else if (k > .12) {
++          const big = Math.min(1,k)*(.45+rand()*.6);
++          put(pick(outcrops,rand()),x,z,.34+big*.75,.88+rand()*.2,SOLID);
++          if (rand() < .6) put(pick(['boulder0','boulder1','boulder2'] as const,rand()),x+Math.sin(a)*(1+rand()*1.6),z+Math.cos(a)*(1+rand()*1.6),.6+rand()*.6,.88+rand()*.2,SMALL);
++          if (rand() < .5) put(pick(edge,rand()),x+Math.sin(a)*.8,z+Math.cos(a)*.8+.1,.6+rand()*.5,.8+rand()*.3,SMALL);
++        } else if (k > -.35 ? rand() < .6 : rand() < .22) put(rand() < .6 ? pick(tufts,rand()) : pick(edge,rand()),x,z,.5+rand()*.5,.85+rand()*.25,SMALL);
++      }
++    } else for (let a=0;a<6.283;a+=(.8+rand()*.9)/m.radius) {
+       if (!free(a,4)) continue;
+       const d = m.radius+1.25+rand()*.6, x = m.x+Math.sin(a)*d, z = m.z+Math.cos(a)*d, roll = rand();
++      if (field.biome === 'que') { if (roll < .2) put(pick(['tree3','tree1','tree0'] as const,rand()),x,z,.5+rand()*.3,.86+rand()*.2,SOLID); else if (roll < .75) put(pick(['shrub0','shrub2','shrub1','banana0','fern0'] as const,rand()),x,z,.8+rand()*.5,.84+rand()*.24,SMALL); else put(pick(tufts,rand()),x,z,.8+rand()*.4,.9+rand()*.2,SMALL); continue; }
+       if (roll < .62) put(pick(outcrops,rand()),x,z,.42+rand()*.4,.9+rand()*.18,SOLID);
+       else if (roll < .86) put(pick(['boulder0','boulder1','boulder2'] as const,rand()),x,z,.9+rand()*.7,.88+rand()*.2,SOLID);
+       else put(pick(edge,rand()),x,z,.7+rand()*.5,.8+rand()*.3,SMALL);
+@@ -174,7 +191,7 @@
+     if (gap && giants.some(g => dist2(g,{x,z}) < gap*gap)) return false;
+     giants.push({x,z});
+     claim(x,z);
+-    put(pick(elders,rand()),x,z,size,.82+rand()*.24,GIANT);
++    put(field.biome === 'que' ? (['elder0','elder2','elder0','elder2','elder1','elder2','elder0'] as const)[Math.floor(rand()*7)] : pick(elders,rand()),x,z,size,.82+rand()*.24,GIANT);
+     return true;
+   };
+   wild = true;
+@@ -200,8 +217,8 @@
+       }
+     };
+     const palms = flora.crowns[0]+rand()*flora.crowns[1];
+-    fill(flora.canopy,.45,1.16,() => rand() < palms ? pick(crowns,rand()) : pick(canopy,rand()),.74,1.06,TALL);
+-    fill(flora.middle,.3,.8,() => pick(middle,rand()),.78,1.16,TALL);
++    fill(flora.canopy,.45,1.16,() => field.bamboo ? rand() < .9 ? pick(['tree0','tree2'] as const,rand()) : 'tree3' : rand() < palms ? pick(crowns,rand()) : pick(canopy,rand()),field.bamboo ? .62 : .74,field.bamboo ? .88 : 1.06,TALL);
++    fill(field.bamboo ? .5 : flora.middle,.3,.8,() => pick(middle,rand()),.78,1.16,TALL);
+     fill(flora.edge,-.1,.5,() => pick(edge,rand()),.66,1.08,SMALL);
+     // Grass and seedlings soften the line where the wood meets the meadow.
+     for (const p of patches) for (let i=0;i<p.radius*flora.fringe;i++) {
+@@ -225,8 +242,42 @@
+       put(crop,f.x+p*cos+q*sin,f.z-p*sin+q*cos,.62+rand()*.2,.84+rand()*.2,SMALL);
+     }
+   }
++  if (field.biome === 'que') {
++    for (const r of field.ruins) if (r.kind === 'house' || r.kind === 'shed') {
++      const sin = Math.sin(r.turn), cos = Math.cos(r.turn);
++      // Chuối sau hè, cau trước ngõ.
++      for (const [u,v,list,size] of [[-2.4,-3.9,['banana0','banana1'],1],[1.4,-4.2,['banana1','banana0'],.9],[3.9,2.9,['areca0','areca1'],1],[-3.9,2.5,['areca1','shrub1'],.95],[3.8,-2.2,['shrub1','fern1','flower1'],1]] as const) {
++        if (rand() < .22) continue;
++        const a = u+(rand()-.5)*.9, b = v+(rand()-.5)*.8, x = r.x+a*cos+b*sin, z = r.z-a*sin+b*cos;
++        if (paved.has(key(x,z)) || wet(x,z,1) || near(x,z,1)) continue;
++        claim(x,z); put(pick(list as readonly Sprite[],rand()),x,z,size*(.85+rand()*.3),.86+rand()*.2,SMALL);
++      }
++    }
++    const spot = (x: number, z: number, gap: number) => !paved.has(key(x,z)) && !near(x,z,gap) && !walls.some(w => dist2(w,{x,z}) < (w.radius+.5)**2) && !field.sites.some(o => dist2(o,{x,z}) < 80) && !field.homes.some(o => dist2(o,{x,z}) < 500);
++    const plant = (list: readonly Sprite[], x: number, z: number, size: number, gap: number) => { if (!spot(x,z,gap) || wet(x,z,.3)) return; claim(x,z); put(pick(list,rand()),x,z,size*(.85+rand()*.3),.84+rand()*.22,SMALL); };
++    const {soil} = field;
++    if (soil) for (let z=-Z+3;z<Z-3;z+=1.5) for (let x=-X+3;x<X-3;x+=1.5) {
++      const u = x+(rand()-.5)*1.4, v = z+(rand()-.5)*1.4, dug = soil.brook(u,v), deep = soil.depth(u,v), roll = rand(), clump = .5+.5*Math.sin(u*.09+field.seed)*Math.cos(v*.11+1.3);
++      // Bờ mương rậm cỏ, chuối và khoai nước mọc từng đám.
++      if (dug > 1.1 && dug < 2.3) { if (roll < .34) plant(['grass1','reed0','grass2','shrub2'],u,v,.8,.9); else if (roll < .34+.2*clump*clump) plant(['banana0','shrub1','shrub0','banana1','shrub1'],u,v,.85,2.2); }
++      // Mép ruộng có bụi lúp xúp, giữa ruộng để trống.
++      else if (deep > -1.6 && deep < .2) { if (roll < .1) plant(tufts,u,v,.8,1); else if (roll < .1+.14*clump**3) plant(['shrub0','banana0','shrub2','shrub1'],u,v,.85,2.6); }
++    }
++    for (const p of field.ponds) for (let i=0;i<46;i++) {
++      const a = rand()*6.283, k = 1.1+rand()*.28, x = p.x+Math.cos(a)*p.wide*k, z = p.z+Math.sin(a)*p.deep*k, roll = rand();
++      if (field.bank(x,z) < .1) continue;
++      plant(roll < .55 ? ['reed0','grass1','grass2'] : roll < .8 ? ['shrub1','fern1'] : ['banana1','areca1','banana0'],x,z,roll < .55 ? .85 : .9,roll < .55 ? .7 : 1.8);
++    }
++    // Vườn nhà: chuối, cau, mít chen giữa các nếp nhà.
++    for (const y of field.yards) for (let i=0;i<y.wide*y.deep*.13;i++) {
++      const a = rand()*6.283, d = Math.sqrt(rand()), x = y.x+Math.cos(a)*d*y.wide, z = y.z+Math.sin(a)*d*y.deep, roll = rand();
++      if (walls.some(w => dist2(w,{x,z}) < (w.radius+1.4)**2)) continue;
++      plant(roll < .3 ? ['banana0','banana1'] : roll < .46 ? ['areca0','areca1'] : roll < .8 ? ['shrub0','shrub1','shrub2'] : ['flower1','fern1','grass2'],x,z,roll < .46 ? .95 : .8,roll < .46 ? 2.6 : 1.7);
++    }
++  }
+   // Undergrowth gives way to buildings by itself. Only the middle of a base
+   // is trodden bare.
++  const nearWater = (x: number, z: number) => field.wet && field.bank(x,z) < 12;
+   const open = (x: number, z: number) => !wet(x,z,1.2) && !paved.has(key(x,z)) && !land.wooded(x,z) &&
+     !field.homes.some(h => Math.abs(x-h.x) < 5 && Math.abs(z-h.z) < 5) &&
+     !land.rocks.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) && !walls.some(r => dist2(r,{x,z}) < (r.radius+.4)**2) &&
+@@ -243,8 +294,9 @@
+   const exotic = flora.crowns[0]+rand()*flora.crowns[1]*.6;
+   for (const t of land.flora) {
+     of = t;
++    if (t.look && t.age !== ANCIENT) { claim(t.x,t.z); put(t.look as Sprite,t.x,t.z,t.size,.82+rand()*.2,TALL); of = undefined; continue; }
+     if (t.age === ANCIENT) {
+-      giant(t.x,t.z,t.size);
++      if (t.look) { giants.push(t); claim(t.x,t.z); put(t.look as Sprite,t.x,t.z,t.size,.9+rand()*.14,GIANT); } else giant(t.x,t.z,t.size);
+       of = undefined;
+       for (let i=0;i<7;i++) {
+         const a = rand()*6.283, d = 1+rand()*1.9, x = t.x+Math.cos(a)*d, z = t.z+Math.sin(a)*d;
+@@ -275,7 +327,7 @@
+       return { x:s.x+Math.cos(a)*d, z:s.z+Math.sin(a)*d };
+     }
+     const p = { x:(rand()*2-1)*(X-2), z:(rand()*2-1)*(Z-2) };
+-    return rand() < far ? null : p;
++    return rand() < (N.cay ? .82 : far) ? null : p;
+   };
+   // Thickets of a few bushes.
+   for (let i=0;i<flora.scrub*2.5;i++) {
+@@ -331,8 +383,28 @@
+   }
+   // Jungle and cliffs wall in the arena without touching a walkable cell.
+   edging = true;
++  const fringe = (x: number, z: number) => { const along = Math.abs(z) > Z-4 ? x+(z > 0 ? 90 : 0) : z+(x > 0 ? 400 : 700); return Math.max(0,Math.min(1,.42+.34*Math.sin(along*.083+field.seed)+.24*Math.sin(along*.21+field.seed*1.7)+.16*Math.sin(along*.53))); };
++  if (N.vien) {
++    edging = false;
++    // Bụi, cây con và lá thưa dần vào trong, dày theo chỗ rừng lồi ra. Không chặn đường.
++    const lace = (x: number, z: number, nx: number, nz: number) => {
++      const deep = .8+8*fringe(x,z)**1.8;
++      for (let n=Math.round(.6+fringe(x,z)*6);n--;) {
++        const d = rand()**1.5*deep, u = x+nx*d+(rand()-.5)*1.6, v = z+nz*d+(rand()-.5)*1.6, roll = rand();
++        if (wet(u,v,.9) || field.roads.some(r => r.points.some(q => dist2(q,{ x:u, z:v }) < (r.width+.8)**2))) continue;
++        put(d < deep*.45 && roll < .5 ? pick(edge,rand()) : roll < .62 ? pick(['shrub0','shrub1','shrub2'] as const,rand()) : pick(tufts,rand()),u,v,(1.15-.5*d/deep)*(.7+rand()*.5),.84+rand()*.26,SMALL);
++      }
++    };
++    for (const s of [-1,1]) { for (let x=-X+1;x<X-1;x+=1.1+rand()*.7) lace(x,s*(Z-.2),0,-s); for (let z=-Z+1;z<Z-1;z+=1.1+rand()*.7) lace(s*(X-.2),z,-s,0); }
++    edging = true;
++  }
+   const wall = (x: number, z: number, depth: number) => {
+     const roll = rand();
++    if (N.vien) {
++      // Bìa rừng lồi lõm: chỗ tán chìa vào, chỗ lùi ra. Ô đi được không đổi.
++      const push = .75-1.5*fringe(x,z)+(rand()-.5)*.9;
++      if (depth < 3) { if (Math.abs(z) > Z) z += Math.sign(z)*Math.max(push,.15-depth*1.7); else x += Math.sign(x)*Math.max(push,.15-depth*1.7); }
++    }
+     if (wet(x,z,1.6)) return;
+     if (depth === 1 && roll < flora.rim[0]) { put(pick(cliffs,rand()),x,z,.66+rand()*.5,.92+rand()*.12,SOLID); return; }
+     if (flora.rim[1] < 1 && rand() > flora.rim[1]) return;
+@@ -349,7 +421,16 @@
+       if (!depth) for (let z=-Z;z<Z;z+=.8+rand()*.5) if (!wet(s*X,z,.6)) put(pick(edge,rand()),s*(X+.1+rand()*.5),z,.7+rand()*.4,.85+rand()*.25,SMALL);
+     }
+   }
+-  return cards.sort((a,b) => a.z-b.z);
++  if (N.samac && field.biome === 'desert') for (const c of cards) {
++    // Chỉ giữ một sa mạc: keo gai, bụi khô, cỏ rơm. Chà là chỉ mọc cạnh nước.
++    const wetland = nearWater(c.x,c.z), roll = (Math.abs(Math.sin(c.x*12.9+c.z*78.2))*43758.5)%1;
++    if (/^palm/.test(c.sprite) && !wetland) c.sprite = (['tree0','tree1','tree3','tree2'] as const)[Math.floor(roll*4)];
++    else if (/^areca/.test(c.sprite)) { c.sprite = wetland ? 'palm2' : roll < .5 ? 'tree2' : 'shrub1'; }
++    else if (/^banana|^fern|^flower/.test(c.sprite)) c.sprite = wetland ? 'reed0' : (['shrub0','shrub1','grass0','shrub2'] as const)[Math.floor(roll*4)];
++    else if (c.sprite === 'elder0' || c.sprite === 'elder2' && !wetland) c.sprite = 'elder1';
++    if (!wetland && !isStone(c.sprite) && !c.edge) { c.size *= .8; c.tint *= 1.08; if (/^tree|^palm/.test(c.sprite) && !c.of && roll < .35) c.size = 0; }
++  }
++  return cards.filter(c => c.size > 0).sort((a,b) => a.z-b.z);
+ }
+ 
+ export const atlasRect = ({width,height,sprites}: Atlas, sprite: Sprite) => {
+@@ -412,7 +493,10 @@
+       blot(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d*.85,2+rand()*2.6,1.4+rand()*1.9,EARTH,.22+rand()*.42);
+     }
+   };
+-  for (const h of field.homes) yard(h,11,20);
++  if (N.san) for (const h of field.homes) {
++    // Sân căn cứ bị xe cày mòn: trơ đất ở giữa, loang dần ra ngoài.
++    for (let i=0;i<90;i++) { const a = i*2.4, d = Math.sqrt(i/90)*23; blot(h.x+Math.cos(a)*d*1.12,h.z+Math.sin(a)*d*.9,3.4+rand()*3.8,2.5+rand()*2.8,EARTH,(.8-.6*d/23)*(.55+rand()*.6),.1); }
++  } else for (const h of field.homes) yard(h,11,20);
+   for (const s of field.sites) yard(s,8,14);
+   for (const c of field.camps) yard(c,10,16);
+   if (field.exit) yard(field.exit,8,14);
+@@ -424,6 +508,8 @@
+       blot(x+s*(w-.5),z,1.35,.95,SHADE,.34);
+     }
+   }
++  for (const y of field.yards) for (let i=0;i<y.wide*y.deep*.07;i++) { const a = rand()*6.283, d = Math.sqrt(rand())*.95; blot(y.x+Math.cos(a)*d*y.wide,y.z+Math.sin(a)*d*y.deep,3+rand()*3.4,2.2+rand()*2.4,EARTH,.26+rand()*.3); }
++  for (const p of field.ponds) for (let a=0;a<6.28;a+=.16) { const k = 1.02, x = p.x+Math.cos(a)*p.wide*k, z = p.z+Math.sin(a)*p.deep*k; blot(x,z,1.7+rand()*.6,1.2,EARTH,.5); blot(x,z,1.2,.9,SHADE,.3); }
+   // Furrows of ploughed land.
+   for (const f of field.farms) {
+     ctx.save();
+@@ -459,7 +545,7 @@
+   }
+   for (const m of field.mounds) {
+     // Trodden ground on top and up the ramps, with a soft shade round the foot.
+-    blot(m.x+1.1,m.z-.8,m.radius+4.4,m.radius+4,SHADE,.34,.6);
++    blot(m.x+1.1,m.z-.8,m.radius+4.4,m.radius+4,SHADE,N.bongcay ? .13 : .34,.6);
+     blot(m.x,m.z,m.radius*.9,m.radius*.85,EARTH,.34);
+     for (const turn of m.ramps) for (let d=-3;d<10;d+=1.1)
+       blot(m.x+Math.sin(turn)*(m.radius+d)+(rand()-.5)*.7,m.z+Math.cos(turn)*(m.radius+d)+(rand()-.5)*.7,2.7,2.7,EARTH,.42+rand()*.2);
+@@ -469,7 +555,7 @@
+     blot(p.x+.3,p.z-.2,p.radius*1.5,p.radius*1.45,SHADE,.4,.3);
+   }
+   for (const grove of land.groves) for (const p of grove.patches) {
+-    blot(p.x,p.z,p.radius*1.32,p.radius*1.28,WOOD,.95,.55);
++    if (N.vien) { for (let i=0;i<5;i++) { const a = i*1.257+p.x, d = p.radius*(.25+rand()*.45); blot(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d,p.radius*(.75+rand()*.5),p.radius*(.7+rand()*.45),WOOD,.5,.1); } } else blot(p.x,p.z,p.radius*1.32,p.radius*1.28,WOOD,.95,.55);
+     // The mass of a wood darkens the grass around it, most of all in its lee.
+     blot(p.x+.7,p.z-.5,p.radius*1.8,p.radius*1.7,SHADE,.14);
+   }
+--- a/src/features/entertainment/awaken/navigation.ts	2026-12-31 18:40:00.611836675 +0000
++++ b/src/features/entertainment/awaken/navigation.ts	2027-01-01 05:55:34.008844900 +0000
+@@ -543,7 +543,7 @@
+   constructor(private land: Landscape) {
+     const {field} = land, {banks,rim} = this;
+     this.field = field;
+-    this.high = field.mounds.length ? new Uint8Array(SIZE) : null;
++    this.high = field.mounds.length || field.dykes.length ? new Uint8Array(SIZE) : null;
+     this.seeds = [...field.homes,...field.camps,...field.sites];
+     const sea = field.sea && new Uint8Array(SIZE);
+     for (let i = 0; i < SIZE; i++) {
+@@ -615,6 +615,7 @@
+     this.craters = field.craters.length;
+     this.steep = [];
+     high.fill(0);
++    if (field.dykes.length) for (let i=0;i<SIZE;i++) if (field.height(cx(i),cz(i)) > MOUND_HEIGHT*.5) high[i] = 1;
+     for (const m of field.mounds) {
+       let slope = this.slopes.get(m);
+       if (!slope || fresh.some(c => dist2(c,m) < (c.radius+m.reach+12)**2)) {
+@@ -693,7 +694,7 @@
+   // On top of a hill, with solid ground all round.
+   aloft(p: Point) {
+     const {field} = this;
+-    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
++    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || field.rampart(p.x,p.z) > MOUND_HEIGHT*.9 || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
+   }
+   // Those that are still whole.
+   private get hills() { return this.field.mounds.filter(m => !m.broken); }
+--- a/src/features/entertainment/awaken/nhap.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/src/features/entertainment/awaken/nhap.ts	2027-01-01 05:32:17.512262089 +0000
+@@ -0,0 +1,23 @@
++import * as T from 'three';
++// Công tắc của từng đề xuất nháp: window.__n = { bongcay:1, may:1, ... }
++export const N: Record<string, number> = (globalThis as unknown as { __n?: Record<string, number> }).__n ?? {};
++// Uniform dùng chung cho nắng, bóng mây, bóng cây trên xe.
++export const SUNG = { guideMap:{ value:null as T.Texture | null }, skyNoise:{ value:null as T.Texture | null }, skyClock:{ value:0 }, gloam:{ value:new T.Vector3(.2,.25,.35) },
++  sunMap:{ value:null as T.Texture | null }, sunWay:{ value:new T.Matrix4() } };
++
++// Bốn lần đọc cố định cho mép bóng mịn đều, thay cho năm lần rải ngẫu nhiên.
++if (N.mep) {
++  const s = T.ShaderChunk.shadowmap_pars_fragment, from = s.indexOf('float phi = interleavedGradientNoise'), to = s.indexOf(') * 0.2;',from)+8;
++  (T.ShaderChunk as Record<string,string>).shadowmap_pars_fragment = s.slice(0,from)+`
++    vec2 uv=shadowCoord.xy*shadowMapSize, base=floor(uv+.5), f=uv+.5-base;
++    base=(base-.5)*texelSize;
++    vec2 w0=3.-2.*f, w1=1.+2.*f, o0=((2.-f)/w0-1.)*texelSize, o1=(f/w1+1.)*texelSize;
++    shadow=(w0.x*w0.y*texture(shadowMap,vec3(base+o0,shadowCoord.z))+w1.x*w0.y*texture(shadowMap,vec3(base+vec2(o1.x,o0.y),shadowCoord.z))
++      +w0.x*w1.y*texture(shadowMap,vec3(base+vec2(o0.x,o1.y),shadowCoord.z))+w1.x*w1.y*texture(shadowMap,vec3(base+o1,shadowCoord.z)))*.0625;`+s.slice(to);
++}
++
++// Mức nhẹ: một lần đọc, phần cứng tự trộn 2x2.
++if (N.nhe) {
++  const s = T.ShaderChunk.shadowmap_pars_fragment, from = s.indexOf('float phi = interleavedGradientNoise'), to = s.indexOf(') * 0.2;',from)+8;
++  if (from > 0) (T.ShaderChunk as Record<string,string>).shadowmap_pars_fragment = s.slice(0,from)+'shadow=texture(shadowMap,shadowCoord.xyz);'+s.slice(to);
++}
+--- a/src/features/entertainment/awaken/o.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/src/features/entertainment/awaken/o.ts	2027-01-01 04:59:39.780947831 +0000
+@@ -0,0 +1,34 @@
++import * as T from 'three';
++import { X, Z } from './arsenal';
++// Mặt nhận bóng chia ô. Chỉ tô ô nào có vật đổ bóng vào.
++const SIZE = 4, COLS = Math.ceil((X*2+8)/SIZE), ROWS = Math.ceil((Z*2+8)/SIZE);
++export class Tiles {
++  readonly mesh: T.InstancedMesh;
++  private readonly seen = new Uint8Array(COLS*ROWS);
++  private readonly fixed = new Uint8Array(COLS*ROWS);
++  private list: number[] = [];
++  private readonly m = new T.Matrix4();
++  constructor(paint: T.Material) {
++    const geo = new T.PlaneGeometry(SIZE,SIZE).rotateX(-Math.PI/2);
++    this.mesh = new T.InstancedMesh(geo,paint,COLS*ROWS);
++    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
++    this.mesh.frustumCulled = false;
++  }
++  private put(into: Uint8Array, x: number, z: number, r: number, high: number, list?: number[]) {
++    // Bóng dài tới high*(.85,-.63) tính từ chân.
++    const tx = x+high*.86, tz = z-high*.64;
++    const u0 = Math.max(0,Math.floor((Math.min(x,tx)-r+X+4)/SIZE)), u1 = Math.min(COLS-1,Math.floor((Math.max(x,tx)+r+X+4)/SIZE));
++    const v0 = Math.max(0,Math.floor((Math.min(z,tz)-r+Z+4)/SIZE)), v1 = Math.min(ROWS-1,Math.floor((Math.max(z,tz)+r+Z+4)/SIZE));
++    for (let v=v0;v<=v1;v++) for (let u=u0;u<=u1;u++) { const i = v*COLS+u; if (!into[i]) { into[i] = 1; list?.push(i); } }
++  }
++  still(x: number, z: number, r: number, high: number) { this.put(this.fixed,x,z,r,high); }
++  begin() { for (const i of this.list) this.seen[i] = 0; this.list = []; }
++  cast(x: number, z: number, r: number, high: number) { this.put(this.seen,x,z,r,high,this.list); }
++  finish(x: number, z: number, wide: number, deep: number) {
++    let n = 0;
++    const u0 = Math.max(0,Math.floor((x-wide+X+4)/SIZE)), u1 = Math.min(COLS-1,Math.floor((x+wide+X+4)/SIZE)), v0 = Math.max(0,Math.floor((z-deep+Z+4)/SIZE)), v1 = Math.min(ROWS-1,Math.floor((z+deep+Z+4)/SIZE));
++    for (let v=v0;v<=v1;v++) for (let u=u0;u<=u1;u++) { const i = v*COLS+u; if (this.seen[i] || this.fixed[i]) this.mesh.setMatrixAt(n++,this.m.makeTranslation((u+.5)*SIZE-X-4,0,(v+.5)*SIZE-Z-4)); }
++    this.mesh.count = n; this.mesh.visible = !!n; this.mesh.instanceMatrix.needsUpdate = true;
++    return n/((u1-u0+1)*(v1-v0+1));
++  }
++}
+--- a/src/features/entertainment/awaken/prints.ts	2026-12-31 13:17:27.285098270 +0000
++++ b/src/features/entertainment/awaken/prints.ts	2027-01-01 05:29:44.330745614 +0000
+@@ -36,6 +36,7 @@
+ const TONES: Record<Biome, readonly [low: Rgb, high: Rgb, hide: number]> = {
+   snow:[[.24,.315,.47],[.95,.98,1.03],.84],
+   desert:[[.25,.135,.062],[.95,.7,.44],.76],
++  que:[[.05,.034,.019],[.25,.17,.095],.86],
+   jungle:[[.05,.034,.019],[.25,.17,.095],.86],
+   plains:[[.062,.042,.024],[.29,.2,.115],.86],
+ };
+@@ -166,7 +167,7 @@
+   }
+ 
+   // How well the ground takes a print, not counting bare earth.
+-  private yields(x: number, z: number) {
++  yields(x: number, z: number) {
+     const {field} = this;
+     if (!field.wet) return this.open ? 1 : 0;
+     const bank = field.bank(x,z);
+--- a/src/features/entertainment/awaken/que.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/src/features/entertainment/awaken/que.ts	2027-01-01 06:00:22.495398024 +0000
+@@ -0,0 +1,200 @@
++// Miền quê. Ruộng ở đây là nền đất, không phải mảnh dán lên cỏ: cánh đồng chạy
++// liền tới mép đường, mép sông, chân làng, thửa nào cũng xuôi theo một hướng.
++import type { Layout } from './fields';
++import { X, Z } from './arsenal';
++
++type Pair = readonly [number, number];
++// 0 lúa xanh, 1 lúa chín, 2 mạ nước, 3 ngô khoai bãi bồi, 4 chè, 5 gốc rạ, 6 vườn rau.
++export type Tract = {
++  crop: number; long: number; short: number;
++  // Vùng theo đa giác, hoặc dải cách tim sông từ `band[0]` tới `band[1]`, chỉ bờ `side`.
++  ring?: readonly Pair[]; band?: readonly [number, number]; side?: -1 | 1; rows?: readonly [number, number];
++  // Hướng dài của thửa: góc tính bằng độ, hoặc xuôi theo sông, hoặc theo lòng thung.
++  turn?: number; along?: 'river' | readonly Pair[];
++};
++export type Stand = { x: number; z: number; look: string; size: number };
++
++const W = 2*X, H = 2*Z, FAR = 30;
++const clamp = (v: number, a: number, b: number) => Math.min(b,Math.max(a,v));
++const edge = (x: number, z: number, a: Pair, b: Pair) => {
++  const dx = b[0]-a[0], dz = b[1]-a[1], t = clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz || 1),0,1);
++  return { d:Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t), t, side:Math.sign(dx*(z-a[1])-dz*(x-a[0])) || 1, long:Math.hypot(dx,dz) };
++};
++
++export class Soil {
++  // Khoảng cách tới mép ruộng, dương là ở trong. Khoảng cách tới tim mương. Số của cánh đồng.
++  readonly gap = new Float32Array(W*H).fill(-FAR);
++  readonly ditch = new Float32Array(W*H).fill(FAR);
++  readonly tract = new Uint8Array(W*H).fill(255);
++  private readonly bar = new Float32Array(W*H).fill(FAR);
++  constructor(readonly tracts: readonly Tract[], private turns: readonly number[], private s: number, private spread: number, private course: (z: number) => number) {}
++
++  stamp(x: number, z: number, r: number, far = 9, on = this.bar) {
++    const reach = Math.ceil(r+far);
++    for (let j=Math.max(0,Math.floor(z+Z-reach));j<=Math.min(H-1,z+Z+reach);j++) for (let i=Math.max(0,Math.floor(x+X-reach));i<=Math.min(W-1,x+X+reach);i++) {
++      const d = Math.hypot(i+.5-X-x,j+.5-Z-z)-r, k = j*W+i;
++      if (d < on[k]) on[k] = d;
++    }
++  }
++  private readonly boxes = new Map<Tract, readonly number[]>();
++  private inside(t: Tract, x: number, z: number, wx: number, wz: number, turn: number) {
++    let d = FAR;
++    if (t.ring) {
++      let box = this.boxes.get(t);
++      if (!box) { const xs = t.ring.map(p => p[0]), zs = t.ring.map(p => p[1]); this.boxes.set(t,box = [Math.min(...xs)-6,Math.max(...xs)+6,Math.min(...zs)-6,Math.max(...zs)+6]); }
++      if (x < box[0] || x > box[1] || z < box[2] || z > box[3]) return -FAR;
++    }
++    const ox = x, oz = z;
++    if (t.crop !== 6) { x += 1.9*Math.sin(oz*.13+t.crop)+.8*Math.sin(oz*.34+ox*.07); z += 1.5*Math.sin(ox*.11+t.crop*2)+.7*Math.sin(ox*.29+oz*.1); }
++    if (t.ring) {
++      let odd = false;
++      for (let i=0,j=t.ring.length-1;i<t.ring.length;j=i++) {
++        const a = t.ring[i], b = t.ring[j];
++        d = Math.min(d,edge(x,z,a,b).d*this.spread);
++        if (a[1] > z !== b[1] > z && x < (b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]) odd = !odd;
++      }
++      if (!odd) d = -d;
++    }
++    if (t.band) {
++      const off = wx-this.course(wz), far = Math.abs(off);
++      d = Math.min(d,far-t.band[0],t.band[1]-far);
++      if (t.side && Math.sign(off)*turn !== t.side) d = -FAR;
++    }
++    if (t.rows) d = Math.min(d,(z-t.rows[0])*this.spread,(t.rows[1]-z)*this.spread);
++    return d;
++  }
++  lay(bank: ((x: number, z: number) => number) | null) {
++    const {spread} = this;
++    for (let j=0;j<H;j++) for (let i=0;i<W;i++) {
++      const wx = i+.5-X, wz = j+.5-Z, k = j*W+i;
++      for (const [n,t] of this.tracts.entries()) for (const [m,turn] of this.turns.entries()) {
++        const d = this.inside(t,wx*turn/spread,wz*turn*this.s/spread,wx,wz,turn);
++        if (d > this.gap[k] && (d > 0 || this.tract[k] === 255)) { this.gap[k] = d; if (d > -4) this.tract[k] = n*2+m; }
++      }
++      if (this.gap[k] > -FAR) this.gap[k] = Math.min(this.gap[k],this.bar[k],X-2-Math.abs(wx),Z-2-Math.abs(wz),bank ? bank(wx,wz)-3 : FAR);
++    }
++  }
++  // Thửa đọc theo toạ độ này: dọc thửa rồi ngang thửa.
++  flow(id: number, x: number, z: number): [number, number] {
++    const t = this.tracts[id >> 1], turn = this.turns[id&1], u = x*turn, v = z*turn*this.s;
++    if (t.along === 'river') return [Math.abs(x-this.course(z)),v];
++    if (t.along) {
++      let best = Infinity, run = 0, at: [number, number] = [0,0];
++      for (let i=1;i<t.along.length;i++) {
++        const e = edge(u/this.spread,v/this.spread,t.along[i-1],t.along[i]);
++        if (e.d < best) { best = e.d; at = [e.d*e.side*this.spread,(run+e.t*e.long)*this.spread]; }
++        run += e.long;
++      }
++      return at;
++    }
++    const a = (t.turn ?? 0)*Math.PI/180, cos = Math.cos(a), sin = Math.sin(a);
++    return [u*cos+v*sin,v*cos-u*sin];
++  }
++  private read(list: Float32Array, x: number, z: number) {
++    const i = Math.floor(x+X), j = Math.floor(z+Z);
++    return i < 0 || j < 0 || i >= W || j >= H ? null : list[j*W+i];
++  }
++  barred(x: number, z: number) { return this.read(this.bar,x,z) ?? 0; }
++  depth(x: number, z: number) { return this.read(this.gap,x,z) ?? -FAR; }
++  brook(x: number, z: number) { return this.read(this.ditch,x,z) ?? FAR; }
++}
++
++const N_ = Math.PI, E = Math.PI/2;
++// Vườn rau sau nhà.
++const rau = (x: number, z: number, wide = 7, deep = 4.4, turn = 0): Tract => ({ crop:6, long:5.5, short:2.6, turn, ring:[[x-wide/2,z-deep/2],[x+wide/2,z-deep/2],[x+wide/2,z+deep/2],[x-wide/2,z+deep/2]] });
++export const QUE = {
++  // Một làng lớn giữa đồng: lũy tre bọc quanh, ao và cây đa đầu làng. Hai cánh đồng mỗi bên.
++  dongque: {
++    homes: [[-130,0],[130,0]],
++    sites: [[0,0],[-46,-45],[46,45]],
++    lanes: [[[-92,-32],[-46,-45],[8,-43],[50,-53],[92,-38]],[[-84,-4],[-40,3],[0,0],[40,-3],[84,4]],[[-92,38],[-50,53],[-8,43],[46,45],[92,32]]],
++    paths: [[[-11,-43],[-8,-32],[-5,-19]],[[-42,2],[-33,-17],[-8,-19.6],[14,-19.6],[32,-17],[42,-3]],[[-78,-38],[-76,-51],[-62,-57]]],
++    clearings: [], woods: [],
++    bumps: [[-54,25,7.8,-80,140],[-36,-65,6.6,150,-60]],
++    belts: [[-36,-17,7,-1.1,.5],[-20,-32.4,6,-.34,.5],[22,-32.6,8,.5,.5],[39,-17,7,1.2,.5],[-98,-62,8,.5,.7]],
++    bamboo: true,
++    houses: [['house',-21.4,-11.4,0],['house',-12.6,-12.2,.06],['house',8.6,-12.4,0],['house',17.2,-11.6,0],['shed',25,-11,E],['shed',-27.6,-11.6,E],
++      ['house',-27,-25.4,0],['house',-18.4,-26.8,0],['house',2.6,-26.6,0],['house',14.6,-26.8,0],['house',23.4,-25.4,0],['shed',-12.4,-28.6,E],['shed',30,-23.6,E],['shed',8.8,-28,E],
++      ['house',-84,-45.6,0],['house',-67.4,-48,.2],['shed',-85,-54,E],['house',-70,-62,N_],['shed',-60,-64,.3],['house',-79,-60,E]],
++    ponds: [[8,-36,9.8,4.6]],
++    stands: [[-15,-37,'elder0',1.15],[18.6,-35,'tree1',1.1],[-34,-25,'tree3',1.1],[-9.6,-24,'tree1',1],[19,-22.6,'tree3',.95],[-35,-9,'tree1',1],[-22.6,-22.4,'tree3',.9],[7.4,-22.6,'areca1',1.1],[2.6,-16,'areca1',1.1],[-17,-16.6,'tree1',.9],[-79,-52,'tree1',1.05],[-44,-34,'elder1',.95],[-64,-44,'palm0',1],[24,-12.6,'palm1',.95]],
++    yards: [[0,-17,31,13],[-75,-54,14,10]],
++    tracts: [
++      { crop:0, long:17, short:6.4, turn:76, ring:[[-106,-20],[-92,-34],[-46,-52],[-36,-34],[-40,-20],[-40,4],[-88,0]] },
++      { crop:1, long:19, short:6.8, turn:5, ring:[[18,-84],[112,-84],[104,-66],[96,-38],[50,-54],[16,-44]] },
++      rau(-22.6,-31,8,3.4), rau(12.6,-16.4,6,2.2), rau(-62,-50,6,5),
++    ],
++    ditches: [[[-106,-15],[-72,-19],[-48,-25],[-36,-35],[-27,-46],[-20,-82]],[[118,-58],[66,-66],[34,-62],[14,-70],[-20,-82]]],
++    mirror: true,
++  },
++  // Sông cái giữa hai con đê. Trong đê là bãi bồi trồng ngô khoai, ngoài đê là làng và ruộng.
++  conde: {
++    homes: [[-130,0],[130,0]],
++    river: [[17,-52],[0,0,1],[-17,52]],
++    sites: [[0,0],[-64,-36],[64,36]],
++    dykes: [-36,36],
++    paths: [[[-52,1],[-52,12],[-56.6,28],[-64,34]]],
++    clearings: [], woods: [],
++    bumps: [[-90,57,7.2,-150,20]],
++    belts: [[-74,20,9,1.5,.5],[-50,36,6,.35,.45],[-58,70,8,.1,.7],[-98,-66,8,.3,.8]],
++    bamboo: true,
++    houses: [['house',-46.4,9,E],['house',-47.6,17.6,E],['house',-51.4,26.2,E+.1],['house',-58.6,8.6,-E],['house',-59.6,16.6,-E],['shed',-66,11.6,0],['house',-62.4,25,-E],['shed',-68.6,20.6,.1],
++      ['house',-84,-52,.3],['house',-74.6,-56,.2],['shed',-82,-61,E],['house',-94,-54,-.2]],
++    ponds: [[-57.6,37.6,7.6,4.6]],
++    stands: [[-67,40,'elder0',1.1],[-52.6,21.6,'tree1',1],[-71,31,'tree3',1.1],[-38.6,5,'elder1',.95],[-89,-60,'tree1',1.1],[-63.6,18,'tree3',.95],[-43,13,'areca1',1.1]],
++    yards: [[-57,18,14,12],[-83,-56,14,7]],
++    tracts: [
++      { crop:3, long:60, short:5.2, along:'river', band:[10,26], rows:[-43,-11] },
++      { crop:0, long:18, short:6.6, along:'river', band:[48,136], side:-1, rows:[-84,-8] },
++      { crop:5, long:18, short:6.6, along:'river', band:[48,112], side:-1, rows:[48,84] },
++      rau(-67,15.6,5,4,90), rau(-44.6,28.6,4,5,90),
++    ],
++    ditches: [[[-38,-84],[-49,-50],[-56,-22],[-60,-6],[-96,-20]]],
++    mirror: true,
++  },
++  // Kênh đào thẳng tắp, nhà quay mặt ra kênh, dừa hai bờ, ruộng dài vuông góc với kênh.
++  bensong: {
++    homes: [[-130,0],[130,0]],
++    river: [[0,-58],[0,-29],[0,0,1],[0,29],[0,58]], canal: true,
++    sites: [[0,0],[-58,-20],[58,20]],
++    paths: [[[-17,-80],[-17,-58],[-17.6,-29],[-16.6,0],[-17.4,29],[-17,58],[-17,80]]],
++    clearings: [], woods: [],
++    bumps: [[-46,15,7.4,-60,150],[-80,64,6.6,-60,160]],
++    belts: [[-28,-46,9,1.57,.55],[-27,-14,5,1.57,.5],[-27,48,7,1.57,.5],[-98,-54,9,1.4,.6]],
++    houses: [['house',-10.4,-50.4,E],['house',-10.8,-43.4,E],['shed',-10.8,-37.4,E],['house',-10.4,-21,E],['house',-11,-13.8,E],['house',-10.6,13.8,E],['house',-10.8,21.2,E],['shed',-10.8,37,E],['house',-10.4,43.4,E],['house',-10.8,50.6,E],
++      ['shed',-23,-38,0],['house',-23.4,-23,-E],['house',-23.6,20,-E],['shed',-23,37.6,0],['house',-10.6,-67,E],['house',-10.8,67,E],['shed',-10.8,-73.6,E]],
++    ponds: [],
++    rows: [[-6.1,-78,-6.1,78,'palm0',6.4],[-31,-34.6,-96,-32,'palm1',9]],
++    stands: [[-22.6,10,'tree1',1.1],[-23,-53,'tree3',1.1],[-36,-2,'elder1',.9],[-22.6,28,'tree1',1],[-14.4,-47,'areca1',1.1],[-14.4,17.6,'areca1',1.1],[-14.6,47,'banana1',1.1]],
++    yards: [[-15,-43,8,10],[-15,-17,8,8],[-15,18,8,8],[-15,44,8,10]],
++    tracts: [
++      { crop:1, long:46, short:5.4, turn:2, ring:[[-112,-84],[-33,-84],[-33,-34],[-98,-31.6]] },
++      { crop:0, long:46, short:5.4, turn:-2, ring:[[-66,29],[-33,30.6],[-33,84],[-66,84]] },
++      rau(-22.6,-45.6,4,7,90), rau(-22.6,13.6,4,5,90), rau(-22.6,45,4,7,90),
++    ],
++    ditches: [[[-4,-33.4],[-30,-33],[-106,-29.6]],[[-68,84],[-67,28],[-32,28.4],[-32,84]]],
++    mirror: true,
++  },
++  // Đồi bát úp, ruộng nước nằm trong lòng thung, chè men chân đồi, nhà bám một bên đường.
++  trungdu: {
++    homes: [[-130,-44],[130,44]],
++    sites: [[0,0],[-62,46],[62,-46]],
++    lanes: [[[-94,-60],[-44,-58],[4,-37],[40,-43],[62,-46],[102,-10]],[[-92,-30],[-56,-15],[0,0],[56,15],[92,30]],[[-102,10],[-62,46],[-40,43],[-4,37],[44,58],[94,60]]],
++    paths: [[[-46,-57],[-40,-68],[-24,-70]]],
++    clearings: [], woods: [],
++    bumps: [[-27,-27,8.6,-20,150],[-66,-40,7.6,20,190],[-23,20,8.2,-150,30],[-77,9,7.4,200,40],[-94,50,6.8,110]],
++    belts: [[-42,-35,5,1.3,.6],[-13,-20,4,.9,.55],[-82,-44,5,1.2,.7],[-10,26,4,1.2,.5],[-89,18,5,.9,.6],[-104,66,8,.1,.8],[-10,-66,9,.2,.7],[-66,22,4,1.3,.5]],
++    houses: [['house',-66,-68,0],['house',-57,-67.6,.06],['house',-35,-62,.35],['shed',-47,-71,E],['house',-74,-69,-.1],['house',-50,52,N_],['house',-40.6,51.6,N_-.06],['house',-31,49,N_+.1],['shed',-44.6,59,E],['shed',-34.6,57,.2]],
++    ponds: [[-68,57,7,4.6]],
++    stands: [[-51,-66,'tree1',1.15],[-27,-63,'tree3',1.1],[-36,62,'tree1',1.1],[-72,38,'elder1',.95],[-70,-75,'tree3',1.1],[-54.6,58,'elder0',1],[-26,54,'palm0',1]],
++    yards: [[-63,-70,13,6],[-40,54,15,6]],
++    tracts: [
++      { crop:2, long:15, short:5.2, along:[[-51,-20],[-50,4],[-46,24],[-46,46]], ring:[[-60,-9],[-38,-3],[-36,8],[-37,30],[-42,42],[-56,42],[-59,30],[-62,10]] },
++      { crop:2, long:15, short:5.4, along:[[-96,76],[-50,71],[0,68],[50,74]], ring:[[-98,84],[-88,72],[-58,66],[-24,62],[10,58],[36,67],[46,84]] },
++      { crop:4, long:200, short:3.1, turn:24, ring:[[-100,-50],[-84,-36],[-56,-23],[-44,-22],[-45,-54],[-60,-55]] },
++      rau(-61,-74,7,4), rau(-50,58,6,4),
++    ],
++    ditches: [[[-51,-12],[-51,4],[-48,18],[-47,42]],[[-100,77],[-50,71],[0,68],[50,76]]],
++    mirror: true,
++  },
++} satisfies Record<string, Layout>;
+--- a/src/features/entertainment/awaken/scene.ts	2026-12-31 13:17:27.289098270 +0000
++++ b/src/features/entertainment/awaken/scene.ts	2027-01-01 06:48:00.856109095 +0000
+@@ -1,4 +1,7 @@
++import { N, SUNG } from './nhap';
+ import * as T from 'three';
++import { Contact } from './tiepdat';
++import { Tiles } from './o';
+ import { CELL, ROSTER, SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Point, type Side, type Faction } from './arsenal';
+ import type { Placement } from './commander';
+ import { STEP, VANISH, progressOf, seenBy, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
+@@ -7,7 +10,7 @@
+ import { Shipment } from './cargo';
+ import { Stash } from './stash';
+ import { LOOKS, type Look } from './biomes';
+-import { Canyon } from './terrain';
++import { CLOUDS, Canyon } from './terrain';
+ import { glimpse, grazed, rims } from './glimpse';
+ import type { Nature } from './nature';
+ import { Effects } from './effects';
+@@ -124,6 +127,24 @@
+   return target;
+ }
+ 
++// Xe chạy vào bóng cây hay bóng mây thì mất nắng trực tiếp, chỉ còn ánh trời.
++function shaded(material: T.MeshStandardMaterial) {
++  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
++  material.onBeforeCompile = (shader,renderer) => {
++    before.call(material,shader,renderer);
++    Object.assign(shader.uniforms,SUNG);
++    shader.vertexShader = 'varying vec3 stand3;\n' + (N.may ? 'varying float cloudy;\n'+CLOUDS : '') + shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nstand3=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;'+(N.may ? '\ncloudy=overcast(stand3.xz);' : ''));
++    shader.fragmentShader = 'varying vec3 stand3;\n'+(N.may ? 'varying float cloudy;\n' : '')+'uniform sampler2D guideMap;\n' + shader.fragmentShader.replace('#include <lights_fragment_begin>',
++      T.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/,m => m+`
++        {
++          vec2 g=stand3.xz+vec2(.85,-.63)*max(0.,stand3.y-.15)*.45;
++          float leafy=${N.bongcay ? `smoothstep(.34,.62,texture2D(guideMap,vec2(g.x/${((X+24)*2).toFixed(1)}+.5,.5-g.y/${((Z+20)*2).toFixed(1)})).b)*.88` : '0.'};
++          directLight.color*=(1.-leafy)*(1.-${N.may ? '.5*cloudy' : '0.'});
++        }`));
++  };
++  material.customProgramCacheKey = () => key+'-shaded';
++}
++
+ export class Battlefield {
+   private scene = new T.Scene();
+   // Whose outline is drawn, and who has a ring under him.
+@@ -182,6 +203,9 @@
+   private slope = new T.Vector3();
+   private tilt = new T.Quaternion();
+   private readonly field: Battle['field'];
++  private contact: Contact | null = null;
++  private tiles: Tiles | null = null;
++  share = 1;
+   private preview: { kind: string; puppet: Puppet; mesh: T.InstancedMesh; address: T.InstancedBufferAttribute; actor: Actor | null } | null = null;
+   private previewPaint = new T.MeshLambertMaterial({
+     transparent:true, opacity:.72, depthWrite:false,
+@@ -207,7 +231,7 @@
+     sun.castShadow = true;
+     // Phones keep the smaller shadow map to protect their fill rate.
+     const detail = window.matchMedia('(pointer: coarse)').matches ? 1536 : 2048;
+-    sun.shadow.mapSize.set(detail, detail);
++    sun.shadow.mapSize.set(N.nhe ? 1024 : detail, N.nhe ? 1024 : detail);
+     sun.shadow.bias = -.00032;
+     sun.shadow.normalBias = .03;
+     sun.shadow.radius = 1.7;
+@@ -226,15 +250,43 @@
+     this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
+     this.wakes.surges(this.landscape.shared.noise);
+     this.emphasis = new Emphasis(this.scene,lift);
++    this.contact = N.chan ? new Contact(this.scene) : null;
+     const dusk = new T.ShadowMaterial({ color: 0x050b24, opacity: light.shade, depthWrite: false });
+     // Low down, the plane over the plain already covers the foot of a hill.
++    const unify = (shader: { uniforms: Record<string, T.IUniform>; vertexShader: string; fragmentShader: string }) => {
++      if (!N.motmau) return;
++      Object.assign(shader.uniforms,SUNG);
++      shader.vertexShader = 'varying vec2 spot2;\n' + shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot2=(modelMatrix*vec4(position,1.)).xz;');
++      shader.fragmentShader = `varying vec2 spot2;\nuniform vec3 gloam;\nuniform sampler2D guideMap;\n` + shader.fragmentShader
++        .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );',`
++          float dyn=1.-getShadowMask();
++          if(dyn<.004) discard;
++          float was=min(.96,texture2D(guideMap,vec2(spot2.x/${((X+24)*2).toFixed(1)}+.5,.5-spot2.y/${((Z+20)*2).toFixed(1)})).b*1.3);
++          vec3 done=mix(vec3(1.),gloam,was), full=mix(vec3(1.),gloam,max(was,dyn*.96));
++          gl_FragColor=vec4(pow(full/done,vec3(1./2.2)),1.);`)
++        .replace('#include <tonemapping_fragment>','').replace('#include <colorspace_fragment>','');
++    };
++    if (N.motmau) { dusk.blending = T.CustomBlending; dusk.blendSrc = T.ZeroFactor; dusk.blendDst = T.SrcColorFactor; dusk.customProgramCacheKey = () => 'dusk2'; }
+     const slopes = dusk.clone();
++    dusk.onBeforeCompile = unify;
+     slopes.onBeforeCompile = shader => {
++      unify(shader);
+       shader.vertexShader = 'varying float high;\n' + shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhigh=position.y;');
+       shader.fragmentShader = 'varying float high;\n' + shader.fragmentShader.replace('void main() {','void main() {\nif(high<.153) discard;');
+     };
+     for (const [ground,lift] of [[new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),.153],
+       ...this.landscape.hills.map(hill => [hill,.1] as const)] as const) {
++      if ((N.o || N.nhe) && lift > .15) {
++        const tiles = this.tiles = new Tiles(dusk);
++        for (const r of land.field.ruins) for (const p of r.patches) tiles.still(p.x,p.z,p.radius+1.5,6);
++        for (const h of land.field.mounds) tiles.still(h.x,h.z,h.reach,4);
++        for (const line of land.field.dykes) line.forEach((p,i) => { if (i%8 === 0) tiles.still(p.x,p.z,11,4); });
++        for (const c of land.field.crossings) tiles.still(c.x,c.z,land.field.span(c)+8,3);
++        for (const c of land.field.sites) tiles.still(c.x,c.z,2,4);
++        tiles.mesh.position.y = lift; tiles.mesh.receiveShadow = true; tiles.mesh.renderOrder = -2;
++        this.scene.add(tiles.mesh);
++        continue;
++      }
+       const shade = new T.Mesh(ground,lift > .15 ? dusk : slopes);
+       shade.position.y = lift;
+       shade.receiveShadow = true;
+@@ -256,7 +308,7 @@
+     const { width, height } = this.view;
+     // Retain high DPI for small displays, with a fixed fill-rate budget per
+     // surface. The HUD has its own backing store for crisp text and markers.
+-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
++    const ratio = Math.min(window.devicePixelRatio || 1, N.dpi ? N.dpi/100 : 2, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
+     this.renderer.setDrawingBufferSize(width, height, ratio);
+     this.stroke.resize(width,height,Math.min(ratio,1.6));
+     this.sheaths.resize(width,height,ratio);
+@@ -290,6 +342,7 @@
+     const paint = skinMaterial(skin,side,this.bones.map);
+     paint.envMap = this.sky.texture;
+     paint.envMapIntensity = .42;
++    if (N.bongcay || N.may) shaded(paint);
+     if (SPECS[kind].speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
+     return SPECS[kind].camo ? melting(paint,this.landscape.ground) : paint;
+   }
+@@ -422,6 +475,13 @@
+       const flues = FLUES[a.kind]?.[a.faction];
+       if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
+     }
++    this.tiles?.cast(x,z,spec.size ? batch.reach*fit+.5 : a.box.bound*fit+.6,Math.max(.5,y)+(spec.height || 2)*1.6*Math.max(1,spec.size ? tall : fit));
++    if (this.contact && !frozen && !ship && !gone && (!air || a.landed) && !a.rope) {
++      const live = 1-Math.min(1,death);
++      if (spec.size) { const r = batch.reach*fit; this.contact.add(x,.156,z,0,r*1.0,r*.96,.5+r*.05,.8*live*(a.build ? .4 : 1)); }
++      else if (walking) this.contact.add(x,a.ground+.157,z,heading,.16*fit*(1+memo.prone),(.2+.5*memo.prone)*fit,.3*fit,.85*live);
++      else this.contact.add(x,a.ground+.157,z,heading,a.box.width*.47*fit,a.box.length*.47*fit,.55*fit,.95*live);
++    }
+     const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.hp < spec.hp*.35 ? damaged : normal;
+     mesh.setMatrixAt(index,m.matrix);
+     mesh.setColorAt(index,color);
+@@ -510,6 +570,31 @@
+     if (EASE[next].ratio !== was.ratio) this.resize();
+   }
+ 
++  private puffs = new Map<number, number>();
++  // Đất trơ: trên đường và quanh căn cứ.
++  private worn: Set<number> | null = null;
++  private tracks(b: Battle, x: number, z: number) {
++    const key = (u: number, w: number) => Math.round(u/2)*1000+Math.round(w/2);
++    if (!this.worn) { this.worn = new Set(); for (const r of b.field.roads) for (const p of r.points) this.worn.add(key(p.x,p.z)); }
++    return this.worn.has(key(x,z)) || b.field.homes.some(h => (h.x-x)**2+(h.z-z)**2 < 400);
++  }
++  private stir(b: Battle, dt: number) {
++    const v = this.view, {biome} = b.land.field, loose = biome === 'desert' || biome === 'snow';
++    for (const a of b.actors) {
++      const {spec} = a, lift = spec.group === 3 && a.kind !== 'mig' ? 1 : 0;
++      if (!spec.speed || !spec.group || isShip(a.kind) || a.hp <= 0 || a.hidden && a.side || !v.inView(a.x,a.z) || a.side && !b.lit(a)) continue;
++      const pace = Math.hypot(a.x-a.oldX,a.z-a.oldZ)/STEP, soft = this.prints.yields(a.x,a.z);
++      if (soft < 0) continue;
++      const bare = loose ? 1 : this.tracks(b,a.x,a.z) ? .85 : Math.max(.22,clamp(soft*1.25,0,1)), size = this.stature(a);
++      let due = (this.puffs.get(a.id) ?? Math.random())+(spec.air ? lift*20 : pace < .5 ? 0 : 3.6+pace*1.8)*bare*dt;
++      for (;due >= 1;due--) {
++        if (spec.air) this.vfx.downwash(a.x,a.z,2.9*size,loose ? .85 : .2+.35*bare);
++        else { const back = a.box.bound*.72; this.vfx.trail(a.x-Math.sin(a.yaw)*back,a.z-Math.cos(a.yaw)*back,a.yaw,(.75+.28*a.box.bound)*size,(biome === 'snow' ? .26 : loose ? .47 : .16+.2*bare)); }
++      }
++      this.puffs.set(a.id,due);
++    }
++  }
++
+   render(b: Battle, dt: number, delay: number, selected: Actor[], plan: Placement | null, aim: Aim | null = null) {
+     this.relax();
+     this.stroke.begin();
+@@ -529,6 +614,12 @@
+     this.scars.update(now);
+     this.furrows.update(now);
+     this.prints.update(b,delay,v.scale);
++    if (N.bui) this.stir(b,dt);
++    if (N.khoi) for (const r of b.land.ruins) {
++      const k = Math.abs(Math.round(r.x*7+r.z*13)), wreck = r.kind === 'wreck';
++      if (wreck ? k%2 : !(b.land.field.biome === 'que' && (r.kind === 'house' || r.kind === 'shed') && k%3)) continue;
++      if (v.inView(r.x,r.z) && Math.random() < dt*4) this.vfx.wisp(r.x+(wreck ? .2 : .9*Math.cos(r.turn)),wreck ? .8 : 1.7,r.z-(wreck ? 0 : .9*Math.sin(r.turn)),wreck);
++    }
+     this.wasteland.update(now,(x,z,cold) => { if (this.view.inView(x,z) && b.lit({x,z})) this.vfx.seep(x,z,cold); });
+     const {felled,toppled,struck} = this.landscape, {biome} = b.land.field;
+     for (const card of felled) if (v.inView(card.x,card.z)) this.vfx.fell(card,biome);
+@@ -599,6 +690,11 @@
+ 
+     setDetail(1/(v.scale*this.renderer.getPixelRatio()),wide*2/sun.shadow.mapSize.x);
+     this.emphasis.finish();
++    this.contact?.finish();
++    if (this.tiles) this.share = this.tiles.finish(v.x,v.z,cam.right+1,cam.top/SIN+1);
++    SUNG.skyClock.value = now;
++    SUNG.sunMap.value = this.sun.shadow.map?.depthTexture ?? null;
++    SUNG.sunWay.value = this.sun.shadow.matrix;
+     this.mines.draw(b,now,v);
+     this.strikes.draw(b,now,v.inView,aim);
+     this.wakes.render(this.renderer,cam,v,SIN);
+@@ -666,6 +762,8 @@
+     this.bones.begin();
+     this.sites.begin();
+     this.emphasis.begin(v);
++    this.contact?.begin();
++    this.tiles?.begin();
+     this.sheaths.begin(b.time+delay);
+     const alpha = delay/STEP;
+     const passed = this.fresh ? Infinity : Math.max(0,now-this.before);
+--- a/src/features/entertainment/awaken/sight.ts	2026-12-31 18:38:14.795825771 +0000
++++ b/src/features/entertainment/awaken/sight.ts	2027-01-01 06:01:23.618773439 +0000
+@@ -124,6 +124,7 @@
+       }
+       for (const i of crest) solid[i] |= CREST;
+     }
++    for (const line of field.dykes) for (const [k,p] of line.entries()) if (k%3 === 0) this.each(p,4,(x,z,i) => { if (!(solid[i]&CREST) && field.rampart(x,z) > CREST_HEIGHT) solid[i] |= CREST; });
+     this.draft = this.solid;
+     this.solid = solid;
+   }
+--- a/src/features/entertainment/awaken/skins.ts	2026-12-31 13:17:27.289098270 +0000
++++ b/src/features/entertainment/awaken/skins.ts	2027-01-01 05:22:05.290653919 +0000
+@@ -300,17 +300,17 @@
+ // Only the kinds on the next map are fetched, once each.
+ export type Ruins = Map<RuinKind, { geometry: T.BufferGeometry; map: T.Texture }>;
+ const wrecked = new Map<RuinKind, Promise<{ geometry: T.BufferGeometry; map: T.Texture }>>();
+-async function fetchRuin(kind: RuinKind) {
++async function fetchRuin(kind: RuinKind, que = false) {
+   loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+   for (let attempt = 0; ; attempt++) {
+     try {
+-      const [{ scene }, light] = await Promise.all([loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb' + ART),leaner()]);
++      const [{ scene }, light] = await Promise.all([loader.loadAsync(que ? '/games/awaken/que/ruin-' + kind + '.glb' : FOLDER + 'ruin-' + kind + '.glb' + ART),leaner()]);
+       scene.updateMatrixWorld(true);
+       let geometry: T.BufferGeometry | null = null, map: T.Texture | null = null;
+       scene.traverse(node => {
+         if (!(node instanceof T.Mesh) || node.name === 'low') return;
+         const whole = unpack(node);
+-        geometry = field(whole,whole.index!,light('ruin-' + kind,node.name,whole.getAttribute('position').count));
++        geometry = field(whole,whole.index!,light(que ? 'x' : 'ruin-' + kind,node.name,whole.getAttribute('position').count));
+         map = (node.material as T.MeshStandardMaterial).map;
+         node.geometry.dispose();
+       });
+@@ -328,14 +328,14 @@
+   const kinds = RUIN_KINDS.filter(kind => field.ruins.some(r => r.kind === kind));
+   try {
+     return new Map(await Promise.all(kinds.map(async kind => {
+-      let load = wrecked.get(kind);
++      const que = field.biome === 'que' && (kind === 'house' || kind === 'shed' || kind === 'wall'), name = (que ? 'que-' : '')+kind as RuinKind; let load = wrecked.get(name);
+       if (!load) {
+-        wrecked.set(kind, load = fetchRuin(kind));
+-        load.catch(() => wrecked.delete(kind));
++        wrecked.set(name, load = fetchRuin(kind,que));
++        load.catch(() => wrecked.delete(name));
+       }
+       return [kind, await load] as const;
+     })));
+-  } catch { throw new Error('Không tải được cảnh vật. Hãy kiểm tra mạng rồi thử lại.'); }
++  } catch (e) { console.error('ruin',String(e),(e as Error).stack); throw new Error('Không tải được cảnh vật. Hãy kiểm tra mạng rồi thử lại.'); }
+ }
+ 
+ // The texture stores roughness in alpha, saving a second lookup and image.
+--- a/src/features/entertainment/awaken/terrain.ts	2026-12-31 13:17:27.289098270 +0000
++++ b/src/features/entertainment/awaken/terrain.ts	2027-01-01 06:48:00.855553655 +0000
+@@ -18,6 +18,7 @@
+ import { FogFade } from './fog';
+ import { GLIMPSE, rims } from './glimpse';
+ import { WAKE_HEAD, type Stir } from './wake';
++import { N, SUNG } from './nhap';
+ 
+ // Keep the floor under the camera even at the map edges at minimum zoom.
+ export const EXTENT = X + 24, DEPTH = Z + 20;
+@@ -29,13 +30,32 @@
+ // plane alone would leave the tops of trees and cliffs in plain view.
+ // Past the border the jungle keeps the fog of the nearest cell and sinks
+ // into darkness over a few units.
++// Mây lớn trôi qua mặt trời. Mép bóng mềm, vì mây ở rất cao.
++export const CLOUDS = `
++  uniform sampler2D skyNoise;
++  uniform float skyClock;
++  uniform vec3 gloam;
++  float overcast(vec2 p){
++    vec2 q=(p-vec2(2.4,-1.5)*skyClock)/240.;
++    return texture2D(skyNoise,q).r;
++  }`;
++// Tính sẵn một tấm mây lặp kín, nên mỗi điểm trên màn hình chỉ phải đọc đúng một lần.
++function drift(noise: T.Texture) {
++  const src = noise.image as { data: Uint8Array; width: number; height: number }, n = 192, out = new Uint8Array(n*n), w = src.width, h = src.height, step = src.data.length/(w*h);
++  const at = (u: number, v: number, k: number) => { const x = ((u%1)+1)%1*w-.5, y = ((v%1)+1)%1*h-.5, i = Math.floor(x), j = Math.floor(y), fx = x-i, fy = y-j;
++    const p = (a: number, b: number) => src.data[(((b+h)%h)*w+(a+w)%w)*step+k]/255; return (p(i,j)*(1-fx)+p(i+1,j)*fx)*(1-fy)+(p(i,j+1)*(1-fx)+p(i+1,j+1)*fx)*fy; };
++  for (let j=0;j<n;j++) for (let i=0;i<n;i++) { const u = (i+.5)/n, v = (j+.5)/n, c = Math.min(1,Math.max(0,(at(u,v,0)*.81+at(u*3+.37,v*3+.37,1)*.19-.585)/.08)); out[j*n+i] = 255*c*c*(3-2*c); }
++  const t = new T.DataTexture(out,n,n,T.RedFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
++}
+ export const fogVertex = 'varying vec2 mapXZ;\n';
+ export const fogFragment = `
+   varying vec2 mapXZ;
+   uniform sampler2D awareness;
+   uniform float fogBlend;
+   ${GLIMPSE}
++  ${CLOUDS}
+   vec3 veil(vec3 rgb) {
++    ${N.may ? 'rgb*=mix(vec3(1.),gloam,.5*overcast(mapXZ));' : ''}
+     vec2 inside = clamp(mapXZ,-vec2(${X-.5},${Z-.5}),vec2(${X-.5},${Z-.5}));
+     float beyond = 1.-smoothstep(1.2,8.5,distance(mapXZ,inside));
+     vec4 frames = texture2D(awareness,inside/vec2(${2*X}.0,${2*Z}.0)+.5);
+@@ -51,7 +71,7 @@
+   material.onBeforeCompile = shader => {
+     shader.uniforms.awareness = { value:mask };
+     shader.uniforms.fogBlend = fade.mix;
+-    Object.assign(shader.uniforms,rims);
++    Object.assign(shader.uniforms,rims,SUNG);
+     shader.vertexShader = fogVertex + shader.vertexShader.replace('#include <project_vertex>',
+       `#include <project_vertex>
+       #ifdef USE_INSTANCING
+@@ -124,7 +144,9 @@
+ 
+ // Grass, bare earth and leaf litter are photographed tiles. The survey says
+ // where each belongs, and noise frays the seams between them.
+-function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
++// Nắng rõ hơn ở nơi nền đang tối.
++export const NANG: Record<Biome, Rgb> = { jungle:[1.62,1.56,1.42], plains:[1.5,1.44,1.3], desert:[1.12,1.09,1.02], snow:[1.06,1.04,1], que:[1.5,1.44,1.32] };
++function floorMaterial(biome: Biome, nature: Nature, plan: HTMLCanvasElement, shared: Shared,
+   {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump,rock}: Look['floor'], glow: Rgb) {
+   const guide = image(plan,false);
+   guide.colorSpace = T.NoColorSpace;
+@@ -172,10 +194,22 @@
+         // Grass thins out before the earth is quite bare.
+         c=mix(c,c*${glsl(thin)},smoothstep(.12,.5,plan.r+fray*.5)*.55);
+         c=mix(c,earth,bare*(1.-.35*wood));
+-        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;`, bask = `c*=${glsl(glow)}*mix(vec3(1.),${glsl(shade)},min(.96,plan.b*1.3));`;
++        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;`, bask = `
++        float gloom=plan.b;
++        ${N.bongcay ? `// Mép bóng rõ hơn, lẫn đốm nắng lọt qua kẽ lá.
++        float leafy=(texture2D(noise,p/2.3).r-.5)*.34+(texture2D(noise,p/.83+.2).g-.5)*.2;
++        gloom=mix(gloom,smoothstep(.34,.62,gloom+leafy*smoothstep(.1,.45,gloom)*(1.-smoothstep(.62,.95,gloom)))*.8,smoothstep(.16,.34,gloom));` : ''}
++        c*=${glsl(glow)}${N.nang ? `*vec3(${NANG[biome].map(v => v.toFixed(3)).join(',')})` : ''}*mix(vec3(1.),${glsl(shade)},min(.96,gloom*1.3));`;
++  if (biome === 'que') ['luaxanh','luachin','luanon'].forEach((name,i) => {
++    const map = new T.TextureLoader().load('/games/awaken/que/'+name+'.webp');
++    map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = 4;
++    (uniforms as Record<string, T.IUniform>)['lua'+i] = { value:map };
++  });
++  Object.assign(uniforms,{ skyClock:SUNG.skyClock });
+   // Hills wear the same ground, broken open to the rock where it is steep.
+-  const paint = (hill: boolean) => new T.ShaderMaterial({
+-    defines: hill ? { HILL:'' } : {},
++  const paint = (hill: boolean, paddy = false, dyke = false) => new T.ShaderMaterial({
++    defines: hill ? dyke ? { HILL:'', DYKE:'' } : { HILL:'' } : paddy ? { PADDY:'' } : {},
++    ...paddy ? { polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 } : {},
+     uniforms,
+     vertexShader: fogVertex + `
+       varying vec2 sheet;
+@@ -183,7 +217,16 @@
+         varying vec3 slant;
+         varying float high;
+       #endif
++      #ifdef PADDY
++        attribute vec4 lot;
++        attribute vec2 flow;
++        varying vec4 plot;
++        varying vec2 along;
++      #endif
+       void main(){
++        #ifdef PADDY
++          plot=lot; along=flow;
++        #endif
+         #ifdef HILL
+           slant=normal;
+           high=position.y;
+@@ -194,6 +237,12 @@
+       }`,
+     fragmentShader: fogFragment + `
+       varying vec2 sheet;
++      #ifdef PADDY
++        varying vec4 plot;
++        varying vec2 along;
++        uniform sampler2D lua0,lua1,lua2,soilMap;
++        float dice(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x); }
++      #endif
+       #ifdef HILL
+         varying vec3 slant;
+         varying float high;
+@@ -211,7 +260,7 @@
+         ${turf}
+         #ifdef HILL
+           vec3 n=normalize(slant);
+-          float sheer=smoothstep(.14,.34,1.-n.y+(close.g-.5)*.16+(tussock.r-.5)*.1);
++          float sheer=smoothstep(.14,.34,1.-n.y+(close.g-.5)*.16+(tussock.r-.5)*.1)${biome === 'que' ? '*.18' : ''};
+           vec3 rock=mix(texture2D(track,vec2(mapXZ.x,high*1.7)/4.3).rgb,texture2D(track,vec2(mapXZ.y,high*1.7)/4.3+.37).rgb,smoothstep(.35,.65,abs(n.x)));
+           rock=mix(rock,vec3(dot(rock,vec3(.3333))),.5)*${glsl(rock)};
+           float turn=smoothstep(.4,.6,abs(n.x)), up=high*1.25;
+@@ -225,7 +274,72 @@
+           c=mix(c,mix(rock,c*.8,cling*.75),sheer);
+           // The crest catches the sun before it breaks off.
+           c*=1.+.3*sheer*smoothstep(${(MOUND_HEIGHT*.72).toFixed(2)},${MOUND_HEIGHT.toFixed(2)},high);
+-          c*=.3+.7*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45);
++          #ifdef DYKE
++            // Mái đê cỏ: sườn hứng nắng sáng, sườn khuất tối, mép mặt đê mòn.
++            float slope=smoothstep(.02,.5,high);
++            c*=mix(1.,(1.+.24*(texture2D(noise,mapXZ/vec2(1.7,3.1)).g-.5))*(.06+.94*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45)),slope);
++          #else
++          c*=${biome === 'que' ? '.3+.7' : '.3+.7'}*clamp(dot(n,vec3(-.585,.687,.432))/.687,0.,1.45);
++          #endif
++        #endif
++        #ifdef PADDY
++        {
++          vec2 spot=vec2(mapXZ.x/${(2*X).toFixed(1)}+.5,mapXZ.y/${(2*Z).toFixed(1)}+.5);
++          vec4 soil=texture2D(soilMap,spot);
++          float whose=texelFetch(soilMap,ivec2(spot*vec2(${(2*X).toFixed(1)},${(2*Z).toFixed(1)})),0).b*255.;
++          if(abs(whose-plot.w)>.5&&(soil.r>.5||plot.w<254.5)) discard;
++          float gap=(soil.r-.502)*15.94+(close.g-.5)*1.3+(tussock.r-.5)*.5, ditch=soil.g*7.97;
++          float seed=mod(plot.w,16.)*3.7+1.;
++          if(plot.w<254.5&&gap>-.5){
++            // Thửa: hàng ngang uốn nhẹ, mỗi hàng chia dài ngắn khác nhau.
++            float rowf=along.y/plot.y+.3*sin(along.x*.05+seed)+.12*sin(along.x*.13+seed*2.);
++            float r=floor(rowf), fr=rowf-r, hr=dice(vec2(r,seed)), L=plot.x*(.72+.6*hr);
++            float uf=along.x/L+hr*9.7+(fr-.5)*(dice(vec2(seed,r))-.5)*.2;
++            float k=floor(uf), fu=uf-k, luck=dice(vec2(r+k*7.,k+seed*11.)), pick=dice(vec2(k*3.+seed,r*5.+2.));
++            float du=min(fu,1.-fu)*L, dv=min(fr,1.-fr)*plot.y, main=step(mod(r+step(.5,fr),4.),.5);
++            float rim=min(min(du,dv-main*.3),gap)+(tussock.b-.5)*.22+(close.g-.5)*.18;
++            vec2 q=along+luck*37.;
++            vec2 breeze=p/23.-vec2(.9,.34)*skyClock*.16;
++            float gust=${N.gio ? '(texture2D(noise,breeze).r-.5)+(texture2D(noise,breeze*2.7+.3).g-.5)*.5' : '0.'};
++            vec3 inside, green=texture2D(lua0,q/8.).rgb, gold=texture2D(lua1,q/8.).rgb*vec3(.6,.6,.42), young=texture2D(lua2,q/8.).rgb;
++            green=mix(vec3(dot(green,vec3(.3,.6,.1))),green,.86)*vec3(.58,.53,.36);
++            float tone=.93+.16*luck;
++            if(plot.z<.5) inside=mix(green,gold,pick<.1 ? .55 : .1*luck)*tone*(1.+.5*gust);
++            else if(plot.z<1.5) inside=mix(gold,green,pick<.16 ? .6 : .14*luck)*tone*(1.+.46*gust);
++            else if(plot.z<2.5){
++              float leaf=smoothstep(.0,.05,young.g-young.r), sky=texture2D(noise,p/38.+skyClock*.006).g, ripple=texture2D(noise,p/2.1+skyClock*.05).a-.5;
++              vec3 pool=mix(vec3(.1,.1,.045),mix(vec3(.07,.105,.07),vec3(.19,.24,.2),smoothstep(.38,.74,sky)),.5+.3*ripple)*(.88+.24*luck);
++              inside=mix(pool,vec3(.15,.27,.05)*(.7+.9*young.g),leaf*(pick<.3 ? .98 : .8));
++              inside=mix(inside,green*tone,pick<.34 ? .7 : .34);
++            } else if(plot.z<3.5||plot.z>5.5&&plot.z<6.5){
++              float ridge=.5+.5*sin(along.y*(plot.z>5.?3.9:7.4)+(close.r-.5)*2.5);
++              vec3 sod=texture2D(track,p/5.).rgb*vec3(.46,.4,.34);
++              vec3 leafy=pick<.45 ? vec3(.1,.17,.035) : vec3(.15,.22,.06);
++              leafy*=.75+.6*texture2D(noise,p/1.3).g;
++              inside=pick>.86 ? sod*(.8+.35*ridge) : mix(sod*.8,leafy,smoothstep(.25,.6,ridge+(tussock.g-.5)*.9));
++            } else if(plot.z<4.5){
++              // Chè: luống tròn lưng chạy theo chân đồi.
++              float lane=along.y/1.5+1.7*sin(along.x*.045+seed)+.5*sin(along.x*.11+along.y*.05), bed=abs(fract(lane)-.5)*2., top=smoothstep(.28,.62,1.-bed+(tussock.g-.5)*.35);
++              vec3 tea=vec3(.085,.155,.032)*(.72+.7*texture2D(noise,p/1.1).g)*(.8+.45*smoothstep(.0,.5,fract(lane)));
++              inside=mix(mix(c,earth,.5)*.62,tea,top);
++              rim=min(gap,abs(fract(along.x/34.+.3*sin(along.y*.06))-.5)*34.-.6);
++            } else {
++              float stub=.5+.5*sin(along.y*8.5+(close.r-.5)*2.);
++              inside=mix(vec3(.3,.25,.12),c*.9,.28+.3*luck)*(.84+.24*stub)*tone;
++            }
++            // Bờ cỏ mảnh, sẫm hơn lúa. Bờ vùng rộng hơn, mòn lối đi.
++            vec3 dyke=mix(c*vec3(.74,.84,.66),earth*.8,main*smoothstep(.9,.3,dv)*.6*step(.5,gap));
++            float wall=smoothstep(.1,.32,rim);
++            inside*=mix(.72,1.,smoothstep(.2,.7,rim));
++            c=mix(mix(c,dyke,smoothstep(-.4,.3,gap)),inside,wall);
++          }
++          // Mương: nước sẫm giữa hai bờ cỏ rậm.
++          float dw=ditch+(tussock.g-.5)*.55+(close.g-.5)*.7;
++          c*=mix(vec3(1.),vec3(.6,.74,.5),smoothstep(2.5,1.3,dw)*.8);
++          float glass=smoothstep(.45,.8,texture2D(noise,p/13.+skyClock*.008).g), lap2=texture2D(noise,p/1.9+skyClock*.06).a-.5;
++          c=mix(c,mix(vec3(.036,.05,.028),vec3(.056,.082,.062),glass)*(1.+.35*lap2),smoothstep(1.2,.85,dw)*.94);
++          c=mix(c,c*vec3(.55,.62,.5),smoothstep(.35,0.,abs(dw-1.12))*.5);
++        }
+         #endif
+         ${bask}
+         gl_FragColor=vec4(veil(c),1.);
+@@ -233,7 +347,7 @@
+       }`,
+   });
+   const below = `vec2 sheet=vec2(mapXZ.x/${(EXTENT*2).toFixed(1)}+.5,.5-mapXZ.y/${(DEPTH*2).toFixed(1)});\n${turf}\n${bask}`;
+-  return { flat:paint(false), hill:paint(true), ground:{ uniforms, paint:below } };
++  return { flat:paint(false), hill:paint(true), bank:biome === 'que' ? paint(true,false,true) : null, rice:biome === 'que' ? paint(false,true) : null, ground:{ uniforms, paint:below } };
+ }
+ 
+ // The raised ground of one hill. Its sides are rougher to look at than the
+@@ -279,6 +393,63 @@
+   return geo;
+ }
+ 
++// Đồng ruộng phủ lên đất thành từng ô lưới. Mỗi đỉnh mang toạ độ dọc và ngang thửa,
++// nên bờ uốn theo sông, theo thung mà không cần thêm hình.
++function farmland(field: Field) {
++  const soil = field.soil!, S = 3, pos: number[] = [], uv: number[] = [], lot: number[] = [], flow: number[] = [], index: number[] = [], known = new Map<number,number>();
++  const id = (x: number, z: number) => { const i = Math.floor(x+X), j = Math.floor(z+Z); return i < 0 || j < 0 || i >= 2*X || j >= 2*Z ? 255 : soil.depth(x,z) > -2 ? soil.tract[j*2*X+i] : 255; };
++  const corner = (x: number, z: number, k: number) => {
++    const key = ((z+Z+9)*1000+x+X+9)*256+k, old = known.get(key);
++    if (old !== undefined) return old;
++    const n = pos.length/3, t = k < 255 ? soil.tracts[k >> 1] : null, [u,v] = t ? soil.flow(k,x,z) : [0,0];
++    pos.push(x,.006,z); uv.push(x/(EXTENT*2)+.5,.5-z/(DEPTH*2)); lot.push(t?.long ?? 1,t?.short ?? 1,t?.crop ?? 9,k); flow.push(u,v);
++    known.set(key,n);
++    return n;
++  };
++  for (let z=-Z;z<Z;z+=S) for (let x=-X;x<X;x+=S) {
++    const ids = new Set<number>(); let dug = false;
++    for (let a=.5;a<=S;a++) for (let b=.5;b<=S;b++) { ids.add(id(x+a,z+b)); dug ||= soil.brook(x+a,z+b) < 3.4; }
++    if (field.wet && Math.min(field.bank(x,z),field.bank(x+S,z),field.bank(x,z+S),field.bank(x+S,z+S)) < .6) { if (ids.delete(255)) dug = false; if (!ids.size) continue; }
++    if (!dug) ids.delete(255);
++    for (const k of ids) { const a = corner(x,z,k), b = corner(x+S,z,k), c = corner(x,z+S,k), d = corner(x+S,z+S,k); index.push(a,c,b,b,c,d); }
++  }
++  const geo = new T.BufferGeometry();
++  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
++  geo.setAttribute('lot',new T.Float32BufferAttribute(lot,4)); geo.setAttribute('flow',new T.Float32BufferAttribute(flow,2)); geo.setIndex(index);
++  return geo;
++}
++// Mép ruộng, mương và số cánh đồng của từng ô đất.
++function soilSheet(field: Field) {
++  const {gap,ditch,tract} = field.soil!, data = new Uint8Array(gap.length*4);
++  for (let i=0;i<gap.length;i++) { data[i*4] = Math.max(0,Math.min(255,128+gap[i]*16)); data[i*4+1] = Math.min(255,ditch[i]*32); data[i*4+2] = tract[i]; data[i*4+3] = 255; }
++  const map = new T.DataTexture(data,2*X,2*Z,T.RGBAFormat); map.minFilter = map.magFilter = T.LinearFilter; map.needsUpdate = true;
++  return map;
++}
++// Con đê: lưới theo mặt đất thật, chỉ dựng chỗ nào nhô lên.
++function* levee(field: Field): Generator<void, T.BufferGeometry[]> {
++  const step = .8, list: T.BufferGeometry[] = [], high = (x: number, z: number) => field.rampart(x,z);
++  for (const line of field.dykes) for (let from=0;from<line.length-1;from+=44) {
++    const part = line.slice(from,from+45), x0 = Math.floor((Math.min(...part.map(p => p.x))-10)/step), x1 = Math.ceil((Math.max(...part.map(p => p.x))+10)/step);
++    const z0 = Math.round(part[0].z/step), z1 = Math.round(part[part.length-1].z/step);
++    const pos: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [], known = new Map<number,number>(), up = new T.Vector3();
++    const corner = (i: number, j: number) => {
++      const key = (i+900)*2000+j+900, old = known.get(key); if (old !== undefined) return old;
++      const x = i*step, z = j*step, n = pos.length/3, h = high(x,z);
++      pos.push(x,h+.004+(h > 0 ? .05*Math.sin(x*1.9+z*.7)*Math.sin(z*1.3) : 0),z); up.set(high(x-.4,z)-high(x+.4,z),.8,high(x,z-.4)-high(x,z+.4)).normalize(); normal.push(up.x,up.y,up.z); uv.push(x/(EXTENT*2)+.5,.5-z/(DEPTH*2));
++      known.set(key,n); return n;
++    };
++    for (let j=z0;j<z1;j++) for (let i=x0;i<x1;i++) {
++      if (![[0,0],[1,0],[0,1],[1,1]].some(([a,b]) => high((i+a)*step,(j+b)*step) > 0)) continue;
++      const a = corner(i,j), b = corner(i+1,j), c = corner(i,j+1), d = corner(i+1,j+1); index.push(a,c,b,b,c,d);
++    }
++    if (!index.length) continue;
++    const geo = new T.BufferGeometry();
++    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); geo.setAttribute('normal',new T.Float32BufferAttribute(normal,3)); geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); geo.setIndex(index);
++    list.push(geo); yield;
++  }
++  return list;
++}
++
+ function complete<V>(work: Generator<void, V>): V {
+   for (;;) { const {done,value} = work.next(); if (done) return value; }
+ }
+@@ -286,12 +457,13 @@
+ // Ruins take on the colour of the land: snow, sand or moss on whatever faces
+ // the sky, thicker the longer nobody has touched it.
+ const CAPS: Record<Biome, readonly [color: Rgb, amount: number]> = {
++  que:[[.2,.22,.08],0],
+   jungle:[[.16,.21,.07],.62], desert:[[.62,.44,.27],.6], snow:[[.82,.88,.95],.95], plains:[[.27,.27,.12],.42],
+ };
+ function weathered(map: T.Texture, biome: Biome, mask: T.DataTexture, fade: FogFade, light = 1) {
+   const mat = cover(new T.MeshStandardMaterial({ map, color:new T.Color(light,light*.95,light*.9), metalness:.03, side:T.DoubleSide, shadowSide:T.BackSide }),mask,fade), veil = mat.onBeforeCompile, [cap,full] = CAPS[biome];
+   // Nothing has had the time to settle on what has just been broken.
+-  const amount = light < 1 ? full*.2 : full;
++  const amount = light < .7 ? full*.2 : full;
+   mat.onBeforeCompile = (shader,renderer) => {
+     veil.call(mat,shader,renderer);
+     shader.vertexShader = 'varying float skyward;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>',
+@@ -302,18 +474,25 @@
+         diffuseColor.rgb=mix(diffuseColor.rgb,${glsl(cap)}*(.75+.5*dot(diffuseColor.rgb,vec3(.3333))),smoothstep(.5,.95,skyward+patches*.22)*${amount.toFixed(2)});`)
+       .replace('#include <roughnessmap_fragment>','float roughnessFactor=max(.5,diffuseColor.a);');
+   };
+-  mat.customProgramCacheKey = () => 'awaken-ruin-'+biome+amount;
++  mat.customProgramCacheKey = () => 'awaken-ruin-'+biome+amount+light;
+   return mat;
+ }
+ 
+ function water(shared: Shared, field: Field, look: Look['water'], stir: Stir) {
+   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
+-  for (let i = 0; i <= DEPTH * 4; i++) {
++  for (const p of field.ponds) {
++    const o = pos.length/3, rim = 40, deep = Math.min(p.wide,p.deep);
++    pos.push(p.x,.031,p.z); uv.push(0,deep);
++    for (let i=0;i<=rim;i++) for (const k of [.72,1.14]) { const a = i/rim*6.2832, x = p.x+Math.cos(a)*p.wide*k, z = p.z+Math.sin(a)*p.deep*k; pos.push(x,.031,z); uv.push(0,-field.bank(x,z)); }
++    for (let i=0;i<rim;i++) { const a = o+1+i*2; indices.push(o,a+2,a,a,a+2,a+1,a+1,a+2,a+3); }
++  }
++  const head = pos.length/3;
++  if (field.crossings.length) for (let i = 0; i <= DEPTH * 4; i++) {
+     const z = i / 2 - DEPTH, x = field.course(z), r = field.shore(z);
+     pos.push(x-r, .031, z, x+r, .031, z);
+     // Distance to either bank in world units.
+     uv.push(-r, r, r, r);
+-    const j = i * 2;
++    const j = head + i * 2;
+     if (i) indices.push(j - 2, j, j - 1, j, j + 1, j - 1);
+   }
+   const geo = new T.BufferGeometry();
+@@ -524,8 +703,51 @@
+ 
+ // Keep the flag out of the terrain remembered through fog. All three
+ // posts share one geometry, but each needs its own line-of-sight check.
++// Cột điện gỗ chạy dọc con đường chính, dây võng giữa hai cột, vài cột đã nghiêng.
++function poles(m: Kit, field: Field) {
++  const roads = [...field.roads].filter(r => r.points.length > 30).sort((a,b) => a.points.reduce((n,p) => n+Math.abs(p.z),0)/a.points.length-b.points.reduce((n,p) => n+Math.abs(p.z),0)/b.points.length);
++  for (const road of roads.slice(0,1)) {
++    let last: (Point & { turn: number; lean: number }) | null = null, gone = 99;
++    for (let i=1;i<road.points.length-1;i++) {
++      const p = road.points[i], q = road.points[i+1]; gone += Math.hypot(p.x-road.points[i-1].x,p.z-road.points[i-1].z);
++      if (gone < 13 || Math.abs(p.x) > 118) continue;
++      const turn = Math.atan2(q.x-p.x,q.z-p.z), at = { x:p.x-Math.cos(turn)*3.3, z:p.z+Math.sin(turn)*3.3 };
++      if (field.sites.some(s => Math.hypot(s.x-at.x,s.z-at.z) < 7) || field.blocked({ ...at, radius:.3 },.2)) { last = null; continue; }
++      gone = 0;
++      const h = 4.4, lean = Math.sin(i*7.3)*.05, post = { ...at, turn, lean };
++      m.tube(0x5e4a35,at.x,h/2,at.z,.1,h,7,.075,0,lean,turn);
++      m.box(0x54412e,at.x,h-.35,at.z,1.3,.09,.11,turn); m.box(0x54412e,at.x,h-.8,at.z,1,.08,.1,turn);
++      for (const s of [-.58,-.2,.2,.58]) m.tube(0xd9d6cc,at.x+Math.cos(turn)*s,h-.24,at.z-Math.sin(turn)*s,.04,.13,5);
++      if (last) for (const s of [-.58,.58]) for (let k=0;k<5;k++) {
++        const u = k/5, w = (k+1)/5, sag = (t: number) => h-.2-1.1*4*t*(1-t), a = { x:last.x+Math.cos(last.turn)*s, z:last.z-Math.sin(last.turn)*s }, c = { x:at.x+Math.cos(turn)*s, z:at.z-Math.sin(turn)*s };
++        const x1 = a.x+(c.x-a.x)*u, z1 = a.z+(c.z-a.z)*u, x2 = a.x+(c.x-a.x)*w, z2 = a.z+(c.z-a.z)*w, len = Math.hypot(x2-x1,z2-z1);
++        m.box(0x22201d,(x1+x2)/2,(sag(u)+sag(w))/2,(z1+z2)/2,.035,.03,len*1.02,Math.atan2(x2-x1,z2-z1),-Math.atan2(sag(w)-sag(u),len));
++      }
++      last = post;
++    }
++  }
++}
++
+ function flagPost() {
+   const m = new Kit();
++  if (N.tram) {
++    // Một trạm gác thật: nền đất nện, vòng bao cát hai lớp chừa lối vào, lều bạt, hòm đạn, cột ăng-ten và cờ đuôi nheo trơn.
++    const sack = [0xa89770,0x9b8a64,0xb3a37c,0x8f8060];
++    for (let ring=0;ring<2;ring++) for (let k=0;k<20;k++) {
++      const a = (k+ring*.5)*Math.PI/10; if (a > 2.75 && a < 3.6) continue;
++      const r = 1.72-ring*.06;
++      m.shell(sack[(k*3+ring)%4],Math.sin(a)*r,.17+ring*.24,Math.cos(a)*r,.64,.34,.36,a,0,8);
++    }
++    for (let k=0;k<7;k++) { const a = .5+k*Math.PI/10; m.shell(sack[k%4],Math.sin(a)*1.62,.64,Math.cos(a)*1.62,.62,.3,.34,a,0,8); }
++    // Lều bạt che nửa sau.
++    for (const [x,z] of [[-1,-.95],[.95,-.95],[-1,.1],[.95,.1]]) m.tube(0x5b452e,x,.72,z,.045,1.44,6);
++    m.box(0x56613c,0,1.44,-.72,2.2,.05,.72,0,-.32); m.box(0x667246,0,1.5,-.12,2.2,.05,.72,0,.18);
++    m.box(0x6a5232,-.72,.26,-.5,.62,.44,.42,.1); m.box(0x7c6440,-.68,.6,-.52,.5,.24,.36,-.15); m.box(0x4c5638,.62,.28,-.55,.56,.5,.5,.2); m.box(0x2e352a,.62,.58,-.55,.34,.12,.3,.2);
++    m.tube(0x3f4a32,.95,.34,.72,.2,.62,10); m.tube(0x6b3a22,.55,.3,.95,.19,.56,10);
++    m.tube(0x4d3b28,1.28,1.85,.2,.065,3.7,7); m.tube(0x8b8d88,-1.15,1.5,-.2,.028,3,5); m.box(0x8b8d88,-1.15,2.7,-.2,.5,.03,.03);
++    for (let k=0;k<8;k++) m.box(k%2 ? 0xf2bb4c : 0xffc656,1.28+.13+k*.17,3.42-k*.01,.2+Math.sin(k*.75)*.06,.19,.56-k*.055,.04,Math.sin(k*.75+.9)*.2);
++    return m.geometry();
++  }
+   m.tube(dark,0,.08,0,1.75,.16,12);
+   m.tube(sun,0,.17,0,1.53,.08,12);
+   m.tube(0x616463,0,.24,0,1.34,.09,12);
+@@ -597,13 +819,16 @@
+   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
+     this.land = land;
+     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
+-    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims };
++    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims, ...SUNG } as Shared;
++    SUNG.skyNoise.value = N.may ? drift(this.noise) : this.noise;
+     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
+-    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor,look.light.glow);
+-    this.guide = floor.flat.uniforms.guide.value;
++    const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(field.biome,nature,plan.sheet,shared,look.floor,look.light.glow);
++    this.guide = floor.flat.uniforms.guide.value; SUNG.guideMap.value = this.guide; SUNG.gloam.value.set(...look.floor.shade);
+     this.track = floor.flat.uniforms.track.value;
+     this.ground = { ...floor.ground, sun:look.light.power*.687/Math.PI, biome:field.biome };
+     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);
++    if (floor.rice && field.soil) { floor.rice.uniforms.soilMap = { value:soilSheet(field) }; scene.add(new T.Mesh(farmland(field),floor.rice)); }
++    if (field.dykes.length) for (const geo of complete(levee(field))) { const bank = new T.Mesh(geo,floor.bank ?? floor.hill); bank.castShadow = true; bank.customDepthMaterial = new T.MeshDepthMaterial(); scene.add(bank); }
+     this.hills = field.mounds.map(m => complete(knoll(field,m)));
+     // Their shadow has a material of its own. In the one that three.js shares out,
+     // a painted ruin and a plain hill take turns, and which of the two kinds gets
+@@ -617,8 +842,11 @@
+     }
+     for (const [kind,{geometry,map}] of ruins) {
+       const paint = weathered(map,field.biome,this.mask,this.fog), dusty = weathered(map,field.biome,this.mask,this.fog,.6);
++      const coats = N.lang ? [paint,weathered(map,field.biome,this.mask,this.fog,.84),weathered(map,field.biome,this.mask,this.fog,1.14)] : [paint];
+       for (const r of land.ruins) if (r.kind === kind) {
+-        const mesh = new T.Mesh(geometry,paint);
++        const k = Math.abs(Math.round(r.x*7+r.z*13)), mesh = new T.Mesh(geometry,coats[k%coats.length]);
++        if (N.lang) mesh.scale.set((k%2 ? -1 : 1)*(.92+k%5*.04),.9+k%7*.035,.94+k%3*.05);
++        if (field.biome === 'que' && r.kind === 'house') mesh.scale.multiplyScalar(.86+k%6*.032);
+         mesh.position.set(r.x,kind === 'hulk' ? SEA_LEVEL : .02,r.z);
+         mesh.rotation.y = r.turn;
+         mesh.castShadow = mesh.receiveShadow = true;
+@@ -638,13 +866,14 @@
+     });
+     const kit = new Kit(32), finish = deckMaterial(material,this.noise,this.mask,this.fog);
+     for (const crossing of field.crossings) bridge(kit,crossing);
++    if (N.cot) poles(kit,field);
+     for (const tile of kit.tiles()) {
+       const deck = new T.Mesh(tile,finish);
+       deck.castShadow = deck.receiveShadow = true;
+       scene.add(deck);
+     }
+     this.litter = new Litter(scene,finish,land);
+-    this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length ? water(shared,field,look.water,stir) : null;
++    this.river = field.sea ? ocean(shared,field,look.water,look.sea,stir) : field.crossings.length || field.ponds.length ? water(shared,field,look.water,stir) : null;
+     this.plants = new Foliage(cards,nature,shared,this.clearing.map,(x,z) => field.height(x,z),look.light.glow);
+     cards.forEach((card,i) => {
+       if (!card.of) return;
+--- a/src/features/entertainment/awaken/tiepdat.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/src/features/entertainment/awaken/tiepdat.ts	2027-01-01 04:54:50.106536792 +0000
+@@ -0,0 +1,44 @@
++import * as T from 'three';
++
++// Chỗ tối sát chân: bầu trời bị thân xe hay tường nhà che mất, kể cả ở phía có nắng.
++export class Contact {
++  private readonly mesh: T.InstancedMesh;
++  private readonly half: T.InstancedBufferAttribute;
++  private readonly m = new T.Matrix4();
++  private readonly q = new T.Quaternion();
++  private readonly p = new T.Vector3();
++  private readonly s = new T.Vector3();
++  private static readonly UP = new T.Vector3(0,1,0);
++  constructor(scene: T.Scene) {
++    const geo = new T.InstancedBufferGeometry(), plane = new T.PlaneGeometry(2,2).rotateX(-Math.PI/2);
++    geo.index = plane.index; geo.setAttribute('position',plane.attributes.position);
++    this.half = new T.InstancedBufferAttribute(new Float32Array(360*4),4).setUsage(T.DynamicDrawUsage);
++    geo.setAttribute('half',this.half);
++    const paint = new T.ShaderMaterial({ transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.ZeroFactor, blendDst:T.SrcColorFactor,
++      vertexShader:`
++        attribute vec4 half;
++        varying vec2 at; varying vec4 box;
++        void main(){ box=half; at=position.xz*(half.xy+half.z); gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(at.x,0.,at.y,1.); }`.replace(/\bhalf\b/g,'size4'),
++      fragmentShader:`
++        varying vec2 at; varying vec4 box;
++        void main(){
++          vec2 d=abs(at)-box.xy+box.z*.35;
++          float far=length(max(d,0.))+min(max(d.x,d.y),0.), k=1.-smoothstep(-box.z*.35,box.z*1.2,far);
++          gl_FragColor=vec4(mix(vec3(1.),vec3(.16,.17,.2),k*k*box.w),1.);
++        }` });
++    geo.setAttribute('size4',this.half); geo.deleteAttribute('half');
++    const mesh = this.mesh = new T.InstancedMesh(geo,paint,360);
++    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
++    mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = -1.6;
++    scene.add(mesh);
++  }
++  begin() { this.mesh.count = 0; }
++  // Nửa bề ngang, nửa bề dài, độ loang và độ đậm.
++  add(x: number, y: number, z: number, yaw: number, wide: number, long: number, soft: number, power: number) {
++    const {mesh} = this;
++    if (mesh.count >= 360) return;
++    this.half.setXYZW(mesh.count,wide,long,soft,power);
++    mesh.setMatrixAt(mesh.count++,this.m.compose(this.p.set(x,y,z),this.q.setFromAxisAngle(Contact.UP,yaw),this.s.set(1,1,1)));
++  }
++  finish() { this.mesh.visible = !!this.mesh.count; this.mesh.instanceMatrix.needsUpdate = this.half.needsUpdate = true; }
++}

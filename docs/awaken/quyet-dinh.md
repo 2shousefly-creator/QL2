@@ -19,7 +19,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 | Nhân vật | người châu Á, chủ yếu Việt Nam, trang phục đúng vai | người Âu Mỹ, tên nước ngoài, không dùng tên thuần Việt |
 
 - Chỉ **lính Kháng Chiến** đi xuyên rừng được. Đây là lợi thế riêng, đừng cho phe kia.
-- **Không dùng sao năm cánh hay hình ảnh cờ Việt Nam.** Huy hiệu hai phe đã thiết kế xong, giữ nguyên.
+- **Không dùng sao năm cánh hay hình ảnh cờ Việt Nam**, kể cả ở map miền quê (cổng làng, mái nhà, cột cờ). Huy hiệu hai phe đã thiết kế xong, giữ nguyên.
 - Cân bằng: hai phe không lệch nhau nhiều. Bên thắng khi đấu trực diện cũng phải mất gần hết quân, không áp đảo.
 - Lính bậc 1 Kháng Chiến đội **mũ cối**, không phải mũ tai bèo.
 - Siêu vũ khí Kháng Chiến gọi là "Bệ Phóng Hạt Nhân" (công trình) và "Tên Lửa Hạt Nhân" (quả đạn).
@@ -254,6 +254,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.
 - Cây, đá, nhà, rừng, đồi nhỏ phá được. Xây nhà thì dọn cây nhỏ, đá nhỏ; cây lớn, cổ thụ và vật cản lớn chặn việc xây.
 - Rễ cây cổ thụ phải cắm vào đất, có cỏ và mùn quanh gốc.
+- Map miền quê (nếu được duyệt): **ruộng phải là cánh đồng liền một khối** như ngoài đời, không rải từng mảnh lên bãi cỏ. Map mới phải công bằng cho hai phe và bot phải biết chơi.
 
 ## Trailer
 

@@ -1,0 +1,1 @@
+S=/duong/dan/nhap; cd $S/sim; /home/user/QL2/node_modules/.bin/esbuild mapsim.ts --bundle --platform=node --format=cjs --alias:@aw=$S/nhap/src/features/entertainment/awaken --loader:.webp=empty --banner:js="globalThis.__n=Object.fromEntries((process.env.N||'').split(',').filter(Boolean).map(k=>{const [a,v]=k.split('=');return [a,v?+v:1]}));" --outfile=mapsim.cjs --log-level=error

@@ -1,0 +1,27 @@
+// node canh.cjs <build> <mission> <out.jpg prefix> <scene> ; env N flags. Fixed staged scenes for before/after.
+process.env.DEV = process.argv[2]; const lib = require('./lib.cjs'); const [,,,m,out,names] = process.argv;
+const S = {
+  // đoàn xe chạy trên đường
+  doan: { w:1280,h:720, run:() => { const r = [...b.field.roads].sort((a,c) => c.points.length-a.points.length)[0], n = r.points.length, k0 = Math.floor(n*.3); const P = r.points, run = [];
+    const at = d => { let i = k0, left = d; while (i < n-2) { const l = Math.hypot(P[i+1].x-P[i].x,P[i+1].z-P[i].z); if (left < l) { const u = left/l; return { x:P[i].x+(P[i+1].x-P[i].x)*u, z:P[i].z+(P[i+1].z-P[i].z)*u }; } left -= l; i++; } return P[i]; };
+    ['t90','xcb01','t90','shilka','pth152'].forEach((k,i) => { const d = 24-i*5.6, p = at(d), q = at(d+1.2); run.push([put(k,0,p.x,p.z,{yaw:Math.atan2(q.x-p.x,q.z-p.z)}),d]); });
+    window.MOVE = () => { for (const e of run) { e[1] += 2.6/30; const p = at(e[1]), q = at(e[1]+1.2), a = e[0]; a.oldX = a.x; a.oldZ = a.z; a.x = p.x; a.z = p.z; a.oldYaw = a.yaw; a.yaw = a.aim = a.oldAim = Math.atan2(q.x-p.x,q.z-p.z); } };
+    { const c = at(run[2][1]+8); look(c.x,c.z,30); } step(110,MOVE); const m = at(run[2][1]); return [m.x,m.z,36]; } },
+  // trực thăng đứng tại chỗ, thấp
+  quat: { w:1280,h:720, run:() => { const p = flat(); p.x += 14; p.z += 12; put('mi171',0,p.x-4,p.z,{yaw:1.3}); put('apache',1,p.x+4.5,p.z-.5,{yaw:-1.2}); put('xtc02',0,p.x-1,p.z+3.4,{yaw:1.5}); look(p.x,p.z,40); step(75); window.STAY = 1; return [p.x,p.z-1,44]; } },
+  // trạm chiếm
+  tram: { w:1280,h:720, run:() => { const s = b.field.sites[0]; put('rifleman',0,s.x+2.6,s.z+1.9,{yaw:.7}); put('rifleman',0,s.x-2.7,s.z+1.5,{yaw:-.6}); put('xtc02',0,s.x+5.4,s.z+.6,{yaw:.2}); return [s.x,s.z-.5,62]; } },
+  // đường làng có cột điện
+  cot: { w:1280,h:720, run:() => { const r = [...b.field.roads].filter(r => r.points.length > 30).sort((a,c) => a.points.reduce((n,p)=>n+Math.abs(p.z),0)/a.points.length-c.points.reduce((n,p)=>n+Math.abs(p.z),0)/c.points.length)[0]; const p = r.points.reduce((m,q) => Math.abs(q.x+52) < Math.abs(m.x+52) ? q : m); put('xtc02',0,p.x+2,p.z,{yaw:1.5}); put('t90',0,p.x-5,p.z,{yaw:1.5}); return [p.x,p.z-1,30]; } },
+  // xe và lính đứng cạnh, trong và trước bóng cây
+  bongcay: { w:1280,h:720, run:() => { const t = b.land.flora.filter(t => t.age===2 || t.size>.95).filter(t => Math.abs(t.x)<150&&Math.abs(t.z)<80&&!b.land.rocks.some(r=>Math.hypot(r.x-t.x-4,r.z-t.z+2)<r.radius+6)&&!b.land.wooded(t.x+5,t.z)&&b.field.height(t.x+4,t.z)<.01&&!b.field.ruins.some(r=>Math.hypot(r.x-t.x-4,r.z-t.z)<8)).sort((p,q)=>q.size*(q.age===2?2:1)-p.size*(p.age===2?2:1))[0]; put('t90',0,t.x+4.2,t.z-2.6,{yaw:1.3}); put('rifleman',0,t.x+2.6,t.z-1.1); put('b41',0,t.x+3.1,t.z-.3); put('jltv',1,t.x+8.5,t.z-1,{yaw:.6}); put('marine',1,t.x+6.4,t.z+1); return [t.x+4,t.z-1.6,46]; } },
+  // trực thăng, máy bay bay trên rừng
+  bongla: { w:1280,h:720, run:() => { const gr = b.land.groves.map(q => { const p = q.whole ?? q.patches; return { x:p.reduce((s,c)=>s+c.x,0)/p.length, z:p.reduce((s,c)=>s+c.z,0)/p.length, n:p.length }; }).filter(q=>Math.abs(q.z)<70&&Math.abs(q.x)<150).sort((p,q)=>q.n-p.n)[0]; const a = put('apache',1,gr.x-4.5,gr.z+1,{yaw:1.2}), c = put('mi171',0,gr.x+1,gr.z+5,{yaw:1.9}); step(40); return [gr.x,gr.z,30]; } },
+  xe: { w:1280,h:720, run:() => { const p = flat(); put('xcb01',0,p.x-6.5,p.z-1.6,{yaw:1.9}); put('t90',0,p.x,p.z-1.7,{yaw:1.3}); put('xtc02',0,p.x+6.5,p.z-1.7,{yaw:1.8}); put('bradley',1,p.x-6,p.z+2.8,{yaw:1.2}); put('abrams',1,p.x+.3,p.z+2.9,{yaw:1.75}); put('rifleman',0,p.x+4.5,p.z+2.3); put('marine',1,p.x+6.2,p.z+2.7); put('javelin',1,p.x+7.8,p.z+2.2); return [p.x,p.z,58]; } },
+  nha: { w:1280,h:720, run:() => { const p = flat(); put('barracks',0,p.x-10,p.z+3,{yaw:0}); put('factory',0,p.x+2,p.z,{yaw:0}); put('tower',0,p.x+12,p.z+3,{yaw:0}); for (const a of b.actors) if (a.test && a.build) a.build = 0; put('t90',0,p.x+2,p.z+7,{yaw:.4}); return [p.x,p.z+1,30]; } },
+  rong: { w:1280,h:720, run:() => { const p = flat(); const K=['t90','xcb01','shilka','rifleman','b41','xtc02','pth152']; for (let i=0;i<14;i++) put(K[i%7],0,p.x-16+(i%7)*3.6,p.z-2+(i>6)*4.4); for (let i=0;i<8;i++) put(['abrams','bradley','jltv','marine'][i%4],1,p.x+12+(i%4)*3.6,p.z-2+(i>3)*4.4); return [p.x,p.z,+(ZOOM||16)]; } },
+};
+(async () => { for (const n of names.split(',')) { const s = S[n], g = await lib.open({ m:+m, f:process.env.F || 'kc', w:s.w, h:s.h, dpr:1.5 });
+  await g.run(z => { window.ZOOM = z; window.flat = () => { const B = b.field, q = b.paths.of('t90'); let best = null; for (let z=-80;z<=80;z+=5) for (let x=-165;x<=165;x+=5) { if (B.homes.some(h=>Math.hypot(h.x-x,h.z-z)<40)) continue; let bad = Math.hypot(x,z)*.02; for (let dx=-18;dx<=18;dx+=3) for (let dz=-9;dz<=9;dz+=2.25) { const X=x+dx,Z=z+dz; if (!q.open(X,Z)||B.height(X,Z)>.02||B.wet&&B.bank(X,Z)<2) bad++; } bad += b.land.flora.filter(t=>Math.abs(t.x-x)<15&&Math.abs(t.z-z)<9).length*3; bad += B.ruins.filter(t=>Math.abs(t.x-x)<20&&Math.abs(t.z-z)<12).length*5; if (!best || bad < best.bad) best = {x,z,bad}; } return best; }; },process.env.ZOOM || '');
+  const at = await g.run(f => { const r = (0,eval)('('+f+')')(); b.obstacles(); if (!window.MOVE && !window.STAY) step(18); return r; },s.run.toString());
+  await g.pic(`${out}-${n}.jpg`,at[0],at[1],at[2],1); console.log(n,at.map(v=>+v.toFixed(1)).join()); await g.b.close(); } process.exit(0); })();
