@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { CELL, ROSTER, SPECS, X, Z, clamp, isShip, stature, storey, type Kind, type Point, type Side, type Faction } from './arsenal';
+import { CELL, GUARD, ROSTER, SPECS, X, Z, altitude, clamp, isShip, stature, storey, type Kind, type Point, type Side, type Faction } from './arsenal';
 import type { Placement } from './commander';
 import { STEP, VANISH, progressOf, seenBy, visible, elevation, type Actor, type Battle, type Impact, type Shot } from './battle';
 import type { AudioBus } from './audio';
@@ -21,6 +21,9 @@ import { Emphasis, armyOf } from './emphasis';
 import { melting } from './camouflage';
 import { parkingScale } from './contacts';
 import { SelectionStroke } from './selection';
+import { DAYLIGHT, deepen, nightfall, shaded } from './daylight';
+import { LEVELS, picture, tune } from './picture';
+import { Tiles } from './tiles';
 import { Sheaths } from './sheath';
 import { handOver, renewSkins, skinGhost, skinKey, skinMaterial, type Ruins, type Skin, type Skins } from './skins';
 import { BoneStore, CUT, articulate, dissolving, rising, setDetail, troupe, veiled, type Troupe } from './rig';
@@ -77,6 +80,17 @@ const SUNWARD = new T.Vector3(SUN_X,SUN_Y,SUN_Z).normalize();
 // that stand below the lower edge still show their tops.
 // Seconds it takes somebody to come into sight.
 const APPEAR = .15;
+// A fighter that has climbed to this share of its height has lost its shadow:
+// the sun is a disc, and from far up a few metres of wing do not cover it.
+const DAY = .9;
+// Whoever in this crowd comes after the `shady` ones is left out of the shadow
+// map, so that nothing below it is dark either.
+function fading(mesh: T.InstancedMesh) {
+  const {onBeforeShadow,onAfterShadow} = mesh;
+  let all = 0;
+  mesh.onBeforeShadow = (...q) => { onBeforeShadow.apply(mesh,q); all = mesh.count; mesh.count = Math.min(all,mesh.userData.shady ?? 0); };
+  mesh.onAfterShadow = (...q) => { mesh.count = all; onAfterShadow.apply(mesh,q); };
+}
 const SPARE = 3, NOTHING = new T.Matrix4().makeScale(0,0,0);
 
 // How the shadow map lies in the light of the sun: two axes across the rays,
@@ -177,11 +191,15 @@ export class Battlefield {
   private sky: T.WebGLRenderTarget;
   private renderer: T.WebGLRenderer;
   private batches = new Map<string, Batch>();
+  // Fighters too far up to throw a shadow. They are drawn last.
+  private readonly high: [a: Actor, alpha: number, now: number, frozen: boolean, dying: number, disguised: boolean, gone: number][] = [];
+  private above = false;
   private transform = new T.Object3D();
   private vent: [number, number, number] = [0,0,0];
   private slope = new T.Vector3();
   private tilt = new T.Quaternion();
   private readonly field: Battle['field'];
+  private readonly tiles: Tiles;
   private preview: { kind: string; puppet: Puppet; mesh: T.InstancedMesh; address: T.InstancedBufferAttribute; actor: Actor | null } | null = null;
   private previewPaint = new T.MeshLambertMaterial({
     transparent:true, opacity:.72, depthWrite:false,
@@ -205,12 +223,8 @@ export class Battlefield {
     sun.color.setHex(light.sun);
     sun.intensity = light.power;
     sun.castShadow = true;
-    // Phones keep the smaller shadow map to protect their fill rate.
-    const detail = window.matchMedia('(pointer: coarse)').matches ? 1536 : 2048;
-    sun.shadow.mapSize.set(detail, detail);
     sun.shadow.bias = -.00032;
     sun.shadow.normalBias = .03;
-    sun.shadow.radius = 1.7;
     sun.shadow.camera.near = .2;
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
@@ -226,17 +240,19 @@ export class Battlefield {
     this.squall = new Squall(this.scene,land.field,LOOKS[land.field.biome],this.landscape.shared,this.vfx.cataclysm.grain);
     this.wakes.surges(this.landscape.shared.noise);
     this.emphasis = new Emphasis(this.scene,lift);
-    const dusk = new T.ShadowMaterial({ color: 0x050b24, opacity: light.shade, depthWrite: false });
+    const dusk = deepen(new T.ShadowMaterial({ depthWrite: false }),true);
     // Low down, the plane over the plain already covers the foot of a hill.
-    const slopes = dusk.clone();
-    slopes.onBeforeCompile = shader => {
+    const slopes = deepen(new T.ShadowMaterial({ depthWrite: false })), falling = slopes.onBeforeCompile;
+    slopes.customProgramCacheKey = () => 'deepen-slope';
+    slopes.onBeforeCompile = (shader,renderer) => {
+      falling.call(slopes,shader,renderer);
       shader.vertexShader = 'varying float high;\n' + shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhigh=position.y;');
       shader.fragmentShader = 'varying float high;\n' + shader.fragmentShader.replace('void main() {','void main() {\nif(high<.153) discard;');
     };
-    for (const [ground,lift] of [[new T.PlaneGeometry(X * 2 + 6, Z * 2 + 6).rotateX(-Math.PI / 2),.153],
-      ...this.landscape.hills.map(hill => [hill,.1] as const)] as const) {
-      const shade = new T.Mesh(ground,lift > .15 ? dusk : slopes);
-      shade.position.y = lift;
+    const tiles = this.tiles = new Tiles(dusk);
+    tiles.mesh.position.y = .153;
+    for (const shade of [tiles.mesh,...this.landscape.hills.map(hill => new T.Mesh(hill,slopes))]) {
+      if (shade !== tiles.mesh) shade.position.y = .1;
       shade.receiveShadow = true;
       // Drawn after the river and before the leaves that stand above it.
       shade.renderOrder = -2;
@@ -247,16 +263,34 @@ export class Battlefield {
     this.mines = new Minefield(this.scene,this.material);
     this.strikes = new Strikes(this.scene,land.field,this.landscape.sea);
     this.warheads = new Warheads(this.scene,this.bones.map,this.depth,this.sky.texture,light,new T.Vector3(SUN_X,SUN_Y,SUN_Z));
+    this.grade();
+    tiles.adopt(this.scene.children);
     this.camera.rotation.x = -PITCH;
   }
 
   get fog() { return this.landscape.fog; }
 
+  // Sets up the level of detail the player or the game has chosen.
+  private level = picture.level;
+  private grade() {
+    const {shadow,soft,dapple,dust} = LEVELS[this.level = picture.level], {shadow:map} = this.sun;
+    // Phones keep a smaller shadow map in any case to protect their fill rate.
+    const size = shadow || (window.matchMedia('(pointer: coarse)').matches ? 1536 : 2048);
+    if (map.mapSize.x !== size) {
+      map.mapSize.set(size,size);
+      map.map?.dispose();
+      map.map = null;
+    }
+    map.radius = soft ? 1 : 0;
+    DAYLIGHT.dapple.value = +dapple;
+    this.vfx.dust = dust;
+  }
+
   resize() {
     const { width, height } = this.view;
     // Retain high DPI for small displays, with a fixed fill-rate budget per
     // surface. The HUD has its own backing store for crisp text and markers.
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
+    const ratio = Math.min(window.devicePixelRatio || 1, LEVELS[this.level].dots, Math.sqrt(1_850_000 / (width * height)))*EASE[this.ease].ratio;
     this.renderer.setDrawingBufferSize(width, height, ratio);
     this.stroke.resize(width,height,Math.min(ratio,1.6));
     this.sheaths.resize(width,height,ratio);
@@ -276,6 +310,7 @@ export class Battlefield {
       const crew = troupe(skin.coarse,paint,spec.size ? 64 : spec.qs ? Math.ceil(260/spec.qs)+24 : 48);
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
       crew.mesh.customDepthMaterial = spec.size ? this.depthRising : this.depth;
+      if (spec.group === 4) fading(crew.mesh);
       this.scene.add(crew.mesh);
       // Base plates stay clear of the edge of their plot. The moving turret
       // and barrel are free to overhang.
@@ -290,6 +325,7 @@ export class Battlefield {
     const paint = skinMaterial(skin,side,this.bones.map);
     paint.envMap = this.sky.texture;
     paint.envMapIntensity = .42;
+    shaded(paint,!SPECS[kind].speed);
     if (SPECS[kind].speed) this.emphasis.brighten(paint,armyOf(side,faction)); else rising(paint,WELD[faction]);
     return SPECS[kind].camo ? melting(paint,this.landscape.ground) : paint;
   }
@@ -298,13 +334,14 @@ export class Battlefield {
     const key = kind+side;
     let crew = this.veils.get(key);
     if (!crew) {
-      const skin = this.skins.get(skinKey(kind,faction))!, paint = dissolving(this.dress(skin,kind,side,faction)), {size} = SPECS[kind];
+      const skin = this.skins.get(skinKey(kind,faction))!, paint = dissolving(this.dress(skin,kind,side,faction)), {size,group} = SPECS[kind];
       // A building fades over the picture the player keeps of it.
       paint.polygonOffset = true;
       paint.polygonOffsetFactor = paint.polygonOffsetUnits = -1;
       crew = troupe(skin.coarse,paint,48);
       crew.mesh.castShadow = crew.mesh.receiveShadow = true;
       crew.mesh.customDepthMaterial = size ? this.depthLeavingWork : this.depthLeaving;
+      if (group === 4) fading(crew.mesh);
       crew.mesh.renderOrder = .01;
       this.scene.add(crew.mesh);
       this.veils.set(key,crew);
@@ -348,6 +385,10 @@ export class Battlefield {
   // `gone` is how far it has faded away. Once it is out of sight nothing but the
   // model is left of it: no smoke, no outline and no ring.
   private drawActor(a: Actor, alpha: number, now: number, frozen = false, dying = 0, disguised = false, gone = 0) {
+    if (!this.above && a.spec.group === 4 && !a.landed && (1+a.lift/altitude(a.kind))*(1-Math.min(1,dying/REST[4])**2*1.34) > DAY) {
+      this.high.push([a,alpha,now,frozen,dying,disguised,gone]);
+      return;
+    }
     const batch = this.batch(a.kind,a.side,a.faction), {puppet} = batch, { mesh, address } = gone ? this.veil(a.kind,a.side,a.faction) : batch;
     const index = mesh.count, lost = !!gone && !visible(a);
     if (index >= address.count) return;
@@ -422,6 +463,16 @@ export class Battlefield {
       const flues = FLUES[a.kind]?.[a.faction];
       if (flues) this.vfx.flues.set(a,flues.map(p => { const {x,y,z} = this.slope.set(...p).applyMatrix4(m.matrix); return { x, y, z }; }));
     }
+    const high = y-a.ground;
+    if (air && !a.landed && high > .5) {
+      // The tip of a wing dips in a turn.
+      const way = jet ? high/altitude(a.kind) : 0, low = jet ? .6 : .88, fray = high*(1+way*1.6), left = 1-smooth((way-.2)/(DAY-.2));
+      if (way < DAY) {
+        const hill = DAYLIGHT.skyward.value;
+        this.tiles.aloft(x,high,z,a.box.bound*fit+.9,low,fray,left);
+        hill.set(Math.min(hill.x || high*low,high*low),Math.max(hill.y,fray),Math.max(hill.z,left));
+      }
+    } else this.tiles.cast(x,z,(spec.size ? batch.reach : a.box.bound)*fit+.6,Math.max(.5,y)+(spec.height || 2)*1.6*Math.max(1,spec.size ? tall : fit));
     const color = dying && !ship ? charred : disguised ? drab : frozen ? remembered : a.hit > .39 ? hit : a.hp < spec.hp*.35 ? damaged : normal;
     mesh.setMatrixAt(index,m.matrix);
     mesh.setColorAt(index,color);
@@ -490,6 +541,8 @@ export class Battlefield {
   private relax() {
     const t = performance.now(), gap = t-this.last, {cataclysm} = this.vfx;
     this.last = t;
+    tune(t,gap,cataclysm.busy);
+    if (picture.level !== this.level) { this.grade(); this.resize(); }
     if (gap < 250) this.pace += (gap-this.pace)*.12;
     let next = this.ease;
     if (!cataclysm.busy) {
@@ -559,11 +612,12 @@ export class Battlefield {
     if (this.fresh) { this.wasteland.warm(this.renderer); this.furrows.warm(this.renderer); }
     // One at a time. The wound itself comes first.
     if (!this.wasteland.paint(this.renderer)) this.furrows.paint(this.renderer);
-    if (b.drops) {
-      this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());
-      this.shipment.draw(b,now,v,this.vfx);
-    }
-    else (this.stash ??= new Stash(this.scene,this.material)).draw(b,now,v);
+    const before = this.scene.children.length;
+    if (b.drops) this.shipment ??= new Shipment(this.scene,this.material,b.drops.cargo,this.landscape.sea,() => this.audio.ping());
+    else this.stash ??= new Stash(this.scene,this.material);
+    this.tiles.adopt(this.scene.children.slice(before));
+    this.shipment?.draw(b,now,v,this.vfx);
+    this.stash?.draw(b,now,v);
     this.vfx.update(b, dt, delay, PITCH, v.inView, this.sound);
     this.vfx.cataclysm.draw(now,v,this.reduced,this.renderer);
     const shake = this.reduced ? 0 : Math.max(this.vfx.shake,this.vfx.cataclysm.shake);
@@ -599,9 +653,14 @@ export class Battlefield {
 
     setDetail(1/(v.scale*this.renderer.getPixelRatio()),wide*2/sun.shadow.mapSize.x);
     this.emphasis.finish();
+    if (!this.reduced) DAYLIGHT.skyClock.value = now;
+    DAYLIGHT.sunMap.value = sun.shadow.map?.depthTexture ?? null;
+    DAYLIGHT.sunWay.value = sun.shadow.matrix;
+    DAYLIGHT.sunSpan.value.set(.5/wide,.5/tall);
     this.mines.draw(b,now,v);
     this.strikes.draw(b,now,v.inView,aim);
     this.wakes.render(this.renderer,cam,v,SIN);
+    this.tiles.finish(v.x,v.z,cam.right+1,cam.top/SIN+1);
     this.warheads.render(this.renderer);
     this.sheaths.render(this.renderer,cam,v.scale);
     if (this.fresh) this.kindle(cam);
@@ -666,6 +725,8 @@ export class Battlefield {
     this.bones.begin();
     this.sites.begin();
     this.emphasis.begin(v);
+    this.tiles.begin();
+    DAYLIGHT.skyward.value.set(0,0,0);
     this.sheaths.begin(b.time+delay);
     const alpha = delay/STEP;
     const passed = this.fresh ? Infinity : Math.max(0,now-this.before);
@@ -705,6 +766,11 @@ export class Battlefield {
     if (this.fresh && b.actors.length) {
       // Some missions begin without any building.
       this.batch('hq',1,b.factions[1]);
+      // Nor are the guards of a site seen before somebody gets there.
+      for (const still of [true,false]) {
+        const a = b.actors.find(a => a.side === GUARD && !a.spec.speed === still);
+        if (a) this.batch(a.kind,a.side,a.faction);
+      }
       const {mesh} = this.batch(ROSTER[b.factions[0]][0],0,b.factions[0]);
       for (const side of [1,2] as const) { this.veil(ROSTER[b.factions[1]][0],side,b.factions[1]); this.veil('tower',side,b.factions[1]); }
       this.stroke.add(mesh,NOTHING,0,b.actors[0]);
@@ -712,6 +778,11 @@ export class Battlefield {
     }
     for (const {actor,time} of b.recon.buildings.values())
       if (!b.lit(actor) && v.inView(actor.x,actor.z)) this.drawActor(actor,1,time,true);
+    for (const crews of [this.batches,this.veils]) for (const {mesh} of crews.values()) mesh.userData.shady = mesh.count;
+    this.above = true;
+    for (const p of this.high) this.drawActor(...p);
+    this.above = false;
+    this.high.length = 0;
     this.drawPreview(b,plan);
     this.sites.finish();
     this.tethers.draw(b,alpha);
@@ -745,6 +816,7 @@ export class Battlefield {
     puppet.only(part);
     puppet.arm.write(this.bones.buffer,base);
     const name = skinKey(kind,faction);
+    this.tiles.aloft(p.x,p.y,p.z,cut?.reach ?? 5.1,p.y > 2 ? .7 : 0);
     this.warheads.add(name+side,this.skins.get(name)!,side,base,p,cut ? stature(kind,this.view.scale) : fit,heat,cut);
   }
 
@@ -785,6 +857,7 @@ export class Battlefield {
     this.bones.dispose();
     this.depth.dispose();
     this.sun.shadow.dispose();
+    nightfall();
     this.sky.dispose();
     // The skins outlive a match. Only release their copies on this GPU.
     for (const skin of this.skins.values()) skin.map.dispose();

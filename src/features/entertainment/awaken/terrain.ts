@@ -18,6 +18,7 @@ import { FOG_W, FOG_H } from './recon';
 import { FogFade } from './fog';
 import { GLIMPSE, rims } from './glimpse';
 import { WAKE_HEAD, type Stir } from './wake';
+import { CLOUDS, DAYLIGHT, SHADED, drift } from './daylight';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
 export const EXTENT = X + 24, DEPTH = Z + 20;
@@ -35,7 +36,10 @@ export const fogFragment = `
   uniform sampler2D awareness;
   uniform float fogBlend;
   ${GLIMPSE}
+  ${CLOUDS}
+  uniform vec3 gloam;
   vec3 veil(vec3 rgb) {
+    rgb *= mix(vec3(1.),gloam,overcast(mapXZ));
     vec2 inside = clamp(mapXZ,-vec2(${X-.5},${Z-.5}),vec2(${X-.5},${Z-.5}));
     float beyond = 1.-smoothstep(1.2,8.5,distance(mapXZ,inside));
     vec4 frames = texture2D(awareness,inside/vec2(${2*X}.0,${2*Z}.0)+.5);
@@ -51,7 +55,7 @@ function cover(material: T.Material, mask: T.DataTexture, fade: FogFade) {
   material.onBeforeCompile = shader => {
     shader.uniforms.awareness = { value:mask };
     shader.uniforms.fogBlend = fade.mix;
-    Object.assign(shader.uniforms,rims);
+    Object.assign(shader.uniforms,rims,DAYLIGHT);
     shader.vertexShader = fogVertex + shader.vertexShader.replace('#include <project_vertex>',
       `#include <project_vertex>
       #ifdef USE_INSTANCING
@@ -120,12 +124,12 @@ function deckMaterial(base: T.Material, noise: T.Texture, mask: T.DataTexture, f
   return mat;
 }
 
-export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform } & typeof rims;
+export type Shared = { awareness: T.IUniform; fogBlend: T.IUniform; noise: T.IUniform } & typeof rims & typeof DAYLIGHT;
 
 // Grass, bare earth and leaf litter are photographed tiles. The survey says
 // where each belongs, and noise frays the seams between them.
 function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
-  {lush,lawn,dry,leaves,earth,thin,shade,relief,lip,clump,rock}: Look['floor'], glow: Rgb) {
+  {lush,lawn,dry,leaves,earth,thin,noon,shade,relief,lip,clump,rock}: Look['floor'], glow: Rgb) {
   const guide = image(plan,false);
   guide.colorSpace = T.NoColorSpace;
   // One of the largest canvases of all, and only needed until this moment.
@@ -172,7 +176,12 @@ function floorMaterial(nature: Nature, plan: HTMLCanvasElement, shared: Shared,
         // Grass thins out before the earth is quite bare.
         c=mix(c,c*${glsl(thin)},smoothstep(.12,.5,plan.r+fray*.5)*.55);
         c=mix(c,earth,bare*(1.-.35*wood));
-        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;`, bask = `c*=${glsl(glow)}*mix(vec3(1.),${glsl(shade)},min(.96,plan.b*1.3));`;
+        c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;`, bask = `
+        // The shade of a tree has an edge, with spots of sun that find a way
+        // through the leaves. What lies under a hill or a wood stays deep.
+        float gloom=plan.b, leafy=(texture2D(noise,p/2.3).r-.5)*.34+(texture2D(noise,p/.83+.2).g-.5)*.2;
+        gloom=mix(gloom,smoothstep(.34,.62,gloom+leafy*smoothstep(.1,.45,gloom)*(1.-smoothstep(.62,.95,gloom)))*.8,smoothstep(.16,.34,gloom));
+        c*=${glsl(glow.map((v,i) => v*noon[i]) as unknown as Rgb)}*mix(vec3(1.),${glsl(shade)},min(.96,gloom*${SHADED}));`;
   // Hills wear the same ground, broken open to the rock where it is steep.
   const paint = (hill: boolean) => new T.ShaderMaterial({
     defines: hill ? { HILL:'' } : {},
@@ -597,10 +606,12 @@ export class Canyon {
   constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
     this.land = land;
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
-    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims };
+    const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims, ...DAYLIGHT };
+    DAYLIGHT.skyNoise.value = drift(this.noise);
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
     const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(nature,plan.sheet,shared,look.floor,look.light.glow);
-    this.guide = floor.flat.uniforms.guide.value;
+    DAYLIGHT.guideMap.value = this.guide = floor.flat.uniforms.guide.value;
+    DAYLIGHT.gloam.value.set(...look.floor.shade);
     this.track = floor.flat.uniforms.track.value;
     this.ground = { ...floor.ground, sun:look.light.power*.687/Math.PI, biome:field.biome };
     const ground = new T.Mesh(new T.PlaneGeometry(EXTENT * 2, DEPTH * 2).rotateX(-Math.PI / 2),floor.flat);

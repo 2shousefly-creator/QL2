@@ -106,26 +106,51 @@ export function hourhand(ctx: Ctx, x: number, y: number, part: number) {
   }
   ctx.restore();
 }
-// The small sign over the head of whoever is on his rounds: two arrows that
-// chase each other, or an eye for a guard.
-const CHASE = new Path2D('M-6.2-1.2A6.4 6.4 0 0 1 5-4M6.2 1.2A6.4 6.4 0 0 1-5 4'), TIPS = new Path2D('M6.9-7.4V-1.9H1.4zM-6.9 7.4V1.9H-1.4z');
-const LIDS = new Path2D('M-8 0Q0-8.6 8 0 0 8.6-8 0z'), IRIS = new Path2D('M2.5 0A2.5 2.5 0 1 1-2.5 0 2.5 2.5 0 1 1 2.5 0z');
-export function errandMark(ctx: Ctx, x: number, y: number, size: number, guard: boolean) {
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(size/16,size/16);
+// The small signs over the head of whoever stands under a special order, each in
+// the shape and the colour of the button that gives it: two arrows that chase
+// each other for the rounds and an eye for a guard, a shield to hold the place,
+// a barred circle to hold the fire, a struck out eye to lie low and a landing
+// for a fighter that was called back. What is drawn as a line comes first.
+export type Sign = 'round' | 'guard' | 'hold' | 'cease' | 'hush' | 'dock';
+const LIDS = 'M-8 0Q0-8.6 8 0 0 8.6-8 0z';
+const SIGNS: Record<Sign, readonly [color: string, line: string, solid?: string]> = {
+  round: [ROUND,'M-6.2-1.2A6.4 6.4 0 0 1 5-4M6.2 1.2A6.4 6.4 0 0 1-5 4','M6.9-7.4V-1.9H1.4zM-6.9 7.4V1.9H-1.4z'],
+  guard: [ROUND,LIDS,'M2.5 0A2.5 2.5 0 1 1-2.5 0 2.5 2.5 0 1 1 2.5 0z'],
+  hold: ['#7cc4ff','M0-7.4 6.2-5.2V-.4C6.2 3.6 3.6 6.2 0 7.6-3.6 6.2-6.2 3.6-6.2-.4V-5.2z','M0-5.2V5.4C-2.8 4.2-4.3 2.2-4.3-.6V-3.8z'],
+  cease: ['#ff8573','M6.8 0A6.8 6.8 0 1 1-6.8 0 6.8 6.8 0 1 1 6.8 0zM-4.7-4.7 4.7 4.7'],
+  hush: ['#c6b0ff',LIDS+'M-6.4-6.6 6.4 6.6'],
+  dock: ['#6fd6ff','M0-7.4V1.2M-7 7.2H7','M-4.6-.8H4.6L0 4.4z'],
+};
+// Drawn once for every size and then only copied: there may be a hundred.
+const stamps = new Map<string, HTMLCanvasElement>();
+function stampOf(sign: Sign, size: number, dense: number) {
+  const key = sign+size+'/'+dense;
+  let stamp = stamps.get(key);
+  if (stamp) return stamp;
+  stamp = document.createElement('canvas');
+  stamp.width = stamp.height = Math.ceil(size*1.5*dense);
+  const ctx = stamp.getContext('2d')!, [color,line,solid] = SIGNS[sign], s = size*dense/16;
+  ctx.translate(stamp.width/2,stamp.height/2);
+  ctx.scale(s,s);
   ctx.lineCap = ctx.lineJoin = 'round';
-  const line = guard ? LIDS : CHASE, solid = guard ? IRIS : TIPS;
+  const outline = new Path2D(line), body = solid && new Path2D(solid);
   ctx.strokeStyle = '#0a1719d0';
   ctx.lineWidth = 5.4;
-  ctx.stroke(line);
+  ctx.stroke(outline);
   ctx.lineWidth = 3.2;
-  ctx.stroke(solid);
-  ctx.strokeStyle = ctx.fillStyle = ROUND;
+  if (body) ctx.stroke(body);
+  ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = 2.2;
-  ctx.stroke(line);
-  ctx.fill(solid);
-  ctx.restore();
+  ctx.stroke(outline);
+  if (body) ctx.fill(body);
+  stamps.set(key,stamp);
+  return stamp;
+}
+// Side by side over `x`.
+export function signs(ctx: Ctx, x: number, y: number, size: number, list: readonly Sign[]) {
+  size = Math.round(size*2)/2;
+  const dense = Math.min(devicePixelRatio || 1,2), wide = size*1.5, step = size*1.12;
+  list.forEach((sign,i) => ctx.drawImage(stampOf(sign,size,dense),x+(i-(list.length-1)/2)*step-wide/2,y-wide/2,wide,wide));
 }
 
 // Two blades swing in from either side and clash over the spot to attack.

@@ -459,7 +459,7 @@ export function survey(nature: Nature, land: Landscape, cards: Card[], halfW: nu
   }
   for (const m of field.mounds) {
     // Trodden ground on top and up the ramps, with a soft shade round the foot.
-    blot(m.x+1.1,m.z-.8,m.radius+4.4,m.radius+4,SHADE,.34,.6);
+    blot(m.x+1.1,m.z-.8,m.radius+4.4,m.radius+4,SHADE,.13,.6);
     blot(m.x,m.z,m.radius*.9,m.radius*.85,EARTH,.34);
     for (const turn of m.ramps) for (let d=-3;d<10;d+=1.1)
       blot(m.x+Math.sin(turn)*(m.radius+d)+(rand()-.5)*.7,m.z+Math.cos(turn)*(m.radius+d)+(rand()-.5)*.7,2.7,2.7,EARTH,.42+rand()*.2);

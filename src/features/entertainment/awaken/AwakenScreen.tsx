@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, Check, Flag, FlaskConical, LogOut, Maximize, Medal, Play, RotateCcw, Settings2, Skull, Smartphone, Swords, Timer, Trophy, UsersRound, Volume2, VolumeX,
+  ArrowLeft, Check, Flag, FlaskConical, ImageIcon, LogOut, Maximize, Medal, Play, RotateCcw, Settings2, Skull, Smartphone, Swords, Timer, Trophy, UsersRound, Volume2, VolumeX,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../../components/overlay/AppOverlay';
 import { timer } from './arsenal';
@@ -30,6 +30,7 @@ import { castOf } from './objectives';
 import { loadNature } from './nature';
 import { loadScars } from './scars';
 import { loadVolumes } from './volumes';
+import { LEVELS, choose, picture, type Pick } from './picture';
 import { dropMatch, readMatch, type Saved } from './snapshot';
 import { loadTalk, type Talk } from './story';
 import './awaken.css';
@@ -78,6 +79,25 @@ function CallSettings({ cmd, back }: { cmd: Commander; back: () => void }) {
   </section>;
 }
 
+// How rich the picture is. It is used at once and kept for the next match.
+const PICTURES: readonly { pick: Pick; name: string; about: string }[] = [
+  { pick:'auto', name:'Tự động', about:'Game tự chọn mức hợp với máy' },
+  { pick:0, name:'Cao', about:'Nét nhất, viền bóng mềm' },
+  { pick:1, name:'Vừa', about:'Nhẹ hơn khoảng một phần ba' },
+  { pick:2, name:'Nhẹ', about:'Nhẹ hơn một nửa, cho máy đời cũ' },
+];
+const nameOf = (pick: Pick) => PICTURES.find(p => p.pick === pick)!.name;
+function PictureSettings({ back }: { back: () => void }) {
+  const [pick, setPick] = useState(picture.pick);
+  return <section className="aw-dialog aw-choices" role="dialog" aria-modal="true" aria-label="Mức hình ảnh">
+    <h2>Mức hình ảnh</h2>
+    <p>{pick === 'auto' ? `Đang dùng mức ${LEVELS[picture.level].name}` : 'Máy nóng hoặc giật thì chọn mức thấp hơn'}</p>
+    <div className="aw-switches aw-radio" role="radiogroup">{PICTURES.map(p => <button key={p.pick} role="radio" aria-checked={pick === p.pick} onClick={() => { choose(p.pick); setPick(p.pick); }}>
+      <span>{p.name}<small>{p.about}</small></span><i/></button>)}</div>
+    <div className="aw-menu-row"><button className="aw-primary" onClick={back}><Check/>Xong</button></div>
+  </section>;
+}
+
 // The outcome in large letters, before any figures.
 function Fanfare({ won, place }: { won: boolean; place: string }) {
   const text = won ? 'CHIẾN THẮNG' : 'THẤT BẠI';
@@ -115,7 +135,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
   const [stored, setStored] = useState(true);
   const [kept, setKept] = useState(true);
   const [report, setReport] = useState<Report>();
-  const [page, setPage] = useState<'menu' | 'call' | 'leave'>('menu');
+  const [page, setPage] = useState<'menu' | 'call' | 'picture' | 'leave'>('menu');
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
@@ -354,6 +374,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
       // A tap beside the panel puts it away.
       if (e.target === e.currentTarget) page === 'menu' ? resume() : setPage('menu');
     }}>{page === 'call' ? <CallSettings cmd={cmd} back={() => setPage('menu')}/> :
+      page === 'picture' ? <PictureSettings back={() => setPage('menu')}/> :
       page === 'leave' ? <section className="aw-dialog aw-leave" role="dialog" aria-modal="true" aria-label="Kết thúc trận đấu">
         <Trophy className="aw-award"/>
         <h2>Bạn muốn kết thúc trận đấu với một thắng lợi?</h2>
@@ -379,6 +400,7 @@ function Mission({ audio, start, leave, play, record, career, reduced, fullscree
           <button className="aw-primary" onClick={resume}><Play fill="currentColor"/>Tiếp tục</button>
           <Restart start={restart}/>
           <button className="aw-second" onClick={() => setPage('call')}><UsersRound/>Cài đặt chọn “Tất Cả”</button>
+          <button className="aw-second" onClick={() => setPage('picture')}><ImageIcon/>Mức hình ảnh: {nameOf(picture.pick)}</button>
           <button className="aw-second" onClick={() => b.secured ? setPage('leave') : quit()}><LogOut/>Quay về Menu chính</button>
         </div>
       </section>}</div>}

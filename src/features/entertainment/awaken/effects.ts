@@ -456,6 +456,8 @@ export class Effects {
   // Set while something is hit or blown up: its fire and smoke stay longer.
   private lasting = false;
   shake = 0;
+  // Share of the dust that weak devices still draw.
+  dust = 1;
   // Pixels a metre, while a battlefield is drawn. On a turntable everything
   // has its true size.
   scale = 0;
@@ -2819,7 +2821,7 @@ export class Effects {
   }
 
   private fumes(b: Battle, a: Actor) {
-    const up = elevation(a)-a.ground;
+    const up = elevation(a)-a.ground, dusty = Math.random() < this.dust;
     const { x, z, radius: r } = a, dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), room = this.count < MAX*.8 && this.volumes.load < .75;
     const ship = isShip(a.kind), floats = ship || a.wading;
     if (a.burnUntil > b.time) {
@@ -2829,7 +2831,7 @@ export class Effects {
     if (a.kind === 'jammer' && a.moving && a.hp < a.spec.hp*.4 && room)
       this.emit(HALO,x-dx*r,.7,z-dz*r,1.4,-.4,.3,0x66ffbc,.8,1,-dx*2,.3,-dz*2);
     // Tyres on the runway and hot gas over it.
-    if (a.spec.group === 4 && a.moving && room && a.lift < -3.4 && a.airspeed > 4 && Math.random() < (a.leg === 'run' ? .75 : .4))
+    if (a.spec.group === 4 && a.moving && room && dusty && a.lift < -3.4 && a.airspeed > 4 && Math.random() < (a.leg === 'run' ? .75 : .4))
       this.cloud('puff',x-dx*1.2+(Math.random()-.5),.3+a.ground,z-dz*1.2+(Math.random()-.5),.3,.9,a.leg === 'run' ? this.soil.dust : 0xd9dcdc,{ growth:1, opacity:.34, vx:-dx*2.4, vy:.5, vz:-dz*2.4, drag:1.4 });
     // Coming to rest it lets off a little steam under its belly, which spreads
     // over the ground on both sides and thins out once it stands.
@@ -2846,7 +2848,7 @@ export class Effects {
     if (a.spec.group === 3 && a.kind !== 'vuc2' && a.kind !== 'ac130' && room) {
       const q = b.time*11+a.id, u = Math.cos(q), v = Math.sin(q), wet = b.field.afloat(x,z);
       if (wet) this.emit(WAVE,x,.09,z,1,r*3.6,.8,0xe6f7ff,.24,.1);
-      else this.cloud('puff',x+u,.3,z+v,.6,.8,this.soil.dust,{ growth:1.2, opacity:.26, vx:u*3.4, vz:v*3.4, drag:1.6 });
+      else if (dusty) this.cloud('puff',x+u,.3,z+v,.6,.8,this.soil.dust,{ growth:1.2, opacity:.26, vx:u*3.4, vz:v*3.4, drag:1.6 });
     }
     if (a.moving && floats && room) {
       const l = a.box.length, w = a.box.width, pace = Math.min(1,a.spec.speed/4.5);
@@ -2855,7 +2857,7 @@ export class Effects {
         this.cloud('splash',x+dx*l*.8+dz*s*w*.55,.05,z+dz*l*.8-dx*s*w*.55,.3+w*.22,.5,STEAM,{ opacity:.35+.3*pace, vx:dz*s*1.3, vz:-dx*s*1.3 });
       if (pace > .8 && r > .6) this.cloud('splash',x-dx*l,.05,z-dz*l,.55,.5,STEAM,{ opacity:.7 });
     } else if (ship && !a.hidden && Math.random() < .06) this.emit(WAVE,x,.08,z,a.box.length*1.3,1.6,1.6,0xe6f7ff,.2,.05);
-    if (a.moving && !a.spec.air && !floats && r > .6 && room) {
+    if (a.moving && !a.spec.air && !floats && r > .6 && room && dusty) {
       this.cloud('puff',x-dx*r*1.1,.3,z-dz*r*1.1,.34+r*.2,.85,this.soil.dust,{ growth:.55+r*.55, opacity:.42, vx:-dx*.8, vy:.4, vz:-dz*.8 });
       // Wheels and tracks fling loose ground out behind them.
       const {loose} = this.soil;

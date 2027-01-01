@@ -85,6 +85,8 @@ export class Foliage {
         varying vec2 look;
         varying vec2 spot;
         varying vec3 crater;
+        varying vec3 ray;
+        uniform mat4 sunWay;
         float peopled(vec2 p){ return texture2D(gaps,(p+vec2(${X}.,${Z}.))/vec2(${2*X}.,${2*Z}.)).r; }
         void main(){
           // Measured from its root. The third number is the height on screen.
@@ -93,6 +95,10 @@ export class Foliage {
           spot=vec2(position.x,root.y-up*.62);
           crater=life.w<0. ? vec3(0.,0.,-1.) : cuts[int(life.w+.5)];
           d.x+=mood.z*(sin(clock*1.15+root.x*.37+root.y*.21)+.5*sin(clock*2.7+root.x*1.9));
+          // The wind comes in waves that cross the land. Everything leans with
+          // them and swings back, light things further than heavy ones.
+          float front=dot(root.xy,vec2(.082,.031))-clock*.95, puff=pow(max(0.,.5+.5*sin(front)+.28*sin(front*2.3+root.y*.05)),3.);
+          d.x+=mood.z*puff*(5.5+1.6*sin(clock*5.+root.x*2.1+root.y));
           // A shock wave bends whatever still stands away from it, the harder
           // the closer it is. It whips back and swings until it is at rest.
           for(int i=0;i<${GUSTS};i++) {
@@ -143,6 +149,9 @@ export class Foliage {
           look=vec2(mood.x,(1.-open)*left);
           at=uv;
           vec3 p=foot+d;
+          // Where this leaf really is in the light of the sun. Cards lean back
+          // towards the camera, a tree does not.
+          ray=(sunWay*vec4(p.x,root.z+max(0.,up)*.8,root.y-max(0.,up)*.25,1.)).xyz;
           mapXZ=vec2(p.x,mix(root.y,p.z,.4));
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
           if(left<=0.) gl_Position=vec4(2.,2.,2.,1.);
@@ -153,6 +162,8 @@ export class Foliage {
         varying vec2 look;
         varying vec2 spot;
         varying vec3 crater;
+        varying vec3 ray;
+        uniform highp sampler2DShadow sunMap;
         void main(){
           vec4 leaf=texture2D(plants,at);
           if(leaf.a<.012) discard;
@@ -167,6 +178,8 @@ export class Foliage {
           c.r*=1.+(shade-1.)*.5;
           // Leaves in the sun light up, those below keep to the dark.
           c*=mix(vec3(.72,.76,.86),${glsl(glow)}*1.12,smoothstep(.012,.13,dot(c,vec3(.3,.55,.15))));
+          // The shadow of an aircraft or a tower runs over the crowns as well.
+          if(ray.x>0. && ray.x<1. && ray.y>0. && ray.y<1. && ray.z<1.) c*=mix(gloam*1.25,vec3(1.),texture(sunMap,vec3(ray.xy,ray.z-.004)));
           // Burnt to charcoal by a superweapon.
           if(look.x<0.) c=dot(c,vec3(.3,.5,.2))*vec3(.27,.21,.18);
           gl_FragColor=vec4(veil(c),1.);

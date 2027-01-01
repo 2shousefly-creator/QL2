@@ -15,7 +15,7 @@ import type { Landscape } from './landscape';
 import { FLASH } from './sightings';
 import { paintCanvas } from './mesh';
 import { LEASH, guards, tourOf, type Tour } from './patrol';
-import { arrow, errandMark, flag, hourhand, round, sight, swords } from './pointers';
+import { arrow, flag, hourhand, round, sight, signs, swords, type Sign } from './pointers';
 import { LOCK } from './strike';
 import { level } from './ballistic';
 import { FOREWARNING, poised, unseen } from './launcher';
@@ -74,6 +74,18 @@ function outage(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.fillStyle = '#ff8a5c';
   ctx.fill(MARK);
   ctx.restore();
+}
+
+// The special orders a unit of the player stands under, in the order they are
+// shown. Any other order shows by itself.
+function ordersOf(b: Battle, a: Actor) {
+  const list: Sign[] = [];
+  if (a.duty) list.push(guards(tourOf(b,a) ?? { stops:[a] }) ? 'guard' : 'round');
+  else if (a.stance === 'hold') list.push('hold');
+  else if (a.stance === 'silent') list.push('hush');
+  else if (a.recalled && !a.landed) list.push('dock');
+  if (a.noFire) list.push('cease');
+  return list;
 }
 
 // Four brackets round a target, a ring that runs out and a wedge above it.
@@ -406,7 +418,13 @@ export function overlays(ctx: CanvasRenderingContext2D, cmd: Commander) {
     // are done. All there is to see of them is the scaffold on the building.
     if (base && !a.side) applaud(ctx,x,() => seatOf(b,v,a),a,b.time);
     if (framed) continue;
-    if (a.duty) errandMark(ctx,x,y-(chosen ? 18 : 10),clamp(k*.95,11,15),guards(tourOf(b,a) ?? { stops:[a] }));
+    const orders = a.side || base ? [] : ordersOf(b,a);
+    if (orders.length) {
+      // No larger than it takes to tell them apart, and a little less over a man.
+      ctx.globalAlpha = chosen ? 1 : .9;
+      signs(ctx,x,y-(chosen ? 18 : 9),clamp(k*.9,10.5,14)*(a.spec.group ? 1 : .9),orders);
+      ctx.globalAlpha = 1;
+    }
     if (!a.side && a.spec.group===4) bar(x,y+6,32,a.energy/JET_ENERGY,'#53dbff');
     if (a.hidden && !a.side) bar(x,y+5,14,1,seenBy(a,1) ? '#ffb132' : '#9dea8b');
     const shown = !base || chosen || wanted ? 1 : alarm(a,b.time);

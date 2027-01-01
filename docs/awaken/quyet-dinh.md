@@ -184,6 +184,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - Tiêm kích bay theo tốc độ riêng, 1 điểm thì lượn vòng, hết năng lượng tự về nạp rồi tự bay lại. Scud-B, Dark Eagle không tuần tra được.
   - Hủy khi có lệnh mới: di chuyển, tấn công, Giữ Vị Trí, Im Lặng, C4, mìn, lên trực thăng. Tập Kết Toàn Bộ và Ngừng Bắn **không** hủy.
   - Lộ trình hiện rõ 3 giây rồi ẩn, chọn lại nhóm đó thì hiện mờ. Trên đầu mỗi quân có ký hiệu nhỏ: hai mũi tên vòng là tuần tra, con mắt là đứng gác. **Không có chữ.**
+- **Mọi lệnh đặc biệt đều có ký hiệu nhỏ trên đầu quân** (V5.4), cùng hình và màu với nút ra lệnh: khiên là Giữ vị trí, vòng tròn gạch chéo là Ngừng bắn, con mắt gạch chéo là Im lặng, mũi tên đáp xuống là tiêm kích được gọi về xưởng. Đang chịu hai lệnh thì hiện hai hình cạnh nhau. Cỡ 10–14 điểm, chỉ quân của người chơi, không có chữ: đủ nhìn mà không rối mắt.
 - Nút **Tất Cả** và các nút gọi theo loại: bấm 1 lần chọn hết, **bấm liền 2 lần thì chừa quân đang tuần tra** (V4.9). Số trên nút đổi theo, kèm hình tuần tra gạch chéo, không hiện câu báo.
 - Không chọn gì mà chạm đúp vào đất trống: chọn quân **đang trong màn hình**, không phải cả bản đồ.
 - 4 ô nhóm quân, ở góc phải trên cho cả màn hình ngang lẫn dọc. Dấu "+" nằm **ngoài** ô. Một đơn vị chỉ thuộc một ô. Ảnh ô: loại đông nhất, bằng nhau thì bậc cao hơn, rồi Tàu > Máy bay > Xe đặc biệt > Xe quân sự > Lính.
@@ -247,8 +248,10 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 
 - **Rộng thêm 35%** ở V3.5, rồi **thêm 50% diện tích** ở V4.0. Hai căn cứ đứng gần hai đầu bản đồ, cách nhau xa, có sân rộng quanh mình; HQ chiếm 5×5 ô, xây được trong 2 ô quanh nó (V5.0, xem mục Kinh tế và xây dựng). Màn có biển, sông lớn thì cả hai phe phải xây được trên nước. Phải có cảm giác rộng thật, đừng để chỗ rộng thêm bị núi rừng lấp kín.
 - Vật cản xếp **như ngoài đời**: núi thành dãy uốn lượn có chân đá, rừng mọc ở chân núi, ven sông, sau bãi biển, làng nằm cạnh đường, xác xe trên đường; thêm container, nhà kho gỗ, tường rào, cầu gỗ, đá ngầm, đảo nhỏ, xác tàu đắm đúng chỗ của chúng (V4.0).
-- **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh.
-- "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết.
+- **Nắng mạnh, bóng sâu và rõ** (V3.5), bóng ngả xanh. V5.4 (người dùng duyệt số 34–43): mọi bóng **cùng một độ đậm**, hai bóng chồng nhau không đậm gấp đôi; đứng dưới tán cây thì quân và nhà tối theo; bóng máy bay phủ lên tán cây; cỏ và rừng sáng hơn; nước sông trong hơn; bóng mây trôi; gió thổi từng đợt.
+- **Tiêm kích bay cao thì không có bóng** (V5.4, người dùng chỉ ra). Đậu trên đường băng thì bóng nét và đậm; cất cánh thì nhòe và nhạt dần rồi mất; hạ cánh hay trúng đạn rơi xuống thì hiện lại. Trực thăng bay thấp nên vẫn có bóng, mép nhòe.
+- **Ba mức hình ảnh Cao, Vừa, Nhẹ** (V5.4): máy tự chọn theo sức, người chơi đổi được trong trang tạm dừng. Mức Nhẹ dành cho điện thoại đời cũ. Ba mức chỉ khác hình ảnh, **không khác gì về luật chơi hay tầm nhìn**.
+- "Nền đẹp rồi": **không tự ý đổi hình ảnh mặt đất**, kể cả tuyết. Chỉ đổi những gì người dùng đã duyệt (34–69).
 - Trên tuyết, cát sa mạc và đất ven sông, xe để lại **vết xích, vết lốp**, lính để lại **dấu chân**; mờ dần và mất hẳn sau 30 giây (V4.1).
 - Hố bom, vết đạn trên tuyết và cát phải giống thật (V4.1): hố tuyết rộng và nông, gờ trắng, đáy lộ đất; hố cát thoải, gờ cát nhạt, đáy sẫm. Không được là mảng đất nâu dán lên tuyết.
 - Phải dễ nhìn thấy quân khi thu nhỏ. Bãi đánh nhau để thoáng; bụi cây, đá, thùng phuy, xác xe dồn về chân vách và phế tích.

@@ -17,7 +17,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 | Máy chỉ huy | `steward.ts` (địch có căn cứ, chơi đúng luật người chơi), `tide.ts` (địch không có căn cứ), `onslaught.ts` (màn thủ), `enemy.ts`, `economy.ts`, `intel.ts`; `wits.ts` (bot giỏi tới đâu ở từng màn: tốc độ tay, mắt, số xe trinh sát), `hands.ts` (hàng chờ lệnh), `lookout.ts` (xe trinh sát, nhặt hòm), `drill.ts` (dồn hỏa lực, rút quân bị thương, né siêu vũ khí và tên lửa đạn đạo, trả đũa hoặc tránh kẻ bắn từ trong sương, đổi chỗ sau khi lộ), `bombard.ts` (đưa xe tên lửa lên, chọn mục tiêu), `warden.ts` (gác và cứu cứ điểm) |
 | Tiến độ và save | `career.ts`, `snapshot.ts`, `callup.ts` |
 | Điều khiển và UI | `commander.ts` (mọi thao tác của người chơi), `Hud.tsx`, `Tasks.tsx` (bảng Nhiệm Vụ), `QuickActions.tsx`, `Lobby.tsx`, `Insignia.tsx` (huy hiệu), `Promotion.tsx` (màn thăng hàm), `Management.tsx`, `Dialogue.tsx`, `Advice.tsx`, `awaken.css` |
-| Hình ảnh | `scene.ts` (khung cảnh, ánh sáng), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
+| Hình ảnh | `scene.ts` (khung cảnh), `daylight.ts` (nắng, bóng, mây), `tiles.ts` (ô có bóng), `picture.ts` (mức hình ảnh), `terrain.ts`, `landscape.ts`, `foliage.ts`, `skins.ts`, `rig.ts`, `motion.ts`, `litter.ts` (phuy, lốp, bao cát, xác xe ở chân vách), `tether.ts` (dây thả quân), `cargo.ts` và `stash.ts` (thùng hàng, hòm tiếp tế, vòng chiếm), `showroom.ts` (model trong bảng nâng cấp); hiệu ứng xem `asset-vfx.md` |
 
 ## Máy chỉ huy: luật phải giữ
 
@@ -104,6 +104,9 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 
 - **Sương mù và tầm nhìn chỉ tính lại chỗ vừa đổi** (V5.2.2), kết quả giống hệt cách tính cả bản đồ. `fog.ts` chia ô 8×8: ô nào của mặt nạ đổi thì mới làm mờ, hòa hình và vẽ lên radar. `sight.ts` có lưới thô (`leap()`) cho biết từ đây ít nhất bao xa mới có thứ chắn, nên tia nhìn nhảy qua đất trống. Sửa hai file này thì so từng byte với bản trước, đừng tin mắt.
 - **Quân đã chết phải buông hết liên kết** (`letGo()` trong `combat.ts`): ngay lúc rời trận, và lần nữa sau 30 giây (`forget()` trong `battle.ts`). Trước V5.2.2 xác này trỏ tới xác kia, trận càng dài bộ nhớ và file lưu càng phình. Thêm trường trỏ tới `Actor` khác thì thêm luôn vào `letGo()`.
+- **Mức hình ảnh** (V5.4, `picture.ts`): ba mức trong `LEVELS`, khác nhau ở số điểm ảnh, cỡ bản đồ bóng, mép bóng mềm, lốm đốm dưới tán, lượng bụi. `tune()` tự hạ khi nhịp khung hình chậm đều, thử lên lại sau một lúc và chờ lâu gấp 5 sau mỗi lần thử hỏng; máy bị khóa 30 hình/giây thì hạ không nhanh hơn nên nó trả lại mức Cao. Đổi mức không được đổi shader.
+- **Bóng chỉ tô ở ô có bóng** (V5.4, `tiles.ts`): mặt đất chia ô 4 m, mỗi khung hình chỉ vẽ lớp bóng ở ô mà có thứ đổ bóng vào. Thêm vật đổ bóng mới mà quên báo (`cast`, `aloft`, `adopt`) thì **bóng của nó bị cụt theo ô vuông**. Tiêm kích lên quá `DAY` (`scene.ts`) được vẽ sau cùng và bị bỏ khỏi bản đồ bóng (`fading()`).
+- **Ánh nắng chung** (`daylight.ts`): độ đậm của bóng (`SHADED`), bóng mây, bóng tán cây trên quân và nhà, mép nhòe của bóng máy bay. Mặt đất, cây, quân, nhà cùng đọc một bộ `DAYLIGHT`. Vật liệu mới đứng ngoài trời thì bọc bằng `shaded()`.
 - `landfall()` (`navigation.ts`) nhớ câu trả lời trong `shores`; địa hình hoặc công trình đổi là phải xóa (đang làm ở `rebuild` và `reform`).
 
 ## Danh sách quân theo ô (slot)
@@ -147,6 +150,8 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - Trường trỏ tới `Actor` khác phải theo đúng cách đóng gói sẵn có (lưu bằng số thứ tự). Làm xong thì thử: chơi, tải lại trang, bấm "Tiếp tục trận".
 - `EDITION` (`campaign.ts`, đang là 13): save có số nhỏ hơn bị bỏ khi mở. Chỉ tăng khi trận cũ thật sự không chơi tiếp được (đổi bản đồ, đổi đơn vị).
 - Trận thắng hoặc thua xong thì save trận bị xóa. Trận còn được tự lưu khi đang chơi và khi người chơi rời trang.
+
+**`picture.ts` – mức hình ảnh (`ql2.awaken.picture.v1`)**: lựa chọn của người chơi và mức máy tự dò được.
 
 **`view.ts` – mức zoom (`ql2.awaken.view.v1`)**: `{ zoom }`, ghi khi người chơi dừng zoom. Mức tự lùi ra lúc theo dõi siêu vũ khí không được ghi.
 

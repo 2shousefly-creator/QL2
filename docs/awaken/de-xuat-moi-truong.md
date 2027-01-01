@@ -1,6 +1,14 @@
 # Đề xuất 34–69: bóng, nắng, cảnh vật, map mới, miền quê, bot
 
-**Chờ người dùng duyệt. Chưa đưa gì vào game.** Người dùng đã nhận báo cáo có ảnh trước sau. Khi họ gửi số nào thì làm số đó.
+**Người dùng đã duyệt toàn bộ.** Làm ba đợt, đợt nào xong kiểm tra rồi phát hành đợt đó:
+
+| Đợt | Số | Bản | Tình trạng |
+|---|---|---|---|
+| 1 | 34–43, thêm bóng tiêm kích | V5.4 | xong |
+| 2 | 44–56 | V5.5 | chưa làm |
+| 3 | 57–69 | V5.6 | chưa làm |
+
+Chốt lúc duyệt: 37, 41, 44, 51, 57–60 theo đề xuất mới dù đụng quyết định cũ. Số 56 theo đề xuất; **âm thanh nói chung người dùng sẽ yêu cầu làm riêng một lần sau**. **Ruộng nước: xe chạy chậm 20%, lính đi bình thường.**
 
 ## Người dùng đã dặn
 
@@ -24,9 +32,9 @@
 | Miền quê | 61–66 | khí hậu thứ năm `que`; map dongque, conde, bensong, trungdu; 17 màn đổi cảnh và truyện |
 | Bot | 67–69 | ghi chú chiến thuật cho mỗi map; cách dùng; kiểm tra tỉ lệ thắng 45–55% trước khi phát hành |
 
-Khuyên phát hành ba đợt: 34–43, rồi 44–56, rồi 57–69 (map, truyện và bot phải ra cùng lúc).
+Map, truyện và bot phải ra cùng lúc.
 
-Đụng quyết định cũ, phải được duyệt rõ: 41, 44, 51 đổi hình ảnh mặt đất; 37 làm bóng xe, nhà nhạt đi một chút; 57–60 đưa gò và làng vào gần giữa bản đồ.
+Đụng quyết định cũ, đã được duyệt: 41, 44, 51 đổi hình ảnh mặt đất; 37 làm bóng xe, nhà nhạt đi một chút; 57–60 đưa gò và làng vào gần giữa bản đồ.
 
 ## Số đo (máy chủ không có card đồ họa, sai số khoảng 5%, chỉ để so thứ tự)
 
@@ -46,7 +54,7 @@ Tất cả nằm trong `art/awaken/moi-truong/`:
 
 - Map mới và dãy núi mới đổi chỗ chặn đường nên phải tăng `EDITION`; trận đang lưu dở chơi tiếp trên bản cũ. Không đụng `SAGA`, không đổi khóa save.
 - Còn thiếu trong nháp: siêu vũ khí chưa làm sạt con đê, ra-đa chưa vẽ ruộng và đê, bot chưa biết gì về map mới.
-- Mặt đê tính là chỗ cao như gò (`sight.ts`). Ruộng đi qua được và xây nhà được. Ruộng nước làm xe chậm 20% chỉ là câu hỏi mở, mặc định là không.
+- Mặt đê tính là chỗ cao như gò (`sight.ts`). Ruộng đi qua được và xây nhà được.
 - Viền sẫm dưới gầm xe (`chan`) đã thử, không nhìn ra khác biệt, đã bỏ.
 - Bot hiện tại chơi thử 5–7 phút trên tám map: không kẹt, nhưng đứng trên gò giữa bản đồ chưa tới 2% thời gian và hay dồn vào một đường.
 - Quãng đường từ hai căn cứ tới trạm giữa và trạm phụ lệch nhau nhiều nhất 3 đơn vị (dưới 3%). Chưa đo tỉ lệ thắng.
