@@ -122,6 +122,7 @@ Thư mục: `src/features/entertainment/awaken`. Lối vào: `EntertainmentHubSc
 - **Ánh nắng chung** (`daylight.ts`): độ đậm của bóng (`SHADED`), bóng mây, bóng tán cây trên quân và nhà, mép nhòe của bóng máy bay. Mặt đất, cây, quân, nhà cùng đọc một bộ `DAYLIGHT`. Vật liệu mới đứng ngoài trời thì bọc bằng `shaded()`.
 - `landfall()` (`navigation.ts`) nhớ câu trả lời trong `shores`; địa hình hoặc công trình đổi là phải xóa (đang làm ở `rebuild` và `reform`).
 - Nhà mới xây mà vây kín quân đứng giữa các nhà thì `contacts.rebuild` đưa họ ra ngoài (`pocket()` trong `navigation.ts`: khoảng dưới 240 ô, có nhà chắn, không lối ra). Trước V5.6 họ đứng kẹt tới hết trận.
+- Hai bẫy kẹt xe khác đã vá ở V5.6: `shift()` không cho lách chéo giữa hai góc vật cản chạm nhau (bên kia có thể là ô cụt, đường đi không bao giờ tính qua đó); `formation()` chia chỗ đứng phải mở với **mọi** loại trong nhóm, không chỉ loại to nhất (xe bơi làm lính bị xếp chỗ dưới nước).
 
 - **Bụi và khói của cảnh vật** ở `haze.ts`, chỉ chạy khi khói trong trận còn dưới 42% sức chứa, chia phần khi quá 12 xe cùng chạy. Khói súng, khói nổ vẫn ở `effects.ts`.
 - **Tiếng nền** ở `ambience.ts`: mọi tiếng tự tổng hợp thành đoạn lặp, không có file. `scene.ts` `listen()` gọi 5 lần một giây; ngừng gọi (tạm dừng, rời trận) thì tự tắt dần. Không được báo nguồn tiếng của địch đang khuất (`visible(a)`).

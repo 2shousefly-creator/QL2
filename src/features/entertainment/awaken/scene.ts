@@ -805,6 +805,9 @@ export class Battlefield {
         const a = b.actors.find(a => a.side === GUARD && !a.spec.speed === still);
         if (a) this.batch(a.kind,a.side,a.faction);
       }
+      // Saboteurs are the only ones who take on the colour of the ground.
+      const camp = b.factions.indexOf('kc') as 0 | 1;
+      for (const look of ['batch','veil'] as const) this[look]('sapper',camp,'kc');
       const {mesh} = this.batch(ROSTER[b.factions[0]][0],0,b.factions[0]);
       for (const side of [1,2] as const) { this.veil(ROSTER[b.factions[1]][0],side,b.factions[1]); this.veil('tower',side,b.factions[1]); }
       this.stroke.add(mesh,NOTHING,0,b.actors[0]);
