@@ -1,14 +1,18 @@
 import * as T from 'three';
-import { X, Z } from './arsenal';
+import { BREEZE, GUSTS, overGuide } from './breeze';
 
 // What the ground, the plants, the units and everything else share about the
 // light of the day: the shade that is painted under trees, the clouds that
 // drift by and the shadows the sun throws this very moment. One map at a time.
 const sheet = () => ({ value:null as T.Texture | null });
+// No shock wave at all: middle, radius of the blast, start.
+export const still = () => Array.from({length:GUSTS},() => new T.Vector4(0,0,1,1e9));
 export const DAYLIGHT = {
   // The survey of the ground. Blue is the shade of plants and hills.
   guideMap:sheet(),
   skyNoise:sheet(), skyClock:{ value:0 },
+  // What the wind does to plants and to the shade under them, see breeze.ts.
+  swayMap:sheet(), gusts:{ value:still() }, blastClock:{ value:0 }, stirred:{ value:0 },
   // What is left of the light in the shade.
   gloam:{ value:new T.Vector3(.2,.25,.35) },
   sunMap:sheet(), sunWay:{ value:new T.Matrix4() },
@@ -19,16 +23,16 @@ export const DAYLIGHT = {
   dapple:{ value:1 },
 };
 
-// The survey lies over the ground like this, with its margin all round.
-const WIDE = ((X+24)*2).toFixed(1), DEEP = ((Z+20)*2).toFixed(1);
-export const overGuide = (x: string, z: string) => `vec2(${x}/${WIDE}+.5,.5-${z}/${DEEP})`;
 // Painted shade as a share of the full one, from where it begins to count.
 export const SHADED = 1.3;
 
 // Large clouds pass before the sun. They are high up, so their edges are soft.
 export const CLOUDS = `
   uniform sampler2D skyNoise;
+  #ifndef SKYCLOCK
+  #define SKYCLOCK
   uniform float skyClock;
+  #endif
   float overcast(vec2 p){ return texture2D(skyNoise,(p-vec2(2.4,-1.5)*skyClock)/240.).r*.5; }`;
 
 // All clouds on one small sheet without a seam, so that no more than a single
@@ -86,7 +90,7 @@ export function shaded(paint: T.MeshStandardMaterial, paved = false) {
     shader.vertexShader = `varying vec3 stand;\nvarying float clouded;\n${CLOUDS}\n`+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
       stand=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
       clouded=overcast(stand.xz);`);
-    shader.fragmentShader = 'varying vec3 stand;\nvarying float clouded;\nuniform sampler2D guideMap;\nuniform float dapple;\nfloat sunlit=1.;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+    shader.fragmentShader = 'varying vec3 stand;\nvarying float clouded;\nuniform sampler2D guideMap;\nuniform float dapple;\nfloat sunlit=1.;\n'+BREEZE+'\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
       ${paved ? `float yard=smoothstep(.85,.95,inverseTransformDirection(normal,viewMatrix).y)*(1.-smoothstep(.7,1.1,stand.y))*(1.-sunlit);
       reflectedLight.indirectDiffuse*=1.-.52*yard; reflectedLight.indirectSpecular*=1.-.52*yard;` : ''}`)
       .replace('#include <lights_fragment_begin>',
@@ -94,7 +98,7 @@ export function shaded(paint: T.MeshStandardMaterial, paved = false) {
         ${line}
         sunlit=directLight.color.g/full;
         if(dapple>0.) {
-          vec2 below=stand.xz+vec2(.85,-.63)*max(0.,stand.y-.15)*.45;
+          vec2 below=unswayed(stand.xz+vec2(.85,-.63)*max(0.,stand.y-.15)*.45);
           directLight.color*=(1.-smoothstep(.34,.62,texture2D(guideMap,${overGuide('below.x','below.y')}).b)*.88)*(1.-clouded);
         }`));
   };
@@ -128,7 +132,7 @@ export function deepen(paint: T.ShadowMaterial, tiles = false) {
       spot=(modelMatrix*${tiles ? 'instanceMatrix*' : ''}vec4(position,1.)).xz;
       ${tiles ? `vec4 corner=vec4(1.-step(0.,position.xz),step(0.,position.xz)).xzxz*vec4(1.-step(0.,position.zz),step(0.,position.zz));
       aloft=vec3(loft,dot(frays,corner),dot(rests,corner));` : 'aloft=skyward;'}`);
-    shader.fragmentShader = 'varying vec2 spot;\nvarying vec3 aloft;\nuniform vec3 gloam;\nuniform sampler2D guideMap;\nuniform vec2 sunSpan;\nuniform float dapple;\n'+shader.fragmentShader
+    shader.fragmentShader = 'varying vec2 spot;\nvarying vec3 aloft;\nuniform vec3 gloam;\nuniform sampler2D guideMap;\nuniform vec2 sunSpan;\nuniform float dapple;\n'+BREEZE+'\n'+shader.fragmentShader
       .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );',`
         float dim=1.-getShadowMask();
         if(aloft.x>0. && (dapple>0. || aloft.z<1.)) {
@@ -146,7 +150,8 @@ export function deepen(paint: T.ShadowMaterial, tiles = false) {
           dim=max(max(0.,dim-high),soft*aloft.z);
         }
         if(dim<.004) discard;
-        float was=min(.96,texture2D(guideMap,${overGuide('spot.x','spot.y')}).b*${SHADED});
+        vec2 from=unswayed(spot);
+        float was=min(.96,texture2D(guideMap,${overGuide('from.x','from.y')}).b*${SHADED});
         gl_FragColor=vec4(pow(mix(vec3(1.),gloam,max(was,dim*.96))/mix(vec3(1.),gloam,was),vec3(1./2.2)),1.);`)
       .replace('#include <tonemapping_fragment>','').replace('#include <colorspace_fragment>','');
   };
@@ -156,5 +161,6 @@ export function deepen(paint: T.ShadowMaterial, tiles = false) {
 // Nothing of a map is kept once it is left.
 export function nightfall() {
   DAYLIGHT.skyNoise.value?.dispose();
-  DAYLIGHT.guideMap.value = DAYLIGHT.skyNoise.value = DAYLIGHT.sunMap.value = null;
+  DAYLIGHT.swayMap.value?.dispose();
+  DAYLIGHT.guideMap.value = DAYLIGHT.swayMap.value = DAYLIGHT.skyNoise.value = DAYLIGHT.sunMap.value = null;
 }

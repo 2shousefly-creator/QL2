@@ -1,5 +1,6 @@
 import type * as T from 'three';
 import type { Biome } from './fields';
+import { BREEZE } from './breeze';
 
 // Saboteurs who lie still melt into whatever they lie on. The ground right
 // under every spot of the body is worked out just as the floor itself does it,
@@ -24,7 +25,7 @@ export function melting<M extends T.Material>(material: M, { uniforms, paint, su
     Object.assign(shader.uniforms, { guide, field, track, grove, noise });
     shader.vertexShader = 'varying vec4 melt;\n' + shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n melt=vec4((modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz,state.z);');
-    shader.fragmentShader = 'varying vec4 melt;\nuniform sampler2D guide,field,track,grove,noise;\n' + shader.fragmentShader.replace('#include <colorspace_fragment>', `
+    shader.fragmentShader = 'varying vec4 melt;\nuniform sampler2D guide,field,track,grove,noise;\n' + BREEZE + '\n' + shader.fragmentShader.replace('#include <colorspace_fragment>', `
       if(melt.w>.004){
         vec2 mapXZ=melt.xz;
         ${paint}

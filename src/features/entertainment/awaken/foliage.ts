@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { X, Z, type Point } from './arsenal';
-import { ARRIVAL, SPREAD } from './gale';
+import { BREEZE, GUSTS, SWAYS, YIELDING, limber } from './breeze';
+import { DAYLIGHT, still } from './daylight';
 import { glsl, type Rgb } from './biomes';
-import { SOLID, TALL, atlasRect, type Card, type Nature } from './nature';
+import { SOLID, TALL, atlasRect, type Card, type Nature, type Sprite } from './nature';
 import { fogFragment, fogVertex, type Shared } from './terrain';
 import { COS, SIN } from './view';
 
@@ -13,7 +14,7 @@ import { COS, SIN } from './view';
 const LOW_FLIGHT = 3;
 // How many craters can cut through a rock, and the size of a square of the
 // index that finds the cards near a point.
-const CUTS = 24, SQUARE = 4, WIDE = 200, GUSTS = 3;
+const CUTS = 24, SQUARE = 4, WIDE = 200;
 const NEVER = 1e9, PAST = -1e9;
 const square = (x: number, z: number) => Math.floor(z/SQUARE+WIDE/2)*WIDE+Math.floor(x/SQUARE+WIDE/2);
 
@@ -27,27 +28,29 @@ export class Foliage {
   private readonly index = new Map<number, number[]>();
   private readonly cuts = Array.from({length:CUTS},() => new T.Vector3());
   private cut = 0;
-  // The shock waves that shake everything: middle, radius of the blast, start.
-  private readonly gusts = Array.from({length:GUSTS},() => new T.Vector4(0,0,1,NEVER));
+  // The shock waves that shake everything, see breeze.ts.
+  private readonly gusts = DAYLIGHT.gusts.value = still();
   private gust = 0;
   // How far up the map the top of the highest one reaches from its root.
   private tallest = 0;
 
   constructor(readonly cards: Card[], nature: Nature, shared: Shared, gaps: T.Texture, relief: (x: number, z: number) => number, glow: Rgb) {
     const n = cards.length;
-    const position = new Float32Array(n*12), uv = new Float32Array(n*8), root = new Float32Array(n*12), mood = new Float32Array(n*12), life = new Float32Array(n*16);
+    const position = new Float32Array(n*12), root = new Float32Array(n*12), mood = new Float32Array(n*12), life = new Float32Array(n*16);
     const index = new Uint32Array(n*6);
+    // Of every picture: where it is in the atlas, and the corner and size of its
+    // card, measured from the root.
+    const sprites = Object.keys(nature.atlas.sprites) as Sprite[], frames = sprites.map(sprite => new T.Vector4(...atlasRect(nature.atlas,sprite)));
+    const boxes = sprites.map(sprite => { const [,,,,left,bottom,width,height] = nature.atlas.sprites[sprite]; return new T.Vector4(left,bottom,width,height); });
     cards.forEach((card,i) => {
       const [,,,,left,bottom,width,height,tall] = nature.atlas.sprites[card.sprite], s = card.size;
-      const [u0,v0,u1,v1] = atlasRect(nature.atlas,card.sprite);
       const base = relief(card.x,card.z), top = Math.min(tall*s*.95,LOW_FLIGHT), low = Math.min(0,bottom*s), high = (bottom+height)*s;
       this.tallest = Math.max(this.tallest,(high+base)/SIN+2);
       for (let k=0;k<4;k++) {
         const right = k%2, up = k > 1 ? 1 : 0, y = up ? top : .035;
         position.set([card.x+(left+right*width)*s, y+base, card.z-((up ? high : low)-y*COS)/SIN],(i*4+k)*3);
-        uv.set([right ? u1 : u0, up ? v0 : v1],(i*4+k)*2);
         root.set([card.x,card.z,base],(i*4+k)*3);
-        mood.set([card.tint,card.kind,up && card.kind !== SOLID ? .017+tall*s*.013 : 0],(i*4+k)*3);
+        mood.set([card.tint,card.kind+4*sprites.indexOf(card.sprite),card.kind === SOLID ? 0 : limber(tall*s)],(i*4+k)*3);
         life.set([card.rest ? -9 : NEVER,PAST,0,-1],(i*4+k)*4);
       }
       index.set([0,1,2,1,3,2].map(k => k+i*4),i*6);
@@ -56,7 +59,6 @@ export class Foliage {
     });
     const geo = new T.BufferGeometry();
     geo.setAttribute('position',new T.BufferAttribute(position,3));
-    geo.setAttribute('uv',new T.BufferAttribute(uv,2));
     geo.setAttribute('root',new T.BufferAttribute(root,3));
     geo.setAttribute('mood',this.mood = new T.BufferAttribute(mood,3));
     geo.setAttribute('life',this.life = new T.BufferAttribute(life,4));
@@ -71,18 +73,22 @@ export class Foliage {
     const mat = new T.ShaderMaterial({
       transparent:true, depthWrite:false, blending:T.CustomBlending,
       blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-      uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, clock:{value:0}, now:{value:0}, cuts:{value:this.cuts}, gusts:{value:this.gusts} },
-      vertexShader: fogVertex + `
+      uniforms: { ...shared, plants:{value:atlas}, gaps:{value:gaps}, now:{value:0}, cuts:{value:this.cuts}, frames:{value:frames}, boxes:{value:boxes} },
+      vertexShader: fogVertex + BREEZE + `
         attribute vec3 root;
         attribute vec3 mood;
         attribute vec4 life;
         uniform float now;
         uniform sampler2D gaps;
-        uniform float clock;
         uniform vec3 cuts[${CUTS}];
-        uniform vec4 gusts[${GUSTS}];
-        ${ARRIVAL}
-        varying vec2 at;
+        uniform vec4 frames[${sprites.length}], boxes[${sprites.length}];
+        // The place on the picture, from the root and as a share of the whole
+        // plant, and how far the card itself has gone with the wind there.
+        varying vec2 arm, push;
+        // Where the root is on the atlas, the size of the plant on it, what part
+        // of the atlas is its own, and the wind: how far the top leans, how much
+        // the leaves tremble and when.
+        flat varying vec4 home, frame, wind;
         varying vec2 look;
         varying vec2 spot;
         varying vec3 crater;
@@ -93,31 +99,38 @@ export class Foliage {
           // Measured from its root. The third number is the height on screen.
           vec3 foot=vec3(root.x,root.z+.035,root.y), d=position-foot;
           float up=d.y*${COS.toFixed(5)}-d.z*${SIN.toFixed(5)};
+          int sprite=int(mood.y*.25+.01);
+          float kind=mood.y-4.*float(sprite);
+          vec4 box=boxes[sprite];
+          frame=frames[sprite];
+          // Right or left, upper or lower corner.
+          vec2 side=vec2(gl_VertexID%2,(gl_VertexID/2)%2), corner=box.xy+side*box.zw;
+          float size=d.x/corner.x, reach=max(box.y+box.w,.95*max(-box.x,box.x+box.z));
+          vec2 dots=(frame.zw-frame.xy)*vec2(1.,-1.)/box.zw;
+          home=vec4(vec2(frame.x,frame.w)-box.xy*dots,dots*reach);
           spot=vec2(position.x,root.y-up*.62);
           crater=life.w<0. ? vec3(0.,0.,-1.) : cuts[int(life.w+.5)];
-          d.x+=mood.z*(sin(clock*1.15+root.x*.37+root.y*.21)+.5*sin(clock*2.7+root.x*1.9));
-          // The wind comes in waves that cross the land. Everything leans with
-          // them and swings back, light things further than heavy ones.
-          float front=dot(root.xy,vec2(.082,.031))-clock*.95, puff=pow(max(0.,.5+.5*sin(front)+.28*sin(front*2.3+root.y*.05)),3.);
-          d.x+=mood.z*puff*(5.5+1.6*sin(clock*5.+root.x*2.1+root.y));
-          // A shock wave bends whatever still stands away from it, the harder
-          // the closer it is. It whips back and swings until it is at rest.
-          for(int i=0;i<${GUSTS};i++) {
-            vec4 g=gusts[i];
-            vec2 o=root.xy-g.xy;
-            float r=length(o)/g.z, s=now-g.w;
-            if(s<0. || s>13. || r>${SPREAD.toFixed(1)}) continue;
-            s-=arrival(r);
-            if(s<0.) continue;
-            float beat=6.5+3.*fract(root.x*3.17+root.y*1.3);
-            float swing=(1.-exp(-s*15.))*(1.1*exp(-s*1.7)+.75*exp(-s*.62)*sin(s*beat));
-            d.xz+=o/(r*g.z+.01)*mood.z*swing*mix(30.,4.,smoothstep(.6,${SPREAD.toFixed(1)},r))*(mood.y>2.5 ? .55 : 1.);
+          wind=vec4(0.); push=vec2(0.);
+          if(mood.z>0.) {
+            vec2 lean=windAt(root.xy,mood.z);
+            wind=vec4(vec2(lean.x,-lean.y*${SIN.toFixed(5)})/(reach*size),.008+.1*length(lean)/(reach*size),skyClock*.84+root.x*.27+root.y*.16);
+            // The card goes as far as the leaves in its corners. Where that is
+            // not how far the leaves between them go, they need some room.
+            side=side*2.-1.;
+            vec2 room=side*(.22*length(wind.xy)+.6*wind.z)*reach;
+            corner+=room;
+            arm=corner/reach;
+            ${YIELDING}
+            push=wind.xy*give;
+            room=(room+push*reach)*size;
+            d.x+=room.x; d.z-=room.y/${SIN.toFixed(5)}; up+=room.y;
           }
+          arm=corner/reach;
           float crowd=peopled(root.xy);
           // Crowns open over troops. Undergrowth only gives way to buildings.
-          float open=mood.y<.5 ? crowd : mood.y<1.5 ? max(0.,crowd*4.-3.) : 0.;
+          float open=kind<.5 ? crowd : kind<1.5 ? max(0.,crowd*4.-3.) : 0.;
           // An ancient crown reaches far behind its foot and out to both sides.
-          if(mood.y>2.5) {
+          if(kind>2.5) {
             open=max(crowd,max(max(peopled(root.xy+vec2(0.,-1.9)),peopled(root.xy+vec2(-1.7,-1.5))),max(peopled(root.xy+vec2(1.7,-1.5)),
               max(peopled(root.xy+vec2(0.,-3.8)),max(peopled(root.xy+vec2(-1.8,-3.4)),peopled(root.xy+vec2(1.8,-3.4))))))*.92);
           }
@@ -134,7 +147,7 @@ export class Foliage {
             } else if(abs(life.z)>.2) {
               // A tree goes over slowly at first, crashes and lies there for
               // a few seconds.
-              float t=min(1.,gone/(mood.y>2.5 ? 1.9 : 1.25)), land=t*t*t, a=life.z*1.46*(land-.045*sin(clamp((gone-1.25)*7.,0.,3.14))*step(1.,t));
+              float t=min(1.,gone/(kind>2.5 ? 1.9 : 1.25)), land=t*t*t, a=life.z*1.46*(land-.045*sin(clamp((gone-1.25)*7.,0.,3.14))*step(1.,t));
               float c=cos(a), s=sin(a);
               vec2 q=vec2(d.x*c+up*s,up*c-d.x*s);
               float y=d.y*mix(1.,.2,land);
@@ -151,9 +164,8 @@ export class Foliage {
             // Wheels have gone over it: flat and spread out, but still there.
             d.yz*=1.-.54*press;
             d.x=d.x*(1.+.2*press)+up*press*(fract(root.x*7.3)-.5)*.7;
-          } else if(back) d*=mix(.04,1.,smoothstep(0.,1.,(now-life.y)/(mood.y>2.5 ? 9. : 6.)));
+          } else if(back) d*=mix(.04,1.,smoothstep(0.,1.,(now-life.y)/(kind>2.5 ? 9. : 6.)));
           look=vec2(mood.x*(1.-.2*press),(1.-open)*left);
-          at=uv;
           vec3 p=foot+d;
           // Where this leaf really is in the light of the sun. Cards lean back
           // towards the camera, a tree does not.
@@ -164,13 +176,24 @@ export class Foliage {
         }`,
       fragmentShader: fogFragment + `
         uniform sampler2D plants, noise;
-        varying vec2 at;
+        varying vec2 arm, push;
+        flat varying vec4 home, frame, wind;
         varying vec2 look;
         varying vec2 spot;
         varying vec3 crater;
         varying vec3 ray;
         uniform highp sampler2DShadow sunMap;
         void main(){
+          // The root holds still, the stem gives a little and the tips go the
+          // furthest. Every branch trembles in its own time.
+          vec2 from=arm;
+          if(wind.z>0.) {
+            ${YIELDING}
+            vec2 t=fract(vec2(wind.w+arm.x*1.3+arm.y*.8,wind.w*1.27+arm.y*1.4-arm.x*.6))*2.-1.;
+            from+=push-wind.xy*give-wind.z*min(1.,give*1.6)*t*(1.-abs(t))*vec2(4.,2.4);
+          }
+          vec2 at=home.xy+from*home.zw;
+          if(any(lessThan(at,frame.xy))||any(greaterThan(at,frame.zw))) discard;
           vec4 leaf=texture2D(plants,at);
           if(leaf.a<.012) discard;
           float shade=abs(look.x);
@@ -212,6 +235,12 @@ export class Foliage {
   }
 
   blow({x,z}: Point, radius: number, time: number) { this.gusts[this.gust++%GUSTS].set(x,z,radius,time); }
+  // The shade on the ground wants to know of them too, and only as long as there
+  // are any.
+  breathe(time: number) {
+    DAYLIGHT.blastClock.value = time;
+    DAYLIGHT.stirred.value = +this.gusts.some(g => time >= g.w && time-g.w < SWAYS);
+  }
 
   // Everything rooted within reach of a point.
   near(x: number, z: number, reach: number) {

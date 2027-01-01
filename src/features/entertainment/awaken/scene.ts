@@ -232,7 +232,7 @@ export class Battlefield {
     sun.shadow.camera.far = 175;
     this.scene.add(new T.HemisphereLight(light.sky, light.ground, light.fill), sun, sun.target);
     this.wakes = new Wakes(reduced);
-    this.landscape = new Canyon(this.scene, this.material, nature, land, reduced, ruins, this.wakes.uniforms);
+    this.landscape = new Canyon(this.scene, this.material, nature, land, ruins, this.wakes.uniforms);
     this.birds = reduced ? null : new Birds(this.scene,land.field,this.landscape.shared);
     const height = (x: number, z: number) => land.field.height(x,z);
     this.scars = new Scars(this.scene,scars,this.landscape.track,this.landscape.shared,wound,height,land.field.biome);

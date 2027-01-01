@@ -21,6 +21,7 @@ import { FogFade } from './fog';
 import { GLIMPSE, rims } from './glimpse';
 import { WAKE_HEAD, type Stir } from './wake';
 import { CLOUDS, DAYLIGHT, SHADED, drift } from './daylight';
+import { BREEZE, boughs, overGuide } from './breeze';
 
 // Keep the floor under the camera even at the map edges at minimum zoom.
 export const EXTENT = X + 24, DEPTH = Z + 20;
@@ -151,7 +152,7 @@ function floorMaterial(biome: Biome, nature: Nature, plan: HTMLCanvasElement, sh
         vec2 bend=(texture2D(noise,p/14.3).gb-.5)*vec2(${(4.6/(EXTENT*2)).toFixed(5)},${(4.6/(DEPTH*2)).toFixed(5)});
         // Half a step towards the sun, which stands low in the west.
         vec2 sunward=vec2(${(-.34/(EXTENT*2)).toFixed(6)},${(-.25/(DEPTH*2)).toFixed(6)});
-        vec3 plan=vec3(texture2D(guide,sheet+bend).rg,texture2D(guide,sheet).b);
+        vec3 plan=vec3(texture2D(guide,sheet+bend).rg,0.);
         // Only broad waves shape an edge. Fine ones would pepper it with holes.
         float fray=(close.r-.5)*.6+(texture2D(noise,p/3.9).g-.5)*.2;
         // The same turf at two sizes and angles hides the repeat.
@@ -183,9 +184,16 @@ function floorMaterial(biome: Biome, nature: Nature, plan: HTMLCanvasElement, sh
         c=mix(c,earth,bare*(1.-.35*wood));
         c*=1.+${relief.toFixed(3)}*lit*(1.-.6*wood)+${lip.toFixed(3)}*brink;`, bask = `
         // The shade of a tree has an edge, with spots of sun that find a way
-        // through the leaves. What lies under a hill or a wood stays deep.
-        float gloom=plan.b, leafy=(texture2D(noise,p/2.3).r-.5)*.34+(texture2D(noise,p/.83+.2).g-.5)*.2;
-        gloom=mix(gloom,smoothstep(.34,.62,gloom+leafy*smoothstep(.1,.45,gloom)*(1.-smoothstep(.62,.95,gloom)))*.8,smoothstep(.16,.34,gloom));
+        // through the leaves. What lies under a hill or a wood stays deep. All of
+        // it moves with the wind in the leaves. Most of the ground has none.
+        vec2 from=unswayed(mapXZ);
+        float fine=.5*log2(max(dot(dFdx(p),dFdx(p)),dot(dFdy(p),dFdy(p)))+1e-9)+8.;
+        float gloom=texture2D(guide,${overGuide('from.x','from.y')}).b;
+        if(gloom>.16) {
+          vec2 fleck=vec2(from.x,-from.y);
+          float leafy=(textureLod(noise,fleck/2.3,fine-1.2).r-.5)*.34+(textureLod(noise,fleck/.83+.2,fine+.27).g-.5)*.2;
+          gloom=mix(gloom,smoothstep(.34,.62,gloom+leafy*smoothstep(.1,.45,gloom)*(1.-smoothstep(.62,.95,gloom)))*.8,smoothstep(.16,.34,gloom));
+        }
         c*=${glsl(glow.map((v,i) => v*noon[i]) as unknown as Rgb)}*mix(vec3(1.),${glsl(shade)},min(.96,gloom*${SHADED}));`;
   // Hills wear the same ground, broken open to the rock where it is steep. In the
   // countryside they are earth all through. A dyke is a low green one, and
@@ -219,7 +227,7 @@ function floorMaterial(biome: Biome, nature: Nature, plan: HTMLCanvasElement, sh
         mapXZ=position.xz;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader: fogFragment + `
+    fragmentShader: fogFragment + BREEZE + `
       varying vec2 sheet;
       #ifdef PADDY
         ${PADDY_HEAD}
@@ -672,12 +680,13 @@ export class Canyon {
   private readonly flat = new Map<Glade, number[]>();
   private seen = '';
 
-  constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], private still: boolean, ruins: Ruins, stir: Stir) {
+  constructor(private scene: T.Scene, material: T.Material, nature: Nature, land: Battle['land'], ruins: Ruins, stir: Stir) {
     this.land = land;
     this.mask.minFilter = this.mask.magFilter = T.LinearFilter;
     const shared: Shared = this.shared = { awareness:{value:this.mask}, fogBlend:this.fog.mix, noise:{value:this.noise}, ...rims, ...DAYLIGHT };
     DAYLIGHT.skyNoise.value = drift(this.noise);
     const {field} = land, look = LOOKS[field.biome], cards = plant(land);
+    DAYLIGHT.swayMap.value = boughs(nature,cards,EXTENT,DEPTH);
     const plan = this.plan = survey(nature,land,cards,EXTENT,DEPTH), floor = floorMaterial(field.biome,nature,plan.sheet,shared,look.floor,look.light.glow);
     DAYLIGHT.guideMap.value = this.guide = floor.flat.uniforms.guide.value;
     DAYLIGHT.gloam.value.set(...look.floor.shade);
@@ -764,7 +773,7 @@ export class Canyon {
     this.plants.show(far,close);
     if (this.river) this.river.material.uniforms.clock.value = time;
     const {uniforms} = this.plants.mesh.material;
-    if (!this.still) uniforms.clock.value = time;
+    this.plants.breathe(time);
     uniforms.now.value = time;
     this.follow(battle,time);
     for (const heap of this.rubble) heap.update(time);
