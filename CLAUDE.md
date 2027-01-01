@@ -78,6 +78,7 @@ Bản đang chạy trên production: **V5.6.2** (Scud-B, Dark Eagle nhòe theo t
 - Chưa đo bằng trận mô phỏng xem nửa cuối chiến dịch khó lên bao nhiêu từ V5.1, khi bot có nhiều điểm hơn.
 - Âm thanh: người dùng sẽ yêu cầu làm riêng một lần. Đừng tự làm trước. Tiếng nền V5.5–V5.6 mới chỉ đo mức to nhỏ, chưa ai nghe bằng tai.
 - Trailer: bản 2 (110 giây) đã gửi, chờ người dùng góp ý, nhất là phần âm thanh. Đồ nghề và cách quay: `docs/awaken/trailer.md`.
+- Dark Eagle phóng hai quả cách nhau 2,5 giây thay vì 0,85 (**chờ người dùng duyệt, chưa vào game**). Đã đề xuất: quả hai bay nhanh hơn để vẫn rơi sau quả đầu 0,85 giây, hạ ống 5 → 3,35 giây để xe rời đi đúng giờ cũ, và tùy chọn nới vùng nổ 2,5 → 2,75 ô. Đo bằng mô phỏng, xe nặng né sau còi 1,3 giây: giãn nhịp không bù thì Dark Eagle mất khoảng 1/4 sát thương; quân đứng im và công trình thì không mất gì.
 - Đề xuất đơn vị bậc 3 mới cho hai phe đang **tạm dừng**, người dùng chưa duyệt. Đừng làm. Nội dung đã bàn: `docs/awaken/de-xuat-don-vi.md`.
 - Bot chỉ mua được xe bậc 3 khi có HQ 4, thường sau phút 10, nên ở trận ngắn người chơi ít gặp Scud-B hay Dark Eagle của địch.
 - Màn hộ tống (`escort`) khó: con bot chơi thử không biết bảo vệ đoàn xe nên hay thua. Chưa kết luận được là khó quá mức với người chơi. V4.7 đã vẽ sẵn lộ trình cho dễ hơn.
