@@ -1,0 +1,7 @@
+// quay-cay.cjs <bản> <màn> <thư mục> <tên cây> [scale] [khung]: quay cây trong gió, 15 khung/giây
+process.env.DEV = process.argv[2]; const [,,,m,out,want,sc='46',SO='75'] = process.argv; const lib = require('./lib.cjs'), fs = require('fs');
+(async () => { const g = await lib.open({ m:+m, f:'kc', w:480, h:400, dpr:1 }); fs.mkdirSync(out,{recursive:true}); g.p.on('pageerror',e => console.log('LỖI',e.message));
+  const r = await g.run(([want,sc]) => { step(3); const P = F.landscape.plants, hit = P.cards.filter(c => c.sprite.match(new RegExp('^('+want+')$')) && Math.abs(c.x) < 170 && Math.abs(c.z) < 85 && !c.rest); const near = c => P.cards.filter(o => o !== c && o.kind === 0 && Math.abs(o.x-c.x) < 6 && Math.abs(o.z-c.z) < 5).length, mid = c => Math.abs(near(c)-2); hit.sort((a,b) => mid(a)-mid(b)); window.C = hit[0]; const c = C, t = b.time; 
+    const puff = t => { const f = c.x*.082+c.z*.031-t*.95; return Math.pow(Math.max(0,.5+.5*Math.sin(f)+.28*Math.sin(f*2.3+c.z*.05)),3); }; let best = t; for (let q=t+2;q<t+12;q+=.1) if (puff(q) > puff(best)) best = q; step(Math.max(1,Math.round((best-t-1.8)*30))); return [c.sprite,c.x|0,c.z|0]; },[want,+sc]); console.log(JSON.stringify(r));
+  for (let i=0;i<+SO;i++) { const s = await g.run(sc => { step(2); look(C.x+1.2,C.z-1.4,sc); return snap(.9); },+sc); fs.writeFileSync(`${out}/${String(i).padStart(3,'0')}.jpg`,Buffer.from(s.split(',')[1],'base64')); }
+  await g.b.close(); process.exit(0); })().catch(e => { console.log('HỎNG',e.message.slice(0,500)); process.exit(0); });

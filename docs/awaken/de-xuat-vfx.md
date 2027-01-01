@@ -56,6 +56,16 @@ Người dùng yêu cầu rà toàn bộ hiệu ứng, rồi mọi thứ bắn r
 - Số lớp khói chồng nhau cộng trên 17 cảnh: giảm khoảng 39%. Riêng Mi-171 tăng khoảng 1/4 và nhiều đạn trượt cùng lúc tăng khoảng 1/4, vì thêm cột đất.
 - Đã xem trên cát, tuyết, đồng cỏ, rừng, biển, và Kalibr bay qua đồi. **Chưa thử trên điện thoại thật.**
 
+## Chờ duyệt: cú phóng Scud-B và nhòe chuyển động (số 70–71)
+
+**Chưa duyệt, đừng đưa vào game.** Người dùng hỏi sau V5.6: nhòe lúc Scud-B bay lên rồi khựng chưa tự nhiên, có nên dùng nhòe chuyển động cho đạn, pháo, tên lửa không. Đã gửi clip ba kiểu cạnh nhau.
+
+- **Trả lời chung:** có, nhưng chỉ nhòe từng vật theo đúng tốc độ của nó. Game đã làm vậy từ V5.3 (màn trập 1/22 giây, đạn nhỏ là vệt sáng). Không nhòe cả màn hình: máy yếu không kham nổi và khó nhìn quân.
+- **Nguyên nhân:** hai tên lửa đạn đạo dùng đường riêng (`warheads.ts`), màn trập 4/11 giây, dài gấp 8 lần tên lửa khác. Lúc phụt lên, `attitude()` trả về một tốc độ cố định (`RISE/EJECT`) suốt 0,62 giây rồi rớt thẳng về 0, trong khi tốc độ thật giảm dần. Vệt nhòe dài 2,2 m (gần nửa thân) không đổi rồi biến mất đột ngột.
+- **70. Nhòe theo tốc độ thật** cho Scud-B và Dark Eagle: lấy quãng đường đi được trong 1/9 giây vừa qua. Tên lửa hạt nhân giữ nguyên.
+- **71. Scud-B phóng nóng:** Scud thật cháy ngay trên bệ, lực đẩy khoảng 13 tấn cho quả nặng 5,9 tấn, không có lúc nào khựng. Cháy tại chỗ 0,5 giây, rồi nhấc lên từ từ và nhanh dần đều. Tổng giờ bay, sát thương, cảnh báo 3 giây giữ nguyên. Thay quyết định "treo lại một nhịp" trong `quyet-dinh.md`, chỉ với Scud-B; Dark Eagle giữ kiểu phụt khỏi ống rồi mới cháy.
+- Bản nháp: `art/awaken/vfx/phong-nong.patch` (áp lên V5.6.1, có công tắc `globalThis.KIEU` 0, 1, 2). Duyệt rồi thì viết lại cho sạch, bỏ công tắc. Quay lại clip: `quay-phong.cjs`.
+
 ## Soi lại hiệu ứng
 
 Đồ nghề ở `art/awaken/vfx`, chạy cạnh `lab.cjs` của `choi-thu.md`.
