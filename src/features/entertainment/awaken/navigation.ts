@@ -1,5 +1,5 @@
 import type { Actor } from './battle';
-import type { Landscape } from './landscape';
+import { YOUNG, type Landscape, type Tree } from './landscape';
 import { MOUND_HEIGHT, type Field } from './fields';
 import { SPECS, X, Z, clamp, dist2, isShip, type Kind, type Point } from './arsenal';
 
@@ -103,7 +103,7 @@ export class Ground {
 
   // The margin is what the middle of a hull has to keep from a wall. `high`
   // marks the upper half of the hills one can climb.
-  constructor(private terrain: Uint8Array, private trees: readonly Point[] = [], private margin = .85, private high: Uint8Array | null = null) {
+  constructor(private terrain: Uint8Array, private trees: readonly Tree[] = [], private margin = .85, private high: Uint8Array | null = null) {
     this.reform(terrain);
     this.rebuild([]);
   }
@@ -135,6 +135,8 @@ export class Ground {
     this.draft = before;
     this.solid.set(this.terrain);
     for (const t of this.trees) {
+      // Whoever needs this much room drives right over a sapling.
+      if (this.margin > 1 && t.age === YOUNG) continue;
       for (let z=Math.floor(t.z-2);z<=t.z+2;z++) for (let x=Math.floor(t.x-2);x<=t.x+2;x++) {
         const d = (x+.5-t.x)**2+(z+.5-t.z)**2, i = cell(x,z);
         if (d < 1) this.solid[i] = SOLID;
@@ -615,7 +617,7 @@ export class Paths {
     this.craters = field.craters.length;
     this.steep = [];
     high.fill(0);
-    if (field.dykes.length) for (let i=0;i<SIZE;i++) if (field.height(cx(i),cz(i)) > MOUND_HEIGHT*.5) high[i] = 1;
+    if (field.dykes.length) for (let i=0;i<SIZE;i++) if (field.bermed(cx(i),cz(i),MOUND_HEIGHT*.5)) high[i] = 1;
     for (const m of field.mounds) {
       let slope = this.slopes.get(m);
       if (!slope || fresh.some(c => dist2(c,m) < (c.radius+m.reach+12)**2)) {
@@ -630,6 +632,11 @@ export class Paths {
       this.steep.push(...slope.steep);
     }
   }
+  // Everybody walks round the sandbags of a guard post.
+  private guard(...masks: Uint8Array[]) {
+    const gone = this.gone(0);
+    for (const p of this.land.outposts) if (p.solid) for (const mask of masks) block(mask,p,p.radius+.8,gone);
+  }
   private plant(mask: Uint8Array) {
     const wooded = mask.slice(), gone = this.gone(.8);
     for (const grove of this.land.groves) for (const p of grove.patches) block(wooded,p,p.radius+.8,gone);
@@ -641,6 +648,7 @@ export class Paths {
   // with a base or a camp of its own stays open to whoever stands there.
   private chart() {
     const [bare,open] = this.outline();
+    this.guard(bare,open);
     return [bare,this.plant(bare),this.plant(open),open].map(mask => this.enclose(mask));
   }
   private enclose(mask: Uint8Array) {
@@ -654,6 +662,7 @@ export class Paths {
   // from the next rebuild on.
   *reform() {
     const [bare,open] = this.outline();
+    this.guard(bare,open);
     yield;
     const common = this.plant(bare);
     this.enclose(common);
@@ -694,7 +703,7 @@ export class Paths {
   // On top of a hill, with solid ground all round.
   aloft(p: Point) {
     const {field} = this;
-    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || field.rampart(p.x,p.z) > MOUND_HEIGHT*.9 || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
+    return field.height(p.x,p.z) > MOUND_HEIGHT*.9 && (!field.craters.length || field.bermed(p.x,p.z,MOUND_HEIGHT*.9) || this.hills.some(m => dist2(m,p) < (m.radius+2)**2));
   }
   // Those that are still whole.
   private get hills() { return this.field.mounds.filter(m => !m.broken); }

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { X, Z } from './arsenal';
+import { X, Z, type Point } from './arsenal';
 import type { Soil } from './country';
 import type { Field } from './fields';
 import type { Nature } from './nature';
@@ -67,38 +67,36 @@ export function soilSheet({gap,ditch,tract}: Soil) {
 }
 
 // Dykes in pieces of some thirty-five metres, on the ground the rules know of.
-export function* levee(field: Field): Generator<void, T.BufferGeometry[]> {
-  const step = .8, list: T.BufferGeometry[] = [], high = (x: number, z: number) => field.height(x,z), up = new T.Vector3();
-  for (const line of field.dykes) for (let from=0;from<line.length-1;from+=44) {
-    const part = line.slice(from,from+45), xs = part.map(p => p.x);
-    const x0 = Math.floor((Math.min(...xs)-10)/step), x1 = Math.ceil((Math.max(...xs)+10)/step), z0 = Math.round(part[0].z/step), z1 = Math.round(part[part.length-1].z/step);
-    const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [], known = new Map<number,number>();
-    const corner = (i: number, j: number) => {
-      const key = (i+900)*2000+j+900, old = known.get(key);
-      if (old !== undefined) return old;
-      const x = i*step, z = j*step, id = position.length/3, h = high(x,z);
-      position.push(x,h+.004+(h > 0 ? .05*Math.sin(x*1.9+z*.7)*Math.sin(z*1.3) : 0),z);
-      up.set(high(x-.4,z)-high(x+.4,z),.8,high(x,z-.4)-high(x,z+.4)).normalize();
-      normal.push(up.x,up.y,up.z);
-      uv.push(...over(x,z));
-      known.set(key,id);
-      return id;
-    };
-    for (let j=z0;j<z1;j++) for (let i=x0;i<x1;i++) {
-      if (![[0,0],[1,0],[0,1],[1,1]].some(([a,b]) => high((i+a)*step,(j+b)*step) > 0)) continue;
+export const berms = (field: Field) => field.dykes.flatMap(line => Array.from({ length:Math.ceil((line.length-1)/44) },(_,i) => line.slice(i*44,i*44+45)));
+export function* levee(field: Field, part: readonly Point[]): Generator<void, T.BufferGeometry> {
+  const step = .8, high = (x: number, z: number) => field.height(x,z), up = new T.Vector3(), xs = part.map(p => p.x);
+  const x0 = Math.floor((Math.min(...xs)-10)/step), x1 = Math.ceil((Math.max(...xs)+10)/step), z0 = Math.round(part[0].z/step), z1 = Math.round(part[part.length-1].z/step);
+  const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [], known = new Map<number,number>();
+  const corner = (i: number, j: number) => {
+    const key = (i+900)*2000+j+900, old = known.get(key);
+    if (old !== undefined) return old;
+    const x = i*step, z = j*step, id = position.length/3, h = high(x,z);
+    position.push(x,h+.004+(h > 0 ? .05*Math.sin(x*1.9+z*.7)*Math.sin(z*1.3) : 0),z);
+    up.set(high(x-.4,z)-high(x+.4,z),.8,high(x,z-.4)-high(x,z+.4)).normalize();
+    normal.push(up.x,up.y,up.z);
+    uv.push(...over(x,z));
+    known.set(key,id);
+    return id;
+  };
+  for (let j=z0;j<z1;j++) {
+    for (let i=x0;i<x1;i++) {
+      if (!high(i*step,j*step) && !high((i+1)*step,j*step) && !high(i*step,(j+1)*step) && !high((i+1)*step,(j+1)*step)) continue;
       const a = corner(i,j), b = corner(i+1,j), c = corner(i,j+1), d = corner(i+1,j+1);
       index.push(a,c,b,b,c,d);
     }
-    if (!index.length) continue;
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(position,3));
-    geo.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
-    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geo.setIndex(index);
-    list.push(geo);
-    yield;
+    if (j%12 === 0) yield;
   }
-  return list;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(position,3));
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(index);
+  return geo;
 }
 
 // Green rice, ripe rice and seedlings, photographed from above.

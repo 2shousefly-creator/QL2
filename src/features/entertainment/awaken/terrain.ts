@@ -1,12 +1,12 @@
 import * as T from 'three';
-import { X, Z, SITE_RADIUS } from './arsenal';
+import { X, Z, SITE_RADIUS, covers, isShip, type Point } from './arsenal';
 import { LOOKS, glsl, type Look, type Rgb } from './biomes';
 import { MOUND_HEIGHT, SEA_H, SEA_W, type Biome, type Crossing, type Field, type Mound } from './fields';
 import type { Ground } from './camouflage';
 import { detailed } from './rig';
 import type { Ruins } from './skins';
 import { timber, truss } from './scenery';
-import { PADDY, PADDY_HEAD, crops, farmland, levee, soilSheet } from './farmland';
+import { PADDY, PADDY_HEAD, berms, crops, farmland, levee, soilSheet } from './farmland';
 import { Litter } from './litter';
 import { Wires } from './wires';
 import { Kit, seed } from './mesh';
@@ -33,6 +33,9 @@ const dark = 0x414342, slab = 0x8f8877, sun = 0xe4ac56;
 // Past the border the jungle keeps the fog of the nearest cell and sinks
 // into darkness over a few units.
 export const fogVertex = 'varying vec2 mapXZ;\n';
+// Prints and craters lie on top of the fields, which are themselves pulled up
+// a little from the ground.
+export const OVER = { polygonOffset:true, polygonOffsetFactor:-2.5, polygonOffsetUnits:-3 };
 export const fogFragment = `
   varying vec2 mapXZ;
   uniform sampler2D awareness;
@@ -568,17 +571,21 @@ function bridge(m: Kit, {x:at,z,wide}: Crossing) {
   }
 }
 
-// Keep the flag out of the terrain remembered through fog. All three
-// posts share one geometry, but each needs its own line-of-sight check.
+// What a site is guarded from. It is as much a part of the land as the ruins are.
+const SACKS = [0xa89770,0x9b8a64,0xb3a37c,0x8f8060];
+// A plain yellow pennant.
+const pennant = (m: Kit, x: number, y: number, z: number) => {
+  m.tube(0x4d3b28,x,y+1.85,z,.065,3.7,7);
+  for (let k=0;k<8;k++) m.box(k%2 ? 0xf2bb4c : 0xffc656,x+.13+k*.17,y+3.42-k*.01,z+Math.sin(k*.75)*.06,.19,.56-k*.055,.04,Math.sin(k*.75+.9)*.2);
+};
 function flagPost() {
   const m = new Kit();
   // A ring of sandbags with a gap to walk in by, higher at the back.
-  const sack = [0xa89770,0x9b8a64,0xb3a37c,0x8f8060];
   for (let ring=0;ring<2;ring++) for (let k=0;k<20;k++) {
     const a = (k+ring*.5)*Math.PI/10, r = 1.72-ring*.06;
-    if (a < 2.75 || a > 3.6) m.shell(sack[(k*3+ring)%4],Math.sin(a)*r,.17+ring*.24,Math.cos(a)*r,.64,.34,.36,a,0,8);
+    if (a < 2.75 || a > 3.6) m.shell(SACKS[(k*3+ring)%4],Math.sin(a)*r,.17+ring*.24,Math.cos(a)*r,.64,.34,.36,a,0,8);
   }
-  for (let k=0;k<7;k++) { const a = .5+k*Math.PI/10; m.shell(sack[k%4],Math.sin(a)*1.62,.64,Math.cos(a)*1.62,.62,.3,.34,a,0,8); }
+  for (let k=0;k<7;k++) { const a = .5+k*Math.PI/10; m.shell(SACKS[k%4],Math.sin(a)*1.62,.64,Math.cos(a)*1.62,.62,.3,.34,a,0,8); }
   // A tarpaulin over half of it, ammunition, a radio, fuel and an aerial.
   for (const [x,z] of [[-1,-.95],[.95,-.95],[-1,.1],[.95,.1]]) m.tube(0x5b452e,x,.72,z,.045,1.44,6);
   m.box(0x56613c,0,1.44,-.72,2.2,.05,.72,0,-.32).box(0x667246,0,1.5,-.12,2.2,.05,.72,0,.18);
@@ -586,9 +593,25 @@ function flagPost() {
   m.box(0x4c5638,.62,.28,-.55,.56,.5,.5,.2).box(0x2e352a,.62,.58,-.55,.34,.12,.3,.2);
   m.tube(0x3f4a32,.95,.34,.72,.2,.62,10).tube(0x6b3a22,.55,.3,.95,.19,.56,10);
   m.tube(0x8b8d88,-1.15,1.5,-.2,.028,3,5).box(0x8b8d88,-1.15,2.7,-.2,.5,.03,.03);
-  // A plain yellow pennant.
-  m.tube(0x4d3b28,1.28,1.85,.2,.065,3.7,7);
-  for (let k=0;k<8;k++) m.box(k%2 ? 0xf2bb4c : 0xffc656,1.28+.13+k*.17,3.42-k*.01,.2+Math.sin(k*.75)*.06,.19,.56-k*.055,.04,Math.sin(k*.75+.9)*.2);
+  pennant(m,1.28,0,.2);
+  return m.geometry();
+}
+// Along both railings of a bridge, out of the way of the traffic.
+function bridgePost() {
+  const m = new Kit(), z = SITE_RADIUS-.52, y = .15;
+  for (const s of [-1,1]) for (let row=0;row<3;row++) for (let k=0;k<9-row*2;k++)
+    m.shell(SACKS[(k*3+row+s+1)%4],(k-4+row)*.62+(row%2)*.05,y+.17+row*.25,s*z,.66,.34,.4,Math.PI/2,0,8);
+  for (const [x,s] of [[-3.3,1],[3.3,-1]]) m.box(0x6a5232,x,y+.22,s*z,.62,.44,.42,.1).box(0x7c6440,x+.05,y+.56,s*z,.5,.24,.36,-.15);
+  m.tube(0x3f4a32,-3.25,y+.31,-z,.2,.62,10).tube(0x8b8d88,-3.9,y+1.5,z,.028,3,5).box(0x8b8d88,-3.9,y+2.7,z,.5,.03,.03);
+  pennant(m,3.2,y,z);
+  return m.geometry();
+}
+// What a superweapon leaves of either.
+function lostPost() {
+  const m = new Kit();
+  for (let k=0;k<15;k++) { const a = k*2.4, r = .5+Math.sqrt(k)*.48; m.shell([0x4f4838,0x3f3a2e,0x5d5542][k%3],Math.sin(a)*r,.12,Math.cos(a)*r,.6,.26,.36,a*1.7,0,8); }
+  for (let k=0;k<4;k++) m.rod(0x2c231a,k*.5-.9,.12,-.8+k*.35,k*.7-1.3,.16+k*.05,.5+k*.1,.05,5);
+  pennant(m,.3,0,.2);
   return m.geometry();
 }
 
@@ -611,8 +634,11 @@ export class Canyon {
   readonly felled: Card[] = [];
   readonly toppled: Block[] = [];
   readonly struck: Block[] = [];
+  // Fences, haystacks and the like that somebody has just seen break.
+  get smashed() { return [this.litter.smashed,this.wires?.smashed ?? []]; }
   // Shadows that go once a plant is down, or return as it grows back.
-  private readonly shades: { cards: Card[]; at: number; back?: boolean; crater?: Blast }[] = [];
+  // With `ids` only those of them that have really come back.
+  private readonly shades: { cards: Card[]; at: number; back?: boolean; crater?: Blast; ids?: number[] }[] = [];
   private readonly plan: ReturnType<typeof survey>;
   private painting: Generator<Patch, void> | null = null;
   // Work that would hold up the picture if all of it were done at once.
@@ -630,6 +656,7 @@ export class Canyon {
   readonly sea = SEA_LEVEL;
   // The surfaces of hills one can climb, for whatever is cast on them.
   readonly hills: readonly T.BufferGeometry[];
+  private berms: { part: readonly Point[]; geo: T.BufferGeometry }[] = [];
   private readonly rubble: Rubble[] = [];
   readonly litter: Litter;
   private readonly wires: Wires | null = null;
@@ -675,12 +702,13 @@ export class Canyon {
     }
     if (field.dykes.length) {
       const paint = floor.dyke();
-      for (const geo of complete(levee(field))) {
-        const bank = new T.Mesh(geo,paint);
+      this.berms = berms(field).map(part => {
+        const bank = new T.Mesh(complete(levee(field,part)),paint);
         bank.castShadow = true;
         bank.customDepthMaterial = cast;
         scene.add(bank);
-      }
+        return { part, geo:bank.geometry };
+      });
     }
     for (const [kind,{geometry,map}] of ruins) {
       const paint = weathered(map,field.biome,this.mask,this.fog), dusty = weathered(map,field.biome,this.mask,this.fog,.6);
@@ -698,16 +726,16 @@ export class Canyon {
         this.rubble.push(new Rubble(r,mesh,dusty));
       }
     }
-    const post = flagPost();
-    this.flags = field.sites.map(({x,z}) => {
-      const flag = new T.Mesh(post,material);
-      flag.position.set(x,0,z);
+    const kit = new Kit(32), finish = deckMaterial(material,this.noise,this.mask,this.fog);
+    const posts = new Map<boolean, T.BufferGeometry>();
+    this.flags = land.outposts.map(({x,z,bridge = false}) => {
+      if (!posts.has(bridge)) posts.set(bridge,bridge ? bridgePost() : flagPost());
+      const flag = new T.Mesh(posts.get(bridge)!,finish);
+      flag.position.set(x,bridge ? 0 : field.height(x,z),z);
       flag.castShadow = flag.receiveShadow = true;
-      flag.visible = false;
       scene.add(flag);
       return flag;
     });
-    const kit = new Kit(32), finish = deckMaterial(material,this.noise,this.mask,this.fog);
     for (const crossing of field.crossings) bridge(kit,crossing);
     for (const tile of kit.tiles()) {
       const deck = new T.Mesh(tile,finish);
@@ -738,14 +766,14 @@ export class Canyon {
     const {uniforms} = this.plants.mesh.material;
     if (!this.still) uniforms.clock.value = time;
     uniforms.now.value = time;
-    this.follow(time);
+    this.follow(battle,time);
     for (const heap of this.rubble) heap.update(time);
-    this.litter.update(battle);
+    this.litter.update(battle,time);
     this.wires?.update(battle,time);
     this.settle(battle,time);
+    this.tread(battle,time);
     this.clearing.update(battle,time);
     if (!this.fog.update(battle.recon,time)) return;
-    for (const flag of this.flags) flag.visible = battle.lit(flag.position);
     this.mask.needsUpdate = true;
   }
 
@@ -762,7 +790,8 @@ export class Canyon {
       if (!this.painting) {
         const i = shades.findIndex(s => s.at <= time);
         if (i < 0) break;
-        const {cards,back,crater} = shades.splice(i,1)[0];
+        const {cards:all,back,crater,ids} = shades.splice(i,1)[0], cards = ids ? all.filter((_,k) => this.plants.stands(ids[k],time)) : all;
+        if (!cards.length) continue;
         this.painting = plan.paint(crater ? plan.trim(cards,crater) : back ? plan.lay(cards) : plan.lift(cards));
       }
       const next = this.painting.next();
@@ -796,12 +825,42 @@ export class Canyon {
     }
   }
 
+  // Wheels and tracks press the grass flat and break whatever bushes and crops
+  // are in their way. It all stands up again after a while.
+  private round = 0;
+  private tread(battle: Battle, time: number) {
+    const {plants} = this, part = this.round = (this.round+1)%5;
+    for (const a of battle.actors) {
+      if (a.id%5 !== part || !a.moving || a.spec.air || !(a.spec.group > 0) || isShip(a.kind) || a.hp <= 0 || !visible(a)) continue;
+      const down: number[] = [], sin = Math.sin(a.yaw);
+      for (const i of plants.near(a.x,a.z,a.box.bound+.3)) {
+        const card = plants.cards[i], {of,kind} = card;
+        if (kind >= SOLID || card.edge || card.wild || of && !('rank' in of) || isStone(card.sprite) || !covers(a,card,.15) || !plants.stands(i,time)) continue;
+        if (kind === SMALL) {
+          if (plants.press(i,time,time+REGROWTH+i%12) && !soft(card)) this.felled.push(card);
+          continue;
+        }
+        plants.fell(i,time,sin < 0 ? -1 : 1,time+REGROWTH+i%12);
+        down.push(i);
+        this.felled.push(card);
+      }
+      this.unshade(down,time);
+    }
+  }
+  // Undergrowth that is down for a while throws no shadow in that time.
+  private unshade(ids: number[], time: number) {
+    if (!ids.length) return;
+    const cards = ids.map(i => this.plants.cards[i]);
+    this.shades.push({ cards, at:time+.6 },{ cards, ids, at:time+REGROWTH+16, back:true });
+  }
+
   // Brings the picture in line with what has been destroyed or has grown back
   // since the last frame. A match that is opened again starts out as it was.
-  private follow(time: number) {
+  private follow(battle: Battle, time: number) {
     const {land,shown} = this, key = land.version+'.'+land.hits, first = !this.seen;
     if (key === this.seen) return;
     this.seen = key;
+    let later = false;
     for (;this.craters < land.blasts.length;this.craters++) this.crater(land.blasts[this.craters],first);
     for (const g of land.gales) if (!this.blown.has(g.at)) {
       this.blown.add(g.at);
@@ -814,6 +873,7 @@ export class Canyon {
     }
     for (const b of land.blocks) {
       const was = shown[b.id];
+      if (b.crushed && !b.standing && was.standing && !first && !battle.lit(b)) { later = true; continue; }
       if (first && b.lost && b.standing) for (const i of this.owned.get(b.tree!) ?? []) this.vanish([i],-9,0);
       if (b.standing !== was.standing) {
         if (b.standing) this.revive(b,first ? b.at : time);
@@ -827,6 +887,8 @@ export class Canyon {
       was.standing = b.standing;
       was.wear = b.wear;
     }
+    // Looked at again in the next frame.
+    if (later) this.seen = 'later';
   }
 
   private vanish(list: number[], time: number, lean: number, back?: number) {
@@ -955,16 +1017,24 @@ export class Canyon {
       if (heap.ruin.patches.length || Math.hypot(heap.ruin.x-x,heap.ruin.z-z) > radius) later(heap.carve({x,z},radius));
       else heap.mesh.visible = false;
     }
-    field.mounds.forEach((m,i) => { if (Math.hypot(m.x-x,m.z-z) <= radius+m.reach+4) later(this.reshape(i,m)); });
+    land.outposts.forEach((p,i) => {
+      if (Math.hypot(p.x-x,p.z-z) > radius) return;
+      this.flags[i].geometry = lostPost();
+      this.flags[i].position.y = p.bridge ? .15 : field.height(p.x,p.z);
+    });
+    field.mounds.forEach((m,i) => { if (Math.hypot(m.x-x,m.z-z) <= radius+m.reach+4) later(this.reshape(this.hills[i],knoll(field,m))); });
+    for (const {part,geo} of this.berms) if (part.some(p => Math.hypot(p.x-x,p.z-z) <= radius+16)) later(this.reshape(geo,levee(field,part)));
   }
-  private *reshape(i: number, m: Mound) {
-    const geo = this.hills[i], fresh = yield* knoll(this.land.field,m);
+  private *reshape(geo: T.BufferGeometry, work: Generator<void, T.BufferGeometry>) {
+    const fresh = yield* work;
     geo.dispose();
     geo.copy(fresh);
   }
 
   // A shell or a missile goes off in the undergrowth.
   pound(x: number, z: number, size: number, force: number, time: number) {
+    this.litter.pound(x,z,size,force,time);
+    this.wires?.pound(x,z,size,force);
     const {plants} = this, reach = .5+size*.3, down: number[] = [];
     for (const i of plants.near(x,z,reach+.4)) {
       const card = plants.cards[i], {of,kind} = card;
@@ -976,10 +1046,10 @@ export class Canyon {
       }
       const stone = isStone(card.sprite);
       plants.fell(i,time,stone ? 2 : kind === SMALL ? 0 : card.x < x ? -1 : 1,stone ? undefined : time+REGROWTH+i%12);
-      if (stone || kind !== SMALL) down.push(i);
+      if (stone || !soft(card)) down.push(i);
       this.felled.push(card);
     }
-    if (down.length) this.shades.push({ cards:down.map(i => plants.cards[i]), at:time+.6 });
+    this.unshade(down,time);
   }
 
   dispose() {

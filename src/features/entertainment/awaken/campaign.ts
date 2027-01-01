@@ -73,13 +73,26 @@ export const nowadays = (mission: number) => Math.round(mission*(LENGTH-1)/(OLD_
 // a third larger, with nothing where it was before. The thirteenth brings
 // electricity, larger maps still and three objectives to every mission. The
 // fourteenth has mountains and hills with a shape of their own, and villages.
+// The fifteenth goes out into the countryside, and four maps that came back
+// again and again have been laid out anew.
 // A match is finished on the map and under the terms it was started on, whatever
 // has changed since.
-export const EDITION = 14;
+export const EDITION = 15;
 // The oldest edition a saved match can still be played on with.
 export const OLDEST = 13;
+// Where a mission was fought before the fifteenth edition.
+const FORMER: Partial<Record<LayoutName, LayoutName>> = { steppe2:'steppe', valleys2:'valleys', corners2:'corners', narrows2:'narrows' };
+const MOVED: Record<Faction, Readonly<Record<number, readonly [LayoutName, Biome]>>> = {
+  kc: { 0:['bend','jungle'], 3:['corners','jungle'], 4:['bastion','jungle'], 6:['delta','plains'], 12:['delta','jungle'],
+    63:['bend','jungle'], 65:['bend','jungle'], 66:['gorge','jungle'], 68:['bastion','jungle'] },
+  ld: { 5:['bend','jungle'], 7:['narrows','jungle'], 9:['trek','jungle'], 12:['delta','plains'],
+    76:['maze','jungle'], 77:['bastion','jungle'], 78:['trek','jungle'], 79:['fords','jungle'] },
+};
 export function missionOf({mission,edition = 0,faction}: { mission: number; edition?: number; faction: Faction }): MissionPlan {
-  if (edition > 7) return journeys[faction].missions[mission];
+  if (edition > 7) {
+    const plan = journeys[faction].missions[mission], [layout,biome] = edition > 14 ? [] : MOVED[faction][mission] ?? [FORMER[plan.layout],plan.biome];
+    return layout ? { ...plan, layout, biome:biome! } : plan;
+  }
   const later = edition > 3, [name,layout,aim,style,biome] = later ? trails[faction][mission] : oldRow(mission,edition);
   let goal = edition === 4 ? oldRow(mission,edition)[2] : aim;
   // Crates used to be scattered all over the map, all of the same kind.

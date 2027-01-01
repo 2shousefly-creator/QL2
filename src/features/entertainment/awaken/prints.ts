@@ -3,7 +3,7 @@ import { clamp, isShip, stature, type Kind } from './arsenal';
 import { STEP, alive, type Battle } from './battle';
 import { glsl, type Rgb } from './biomes';
 import type { Biome, Field } from './fields';
-import { DEPTH, EXTENT, fogFragment, fogVertex, type Shared } from './terrain';
+import { DEPTH, EXTENT, OVER, fogFragment, fogVertex, type Shared } from './terrain';
 
 // Where vehicles and men have been: ruts of tracks and tyres and the prints of
 // boots, in snow, in sand and in the mud along the water and on bare earth.
@@ -77,7 +77,7 @@ export class Prints {
     this.geo.instanceCount = 0;
     const mat = new T.ShaderMaterial({
       defines:{ ...this.open ? { OPEN:'' } : {}, ...biome === 'snow' ? { SNOW:'' } : {} },
-      transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
+      transparent:true, depthWrite:false, ...OVER, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
       uniforms:{ ...shared, guide:{ value:guide }, now:this.now },
       vertexShader: fogVertex + `
         attribute vec4 from, to, made;
@@ -116,6 +116,8 @@ export class Prints {
             float bare=texture2D(guide,vec2(mapXZ.x/${(EXTENT*2).toFixed(1)}+.5,.5-mapXZ.y/${(DEPTH*2).toFixed(1)})).r;
             k=max(k,smoothstep(.42,.72,bare+(grit.r-.5)*.4)*.7);
           #endif
+          float rice=smoothstep(1.2,1.8,k);
+          k=min(k,1.);
           if(k<.02) discard;
           // Depth of the print and height of its rim, and how the ground falls
           // across and along it.
@@ -153,7 +155,14 @@ export class Prints {
           float wear=left*(.72+.56*grit.b)*k, low=min(1.,deep*wear*1.1), high=rim*wear*(.35+.65*grit.r);
           vec3 c=mix(${glsl(high)},${glsl(low)}*(.86+.3*grit.r),low/max(low+high,.001))*light;
           // Only as long as somebody sees the place.
-          float cover=min(1.,low+high*.7)*${hide.toFixed(2)}*smoothstep(.4,.95,veil(vec3(1.)).g);
+          float cover=min(1.,low+high*.7)*${hide.toFixed(2)};
+          if(rice>0.) {
+            // Stalks lie flat on both sides of the rut and show their pale undersides.
+            float lane=smoothstep(1.5,.95,abs(u)+(grit.g-.5)*.5)*left*(mold.w<1.5 ? .78 : .5);
+            c=mix(c,mix(vec3(.44,.4,.16),vec3(.12,.09,.04),low*.6)*(.7+.6*grit.b)*light,rice);
+            cover=mix(cover,max(cover*.8,lane),rice);
+          }
+          cover*=smoothstep(.4,.95,veil(vec3(1.)).g);
           if(cover<.008) discard;
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
@@ -169,7 +178,9 @@ export class Prints {
 
   // How well the ground takes a print, not counting bare earth.
   yields(x: number, z: number) {
-    const {field} = this;
+    const {field} = this, {soil} = field;
+    // Rice is pressed into the mud it grows in, which 2 stands for.
+    if (soil && soil.depth(x,z) > .15) return 2;
     if (!field.wet) return this.open ? 1 : 0;
     const bank = field.bank(x,z);
     if (bank < .25) return -1;

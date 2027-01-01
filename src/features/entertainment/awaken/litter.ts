@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { X, Z, dist2, type Point } from './arsenal';
+import { X, Z, covers, dist2, isShip, type Point } from './arsenal';
 import type { Battle } from './battle';
+import { arrival, FIRM } from './gale';
 import type { Landscape } from './landscape';
 import { Kit, seed } from './mesh';
 import { SIN, type View } from './view';
@@ -12,7 +13,7 @@ import { SIN, type View } from './view';
 // fire are what stands out. None of it is in anybody's way: it lies closer to
 // the rock than any hull can come.
 const RUST = 0x7c4a2d, SCALE = 0x5e3a28, OLIVE = 0x5c6644, BLUE = 0x4b5c66, TYRE = 0x57534e, TREAD = 0x47433f, SACK = 0x948663, SACK2 = 0x837654, PLANK = 0x8d7046, PALE = 0xa3845a, CONCRETE = 0x9b968b, SOOT = 0x34302d, IRON = 0x55524d, DARKER = 0x6b5433;
-const TAU = Math.PI*2;
+const TAU = Math.PI*2, NONE = new T.Matrix4().makeScale(0,0,0), AXIS = new T.Vector3(), TIP = new T.Quaternion();
 
 const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: Kit) => void }[] = [
   // Oil drums, one of them lying on its side.
@@ -68,7 +69,7 @@ const shapes: readonly { reach: number; rare?: true; apart?: number; build: (m: 
   } },
 ];
 // Along the fields and the beach: a length of fence, a haystack, a well and
-// a jetty. A fence breaks under the first vehicle that drives through.
+// a jetty. What breaks, and how, is in FATES.
 const LOG = 0x6b5236, LOG2 = 0x7f6444, HAY = 0xb99a55, HAY2 = 0x9c7f42;
 export const RAIL = 2.6;
 const farmyard = {
@@ -97,28 +98,56 @@ const farmyard = {
 } as const;
 type Yard = keyof typeof farmyard;
 
+// What becomes of a thing once somebody has driven into it, or a round has gone
+// off next to it: how much is left of its height and width, how far it tips over,
+// how dark it gets and how long that takes.
+type Fate = { high: number; wide: number; tip: number; dark: number; seconds: number; of: Debris };
+export type Debris = 'rail' | 'hay' | 'stones' | 'drums' | 'tyres' | 'planks' | 'sacks' | 'pole';
+type Kind = Yard | 'drums' | 'reel' | 'tyres' | 'sacks' | 'barrier' | 'truck';
+const ORDER: readonly Kind[] = ['drums','reel','tyres','sacks','barrier','truck'];
+const FATES: Partial<Record<Kind, { under?: Fate; fire?: Fate }>> = {
+  fence: { under:{ high:1, wide:1, tip:1.44, dark:1, seconds:.34, of:'rail' }, fire:{ high:1, wide:1, tip:1.47, dark:.62, seconds:.3, of:'rail' } },
+  stack: { under:{ high:.13, wide:1.5, tip:.03, dark:.94, seconds:.4, of:'hay' }, fire:{ high:.14, wide:1.12, tip:.06, dark:.2, seconds:9, of:'hay' } },
+  well: { under:{ high:.3, wide:1.16, tip:.2, dark:.86, seconds:.4, of:'stones' }, fire:{ high:.34, wide:1.16, tip:.2, dark:.7, seconds:.4, of:'stones' } },
+  drums: { fire:{ high:.86, wide:1.04, tip:1.2, dark:.3, seconds:.4, of:'drums' } },
+  reel: { fire:{ high:.5, wide:1.1, tip:.35, dark:.5, seconds:.35, of:'planks' } },
+  tyres: { fire:{ high:.62, wide:1.16, tip:.5, dark:.45, seconds:.4, of:'tyres' } },
+  sacks: { fire:{ high:.42, wide:1.18, tip:.08, dark:.8, seconds:.3, of:'sacks' } },
+};
+// Somebody saw it happen. `by` is 0 for people on foot, 1 for a vehicle and 2
+// for a round that went off.
+export type Smash = Point & { of: Debris; yaw: number; by: 0 | 1 | 2 };
+type Spot = Point & { turn: number; size: number };
+type Fall = { lot: Lot; i: number; fate: Fate | null; yaw: number; by: 0 | 1 | 2; at: number; seen: number; dark: number };
+
 // All things of one kind. They lie all over the map, but only those in the
 // picture are handed on, which spares a frame tens of thousands of triangles
 // and as many again for their shadows.
-class Lot<P extends Point = Point> {
+class Lot {
   private readonly place: Float32Array;
   private readonly tint: Float32Array;
+  // Once it is down, and how much of what it takes it has had.
+  readonly done: Uint8Array;
+  readonly wear: Float32Array;
   private shown: string | null = null;
   private x = Infinity;
   private z = 0;
   private wide = 0;
-  constructor(readonly mesh: T.InstancedMesh, readonly spots: P[], readonly soft?: Uint8Array) {
+  constructor(readonly mesh: T.InstancedMesh, readonly spots: readonly Spot[], readonly kind: Kind) {
     this.place = mesh.instanceMatrix.array.slice() as Float32Array;
     this.tint = mesh.instanceColor!.array.slice() as Float32Array;
+    this.done = new Uint8Array(spots.length);
+    this.wear = new Float32Array(spots.length);
     mesh.frustumCulled = false;
   }
   move(i: number, m: T.Matrix4) { m.toArray(this.place,i*16); this.shown = null; this.x = Infinity; }
+  shade(i: number, from: number, to: number) { for (let k=0;k<3;k++) this.tint[i*3+k] *= to/from; }
   show(x: number, z: number, wide: number, deep: number) {
     // Looked through again once the view has moved a little.
     if (Math.abs(x-this.x) < 1 && Math.abs(z-this.z) < 1 && Math.abs(wide-this.wide) < 1) return;
     this.x = x; this.z = z; this.wide = wide;
     const {mesh,spots} = this, list: number[] = [];
-    spots.forEach((p,i) => { if (Math.abs(p.x-x) < wide && Math.abs(p.z-z) < deep) list.push(i); });
+    spots.forEach((p,i) => { if (this.done[i] !== 2 && Math.abs(p.x-x) < wide && Math.abs(p.z-z) < deep) list.push(i); });
     const key = list.join();
     if (key === this.shown) return;
     this.shown = key;
@@ -133,9 +162,16 @@ class Lot<P extends Point = Point> {
 }
 
 export class Litter {
-  private readonly rails: Lot<Point & { turn: number }> | null = null;
-  private readonly heaps: Lot[] = [];
+  private readonly lots: Lot[] = [];
+  // What can break, by squares of four metres.
+  private readonly squares = new Map<number, [Lot, number][]>();
+  // On their way down, and those that nobody has seen going yet.
+  private falls: Fall[] = [];
+  // For whoever draws and sounds the breaking.
+  readonly smashed: Smash[] = [];
   private seen = 0;
+  private waves = 0;
+  private readonly o = new T.Object3D();
 
   constructor(scene: T.Scene, material: T.Material, private land: Landscape) {
     const {field} = land, rand = seed(2203+field.seed), o = new T.Object3D(), tint = new T.Color(), taken: Point[] = [];
@@ -198,20 +234,20 @@ export class Litter {
       if (!spots.length) continue;
       const kit = new Kit();
       farmyard[kind](kit);
-      const mesh = new T.InstancedMesh(kit.geometry(),material,spots.length);
+      const mesh = new T.InstancedMesh(kit.geometry(),material,spots.length), sized: Spot[] = [];
       spots.forEach((p,k) => {
+        const size = kind === 'stack' ? .85+rand()*.35 : 1;
+        sized.push({ ...p, size });
         o.position.set(p.x,.02,p.z);
         o.rotation.set(0,p.turn,0);
-        o.scale.setScalar(kind === 'stack' ? .85+rand()*.35 : 1);
+        o.scale.setScalar(size);
         o.updateMatrix();
         mesh.setMatrixAt(k,o.matrix);
         mesh.setColorAt(k,tint.setScalar(.8+rand()*.3));
       });
       mesh.castShadow = mesh.receiveShadow = true;
       scene.add(mesh);
-      if (kind === 'pier') this.heaps.push(new Lot(mesh,spots));
-      else if (kind === 'fence') this.rails = new Lot(mesh,spots,new Uint8Array(spots.length));
-      else this.heaps.push(new Lot(mesh,spots,new Uint8Array(spots.length)));
+      this.add(new Lot(mesh,sized,kind));
     }
     lots.forEach(({spots,turns,sizes,shades},i) => {
       if (!spots.length) return;
@@ -228,48 +264,112 @@ export class Litter {
       });
       mesh.castShadow = mesh.receiveShadow = true;
       scene.add(mesh);
-      this.heaps.push(new Lot(mesh,spots));
+      this.add(new Lot(mesh,spots.map((p,k) => ({ ...p, turn:turns[k], size:sizes[k] })),ORDER[i]));
     });
   }
 
-  // A few of the fences are looked at in every frame. Whoever has tracks or
-  // wheels goes straight through, and a building takes their place for good.
+  private static square(x: number, z: number) { return Math.floor(x/4)*1000+Math.floor(z/4); }
+  private add(lot: Lot) {
+    this.lots.push(lot);
+    if (!FATES[lot.kind]) return;
+    lot.spots.forEach((p,i) => {
+      const key = Litter.square(p.x,p.z), list = this.squares.get(key);
+      if (list) list.push([lot,i]); else this.squares.set(key,[[lot,i]]);
+    });
+  }
+  private *near(x: number, z: number, reach: number) {
+    for (let u=Math.floor((x-reach)/4);u<=Math.floor((x+reach)/4);u++) for (let v=Math.floor((z-reach)/4);v<=Math.floor((z+reach)/4);v++)
+      for (const one of this.squares.get(u*1000+v) ?? []) if (!one[0].done[one[1]]) yield one;
+  }
+  private take(lot: Lot, i: number, fate: Fate | null, yaw: number, by: 0 | 1 | 2, at: number) {
+    lot.done[i] = 1;
+    this.falls.push({ lot, i, fate, yaw, by, at, seen:-1, dark:1 });
+  }
+
+  // Whoever has tracks or wheels goes straight through a fence, a haystack or a
+  // well. People push a fence over and walk round the rest. A building takes the
+  // place of all of it for good. Half of them are looked at in every frame.
   private turn = 0;
-  private trample(b: Battle) {
-    const o = new T.Object3D();
-    const part = this.turn = (this.turn+1)%12;
-    const near = b.actors.filter(a => !a.spec.air && (a.spec.size || a.spec.group > 0 && a.spec.speed) && a.hp > 0);
-    for (const lot of [...this.rails ? [this.rails] : [],...this.heaps]) for (let i=part;lot.soft && i<lot.spots.length;i+=12) {
-      const {soft} = lot;
-      if (soft[i] === 2) continue;
-      const p: Point & { turn?: number } = lot.spots[i], fence = lot === this.rails;
-      for (const a of near) {
-        const gap = a.spec.size ? a.radius+.5 : a.radius+.55;
-        if (Math.abs(a.x-p.x) > gap || Math.abs(a.z-p.z) > gap || !a.spec.size && (soft[i] || !fence)) continue;
-        soft[i] = a.spec.size ? 2 : 1;
-        o.position.set(p.x+Math.sin(a.yaw)*.5,a.spec.size ? -9 : .05,p.z+Math.cos(a.yaw)*.5);
-        o.rotation.set(1.42*(Math.cos(a.yaw-(p.turn ?? 0)) < 0 ? -1 : 1),(p.turn ?? 0)+(i%5-2)*.12,0,'YXZ');
-        o.updateMatrix();
-        lot.move(i,o.matrix);
-        break;
+  private trample(b: Battle, time: number) {
+    const part = this.turn ^= 1;
+    for (const a of b.actors) {
+      const {spec} = a, man = !spec.size && spec.group === 0;
+      if ((a.id&1) !== part || spec.air || a.hp <= 0 || isShip(a.kind) || a.rope || !spec.size && (!spec.speed || !a.moving)) continue;
+      // An enemy nobody has noticed climbs over without a sound.
+      if (a.hidden && a.side) continue;
+      const r = spec.size ? a.radius+.5 : a.box.bound;
+      for (const [lot,i] of this.near(a.x,a.z,r+RAIL/2)) {
+        const p = lot.spots[i], fence = lot.kind === 'fence', fate = FATES[lot.kind]!.under;
+        if (spec.size) { if (Math.abs(a.x-p.x) < r && Math.abs(a.z-p.z) < r) this.take(lot,i,null,0,1,time); continue; }
+        if (!fate || man && !fence) continue;
+        const sin = Math.sin(p.turn), cos = Math.cos(p.turn);
+        // Five points along the rails.
+        const hit = fence ? [0,-.42,.42,-.22,.22].some(t => covers(a,{ x:p.x+cos*t*RAIL, z:p.z-sin*t*RAIL },man ? .1 : .05)) : covers(a,p,p.size*.45);
+        if (hit) this.take(lot,i,fate,a.yaw,man ? 0 : 1,time);
       }
     }
   }
+  // A round goes off. Light things are blown over, straw and oil catch fire.
+  pound(x: number, z: number, size: number, force: number, time: number) {
+    const reach = .7+size*.42;
+    for (const [lot,i] of this.near(x,z,reach+1.3)) {
+      const p = lot.spots[i], {fire} = FATES[lot.kind]!, d = Math.sqrt(dist2(p,{x,z}));
+      if (!fire || d > reach+(lot.kind === 'fence' ? 1 : .5) || (lot.wear[i] += force*(lot.kind === 'fence' ? 2 : 1)) < .999) continue;
+      this.take(lot,i,fire,Math.atan2(p.x-x,p.z-z),2,time);
+    }
+  }
 
-  // Nothing of it is left where a superweapon has struck.
-  update(b: Battle) {
-    this.trample(b);
-    const {blasts} = this.land, none = new T.Matrix4().makeScale(0,0,0);
-    if (this.seen === blasts.length) return;
-    this.seen = blasts.length;
-    for (const lot of [...this.heaps,...this.rails ? [this.rails] : []])
-      lot.spots.forEach((p,i) => { if (blasts.some(b => dist2(b,p) < (b.radius*1.2)**2)) lot.move(i,none); });
+  update(b: Battle, time: number) {
+    this.trample(b,time);
+    const {blasts,gales} = this.land;
+    // Nothing of it is left where a superweapon has struck.
+    if (this.seen !== blasts.length) {
+      this.seen = blasts.length;
+      for (const lot of this.lots) lot.spots.forEach((p,i) => { if (lot.done[i] !== 2 && blasts.some(q => dist2(q,p) < (q.radius*1.2)**2)) { lot.done[i] = 2; lot.move(i,NONE); } });
+    }
+    // Further out the wall of air lays the rest flat as it arrives.
+    for (const g of gales) if (g.at > this.waves) {
+      this.waves = g.at;
+      for (const lot of this.lots) lot.spots.forEach((p,i) => {
+        const d = Math.sqrt(dist2(p,g)), fate = FATES[lot.kind]?.under ?? FATES[lot.kind]?.fire;
+        if (!lot.done[i] && fate && d < g.radius*(FIRM+.6)) this.take(lot,i,fate,Math.atan2(p.x-g.x,p.z-g.z),1,g.at+arrival(g.radius,d));
+      });
+    }
+    if (!this.falls.length) return;
+    this.falls = this.falls.filter(f => {
+      const {lot,i,fate,yaw,by,at} = f, p = lot.spots[i];
+      if (lot.done[i] === 2) return false;
+      // What happens in the fog is only found out later, and then it lies there.
+      if (f.seen < 0) {
+        if (time < at || !b.lit(p)) return true;
+        f.seen = time-at < .5 ? time : time-99;
+        if (f.seen === time && fate) this.smashed.push({ x:p.x, z:p.z, of:fate.of, yaw, by });
+        if (!fate) { lot.done[i] = 2; lot.move(i,NONE); return false; }
+      }
+      const long = fate!.seconds*(by ? 1 : 1.9), t = Math.min(1,(time-f.seen)/long);
+      this.pose(lot,i,fate!,yaw,t,by);
+      const dark = 1+(fate!.dark-1)*t;
+      lot.shade(i,f.dark,dark);
+      f.dark = dark;
+      return t < 1;
+    });
+  }
+  // Tips over the way it was pushed, faster and faster, and comes to rest.
+  private pose(lot: Lot, i: number, fate: Fate, yaw: number, t: number, by: 0 | 1 | 2) {
+    const {o} = this, p = lot.spots[i], k = fate.seconds > 2 ? t : t*t, fence = lot.kind === 'fence';
+    // A fence can only fall to one side or the other.
+    const way = fence ? p.turn+(Math.cos(yaw-p.turn) < 0 ? Math.PI : 0) : yaw, slide = fence && by ? .45*k : 0;
+    o.position.set(p.x+Math.sin(yaw)*slide,.02+(fence ? .03*k : 0),p.z+Math.cos(yaw)*slide);
+    o.scale.set(p.size*(1+(fate.wide-1)*k),p.size*(1+(fate.high-1)*k),p.size*(1+(fate.wide-1)*k));
+    TIP.setFromAxisAngle(AXIS.set(Math.cos(way),0,-Math.sin(way)),(fate.tip+(i%5-2)*.02)*k*(by || !fence ? 1 : .94));
+    o.quaternion.setFromAxisAngle(AXIS.set(0,1,0),p.turn+(by ? (i%5-2)*.1*k : 0)).premultiply(TIP);
+    o.updateMatrix();
+    lot.move(i,o.matrix);
   }
 
   // With a margin for the longest piece and its shadow.
   show(v: View) {
     const wide = v.width/v.scale/2+10, deep = v.height/v.scale/2/SIN+14;
-    this.rails?.show(v.x,v.z,wide,deep);
-    for (const lot of this.heaps) lot.show(v.x,v.z,wide,deep);
+    for (const lot of this.lots) lot.show(v.x,v.z,wide,deep);
   }
 }

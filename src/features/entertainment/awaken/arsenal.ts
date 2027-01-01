@@ -549,6 +549,13 @@ export const LAUNCH_TIME = 5;
 export const NOSE = 9.1, BELLS = .86;
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 export const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+// A hull that points somewhere. Its box is given as half its width and length.
+export type Hull = Point & { yaw: number; box: { width: number; length: number; bound: number } };
+// Whether a point lies under it, or that close to it.
+export const covers = (a: Hull, p: Point, gap = 0) => {
+  const sin = Math.sin(a.yaw), cos = Math.cos(a.yaw), dx = p.x-a.x, dz = p.z-a.z;
+  return Math.abs(dx*cos-dz*sin) < a.box.width+gap && Math.abs(dx*sin+dz*cos) < a.box.length+gap;
+};
 export const heading = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
 export const shortTurn = (delta: number) => Math.atan2(Math.sin(delta), Math.cos(delta));
 // What is left of something: 9s, 32s, 1:05.

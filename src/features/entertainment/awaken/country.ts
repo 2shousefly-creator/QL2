@@ -105,6 +105,11 @@ export class Soil {
   }
   barred(x: number, z: number) { return this.read(this.taken,x,z) ?? 0; }
   depth(x: number, z: number) { return this.read(this.gap,x,z) ?? -FAR; }
+  // Inside a field that stands under water.
+  flooded(x: number, z: number) {
+    const i = Math.floor(x+X), j = Math.floor(z+Z), k = j*W+i;
+    return i >= 0 && j >= 0 && i < W && j < H && this.gap[k] > 0 && this.tracts[this.tract[k] >> 1]?.crop === PADDY;
+  }
   brook(x: number, z: number) { return this.read(this.ditch,x,z) ?? FAR; }
 }
 

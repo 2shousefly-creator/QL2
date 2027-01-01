@@ -1,17 +1,19 @@
 import * as T from 'three';
-import { dist2, type Point } from './arsenal';
+import { covers, dist2, type Point } from './arsenal';
 import type { Battle } from './battle';
 import { arrival, FIRM } from './gale';
 import type { Landscape } from './landscape';
+import type { Smash } from './litter';
 import { Kit } from './mesh';
 
 // A line of wooden power poles along the main road, a few of them leaning. It is
 // scenery: it stops nobody and no round. Whatever has tracks or wheels knocks
-// down the pole it drives into, and the wires come down with it.
+// down the pole it drives into, and so does a shell that goes off at its foot.
+// The wires come down with it.
 const HIGH = 4.4, APART = 13, SAG = 1.1, FALL = .9;
 type Pole = Point & { turn: number; lean: number;
   // Which way it went over, and when that was seen.
-  way?: number; at?: number; gone?: boolean };
+  way?: number; at?: number; gone?: boolean; wear?: number; shoved?: boolean };
 
 const post = () => {
   const m = new Kit();
@@ -37,6 +39,8 @@ export class Wires {
   // The two poles that each length of wire hangs between.
   private readonly spans: (readonly [Pole, Pole])[] = [];
   private readonly moving = new Set<Pole>();
+  // For whoever draws and sounds the breaking.
+  readonly smashed: Smash[] = [];
   private blasts = 0;
   private turn = 0;
   private readonly o = new T.Object3D();
@@ -84,7 +88,7 @@ export class Wires {
     o.rotation.set(0,pole.turn,pole.lean,'YXZ');
     o.scale.setScalar(1);
     if (at != null && way != null) {
-      const t = Math.min(1,Math.max(0,(time-at)/FALL));
+      const t = Math.min(1,Math.max(0,(time-at)/(pole.shoved ? FALL*.6 : FALL)));
       o.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(this.tip.set(Math.cos(way),0,-Math.sin(way)),1.5*t*t));
     }
     o.updateMatrix();
@@ -111,6 +115,13 @@ export class Wires {
     lines.instanceMatrix.needsUpdate = true;
   }
 
+  pound(x: number, z: number, size: number, force: number) {
+    for (const p of this.poles) {
+      if (p.way != null || p.gone || Math.hypot(p.x-x,p.z-z) > .8+size*.5 || (p.wear = (p.wear ?? 0)+force) < .999) continue;
+      p.way = Math.atan2(p.x-x,p.z-z);
+    }
+  }
+
   update(b: Battle, time: number) {
     if (!this.posts) return;
     const {poles,moving,land} = this;
@@ -124,21 +135,23 @@ export class Wires {
     }
     this.blasts = land.blasts.length;
     // A few of them are looked at in every frame.
-    const part = this.turn = (this.turn+1)%6;
-    for (let i=part;i<poles.length;i+=6) {
+    const part = this.turn = (this.turn+1)%3;
+    for (let i=part;i<poles.length;i+=3) {
       const p = poles[i];
       if (p.gone) continue;
       if (p.way == null) for (const a of b.actors) {
         if (a.spec.air || a.hp <= 0 || !a.spec.size && !(a.spec.group > 0 && a.spec.speed)) continue;
-        const gap = a.radius+(a.spec.size ? .7 : .3);
-        if (Math.abs(a.x-p.x) > gap || Math.abs(a.z-p.z) > gap) continue;
+        const gap = a.spec.size ? a.radius+.7 : a.box.bound+.4;
+        if (Math.abs(a.x-p.x) > gap || Math.abs(a.z-p.z) > gap || !a.spec.size && !covers(a,p,.3)) continue;
         p.way = a.spec.size ? Math.atan2(p.x-a.x,p.z-a.z) : a.yaw;
+        p.shoved = !a.spec.size;
         break;
       }
       // What happens in the fog is only seen later, and then it lies there.
       if (p.way == null || p.at != null || !b.lit(p)) continue;
       p.at = time;
       moving.add(p);
+      this.smashed.push({ x:p.x, z:p.z, of:'pole', yaw:p.way, by:1 });
     }
     for (const p of moving) { changed = true; if (time > p.at!+FALL+.1) moving.delete(p); }
     if (changed) this.place(time);

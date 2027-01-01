@@ -1,5 +1,6 @@
 import type { Impact } from './battle';
 import { Ambience, type LandName, type Source } from './ambience';
+import type { Debris } from './litter';
 
 // Length, pitch, level, noise, how fast the noise is damped (low = deep
 // rumble) and how quickly the sound fades.
@@ -113,6 +114,15 @@ export class AudioBus {
   crash(kind: string, large: boolean, pan: number) {
     this.play(kind === 'tree' || !large ? 'crack' : 'rubble',pan,large ? 1.3 : .8);
     if (large) this.play('thud',pan,.9);
+  }
+  // Somebody breaks through a fence, a shell sets straw alight.
+  smash(of: Debris, by: 0 | 1 | 2, pan: number) {
+    const loud = by ? 1 : .5;
+    if (of === 'rail' || of === 'planks') this.play('crack',pan,.5*loud,1.25+Math.random()*.3);
+    else if (of === 'pole') { this.play('crack',pan,.9,.8); this.play('thud',pan,.6,0,.8); }
+    else if (of === 'stones' || of === 'sacks') this.play('rubble',pan,.55);
+    else if (of === 'drums') this.play('blast',pan,.6,1.2);
+    else if (of === 'hay') this.play('crack',pan,.22,.6);
   }
   combat(e: Impact, pan: number) {
     const {gun} = e, light = gun === 'burst';

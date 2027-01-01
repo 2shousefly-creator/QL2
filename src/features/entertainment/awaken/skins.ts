@@ -299,18 +299,20 @@ export async function loadSkins(progress: (done: number) => void): Promise<Skins
 // Ruins stand still and look the same to everybody, so they are plain meshes.
 // Only the kinds on the next map are fetched, once each.
 export type Ruins = Map<RuinKind, { geometry: T.BufferGeometry; map: T.Texture }>;
-const wrecked = new Map<RuinKind, Promise<{ geometry: T.BufferGeometry; map: T.Texture }>>();
-async function fetchRuin(kind: RuinKind) {
+const wrecked = new Map<string, Promise<{ geometry: T.BufferGeometry; map: T.Texture }>>();
+// The countryside has houses, sheds and walls of its own.
+const RURAL: ReadonlySet<RuinKind> = new Set<RuinKind>(['house','shed','wall']);
+async function fetchRuin(kind: RuinKind, rural: boolean) {
   loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (let attempt = 0; ; attempt++) {
     try {
-      const [{ scene }, light] = await Promise.all([loader.loadAsync(FOLDER + 'ruin-' + kind + '.glb' + ART),leaner()]);
+      const [{ scene }, light] = await Promise.all([loader.loadAsync((rural ? '/games/awaken/que/' : FOLDER) + 'ruin-' + kind + '.glb' + ART),leaner()]);
       scene.updateMatrixWorld(true);
       let geometry: T.BufferGeometry | null = null, map: T.Texture | null = null;
       scene.traverse(node => {
         if (!(node instanceof T.Mesh) || node.name === 'low') return;
         const whole = unpack(node);
-        geometry = field(whole,whole.index!,light('ruin-' + kind,node.name,whole.getAttribute('position').count));
+        geometry = field(whole,whole.index!,light((rural ? 'que-' : 'ruin-') + kind,node.name,whole.getAttribute('position').count));
         map = (node.material as T.MeshStandardMaterial).map;
         node.geometry.dispose();
       });
@@ -328,10 +330,11 @@ export async function loadRuins(field: Field): Promise<Ruins> {
   const kinds = RUIN_KINDS.filter(kind => field.ruins.some(r => r.kind === kind));
   try {
     return new Map(await Promise.all(kinds.map(async kind => {
-      let load = wrecked.get(kind);
+      const rural = field.biome === 'que' && RURAL.has(kind), name = (rural ? 'que-' : '')+kind;
+      let load = wrecked.get(name);
       if (!load) {
-        wrecked.set(kind, load = fetchRuin(kind));
-        load.catch(() => wrecked.delete(kind));
+        wrecked.set(name, load = fetchRuin(kind,rural));
+        load.catch(() => wrecked.delete(name));
       }
       return [kind, await load] as const;
     })));

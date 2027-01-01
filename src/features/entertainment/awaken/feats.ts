@@ -99,7 +99,7 @@ function aces(units: readonly Unit[], level: number) {
 }
 const chosen = new Map<string, readonly [Feat, Feat]>();
 export function featsOf(m: MissionPlan) {
-  const key = m.seed+m.name;
+  const key = m.seed+m.name+m.layout;
   let pair = chosen.get(key);
   if (!pair) chosen.set(key,pair = choose(m));
   return pair;

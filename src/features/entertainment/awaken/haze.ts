@@ -27,8 +27,10 @@ export class Haze {
   // From 1 on sand, snow and bare earth down to hardly anything on grass.
   private loose(p: Point) {
     const {biome,homes} = this.field, soft = this.prints.yields(p.x,p.z);
-    if (soft < 0) return 0;
+    if (soft < 0 || this.field.boggy(p.x,p.z)) return 0;
     if (biome === 'desert' || biome === 'snow') return 1;
+    // Nothing but leaves in a field.
+    if (soft > 1) return .06;
     return this.worn.has(Haze.key(p)) || homes.some(h => (h.x-p.x)**2+(h.z-p.z)**2 < 400) ? .85 : Math.max(.12,soft*.5);
   }
 
@@ -41,6 +43,8 @@ export class Haze {
       const pace = Math.hypot(a.x-a.oldX,a.z-a.oldZ)/STEP;
       if (!rotor && pace < .5) continue;
       moving++;
+      if (!rotor && this.field.boggy(a.x,a.z) && rand() < dt*(2+pace*2.6)*this.share*vfx.dust)
+        vfx.splatter(a.x-Math.sin(a.yaw)*a.box.bound*.55,a.z-Math.cos(a.yaw)*a.box.bound*.55,a.yaw,size(a)*(.6+.3*a.box.bound));
       const loose = this.loose(a), fit = size(a);
       let due = (this.due.get(a.id) ?? rand())+(rotor ? 16 : 3.6+pace*1.8)*loose*this.share*vfx.dust*Math.min(dt,.1);
       for (;due >= 1;due--) {

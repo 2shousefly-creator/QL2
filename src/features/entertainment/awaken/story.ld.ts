@@ -59,8 +59,8 @@ me: Ghi đi.
 
 # 6 Đôi Mắt Đi Trước
 leo: Em xin đi đầu bằng xe JLTV ạ! Mắt nó tinh hơn mắt em.
-me: Nó thấy được người ngụy trang trong vòng năm ô rưỡi. Ở rừng này thì cái đó đáng giá hơn cả pháo.
-leo: Nhưng giáp nó mỏng như hộp thiếc.
+me: Nó thấy được người ngụy trang trong vòng năm ô rưỡi. Ở xứ toàn bờ tre với bụi chuối thì cái đó đáng giá hơn cả pháo.
+leo: Nhưng giáp nó mỏng như hộp thiếc. Xe xuống ruộng nước còn chậm mất một phần năm.
 me: Vậy nên em thấy thì báo, để xe khác bắn. Đừng làm anh hùng.
 leo: Rõ. Làm người nhìn thấy trước thôi.
 --
@@ -78,11 +78,11 @@ me: Leo, báo cáo ghi mười sáu thùng, kho nhận mười lăm.
 leo: Một thùng bị thất lạc ạ. Gần rặng tre.
 me: Ừ. Rừng rậm mà. Dễ lạc lắm.
 
-# 8 Người Lính Rừng
+# 8 Người Lính Trong Vườn Dừa
 leo: Dân làng chịu đi rồi. Có bà cụ hỏi em bao nhiêu tuổi, rồi cho em củ khoai.
 me: Ngon không?
-leo: Ngon ạ. Còn nóng.
-iris: Hai bên đường có lính địch. Họ thấy đoàn xe. Họ chưa nổ súng.
+leo: Ngon ạ. Còn nóng. Bà khóa cửa rồi dặn em: lúa chín thì báo bà về gặt.
+iris: Trong vườn dừa có lính địch. Họ thấy đoàn xe. Họ chưa nổ súng.
 me: Vậy mình đánh những ai chặn đường. Còn ai đứng yên thì để họ yên.
 --
 iris: Phân tích: bốn mươi ba lính địch đã có cơ hội bắn vào đoàn xe. Không ai bắn.
@@ -100,7 +100,7 @@ iris: Vậy lệnh phóng không xuất phát từ nút bấm. Tôi cần thêm 
 me: Tôi cũng vậy.
 
 # 10 Bữa Cơm Bỏ Dở
-leo: Nhà này người ta vừa chạy. Cơm còn bốc khói. Tám cái chén.
+leo: Nhà này người ta vừa chạy. Cơm còn bốc khói. Tám cái chén. Ngoài sân lúa còn phơi.
 me: Đừng đụng vào gì cả.
 iris: Hai trung đoàn địch đang khép vòng vây. Đường ra chỉ còn một.
 me: Mười đơn vị, đi hết. Leo, em khép cửa nhà lại đi.
@@ -128,11 +128,11 @@ brandt: Đúng. Chó chăn cừu có hai khẩu pháo.
 --
 brandt: Đèn vẫn sáng, cà phê vẫn nóng. Đây là một ngày tốt.
 
-# 13 Cầu Phao
-brandt: Cây cầu phao này chở mọi thứ: đạn, dầu, thư nhà.
-me: Căn cứ địch nằm bên kia, ngày nào cũng nã vào.
+# 13 Cầu Qua Làng
+brandt: Mấy cây cầu này chở mọi thứ: đạn, dầu, thư nhà.
+me: Căn cứ địch nằm bên kia làng, ngày nào cũng nã vào.
 brandt: Hôm qua trúng xe thư. Một nghìn lá thư ướt hết. Lính tôi phơi thư trên nòng pháo.
-me: Vậy hôm nay mình đi đòi bưu phí.
+me: Vậy hôm nay mình đi đòi bưu phí. Dặn lính đi đường đất, đừng cắt ngang ruộng người ta.
 --
 brandt: Thư khô rồi. Có một lá không ghi người nhận, chỉ ghi "Bố nhớ ăn rau."
 me: Của ai vậy?
@@ -802,12 +802,12 @@ me: Có. Cần bao nhiêu?
 thao*: ...Ủa? Liên Đoàn hả? Thôi kệ. Bốn thùng.
 
 # 77 Bữa Cơm Chung
-thao*: Tám người, bốn của em, bốn của anh chị. Họ khiêng nhau suốt ba ngày rồi.
+thao*: Tám người, bốn của em, bốn của anh chị. Họ khiêng nhau suốt ba ngày rồi, giờ nằm trong mấy nhà bỏ trống giữa đồng.
 me: Chúng tôi đi vào ngay. Không xe, không căn cứ, chỉ có bộ binh.
 leo: Đi nhóm ba người trở lên. Đứng gần nhau thì đỡ đau hơn. Em thuộc bài rồi.
 me: Đúng rồi, Leo. Diệt lính canh ở từng trại, mở cửa rồi đi tiếp.
 --
-thao: Cơm đây. Hơi khét. Ai không ăn được cá thì nói.
+thao: Cơm đây. Hơi khét. Bếp củi lâu quá em không nhóm. Ai không ăn được cá thì nói.
 leo: Em ăn được hết ạ.
 thao: Nhìn em là biết rồi.
 
@@ -829,6 +829,7 @@ thao*: Hay quên ăn. Hay thức khuya. Nói không bắn con tàu, thì là kh�
 me: Tôi cũng nghĩ vậy từ lâu rồi. AbramsX quay mặt về phía địch, xe trẻ con đi sau lưng.
 brandt: Hai mươi năm lái tăng. Đây là chuyến tôi muốn kể nhất.
 --
+leo: Mấy đứa nhỏ chỉ ra cửa sổ, kêu tên từng nhà một.
 thao*: Tới nơi rồi! Đủ hết! Em có nói với chỉ huy của em là có người tốt bên đó.
 me: Người ta nói sao?
 thao*: Nói: "Vậy là hai người."

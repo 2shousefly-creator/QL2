@@ -23,7 +23,7 @@ import { Contacts, arrive, footprint, formation, layerOf, perch, type Footprint 
 import { ConstructionGrid, snapBuilding, zoneText } from './construction';
 import { DARK, LIT, Recon } from './recon';
 import { NEAR, POST, Sight, submerged, uphill, type Wall } from './sight';
-import { ROLLING, STANDING, Paths } from './navigation';
+import { ROLLING, STANDING, Paths, broad } from './navigation';
 import { arch, bendOf, loft, progress } from './ballistics';
 import { Landscape } from './landscape';
 import { advanceWaves, type Wave } from './shockwave';
@@ -35,6 +35,8 @@ import {
 } from './combat';
 
 export const STEP = 1 / 30;
+// What is left of the speed of a vehicle in wet rice. People walk on as usual.
+const BOG = .8;
 // How fast heavy mounts traverse, in radians per second. Everything in HEAVY
 // comes round at half the pace it had up to version 3.0.
 const SLEW: Partial<Record<Kind, number>> = {
@@ -1433,7 +1435,8 @@ export class Battle {
     const last = target || a.order?.route?.length ? 1 : clamp(.4 + Math.sqrt(dist2(a, goal)) * .4, .4, 1);
     // Off in a hurry after a shot, slower while the big gun is at work.
     const boost = (a.boost > this.time ? 1.35 : 1)*(this.time-a.lastFire < 1.2 ? a.spec.drag : 1);
-    const speed = Math.min(Math.min(a.spec.speed, target && a.duty ? Infinity : a.order?.pace ?? Infinity) * boost * (a.slow > this.time ? .7 : 1) * (a.wading ? a.spec.swim : 1) * last * STEP, Math.sqrt(dist2(a, next)));
+    const speed = Math.min(Math.min(a.spec.speed, target && a.duty ? Infinity : a.order?.pace ?? Infinity) * boost * (a.slow > this.time ? .7 : 1) * (a.wading ? a.spec.swim : 1) *
+      (a.spec.group && !a.spec.air && this.field.boggy(a.x,a.z) ? BOG : 1) * last * STEP, Math.sqrt(dist2(a, next)));
     // Only the wish. Contacts turns the hull and moves it.
     a.pushX = Math.sin(turn) * speed;
     a.pushZ = Math.cos(turn) * speed;
@@ -1887,6 +1890,8 @@ export class Battle {
     }
     // Trees grow back where nobody is about. What a barrage brings down is
     // dealt with twice a second, and a superweapon at once.
+    for (const a of this.actors) if ((this.tick+a.id)%3 === 0 && a.moving && broad(a.kind) && alive(a))
+      this.land.crush(a,this.time);
     if (this.tick % 20 === 0) this.land.sprout(this.time,(t,gap) => this.actors.some(a => !a.spec.air && dist2(a,t) < (a.radius+gap+(a.spec.size ? 2.4 : 1.9))**2));
     if ((this.tick % 10 === 0 || this.land.blasts.at(-1)?.at === this.time) && this.reshape()) changed = true;
     else if (this.redraw && this.survey()) changed = true;

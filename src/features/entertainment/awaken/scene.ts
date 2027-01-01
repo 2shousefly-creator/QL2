@@ -620,6 +620,10 @@ export class Battlefield {
       if (down) this.audio.crash(o.kind,o.large,(o.x-v.x)*v.scale/(v.width*.58));
     }
     felled.length = toppled.length = struck.length = 0;
+    for (const list of this.landscape.smashed) {
+      for (const s of list) if (v.inView(s.x,s.z)) { this.vfx.smash(s); this.audio.smash(s.of,s.by,(s.x-v.x)*v.scale/(v.width*.58)); }
+      list.length = 0;
+    }
     this.birds?.update(now, v);
     this.wakes.update(b,delay,v);
     for (const e of b.effects) if (e.wreck && v.inView(e.x,e.z)) {

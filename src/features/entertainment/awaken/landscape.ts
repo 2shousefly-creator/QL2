@@ -1,4 +1,4 @@
-import { X, Z, dist2, type Point } from './arsenal';
+import { X, Z, covers, dist2, type Hull, type Point } from './arsenal';
 import { LOOKS } from './biomes';
 import type { Field, Mound, Patch, Ridge, Ruin, RuinKind } from './fields';
 import { FIRM, FRAIL, STURDY, arrival, behind } from './gale';
@@ -26,11 +26,18 @@ export type Block = Patch & {
   push?: Point;
   // A building has taken its place, so it never comes back.
   lost?: boolean;
+  // A heavy vehicle has driven over it. In the fog nobody sees that.
+  crushed?: boolean;
 };
 // The crater of a superweapon. Nothing but mountains is left inside.
 export type Blast = Patch & { at: number };
 // A part of a wood that a shock wave lays flat `at` a moment. It comes back.
 export type Glade = { grove: Grove; patch: Patch; at: number; down: boolean };
+// The guard post at a site. It stands beside the road, where everybody has to
+// go round it. On a bridge there is no room for that, so its sandbags line the
+// railings instead. Where there is no good place at all it stays in the middle.
+export type Outpost = Patch & { bridge?: boolean; solid: boolean };
+const GUARDED = 1.75;
 // How far from a blast something is still brought down by the wave.
 const holds = (b: Block) => b.tree ? [FRAIL,STURDY,FIRM][b.tree.age] : b.rock ? b.large ? STURDY : FRAIL : b.kind === 'house' || b.kind === 'wall' || b.kind === 'hulk' ? FIRM : STURDY;
 // Rocks up to this size are small.
@@ -47,13 +54,14 @@ export class Landscape {
   readonly rocks: readonly Ridge[];
   readonly groves: Grove[] = [];
   // Trees out in the open, alone or in small clumps. They offer no cover.
-  // Vehicles go round them.
+  // Vehicles go round them, but the heavy ones only round those full-grown.
   readonly trees: Tree[] = [];
   readonly flora: readonly Tree[];
   readonly ruins: Ruin[];
   // Everything ruins and climbable hills keep people from, as plain discs.
   walls: readonly Patch[];
   readonly blocks: readonly Block[];
+  readonly outposts: Outpost[];
   readonly blasts: Blast[] = [];
   // The shock waves of late, and what they have done to the woods.
   gales: Blast[] = [];
@@ -127,6 +135,31 @@ export class Landscape {
       ...this.rocks.filter(r => r.rank === 'rock').map(r => block(r,'rock',r.radius > PEBBLE,{ rock:r })),
       ...this.ruins.map(r => block({ x:r.x, z:r.z, radius:Math.max(...r.patches.map(p => Math.sqrt(dist2(p,r))+p.radius)) },r.kind,true,{ ruin:r })),
     ];
+    this.outposts = field.sites.map(s => this.station(s));
+  }
+
+  // As far from the road as the ring of the site allows, and never so close to
+  // anything else that a vehicle could not get through between the two.
+  private station(s: Point): Outpost {
+    const {field} = this, r = GUARDED;
+    if (field.crossings.some(c => Math.abs(c.x-s.x) < 5 && Math.abs(c.z-s.z) < 5)) return { ...s, radius:r, bridge:true, solid:false };
+    const roads = field.roads.flatMap(({points,width}) => points.filter(p => dist2(p,s) < 144).map(p => ({ ...p, width })));
+    let best: Outpost | null = null, most = 0;
+    for (const d of [3.5,4,3]) {
+      for (let i=0;i<16;i++) {
+        const a = i*Math.PI/8, p = { x:s.x+Math.sin(a)*d, z:s.z+Math.cos(a)*d }, base = field.height(p.x,p.z);
+        if (field.wet && field.bank(p.x,p.z) < r+2.6 || [0,1.57,3.14,4.71].some(t => Math.abs(field.height(p.x+Math.cos(t)*r,p.z+Math.sin(t)*r)-base) > .12)) continue;
+        const room = Math.min(9,...[...this.ridges,...this.walls].map(h => Math.sqrt(dist2(h,p))-h.radius-r-2.6),...this.trees.map(t => Math.sqrt(dist2(t,p))-r-2.8),
+          ...this.groves.flatMap(g => g.patches.map(q => Math.sqrt(dist2(q,p))-q.radius-r-2.2)));
+        if (room < 0) continue;
+        const way = Math.min(3,...roads.map(q => Math.sqrt(dist2(q,p))-q.width-r));
+        // North and south of the middle it is as far for the one side as for the other.
+        const score = (way < .2 ? way-3 : way)+Math.min(room,2)*.2+Math.abs(Math.cos(a))*.5+(field.ploughed(p,r) ? 0 : 2)+4;
+        if (score > most) { most = score; best = { ...p, radius:r, solid:true }; }
+      }
+      if (best && most > 5.5) break;
+    }
+    return best ?? { ...s, radius:r, solid:false };
   }
 
   // A free lane stays open on every side, so they never close a passage.
@@ -244,6 +277,17 @@ export class Landscape {
       b.push = { x:b.x-p.x, z:b.z-p.z };
       this.hits++;
       if (b.wear > .999) this.topple(b,time);
+    }
+  }
+
+  // Something heavy drives over saplings. They go down the way it was heading.
+  crush(a: Hull, time: number) {
+    const reach = a.box.bound+.2;
+    for (const b of this.blocks) {
+      if (b.tree?.age !== YOUNG || !b.standing || b.lost || Math.abs(b.x-a.x) > reach || Math.abs(b.z-a.z) > reach || !covers(a,b,.15)) continue;
+      b.push = { x:Math.sin(a.yaw), z:Math.cos(a.yaw) };
+      b.crushed = true;
+      this.topple(b,time);
     }
   }
 

@@ -1024,6 +1024,12 @@ export class Field {
     const d = (levee[k]*(1-a)+levee[k+1]*a)*(1-b)+(levee[k+2*X]*(1-a)+levee[k+2*X+1]*a)*b, t = clamp((DYKE_TOP+DYKE_SIDE-d)/DYKE_SIDE,0,1);
     return MOUND_HEIGHT*(t < .15 ? t*t/.3 : t > .85 ? .85-(1-t)**2/.3 : t-.075)/.85;
   }
+  // Whether a dyke still rises above this height here. A superweapon takes a
+  // piece out of it like out of a hill.
+  bermed(x: number, z: number, h = 0) { return !!this.levee && this.rampart(x,z) > h && (!this.craters.length || this.height(x,z) > h); }
+  // Wet rice: vehicles sink in and lose a fifth of their speed, people on foot
+  // know how to walk in it.
+  boggy(x: number, z: number) { return !!this.soil?.flooded(x,z); }
   // Height of the ground above the plain.
   height(x: number, z: number) {
     let h = this.rampart(x,z);
@@ -1399,7 +1405,7 @@ export class Field {
     if (this.sites.some(s => dist2(s,p) < (r+SITE_RADIUS+1)**2)) return true;
     if (this.camps.some(c => dist2(c,p) < (r+9)**2)) return true;
     if (this.entries.some(e => dist2(e,p) < (r+6)**2)) return true;
-    if (this.levee && this.rampart(p.x,p.z) > 0) return true;
+    if (this.bermed(p.x,p.z)) return true;
     if (this.exit && dist2(this.exit,p) < (r+9)**2) return true;
     if (this.clearings.some(c => dist2(c,p) < (r+2.4)**2)) return true;
     return this.roads.some(road => road.points.some(q => dist2(q,p) < (r+2.1)**2));

@@ -15,6 +15,7 @@ import { EJECT, HANG, IGNITION, level, pathAt, when } from './ballistic';
 import { HALVES, poised, seated, tubeOf, unseen, type Flight } from './launcher';
 import { isStone, type Card } from './nature';
 import type { Block } from './landscape';
+import type { Smash } from './litter';
 import type { Biome } from './fields';
 import { crew, weld, type Works } from './sites';
 import type { Scar, Scars } from './scars';
@@ -532,6 +533,13 @@ export class Effects {
     const rand = Math.random, out = .6+rand()*.5;
     this.cloud('puff',x+(rand()-.5)*size*.8,.16*size,z+(rand()-.5)*size*.8,size*(.5+rand()*.22),1.3+rand()*.7,this.haze,
       { growth:size*1.05, opacity:thick*(.6+rand()*.4), from:.2, vx:-Math.sin(yaw)*out+.45, vz:-Math.cos(yaw)*out+.1, vy:.24+rand()*.12, drag:1.1 });
+  }
+  // Wheels and tracks in wet rice: a ring on the water and a few drops of mud.
+  splatter(x: number, z: number, yaw: number, size: number) {
+    const rand = Math.random, side = (rand()-.5)*size;
+    x += Math.cos(yaw)*side; z -= Math.sin(yaw)*side;
+    this.emit(WAVE,x,.07,z,size*.3,size*1.5,.8,0xdfeee6,.2,.1);
+    for (let i=0;i<3;i++) this.emit(NEEDLE,x,.15,z,.05+rand()*.05,0,.35+rand()*.25,i ? 0x8d7a5c : 0xdfe9e0,.85,.35,(rand()-.5)*2-Math.sin(yaw)*.8,1.5+rand()*1.6,(rand()-.5)*2-Math.cos(yaw)*.8,11);
   }
   // The air under a rotor rolls out over the ground and takes the dust along.
   downwash(x: number, z: number, reach: number, thick: number) {
@@ -1954,6 +1962,51 @@ export class Effects {
       if (tree) this.lumps(x,.3,z,5,2.6,0x7a5a38,this.soil.dirt);
     }
     this.wait = this.base = 0;
+  }
+
+  // Something out in the open breaks: under a boot, under tracks or in a blast.
+  smash({x,z,of,yaw,by}: Smash) {
+    const rand = Math.random, bx = Math.sin(yaw), bz = Math.cos(yaw), fire = by === 2;
+    this.base = this.height(x,z);
+    const puff = (size: number, n: number, tint: number, opacity = .55) => {
+      for (let i=0;i<n;i++) this.cloud('puff',x+(rand()-.5)*size,.25,z+(rand()-.5)*size,size*(.5+rand()*.3),.8+rand()*.5,tint,{ growth:size, opacity, vx:bx*.7+(rand()-.5), vz:bz*.7+(rand()-.5), vy:.5, drag:1.5 });
+    };
+    if (of === 'rail') {
+      this.lumps(x,.5,z,by ? 12 : 3,by ? 3 : 1.5,0x8a6b47,0x5d452c,bx*(by ? 1 : .4),bz*(by ? 1 : .4));
+      if (by) puff(.5,2,this.soil.dust,.4);
+    } else if (of === 'pole') {
+      this.lumps(x,.5,z,10,2.6,0x7a5f42,0x54412e,bx,bz);
+      // It hits the ground with its whole length.
+      this.wait = .85;
+      for (let i=1;i<=3;i++) this.cloud('puff',x+bx*i*1.35,.15,z+bz*i*1.35,.5,.9+rand()*.4,this.soil.dust,{ growth:1, opacity:.5, vx:(rand()-.5)*1.2, vz:(rand()-.5)*1.2, vy:.4, drag:1.6 });
+      this.wait = 0;
+    } else if (of === 'hay') {
+      this.lumps(x,.8,z,26,2.6,0xc9a95e,0x9c7f42,bx*.5,bz*.5,true);
+      puff(.9,3,0xb9a068);
+      // Dry straw burns high, and for a while.
+      if (fire) {
+        for (let i=0;i<4;i++) this.blaze(x+(rand()-.5)*1.1,.45+rand()*.5,z+(rand()-.5)*.9,.95+rand()*.35,7+rand()*3);
+        for (let i=0;i<9;i++) { this.wait = i*.85; this.cloud('puff',x+(rand()-.5)*.6,1.3,z,.75,3.4+rand(),i < 5 ? 0x8d857a : 0x4b4540,{ growth:2.1, opacity:.62, vx:.8+rand()*.3, vy:1.7+rand()*.4, vz:.1, drag:.15 }); }
+        this.wait = 0;
+      }
+    } else if (of === 'stones') {
+      this.lumps(x,.5,z,18,3,0x9b958a,0x6f6a60,bx*.6,bz*.6);
+      puff(.8,4,0xb3aa9a);
+    } else if (of === 'drums') {
+      // What is left in them goes up.
+      this.burst(x,.5,z,1.25,{ fire:.5, dirt:.25, smoke:0x1d1a18 });
+      for (let i=0;i<2;i++) this.blaze(x+(rand()-.5)*.9,.35,z+(rand()-.5)*.7,.75,5+rand()*3);
+      for (let i=0;i<7;i++) { this.wait = .3+i*.9; this.cloud('puff',x+.1,1,z,.6,3.2+rand(),0x201d1b,{ growth:1.9, opacity:.8, vx:.8, vy:1.6+rand()*.4, vz:.1, drag:.15 }); }
+      this.wait = 0;
+    } else if (of === 'tyres') {
+      this.lumps(x,.4,z,8,2.4,0x47433f,0x2b2826,bx,bz);
+      for (let i=0;i<8;i++) { this.wait = .2+i*.9; this.cloud('puff',x,.6,z,.5,3+rand(),0x1e1b1a,{ growth:1.6, opacity:.78, vx:.8, vy:1.5+rand()*.4, vz:.1, drag:.15 }); }
+      this.wait = 0;
+    } else if (of === 'sacks') {
+      this.lumps(x,.3,z,16,2.4,0xb5a67c,0x8d7f5c,bx*.5,bz*.5);
+      puff(.9,4,0xc4b184);
+    } else this.lumps(x,.5,z,16,3,0x8d7046,0x6b5433,bx*.7,bz*.7);
+    this.base = 0;
   }
 
   // A tree, a rock or a ruin takes a heavy hit, or comes down for good.

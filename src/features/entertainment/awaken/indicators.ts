@@ -1,6 +1,7 @@
 import { CELL, CHARGES, JET_ENERGY, STRIKE_WARNING, CAPTURE_TIME, SITE_RADIUS, SPECS, X, Z, clamp, shortOf, type Point, type Profile } from './arsenal';
 import { poseOf } from './warhead';
 import { LOOKS } from './biomes';
+import type { Soil } from './country';
 import { OUTSIDE_ZONE } from './construction';
 import { drawPortrait } from './portraits';
 import { rangeOf, skillRadius } from './combat';
@@ -696,6 +697,22 @@ function paintSea(ctx: CanvasRenderingContext2D, field: Field, water: string) {
 // The terrain only changes when something is destroyed. Cache the curved
 // forest footprints so animating fog doesn't redraw hundreds of paths on each
 // radar update.
+// What grows where, a darker or lighter shade of the ground: rice green, ripe and
+// young in water, maize, tea, stubble and gardens.
+const FIELDS = [[74,96,40],[150,128,56],[78,110,92],[92,104,44],[58,78,38],[128,112,66],[84,92,46]];
+const acres = new WeakMap<Field, HTMLCanvasElement>();
+function paintFields(field: Field, soil: Soil) {
+  let sheet = acres.get(field);
+  if (sheet) return sheet;
+  const ctx = paintCanvas(2*X,2*Z), image = ctx.createImageData(2*X,2*Z), {data} = image;
+  for (let i=0;i<soil.gap.length;i++) {
+    const wet = soil.ditch[i] < .9, colour = wet ? [48,92,92] : FIELDS[soil.tracts[soil.tract[i] >> 1]?.crop ?? 0];
+    if (wet || soil.gap[i] > 0) { [data[i*4],data[i*4+1],data[i*4+2]] = colour; data[i*4+3] = 255; }
+  }
+  ctx.putImageData(image,0,0);
+  acres.set(field,sheet = ctx.canvas);
+  return sheet;
+}
 const charts = new WeakMap<Landscape,{ sheet: HTMLCanvasElement; version: number; since: number }>();
 // Without its tracks and ramps where a player only wants to see the country,
 // not how to cross it.
@@ -713,6 +730,10 @@ export function radarTerrain(land: Landscape, tracks = true) {
   const {field} = land, {radar} = LOOKS[field.biome];
   ctx.fillStyle = radar.ground;
   ctx.fillRect(-X, -Z, 2 * X, 2 * Z);
+  if (field.soil) ctx.drawImage(paintFields(field,field.soil),-X,-Z,2*X,2*Z);
+  ctx.strokeStyle = radar.hill;
+  ctx.lineWidth = 9;
+  for (const way of field.dykes) { ctx.beginPath(); for (const p of way) ctx.lineTo(p.x,p.z); ctx.stroke(); }
   ctx.strokeStyle = radar.road;
   ctx.lineWidth = 2;
   if (tracks) for (const {points} of field.roads) {
@@ -723,6 +744,7 @@ export function radarTerrain(land: Landscape, tracks = true) {
   ctx.fillStyle = radar.water;
   if (field.sea) paintSea(ctx,field,radar.water);
   if (field.crossings.length) for (let z=-Z;z<Z;z++) { const width = field.shore(z); ctx.fillRect(field.course(z)-width,z,2*width,1.2); }
+  for (const p of field.ponds) { ctx.beginPath(); ctx.ellipse(p.x,p.z,p.wide,p.deep,0,0,6.29); ctx.fill(); }
   ctx.fillStyle = '#c3ae8c';
   for (const c of field.crossings) ctx.fillRect(c.x-6,c.z-(c.wide ? 4 : 2.4),12,c.wide ? 8 : 4.8);
   const disc = (p: Point, r: number) => {

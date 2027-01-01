@@ -2,7 +2,7 @@ import * as T from 'three';
 import { ART } from './arsenal';
 import { glsl, type Look, type Rgb } from './biomes';
 import type { Biome } from './fields';
-import { fogFragment, fogVertex, type Shared } from './terrain';
+import { OVER, fogFragment, fogVertex, type Shared } from './terrain';
 
 // What a fight leaves on the ground: soot, craters, furrows and bullet marks.
 // Each heals on its own within half a minute. The sheet comes from
@@ -62,7 +62,7 @@ export class Scars {
     const tone = (c: Rgb) => glsl(c);
     const mat = new T.ShaderMaterial({
       defines:biome === 'snow' ? { LOOSE:'', SNOW:'' } : biome === 'desert' ? { LOOSE:'' } : {},
-      transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
+      transparent:true, depthWrite:false, ...OVER, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
       uniforms:{ ...shared, scars:{value:sheet}, track:{value:track}, now:this.now },
       vertexShader: fogVertex + `
         attribute vec4 place;

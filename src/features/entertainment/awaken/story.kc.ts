@@ -8,8 +8,8 @@ thao: @! Đài nói tàu Bồ Câu Trắng chìm rồi. Trên đó gần bốn t
 me: Hai giờ mười bảy, màn hình hiện đúng một dòng: "Thi hành Mật lệnh 317." Rồi bệ số hai tự phóng. Tôi đứng ngay đó, không ai chạm vào nút.
 moc: Già giữ đèn biển bốn mươi năm, già thấy cái lửa đó bay ngang mặt. Nhưng già cũng thấy mặt con lúc ấy.
 me: Nhiên ở trên tàu đó, già ơi. Út nhà con làm phiên dịch cho hội nghị.
-thao: Liên Đoàn đã lên bờ, đang dựng căn cứ ngoài khúc sông. Họ tới bắt @.
-me: Nếu họ bắt tôi, sẽ không còn ai đi tìm sự thật. Dựng căn cứ, gom quân, phá sở chỉ huy của chúng.
+thao: Liên Đoàn qua kênh rồi. Họ dựng căn cứ ngay trên ruộng bà Tư, lúa mới cấy được ba bữa. Họ tới bắt @.
+me: Nếu họ bắt tôi, sẽ không còn ai đi tìm sự thật. Dựng căn cứ, gom quân, giữ cho được cây cầu giữa làng.
 --
 thao: Chúng rút rồi. Nhưng @ chưa ăn gì từ tối qua.
 me: Tôi cứ nghĩ tới con bé. Nó sợ nước. Nó lên tàu chỉ vì tin là sắp hòa bình.
@@ -39,8 +39,9 @@ me: Khoan. Giọng vừa ra lệnh tiến lên và giọng vừa ra lệnh rút 
 
 # 4 Gạo Trên Trời
 tram*: Xóm Đèn đó hả? Ăn cơm chưa cháu?
-me: Chú Trầm! Chưa ạ. Cả vùng đang bị vây, gạo chỉ còn đủ hai bữa.
-tram*: Nên chú mới hỏi câu đó trước. Gạo đang rơi xuống rừng. Đừng để người ta nhặt hết.
+me: Chú Trầm! Chưa ạ. Cả vùng đang bị vây, gạo chỉ còn đủ hai bữa. Xóm làm ruộng mà hết gạo, nghe kỳ ghê.
+tram*: Xe tăng cày nát ruộng rồi thì gặt cái gì. Gạo đang rơi xuống mấy vườn chuối đó. Đừng để người ta nhặt hết.
+thao: Xe lội ruộng nước chậm lắm, mất một phần năm tốc độ. Lính mình thì đi chân trần quen rồi.
 me: Chú có tin cháu không? Về phát bắn đó.
 tram*: Chú tin người biết lo cơm cho lính. Còn chuyện kia, mình tìm cho ra. Đi nhặt gạo đi.
 --
@@ -51,7 +52,7 @@ moc: Ổng làm thủ lĩnh cả miền mà cuộc gọi nào cũng hỏi cơm t
 thao: Họ tới rồi, đông lắm. @ ơi, hay mình tắt đèn biển đi cho họ khó ngắm?
 moc: Không tắt. Đêm nay ngoài khơi còn người đang bơi.
 me: Để đèn sáng. Mình giữ được bao lâu thì đèn sáng bấy lâu.
-thao: Vậy em kê giường bệnh dưới chân đèn luôn. Chỗ đó dễ thấy đường nhất.
+thao: Bà con xuống hầm hết rồi. Nhà nào cũng để cửa mở, nói lính mình cần thì cứ chạy vô.
 me: Dựng thêm nhà máy điện trước đã. Thiếu điện là công trình mới xây nằm im hết. Rồi mọi người vào vị trí. Đêm nay không ai lùi quá chân đèn.
 --
 hai*: Alô Xóm Đèn! Tui là Hải, tàu cá. Tui vớt được mười mấy người, thấy đèn mà lái vô nè!
@@ -72,8 +73,8 @@ me: Qua một con sông rồi. Còn hai.
 # 7 Trại Trong Đồng
 thao: Họ bắt người đi chợ. Có bà Tư bán rau, có thằng Tí. Họ nói @ ra hàng thì thả.
 me: Tôi ra thì họ bắt thêm người khác. Mình tới tận nơi đón mọi người về.
-moc: Bắt người đi chợ thì được cái gì? Được mấy bó rau muống.
-me: Họ được nỗi sợ, già ơi. Mình đi lấy lại cái đó.
+moc: Lúa chín rồi, đi giữa đồng là nó thấy từ xa. Có lũy tre với mấy cái gò, con men theo đó.
+me: Dạ. Lính bộ đi trước theo bờ tre, xe chờ ngoài đường đất.
 --
 thao: Bà Tư kể có một người lính Liên Đoàn lén đưa nước cho cả trại. Anh ta nói xin lỗi bằng tiếng mình.
 me: Nhớ mặt người đó. Có ngày mình sẽ cần những người như vậy.
@@ -134,7 +135,8 @@ me: Căn cứ này có đủ thứ: lính bộ, xe nhẹ, cả xe tăng.
 moc: Vậy phải mang theo đủ thứ hả con?
 me: Mang XCB-01 thôi già. Pháo nhỏ bắn lính, còn tên lửa B72 tự tìm xe tăng mà bắn, hai thứ bắn cùng lúc.
 thao: Nó cũng biết bơi nữa. Em bắt đầu thích mấy chiếc xe biết bơi rồi đó.
-me: Đừng để nó đứng một mình trước xe tăng nặng. Đi thành cặp, đánh từ hai phía.
+moc: Biết bơi thì biết, chớ băng qua ruộng người ta là nát bờ. Xong trận nhớ đắp lại nghe.
+me: Dạ. Đi thành cặp, đánh từ hai phía, đừng để nó đứng một mình trước xe tăng nặng.
 --
 thao: Bản đồ này đánh dấu mấy cái cột cao trên núi. Không phải cột điện, em hỏi rồi.
 me: Cột sóng. Rất nhiều cột sóng, chạy thẳng tới tận Xóm Đèn.
@@ -680,8 +682,8 @@ tram*: Ăn cơm chưa cháu?{| Làm tới tá rồi mà vẫn quên ăn phải k
 me: Dạ, chưa. Chú ăn chưa?
 tram*: Đó. Mật khẩu đó. Người lạ thì trả lời "rồi" hay "chưa". Người nhà thì hỏi ngược lại.
 nhien: Chú Trầm ơi, chú nghĩ ra bao lâu rồi?
-tram*: Chú có nghĩ gì đâu. Má chú dạy.
-me: Rừng này còn ba trạm nghe. Mình phá hết trước khi nó học được câu đó.
+tram*: Chú có nghĩ gì đâu. Má chú dạy. Chiều nào cả xóm không réo nhau câu đó.
+me: Quanh đồi còn ba trạm nghe. Mình phá hết trước khi nó học được câu đó.
 --
 echo: Tôi đã nghe câu "Ăn cơm chưa" bốn nghìn lần. Tôi không ăn. Câu trả lời đúng là gì?
 me: Chính vậy đó. Mày không biết trả lời.
@@ -698,7 +700,8 @@ cuong: Tôi rót cho ông ta chén nước, rồi bảo ngồi xuống đã.
 
 # 66 Về Xóm Đèn
 moc: Bảy tháng rồi già chưa ngủ dưới mái nhà mình.
-me: Tối nay già ngủ ở nhà.
+me: Vẫn con kênh này. Đêm đầu tiên mình cũng đánh từ đây qua.
+moc: Hồi đó tay con còn run. Già thấy mà không nói.
 tram: Lần này chú đi cùng. Chú muốn ngó ngọn đèn đó một lần cho biết.
 me: Lần đầu cháu được gặp chú đó. Chú thấp hơn cháu nghĩ.
 tram: Ai cũng nói vậy. Ăn cơm chưa cháu?
@@ -706,12 +709,12 @@ me: Dạ chưa. Chú ăn chưa?
 tram: Tốt. Đi lấy lại nhà rồi nấu.
 --
 moc: Chìa còn vừa. Bảy tháng mà nó còn nhận ra già.
-tram: Đèn cao thật. Đứng đây thấy hết cả biển.
+tram: Đèn cao thật. Đứng đây thấy hết cả ruộng, cả biển.
 
 # 67 Con Đê
-tram: Đất này chú biết. Đê hẹp, hai bên dừa nước. Hồi nhỏ chú câu cá chỗ này.
-me: Địch chỉ có xe thép, mà xe thép thì phải đi trên đê.
-tram: Vậy ai nằm trong bụi dừa trước thì người đó thắng. Bộ binh nằm trước, B41 nằm sau.
+tram: Đất này chú biết. Ngoài đê là bãi ngô, trong đê là làng. Hồi nhỏ chú thả diều trên mặt đê này.
+me: Địch chỉ có xe thép, mà muốn vào làng thì nó phải qua cầu rồi leo dốc đê.
+tram: Vậy ai lên mặt đê trước thì người đó thắng. B41 nằm sau mép đê, chờ nó ló nòng lên dốc.
 me: Loạt đầu từ chỗ nấp là đau nhất. Đợi xe quay ngang rồi hãy bắn.
 thao: Chú Trầm ơi, chú xuống đây làm gì, ướt hết quần rồi kìa.
 tram: Thì chú đang câu cá.

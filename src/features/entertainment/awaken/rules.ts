@@ -81,6 +81,14 @@ function wire(b: Battle, side: 0 | 1, spare: number) {
 
 export function guard(b: Battle, kind: Kind, side: Side, p: Point, post: Point, aim: number) {
   const a = b.spawn(kind,side,p.x,p.z);
+  // Next to the sandbags of the post, never on top of them.
+  for (const o of b.land.outposts) if (o.solid && a.spec.speed) {
+    const gap = o.radius+.85+(kind === 'rifleman' ? 0 : a.box.width*.4), d = Math.sqrt(dist2(a,o));
+    if (d >= gap) continue;
+    const s = d > .2 ? { x:(a.x-o.x)/d, z:(a.z-o.z)/d } : { x:1, z:0 };
+    a.x = a.oldX = o.x+s.x*gap;
+    a.z = a.oldZ = o.z+s.z*gap;
+  }
   a.stance = 'hold';
   a.guardPost = post;
   a.aim = a.oldAim = a.yaw = a.oldYaw = aim;

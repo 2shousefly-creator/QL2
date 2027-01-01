@@ -125,7 +125,7 @@ export class Sight {
       for (const i of crest) solid[i] |= CREST;
     }
     for (const line of field.dykes) for (const [k,p] of line.entries()) if (k%3 === 0)
-      this.each(p,4,(x,z,i) => { if (!(solid[i]&CREST) && field.rampart(x,z) > CREST_HEIGHT) solid[i] |= CREST; });
+      this.each(p,4,(x,z,i) => { if (!(solid[i]&CREST) && field.bermed(x,z,CREST_HEIGHT)) solid[i] |= CREST; });
     this.draft = this.solid;
     this.solid = solid;
   }

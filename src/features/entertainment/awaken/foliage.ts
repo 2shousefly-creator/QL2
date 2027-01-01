@@ -17,6 +17,7 @@ const CUTS = 24, SQUARE = 4, WIDE = 200, GUSTS = 3;
 const NEVER = 1e9, PAST = -1e9;
 const square = (x: number, z: number) => Math.floor(z/SQUARE+WIDE/2)*WIDE+Math.floor(x/SQUARE+WIDE/2);
 
+const PRESSED = 3;
 export class Foliage {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private readonly mood: T.BufferAttribute;
@@ -121,8 +122,9 @@ export class Foliage {
               max(peopled(root.xy+vec2(0.,-3.8)),max(peopled(root.xy+vec2(-1.8,-3.4)),peopled(root.xy+vec2(1.8,-3.4))))))*.92);
           }
           bool back=life.y>life.x && now>=life.y;
-          float gone=back ? 0. : max(0.,now-life.x), left=1.;
-          if(gone>0.) {
+          float gone=back ? 0. : max(0.,now-life.x), left=1., press=0.;
+          if(life.z>2.5) press=back ? 1.-smoothstep(0.,1.,(now-life.y)/6.) : min(1.,gone*5.);
+          else if(gone>0.) {
             if(abs(life.z)>1.5) {
               // Broken rock sinks into its own dust.
               float t=min(1.,gone*2.4);
@@ -145,8 +147,12 @@ export class Foliage {
               left=1.-smoothstep(.5,1.,fall);
             }
           }
-          if(back) d*=mix(.04,1.,smoothstep(0.,1.,(now-life.y)/(mood.y>2.5 ? 9. : 6.)));
-          look=vec2(mood.x,(1.-open)*left);
+          if(press>0.) {
+            // Wheels have gone over it: flat and spread out, but still there.
+            d.yz*=1.-.54*press;
+            d.x=d.x*(1.+.2*press)+up*press*(fract(root.x*7.3)-.5)*.7;
+          } else if(back) d*=mix(.04,1.,smoothstep(0.,1.,(now-life.y)/(mood.y>2.5 ? 9. : 6.)));
+          look=vec2(mood.x*(1.-.2*press),(1.-open)*left);
           at=uv;
           vec3 p=foot+d;
           // Where this leaf really is in the light of the sun. Cards lean back
@@ -226,10 +232,19 @@ export class Foliage {
   }
   private get(i: number, k: number) { return this.life.array[i*16+k]; }
 
-  stands(i: number, time: number) { return this.get(i,0) > time || this.get(i,1) > this.get(i,0) && this.get(i,1) <= time; }
+  // What has only been pressed flat still counts.
+  stands(i: number, time: number) { return this.get(i,0) > time || this.get(i,2) === PRESSED || this.get(i,1) > this.get(i,0) && this.get(i,1) <= time; }
+  // Flattens what is driven over until `back`. Tells whether it was upright.
+  press(i: number, time: number, back: number) {
+    const flat = this.get(i,2) === PRESSED && this.get(i,0) <= time && this.get(i,1) > time;
+    if (!flat) this.fell(i,time,PRESSED,back);
+    else if (this.get(i,1) < back-20) this.set(i,this.life,1,back);
+    return !flat;
+  }
 
   // `lean` is how it goes down: -1 and 1 topple a tree to either side, 2
-  // crumbles a rock and 0 sweeps it out of the way. It may be back later on.
+  // crumbles a rock, 0 sweeps it out of the way and 3 presses it flat. It may
+  // be back later on.
   fell(i: number, time: number, lean = 0, back = PAST) {
     this.set(i,this.life,0,time);
     this.set(i,this.life,1,back);
