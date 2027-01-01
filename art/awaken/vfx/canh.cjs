@@ -53,4 +53,8 @@ const bom = (side, far, o) => ({ zoom:Z(44), start:3, limit:900, at:[1], ...o, s
   each:`(i,b,F,job,p) => { if (i === 2) bird.cast = { x:p.x+${far ? 0 : 60}, z:p.z, end:b.time+10, radius:bird.spec.splash || 17 }; }` });
 Object.assign(S, { nukeup:bom(0,0,{ at:[20,90,140,190,230,270], dz:-8 }), nukedown:bom(0,60,{ at:[530,555,570,580,588,594], dz:-8 }), orbup:bom(1,0,{ at:[420,480,520,560,590], dz:-6 }), orbdown:bom(1,60,{ at:[530,560,580,590,596,600,606], dz:-8 }),
   pack:{ zoom:Z(12), start:2, at:[1], set:`(cmd,b,F,put,p) => { const a = put('sapper',0,-4,2), c = put('seal',1,4,2), C = window.CH; }` } });
-exports.PAGES = { sea:{ m:22, f:'kc', sea:true, scenes:N }, snow:{ m:0, f:'kc', scenes:S }, desert:{ m:35, f:'kc', scenes:S }, plains:{ m:9, f:'kc', scenes:S } };
+N.kalibrdoi = { zoom:Z(70), gun:'cruise', limit:1500, at:[1,20,40,55,70,85,100,115], settle:10, set:`(cmd,b,F,put,p) => { const B = b.field; let best = null;
+  for (let x=-170;x<=170;x+=5) for (let z=-84;z<=84;z+=6) if (B.bank(x,z) < -4) for (let k=0;k<16;k++) for (const d of [34,42]) { const X = x+Math.cos(k*.3927)*d, Z0 = z+Math.sin(k*.3927)*d; if (Math.abs(X) > 168 || Math.abs(Z0) > 82 || B.bank(X,Z0) < 2) continue; let top = 0; for (let i=6;i<=14;i++) top = Math.max(top,B.height(x+(X-x)*i/20,z+(Z0-z)*i/20)); const q = top-B.height(X,Z0)*2; if (!best || q > best.q) best = { q, top, x, z, X, Z0 }; }
+  p.x = (best.x+best.X)/2; p.z = (best.z+best.Z0)/2; cmd.view.x = p.x; cmd.view.z = p.z; console.error('DOI '+JSON.stringify(best));
+  const a = put('kilo',0,best.x-p.x,best.z-p.z,{hold:true}), t = put('bunker',1,best.X-p.x,best.Z0-p.z,{dummy:true,hp:1e6}); a.order = null; return a; }` };
+exports.PAGES = { sea:{ m:22, f:'kc', sea:true, scenes:N }, jungle:{ m:0, f:'kc', scenes:S }, snow:{ m:43, f:'kc', scenes:S }, desert:{ m:35, f:'kc', scenes:S }, plains:{ m:9, f:'kc', scenes:S } };

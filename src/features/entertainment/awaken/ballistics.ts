@@ -99,15 +99,33 @@ export function climb(s: Shot, t: number) {
 // its way down as on its way up.
 type Bend = readonly [first: number, last: number];
 const COLD_BEND: Bend = [0,.74], HIGH_BEND: Bend = [.3,.82];
+// A cruise missile does no such thing. Its booster throws it straight up out of
+// the water, then it tips over, sinks to `arc` above where it came from and
+// runs along level until it dives at its target. Shares of the distance: where
+// it has settled down and where it starts its dive.
+const SETTLED = .3, DIVES = .8, HOP = 2.7, UP = .34, LEVEL = .72;
+function cruise(t: number) {
+  if (t < UP) {
+    const v = t/UP, w = 1-v, a = 3*w*w*v, b = 3*w*v*v, c = v*v*v;
+    return { far:SETTLED*(b*.45+c), from:1, to:0, up:HOP*a+b+c };
+  }
+  if (t < LEVEL) return { far:SETTLED+(DIVES-SETTLED)*(t-UP)/(LEVEL-UP), from:1, to:0, up:1 };
+  const v = (t-LEVEL)/(1-LEVEL), w = 1-v, a = 3*w*w*v, b = 3*w*v*v, c = v*v*v, start = w*w*w+a;
+  return { far:DIVES+(1-DIVES)*(a*.5+b*.84+c), from:start, to:b+c, up:start+b*.62 };
+}
 export const bendOf = (s: Shot): Bend | null => s.gun === 'cruise' ? COLD_BEND : s.seeks && s.gun === 'salvo' ? HIGH_BEND : null;
-export const arch = (t: number, [first,last]: Bend) => {
-  const v = 1-t, rise = v*v*v, bend = 3*v*v*t, dive = 3*v*t*t, end = t*t*t;
-  return { far:bend*first+dive*last+end, from:rise+bend, to:dive+end, up:bend+dive };
+export const arch = (t: number, bend: Bend) => {
+  if (bend === COLD_BEND) return cruise(t);
+  const [first,last] = bend;
+  const v = 1-t, rise = v*v*v, mid = 3*v*v*t, dive = 3*v*t*t, end = t*t*t;
+  return { far:mid*first+dive*last+end, from:rise+mid, to:dive+end, up:mid+dive };
 };
+// How fast it climbs as it sets out, along the same measure.
+export const launching = (b: Bend) => b === COLD_BEND ? 3*HOP/UP : 3;
 // Under its own power a missile is as fast through a bend as on the straight,
 // so its pace is measured along the curve, not over the ground. Gives the
 // place on the path at which a share of its length lies behind.
-const PARTS = 24;
+const PARTS = 32;
 interface Path { wide: number; low: number; high: number; arc: number; way: Float32Array }
 const paths = new WeakMap<Shot, Path>();
 function measured(s: Shot) {

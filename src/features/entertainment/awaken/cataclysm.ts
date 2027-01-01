@@ -59,24 +59,30 @@ const volumeShader = {
         q=mix(vec3(p.x*1.25,p.y-t*.34,p.z*1.25),q,k);
         d=mix(s,d,k)-.16*k*(1.-k);
       }
-      return d;
+      // Never a ball: the smoke bulges and sags all round.
+      return d+(cold<.5 ? (noise(q*1.7+vec3(5.,t*.12,9.))-.5)*.34*smoothstep(.2,1.4,t) : 0.);
     }
+    // Each set of folds lies at an angle of its own. Were they all square to the
+    // picture, they would show as a weave.
+    const mat3 TILT=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6);
     float puff(vec3 x){ return abs(noise(x)*2.-1.); }
     float smoke(vec3 p, out float d, out float n){
       vec3 q; d=shape(p,q);
       if(d>.2){ n=.5; return 0.; }
       // Folds like a cauliflower: round heads with narrow clefts between them.
-      n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34;
+      vec3 u=TILT*q, v=TILT*u;
+      n=noise(q*3.1+11.)*.34+puff(u*5.4+3.)*.34;
       // The finer folds only matter where they can reach.
       if((n-.1)*.4<d){ n+=.16; return 0.; }
-      n+=puff(q*11.7+t*.25)*.2+puff(q*24.+5.)*.12;
+      n+=puff(v*11.7+t*.25)*.2+puff(u*24.+5.)*.12;
       return clamp((-d+(n-.42)*.4)*8.,0.,1.);
     }
     // What stands between a place and the sun, without the finest folds.
     float veil(vec3 p, out float d){
       vec3 q; d=shape(p,q);
       if(d>.2) return 0.;
-      float n=noise(q*3.1+11.)*.34+puff(q*5.4+3.)*.34+puff(q*11.7+t*.25)*.2+.055;
+      vec3 u=TILT*q;
+      float n=noise(q*3.1+11.)*.34+puff(u*5.4+3.)*.34+puff(TILT*u*11.7+t*.25)*.2+.055;
       return clamp((-d+(n-.42)*.4)*8.,0.,1.);
     }
     vec3 fire(float k){
@@ -110,9 +116,11 @@ const volumeShader = {
         float deep=clamp(-d*3.4,0.,1.), cleft=1.-smoothstep(.2,.5,n);
         // Light from the fire below falls on the underside of the cap.
         float under=smoothstep(climb+.05,climb-fat,p.y)*exp(-length(p.xz)*1.7);
-        float k=heat*(.3+cleft*.72+deep*.42+under*.6)-(1.-deep)*.2-n*.42;
-        vec3 ash=mix(vec3(.034,.024,.021),mix(vec3(.6,.45,.34),vec3(.36,.47,.63),cold),sun*smoothstep(.12,.74,n));
-        ash+=(cold>.5 ? vec3(.02,.12,.32) : vec3(.4,.1,.015))*heat*(.16+under*1.5);
+        // What burns glows through the smoke as a whole. Were it brightest in the
+        // clefts alone, it would look like lava with a crust on it.
+        float k=cold>.5 ? heat*(.3+cleft*.72+deep*.42+under*.6)-(1.-deep)*.2-n*.42 : heat*(.42+cleft*.14+deep*.52+under*.7)-(1.-deep)*.3-n*.2;
+        vec3 ash=mix(mix(vec3(.085,.066,.055),vec3(.034,.024,.021),cold),mix(vec3(.6,.45,.34),vec3(.36,.47,.63),cold),sun*smoothstep(.12,.74,n));
+        ash+=(cold>.5 ? vec3(.02,.12,.32) : vec3(.4,.1,.015))*heat*(.16+under*1.5+(1.-step(.5,cold))*.1*deep);
         vec3 glow=cold>.5 ? plasma(k) : fire(k);
         vec3 col=mix(ash,glow,smoothstep(.02,.4,k));
         float a=1.-exp(-dens*leap*21.);
@@ -182,7 +190,7 @@ function pose(cold: boolean, t: number) {
   };
   const later = ease((t-.35)/6.5);
   return {
-    heat:t < .5 ? 2.1 : 2.1*Math.exp(-(t-.5)*.26), fade:1-ramp(t,7,LIFE-.4),
+    heat:t < .5 ? 2.1 : 2.1*Math.exp(-(t-.5)*.42), fade:1-ramp(t,7,LIFE-.4),
     climb:.14+.16*swell+.6*ease((t-.3)/5)+.01*t, big:.03+.1*swell+.38*later, fat:.1+.3*swell+.06*later,
     roll:1.25*ease((t-.3)/9), stem:.3*ramp(t,.2,1)*(1-.2*later),
   };

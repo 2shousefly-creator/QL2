@@ -31,7 +31,7 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
 - Tầm bắn của mọi quân, mọi công trình phòng thủ đã cộng thêm 3 ô (V4.0). Tầm đặt mìn, bộc phá, C4 và bán kính nổ của bom mìn thì **không** cộng.
 - **Tầm nhìn = tầm bắn xa nhất + 2,5 ô**, cho mọi quân và công trình có súng, cả hai phe (V4.2). Thứ không có súng giữ tầm nhìn riêng; C4ISR nhìn 20 ô bằng drone (V4.3); Scud-B và Dark Eagle chỉ nhìn 9 ô (V4.5).
 - Bảng chỉ số ghi **tầm bắn tối đa** của pháo tự hành và HIMARS, không ghi tầm tối thiểu (V4.2). Vòng tầm trong trận vẫn vẽ cả vùng chết.
-- **Lính bậc 2** bắn chậm hơn V4.1 30%, đổi lại mỗi quả nổ to cỡ đạn xe tăng: đây là đạn chống tăng, không được nổ nhỏ (V4.2).
+- **Lính bậc 2** bắn chậm hơn V4.1 30%, đổi lại mỗi quả nổ to **bằng đạn xe tăng**: đây là đạn chống tăng, không được nhỏ hơn (V4.2). Từ V5.3 cả hai cùng nhỏ lại cho giống thật, nhưng vẫn phải bằng nhau.
 - **Đặc Công** đứng yên 3 giây ở bất kỳ đâu thì **ngụy trang**: **nằm xuống, lấy màu của chính nền đất dưới người** chứ không đứng như tượng (V5.2); địch không thấy dù đứng sát bên, như tàng hình, không báo trên bản đồ nhỏ, tới khi đi, bắn hoặc bị quét trúng. Quét **hồng ngoại** chỉ ở Đặc Nhiệm, trực thăng bậc 1 và xe quân sự bậc 1 của Liên Đoàn: về phía trước, tầm bằng 50% tầm nhìn.
 - **Hai xe đặc biệt bậc 3 là xe hỗ trợ, phải đáng tiền** (V4.3, luật do người dùng tự thiết kế, đừng đổi khi chưa hỏi):
   - **C4ISR**: drone luôn bay theo xe, không điều khiển được, soi 20 ô. Drone tự đánh dấu tối đa 3 địch có DPS cao nhất (công trình xếp sau, bằng nhau thì ngẫu nhiên) trong 5 giây, chịu thêm 25% sát thương; hết dấu hoặc chết hết thì hồi 7 giây. **Chỉ người chơi Liên Đoàn thấy dấu.** Hào quang 3,5 ô: đồng đội chịu ít hơn 20%, bắn mạnh hơn 12%, tắt khi xe chết. **Không che không quân**, cũng không che công trình.
@@ -89,30 +89,39 @@ Chỉ ghi quyết định của người dùng còn hiệu lực. Yêu cầu m�
   - Ngắn hơn và tan nhanh hơn 40% so với V4.7, trong suốt hơn 15%, mờ dần mịn hơn 20%. Pháo tự hành và HIMARS không ngắn đi, các phần khác vẫn áp dụng.
   - Trúng mục tiêu rồi khói còn khoảng **0,3 giây**, vừa tan vừa tản ra các phía.
   - Bề ngang khói **tỷ lệ thuận với cỡ nòng** hoặc cỡ ống phóng.
-  - Viên đạn nhỏ, mềm, bay **như một vệt sáng** (V4.7).
-  - Phiên cloud để nguyên, đã báo: khói động cơ máy bay, luồng nước của ngư lôi, tháp và lô cốt, Scud-B, Dark Eagle, siêu vũ khí.
+  - Đạn xuyên và đạn vạch đường nhỏ, mềm, bay **như một vệt sáng** (V4.7), nhỏ hơn nữa từ V5.3. Đạn nổ (PTH-152, pháo hạm, pháo 105 mm) là **viên đạn tối, chỉ đáy còn đỏ** (V5.3).
+  - Phiên cloud để nguyên, đã báo: khói động cơ máy bay, tháp và lô cốt, Scud-B, Dark Eagle, siêu vũ khí.
 - Vệt đạn, vệt pháo **ngắn**: không được trông như tia laser.
 - Đạn, pháo theo đường đạn thật (sơ tốc, trọng lực), to bằng nòng thêm 20%.
-- Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng ngắn rồi thành khí đỏ sẫm, khói xám, và một sợi khói mờ nối nòng với mục tiêu.
+- Hiệu ứng bắn đạn lấy video làm chuẩn, phải giống thật: đạn là vạch nóng cam trắng, chớp nòng là **lưỡi lửa dài, mượt** rồi khói nhạt mỏng (V5.3; cục khí đỏ sẫm trước đó đã bỏ), và một sợi khói mờ nối nòng với mục tiêu.
 - **Tuyết và cát bắn tung tóe** khi trúng đạn, khi nổ và khi xe chạy qua (V4.1).
 - Đạn xe phòng không Kháng Chiến phải nhìn rõ, **bay thẳng băng như đạn lính, không uốn cong, không đuổi mục tiêu**, và **không được to, thô**: một luồng vạch lửa mảnh nối nhau như ZSU-23-4 thật (V4.1). Súng máy không phụt cục khí đỏ trước nòng. Bắn máy bay thì nòng vẫn phải ngẩng lên rõ.
 - Tên lửa, tia lửa và vệt khói phải **cùng hướng và dính liền nhau**. Mỗi loại bệ có tên lửa riêng.
 - Vệt khói của tên lửa, đạn, tên lửa hạt nhân **không được dài**: ở V3.3 người dùng cho tan nhanh hơn 40% so với V3.2 (`life` trong `missiles.ts` và `FUMES`). Đừng kéo dài lại theo video.
-- Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng gọn, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm.
+- Tên lửa phóng từ ống nhỏ hơn lòng ống khoảng 20%; tên lửa treo cánh, treo ray nhỏ hơn V3.0 khoảng 30%. Dáng thon, màu quân đội, nhòe chuyển động ngay khi rời bệ, đường bay uốn mềm. Kalibr có cánh, UAV có cánh quạt (V5.3).
 - Tia laser Liên Đoàn phải uy lực, dễ nhìn.
 - Tiêm kích phóng tên lửa **thẳng ra trước mũi** rồi mới vòng bám mục tiêu, không bắn sang hai bên.
 - Tên lửa vác vai bay thẳng, riêng **Javelin bay theo hình parabol đều**, không vọt lên rồi bổ gắt (V4.2). Tên lửa phòng không uốn nhẹ lúc rời bệ và luôn đuổi kịp tiêm kích đã nâng tối đa tốc độ.
-- Tên lửa của **mọi** đơn vị phải có lửa cháy ở đuôi, hòa vào khói; không được chỉ phụt khói.
+- Tên lửa của **mọi** đơn vị phải có lửa cháy ở đuôi, hòa vào khói; không được chỉ phụt khói. Ngoại lệ (V5.3): tên lửa hành trình chỉ phun lửa lúc phóng, bay ngang thì còn một đốm nhỏ như động cơ phản lực thật.
 - Lửa **bắt đầu từ miệng ống xả và kéo về phía sau, không bao giờ ôm thân tên lửa** (V4.1). Quầng sáng cũng nằm sau đuôi.
-- Nhòe chuyển động của mọi tên lửa khi bay, kể cả tên lửa hạt nhân: **gấp đôi V4.0** (V4.1). Đạn pháo giữ như cũ.
+- Nhòe chuyển động của tên lửa **theo đúng tốc độ bay**, thân vẫn phải nhìn ra hình (V5.3, thay cho "gấp đôi V4.0"). Tên lửa hạt nhân giữ mức gấp đôi của V4.1.
 - **Tiêm kích và máy bay bậc 3** hai phe (Su-30MK2, F-35A, VU-C2, AC-130J) có lửa ở miệng ống xả, tia lửa bắn ra và cột khói phía sau khi bay. Khói dính liền động cơ, uốn mượt theo đường bay thật (V4.0).
-- Đạn pháo của xe tăng và tàu bay nhanh hơn 35% so với V3.5.
+- **Tốc độ bay theo đúng thứ tự ngoài đời** (V5.3): railgun > đạn xuyên xe tăng > pháo hạm > pháo tự động > pháo không giật, pháo 105 mm > tên lửa phòng không và không đối không > rocket > tên lửa chống tăng > tên lửa hành trình > bom, UAV. Số ở `SPEEDS`, `PACE`, `LAZY` (`combat.ts`).
+- **Quỹ đạo** (V5.3): Kalibr phóng thẳng đứng lên rồi hạ xuống bay là là, vượt đồi và chúi vào đích, không vòng cung. UAV cảm tử, Hellfire, Kh-29T bay ngang rồi chúi xuống đầu mục tiêu. Bom JDAM rơi cong đều theo hướng máy bay. Giữ nguyên: B41, ZSU-23-4 thẳng; Javelin parabol; SAM uốn nhẹ; Kh-35UE vọt lên rồi sát sóng; HIMARS, PTH-152, SM-2, Scud-B, Dark Eagle.
+- Ngư lôi là bóng tối dưới mặt nước kéo vệt bọt mảnh; trúng thì dựng **cột nước trắng**, không lửa cam (V5.3).
+- Đạn railgun là mũi tên nóng trắng; đạn xe tăng văng ba mảnh guốc trước nòng (V5.3).
 - Chất lượng cháy nổ, khói, ánh sáng lấy video trong `so-tay-hieu-ung.md` làm chuẩn. **Không** đổi giao diện theo video.
-- **Lửa và khói của mọi cú nổ trúng sống lâu gấp đôi và tan chậm gấp đôi** so với V4.1, trừ siêu vũ khí, để thấy chiến trường ác liệt (V4.2). Chớp sáng đầu tiên vẫn chớp nhanh.
+- **Trúng đích phải giống thật** (V5.3, người dùng duyệt cả 33 đề xuất, thay cho luật "lửa sống gấp đôi" của V4.2):
+  - Đạn trúng xe, tàu, máy bay không nổ thành cầu lửa xăng dầu to hơn thứ bị bắn: chỉ chớp trắng, tia lửa, ít lửa tắt trong 1/4 giây, rồi khói xám mỏng. Tàu chỉ cháy tại chỗ trúng. Tên lửa trúng máy bay để lại cụm khói xám nằm lại phía sau.
+  - Lựu pháo, rocket, bom, mìn, đạn trượt: chớp ngắn rồi **cột đất** và khói sẫm, không phải quả lửa.
+  - Đạn súng trúng người, đất: bụi, không lửa. Pháo 25–30 mm: đốm sáng nhỏ.
+  - Cầu lửa lớn để dành cho lúc xe, nhà, tàu **bị phá hủy** và cho siêu vũ khí. Xác xe có một cột khói đen nghiêng theo gió.
+  - Không có vòng sáng lan ra ở bất cứ cú nổ nào, kể cả lúc xây xong nhà (vòng sét của Xe TCĐT và sóng xung kích siêu vũ khí vẫn giữ).
+  - Người dùng được hỏi có muốn lửa to hơn ảnh khoảng 40% không và **không chọn**: giữ cỡ như ảnh "sau" trong báo cáo.
 - Khói trắng và bụi phải **mịn, viền mềm, mỏng dần rồi mất**, không được vỡ thành hạt hay cục (V4.2).
 - Nổ do **quân mình** gây ra trong sương mờ hiện đầy đủ (V4.7); nhà địch bị phá ở đó thì thấy nổ và biến mất (V4.2). Của địch thì theo luật lộ diện ở trên (V5.0).
 - Hào quang C4ISR và sóng của Xe TCĐT là hiệu ứng được đầu tư (V4.3.1), phải **chỉn chu, hiện đại, không rẻ tiền, không rối**: vòm kính trong, viền là nét mảnh có ba vệt sáng dài lướt quanh, lục giác **chỉ hiện đúng chỗ bị bắn**; quân đang được che phải **nhìn là biết ngay, kể cả zoom xa**: viền sáng xanh bao quanh đúng dáng từng quân (bản chỉ hắt sáng lên thân bị chê vì không thấy gì); vòng nhiễu là **vòng sét** mảnh chạy trên một xung plasma; sóng quạt có mặt trước mảnh, kéo theo sợi sáng mịn; quân choáng tối đi, ánh tím, vài tia điện bò trên thân. Đã bị chê và bỏ: vòng neon đều một nét, bong bóng quanh từng quân, lục giác to phủ cả vòm, gợn sóng tròn, tia sét to đều nét.
-- Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ. Không dùng mảnh vuông văng ra.
+- Vụ nổ theo hạng vũ khí: súng nhỏ thì nhỏ gọn, vũ khí nặng thì dữ dội và khớp bán kính nổ (từ V5.3 cái dữ dội là cột đất, không phải lửa). Không dùng mảnh vuông văng ra.
 
 ## Siêu vũ khí
 

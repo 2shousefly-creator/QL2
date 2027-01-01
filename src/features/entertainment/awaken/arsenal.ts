@@ -43,10 +43,9 @@ export const JET_ENERGY = 100;
 export const VOLLEY_COST = 5;
 export const world = (squares: number) => squares * CELL;
 export const SHELL_SPEED = world(27);
-export const ROCKET_SPEED = world(5.4);
 // The missiles of air defence run down even the fastest fighter there is with
 // speed to spare.
-export const AA_SPEED = world(16);
+export const AA_SPEED = world(20);
 // Electromagnetic waves keep a little behind the usual missile, which makes
 // twelve to thirteen cells a second.
 export const WAVE_SPEED = world(11);
@@ -476,10 +475,10 @@ export const SPECS: Record<Kind, Profile> = {
   burke: troop('Tàu Khu Trục Arleigh Burke','Arleigh Burke','Khu trục hạm Aegis','ld',13,'naval','Pháo 127 mm',510,5,28,
     [4400,125,448,11.5,32,0,54,1.5], { hits:GROUND, pierce:.35, detect:4, arms:[
       arm('Tên lửa phòng không SM-2','rocket','hull',[672,12,14,1,.2],SKY,SKY,4,.3),
-      arm('Ngư lôi chống ngầm ASROC','torpedo','hull',[364,10,15,1,.5],can('S'))] },
+      arm('Ngư lôi chống ngầm Mk 54','torpedo','hull',[364,10,15,1,.5],can('S'))] },
     'Trụ cột hạm đội: pháo nã bờ, tên lửa che trời, ngư lôi săn tàu ngầm.',
     ['Aegis','Cứ 6 giây bắn rơi 1 tên lửa bay tới hạm đội trong 3 ô.'],
-    ['Ba Vũ Khí','Pháo, loạt 4 tên lửa SM-2 và ASROC chọn mục tiêu và bắn độc lập.']),
+    ['Ba Vũ Khí','Pháo, loạt 4 tên lửa SM-2 và ngư lôi Mk 54 chọn mục tiêu và bắn độc lập.']),
   zumwalt: troop('Chiến Hạm Zumwalt DDG-1000','Zumwalt','Chiến hạm tàng hình','ld',14,'pulse','Pháo điện từ Railgun',720,7,36,
     [5200,150,756,15.5,18,0,50,1.5], { hits:GROUND, pierce:.7, drag:.6, dead:3.5, limit:1, arms:[arm('Pháo 30 mm Mk 46','burst','ring',[22.5,9,280,.8,.15],ANY,can('LT'))] },
     'Railgun bắn xuyên cả hàng mục tiêu từ 15,5 ô. Gần như vô hình trên radar.',

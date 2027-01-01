@@ -1,6 +1,6 @@
 import {
-  AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOB, LOFT, MINE_GLOW, MINE_RADIUS, PADDING, ROCKET_SPEED, SHELL_SPEED, SHIP, SPECS, STRIKE_WARNING, VOLLEY_COST, X, Z,
-  afloat, arsenalOf, bazooka, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, padded, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
+  AA_SPEED, CHARGES, FUSE, GUARD, JET_ENERGY, LOB, LOFT, MINE_GLOW, MINE_RADIUS, PADDING, SHELL_SPEED, SHIP, SPECS, STRIKE_WARNING, VOLLEY_COST, X, Z,
+  afloat, altitude, arsenalOf, bazooka, clamp, dist2, gunOf, heading, hoist, isAA, isShip, mountsOf, padded, shortTurn, storey, world, type Arm, type Charge, type Gun, type Kind, type Mount, type Point, type Profile, type Side, type Weapon,
 } from './arsenal';
 import type { Leg } from './aviation';
 import type { Rope } from './ropes';
@@ -31,14 +31,16 @@ const TORPEDO_SPEED = world(6.5), CLEAR = .41, DRONE_SPEED = world(6);
 // Cells a second. Shells and bullets are over in a flash, missiles slow enough
 // for the eye to follow.
 const SPEEDS: Partial<Record<Gun, number>> = {
-  cruise:9, burst:120, cannon:94.5, pulse:216, rocket:13, plasma:20, naval:84, bomb:8.5,
+  cruise:11, burst:95, cannon:135, pulse:216, rocket:15, plasma:24, naval:100, bomb:9.5,
 };
 // Shells of the Shilka are slow enough to watch the whole stream go up.
 const FLAK = world(30);
-const PACE: Partial<Record<Kind, number>> = { b41:16, xcb01:12, javelin:10.5, apache:13.5, gepard:10.5, su30:14 };
+const PACE: Partial<Record<Kind, number>> = { b41:12, xcb01:9.5, javelin:10.5, apache:16, gepard:12, su30:15 };
+// Guns that throw a shell much slower than a tank does.
+const LAZY: Partial<Record<Kind, number>> = { xcb01:78, ac130:72 };
 const flightSpeed = (a: Actor, gun: Gun, air: boolean) => gun === 'torpedo' ? TORPEDO_SPEED : gun === 'drone' ? DRONE_SPEED :
-  gun === 'burst' && a.kind === 'shilka' ? FLAK : gun === 'howitzer' ? SHELL_SPEED : gun === 'salvo' ? a.kind === 'himars' ? ROCKET_SPEED*1.25 : world(15) :
-  gun === 'rocket' ? air ? AA_SPEED : world(PACE[a.kind] ?? 13) : world(SPEEDS[gun] ?? 48);
+  gun === 'burst' && a.kind === 'shilka' ? FLAK : gun === 'howitzer' ? SHELL_SPEED : gun === 'salvo' ? a.kind === 'himars' ? world(13) : world(18) :
+  gun === 'cannon' && LAZY[a.kind] ? world(LAZY[a.kind]!) : gun === 'rocket' ? air ? AA_SPEED : world(PACE[a.kind] ?? 13) : world(SPEEDS[gun] ?? 48);
 // Missiles that look for their target themselves. Those that climb high and
 // come down on it follow a curve of their own.
 const tops = (a: Actor, gun: Gun) => a.kind === 'javelin' || a.kind === 'himars' && gun === 'salvo' || gun === 'cruise';
@@ -321,6 +323,14 @@ function muzzle(a: Actor, arm: number, tube: number) {
     y:base+tall*(mount.height+(mount.rise?.[n] ?? 0)), lateral };
 }
 
+// How far above its launcher a cruise missile runs along: low, but clear of any
+// hill on the way.
+function cruising(b: Battle, a: Point, p: Point, y: number) {
+  let top = 0;
+  for (let i=3;i<=17;i++) top = Math.max(top,b.field.height(a.x+(p.x-a.x)*i/20,a.z+(p.z-a.z)*i/20));
+  return clamp(top+3.4-y,3,11);
+}
+
 type Launch = { arm?: number; delay?: number; pierce?: number; tube?: number; swing?: number };
 function launch(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun, damage: number, radius: number, extra: Launch = {}) {
   b.shots.push(round(b,a,p,target,gun,damage,radius,extra));
@@ -335,7 +345,7 @@ function round(b: Battle, a: Actor, p: Point, target: Actor | null, gun: Gun,
   const distance = Math.sqrt(dist2(a,p));
   const speed = flightSpeed(a,gun,!!target?.spec.air);
   let arc = a.kind === 'javelin' ? Math.max(1.4,distance*LOB) : a.kind === 'himars' ? clamp(distance*.42,5,15) : gun === 'salvo' ? 0 :
-    gun === 'howitzer' ? clamp(distance*.31,3,15) : gun === 'naval' ? clamp(distance*.1,.4,2.6) : gun === 'cruise' ? clamp(distance*.34,7,11) : 0;
+    gun === 'howitzer' ? clamp(distance*.31,3,15) : gun === 'naval' ? clamp(distance*.1,.4,2.6) : gun === 'cruise' ? cruising(b,a,p,y) : 0;
   let duration = Math.max(.05,(gun === 'cruise' ? .75 : 0)+timeFor(a.kind,gun,speed,Math.hypot(distance,arc*1.6)));
   let toX = p.x, toZ = p.z;
   let toY = target ? aimHeight(target) : .34+b.field.height(p.x,p.z);
@@ -870,6 +880,17 @@ const SWAY = .95, RISE = .5;
 // How high above the line of sight a missile climbs. Those meant for ships skim
 // the water, bombs only ever fall.
 const lofts: Partial<Record<Kind, number>> = { gepard:.05, vuc2:.1, f35:.02, su30:.03, apache:.2, xcb01:.16 };
+// What goes for the ground from the air does not slide into it along a straight
+// slope. It stays up, `crest` above where it was let go if it has a motor for
+// that, and then bows down ever more steeply until it strikes at `steep`, the
+// tangent of the angle.
+const DIVERS: Partial<Record<Kind, { crest: number; steep: number }>> = { f35:{ crest:0, steep:1.1 }, su30:{ crest:1, steep:.8 }, apache:{ crest:1.6, steep:.75 }, vuc2:{ crest:.9, steep:.95 } };
+function bow(from: number, aim: number, left: number, all: number, {crest,steep}: { crest: number; steep: number }) {
+  const q = clamp(1-left/all,0,1), c = clamp(q/.45,0,1), high = from+crest*c*c*(3-2*c);
+  const n = steep*all/Math.max(.8,from+crest-aim);
+  // A bomb has nothing to hold it up and sags from the start.
+  return aim+(high-aim)*(1-(crest ? q**Math.max(1.6,n) : .35*q**2.2+.65*q**Math.max(2.2,(n-.77)/.65)));
+}
 // A drone whose target is gone looks for another one close by.
 function reassign(b: Battle, s: Shot) {
   let best = world(5)**2;
@@ -897,7 +918,12 @@ function guide(b: Battle, s: Shot) {
     dz = target.z-s.fromZ;
     // Pitch above the line of sight on launch. The bias falls quadratically
     // with distance, so the final approach converges on the moving model.
-    const horizontal = Math.hypot(dx,dz);
+    const horizontal = Math.hypot(dx,dz), diver = !target.spec.air && !(kind === 'su30' && isShip(target.kind)) ? DIVERS[kind] : undefined;
+    if (diver) {
+      // Heads for where its bow will have taken it a little further on.
+      const all = Math.max(6,s.launchRange), look = Math.min(horizontal,1.5), aim = aimHeight(target), from = Math.max(aim+1,altitude(kind)+s.source.ground-.3);
+      if (look > .3) dy = (bow(from,aim,horizontal-look,all,diver)-s.fromY)/look*horizontal;
+    }
     if (swims) {
       // Off the deck and into the water at once, on along the tube, then round.
       if (s.fromY > .2) dy = Math.min(dy,-.5*horizontal);
@@ -915,11 +941,11 @@ function guide(b: Battle, s: Shot) {
       const u = clamp((flown/Math.max(6,s.launchRange)-.14)/.5,0,1), free = (1-u*u*(3-2*u))*clamp((horizontal-1.5)/4,0,1);
       const course = Math.atan2(dx,dz), way = course+shortTurn(s.swing-course)*free;
       dx = Math.sin(way)*horizontal; dz = Math.cos(way)*horizontal;
-      if (s.gun !== 'bomb') dy *= 1-free;
+      if (!diver) dy *= 1-free;
     }
     // A sea skimmer drops to the waves and only rises to the hull at the end.
     else if (kind === 'gepard' && !target.spec.air) { if (horizontal > 7) dy = (.75-s.fromY)*Math.min(1,horizontal/5)*2; }
-    else dy += Math.min(12, (lofts[kind] ?? LOFT) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
+    else if (!diver) dy += Math.min(12, (lofts[kind] ?? LOFT) * horizontal * Math.min(1,horizontal / Math.max(1,s.launchRange)));
     // Off the rail an interceptor winds its way up in a bend to one side and
     // back again while its seeker finds the aircraft. Then it dashes at it.
     // Out of the cells of a destroyer it goes straight up first.

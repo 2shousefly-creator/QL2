@@ -26,7 +26,7 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 - Đường bay cong mềm, hai quả bắn cặp thì hai vệt song song. Đường cong đọc được là nhờ vệt đặc.
 - **Lửa nằm ở đâu** (tra tài liệu, V4.1): khí xả phụt thẳng về sau, sáng nhất ngay sau miệng ống rồi tối dần; một phần nhiên liệu dư cháy tiếp với không khí ở phía sau nữa. Ở tầm thấp luồng lửa thon, có các nút sáng đều nhau (Mach diamond), không loe ngược về trước. Lửa chỉ bò lên thân ở tên lửa vũ trụ rất cao, nơi không khí loãng (Saturn V). Ảnh chụp thấy quầng trắng trùm đuôi là do máy ảnh bị loá.
 - Trong game: hai lưỡi `NEEDLE` bắt đầu đúng ở miệng ống (`plume` trong `projectile()`, `effects.ts`) và luồng lửa trong `plumes.ts`. Đừng đặt `HALO` hay `SPARK` ở giữa thân.
-- Nhòe chuyển động là `SHUTTER` trong `missiles.ts` và `warheads.ts` (màn trập mở lâu gấp đôi thì vệt dài gấp đôi). Tăng `SHUTTER` thì tăng cả số mẫu `N`, `SAMPLES`, nếu không vệt vỡ thành từng khúc. Bóng nhòe của thân không được phủ lên lửa (dòng `solid*=` trong `warheads.ts`), nếu không lửa xỉn và ngả xanh.
+- Nhòe chuyển động là `SHUTTER` trong `missiles.ts` (theo tốc độ thật của từng quả, V5.3) và `warheads.ts` (màn trập mở lâu gấp đôi thì vệt dài gấp đôi). Tăng `SHUTTER` thì tăng cả số mẫu `N`, `SAMPLES`, nếu không vệt vỡ thành từng khúc. Bóng nhòe của thân không được phủ lên lửa (dòng `solid*=` trong `warheads.ts`), nếu không lửa xỉn và ngả xanh.
 - Rocket nhỏ bắn loạt **không để khói**: chỉ là vạch đỏ hồng ngắn. Khói dành cho quả nặng, nếu không màn hình thành mớ chỉ rối.
 
 ## Vệt khói đạn (V4.7)
@@ -38,11 +38,11 @@ Nguồn: video nhật ký phát triển của game RTS **DEFCON ZERO** (TriArts 
 ## Đạn pháo, chớp nòng
 
 - Đạn là vạch cam trắng ngắn (khoảng nửa thân xe), để lại **một sợi khói rất mờ nối nòng với mục tiêu gần 1 s** (game cố ý để ngắn hơn, xem `quyet-dinh.md`). Sợi này cho biết ai bắn ai mà không giống laser.
-- Chớp nòng: lưỡi lửa ngắn 1–2 khung → cục khí **đỏ sẫm** → cụm khói xám nhỏ đứng yên trước nòng 0,6–0,8 s.
+- Chớp nòng trong video: lưỡi lửa ngắn 1–2 khung → cục khí **đỏ sẫm** → cụm khói xám nhỏ đứng yên trước nòng 0,6–0,8 s. Game từ V5.3 theo ảnh thật: bỏ cục khí đỏ.
 - Đã làm ở V3.2 (`effects.ts`: `projectile`, `flash`, `FUMES`):
   - Thân đạn là ba lớp `NEEDLE` hẹp dần (viền cam, lõi, tâm trắng) phủ **quá mũi đạn**; quầng sáng quanh đầu đạn chỉ để nhẹ, để to là đạn thành cục loá.
   - Đạn trong `missiles.ts` tự nóng sáng (tham số `hot` của `Missiles.draw`), nếu không sẽ thấy khối thép xám bay như tên lửa.
-  - Khí nòng dùng sách `air` cắt ở `to:.62`: để chạy hết sách thì khói vỡ thành "chùm nho" đen.
+  - Lưỡi lửa nòng pháo (V5.3) vẽ bằng ánh sáng mềm, **không dùng sách `air`**: sách này có múi nên một khung hình trông như bỏng ngô.
   - Kháng Chiến cam đỏ, Liên Đoàn vàng trắng (màu đạn vạch đường thật); chỉ railgun còn xanh.
   - Tốc độ đạn giữ nguyên: đo ra đã ngang video. Muốn thấy đạn khi quay phải vẽ 60 khung/giây (`sub:2`), vì đạn chỉ sống 0,05–0,12 s.
 - Lửa nguội trong `volumes.ts` chuyển thẳng sang khói đen, chỉ còn đỏ trong khe múi (dòng `heat*=smoothstep`). Bỏ dòng này là cả đám khói ngả đỏ gạch.
@@ -77,6 +77,25 @@ Dựa trên số liệu tên lửa thật (V-2, tên lửa đạn đạo xuyên 
 | Vật trang trí rải đều khắp bản đồ | `nature.ts`, `litter.ts`: dồn về chân vách, phế tích |
 
 Giữ khi chỉnh tiếp: rocket trực thăng (`hydra`) cố ý gần như không khói; nhiều quả nổ sát nhau phải chia sáng.
+
+## Trúng đích giống thật (V5.3)
+
+Lý do và ảnh trước/sau nằm trong 33 đề xuất, bảng tóm tắt ở `de-xuat-vfx.md`. Hàm trong `effects.ts`:
+
+| Hàm | Dùng cho |
+|---|---|
+| `plate` | đạn trúng giáp, đạn chống tăng, UAV |
+| `pip`, `tap` | pháo 25–30 mm, đạn súng |
+| `shell` | lựu pháo, rocket, bom, mìn, đạn trượt: cột đất |
+| `hull`, `geyser` | trúng tàu, nổ dưới nước |
+| `airburst`, `flak` | nổ cạnh máy bay, đạn phòng không |
+| `pyre` | cột khói xác xe |
+
+- **Cột khói liền** thì cụm sau phải sinh ra khi cụm trước còn trùm lên nó (0,25 giây một cụm, gió nhẹ). Thưa hơn là rời thành từng cục.
+- Ô ảnh trong tấm hạt có viền chạm mép thì lem sang ô bên: chấm sáng ở đuôi vệt đạn là do vậy. Ô mới phải chừa viền.
+- Chớp phóng phải đặt ở **đuôi** tên lửa: điểm `mark` là giữa thân, không phải đuôi.
+- Nếp gấp lấy từ nhiễu (`cataclysm.ts`) phải **xoay mỗi lớp một góc** (`TILT`). Để các lớp cùng vuông góc với màn hình thì mặt quả cầu lửa hiện ô caro như vải dệt.
+- Số lớp khói chồng nhau đo được: đạn xe tăng còn khoảng 1/4 so với V5.2.2; nhiều quả nổ xuống đất cùng lúc thì hơn khoảng 1/4 vì có cột đất.
 
 ## Khói mịn và nổ lâu (V4.2)
 
