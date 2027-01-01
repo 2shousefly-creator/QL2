@@ -13,6 +13,7 @@ export type Flight = Point & {
   // Which of the tubes it left. The second of a pair flies a little to the side.
   tube: number; yaw: number;
 };
+// `pace` is how fast it has been of late, for the blur: see `EXPOSURE`.
 export interface Attitude { x: number; y: number; z: number; dx: number; dy: number; dz: number; pace: number; way: number }
 export const level = (): Attitude => ({ x:0, y:0, z:0, dx:0, dy:1, dz:0, pace:0, way:0 });
 
@@ -81,9 +82,17 @@ export const lifted = (t: number) => {
   const k = Math.min(1,t/EJECT);
   return RISE*(1-(1-k)**2.4)+DRIFT*clamp((t-EJECT*.5)/(IGNITION-EJECT*.5),0,1);
 };
+// All it has covered since the launch.
+const covered = (f: Flight, now: number) => now-f.start < IGNITION ? lifted(now-f.start) : HANG+flown(f,now);
+// For so many seconds the eye keeps what it has seen. What the missile covers in
+// that time is the length of its blur: long as it shoots out of the tube, less
+// and less until it hangs there as sharp as it is, and longer again bit by bit
+// once the engine pushes. Nothing in it ever jumps.
+export const EXPOSURE = 1/14;
 // Where its foot is at a moment and which way it points.
 export function attitude(f: Flight, now: number, out: Attitude = level()) {
   const t = now-f.start;
+  out.pace = (covered(f,now)-covered(f,now-EXPOSURE))/EXPOSURE;
   if (t < IGNITION) {
     // It sways a little while nothing holds it.
     const loose = clamp((t-EJECT*.7)/.5,0,1), lean = (.055*Math.sin(t*3.1+f.tube)+.02*Math.sin(t*7.3))*loose, turn = f.yaw+f.tube*2.1;
@@ -91,7 +100,6 @@ export function attitude(f: Flight, now: number, out: Attitude = level()) {
     out.x = f.x; out.y = f.y+lifted(t); out.z = f.z;
     out.dx = Math.sin(turn)*lean*home; out.dz = Math.cos(turn)*lean*home;
     out.dy = Math.sqrt(1-out.dx**2-out.dz**2);
-    out.pace = t < EJECT ? RISE/EJECT : 0;
     out.way = 0;
     return out;
   }
@@ -103,7 +111,6 @@ export function attitude(f: Flight, now: number, out: Attitude = level()) {
   out.dx = dx/n; out.dy = dy/n; out.dz = dz/n;
   along(at,way,spot);
   out.x = spot[0]; out.y = spot[1]; out.z = spot[2];
-  out.pace = PULL*way/Math.max(.05,now-f.start-IGNITION);
   out.way = way;
   return out;
 }

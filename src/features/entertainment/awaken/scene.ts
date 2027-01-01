@@ -38,7 +38,7 @@ import { Tethers } from './tether';
 import { Wakes } from './wake';
 import { CLIMB, glowOf, poseOf, type Pose } from './warhead';
 import { Warheads, type Cut } from './warheads';
-import { level } from './ballistic';
+import { EXPOSURE, level } from './ballistic';
 import { HALVES, poised, unseen, type Flight } from './launcher';
 
 // How coarse the picture may get while a superweapon goes off.
@@ -842,7 +842,7 @@ export class Battlefield {
     const part = 'load0-'+Math.max(0,f.tube), at = this.batch(f.kind,f.side,f.source.faction).puppet.rig.bones.find(q => q.name === part)!.at;
     // The air heats it on its way down, the faster of the two far more.
     const heat = smooth((-p.dy-.15)/.7)*(f.kind === 'eagle' ? .85 : .4);
-    this.addWarhead(f.kind,f.side,f.source.faction,p,heat,part,{ reach:half*1.14+.35, half, wide:(f.kind === 'eagle' ? .28 : .48)*fit, drag:.8,
+    this.addWarhead(f.kind,f.side,f.source.faction,p,heat,part,{ reach:half*1.14+.35, half, wide:(f.kind === 'eagle' ? .28 : .48)*fit, shutter:EXPOSURE, wake:1-.82*clamp(p.way,0,1),
       middle:(out,k) => out.set(at[0],at[1],at[2]+HALVES[f.kind]!).multiplyScalar(k),
       stand:(out,q) => out.setFromEuler(STOOD.set(-Math.PI/2,f.yaw+q.way*.02,0,'YXZ')) });
   }

@@ -7,14 +7,15 @@ import { CLIMB, HALF, MIDDLE, TALL, type Pose } from './warhead';
 
 // The missile is drawn once into a picture of its own, and that picture is
 // smeared along the way it flies while the shutter is open.
-const SIZE = 448, SHUTTER = 4/11, SAMPLES = 56, MOST = 8;
+const SIZE = 448, SAMPLES = 56, MOST = 8;
 // One kind of missile: how much of the field its picture takes in, half its
 // length, where its middle is in the model it is part of and how that model is
 // turned for the missile to stand upright. `wide` is how far anything of it
-// lies off its axis, `drag` how much of its way shows.
-export interface Cut { reach: number; half: number; wide: number; tall?: number; drag: number; middle(out: T.Vector3, fit: number): T.Vector3; stand(out: T.Quaternion, p: Pose): T.Quaternion }
+// lies off its axis, `shutter` for how many seconds of its way it is a blur, and
+// `wake` how much of that shows behind its tail, where there may be fire.
+export interface Cut { reach: number; half: number; wide: number; tall?: number; shutter: number; wake: number; middle(out: T.Vector3, fit: number): T.Vector3; stand(out: T.Quaternion, p: Pose): T.Quaternion }
 const UP = new T.Vector3(0,1,0);
-const NUKE: Cut = { reach:5.1, half:HALF, wide:1.38, tall:TALL, drag:1, middle:out => out.set(0,MIDDLE,0), stand:(out,p) => out.setFromAxisAngle(UP,(p.way-CLIMB)*.035) };
+const NUKE: Cut = { reach:5.1, half:HALF, wide:1.38, tall:TALL, shutter:4/11, wake:.18, middle:out => out.set(0,MIDDLE,0), stand:(out,p) => out.setFromAxisAngle(UP,(p.way-CLIMB)*.035) };
 interface Shape extends Troupe { ghost: Troupe; paint: T.Material }
 interface Plate { target: T.WebGLRenderTarget; sheet: T.Mesh<T.PlaneGeometry, T.ShaderMaterial> }
 
@@ -61,7 +62,7 @@ export class Warheads {
       const target = new T.WebGLRenderTarget(SIZE,SIZE,{ type:T.HalfFloatType, samples:4 });
       const sheet = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
         transparent:true, depthWrite:false, premultipliedAlpha:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-        uniforms:{ shot:{ value:target.texture }, sweep:{ value:new T.Vector2() }, room:{ value:1 }, girth:{ value:1 }, nose:{ value:new T.Vector3() } },
+        uniforms:{ shot:{ value:target.texture }, sweep:{ value:new T.Vector2() }, room:{ value:1 }, girth:{ value:1 }, wake:{ value:1 }, nose:{ value:new T.Vector3() } },
         // It lies along the flight and takes in what the body can touch on its
         // way and nothing else: every dot in it is dear.
         vertexShader:`
@@ -79,6 +80,7 @@ export class Warheads {
         fragmentShader:`
           uniform sampler2D shot;
           uniform vec2 sweep;
+          uniform float wake;
           // Where its nose is, and how hot the air makes it.
           uniform vec3 nose;
           varying vec2 at;
@@ -100,7 +102,7 @@ export class Warheads {
             // Behind the bells there is fire. What the body leaves there is only a
             // faint streak, or it would put a grey veil over the flame.
             vec2 ahead=nose.xy-.5; float half_=max(length(ahead),.001);
-            solid*=1.-.82*smoothstep(-.015,.035,dot(.5-at,ahead)/half_-half_);
+            solid*=1.-(1.-wake)*smoothstep(-.015,.035,dot(.5-at,ahead)/half_-half_);
             if(solid<.004) discard;
             gl_FragColor=vec4(sum.rgb/max(sum.a,.001),solid);
             #include <tonemapping_fragment>
@@ -141,12 +143,13 @@ export class Warheads {
     cast.address.setX(n,base);
     cast.mesh.visible = true;
     cast.mesh.instanceMatrix.needsUpdate = cast.address.needsUpdate = true;
-    const plate = this.plateAt(i), {sheet} = plate, {sweep,room,girth,nose} = sheet.material.uniforms;
-    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*SHUTTER*cut.drag,half*4.6);
+    const plate = this.plateAt(i), {sheet} = plate, {sweep,room,girth,wake,nose} = sheet.material.uniforms;
+    const sin = Math.sin(PITCH), cos = Math.cos(PITCH), drag = Math.min(p.pace*cut.shutter,half*4.6);
     // Sampling runs back along the flight, in parts of the picture.
     sweep.value.set(p.dx,p.dy*cos-p.dz*sin).multiplyScalar(drag/(2*reach));
     room.value = 1+drag/reach;
     girth.value = wide/(2*reach);
+    wake.value = cut.wake;
     nose.value.set(.5+p.dx*half/(2*reach),.5+(p.dy*cos-p.dz*sin)*half/(2*reach),heat);
     sheet.position.set(p.x,p.y,p.z);
     sheet.scale.setScalar(reach*room.value);
