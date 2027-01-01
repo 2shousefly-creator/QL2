@@ -465,7 +465,7 @@ iris: Tôi không phủ nhận. Chữ ký là của tôi.
 me: Cô có làm không?
 iris: Tôi không nhớ. Với tôi, đó là câu trả lời tệ nhất.
 me: Vậy ta tìm cho ra. Trước hết, phá cái đang nạp ngoài kia đã. Mười tám phút.
-claire: Dark Eagle vừa ra khỏi xưởng. Hai ống, hai quả, cách nhau chưa tới một giây. Với tới ba mươi tám ô.
+claire: Dark Eagle vừa ra khỏi xưởng. Hai ống, hai quả, cách nhau hai giây rưỡi. Với tới ba mươi tám ô.
 claire: Phải đứng yên năm giây để dựng ống, và phải có người nhìn thấy mục tiêu trước. À, còn phải ký tên.
 me: Ký tên?
 claire: Thống chế muốn nó tự bắn. Tôi chừa một ô cho người ký. Chưa ký thì hai nắp ống không mở.

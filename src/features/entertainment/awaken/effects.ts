@@ -1404,11 +1404,15 @@ export class Effects {
     if (marks.length > 1) this.plumes.lay(s.run,fume,marks,fit);
     // Billows roll in the smoke. Not for a stretch that nobody was there to see.
     if (way-s.puffs > 30) s.puffs = way;
-    if (dt > 0 && this.volumes.load < .85) for (;s.puffs < way-fume.fire.long*.7;s.puffs+=1.35) {
-      const q = pathAt(f,s.puffs,this.spot), sway = () => (rand()-.5)*.5;
-      const c = this.volumes.add('puff',q[0]+sway(),q[1]+sway(),q[2]+sway(),(eagle ? .58 : .74)+rand()*.16,fume.life*(.85+rand()*.15),rand() < .5 ? fume.tint : 0xe0dad1,
-        { growth:(eagle ? 1.1 : 1.45)+rand()*.4, heat:.6, opacity:.4+rand()*.1, to:.5, turn:(rand()-.5)*.4, vx:.32+(rand()-.5)*.24, vy:.32+(rand()-.5)*.2, vz:(rand()-.5)*.24 });
-      c.age = Math.max(0,now-when(f,s.puffs)-.2);
+    // The second of a pair dives through the black cloud of the first, which
+    // covers the trail and leaves only the billows to be seen: they are wide
+    // from the start and close up, in the colour of the smoke around them.
+    const veil = f.end-now < 1.6 && this.hits.some(h => Math.hypot(h.x-f.tx,h.z-f.tz) < f.splash*.7), broad = veil ? 1.75 : 1;
+    if (dt > 0 && this.volumes.load < (veil ? .95 : .85)) for (;s.puffs < way-fume.fire.long*.7;s.puffs+=veil ? .8 : 1.35) {
+      const q = pathAt(f,s.puffs,this.spot), sway = () => (rand()-.5)*.5*broad;
+      const c = this.volumes.add('puff',q[0]+sway(),q[1]+sway(),q[2]+sway(),((eagle ? .58 : .74)+rand()*.16)*broad,fume.life*(.85+rand()*.15),veil ? rand() < .5 ? 0xa79c92 : 0x8d837b : rand() < .5 ? fume.tint : 0xe0dad1,
+        { growth:(eagle ? 1.1 : 1.45)+rand()*.4, heat:.6, opacity:(.4+rand()*.1)*(veil ? .8 : 1), to:.5, turn:(rand()-.5)*.4, vx:.32+(rand()-.5)*.24, vy:.32+(rand()-.5)*.2, vz:(rand()-.5)*.24 });
+      c.age = Math.max(0,now-when(f,s.puffs)-(veil ? 0 : .2));
     }
     if (shown) {
       const long = fume.fire.long*burn*fit, ray = (l: number, wide: number, tint: number, alpha: number) =>
@@ -1447,7 +1451,7 @@ export class Effects {
   private crater(e: Impact) {
     const {x,y,z,wet} = e, R = e.size, r = R*.46, rand = Math.random, now = performance.now();
     // The second one of a pair comes down in the fire of the first.
-    this.hits = this.hits.filter(h => now-h.at < 2600);
+    this.hits = this.hits.filter(h => now-h.at < 3600);
     const again = this.hits.some(h => Math.hypot(h.x-x,h.z-z) < R*.7);
     this.hits.push({ x, z, at:now });
     // Weak devices get by with fewer layers of smoke.
