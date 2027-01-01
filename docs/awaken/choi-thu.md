@@ -238,6 +238,7 @@ cd $S && /home/user/QL2/node_modules/.bin/esbuild do.ts --bundle --platform=node
 
 - `dung.mjs <ra.cjs> <bot phía 0> <bot phía 1>` gói hai bộ não vào một trận: bộ não phía 0 được đảo phe bằng cách thay chữ (`swap`). Sửa tên hàm hay thêm chỗ dùng `homes[0]`, `side === 1` theo kiểu mới trong bộ não thì phải xem lại `swap`, nếu không phía 0 đánh nhầm chính nó mà không báo lỗi.
 - `giai.sh` cho bot mới đấu bot cũ; `dao.sh` cho bot mới gặp chính nó, mỗi trận chơi hai lần: xuôi và đổi chỗ hai căn cứ (`DAO=1`). `tk.py`, `tkdao.py`, `tk69.py` cộng kết quả. `doixung.ts` kiểm map có đối xứng không.
+- **Đo bot ở màn giữ cứ điểm** (V5.6.4): `VAO=giu.ts node dung.mjs <ra.cjs> <bot cũ> <bot mới>` rồi `giu.sh` chạy cả 12 màn loại này, `sogiu.py` so hai lượt. Kiểu `yen` tặng người chơi đủ cờ rồi ngồi yên, `giu` là người chơi chỉ lo chiếm và giữ cờ. Thêm `SOI=1` để in từng lần bot ra quân: nó tưởng địch mạnh bao nhiêu và thật ra là bao nhiêu.
 - Nhìn **phần sức còn lại** (`sức`, 50 là cân) trước, tỉ lệ thắng sau: 40 trận thì tỉ lệ thắng còn lệch ±8%, phần sức chỉ ±1,5.
 - Phải đổi chỗ căn cứ mới biết lệch do map hay do chỗ ngồi: hai bộ não nghĩ lần lượt trong cùng một nhịp (phía 1 trước), và game xử lý phía 0 trước ở vài chỗ.
 

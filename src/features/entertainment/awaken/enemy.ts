@@ -402,7 +402,8 @@ export class Enemy {
       return;
     }
     // What there is to fire at from up there: the place, and what it is worth.
-    // The hills at home are for whoever has nothing else to do.
+    // The hills at home are for whoever has nothing else to do. A handful of men
+    // are needed for the flags.
     const marks: [p: Point, worth: number][] = !wits.craft ? [] : [
       ...this.stand ? [[this.stand.gate,5] as [Point, number]] : [], ...this.camp === home ? [] : [[this.camp,2] as [Point, number]],
     ];
@@ -410,12 +411,12 @@ export class Enemy {
     // The fight is over, and so is their time up there.
     const done = [...perched].filter(([a,h]) => dist2(h,home) > 80**2 && !a.target && b.time-a.lastHit > 6 && !this.plots.some(p => p.columns.some(c => c.units.includes(a))) && !marks.some(([p]) => dist2(p,h) < (a.spec.range*1.1+6)**2)).map(([a]) => a);
     if (done.length) { for (const a of done) perched.delete(a); this.hands.order(done,this.camp); return; }
-    const room = Math.max(2,Math.floor(army.length*.14)), up = (h: Height) => [...perched.values()].filter(at => at === h).length;
+    const share = Math.floor(army.length*.14), room = Math.max(2,share), up = (h: Height) => [...perched.values()].filter(at => at === h).length;
     let best: { a: Actor; h: Height; worth: number } | null = null;
     for (const h of lay.heights) {
       const back = Math.sqrt(dist2(h,home)), crew = up(h);
       if (h.mound?.broken || b.time < (this.shunned.get(h) ?? 0) || crew > (h.radius > 6 ? 2 : 1)) continue;
-      const near = !!h.mound && back < 80 && back < Math.sqrt(dist2(h,target)), on = perched.size < room && dist2(h,target) > 62**2 && intel.threat(h,22,10) < 250 ? marks.map(([p,n]) => [Math.sqrt(dist2(p,h)),n]) : [];
+      const near = perched.size < share && !!h.mound && back < 80 && back < Math.sqrt(dist2(h,target)), on = perched.size < room && dist2(h,target) > 62**2 && intel.threat(h,22,10) < 250 ? marks.map(([p,n]) => [Math.sqrt(dist2(p,h)),n]) : [];
       if (!near && !on.length) continue;
       for (const a of free) {
         const far = Math.sqrt(dist2(a,h));

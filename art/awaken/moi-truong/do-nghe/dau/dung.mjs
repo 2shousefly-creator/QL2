@@ -43,4 +43,4 @@ const patch = { name:'patch', setup(b) {
 } };
 // Những file ngoài bộ não mà dùng đồ của bộ não (intel, enemy...) thì lấy bộ não phía 1.
 const route = { name:'route', setup(b) { b.onResolve({ filter:/^\.\// },a => { if (a.namespace !== 'file' || !a.importer.startsWith(BASE)) return; const n = a.path.slice(2); if (BRAIN.includes(n) && fs.existsSync(`${B}/${n}.ts`)) return { path:`${B}/${n}.ts`, namespace:'brain1' }; }); } };
-await build({ entryPoints:[HERE+'/dau.ts'], bundle:true, platform:'node', format:'cjs', outfile:out, plugins:[brain(0,A,true),brain(1,B,false),patch,route], loader:{ '.webp':'empty', '.css':'empty' }, define:{ 'import.meta.env.BASE_URL':'"/"' }, logLevel:'warning' });
+await build({ entryPoints:[HERE+'/'+(process.env.VAO ?? 'dau.ts')], bundle:true, platform:'node', format:'cjs', outfile:out, plugins:[brain(0,A,true),brain(1,B,false),patch,route], loader:{ '.webp':'empty', '.css':'empty' }, define:{ 'import.meta.env.BASE_URL':'"/"' }, logLevel:'warning' });
