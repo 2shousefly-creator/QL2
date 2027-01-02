@@ -1,7 +1,7 @@
 import { SPECS, clamp, dist2, isAA, type Point, type Unit } from './arsenal';
 import { bringHome, sallied, waiting } from './aviation';
 import { aloft, alive, canHit, lifeOf, type Actor, type Battle } from './battle';
-import type { Enemy, Plot } from './enemy';
+import type { Enemy } from './enemy';
 import { force, strength } from './intel';
 import { suits } from './worth';
 
@@ -84,6 +84,11 @@ export class Sky {
     const {rivals,own} = this.tally;
     return rivals > own*1.1+120;
   }
+  // Whether he has any at all.
+  get hunted() { return this.tally.rivals > 0; }
+  // Whether somebody who just waits out there had better not. Where everything
+  // is about the sky he has fighters, seen or not.
+  get risky() { return this.hostile || this.b.plan.style === 'air' && !this.tally.own; }
   // Whether it could not get even with him if every bay it has were taken.
   // Batteries are the better answer then.
   get lost() { return this.tally.rivals > Math.max(4,this.b.capacity(1))*SPECS[this.b.factions[1] === 'kc' ? 'su30' : 'f35'].cost*1.35; }
@@ -232,6 +237,8 @@ export class Sky {
     if (!party.length) return false;
     const [first] = party, home = b.field.homes[1];
     const spot = guns.filter(g => safe(g)).sort((p,q) => dist2(p,first)-dist2(q,first))[0] ?? guns.sort((p,q) => dist2(p,home)-dist2(q,home))[0] ?? home;
+    // Nobody outruns a fighter. Farther out they do better to go on firing.
+    if (dist2(spot,first) > 85**2) return false;
     const group = party.filter(a => dist2(a,first) < 30**2 && dist2(a,spot) > 12**2);
     if (!group.length) return false;
     hands.order(group,{ x:spot.x, z:spot.z },null,true);
@@ -241,10 +248,12 @@ export class Sky {
 
   // Before helicopters set out on their own the fighters clear the way, if
   // there is anything in it.
-  escort(plot: Plot, able: readonly Actor[]) {
+  escort(able: readonly Actor[], goal: Point) {
     const jets = able.filter(a => a.spec.group === 4 && waiting(a));
-    if (jets.length && this.e.wits.part > .25) this.cover(jets,plot.columns[0].goal);
+    if (jets.length && this.e.wits.part > .25) this.cover(jets,goal);
   }
+  // The fighters somebody would meet over a place.
+  chase(p: Point) { return this.duel(this.foes(),p); }
 
   // How much of an air force is worth having against what the scouts have seen.
   // Helicopters are easy prey for fighters, and only batteries or fighters of

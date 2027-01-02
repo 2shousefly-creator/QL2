@@ -1,0 +1,11 @@
+// yentt.cjs <phe:màn> <phút> [hạt] [TEN=số tháp/xe phòng không của người chơi]: người chơi ngồi yên, HQ không chết; trực thăng bot làm gì, gây được bao nhiêu
+import { Battle } from '@aw/battle'; import { EDITION } from '@aw/campaign';
+let s = 1; Math.random = () => { s = (s+0x6D2B79F5)>>>0; let t = s; t = Math.imul(t^t>>>15,t|1); t ^= t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
+const [,,which,min,seed='5'] = process.argv, [f,m] = which.split(':'), g: any = globalThis, b: any = new Battle({ mission:+m, seed:+seed, faction:f, rank:10, fund:400, research:{}, edition:EDITION } as never);
+const D: any = { tt:0, tk:0, bo:0, mat:0 };
+g.__hurt = (u: any,src: any,d: number,dead: boolean) => { const v = d/u.spec.hp*u.spec.cost; if (src?.side === 1 && !u.side) D[src.spec.group === 3 ? 'tt' : src.spec.group === 4 ? 'tk' : 'bo'] += v; if (dead && u.side === 1 && u.spec.group === 3) D.mat += u.spec.cost; };
+const on: any = {};
+for (let t=0;t<+min*1800 && b.winner == null;t++) { b.step(); b.effects.length = 0; const h = b.hqs[0]; if (h) h.hp = Math.max(h.hp,h.spec.hp*.5);
+  if (t%15 === 0) for (const a of b.actors) if (a.side === 1 && a.spec.group === 3 && a.hp > 0 && !a.guardPost) { const q = b.enemy.rotors?.trips.find((t: any) => t.units.includes(a)), p = b.enemy.plots.find((p: any) => p.columns.some((c: any) => c.units.includes(a))), k = q ? q.home ? 've' : q.by ? 'theo' : q.on ? 'san' : 'tuan' : p ? p.tactic : a.target ? 'ban' : 'ngoi'; on[k] = (on[k] ?? 0)+1; }
+  if (t%3600 === 3599) { const own = b.actors.filter((a: any) => a.side === 1 && a.hp > 0), his = b.actors.filter((a: any) => !a.side && a.hp > 0); const n: any = Object.values(on).reduce((p: any,c: any) => p+c,0) || 1; console.log((t/1800).toFixed(0)+"'",'TT',own.filter((a: any) => a.spec.group === 3).length,'TK',b.fighters(1),'| gây TT',Math.round(D.tt),'TK',Math.round(D.tk),'bộ',Math.round(D.bo),'| mất TT',D.mat,'| địch còn',his.filter((a: any) => a.spec.speed).length,'quân',his.filter((a: any) => a.spec.size).length,'nhà | TT:',Object.entries(on).sort((x: any,y: any) => y[1]-x[1]).slice(0,5).map(([k,v]: any) => k+' '+Math.round(100*v/n)+'%').join(' ')); for (const k in on) delete on[k]; } }
+console.log('thắng',b.winner,'lúc',Math.round(b.time/60)+"'"); process.exit(0);

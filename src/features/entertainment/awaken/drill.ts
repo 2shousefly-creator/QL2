@@ -112,8 +112,8 @@ export class Drill {
       let sum = force(busy);
       if (sum >= danger) continue;
       const idle = own.filter(a => !a.target && !a.order?.focus && !a.order?.rush && !a.digs.length && !enlisted.has(a) && !busy.includes(a)), can = idle.filter(a => a.spec.gun && a.kind !== 'super' && canHit(a,foe));
-      const party: Actor[] = [], far = foe.spec.launcher ? 130 : 62;
-      for (const a of can.filter(a => a.spec.group !== 4 && (a.spec.air || !foe.spec.launcher) && !a.spec.brace && dist2(a,goal) < far**2 && e.reaches(a,goal)).sort((p,q) => dist2(p,goal)-dist2(q,goal))) {
+      const party: Actor[] = [], far = foe.spec.launcher ? 130 : 62, birds = e.lifts ? can.filter(a => a.spec.group === 3 && dist2(a,goal) < far**2) : [], fly = !birds.length || e.rotors.dares(birds,goal);
+      for (const a of can.filter(a => a.spec.group !== 4 && (fly || a.spec.group !== 3) && (a.spec.air || !foe.spec.launcher) && !a.spec.brace && dist2(a,goal) < far**2 && e.reaches(a,goal)).sort((p,q) => dist2(p,goal)-dist2(q,goal))) {
         if (sum >= danger) break;
         sum += strength(a);
         party.push(a);
@@ -209,7 +209,9 @@ export class Drill {
     // down a headquarters sees it through.
     const bound = new Set(e.plots.filter(p => p.tactic === 'broadside' && p.stage === 'fight').flatMap(p => p.columns[0].units));
     if (hurt.size >= Math.max(2,Math.floor(army.length*.22))) return false;
-    const a = army.filter(u => u.hp < u.spec.hp*wits.mercy && u.spec.cost >= 130 && u.spec.group !== 4 && !hurt.has(u) && !bound.has(u) && !u.cast && !deployed(u) && canCommand(u) && b.time-u.lastHit < 3 && dist2(u,home) > 36**2)
+    // Nobody in a helicopter outruns a fighter. He does better to go on firing.
+    const jets = e.lifts ? b.actors.filter(a => !a.side && a.spec.group === 4 && alive(a) && !a.landed && !a.returning && e.intel.noticed(a)) : [], caught = (u: Actor) => u.spec.group === 3 && jets.some(c => dist2(c,u) < 62**2) && dist2(u,this.refuge(u)) > 85**2;
+    const a = army.filter(u => u.hp < u.spec.hp*wits.mercy && !caught(u) && u.spec.cost >= 130 && u.spec.group !== 4 && !hurt.has(u) && !bound.has(u) && !u.cast && !deployed(u) && canCommand(u) && b.time-u.lastHit < 3 && dist2(u,home) > 36**2)
       .sort((p,q) => q.spec.cost-p.spec.cost)[0];
     if (!a) return false;
     e.hands.order([a],this.refuge(a),null,true);
