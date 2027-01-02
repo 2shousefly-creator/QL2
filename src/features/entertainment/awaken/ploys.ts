@@ -1,4 +1,4 @@
-import { CHARGES, artillery, clamp, dist2, isAA, type Point } from './arsenal';
+import { CHARGES, artillery, clamp, dist2, isAA, isShip, type Point } from './arsenal';
 import { alive, canHit, type Actor, type Battle } from './battle';
 import { middle, type Enemy, type Plot, type Tactic } from './enemy';
 import { force, strength } from './intel';
@@ -57,7 +57,7 @@ export class Ploys {
     const mid = { x:(home.x+aim.x)/2, z:(home.z+aim.z)/2 }, front = intel.threat(mid,46,40), within = intel.threat(target,50), out = intel.afield(45);
     const score = new Map<Tactic, number>([['push',sure > 1.5 ? .35 : guns > 4 ? -.35 : 0]]);
     if (roads > 1 || b.field.sea) score.set('pincer',sure > 1.2 ? .35 : -.3);
-    if (roads > 1 && free.length > 7) score.set('feint',within > out*1.3 ? .3 : 0);
+    if (roads > 1 && free.filter(a => !isShip(a.kind)).length > 7) score.set('feint',within > out*1.3 ? .3 : 0);
     if (free.filter(a => artillery(a.kind)).length > 1) score.set('siege',guns > 2 ? .55 : .05);
     if (land && free.length > 4) score.set('hook',front > own*.5 ? .45 : guns > 2 ? .2 : 0);
     if (free.length > 6 && this.second(aim)) score.set('fork',sure > 1.15 ? .4 : -.2);

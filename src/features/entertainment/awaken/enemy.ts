@@ -943,8 +943,9 @@ export class Enemy {
     }
     const fleet = group.filter(a => isShip(a.kind)), troops = group.filter(a => !isShip(a.kind));
     const columns: Column[] = [];
+    if (tactic === 'feint' && troops.length < 6) tactic = 'push';
     if (tactic === 'feint') {
-      // A few quick ones show themselves on one road first.
+      // A few quick ones show themselves on one road first. Ships have none.
       const bait = troops.sort((p,q) => q.spec.speed-p.spec.speed).splice(0,clamp(Math.floor(troops.length/4),2,4));
       const decoy: Plot = { tactic:'feint', stage:'march', until:0, size:bait.length, rally:[], columns:[{ units:bait, way:this.lane(1,aim), goal:aim }] };
       this.approach(decoy,home);
