@@ -44,15 +44,21 @@ const LAND: readonly Doctrine[] = [
     shops:[['factory',1,6],['factory',2,150],['airfield',1,130],['special',1,270]] },
 ];
 const AIR = LAND[4];
-// Where only ships and aircraft get to. Torpedo boats are no use against a
-// base, so the Resistance builds more rocket ships.
-const NAVY = { kc:[12,9,13,9,4,13,9,12,14,13,10,13,11], ld:[12,9,12,13,12,9,12,14,13,10,12,11] } as const;
-const DOCKS: readonly Shop[] = [['shipyard',1,20],['airfield',1,110],['shipyard',2,200],['airfield',2,440],['factory',1,150],['special',1,470]];
-const fleet = (kc: boolean): Doctrine => ({ slots:NAVY[kc ? 'kc' : 'ld'], core:[12,13,14], pet:'pincer', taste:{ steady:1, turtle:1, rush:1, air:.6 }, shops:DOCKS });
-const wings = (kc: boolean): Doctrine => ({ slots:[9,kc ? 13 : 12,9,10,9,13,11,9,10], core:[9,10,11], pet:'raid', taste:{ air:1, steady:.5, rush:.6, turtle:.4 },
-  shops:[['airfield',1,30],['shipyard',1,60],['airfield',2,210],['shipyard',2,360],['airfield',3,520]] });
-// Every third unit goes to sea where there is a way over land as well.
-const afloat = (d: Doctrine): Doctrine => ({ ...d, slots:d.slots.flatMap((slot,i) => i%3 === 1 ? [slot,[12,13,12,14][(i-1)/3%4]] : [slot]), shops:[...d.shops,['shipyard',1,125],['shipyard',2,430]] });
+// Where only ships and aircraft get to. Boats are for the first few minutes
+// and for what only they can do: for the same money the larger ships sink them
+// without much of a loss. With nothing but destroyers and fighters the League
+// wins seven out of ten matches against somebody who is just as good, so its
+// commander sends a bit of everything and only slowly goes by what he sees.
+// What goes up there is in COURSE below, and only where there is a way over
+// land as well does it go by DOCKS.
+const NAVY = { kc:[13,13,10,13,14,9,13,12,13,10,11], ld:[12,9,12,13,12,9,12,14,13,10,12,11] } as const;
+const DOCKS: readonly Shop[] = [['shipyard',1,20],['airfield',1,110],['factory',1,150],['shipyard',2,200],['airfield',2,440],['special',1,470]];
+const fleet = (kc: boolean, open = false): Doctrine => ({ slots:NAVY[kc ? 'kc' : 'ld'], core:[12,13,14], pet:'pincer', taste:{ steady:1, turtle:1, rush:1, air:.6 }, shops:open ? DOCKS : [] });
+const wings = (kc: boolean): Doctrine => ({ slots:kc ? [10,13,9,10,13,10,9,11] : [10,13,10,9,10,13,10,11], core:[9,10,11], pet:'raid', taste:{ air:1, steady:.5, rush:.6, turtle:.4 }, shops:[] });
+// Where there is a way over land as well, men win the match: for the same money
+// they do more than ships. Every commander who put up a fleet before he had an
+// army lost against one who did not. Ships come later, out of what is left.
+const afloat = (d: Doctrine): Doctrine => ({ ...d, slots:d.slots.flatMap((slot,i) => i%4 === 1 ? [slot,[13,12,13,14][(i-1)/4%4]] : [slot]), shops:[...d.shops,['shipyard',1,230],['shipyard',2,620]] });
 
 const books = new WeakMap<Battle, readonly Doctrine[]>();
 export function doctrines(b: Battle) {
@@ -60,7 +66,7 @@ export function doctrines(b: Battle) {
   if (!list) {
     const {goal} = b, sea = !!b.field.sea, kc = b.factions[1] === 'kc', open = b.paths.linked;
     // Where the player is after its aircraft or its ships, it lives on them.
-    if (goal.type === 'toll') list = goal.prey === 'air' ? [sea && !open ? wings(kc) : AIR] : [fleet(kc)];
+    if (goal.type === 'toll') list = goal.prey === 'air' ? [sea && !open ? wings(kc) : AIR] : [fleet(kc,open)];
     else list = open ? sea ? LAND.map(afloat) : LAND : sea ? [fleet(kc),wings(kc)] : [AIR];
     if (b.plan.star) list = list.map(d => ({ ...d, slots:tailor(d.slots,b.plan) }));
     books.set(b,list);
@@ -76,6 +82,16 @@ const WORKS: Record<Style, readonly Shop[]> = {
   air: [['yard',1,14],['tower',2,140],['yard',2,150],['sam',1,310],['bunker',1,350],['yard',3,380],['sam',2,470],['super',1,820]],
 };
 const COAST: readonly Shop[] = [['bastion',1,230],['bastion',2,380]];
+// Out at sea there are no flags and hardly any room. What counts is how soon
+// the better ships are there: the works, how many of them, and how far each
+// has been improved, one thing after the other.
+type Step = readonly [Base | 'hq', number, number];
+const COURSE: Record<'kc' | 'ld' | 'wings', readonly Step[]> = {
+  kc: [['shipyard',1,1],['hq',1,3],['shipyard',1,2],['airfield',1,2],['shipyard',2,2],['hq',1,4],['shipyard',1,3],['airfield',2,2],['shipyard',3,2],['airfield',1,3],['hq',1,5],['super',1,1]],
+  // Nothing the Resistance has afloat can stand up to the fighters of the League.
+  ld: [['shipyard',1,1],['hq',1,3],['airfield',1,2],['shipyard',1,2],['shipyard',2,2],['hq',1,4],['shipyard',1,3],['airfield',2,2],['shipyard',3,2],['airfield',1,3],['hq',1,5],['super',1,1]],
+  wings: [['shipyard',1,1],['hq',1,3],['airfield',1,2],['shipyard',1,2],['hq',1,4],['airfield',2,2],['airfield',1,3],['shipyard',2,2],['airfield',3,2],['hq',1,5],['super',1,1]],
+};
 // What comes on top of it with the way a commander opens a match.
 const OPENINGS: Partial<Record<Opening, readonly Shop[]>> = {
   dig: [['tower',2,45],['bunker',1,95],['tower',3,150]], wings: [['airfield',1,75]], boom: [['yard',2,60],['barracks',2,75]], rush: [['barracks',2,25]],
@@ -106,7 +122,7 @@ export function decide(e: Enemy) {
   // of the player tells him whether it was a good idea.
   const units = ROSTER[b.factions[1]], eye = fresh ? 0 : .5+Math.min(1,skillOf(e))*.9, {arms} = e.brain;
   const worth = list.map((d,i) => {
-    const fits = d.core.reduce((n,slot) => n+e.intel.answer(units[slot]),0)/d.core.length-.5, at = list.length > 2 ? arms.indexOf(LAND.findIndex(l => l.pet === d.pet && l.core[0] === d.core[0])) : arms.indexOf(4) >= 0 === (i > 0) ? 0 : -1;
+    const fits = d.core.reduce((n,slot) => n+e.intel.answer(units[slot]),0)/d.core.length-.5, at = list.length > 2 ? arms.indexOf(i) : arms.indexOf(4) >= 0 === (i > 0) ? 0 : -1;
     const liking = (d.taste[b.plan.style] ?? .1)*.3+(at < 0 ? 0 : [.5,.32,.2][at] ?? .1)+dice(b.setup.seed,e.turns,i+80)*.4;
     return liking+fits*eye+(i === e.doctrine && !fresh ? beaten ? -.35 : .3 : 0);
   });
@@ -185,6 +201,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   }
   if (team.cash > 150) for (const a of own)
     if (alive(a) && !a.spec.speed && a.hp < a.spec.hp*(a.kind === 'power' ? .92 : .75) && !a.repairing && !repairWait(a,b.time) && b.time-a.lastHit > mix(40,8,skill) && team.cash > (a.spec.hp-a.hp)*REPAIR_COST*.4 && !b.repair(a)) { did(); yield; }
+  if (!b.paths.linked) return yield* seafare(e,hq,own,army,doctrine,pressed);
   // An army comes before everything that pays off later, and it has to grow
   // with the match, and with the one the scouts have seen.
   const crowd = e.intel.troops.reduce((n,{a}) => n+a.spec.qs,0), match = level > 1 ? crowd*mix(.45,.95,Math.min(1,skill)) : 0;
@@ -242,7 +259,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
     return false;
   };
   if (!flight && improve(true)) return;
-  if (!reserve) reserve = construct(e,hq,own,doctrine,elapsed);
+  if (!reserve) reserve = construct(e,hq,own,works(e,hq,own,doctrine),elapsed);
   if (reserve < 0) return did();
   if (!flight && improve(false)) return;
   // Nobody saves up while the workshops stand idle for want of a few coins.
@@ -255,16 +272,81 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   }
 }
 
+// The same where only ships and aircraft get to. A fleet of boats is sunk by
+// half as many frigates, so it has as few of them as it dares to until it has
+// the workshops for better ones, and spends what it earns on both by turns
+// from then on.
+function* seafare(e: Enemy, hq: Actor, own: Actor[], army: Actor[], doctrine: Doctrine, pressed: boolean): Generator<void> {
+  const {b,paid,style,brain} = e, team = b.armies[1], skill = skillOf(e), {part} = e.wits, did = () => e.hands.tap(hq);
+  const fleet = force(army), known = e.intel.sum(a => !!a.spec.speed && (!!a.spec.air || isShip(a.kind))), best = own.reduce((n,a) => a.kind === 'shipyard' || a.kind === 'airfield' ? Math.max(n,a.tier) : n,0);
+  // As many as somebody who is out for a quick win could send by now, and
+  // enough for what has been seen.
+  const floor = (best > 1 ? 1.6 : 1)*Math.max(150+b.time*mix(3.6,2.2,Math.min(1,skill)),Math.min(known,4000)*mix(.5,.8,Math.min(1,skill)))*Math.min(1.25,style.reserve), weak = pressed || fleet < floor;
+  // The first good ships and aircraft come before everything else. After that
+  // the base gets its share of what the army has cost.
+  const course = COURSE[doctrine.core[0] === 9 ? 'wings' : b.factions[1]], turn = paid.base < paid.army*brain.thrift*1.1 || team.cash > 1500;
+  let reserve = 0;
+  if (!weak || team.cash > 900) {
+    const silo = own.find(a => a.kind === 'super' && a !== b.prize && !a.armed && !a.dark);
+    if (silo) { if (!b.arm(silo)) return did(); if (fleet > 3000) reserve = WARHEAD.cost; }
+    if (!reserve) reserve = advance(e,hq,own,turn ? course : course.slice(0,4));
+    if (reserve < 0) return did();
+    // Guns and another yard only from what is left over.
+    if (!reserve && team.cash > mix(900,600,part) && construct(e,hq,own,works(e,hq,own,doctrine).filter(w => w[0] !== 'factory' && w[0] !== 'special' && w[0] !== 'barracks'),b.stage) < 0) return did();
+  }
+  for (let i = 0; i < 3+b.ai.tech; i++) {
+    const {cash} = team;
+    if (!recruit(e,own,doctrine,reserve,pressed) || team.cash === cash) break;
+    e.hands.tap(hq,i > 0);
+    yield;
+    if (!alive(hq)) return;
+  }
+}
+
+// Takes the next step of a course. Says what has to be saved for it, or less
+// than nothing once the order has been given.
+function advance(e: Enemy, hq: Actor, own: Actor[], course: readonly Step[]): number {
+  const {b} = e, team = b.armies[1];
+  for (const [kind,count,tier] of course) {
+    const all = b.actors.filter(a => a.side === 1 && a.kind === kind && !a.guardPost && a !== b.prize && alive(a)), at = (a: Actor) => a.tier+Number(!!a.upgrading);
+    if (all.filter(a => at(a) >= tier).length >= count) continue;
+    // While the headquarters is being improved it saves up for what comes next.
+    if (kind !== 'hq' && hq.upgrading && hq.tier < (all.length < count ? SPECS[kind].hq : Math.max(...all.map(requiredHQ)))) return all.length < count ? SPECS[kind].cost : upgradeOf(all[0])?.[0] ?? 0;
+    if (kind !== 'hq' && all.length < count) {
+      if (hq.tier < SPECS[kind].hq || all.length >= limitOf(kind,hq.tier)) continue;
+      const cost = construct(e,hq,own,[[kind,all.length+1,0]],b.stage);
+      // No room, or no more electricity: on with the next thing.
+      if (!cost && b.time < (e.cramped.get(kind) ?? 0)) continue;
+      return cost;
+    }
+    const a = all.filter(a => ready(a) && !a.upgrading && at(a) < tier && upgradeOf(a) && (a === hq ? hq.tier < b.tempo.summit : hq.tier >= requiredHQ(a))).sort((p,q) => q.tier-p.tier)[0];
+    if (!a) { if (all.some(a => a.upgrading || a.build > 0)) return 0; continue; }
+    const light = a === hq ? 'on' : electrify(e,hq,drawOf(a.kind,a.tier+1)-drawOf(a.kind,a.tier));
+    if (light === 'done') return -1;
+    if (light === 'wait') return 0;
+    if (light === 'full') continue;
+    if (light !== 'on') return light;
+    return improved(e,a) ? upgradeOf(a)![0] : -1;
+  }
+  return 0;
+}
+
+// Everything it would like to have, in that order. Around the headquarters
+// there is only room for small buildings.
+function works(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine): Shop[] {
+  const {b} = e, sea = !!b.field.sea;
+  // The last word is spoken the sooner, the further the campaign has gone.
+  const word = mix(1,.5,e.wits.part), list = WORKS[b.plan.style].map(w => w[0] === 'super' ? ['super',1,w[2]*word] as const : w), port = b.field.moorings[1];
+  // The yard down by the water makes no room for the others, so it does not
+  // count.
+  const quay = Number(sea && !!port && own.some(a => a.kind === 'yard' && dist2(a,port) < dist2(a,hq)));
+  return [...doctrine.shops,...b.paths.linked ? OPENINGS[e.brain.opening] ?? [] : [],...list.map(w => w[0] === 'yard' && quay ? ['yard',w[1]+quay,w[2]] as const : w),...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
+}
+
 // Puts up the next building on the list. Says what has to be saved for it, or
 // less than nothing once the order has been given.
-function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapsed: number) {
+function construct(e: Enemy, hq: Actor, own: Actor[], list: Shop[], elapsed: number) {
   const {b} = e, team = b.armies[1], {grade:level} = e.wits, sea = !!b.field.sea, tier = hq.tier, hasty = tier > 1 && !hq.upgrading;
-  // The last word is spoken the sooner, the further the campaign has gone.
-  const word = mix(1,.5,e.wits.part), works = WORKS[b.plan.style].map(w => w[0] === 'super' ? ['super',1,w[2]*word] as const : w);
-  // Around the headquarters there is only room for small buildings. The yard down
-  // by the water makes none for the others, so it does not count.
-  const port = b.field.moorings[1], quay = Number(sea && !!port && own.some(a => a.kind === 'yard' && dist2(a,port) < dist2(a,hq)));
-  const list = [...doctrine.shops,...b.paths.linked ? OPENINGS[e.brain.opening] ?? [] : [],...works.map(w => w[0] === 'yard' && quay ? ['yard',w[1]+quay,w[2]] as const : w),...sea ? COAST : []].sort((p,q) => p[2]-q[2]);
   // What found no room a moment ago gets another yard to stand by, and is
   // tried again as soon as that one is there.
   const tight = [...e.cramped].filter(([kind,until]) => kind !== 'yard' && until > b.time).map(([kind]) => kind), yards = b.actors.filter(a => a.side === 1 && a.kind === 'yard' && alive(a)), open = yards.filter(ready).length;
@@ -279,7 +361,7 @@ function construct(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine, elapse
   // The yard has to stand by the time the headquarters allows for the works,
   // which find no room around it.
   if (wanted) {
-    const {hq:needs} = SPECS[wanted], yard = ['yard',1+(seaborne(wanted) ? 0 : quay),0] as const;
+    const {hq:needs} = SPECS[wanted], port = b.field.moorings[1], quay = Number(sea && !!port && own.some(a => a.kind === 'yard' && dist2(a,port) < dist2(a,hq))), yard = ['yard',1+(seaborne(wanted) ? 0 : quay),0] as const;
     list.splice(0,list.length,...tier < needs ? tier < needs-1 ? [] : [yard] : [yard,[wanted,1,0] as const]);
   }
   e.starved = false;
@@ -333,11 +415,23 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   for (const slot of slots) add(slot,1);
   // The first troops of each kind keep any doctrine moving before the works
   // for the others stand. Riflemen are no use to an island base.
-  for (const slot of b.paths.linked ? [1,3,0] : [12,9]) add(slot,.15);
+  const land = b.paths.linked;
+  for (const slot of land ? [1,3,0] : [12,9]) add(slot,.15);
   const urge = new Map<Unit, number>();
-  for (const [kind,n] of wish) urge.set(kind,n*Math.max(.12,1+(intel.answer(kind)-.5)*1.7*eye)/((made.get(kind) ?? 0)+1));
+  for (const [kind,n] of wish) urge.set(kind,n*Math.max(.12,land ? 1+(intel.answer(kind)-.5)*1.7*eye : (e.navy.match(kind)*2)**(kinds[10] === 'f35' ? eye : 2*eye))/((made.get(kind) ?? 0)+1));
   const air = intel.sum(a => a.spec.air), aa = kinds[6];
   if (air > b.count(1,aa)*SPECS[aa].cost*1.6 && b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,aa) < 8) urge.set(aa,98);
+  // Men with rockets are what sinks a fleet that comes to shell the
+  // headquarters, for a quarter of what the ships have cost.
+  if (land && b.field.sea) {
+    const fleet = force(e.navy.fleet.map(({a}) => a));
+    if (fleet && b.count(1,kinds[1]) < Math.min(12,3+fleet/260)) urge.set(kinds[1],60);
+  }
+  // No ship of the Resistance can do much about a fighter, and four of them sink
+  // everything it has. They are there to cover a fleet, not to take its place.
+  if (!land && kinds[10] === 'f35' && b.count(1,'f35') >= Math.max(1,Math.ceil(own.filter(a => isShip(a.kind)).length*.34))) urge.delete('f35');
+  // A fleet without boats has no eyes.
+  if (!land && !pressed && b.time > 60 && !b.count(1,kinds[12])) urge.set(kinds[12],97);
   // Somebody has to look for the crates.
   if (e.lookout.short && !pressed && b.paths.linked) urge.set(kinds[3],99);
   // Where the player has to bring down so many of them, more than half of what

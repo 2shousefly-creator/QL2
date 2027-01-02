@@ -13,7 +13,7 @@ import { dice } from './wits';
 // twice in a row.
 
 // In the order in which a saved match keeps them. New ones go to the end.
-const TACTICS: readonly Tactic[] = ['push','seize','probe','pincer','raid','siege','assault','hunt','feint','riposte','hook','fork','lure','blackout','sabotage','snipe'];
+const TACTICS: readonly Tactic[] = ['push','seize','probe','pincer','raid','siege','assault','hunt','feint','riposte','hook','fork','lure','blackout','sabotage','snipe','broadside'];
 const LARGE: readonly Tactic[] = ['push','pincer','feint','siege','hook','fork','lure','blackout'];
 // How much the first, the second and the others on his list are to his liking.
 const TASTE = [.8,.62,.48,.36];
@@ -27,8 +27,10 @@ export class Ploys {
 
   get state() { return [...TACTICS.map(t => this.worth.get(t) ?? 0),...[0,1,2].map(i => TACTICS.indexOf(this.last[i]))]; }
   set state(list: number[]) {
-    TACTICS.forEach((t,i) => { if (list[i]) this.worth.set(t,list[i]); });
-    this.last = list.slice(TACTICS.length).flatMap(i => TACTICS[i] ?? []);
+    // An older match knows fewer of them.
+    const n = list.length-3;
+    TACTICS.slice(0,n).forEach((t,i) => { if (list[i]) this.worth.set(t,list[i]); });
+    this.last = list.slice(n).flatMap(i => TACTICS[i] ?? []);
   }
 
   // An attack is over. What it took with it against what it has cost.

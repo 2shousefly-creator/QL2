@@ -204,9 +204,11 @@ export class Drill {
     const {b,hurt,e} = this, {wits} = e;
     if (!b.hqs[1]) return false;
     const home = b.field.homes[1], army = b.actors.filter(a => a.side === 1 && a.spec.speed && !a.guardPost && alive(a));
-    // The line has to hold without them.
+    // The line has to hold without them, and a fleet that is about to bring
+    // down a headquarters sees it through.
+    const bound = new Set(e.plots.filter(p => p.tactic === 'broadside' && p.stage === 'fight').flatMap(p => p.columns[0].units));
     if (hurt.size >= Math.max(2,Math.floor(army.length*.22))) return false;
-    const a = army.filter(u => u.hp < u.spec.hp*wits.mercy && u.spec.cost >= 130 && u.spec.group !== 4 && !hurt.has(u) && !u.cast && !deployed(u) && canCommand(u) && b.time-u.lastHit < 3 && dist2(u,home) > 36**2)
+    const a = army.filter(u => u.hp < u.spec.hp*wits.mercy && u.spec.cost >= 130 && u.spec.group !== 4 && !hurt.has(u) && !bound.has(u) && !u.cast && !deployed(u) && canCommand(u) && b.time-u.lastHit < 3 && dist2(u,home) > 36**2)
       .sort((p,q) => q.spec.cost-p.spec.cost)[0];
     if (!a) return false;
     e.hands.order([a],this.refuge(a),null,true);

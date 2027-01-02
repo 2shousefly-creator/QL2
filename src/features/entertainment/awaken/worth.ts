@@ -8,7 +8,7 @@ const HP = [640,2300,1900,2880,2365,4200,3400], ARMOR = [13,95,45,45,32,55,90];
 // How many stand close enough together to be caught in the same blast.
 const PACK = [2.4,1.3,1.1,1.1,1,1,1.1];
 
-function output(w: Weapon, group: number) {
+export function output(w: Weapon, group: number) {
   if (!w.gun || !w.hits[group]) return 0;
   const hit = w.damage/w.rounds*100/(100+ARMOR[group]*(1-w.pierce)), shots = Math.ceil(HP[group]/hit);
   // The last round does more than there is left to do.

@@ -1,12 +1,12 @@
 // node dung.mjs <ra.cjs> <thư mục bot phía 0> <thư mục bot phía 1>: dựng phòng đấu hai bot
 import { build } from '/home/user/QL2/node_modules/esbuild/lib/main.js'; import fs from 'fs'; import path from 'path';
 const [,, out, A, B] = process.argv, BASE = process.env.BASE ?? '/home/user/QL2/src/features/entertainment/awaken', HERE = path.dirname(new URL(import.meta.url).pathname);
-const BRAIN = ['enemy','drill','warden','hands','intel','lookout','steward','bombard','economy','onslaught','tide','lay','wits','tactics','brains','duty','ploys','raiders'];
+const BRAIN = ['enemy','drill','warden','hands','intel','lookout','steward','bombard','economy','onslaught','tide','lay','wits','tactics','brains','duty','ploys','raiders','navy'];
 export function swap(t, f) {
   t = t.replace(/\bside === 1\b/g,'side === 0').replace(/\bside !== 1\b/g,'side !== 0')
     .replace(/!(\w+)\.side\b(?! ===)/g,'$1.side === 1').replace(/!side && cast/g,'side === 1 && cast').replace(/if \(u\.side \|\|/g,'if (u.side !== 1 ||')
     .replace(/\b(homes|hqs|moorings|energy|armies|factions|tech|scouts|score)(!?)\[([01])\]/g,(_,a,x,n) => `${a}${x}[${1-n}]`)
-    .replace(/\[target,home\] = b\.field\.homes/g,'[home,target] = b.field.homes').replace(/\[foe,home\] = b\.field\.homes/g,'[home,foe] = b.field.homes')
+    .replace(/\[target,home\] = b\.field\.homes/g,'[home,target] = b.field.homes').replace(/\[foe,home\] = b\.field\.homes/g,'[home,foe] = b.field.homes').replace(/\[port,own\] = b\.field\.moorings/g,'[own,port] = b.field.moorings')
     .replace(/\b(seenBy|shownTo|explored)\(([\w.]+|\{[^}]*\}),([01])\)/g,(_,f,a,n) => `${f}(${a},${1-n})`).replace(/betrayed\[0\]/g,'betrayed[1]').replace(/b\.setup\.seed\b/g,'(b.setup.seed^77777)')
     .replace(/\b(reserved|cap|fighters|capacity|magazine)\(1\)/g,'$1(0)').replace(/\b(count|unitLimit|build)\(1,/g,'$1(0,')
     .replace(/facing\(([01])\)/g,(_,n) => `facing(${1-n})`).replace(/suggest\('power',p,1\)/g,"suggest('power',p,0)").replace(/\},1,zone\)/g,'},0,zone)')
