@@ -41,6 +41,7 @@ export class Drill {
   get keen() { return this.b.plan.index > 0; }
   // Not to be sent anywhere for the time being.
   resting(a: Actor) { return this.hurt.has(a) || this.back.has(a); }
+  rest(a: Actor, until: number) { this.back.set(a,until); }
   blame(a: Actor, foe: Actor) {
     const {time} = this.b, old = this.blows.get(foe), victims = old && time-old.time < 4 ? old.victims : new Set<Actor>();
     victims.add(a);
@@ -125,7 +126,7 @@ export class Drill {
       }
       const flak = force([...intel.buildings,...intel.troops.map(({a}) => a)].filter(a => alive(a) && isAA(a.kind) && dist2(a,goal) < 40**2));
       const jets = can.filter(a => a.spec.group === 4 && a.landed && strength(a) > flak*1.5).slice(0,2);
-      if (jets.length) {
+      if (jets.length && e.sky.dares(jets,foe,goal)) {
         hands.order(jets,goal,mark);
         answered.set(foe,time+14);
         return true;

@@ -106,7 +106,7 @@ export class Ploys {
     if (wings.length > 1) {
       // Helicopters go where nobody fires back at them.
       const marks: Point[] = [...intel.buildings.filter(a => !a.spec.gun && a.kind !== 'hq'),...b.relays.filter(r => r.owner === 0),...intel.troops.filter(({a}) => a.spec.brace).map(({at}) => at)];
-      const goal = marks.map(p => [p,this.flak(p),Math.sqrt(dist2(p,home))] as const).filter(([,n]) => n < force(wings)*.45).sort((p,q) => p[1]*.3+p[2]-q[1]*.3-q[2])[0];
+      const goal = marks.map(p => [p,this.flak(p),Math.sqrt(dist2(p,home))] as const).filter(([,n]) => n < force(wings)*.45 && !e.sky.hostile).sort((p,q) => p[1]*.3+p[2]-q[1]*.3-q[2])[0];
       offer('raid',.2,wings,goal?.[0] ?? null);
     }
     const crew = able.filter(a => CHARGES[a.kind] && !CHARGES[a.kind]!.wet && a.mines && !a.digs.length).slice(0,3);

@@ -51,7 +51,7 @@ export class Lookout {
       this.next = Math.max(this.next,b.time+18-e.wits.part*10);
       return false;
     });
-    const want = b.drops || b.time < 10 ? 0 : most+Number(e.brain.opening === 'eyes' && b.time < 300);
+    const want = b.drops || b.time < 10 ? 0 : e.sky.pinned ? 1 : most+Number(e.brain.opening === 'eyes' && b.time < 300);
     if (this.cars.length < want && b.time > this.next) {
       const a = idle.filter(u => u.spec.cost < 200 && u.spec.group < 2 && !artillery(u.kind) && !isAA(u.kind) && !u.target && !u.digs.length && !u.cast)
         .sort((p,q) => q.spec.speed-p.spec.speed || dist2(p,home)-dist2(q,home))[0];

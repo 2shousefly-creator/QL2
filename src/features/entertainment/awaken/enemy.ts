@@ -16,6 +16,7 @@ import { Lay, type Gate, type Height, type Hide } from './lay';
 import { tailor } from './lessons';
 import { Lookout } from './lookout';
 import { Navy } from './navy';
+import { Sky } from './sky';
 import { LIT } from './recon';
 import { bullseye, doctrines, manage } from './steward';
 import { besiege } from './onslaught';
@@ -111,6 +112,7 @@ export class Enemy {
   readonly lay: Lay;
   // What it does with its ships and its fighters where there is water.
   readonly navy: Navy;
+  readonly sky: Sky;
   // What kind of commander it is, how it chooses its attacks, and what it has
   // to keep the player from.
   readonly brain: Brain;
@@ -133,6 +135,7 @@ export class Enemy {
     this.warden = new Warden(this);
     this.lay = new Lay(b);
     this.navy = new Navy(this);
+    this.sky = new Sky(this);
     this.ploys = new Ploys(this);
     this.duty = new Duty(this);
     this.raiders = new Raiders(this);
@@ -184,10 +187,12 @@ export class Enemy {
     // Its eyes are open even while its hands are busy.
     if (b.tick%15 === 1) this.intel.observe();
     hands.beat();
-    if (!hands.free || !b.secured && (b.field.sea && this.navy.beat() || this.drill.beat())) return;
+    if (!hands.free || !b.secured && (b.field.sea && this.navy.beat() || this.drill.beat() || this.flies && this.sky.beat())) return;
     if (!this.round && b.tick >= this.due) { this.round = this.think(); this.due = b.tick+b.ai.cadence; }
     if (this.round?.next().done) this.round = null;
   }
+  // Out at sea the admiral sends the fighters, see navy.ts.
+  private get flies() { const {b} = this; return b.tempo.fair && !b.field.sea; }
   private round: Generator<void> | null = null;
   private due = 0;
 
@@ -359,7 +364,7 @@ export class Enemy {
   private conquer(army: Actor[]) {
     const {b,intel} = this, home = b.field.homes[1], skill = Math.min(1,this.wits.skill), vital = b.goal.type === 'hold';
     const under = this.plots.filter(p => p.tactic === 'seize'), sites = b.relays.filter(r => r.owner !== 1 && !under.some(p => dist2(p.columns[0].goal,r) < 4));
-    if (!sites.length || b.time < mix(60,16,skill) || this.saving && sites.length < b.relays.length || under.length > Math.floor(this.wits.part*1.6)+Number(vital)) return false;
+    if (!sites.length || b.time < mix(60,16,skill) || !vital && this.sky.pinned || this.saving && sites.length < b.relays.length || under.length > Math.floor(this.wits.part*1.6)+Number(vital)) return false;
     const able = army.filter(a => a.spec.gun && !a.cast && !a.target && !a.digs.length && a.spec.group !== 4 && !this.perched.has(a) && !isShip(a.kind) && !isAA(a.kind) && (this.spare(a) || !a.order));
     if (able.length < 2) return false;
     let best: { squad: Actor[]; r: Relay; cost: number } | null = null;
@@ -572,7 +577,9 @@ export class Enemy {
     yield;
     if (b.field.sea && b.tempo.fair && b.paths.linked) { for (const a of this.navy.shore(fit(),busy)) busy.add(a); this.navy.sortie(free()); }
     for (const p of this.plots) if (p.tactic === 'broadside') for (const a of p.columns[0].units) busy.add(a);
-    if (this.defend(fit(),free())) return;
+    // The fighters have somebody of their own to send them.
+    const ground = (l: Actor[]) => this.flies ? l.filter(a => a.spec.group !== 4) : l;
+    if (this.defend(ground(fit()),ground(free()))) { if (this.flies) this.sky.hunt(free()); return; }
     for (const a of this.duty.tend(free().filter(a => !this.perched.has(a)))) busy.add(a);
     yield;
     for (const a of this.lurk(free())) busy.add(a);
@@ -589,6 +596,9 @@ export class Enemy {
       this.hands.order(party.sort((p,q) => dist2(p,struck)-dist2(q,struck)).filter(a => sum < enough && !!(sum += strength(a))),struck);
     }
     if (b.field.sea && b.tempo.fair) { this.navy.strike(army); this.navy.sow(army); }
+    else if (this.flies) this.sky.hunt(army);
+    // Nobody stays out there by himself where bombers look for him.
+    if (b.goal.type !== 'hold' && this.sky.pinned) this.hands.order(army.filter(a => !a.spec.air && !isShip(a.kind) && !a.target && !a.cast && !a.digs.length && !a.order?.rush && !this.near(a,58)),home,null,true);
     this.bar(army,home,target);
     this.bury(army);
     this.perch(army);
@@ -646,7 +656,7 @@ export class Enemy {
       s.back = true;
       return true;
     });
-    if (b.time < this.nextScout || this.scouts.length > Number(index > 20 || b.time > 420)+Number(this.wits.part > .75)) return;
+    if (b.time < this.nextScout || this.sky.pinned || this.scouts.length > Number(index > 20 || b.time > 420)+Number(this.wits.part > .75)) return;
     const quick = idle.filter(a => (!a.order || this.spare(a)) && !a.target && !a.digs.length && a.spec.cost < (b.paths.linked ? 200 : 230) && a.spec.group !== 4 && !artillery(a.kind) && !isAA(a.kind) && this.near(a,56) && this.reaches(a,target));
     const a = quick.sort((p,q) => q.spec.speed-p.spec.speed)[0];
     if (!a || idle.length < 3) return;
@@ -772,7 +782,7 @@ export class Enemy {
   // as before that is worth a tenth of the army.
   private harass(army: Actor[], home: Point, target: Point) {
     const {b,brain,ploys} = this, {grade:index} = this.wits;
-    if (b.time < this.nextSortie || this.saving || this.plots.filter(p => minor(p) && p.tactic !== 'seize' && p.tactic !== 'broadside').length > Math.min(3,Math.floor(index/14)+Math.floor(b.time/420))) return;
+    if (b.time < this.nextSortie || this.saving || this.sky.pinned || this.plots.filter(p => minor(p) && p.tactic !== 'seize' && p.tactic !== 'broadside').length > Math.min(3,Math.floor(index/14)+Math.floor(b.time/420))) return;
     const free = army.filter(a => this.spare(a) && !a.target && !a.cast && !a.digs.length && !this.perched.has(a) && a.spec.group !== 4 && !isShip(a.kind) && this.reaches(a,target));
     const size = Math.min(Math.floor(free.length*.4),3+Math.floor(index/12)+Math.floor(b.time/200));
     if (size < 3) { this.nextSortie = b.time+6; return; }
@@ -790,6 +800,7 @@ export class Enemy {
     this.approach(plot,home);
     this.launch(plot);
     this.march(plot);
+    if (air && this.flies) this.sky.escort(plot,army);
     this.sorties++;
     this.nextSortie = b.time+Math.max(12,(58-index*.55)*1.5*brain.itch*Math.sqrt(this.style.interval)/this.pace);
   }
@@ -891,6 +902,9 @@ export class Enemy {
     const open = !b.paths.linked;
     if (!grand && !follow && !riposte && (b.time < this.nextWave || this.saving || this.plots.filter(p => !minor(p) && p.stage !== 'fight').length >= ai.fronts)) return;
     if (army.length < (b.paths.linked ? 4 : 2)) return;
+    // Nothing but the whole army goes out from under the batteries when the
+    // player's bombers are about.
+    if (this.flies && !grand && !riposte && b.goal.type !== 'hold' && this.sky.pinned) return;
     // Three frigates are over there within half a minute, and they are all it
     // takes. Nobody has to lose his headquarters before he has had the time to
     // put up anything against them.
@@ -967,7 +981,8 @@ export class Enemy {
     // As many roads as there are troops for. The later the mission, the more
     // sides an assault comes from.
     const roads = field.lanes.length, most = grand ? (index < 12 ? 2 : index < 28 ? 3 : 4)+(fair ? Math.floor(b.time/600) : Math.floor(this.drafts/4)) : tactic === 'pincer' ? 2 : 1;
-    const wings = grand || tactic === 'pincer' ? troops.filter(a => a.spec.group === 3) : [], feet = wings.length > 1 ? troops.filter(a => a.spec.group !== 3) : troops;
+    // With his fighters about the helicopters stay with the batteries.
+    const wings = (grand || tactic === 'pincer') && !this.sky.hostile ? troops.filter(a => a.spec.group === 3) : [], feet = wings.length > 1 ? troops.filter(a => a.spec.group !== 3) : troops;
     // Only as many of them as nobody else keeps closed.
     const clear = fair ? field.lanes.filter(l => this.toll(l) < 350).length || 1 : 9;
     const n = clamp(Math.floor(feet.length/(grand ? 5 : 3)),1,Math.min(most,clear,roads+(index > 8 && b.paths.linked ? 2 : 0)));
@@ -1127,6 +1142,7 @@ export class Enemy {
     if (minor(plot) && plot.stage !== 'muster') {
       const [c] = plot.columns, at = middle(c.units), own = force(c.units), flag = plot.tactic === 'seize' ? b.relays.find(r => dist2(r,c.goal) < 4) : null;
       const foes = intel.threat(at,30)+(flag ? force(flag.guards.filter(alive)) : 0);
+      if (!c.units[0].spec.air && b.goal.type !== 'hold' && this.sky.pinned) return this.retreat(plot);
       if (flag) {
         if (flag.owner === 1) return false;
         if (left < plot.size*.7 && foes > own*1.5) return this.retreat(plot);
@@ -1216,7 +1232,7 @@ export class Enemy {
     }
     // Fighters take off in time to be there with the others.
     const jets = able.filter(a => a.spec.group === 4 && a.landed);
-    if (jets.length) this.scramble(jets,plot.columns[0].goal);
+    if (jets.length) { if (this.flies) this.sky.cover(jets,plot.columns[0].goal); else this.scramble(jets,plot.columns[0].goal); }
     if (plot.tactic === 'assault' && left > 4) {
       const sides = plot.columns.filter(c => c.units.length).length;
       b.notify(sides > 1 ? '⚠ Địch tổng tấn công từ '+sides+' hướng' : '⚠ Địch dồn toàn quân tổng tấn công',4);

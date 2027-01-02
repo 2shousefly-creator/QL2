@@ -165,6 +165,15 @@ const hunted = ({b,cramped,intel}: Enemy): Base | null => {
   return b.count(1,kind) || b.time < (cramped.get(kind) ?? 0) || kind === 'shipyard' && (b.time < 240 || port && intel.threat(port,40) > 300) ? null : kind;
 };
 
+// Where the match is decided in the air and it has no runway yet. It gets one
+// before anything else that pays off later, also while its army is thinner than
+// it should be: those who waited until they had enough men never had any
+// aircraft at all. Until then it lives behind its guns.
+export const grounded = (e: Enemy) => {
+  const {b,brain} = e;
+  return b.plan.style === 'air' && brain.arms[0] === 4 && b.goal.type !== 'toll' && b.paths.linked && !b.field.sea && !b.actors.some(a => a.side === 1 && a.kind === 'airfield' && alive(a) && !a.build && a.tier > 1);
+};
+
 // Whatever it pays for goes into its books: an army alone wins nothing, and a
 // base alone is soon lost.
 function erect(e: Enemy, kind: Base, p: Point) {
@@ -210,14 +219,19 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   const haste = b.time > 260 ? 1 : brain.opening === 'boom' ? .7 : brain.opening === 'rush' ? 1.3 : 1;
   // Whoever is hunted for his aircraft has to have some: that comes before
   // everything else, or the player waits half the match for the first one.
-  const flight = !!hunted(e);
-  const next = upgradeOf(hq), due = flight ? level*4 : (LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill))*(brain.opening === 'boom' ? .85 : brain.opening === 'rush' ? 1.15 : 1);
+  const land = b.paths.linked, flight = !!hunted(e), wing = grounded(e);
+  // So does a battery where his aircraft do as they like. Somebody who means to
+  // fight for the sky himself makes do with one of them until he has a runway.
+  // Those the mission has put there count against what it may have, and where
+  // there is no room nobody holds everything else back for them.
+  const shield = land && !flight && !b.field.sea && level > 1 && b.count(1,'sam') < limitOf('sam',level) && b.time >= (e.cramped.get('sam') ?? 0) && own.filter(a => a.kind === 'sam' && !a.guardPost).length < (wing ? 1 : 4) && e.sky.exposed;
+  const next = upgradeOf(hq), due = flight ? level*4 : wing && level < 3 ? (level-1)*mix(150,70,Math.min(1,skill)) : (LATE[level]+(EARLY[level]-LATE[level])*Math.min(1.1,skill))*(brain.opening === 'boom' ? .85 : brain.opening === 'rush' ? 1.15 : 1);
   const floor = (flight ? .4 : 1)*haste*Math.max(Math.min(22+index*.8+Math.max(0,b.time-300)/60*mix(1,4,Math.min(1,skill)),8+b.time/mix(24,7.5,skill)),Math.min(match,16+b.time/6))*ease*Math.sqrt(b.tempo.host)*Math.min(1.25,style.reserve);
   // An army that keeps losing men would take every last coin and the base would
   // never get any further. Unless somebody is at the gates, a part of what it
   // earns goes into the base all the same. At sea the better ships decide the
   // match, so that begins early.
-  const {paid} = e, weak = b.time > 30 && troops < Math.min(floor,b.cap(1)*.82), land = b.paths.linked, lean = weak && !pressed && b.time > (land ? 300 : 100) && paid.base < paid.army*brain.thrift*(land ? .4 : .75);
+  const {paid} = e, weak = b.time > 30 && troops < Math.min(floor,b.cap(1)*.82), lean = weak && !pressed && (shield || (e.sky.pinned || wing ? b.time > mix(150,80,Math.min(1,skill)) && paid.base < paid.army*brain.thrift*(wing && level > 2 ? 2.4 : 1.5) : b.time > (land ? 300 : 100) && paid.base < paid.army*brain.thrift*(land ? .4 : .75)));
   if (pressed || weak && !lean) {
     for (let i = 0; i < 3+tech; i++) {
       const {cash} = team;
@@ -237,7 +251,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   }
   // Whoever has the supplies lying about does not wait for the right moment.
   const rich = !!next && team.cash > next[0]+350;
-  if (!reserve && next && level < b.tempo.summit && !hq.upgrading && (level < 3 || rich || troops > Math.min(floor,b.cap(1)*.82)*.75) && b.stage*ease > due*(rich || e.starved ? .65 : 1)) {
+  if (!reserve && !shield && next && level < b.tempo.summit && !hq.upgrading && (level < 3 || rich || troops > Math.min(floor,b.cap(1)*.82)*.75) && b.stage*ease > due*(rich || e.starved ? .65 : 1)) {
     reserve = next[0];
     if (!improved(e,hq)) return did();
   }
@@ -247,7 +261,7 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
   for (const slot of doctrine.core) { const {producer,tier} = SPECS[kinds[slot]]; need.set(producer!,Math.max(need.get(producer!) ?? 1,tier)); }
   const improve = (first: boolean) => {
     // On an island there is nothing a better barracks is good for.
-    const shops = own.filter(a => a.spec.production && a.kind !== 'hq' && !a.dark && (b.paths.linked || need.has(a.kind as Base)));
+    const shops = own.filter(a => a.spec.production && a.kind !== 'hq' && !a.dark && (b.paths.linked || need.has(a.kind as Base)) && (!wing || a.kind === 'airfield'));
     if (reserve || shops.some(a => a.upgrading) && team.cash < 700) return false;
     const shop = shops.filter(a => !a.queue.length && !a.upgrading && upgradeOf(a) && level >= requiredHQ(a) && first === (need.get(a.kind as Base) ?? 0) > a.tier).sort((p,q) => p.tier-q.tier)[0];
     if (!shop) return false;
@@ -258,8 +272,8 @@ export function* manage(e: Enemy, hq: Actor): Generator<void> {
     reserve = upgradeOf(shop)![0];
     return false;
   };
-  if (!flight && improve(true)) return;
-  if (!reserve) reserve = construct(e,hq,own,works(e,hq,own,doctrine),elapsed);
+  if (!flight && !shield && improve(true)) return;
+  if (!reserve) reserve = construct(e,hq,own,works(e,hq,own,doctrine),elapsed,shield);
   if (reserve < 0) return did();
   if (!flight && improve(false)) return;
   // Nobody saves up while the workshops stand idle for want of a few coins.
@@ -345,7 +359,7 @@ function works(e: Enemy, hq: Actor, own: Actor[], doctrine: Doctrine): Shop[] {
 
 // Puts up the next building on the list. Says what has to be saved for it, or
 // less than nothing once the order has been given.
-function construct(e: Enemy, hq: Actor, own: Actor[], list: Shop[], elapsed: number) {
+function construct(e: Enemy, hq: Actor, own: Actor[], list: Shop[], elapsed: number, shield = false) {
   const {b} = e, team = b.armies[1], {grade:level} = e.wits, sea = !!b.field.sea, tier = hq.tier, hasty = tier > 1 && !hq.upgrading;
   // What found no room a moment ago gets another yard to stand by, and is
   // tried again as soon as that one is there.
@@ -357,6 +371,10 @@ function construct(e: Enemy, hq: Actor, own: Actor[], list: Shop[], elapsed: num
   const air = e.intel.sum(a => a.spec.air), cover = b.count(1,'sam');
   if (air > 350*(1+cover*1.6) && cover < 4) list.unshift(['sam',cover+1,0]);
   if (b.time > mix(220,75,Math.min(1,skillOf(e))) && team.cash > mix(1200,650,Math.min(1,skillOf(e)))) list.push(...SPARE);
+  // Batteries on wheels go with the army.
+  if (!sea && e.sky.exposed) list.unshift(['special',1,0]);
+  if (tier > 2 && grounded(e)) list.unshift(['yard',1,0],['airfield',1,0]);
+  if (shield) list.splice(cover ? 1 : 0,0,['sam',cover+1,0]);
   const wanted = hunted(e);
   // The yard has to stand by the time the headquarters allows for the works,
   // which find no room around it.
@@ -398,7 +416,10 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   const {b,style} = e, {ai,tempo} = b, {grade:level} = e.wits, team = b.armies[1], kinds: readonly Unit[] = ROSTER[b.factions[1]], {slots} = doctrine;
   // Whoever has enough puts a few more in line, so that nothing stands still
   // while he looks somewhere else.
-  const line = 1+clamp(Math.floor((team.cash-reserve)/350),0,3), shops = own.filter(a => alive(a) && a.queue.length < line && !a.upgrading && !a.dark && a.spec.production).sort((p,q) => p.queue.length-q.queue.length);
+  // Works that turn out one helicopter after the other never stand still for
+  // long enough to get their runway.
+  const runway = !pressed && grounded(e) && (b.hqs[1]?.tier ?? 0) > 2;
+  const line = 1+clamp(Math.floor((team.cash-reserve)/350),0,3), shops = own.filter(a => alive(a) && a.queue.length < line && !a.upgrading && !a.dark && a.spec.production && !(runway && a.kind === 'airfield')).sort((p,q) => p.queue.length-q.queue.length);
   if (!shops.length) return false;
   // The first few commanders keep a small army, unless they have more than
   // they know what to do with. All others train for as long as there are
@@ -419,8 +440,15 @@ function recruit(e: Enemy, own: Actor[], doctrine: Doctrine, reserve: number, pr
   for (const slot of land ? [1,3,0] : [12,9]) add(slot,.15);
   const urge = new Map<Unit, number>();
   for (const [kind,n] of wish) urge.set(kind,n*Math.max(.12,land ? 1+(intel.answer(kind)-.5)*1.7*eye : (e.navy.match(kind)*2)**(kinds[10] === 'f35' ? eye : 2*eye))/((made.get(kind) ?? 0)+1));
-  const air = intel.sum(a => a.spec.air), aa = kinds[6];
-  if (air > b.count(1,aa)*SPECS[aa].cost*1.6 && b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air) && b.count(1,aa) < 8) urge.set(aa,98);
+  // Two fighters can do something that one cannot, and in a match about the sky
+  // no runway stays empty.
+  if (land && !b.field.sea) {
+    for (const [kind,n] of urge) urge.set(kind,n*e.sky.urge(kind));
+    if (e.sky.lost) { if (urge.has(kinds[10])) urge.set(kinds[10],urge.get(kinds[10])!*.3); }
+    else if (b.plan.style === 'air' && b.fighters(1) < Math.min(b.capacity(1),2+Math.round(e.wits.part*3))) urge.set(kinds[10],96);
+  }
+  const air = Math.max(intel.sum(a => a.spec.air),land && !b.field.sea ? e.sky.feared : 0), aa = kinds[6];
+  if (air > b.count(1,aa)*SPECS[aa].cost*1.6 && (b.goal.type !== 'toll' && e.sky.pinned || b.actors.some(a => !a.side && seenBy(a,1) && a.spec.air)) && b.count(1,aa) < 8) urge.set(aa,98);
   // Men with rockets are what sinks a fleet that comes to shell the
   // headquarters, for a quarter of what the ships have cost.
   if (land && b.field.sea) {

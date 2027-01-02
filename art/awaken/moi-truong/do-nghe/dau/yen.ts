@@ -1,0 +1,6 @@
+// yen.cjs <phe:màn> <phút>: người chơi ngồi yên, HQ không chết; in từng phút căn cứ bot, tiền, tiêm kích
+import { Battle } from '@aw/battle'; import { EDITION } from '@aw/campaign';
+let s = 1; Math.random = () => { s = (s+0x6D2B79F5)>>>0; let t = s; t = Math.imul(t^t>>>15,t|1); t ^= t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
+const [,,which,min,seed='5'] = process.argv, [f,m] = which.split(':'), b: any = new Battle({ mission:+m, seed:+seed, faction:f, rank:10, fund:400, research:{}, edition:EDITION } as never);
+for (let t=0;t<+min*1800 && b.winner == null;t++) { b.step(); b.effects.length = 0; const h = b.hqs[0]; if (h) h.hp = Math.max(h.hp,h.spec.hp*.5);
+  if (t%1800 === 1799) { const own = b.actors.filter((a: any) => a.side === 1 && a.hp > 0); console.log((t/1800).toFixed(0)+"'",'tiền',Math.round(b.armies[1].cash),'quân',own.filter((a: any) => a.spec.speed).length,'TK',b.fighters(1)+'/'+b.capacity(1),'TT',own.filter((a: any) => a.spec.group === 3).length,own.filter((a: any) => !a.spec.speed && !a.guardPost).map((a: any) => a.kind+a.tier+(a.build ? '*' : '')+(a.upgrading ? '^' : '')+(a.queue?.length ? '>'+a.queue[0].kind : '')).join(' '),'hở',b.enemy.sky.exposed,'ghim',b.enemy.sky.pinned); } }

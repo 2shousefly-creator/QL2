@@ -1,7 +1,7 @@
 // node dung.mjs <ra.cjs> <thư mục bot phía 0> <thư mục bot phía 1>: dựng phòng đấu hai bot
 import { build } from '/home/user/QL2/node_modules/esbuild/lib/main.js'; import fs from 'fs'; import path from 'path';
 const [,, out, A, B] = process.argv, BASE = process.env.BASE ?? '/home/user/QL2/src/features/entertainment/awaken', HERE = path.dirname(new URL(import.meta.url).pathname);
-const BRAIN = ['enemy','drill','warden','hands','intel','lookout','steward','bombard','economy','onslaught','tide','lay','wits','tactics','brains','duty','ploys','raiders','navy'];
+const BRAIN = ['enemy','drill','warden','hands','intel','lookout','steward','bombard','economy','onslaught','tide','lay','wits','tactics','brains','duty','ploys','raiders','navy','sky'];
 export function swap(t, f) {
   t = t.replace(/\bside === 1\b/g,'side === 0').replace(/\bside !== 1\b/g,'side !== 0')
     .replace(/!(\w+)\.side\b(?! ===)/g,'$1.side === 1').replace(/!side && cast/g,'side === 1 && cast').replace(/if \(u\.side \|\|/g,'if (u.side !== 1 ||')
