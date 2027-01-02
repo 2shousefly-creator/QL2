@@ -76,6 +76,7 @@ Bản đang chạy trên production: **V5.8** (bot đánh thủy: map đảo bi�
 
 - Chưa kiểm tra được trên điện thoại thật và trên site thật; từ phiên cloud chỉ chơi được bản build cục bộ.
 - Map đảo (V5.8): Liên Minh lợi thế hơn Kháng Chiến, số đo trong `quyet-dinh.md`. Muốn cân thì phải sửa chỉ số, chờ người dùng quyết.
+- Bot đánh trên không **chưa được tối ưu** (đã đo ở V5.8, chờ người dùng bảo làm): 18 màn `air` địch có căn cứ, 11/18 màn bot không có tiêm kích nào, 6/18 không mua nổi máy bay (4 màn `strike` ở `mesa`: thiếu quân nên dồn hết tiền vào lính, không bao giờ xây Xưởng Máy Bay). Trên đất liền tiêm kích chỉ cất cánh theo đòn lớn, để trả đũa hoặc khi nhà bị đánh; `navy.strike()` mới chỉ chạy ở map có biển.
 - Đường độ khó mới đo bằng người chơi mẫu (một con bot), chưa có phản hồi của người dùng.
 - Âm thanh: người dùng sẽ yêu cầu làm riêng một lần. Đừng tự làm trước. Tiếng nền V5.5–V5.6 mới chỉ đo mức to nhỏ, chưa ai nghe bằng tai.
 - Trailer: bản 2 (110 giây) đã gửi, chờ người dùng góp ý, nhất là phần âm thanh. Đồ nghề và cách quay: `docs/awaken/trailer.md`.
